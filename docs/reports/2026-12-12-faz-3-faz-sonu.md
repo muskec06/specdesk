@@ -12,7 +12,7 @@ errors, conflicts, history), served by `specdesk serve` and printable as text fo
 | 06-form-view | 04364b3 | Create/edit/delete, PATCH + version, DA004 reload, leave guard, Ctrl/⌘S, history. |
 | 07-link-and-table-editors | 3f1c3ae | Combobox link picker (records and members), child row grid with cell errors. |
 | 08-ui-e2e | 7c81cd6 | HTTP scenario on a real server, more goldens, nightly Playwright smoke, AA tokens. |
-| 09-faz-4-plani | (this push) | Phase 4 steps, view spec format (D-052), saved filters storage (D-053). |
+| 09-faz-4-plani | 2d732ae | Phase 4 steps, view spec format (D-052), saved filters storage (D-053). |
 
 ## Metrics
 | Metric | Value | Previous | Target |

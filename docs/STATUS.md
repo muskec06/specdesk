@@ -40,6 +40,12 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 ## Latest handoff notes
 
+### 09-faz-4-plani — done (2d732ae)
+- Has: docs/steps/faz-4/01..10; D-052 (view spec format), D-053 (saved filters in sd_core); Phase 3 report docs/reports/2026-12-12-faz-3-faz-sonu.md; Phase 3 table + notes in docs/history/faz-3.md
+- Next step uses: spec loader (packages/spec/src/load.ts, schema.ts), canonical model + golden, schema summary (summary.ts, size limit 2200)
+- Run: pnpm specdesk check examples/purchasing
+- Decision: D-052, D-053
+
 ### 08-ui-e2e — done (7c81cd6)
 - Has: packages/ui/src/e2e (global-setup.ts starts server on PGlite in Node; purchasing.test.tsx drives App over HTTP with a cookie jar; users.ts); vitest project `ui-e2e`; goldens pr-form, item-list, supplier-list, supplier-form; scripts/ui-smoke.mjs (`pnpm smoke:ui`) + nightly job `ui-smoke` (run 49040379545 green, screenshots artifact); styles/tokens.test.ts (AA contrast)
 - Next step uses: docs/PROJECT.md Phase 4 section; this phase's notes for the report
@@ -53,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm vitest run --project ui packages/ui/src/app/editors.test.tsx
 - Decision: D-050
 - Open: computed child values (amount) are shown as stored until Phase 5 computes them live
-
-### 06-form-view — done (04364b3)
-- Has: ui/src/app/form.tsx (`FormPage`: Widget per type, ReadOnly, History, delete dialog, leave guard via useBlocker, Ctrl/⌘S); views `loadFormData`, ViewOptions.now (create defaults); spec `defaultValue` (moved from core); App uses createBrowserRouter/createMemoryRouter; fakeSource has insert/update/remove/audit
-- Next step uses: Widget in form.tsx (link and table fields are read-only today: `editable` excludes `f.link`/`f.table`); `source.lookup`/`list` for the picker; FormField.link/table
-- Run: pnpm vitest run --project ui packages/ui/src/app/form.test.tsx
-- Decision: D-049
-- Open: attachment upload is a placeholder (Phase 8); 'today' default is the UTC date
 
 ## Tried and dropped
 - (none)

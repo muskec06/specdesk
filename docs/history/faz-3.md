@@ -12,7 +12,7 @@
 | [06-form-view](../steps/faz-3/06-form-view.md) | done | 04364b3 |
 | [07-link-and-table-editors](../steps/faz-3/07-link-and-table-editors.md) | done | 3f1c3ae |
 | [08-ui-e2e](../steps/faz-3/08-ui-e2e.md) | done | 7c81cd6 |
-| [09-faz-4-plani](../steps/faz-3/09-faz-4-plani.md) | done | (see faz-4 start) |
+| [09-faz-4-plani](../steps/faz-3/09-faz-4-plani.md) | done | 2d732ae |
 
 ### 01-ui-package — done (88d0359)
 - Has: packages/ui — styles/tokens.css (CSS vars + Tailwind `@theme inline`), i18n.ts (`t`, `label`, `Lang`), components/ (button, fields, feedback, overlays), gallery.tsx (Vite entry, `build:app` → dist-app)
@@ -48,3 +48,10 @@
 - Run: pnpm vitest run --project ui packages/ui/src/app
 - Decision: D-048 (URL = query string, sort cycle, filter bar, keys)
 - Open: link fields not filterable until the link picker (07)
+
+### 06-form-view — done (04364b3)
+- Has: ui/src/app/form.tsx (`FormPage`: Widget per type, ReadOnly, History, delete dialog, leave guard via useBlocker, Ctrl/⌘S); views `loadFormData`, ViewOptions.now (create defaults); spec `defaultValue` (moved from core); App uses createBrowserRouter/createMemoryRouter; fakeSource has insert/update/remove/audit
+- Next step uses: Widget in form.tsx (link and table fields are read-only today: `editable` excludes `f.link`/`f.table`); `source.lookup`/`list` for the picker; FormField.link/table
+- Run: pnpm vitest run --project ui packages/ui/src/app/form.test.tsx
+- Decision: D-049
+- Open: attachment upload is a placeholder (Phase 8); 'today' default is the UTC date
