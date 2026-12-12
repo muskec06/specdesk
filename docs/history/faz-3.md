@@ -55,3 +55,10 @@
 - Run: pnpm vitest run --project ui packages/ui/src/app/form.test.tsx
 - Decision: D-049
 - Open: attachment upload is a placeholder (Phase 8); 'today' default is the UTC date
+
+### 07-link-and-table-editors — done (3f1c3ae)
+- Has: ui/src/app/link-picker.tsx (`LinkPicker`, `pickQuery`), table-editor.tsx (`TableEditor`, `newRow`), widgets.tsx (`Widget`, `toApi`, `rowsToApi`, `editableField`, `labelClass`); FormField.table rows have `issues` by child field; fakeSource supports `[like]`
+- Next step uses: the built UI served by `specdesk serve` (dist-app); roles buyer/requester/approver of examples/purchasing; Playwright at /opt/pw-browsers (nightly only, D-011)
+- Run: pnpm vitest run --project ui packages/ui/src/app/editors.test.tsx
+- Decision: D-050
+- Open: computed child values (amount) are shown as stored until Phase 5 computes them live

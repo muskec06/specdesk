@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-4/01-view-spec
-**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-4/02-list-and-form-views
+**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 3 end](reports/2026-12-12-faz-3-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3
 
@@ -27,7 +27,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-view-spec](steps/faz-4/01-view-spec.md) | pending | |
+| [01-view-spec](steps/faz-4/01-view-spec.md) | done | b632bee |
 | [02-list-and-form-views](steps/faz-4/02-list-and-form-views.md) | pending | |
 | [03-saved-filters-and-bulk-actions](steps/faz-4/03-saved-filters-and-bulk-actions.md) | pending | |
 | [04-kanban](steps/faz-4/04-kanban.md) | pending | |
@@ -39,6 +39,12 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-5-plani](steps/faz-4/10-faz-5-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-view-spec — done (b632bee)
+- Has: packages/spec/src/views.ts (`parseViews`, `objectFields`, VIEW_SCHEMAS, BLOCK_SCHEMAS, VIEW_TYPES); model.ts ViewDef (list/form/kanban/calendar/master_detail), MenuGroup, PageDef, Block; SpecModel.views/menu/pages (optional); codes VW001–VW007; `specdesk schema views` (`viewsSummary`); fixtures spec/fixtures/views, views-errors; examples/purchasing/views (purchase_order list/form/board, _app.yaml menu)
+- Next step uses: `model.views` (find by object+name), FormViewDef.layout/rules, ListViewDef.columns/sort/filter/page_size, `model.menu`; views.ts in ui (`navigation`, `listView`, `formView`)
+- Run: pnpm specdesk check examples/purchasing
+- Decision: D-054; D-008 moved to docs/history/decisions-archive.md (60-line rule)
 
 ### 09-faz-4-plani — done (2d732ae)
 - Has: docs/steps/faz-4/01..10; D-052 (view spec format), D-053 (saved filters in sd_core); Phase 3 report docs/reports/2026-12-12-faz-3-faz-sonu.md; Phase 3 table + notes in docs/history/faz-3.md
@@ -52,13 +58,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm vitest run --project ui-e2e
 - Decision: D-051; light success/warning tokens darkened for AA
 - Open: the interim report due at 4/4 is folded into the Phase 3 report (next step); e2e tests in purchasing.test.tsx run in order (the order test uses the request)
-
-### 07-link-and-table-editors — done (3f1c3ae)
-- Has: ui/src/app/link-picker.tsx (`LinkPicker`, `pickQuery`), table-editor.tsx (`TableEditor`, `newRow`), widgets.tsx (`Widget`, `toApi`, `rowsToApi`, `editableField`, `labelClass`); FormField.table rows have `issues` by child field; fakeSource supports `[like]`
-- Next step uses: the built UI served by `specdesk serve` (dist-app); roles buyer/requester/approver of examples/purchasing; Playwright at /opt/pw-browsers (nightly only, D-011)
-- Run: pnpm vitest run --project ui packages/ui/src/app/editors.test.tsx
-- Decision: D-050
-- Open: computed child values (amount) are shown as stored until Phase 5 computes them live
 
 ## Tried and dropped
 - (none)
