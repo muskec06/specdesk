@@ -61,3 +61,10 @@
 - Run: `pnpm -s exec vitest run examples`
 - Decision: D-028 (examples as workspace packages, perf smoke tests)
 - Open: status changes use system writes until workflow (Phase 5); computed totals still empty
+
+### 08-faz-2-plani — done (9f66485)
+- Has: docs/steps/faz-2/01..09, decisions D-029..D-033, Phase 1 end report, Phase 1 history in docs/history/faz-1.md
+- Next step uses: D-029 (sd_core tables, scrypt, hashed opaque tokens), `Ctx` in packages/core/src/data/records.ts gets `roles`
+- Run: `python3 scripts/progress.py`
+- Decision: D-029 auth, D-030 permissions, D-031 query language, D-032 REST layout, D-033 no RLS yet
+- Open: license (D-007) provisional

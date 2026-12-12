@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-2/03-audit-log
-**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-2/04-query-language
+**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 1 end](reports/2026-12-12-faz-1-faz-sonu.md)
 **Completed phases:** 0, 1
 
@@ -29,7 +29,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-platform-tables](steps/faz-2/01-platform-tables.md) | done | 2310c5d |
 | [02-permissions](steps/faz-2/02-permissions.md) | done | 50d4e19 |
-| [03-audit-log](steps/faz-2/03-audit-log.md) | pending | |
+| [03-audit-log](steps/faz-2/03-audit-log.md) | done | 9573a8e |
 | [04-query-language](steps/faz-2/04-query-language.md) | pending | |
 | [05-rest-server](steps/faz-2/05-rest-server.md) | pending | |
 | [06-openapi](steps/faz-2/06-openapi.md) | pending | |
@@ -38,6 +38,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-faz-3-plani](steps/faz-2/09-faz-3-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 03-audit-log — done (9573a8e)
+- Has: packages/core/src/data/audit.ts (`diffRecords`, `writeAudit`, `readAudit`); table sd_core.audit in platform/schema.ts; `RecordService.history(ctx, object, id, {limit})`
+- Next step uses: `RecordService.list(ctx, object, ListQuery)` — today equality filters only; extend `ListQuery.filter` for operators
+- Run: `pnpm -s exec vitest run packages/core/src/data`
+- Decision: D-035 (audit content and scope)
+- Open: remove() now runs in a transaction; audit has no retention (out of scope)
 
 ### 02-permissions — done (50d4e19)
 - Has: packages/core/src/data/permissions.ts (`access`, `can`, `demand` → PE001); records.ts applies them (row scope `created_by = userId` for `own`); spec `Permission = {ops, only?: 'own'}` in model.ts, parsed per role in load.ts (`parsePermissions`)
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm test`
 - Decision: within D-029 — token prefixes sds_/sdk_, session TTL 14 days, key roles ∩ member roles at use time
 - Open: platform errors use PL00x codes (no catalog/explain yet)
-
-### 08-faz-2-plani — done (9f66485)
-- Has: docs/steps/faz-2/01..09, decisions D-029..D-033, Phase 1 end report, Phase 1 history in docs/history/faz-1.md
-- Next step uses: D-029 (sd_core tables, scrypt, hashed opaque tokens), `Ctx` in packages/core/src/data/records.ts gets `roles`
-- Run: `python3 scripts/progress.py`
-- Decision: D-029 auth, D-030 permissions, D-031 query language, D-032 REST layout, D-033 no RLS yet
-- Open: license (D-007) provisional
 
 ## Tried and dropped
 - (none)
