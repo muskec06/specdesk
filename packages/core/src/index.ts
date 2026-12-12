@@ -3,3 +3,5 @@ import { SPEC_VERSION } from '@specdesk/spec';
 
 /** Spec language version supported by this core build. */
 export const SUPPORTED_SPEC_VERSION: number = SPEC_VERSION;
+
+export * from './db/index.js';

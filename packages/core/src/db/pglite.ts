@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { PGlite, type Transaction } from '@electric-sql/pglite';
+import type { Sql } from './sql.js';
+import { TYPE_PARSERS, closeInTx, withSavepoint, type Db, type Row } from './types.js';
+
+type Runner = Pick<PGlite, 'query' | 'exec'> | Transaction;
+
+/**
+ * In-process PostgreSQL (PGlite). Without `dataDir` the database lives in memory.
+ * Used by tests and by local development without a server.
+ */
+export async function createPgliteDb(dataDir?: string): Promise<Db> {
+  const pg = new PGlite({ ...(dataDir === undefined ? {} : { dataDir }), parsers: TYPE_PARSERS });
+  await pg.exec("SET TIME ZONE 'UTC'");
+  return wrap(pg, {
+    transaction: (fn) => pg.transaction((tx) => fn(wrapTx(tx, 0))),
+    close: () => pg.close(),
+  });
+}
+
+function wrap(runner: Runner, rest: Pick<Db, 'transaction' | 'close'>): Db {
+  return {
+    async query<R extends Row = Row>(q: Sql): Promise<R[]> {
+      const res = await runner.query<R>(q.text, [...q.values]);
+      return res.rows;
+    },
+    async exec(text: string): Promise<void> {
+      await runner.exec(text);
+    },
+    ...rest,
+  };
+}
+
+function wrapTx(tx: Transaction, depth: number): Db {
+  return wrap(tx, {
+    transaction: (fn) =>
+      withSavepoint(
+        (t) => tx.exec(t),
+        depth + 1,
+        () => fn(wrapTx(tx, depth + 1)),
+      ),
+    close: closeInTx,
+  });
+}

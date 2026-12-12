@@ -16,6 +16,11 @@
     "dist"
   ],
   "dependencies": {
-    "@specdesk/spec": "workspace:*"
+    "@electric-sql/pglite": "^0.6.3",
+    "@specdesk/spec": "workspace:*",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
   }
 }
