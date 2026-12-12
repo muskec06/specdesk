@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+export {
+  MIGRATION_CODES,
+  diffSchemas,
+  formatMigrationIssue,
+  isWidening,
+  planText,
+  type DiffOptions,
+  type MigrationCode,
+  type MigrationIssue,
+  type MigrationOp,
+  type MigrationPlan,
+} from './diff.js';
+export { MigrationError, applyMigration, planMigration, readSnapshot } from './store.js';

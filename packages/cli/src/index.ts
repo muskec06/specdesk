@@ -9,6 +9,7 @@ import {
   type Code,
   type Diagnostic,
 } from '@specdesk/spec';
+import { dbCommand } from './db.js';
 
 export interface CliResult {
   code: number;
@@ -24,10 +25,12 @@ const USAGE = [
   '  check <dir> [--json] [--all]   validate the app spec in <dir>',
   '  explain [<code>]               explain a diagnostic code (no code: list all)',
   '  schema                         print the spec language summary',
+  '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
+  '                                 migrate a database to the spec (or DATABASE_URL)',
   '  --version',
 ].join('\n');
 
-const COMMANDS = ['check', 'explain', 'schema', '--version', '--help'];
+const COMMANDS = ['check', 'explain', 'schema', 'db', '--version', '--help'];
 
 const ok = (stdout: string): CliResult => ({ code: 0, stdout, stderr: '' });
 const usageError = (message: string, hint = "run 'specdesk --help'"): CliResult => ({
@@ -58,6 +61,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return check(rest);
     case 'explain':
       return explain(rest);
+    case 'db':
+      return dbCommand(rest);
     case 'schema':
       return rest.length ? usageError(`'schema' takes no arguments`) : ok(schemaSummary());
     default:

@@ -21,6 +21,8 @@ export interface Field {
   index: boolean;
   default?: string | number | boolean;
   computed?: string;
+  /** Previous name; makes a migration rename instead of drop + add. */
+  renamed_from?: string;
   max_length?: number;
   format?: 'email' | 'phone' | 'url';
   min?: number;
@@ -40,6 +42,7 @@ export interface ObjectDef {
   description?: string;
   naming?: string;
   title_field?: string;
+  renamed_from?: string;
   fields: Field[];
   permissions: Record<string, Operation[]>;
 }

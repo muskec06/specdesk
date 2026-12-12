@@ -42,6 +42,8 @@ pnpm format           # apply prettier formatting
 pnpm specdesk check <app-dir>        # validate an app spec (--json, --all)
 pnpm specdesk explain [<code>]       # explain a diagnostic code, e.g. SD030
 pnpm specdesk schema                 # one-page summary of the spec language
+pnpm specdesk db plan <app-dir> --pglite .data/dev    # show schema changes (or DATABASE_URL)
+pnpm specdesk db apply <app-dir> --pglite .data/dev   # apply them (--allow-destructive for drops)
 python3 scripts/progress.py   # step progress and test count
 ```
 

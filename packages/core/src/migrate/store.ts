@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import type { PhysicalSchema } from '../schema/physical.js';
+import {
+  diffSchemas,
+  formatMigrationIssue,
+  type DiffOptions,
+  type MigrationIssue,
+  type MigrationPlan,
+} from './diff.js';
+
+const META_DDL = `
+CREATE SCHEMA IF NOT EXISTS sd_meta;
+CREATE TABLE IF NOT EXISTS sd_meta.schema_snapshot (
+  schema_name text PRIMARY KEY,
+  snapshot jsonb NOT NULL,
+  applied_at timestamptz NOT NULL DEFAULT now()
+);`;
+
+/** Raised when a plan has refused changes or a statement fails; nothing is changed. */
+export class MigrationError extends Error {
+  constructor(readonly issues: MigrationIssue[]) {
+    super(issues.map(formatMigrationIssue).join('\n'));
+    this.name = 'MigrationError';
+  }
+}
+
+/** Snapshot without migration-only hints, as stored after an apply. */
+function snapshotOf(p: PhysicalSchema): PhysicalSchema {
+  return JSON.parse(
+    JSON.stringify(p, (k, v: unknown) => (k === 'renamedFrom' || k === 'fill' ? undefined : v)),
+  ) as PhysicalSchema;
+}
+
+/** Last applied physical schema of an app schema, or undefined. */
+export async function readSnapshot(db: Db, schema: string): Promise<PhysicalSchema | undefined> {
+  const [exists] = await db.query<{ ok: boolean }>(
+    sql`SELECT to_regclass('sd_meta.schema_snapshot') IS NOT NULL AS ok`,
+  );
+  if (!exists?.ok) return undefined;
+  const [row] = await db.query<{ snapshot: PhysicalSchema }>(
+    sql`SELECT snapshot FROM sd_meta.schema_snapshot WHERE schema_name = ${schema}`,
+  );
+  return row?.snapshot;
+}
+
+/** Plans the migration from the database's snapshot to `next` without changing anything. */
+export async function planMigration(
+  db: Db,
+  next: PhysicalSchema,
+  opts: DiffOptions = {},
+): Promise<MigrationPlan> {
+  return diffSchemas(await readSnapshot(db, next.schema), next, opts);
+}
+
+/**
+ * Plans and applies in one transaction, then stores `next` as the snapshot.
+ * Throws MigrationError (and changes nothing) on refused changes or a failing statement.
+ */
+export async function applyMigration(
+  db: Db,
+  next: PhysicalSchema,
+  opts: DiffOptions = {},
+): Promise<MigrationPlan> {
+  return db.transaction(async (tx) => {
+    await tx.exec(META_DDL);
+    await tx.query(sql`SELECT pg_advisory_xact_lock(hashtext(${next.schema}))`);
+    const plan = diffSchemas(await readSnapshot(tx, next.schema), next, opts);
+    if (plan.refused.length) throw new MigrationError(plan.refused);
+    for (const op of plan.ops) {
+      for (const stmt of op.sql) {
+        try {
+          await tx.exec(stmt);
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e);
+          throw new MigrationError([
+            {
+              target: op.summary ?? stmt.slice(0, 60),
+              code: 'MG010',
+              message: message.split('\n')[0]!,
+            },
+          ]);
+        }
+      }
+    }
+    await tx.query(sql`
+      INSERT INTO sd_meta.schema_snapshot (schema_name, snapshot) VALUES (${next.schema}, ${snapshotOf(next)})
+      ON CONFLICT (schema_name) DO UPDATE SET snapshot = EXCLUDED.snapshot, applied_at = now()`);
+    return plan;
+  });
+}

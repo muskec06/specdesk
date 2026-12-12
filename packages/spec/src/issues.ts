@@ -96,7 +96,7 @@ function report(
         break;
       }
       case 'invalid_format':
-        if (key === 'object' || key === 'app' || key === 'to' || key === 'roles') {
+        if (['object', 'app', 'to', 'roles', 'renamed_from'].includes(key)) {
           src.diag('SD014', path, `invalid name '${String(input)}'`);
         } else {
           src.diag('SD012', path, `'${key}' has invalid format '${String(input)}'`, {
@@ -110,7 +110,7 @@ function report(
         const lim = issue.code === 'too_small' ? issue.minimum : issue.maximum;
         const what =
           issue.origin === 'string' ? 'length' : issue.origin === 'array' ? 'item count' : 'value';
-        if (issue.origin === 'string' && (key === 'object' || key === 'app' || key === 'to')) {
+        if (issue.origin === 'string' && ['object', 'app', 'to', 'renamed_from'].includes(key)) {
           src.diag('SD014', path, `invalid name '${String(input)}'`);
         } else {
           src.diag('SD015', path, `'${key}' ${what} must be ${op} ${String(lim)}`);

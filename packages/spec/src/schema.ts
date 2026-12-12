@@ -57,6 +57,7 @@ const base = {
   unique: z.boolean().optional(),
   index: z.boolean().optional(),
   computed: z.string().min(1).optional(),
+  renamed_from: name.optional(),
 };
 const numRange = { min: z.number().optional(), max: z.number().optional() };
 const option = z.union([
@@ -123,6 +124,7 @@ export const FIELD_SCHEMAS = {
     required: base.required,
     readonly: base.readonly,
     hidden: base.hidden,
+    renamed_from: base.renamed_from,
     fields: z.record(z.string(), z.unknown()),
   }),
   attachment: z.strictObject({
@@ -146,6 +148,7 @@ export const objectSchema = z.strictObject({
   description: z.string().optional(),
   naming: z.string().min(1).optional(),
   title_field: z.string().optional(),
+  renamed_from: name.optional(),
   fields: z.record(z.string(), z.unknown()),
   permissions: z.record(z.string(), permissionOps).optional(),
 });

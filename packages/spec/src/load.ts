@@ -320,6 +320,7 @@ const FIELD_KEYS = [
   'to',
   'accept',
   'multiple',
+  'renamed_from',
 ] as const;
 
 function canonicalField(f: ParsedField): Field {
@@ -368,6 +369,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       if (o.def.description !== undefined) def.description = o.def.description;
       if (o.def.naming !== undefined) def.naming = o.def.naming;
       if (o.def.title_field !== undefined) def.title_field = o.def.title_field;
+      if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;
       return def;
     });
   const roles = app.roles ?? [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();

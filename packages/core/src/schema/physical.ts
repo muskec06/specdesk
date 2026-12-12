@@ -19,6 +19,13 @@ export interface Column {
   references?: { name: string; table: string; onDelete: 'restrict' | 'cascade' };
   /** System column added by the platform (not a spec field). */
   system: boolean;
+  /** Previous column name (spec `renamed_from`); used by migrations only. */
+  renamedFrom?: string;
+  /**
+   * SQL value for existing rows when a migration adds this NOT NULL column
+   * (from the spec default; not a DB default, D-023).
+   */
+  fill?: string;
 }
 
 export interface Index {
@@ -36,6 +43,8 @@ export interface Table {
   /** For child tables: parent table and the table field name. */
   parent?: { table: string; field: string };
   primaryKey: string;
+  /** Previous table name (object or table field `renamed_from`); used by migrations only. */
+  renamedFrom?: string;
   columns: Column[];
   indexes: Index[];
 }
@@ -110,6 +119,15 @@ function checkExpr(f: Field): string | undefined {
   return parts.length ? parts.join(' AND ') : undefined;
 }
 
+function fillValue(f: Field): string | undefined {
+  const d = f.default;
+  if (d === undefined) return undefined;
+  if (f.type === 'date' && d === 'today') return 'CURRENT_DATE';
+  if (f.type === 'datetime' && d === 'now') return 'now()';
+  if (typeof d === 'string') return literal(d);
+  return String(d);
+}
+
 function fieldColumn(table: string, f: Field): Column {
   const col: Column = {
     name: f.name,
@@ -117,6 +135,9 @@ function fieldColumn(table: string, f: Field): Column {
     nullable: !f.required || f.computed !== undefined,
     system: false,
   };
+  if (f.renamed_from !== undefined) col.renamedFrom = f.renamed_from;
+  const fill = fillValue(f);
+  if (fill !== undefined && !col.nullable) col.fill = fill;
   const expr = checkExpr(f);
   if (expr) col.check = { name: pgName(table, f.name, 'chk'), expr };
   if (f.type === 'link' && f.to) {
@@ -153,6 +174,7 @@ function objectTables(o: ObjectDef): Table[] {
   const parent: Table = {
     name,
     object: name,
+    ...(o.renamed_from === undefined ? {} : { renamedFrom: o.renamed_from }),
     primaryKey: 'id',
     columns: [
       sys('id', 'uuid', false),
@@ -186,6 +208,9 @@ function objectTables(o: ObjectDef): Table[] {
       name: childName,
       object: name,
       parent: { table: name, field: f.name },
+      ...(o.renamed_from === undefined && f.renamed_from === undefined
+        ? {}
+        : { renamedFrom: `${o.renamed_from ?? name}__${f.renamed_from ?? f.name}` }),
       primaryKey: 'id',
       columns: [
         sys('id', 'uuid', false),
