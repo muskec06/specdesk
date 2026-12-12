@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-2/04-query-language
-**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-2/05-rest-server
+**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 1 end](reports/2026-12-12-faz-1-faz-sonu.md)
 **Completed phases:** 0, 1
 
@@ -30,7 +30,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-platform-tables](steps/faz-2/01-platform-tables.md) | done | 2310c5d |
 | [02-permissions](steps/faz-2/02-permissions.md) | done | 50d4e19 |
 | [03-audit-log](steps/faz-2/03-audit-log.md) | done | 9573a8e |
-| [04-query-language](steps/faz-2/04-query-language.md) | pending | |
+| [04-query-language](steps/faz-2/04-query-language.md) | done | 8a065ab |
 | [05-rest-server](steps/faz-2/05-rest-server.md) | pending | |
 | [06-openapi](steps/faz-2/06-openapi.md) | pending | |
 | [07-auth-endpoints](steps/faz-2/07-auth-endpoints.md) | pending | |
@@ -38,6 +38,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-faz-3-plani](steps/faz-2/09-faz-3-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 04-query-language — done (8a065ab)
+- Has: packages/core/src/data/query.ts (`parseQuery(object, params)` → ListQuery | QueryIssue[], `formatQueryIssue`, `QUERY_CODES` QL001–QL005, `queryableFields`); records.ts `list` handles `where` + multi `sort`; `QUERY_SYNTAX` in spec summary
+- Next step uses: `parseQuery(def, url.searchParams)`, `createRecordService`, `createPlatform().resolveToken`, error shapes DataError/ValidationError/QueryIssue/PlatformError (all `{target, code, message, hint}`-like)
+- Run: `pnpm -s exec vitest run packages/core/src/data/query.test.ts`
+- Decision: D-036; interim report docs/reports/2026-12-12-faz-2-ara.md
+- Open: none
 
 ### 03-audit-log — done (9573a8e)
 - Has: packages/core/src/data/audit.ts (`diffRecords`, `writeAudit`, `readAudit`); table sd_core.audit in platform/schema.ts; `RecordService.history(ctx, object, id, {limit})`
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm test`
 - Decision: D-034 (roles combine; Ctx without roles = trusted code)
 - Open: link targets are not permission-checked (only tenant, DV010)
-
-### 01-platform-tables — done (2310c5d)
-- Has: packages/core/src/platform — schema.ts (`PLATFORM_DDL`, `ensurePlatformSchema`, run by applyMigration), password.ts (scrypt), service.ts (`createPlatform(db)`: createTenant/createUser/addMember/checkPassword/issueToken/resolveToken/revokeToken)
-- Next step uses: `Ctx.roles` (from `resolveToken`); spec permissions map in `ObjectDef.permissions`
-- Run: `pnpm test`
-- Decision: within D-029 — token prefixes sds_/sdk_, session TTL 14 days, key roles ∩ member roles at use time
-- Open: platform errors use PL00x codes (no catalog/explain yet)
 
 ## Tried and dropped
 - (none)
