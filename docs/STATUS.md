@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-3/03-render-text
-**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-3/04-app-shell
+**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 2 end](reports/2026-12-12-faz-2-faz-sonu.md)
 **Completed phases:** 0, 1, 2
 
@@ -29,7 +29,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-ui-package](steps/faz-3/01-ui-package.md) | done | 88d0359 |
 | [02-view-model](steps/faz-3/02-view-model.md) | done | 92d14d6 |
-| [03-render-text](steps/faz-3/03-render-text.md) | pending | |
+| [03-render-text](steps/faz-3/03-render-text.md) | done | 49b95ef |
 | [04-app-shell](steps/faz-3/04-app-shell.md) | pending | |
 | [05-list-view](steps/faz-3/05-list-view.md) | pending | |
 | [06-form-view](steps/faz-3/06-form-view.md) | pending | |
@@ -38,6 +38,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-faz-4-plani](steps/faz-3/09-faz-4-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 03-render-text — done (49b95ef)
+- Has: packages/ui/src/text/render.ts (`renderList`, `renderForm`, `renderNav`, `table`); packages/cli/src/render.ts (`renderCommand`); core data/sample.ts (`sampleData`, `creationOrder`, `SAMPLE_NOW`); goldens packages/cli/fixtures/render/*.txt
+- Next step uses: `navigation(model, {lang, roles})`, `createHttpSource()`, `/_auth/login|me|logout`; serve built UI from packages/ui/dist-app
+- Run: `pnpm specdesk render --text examples/purchasing /purchase_order/@1`
+- Decision: D-046
+- Open: create form does not show defaults yet (today/now) — handle in 06-form-view
 
 ### 02-view-model — done (92d14d6)
 - Has: packages/ui/src/model — source.ts (`DataSource`, `createHttpSource`, `SourceError`), format.ts (`formatValue`, `recordTitle`), views.ts (`navigation`, `defaultColumns`, `listView`, `formView`, `loadListView`, `loadFormView`); src/node/record-source.ts (`createRecordSource(db, model, ctx)`)
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm -s exec vitest run --project ui`
 - Decision: none new (D-041 applied); Vitest `projects` node + ui (jsdom, setup polyfills for Radix)
 - Open: import user-event as `{ userEvent }` (NodeNext types)
-
-### 09-faz-3-plani — done (939d829)
-- Has: docs/steps/faz-3/01..09; UI decisions D-041..D-044; Phase 2 table and notes in docs/history/faz-2.md; report docs/reports/2026-12-12-faz-2-faz-sonu.md
-- Next step uses: D-041 (stack), D-005/D-006; packages layout like packages/server (package.json, tsconfig reference in root tsconfig.json, vitest include)
-- Run: `python3 scripts/progress.py`
-- Decision: D-041..D-044
-- Open: Tailwind v4 + Vite need network for install (package registry is allowed)
 
 ## Tried and dropped
 - (none)

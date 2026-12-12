@@ -69,3 +69,10 @@
 - Run: `pnpm -s exec vitest run packages/server`
 - Decision: D-038
 - Open: document is ~45 KB minified for 4 objects (one query param per field) — a compact agent form comes with MCP (Phase 6)
+
+### 09-faz-3-plani — done (939d829)
+- Has: docs/steps/faz-3/01..09; UI decisions D-041..D-044; Phase 2 table and notes in docs/history/faz-2.md; report docs/reports/2026-12-12-faz-2-faz-sonu.md
+- Next step uses: D-041 (stack), D-005/D-006; packages layout like packages/server (package.json, tsconfig reference in root tsconfig.json, vitest include)
+- Run: `python3 scripts/progress.py`
+- Decision: D-041..D-044
+- Open: Tailwind v4 + Vite need network for install (package registry is allowed)
