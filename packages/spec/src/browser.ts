@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Browser-safe part of the spec package (`@specdesk/spec/browser`): model types and
+ * permission checks, without the YAML/zod loader or file system access.
+ */
+export type * from './model.js';
+export type { FieldType, Operation } from './schema.js';
+export { access, can, type Access } from './permissions.js';

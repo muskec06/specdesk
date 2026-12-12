@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field, ObjectDef } from '@specdesk/spec';
+import type { Field, ObjectDef } from '@specdesk/spec/browser';
 import { LOCALES, label, t, type Lang } from '../i18n.js';
 import type { DocLike } from './source.js';
 

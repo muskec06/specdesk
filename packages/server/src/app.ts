@@ -11,6 +11,7 @@ import {
   type TokenKind,
 } from '@specdesk/core';
 import type { SpecModel } from '@specdesk/spec';
+import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { LoginLimiter, PUBLIC_ROUTES, authRoutes } from './auth.js';
 import { API_PREFIX, SESSION_COOKIE } from './constants.js';
@@ -24,6 +25,8 @@ export interface ServerOptions {
   logger?: boolean;
   /** Login failure limiter; one per server by default. */
   limiter?: LoginLimiter;
+  /** Built UI (packages/ui/dist-app) served at `/` with SPA fallback; off when unset. */
+  uiDir?: string;
 }
 
 declare module 'fastify' {
@@ -83,7 +86,19 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     if (status >= 500) req.log.error(e);
     return reply.code(status).send({ errors });
   });
+  if (opts.uiDir) {
+    await app.register(fastifyStatic, {
+      root: opts.uiDir,
+      prefix: '/',
+      wildcard: false,
+      index: 'index.html',
+    });
+  }
   app.setNotFoundHandler((req, reply) => {
+    // Client-side routes of the UI: any other GET outside the API gets the app page.
+    if (opts.uiDir && req.method === 'GET' && !req.url.startsWith(`${API_PREFIX}/`)) {
+      return reply.type('text/html').sendFile('index.html');
+    }
     const { status, errors } = toHttp(
       new ApiError(req.url, 'AP003', `no route ${req.method} ${req.url}`),
     );

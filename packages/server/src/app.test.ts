@@ -187,3 +187,32 @@ describe('REST API', () => {
     expect(r.body).toMatchObject({ total: 0, data: [] });
   });
 });
+
+describe('serving the UI', () => {
+  it('serves files and falls back to index.html for app routes', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'specdesk-ui-'));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><div id="root"></div>');
+    mkdirSync(join(dir, 'assets'));
+    writeFileSync(join(dir, 'assets', 'app.js'), 'console.log(1)');
+    const ui = await createServer({ db, model, uiDir: dir });
+    try {
+      const home = await ui.inject({ method: 'GET', url: '/' });
+      expect(home.statusCode).toBe(200);
+      expect(home.body).toContain('id="root"');
+      const route = await ui.inject({ method: 'GET', url: '/purchase_order/123?x=1' });
+      expect(route.headers['content-type']).toContain('text/html');
+      expect(route.body).toContain('id="root"');
+      const js = await ui.inject({ method: 'GET', url: '/assets/app.js' });
+      expect(js.headers['content-type']).toContain('javascript');
+      const api = await ui.inject({ method: 'GET', url: '/api/v1/item' });
+      expect(api.statusCode).toBe(401);
+      const missing = await ui.inject({ method: 'GET', url: '/api/v1/_auth/nope' });
+      expect(missing.headers['content-type']).toContain('application/json');
+    } finally {
+      await ui.close();
+    }
+  });
+});

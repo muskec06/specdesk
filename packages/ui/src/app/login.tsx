@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useState, type FormEvent } from 'react';
+import { Button } from '../components/button.js';
+import { ErrorState } from '../components/feedback.js';
+import { Input } from '../components/fields.js';
+import { t, type Lang } from '../i18n.js';
+import { SourceError, type AppSource, type Session } from '../model/source.js';
+
+/** Tenants offered by an AU003 message: `choose a tenant: <id> (<name>), …` (our server's format). */
+export function tenantChoices(message: string): { id: string; name: string }[] {
+  return [...message.matchAll(/([0-9a-f-]{36}) \(([^)]*)\)/g)].map((m) => ({
+    id: m[1]!,
+    name: m[2]!,
+  }));
+}
+
+export interface LoginPageProps {
+  source: AppSource;
+  lang: Lang;
+  notice?: string;
+  onSignedIn: (s: Session) => void;
+}
+
+export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [tenant, setTenant] = useState('');
+  const [tenants, setTenants] = useState<{ id: string; name: string }[]>([]);
+  const [error, setError] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    setBusy(true);
+    setError([]);
+    try {
+      onSignedIn(await source.login(email, password, tenant || undefined));
+    } catch (x) {
+      if (x instanceof SourceError) {
+        const choice = x.issues.find((i) => i.code === 'AU003');
+        const options = choice ? tenantChoices(choice.message) : [];
+        if (options.length) {
+          setTenants(options);
+          setTenant(options[0]!.id);
+        } else setError(x.issues.map((i) => i.message));
+      } else setError([String(x)]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-bg p-4">
+      <form
+        onSubmit={(e) => void submit(e)}
+        className="flex w-full max-w-sm flex-col gap-4 rounded-sd border border-border bg-surface p-6 shadow-sm"
+        aria-labelledby="login-title"
+      >
+        <h1 id="login-title" className="text-lg font-semibold">
+          {t('login.title', lang)}
+        </h1>
+        {notice ? <p className="text-sm text-muted">{notice}</p> : null}
+        <label className="flex flex-col gap-1 text-sm">
+          {t('login.email', lang)}
+          <Input
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {t('login.password', lang)}
+          <Input
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        {tenants.length ? (
+          <label className="flex flex-col gap-1 text-sm">
+            {t('login.tenant', lang)}
+            <select
+              className="h-row rounded-sd-sm border border-border bg-surface px-pad"
+              value={tenant}
+              onChange={(e) => setTenant(e.target.value)}
+            >
+              {tenants.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {error.length ? <ErrorState lang={lang} lines={error} /> : null}
+        <Button type="submit" variant="primary" loading={busy}>
+          {t('action.signIn', lang)}
+        </Button>
+      </form>
+    </main>
+  );
+}

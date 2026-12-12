@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { SpecModel } from '@specdesk/spec/browser';
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useParams } from 'react-router';
+import { Spinner } from '../components/feedback.js';
+import { label, t, type Lang } from '../i18n.js';
+import { SourceError, type AppSource, type Me } from '../model/source.js';
+import { AppContext, loadPrefs, savePrefs, useApp, type AppState, type Theme } from './context.js';
+import { LoginPage } from './login.js';
+import { Shell } from './shell.js';
+
+export interface AppProps {
+  source: AppSource;
+  /** Tests: start at this path in memory instead of the browser URL. */
+  initialPath?: string;
+}
+
+function Home() {
+  const { me, lang } = useApp();
+  return (
+    <section className="flex flex-col gap-2">
+      <h1 className="text-xl font-semibold">
+        {t('home.title', lang, { name: me.user.full_name ?? me.user.email })}
+      </h1>
+      <p className="text-sm text-muted">{t('home.hint', lang, { keys: 'Ctrl/⌘ K' })}</p>
+    </section>
+  );
+}
+
+/** Object screens; list and form content arrive in faz-3/05 and 06. */
+function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
+  const { model, lang } = useApp();
+  const { object = '', id } = useParams();
+  const def = model.objects.find((o) => o.name === object);
+  if (!def) return <Navigate to="/" replace />;
+  const title = label(def.label, lang);
+  return (
+    <section>
+      <h1 className="text-xl font-semibold">{title}</h1>
+      <p className="text-sm text-muted" data-testid="page">
+        {mode === 'list' ? `${object}` : `${object}/${id ?? 'new'}`}
+      </p>
+    </section>
+  );
+}
+
+type Status =
+  { kind: 'loading' } | { kind: 'out'; notice?: string } | { kind: 'in'; me: Me; model: SpecModel };
+
+function Root({ source }: { source: AppSource }) {
+  const [status, setStatus] = useState<Status>({ kind: 'loading' });
+  const [prefs, setPrefs] = useState(loadPrefs);
+
+  const load = useCallback(async () => {
+    try {
+      const [me, model] = await Promise.all([source.me(), source.spec()]);
+      setStatus({ kind: 'in', me, model });
+    } catch (e) {
+      if (e instanceof SourceError && e.status === 401) setStatus({ kind: 'out' });
+      else setStatus({ kind: 'out', notice: e instanceof Error ? e.message : String(e) });
+    }
+  }, [source]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+  useEffect(() => {
+    document.documentElement.dataset['theme'] = prefs.theme;
+    document.documentElement.lang = prefs.lang;
+    savePrefs(prefs);
+  }, [prefs]);
+
+  // Any 401 from a data query means the session ended.
+  const client = useMemo(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+        queryCache: new QueryCache({
+          onError: (e) => {
+            if (e instanceof SourceError && e.status === 401) {
+              setStatus({ kind: 'out', notice: t('session.expired', loadPrefs().lang) });
+            }
+          },
+        }),
+      }),
+    [],
+  );
+
+  if (status.kind === 'loading') {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+  if (status.kind === 'out') {
+    return (
+      <LoginPage
+        source={source}
+        lang={prefs.lang}
+        {...(status.notice ? { notice: status.notice } : {})}
+        onSignedIn={() => void load()}
+      />
+    );
+  }
+
+  const state: AppState = {
+    model: status.model,
+    source,
+    me: status.me,
+    lang: prefs.lang,
+    setLang: (lang: Lang) => setPrefs((p) => ({ ...p, lang })),
+    theme: prefs.theme,
+    setTheme: (theme: Theme) => setPrefs((p) => ({ ...p, theme })),
+    signOut: async () => {
+      try {
+        await source.logout();
+      } finally {
+        client.clear();
+        setStatus({ kind: 'out' });
+      }
+    },
+  };
+  return (
+    <QueryClientProvider client={client}>
+      <AppContext.Provider value={state}>
+        <Shell>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Navigate to="/" replace />} />
+            <Route path="/:object" element={<ObjectPage mode="list" />} />
+            <Route path="/:object/new" element={<ObjectPage mode="form" />} />
+            <Route path="/:object/:id" element={<ObjectPage mode="form" />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Shell>
+      </AppContext.Provider>
+    </QueryClientProvider>
+  );
+}
+
+/** The whole app: sign-in gate, shell and routes (D-041). */
+export function App({ source, initialPath }: AppProps): ReactNode {
+  return initialPath === undefined ? (
+    <BrowserRouter>
+      <Root source={source} />
+    </BrowserRouter>
+  ) : (
+    <MemoryRouter initialEntries={[initialPath]}>
+      <Root source={source} />
+    </MemoryRouter>
+  );
+}

@@ -41,6 +41,7 @@ export {
   SourceError,
   createHttpSource,
   type ApiIssue,
+  type AppSource,
   type AuditEntry,
   type DataSource,
   type DocLike,
@@ -48,6 +49,7 @@ export {
   type ListPage,
   type Me,
   type Member,
+  type Session,
 } from './model/source.js';
 export {
   MAX_DEFAULT_COLUMNS,
@@ -68,3 +70,5 @@ export {
   type ViewOptions,
 } from './model/views.js';
 export { renderForm, renderList, renderNav, table } from './text/render.js';
+export { App, type AppProps } from './app/app.js';
+export { useApp, type AppState, type Theme } from './app/context.js';

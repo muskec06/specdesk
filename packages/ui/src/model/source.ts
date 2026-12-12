@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { SpecModel } from '@specdesk/spec/browser';
+
 /** A record as the API returns it. */
 export type DocLike = {
   id: string;
@@ -31,6 +33,14 @@ export interface Member {
 export interface Me {
   user: Member;
   tenant_id: string;
+  tenant?: { id: string; name: string } | null;
+  roles: string[];
+}
+
+export interface Session {
+  token: string;
+  user: Member;
+  tenant: { id: string; name: string };
   roles: string[];
 }
 
@@ -77,6 +87,14 @@ export interface DataSource {
   me(): Promise<Me>;
 }
 
+/** What the app needs beyond data: sign in and out, and the app spec. */
+export interface AppSource extends DataSource {
+  login(email: string, password: string, tenant?: string): Promise<Session>;
+  logout(): Promise<void>;
+  /** The canonical model (GET /_spec). */
+  spec(): Promise<SpecModel>;
+}
+
 export interface HttpSourceOptions {
   /** Default `/api/v1`. */
   baseUrl?: string;
@@ -86,7 +104,7 @@ export interface HttpSourceOptions {
 }
 
 /** DataSource over the REST API. */
-export function createHttpSource(opts: HttpSourceOptions = {}): DataSource {
+export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
   const base = (opts.baseUrl ?? '/api/v1').replace(/\/$/, '');
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
 
@@ -165,6 +183,16 @@ export function createHttpSource(opts: HttpSourceOptions = {}): DataSource {
     },
     async me() {
       return (await call<{ data: Me }>('GET', '/_auth/me')).data;
+    },
+    async login(email, password, tenant) {
+      const body = tenant ? { email, password, tenant } : { email, password };
+      return (await call<{ data: Session }>('POST', '/_auth/login', body)).data;
+    },
+    async logout() {
+      await call('POST', '/_auth/logout');
+    },
+    async spec() {
+      return call<SpecModel>('GET', '/_spec');
     },
   };
 }

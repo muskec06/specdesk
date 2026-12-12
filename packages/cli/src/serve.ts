@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   MigrationError,
@@ -16,7 +19,18 @@ import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 
 export const SERVE_USAGE =
-  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate]';
+  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only]';
+
+/** The built UI next to the installed @specdesk/ui package, if it was built. */
+export function builtUiDir(): string | undefined {
+  try {
+    const pkg = createRequire(import.meta.url).resolve('@specdesk/ui/package.json');
+    const dir = join(dirname(pkg), 'dist-app');
+    return existsSync(join(dir, 'index.html')) ? dir : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const usage = (message: string): CliResult => ({
   code: 2,
@@ -45,6 +59,7 @@ export async function serveCommand(
         port: { type: 'string' },
         host: { type: 'string' },
         migrate: { type: 'boolean' },
+        'api-only': { type: 'boolean' },
       },
     });
   } catch (e) {
@@ -96,10 +111,14 @@ export async function serveCommand(
     return fail([...e.issues.map(formatMigrationIssue), 'nothing applied']);
   }
 
-  const app = await createServer({ db, model });
+  const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
+  const app = await createServer({ db, model, ...(uiDir ? { uiDir } : {}) });
   const address = await app.listen({ port, host: parsed.values.host ?? '127.0.0.1' });
   const objects = model.objects.length;
   notes.unshift(`serving ${model.app.name} (${objects} objects) on ${address}/api/v1`);
+  notes.push(
+    uiDir ? `UI on ${address}/` : 'no UI (build it: pnpm --filter @specdesk/ui build:app)',
+  );
   return {
     result: { code: 0, stdout: notes.join('\n'), stderr: '' },
     close: async () => {

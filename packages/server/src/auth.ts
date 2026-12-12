@@ -113,10 +113,14 @@ export function authRoutes(api: FastifyInstance, platform: Platform, limiter: Lo
 
   api.get('/_auth/me', async (req) => {
     const user = await platform.getUser(req.ctx.userId!);
+    const tenant = (await platform.tenantsOf(req.ctx.userId!)).find(
+      (t) => t.id === req.ctx.tenantId,
+    );
     return {
       data: {
         user,
         tenant_id: req.ctx.tenantId,
+        tenant: tenant ? { id: tenant.id, name: tenant.name } : null,
         roles: req.ctx.roles,
         token: { id: req.auth.tokenId, kind: req.auth.kind },
       },

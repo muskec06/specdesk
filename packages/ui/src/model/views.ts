@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { access, can, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, can, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
 import type { ApiIssue, DataSource, DocLike, ListPage } from './source.js';

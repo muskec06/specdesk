@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavLink } from 'react-router';
+import { cn } from '../cn.js';
+import { Button } from '../components/button.js';
+import { label, t } from '../i18n.js';
+import { navigation } from '../model/views.js';
+import { useApp } from './context.js';
+import { CommandPalette } from './palette.js';
+
+function Nav({ onPick }: { onPick?: () => void }) {
+  const { model, me, lang } = useApp();
+  return (
+    <nav aria-label={t('nav.main', lang)} className="flex flex-col gap-0.5 p-2">
+      <NavLink
+        to="/"
+        end
+        onClick={onPick}
+        className={({ isActive }) =>
+          cn(
+            'rounded-sd-sm px-2 py-1.5 text-sm',
+            isActive ? 'bg-accent-soft text-accent' : 'hover:bg-surface-2',
+          )
+        }
+      >
+        {t('nav.home', lang)}
+      </NavLink>
+      {navigation(model, { lang, roles: me.roles }).map((n) => (
+        <NavLink
+          key={n.object}
+          to={n.href}
+          onClick={onPick}
+          className={({ isActive }) =>
+            cn(
+              'rounded-sd-sm px-2 py-1.5 text-sm',
+              isActive ? 'bg-accent-soft text-accent' : 'hover:bg-surface-2',
+            )
+          }
+        >
+          {n.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+/** Layout of the signed-in app: sidebar, top bar, palette (Ctrl/Cmd+K). */
+export function Shell({ children }: { children: ReactNode }) {
+  const { model, me, lang, setLang, theme, setTheme, signOut } = useApp();
+  const [palette, setPalette] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPalette((p) => !p);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  return (
+    <div className="flex min-h-screen bg-bg text-text">
+      <aside className="hidden w-60 shrink-0 border-r border-border bg-surface md:block">
+        <div className="px-4 py-3 font-semibold">{label(model.app.label, lang)}</div>
+        <Nav />
+      </aside>
+      {drawer ? (
+        <div
+          className="fixed inset-0 z-40 md:hidden"
+          role="dialog"
+          aria-label={t('nav.menu', lang)}
+        >
+          <button
+            type="button"
+            aria-label={t('action.close', lang)}
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setDrawer(false)}
+          />
+          <aside className="absolute inset-y-0 left-0 w-64 bg-surface">
+            <Nav onPick={() => setDrawer(false)} />
+          </aside>
+        </div>
+      ) : null}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 items-center gap-2 border-b border-border bg-surface px-3">
+          <Button variant="ghost" size="sm" className="md:hidden" onClick={() => setDrawer(true)}>
+            {t('nav.menu', lang)}
+          </Button>
+          <span className="truncate text-sm text-muted">{me.tenant?.name}</span>
+          <div className="ml-auto flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPalette(true)}
+              aria-keyshortcuts="Control+K Meta+K"
+            >
+              ⌘K
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setLang(lang === 'en' ? 'tr' : 'en')}>
+              {t('lang.switch', lang)}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('theme.toggle', lang)}
+              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+            >
+              {theme === 'light' ? '☾' : '☀'}
+            </Button>
+            <span className="hidden px-2 text-sm sm:inline">
+              {me.user.full_name ?? me.user.email}
+            </span>
+            <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+              {t('action.signOut', lang)}
+            </Button>
+          </div>
+        </header>
+        <main className="min-w-0 flex-1 p-4">{children}</main>
+      </div>
+      <CommandPalette open={palette} onOpenChange={setPalette} />
+    </div>
+  );
+}

@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { SpecModel } from '@specdesk/spec/browser';
+import { createContext, useContext } from 'react';
+import type { Lang } from '../i18n.js';
+import type { AppSource, Me } from '../model/source.js';
+
+export type Theme = 'light' | 'dark';
+
+export interface AppState {
+  model: SpecModel;
+  source: AppSource;
+  me: Me;
+  lang: Lang;
+  setLang: (lang: Lang) => void;
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+  signOut: () => Promise<void>;
+}
+
+export const AppContext = createContext<AppState | null>(null);
+
+/** The signed-in app state; only inside the shell. */
+export function useApp(): AppState {
+  const s = useContext(AppContext);
+  if (!s) throw new Error('useApp outside <AppContext>');
+  return s;
+}
+
+const KEY = 'specdesk.prefs';
+
+/** Language and theme, kept in localStorage. */
+export function loadPrefs(): { lang: Lang; theme: Theme } {
+  try {
+    const p = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? '{}') as {
+      lang?: string;
+      theme?: string;
+    };
+    return { lang: p.lang === 'tr' ? 'tr' : 'en', theme: p.theme === 'dark' ? 'dark' : 'light' };
+  } catch {
+    return { lang: 'en', theme: 'light' };
+  }
+}
+
+export function savePrefs(p: { lang: Lang; theme: Theme }): void {
+  try {
+    globalThis.localStorage?.setItem(KEY, JSON.stringify(p));
+  } catch {
+    // Private mode or no storage: preferences last for this page only.
+  }
+}

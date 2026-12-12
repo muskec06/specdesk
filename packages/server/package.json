@@ -16,6 +16,7 @@
     "dist"
   ],
   "dependencies": {
+    "@fastify/static": "^11.0.0",
     "@specdesk/core": "workspace:*",
     "@specdesk/spec": "workspace:*",
     "fastify": "^5.12.9"
