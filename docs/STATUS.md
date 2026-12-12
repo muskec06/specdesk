@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-3/09-faz-4-plani
-**Report counter:** 4/4 (report in 09) completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-12 Phase 3 interim](reports/2026-12-12-faz-3-ara.md)
-**Completed phases:** 0, 1, 2
+**Next step:** faz-4/01-view-spec
+**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-12 Phase 3 end](reports/2026-12-12-faz-3-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3
 
 ## Phases
 
@@ -15,27 +15,28 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 0 | Foundation (toolchain, spec v0, validator) | done |
 | 1 | Data layer (spec → schema, CRUD) | done |
 | 2 | API and authorization | done |
-| 3 | UI core (shell, list, form) | active |
-| 4 | View language (kanban, master-detail, dashboard, custom page) | pending |
+| 3 | UI core (shell, list, form) | done |
+| 4 | View language (kanban, master-detail, dashboard, custom page) | active |
 | 5 | Business logic (hooks, workflow, computed fields) | pending |
 | 6 | Agent tooling (MCP, scaffold, eval) | pending |
 | 7 | Low-code studio | pending |
 | 8 | Reports, print, files, i18n | pending |
 | 9 | Productization (Docker, docs, demo) | pending |
 
-## Phase 3 — UI core
+## Phase 4 — View language
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-ui-package](steps/faz-3/01-ui-package.md) | done | 88d0359 |
-| [02-view-model](steps/faz-3/02-view-model.md) | done | 92d14d6 |
-| [03-render-text](steps/faz-3/03-render-text.md) | done | 49b95ef |
-| [04-app-shell](steps/faz-3/04-app-shell.md) | done | ddbca91 |
-| [05-list-view](steps/faz-3/05-list-view.md) | done | 51e78eb |
-| [06-form-view](steps/faz-3/06-form-view.md) | done | 04364b3 |
-| [07-link-and-table-editors](steps/faz-3/07-link-and-table-editors.md) | done | 3f1c3ae |
-| [08-ui-e2e](steps/faz-3/08-ui-e2e.md) | done | 7c81cd6 |
-| [09-faz-4-plani](steps/faz-3/09-faz-4-plani.md) | pending | |
+| [01-view-spec](steps/faz-4/01-view-spec.md) | pending | |
+| [02-list-and-form-views](steps/faz-4/02-list-and-form-views.md) | pending | |
+| [03-saved-filters-and-bulk-actions](steps/faz-4/03-saved-filters-and-bulk-actions.md) | pending | |
+| [04-kanban](steps/faz-4/04-kanban.md) | pending | |
+| [05-master-detail](steps/faz-4/05-master-detail.md) | pending | |
+| [06-dashboard](steps/faz-4/06-dashboard.md) | pending | |
+| [07-calendar](steps/faz-4/07-calendar.md) | pending | |
+| [08-custom-page](steps/faz-4/08-custom-page.md) | pending | |
+| [09-views-e2e](steps/faz-4/09-views-e2e.md) | pending | |
+| [10-faz-5-plani](steps/faz-4/10-faz-5-plani.md) | pending | |
 
 ## Latest handoff notes
 

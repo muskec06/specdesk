@@ -1,4 +1,46 @@
+# Phase 3 — handoff notes (archived)
 
+## Phase 3 — UI core
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-ui-package](../steps/faz-3/01-ui-package.md) | done | 88d0359 |
+| [02-view-model](../steps/faz-3/02-view-model.md) | done | 92d14d6 |
+| [03-render-text](../steps/faz-3/03-render-text.md) | done | 49b95ef |
+| [04-app-shell](../steps/faz-3/04-app-shell.md) | done | ddbca91 |
+| [05-list-view](../steps/faz-3/05-list-view.md) | done | 51e78eb |
+| [06-form-view](../steps/faz-3/06-form-view.md) | done | 04364b3 |
+| [07-link-and-table-editors](../steps/faz-3/07-link-and-table-editors.md) | done | 3f1c3ae |
+| [08-ui-e2e](../steps/faz-3/08-ui-e2e.md) | done | 7c81cd6 |
+| [09-faz-4-plani](../steps/faz-3/09-faz-4-plani.md) | done | (see faz-4 start) |
+
+### 01-ui-package — done (88d0359)
+- Has: packages/ui — styles/tokens.css (CSS vars + Tailwind `@theme inline`), i18n.ts (`t`, `label`, `Lang`), components/ (button, fields, feedback, overlays), gallery.tsx (Vite entry, `build:app` → dist-app)
+- Next step uses: `label(text, lang)` for spec labels; ui tsconfig references only spec — add `../core` reference for the record-service adapter
+- Run: `pnpm -s exec vitest run --project ui`
+- Decision: none new (D-041 applied); Vitest `projects` node + ui (jsdom, setup polyfills for Radix)
+- Open: import user-event as `{ userEvent }` (NodeNext types)
+
+### 02-view-model — done (92d14d6)
+- Has: packages/ui/src/model — source.ts (`DataSource`, `createHttpSource`, `SourceError`), format.ts (`formatValue`, `recordTitle`), views.ts (`navigation`, `defaultColumns`, `listView`, `formView`, `loadListView`, `loadFormView`); src/node/record-source.ts (`createRecordSource(db, model, ctx)`)
+- Next step uses: `loadListView/loadFormView(source, model, object, …, {lang, roles, userId})` → print view models; examples seed for `--seed`
+- Run: `pnpm -s exec vitest run --project ui`
+- Decision: D-045
+- Open: tests that need PGlite in packages/ui use `// @vitest-environment node` on line 2
+
+### 03-render-text — done (49b95ef)
+- Has: packages/ui/src/text/render.ts (`renderList`, `renderForm`, `renderNav`, `table`); packages/cli/src/render.ts (`renderCommand`); core data/sample.ts (`sampleData`, `creationOrder`, `SAMPLE_NOW`); goldens packages/cli/fixtures/render/*.txt
+- Next step uses: `navigation(model, {lang, roles})`, `createHttpSource()`, `/_auth/login|me|logout`; serve built UI from packages/ui/dist-app
+- Run: `pnpm specdesk render --text examples/purchasing /purchase_order/@1`
+- Decision: D-046
+- Open: create form does not show defaults yet (today/now) — handle in 06-form-view
+
+### 04-app-shell — done (ddbca91)
+- Has: ui/src/app (App, Root sign-in gate, Shell nav/header, LoginPage, CommandPalette, useApp context); main.tsx; createHttpSource is AppSource (login/logout/spec); @specdesk/spec/browser; server `uiDir` (@fastify/static + SPA fallback); serve finds ui dist-app (`--api-only`)
+- Next step uses: ObjectPage placeholder in app.tsx → replace with list/form screens; useApp() gives model, source, me, lang; QueryClient 401 → login
+- Run: pnpm vitest run --project ui packages/ui/src/app
+- Decision: D-047 (SPA served by serve, prefs in localStorage, browser-only spec entry)
+- Open: 401-from-query path untested until 05 adds queries; `/_auth/me` now returns tenant {id,name}
 
 ### 05-list-view — done (51e78eb)
 - Has: ui/src/app/list.tsx (`ListPage`: FilterBar, TanStack Table, pager, skeleton/empty/error, keys); model/filters.ts (`parseFilters`, `addFilter`, `removeFilter`, `toggleSort`, `sortOf`, `pageQuery`, `operatorsFor`, `filterableFields`); components `NativeSelect`; Column has `type`; testing/fake-source.ts (`fakeSource`)
