@@ -3,3 +3,4 @@ export { createServer, type ServerOptions } from './app.js';
 export { API_PREFIX, SESSION_COOKIE } from './constants.js';
 export { toOpenApi } from './openapi.js';
 export { API_CODES, ApiError, QueryError, toHttp, type ApiCode, type ApiIssue } from './errors.js';
+export { LOGIN_LIMIT, LoginLimiter } from './auth.js';

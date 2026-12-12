@@ -17,6 +17,18 @@ export interface ApiIssue {
 
 export const API_CODES = {
   AU001: { status: 401, title: 'not signed in', hint: 'send Authorization: Bearer <token>' },
+  AU002: {
+    status: 401,
+    title: 'wrong email or password',
+    hint: 'check both; an admin can reset the password with specdesk admin',
+  },
+  AU003: { status: 422, title: 'tenant required', hint: 'pass tenant: <id>' },
+  AU004: { status: 429, title: 'too many attempts', hint: 'wait and try again later' },
+  AU005: {
+    status: 403,
+    title: 'roles beyond this token',
+    hint: 'a key may only get roles the current token has',
+  },
   AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
   AP002: {
     status: 428,

@@ -8,10 +8,10 @@ import { hashPassword, verifyPassword } from './password.js';
 
 export type TokenKind = 'session' | 'api_key';
 
-export interface Tenant {
+export type Tenant = {
   id: string;
   name: string;
-}
+};
 
 // A type alias (not an interface) so it fits the Row constraint of db.query.
 export type User = {
@@ -19,6 +19,16 @@ export type User = {
   email: string;
   full_name: string | null;
   active: boolean;
+};
+
+export type KeyInfo = {
+  id: string;
+  name: string | null;
+  /** null = all roles of the member. */
+  roles: string[] | null;
+  expires_at: string | null;
+  last_used_at: string | null;
+  created_at: string;
 };
 
 export interface IssuedToken {
@@ -41,7 +51,7 @@ export interface IssueOptions {
 export class PlatformError extends Error {
   constructor(
     readonly target: string,
-    readonly code: 'PL001' | 'PL002' | 'PL003',
+    readonly code: 'PL001' | 'PL002' | 'PL003' | 'PL004' | 'PL005',
     readonly detail: string,
   ) {
     super(`${target} ${code} ${detail}`);
@@ -84,6 +94,37 @@ export function createPlatform(db: Db) {
       await db.query(sql`INSERT INTO sd_core.users (id, email, full_name, password_hash)
         VALUES (${id}, ${email}, ${input.full_name ?? null}, ${hash})`);
       return { id, email, full_name: input.full_name ?? null, active: true };
+    },
+
+    async getUser(id: string): Promise<User | undefined> {
+      const [u] = await db.query<User>(
+        sql`SELECT id, email, full_name, active FROM sd_core.users WHERE id = ${id}`,
+      );
+      return u;
+    },
+
+    async findUserByEmail(email: string): Promise<User | undefined> {
+      const [u] = await db.query<User>(
+        sql`SELECT id, email, full_name, active FROM sd_core.users WHERE lower(email) = lower(${email.trim()})`,
+      );
+      return u;
+    },
+
+    /** Tenants a user belongs to, with the user's roles there (by name). */
+    async tenantsOf(userId: string): Promise<(Tenant & { roles: string[] })[]> {
+      return db.query<Tenant & { roles: string[] }>(sql`
+        SELECT t.id, t.name, m.roles FROM sd_core.memberships m
+        JOIN sd_core.tenants t ON t.id = m.tenant_id
+        WHERE m.user_id = ${userId} ORDER BY t.name, t.id`);
+    },
+
+    /** Live (not revoked) API keys of a user in a tenant; never the secret. */
+    async listKeys(tenantId: string, userId: string): Promise<KeyInfo[]> {
+      return db.query<KeyInfo>(sql`
+        SELECT id, name, roles, expires_at, last_used_at, created_at FROM sd_core.tokens
+        WHERE tenant_id = ${tenantId} AND user_id = ${userId} AND kind = 'api_key'
+          AND revoked_at IS NULL
+        ORDER BY created_at, id`);
     },
 
     async setActive(userId: string, active: boolean): Promise<void> {
@@ -141,15 +182,18 @@ export function createPlatform(db: Db) {
      */
     async resolveToken(
       token: string,
-    ): Promise<(Ctx & { userId: string; roles: string[]; tokenId: string }) | undefined> {
+    ): Promise<
+      (Ctx & { userId: string; roles: string[]; tokenId: string; kind: TokenKind }) | undefined
+    > {
       const [row] = await db.query<{
         id: string;
+        kind: TokenKind;
         user_id: string;
         tenant_id: string;
         roles: string[] | null;
         member_roles: string[];
       }>(sql`
-        SELECT t.id, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles
+        SELECT t.id, t.kind, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles
         FROM sd_core.tokens t
         JOIN sd_core.users u ON u.id = t.user_id AND u.active
         JOIN sd_core.memberships m ON m.tenant_id = t.tenant_id AND m.user_id = t.user_id
@@ -161,13 +205,27 @@ export function createPlatform(db: Db) {
         row.roles === null
           ? row.member_roles
           : row.roles.filter((r) => row.member_roles.includes(r));
-      return { tenantId: row.tenant_id, userId: row.user_id, roles, tokenId: row.id };
+      return {
+        tenantId: row.tenant_id,
+        userId: row.user_id,
+        roles,
+        tokenId: row.id,
+        kind: row.kind,
+      };
     },
 
-    async revokeToken(tokenId: string): Promise<void> {
-      await db.query(
-        sql`UPDATE sd_core.tokens SET revoked_at = now() WHERE id = ${tokenId} AND revoked_at IS NULL`,
+    /** Revokes a token; with `owner`, only a token of that user in that tenant. */
+    async revokeToken(
+      tokenId: string,
+      owner?: { tenantId: string; userId: string },
+    ): Promise<boolean> {
+      const mine = owner
+        ? sql` AND tenant_id = ${owner.tenantId} AND user_id = ${owner.userId}`
+        : sql``;
+      const done = await db.query(
+        sql`UPDATE sd_core.tokens SET revoked_at = now() WHERE id = ${tokenId} AND revoked_at IS NULL${mine} RETURNING id`,
       );
+      return done.length > 0;
     },
   };
 }

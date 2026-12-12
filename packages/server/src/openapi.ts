@@ -335,6 +335,113 @@ const dataOf = (name: string): Json => ({
   properties: { data: ref(name) },
 });
 
+const KEY_INFO: Json = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', format: 'uuid' },
+    name: { type: ['string', 'null'] },
+    roles: { type: ['array', 'null'], items: { type: 'string' } },
+    expires_at: { type: ['string', 'null'], format: 'date-time' },
+    last_used_at: { type: ['string', 'null'], format: 'date-time' },
+    created_at: { type: 'string', format: 'date-time' },
+  },
+};
+
+const AUTH_PATHS: Json = {
+  '/_auth/login': {
+    post: {
+      operationId: 'login',
+      tags: ['auth'],
+      summary: 'Sign in; sets the session cookie and returns the session token',
+      security: [],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['email', 'password'],
+              properties: {
+                email: { type: 'string', format: 'email' },
+                password: { type: 'string' },
+                tenant: {
+                  type: 'string',
+                  format: 'uuid',
+                  description: 'needed with several tenants',
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        '200': json(dataOf('Session')),
+        '400': ERRORS['400'],
+        '401': ERRORS['401'],
+        '422': ERRORS['422'],
+        '429': errorResponse('Too many failed attempts (Retry-After header)'),
+      },
+    },
+  },
+  '/_auth/logout': {
+    post: {
+      operationId: 'logout',
+      tags: ['auth'],
+      summary: 'Revoke the current token and clear the cookie',
+      responses: { '204': { description: 'Signed out' }, '401': ERRORS['401'] },
+    },
+  },
+  '/_auth/me': {
+    get: {
+      operationId: 'me',
+      tags: ['auth'],
+      summary: 'The current user, tenant and roles',
+      responses: { '200': json({ type: 'object' }), '401': ERRORS['401'] },
+    },
+  },
+  '/_auth/keys': {
+    get: {
+      operationId: 'list_keys',
+      tags: ['auth'],
+      summary: 'Your live API keys in this tenant (never the secret)',
+      responses: {
+        '200': json({ type: 'object', properties: { data: { type: 'array', items: KEY_INFO } } }),
+        '401': ERRORS['401'],
+      },
+    },
+    post: {
+      operationId: 'create_key',
+      tags: ['auth'],
+      summary: 'Create an API key; the secret is returned once',
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                roles: { type: 'array', items: { type: 'string' }, description: 'subset of yours' },
+                expires_in_days: { type: 'number', exclusiveMinimum: 0 },
+              },
+            },
+          },
+        },
+      },
+      responses: { '201': json({ type: 'object' }, 'Created'), ...ERRORS },
+    },
+  },
+  '/_auth/keys/{id}': {
+    parameters: [ID_PARAM],
+    delete: {
+      operationId: 'revoke_key',
+      tags: ['auth'],
+      summary: 'Revoke one of your API keys',
+      responses: { '204': { description: 'Revoked' }, '401': ERRORS['401'], '404': ERRORS['404'] },
+    },
+  },
+};
+
 /** OpenAPI 3.1 description of the REST API for an app (deterministic). */
 export function toOpenApi(model: SpecModel): Json {
   const objects = [...model.objects].sort((a, b) => a.name.localeCompare(b.name));
@@ -356,6 +463,16 @@ export function toOpenApi(model: SpecModel): Json {
             },
           },
         },
+      },
+    },
+    Session: {
+      type: 'object',
+      properties: {
+        token: { type: 'string' },
+        expires_at: { type: 'string', format: 'date-time' },
+        user: { type: 'object' },
+        tenant: { type: 'object' },
+        roles: { type: 'array', items: { type: 'string' } },
       },
     },
     AuditEntry: {
@@ -390,6 +507,7 @@ export function toOpenApi(model: SpecModel): Json {
       },
     },
   };
+  Object.assign(paths, AUTH_PATHS);
   for (const o of objects) for (const [k, v] of objectPaths(o)) paths[k] = v;
   return {
     openapi: '3.1.0',
@@ -400,7 +518,10 @@ export function toOpenApi(model: SpecModel): Json {
     },
     servers: [{ url: API_PREFIX }],
     security: [{ bearer: [] }, { session: [] }],
-    tags: objects.map((o) => ({ name: o.name, description: o.label['en'] ?? o.name })),
+    tags: [
+      { name: 'auth', description: 'Sign in, sessions and API keys' },
+      ...objects.map((o) => ({ name: o.name, description: o.label['en'] ?? o.name })),
+    ],
     paths,
     components: {
       schemas,

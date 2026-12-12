@@ -8,9 +8,11 @@ import {
   type Ctx,
   type Db,
   type Doc,
+  type TokenKind,
 } from '@specdesk/core';
 import type { SpecModel } from '@specdesk/spec';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { LoginLimiter, PUBLIC_ROUTES, authRoutes } from './auth.js';
 import { API_PREFIX, SESSION_COOKIE } from './constants.js';
 import { ApiError, QueryError, toHttp } from './errors.js';
 import { toOpenApi } from './openapi.js';
@@ -20,11 +22,14 @@ export interface ServerOptions {
   model: SpecModel;
   /** Fastify logger; off by default (tests, CLI prints its own line). */
   logger?: boolean;
+  /** Login failure limiter; one per server by default. */
+  limiter?: LoginLimiter;
 }
 
 declare module 'fastify' {
   interface FastifyRequest {
     ctx: Ctx;
+    auth: { tokenId: string; kind: TokenKind };
   }
 }
 
@@ -72,6 +77,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   };
 
   app.decorateRequest('ctx', null as unknown as Ctx);
+  app.decorateRequest('auth', null as unknown as FastifyRequest['auth']);
   app.setErrorHandler((e, req, reply) => {
     const { status, errors } = toHttp(e);
     if (status >= 500) req.log.error(e);
@@ -87,12 +93,15 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   await app.register(
     async (api) => {
       api.addHook('onRequest', async (req) => {
+        if (PUBLIC_ROUTES.has(req.routeOptions.url?.slice(API_PREFIX.length) ?? '')) return;
         const token = tokenOf(req);
         const ctx = token ? await platform.resolveToken(token) : undefined;
         if (!ctx)
           throw new ApiError('token', 'AU001', token ? 'token is invalid or expired' : 'no token');
         req.ctx = { tenantId: ctx.tenantId, userId: ctx.userId, roles: ctx.roles };
+        req.auth = { tokenId: ctx.tokenId, kind: ctx.kind };
       });
+      authRoutes(api, platform, opts.limiter ?? new LoginLimiter());
 
       const openapi = toOpenApi(model);
       api.get('/_spec', async () => model);

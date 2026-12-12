@@ -7,6 +7,7 @@ export {
   createPlatform,
   type IssueOptions,
   type IssuedToken,
+  type KeyInfo,
   type Platform,
   type Tenant,
   type TokenKind,

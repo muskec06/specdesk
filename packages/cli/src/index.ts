@@ -9,6 +9,7 @@ import {
   type Code,
   type Diagnostic,
 } from '@specdesk/spec';
+import { adminCommand } from './admin.js';
 import { dbCommand } from './db.js';
 import { serveCommand } from './serve.js';
 import { toOpenApi } from '@specdesk/server';
@@ -29,13 +30,24 @@ const USAGE = [
   '  schema                         print the spec language summary',
   '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '                                 migrate a database to the spec (or DATABASE_URL)',
+  '  admin <command>                tenants, users, members, API keys (run for usage)',
   '  openapi <dir>                  print the OpenAPI 3.1 document of the REST API',
   '  serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate]',
   '                                 serve the REST API at /api/v1 (or DATABASE_URL)',
   '  --version',
 ].join('\n');
 
-const COMMANDS = ['check', 'explain', 'schema', 'db', 'openapi', 'serve', '--version', '--help'];
+const COMMANDS = [
+  'check',
+  'explain',
+  'schema',
+  'db',
+  'admin',
+  'openapi',
+  'serve',
+  '--version',
+  '--help',
+];
 
 const ok = (stdout: string): CliResult => ({ code: 0, stdout, stderr: '' });
 const usageError = (message: string, hint = "run 'specdesk --help'"): CliResult => ({
@@ -70,6 +82,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return dbCommand(rest);
     case 'openapi':
       return openapi(rest);
+    case 'admin':
+      return adminCommand(rest);
     case 'serve': {
       const s = await serveCommand(rest);
       if (s.close) {
