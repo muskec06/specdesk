@@ -72,7 +72,11 @@ export interface FormField {
   error?: string;
   options?: { value: string; label: string }[];
   link?: { object: string; href?: string };
-  table?: { columns: Column[]; rows: { cells: Cell[]; errors: string[] }[] };
+  table?: {
+    columns: Column[];
+    /** `errors`: `field: CODE message` lines; `issues`: the same by child field. */
+    rows: { cells: Cell[]; errors: string[]; issues: Record<string, string> }[];
+  };
 }
 
 export interface FormViewModel {
@@ -299,13 +303,18 @@ export function formView(
             type: c.type,
             align: alignOf(c),
           })),
-          rows: rows.map((r, i) => ({
-            cells: cols.map((c) => cell(c, r[c.name], fmt)),
-            errors: cols.flatMap((c) => {
+          rows: rows.map((r, i) => {
+            const issues: Record<string, string> = {};
+            for (const c of cols) {
               const e = issueAt(`${object}.${f.name}[${i}].${c.name}`);
-              return e ? [`${c.name}: ${e}`] : [];
-            }),
-          })),
+              if (e) issues[c.name] = e;
+            }
+            return {
+              cells: cols.map((c) => cell(c, r[c.name], fmt)),
+              errors: Object.entries(issues).map(([k, e]) => `${k}: ${e}`),
+              issues,
+            };
+          }),
         };
       }
       return ff;

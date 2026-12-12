@@ -6,163 +6,16 @@ import { Link, useBlocker, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { ErrorState } from '../components/feedback.js';
-import { Checkbox, Input, NativeSelect, Textarea } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue } from '../model/format.js';
 import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
 import { formView, loadFormData, type FormField } from '../model/views.js';
 import { useApp } from './context.js';
-
-const labelClass = (required: boolean) =>
-  cn('text-xs font-medium text-muted', required && "after:ml-0.5 after:content-['*']");
-
-/** Editor value → API value; empty means no value. */
-function toApi(type: Field['type'], v: unknown): unknown {
-  if (typeof v !== 'string') return v ?? null;
-  const s = v.trim();
-  if (s === '') return null;
-  if (type === 'int') return /^-?\d+$/.test(s) ? Number(s) : s;
-  if (type === 'datetime') return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s) ? `${s}:00.000Z` : s;
-  return type === 'text' || type === 'longtext' ? v : s;
-}
-
-/** API value → editor value (datetimes edit in UTC, like they display). */
-function toEditor(type: Field['type'], v: unknown): string {
-  if (v === null || v === undefined) return '';
-  if (type === 'datetime' && typeof v === 'string') return v.slice(0, 16);
-  return String(v);
-}
-
-const INPUT_TYPE: Partial<Record<Field['type'], string>> = {
-  int: 'number',
-  date: 'date',
-  datetime: 'datetime-local',
-};
-const FORMAT_TYPE = { email: 'email', phone: 'tel', url: 'url' } as const;
-
-function Widget({
-  f,
-  def,
-  value,
-  onChange,
-  lang,
-}: {
-  f: FormField;
-  def: Field;
-  value: unknown;
-  onChange: (v: unknown) => void;
-  lang: Lang;
-}) {
-  const id = `f-${f.name}`;
-  const common = {
-    id,
-    'aria-invalid': f.error ? true : undefined,
-    'aria-describedby': f.error ? `${id}-error` : undefined,
-    'aria-required': f.required || undefined,
-  };
-  switch (f.type) {
-    case 'longtext':
-      return (
-        <Textarea
-          {...common}
-          value={toEditor(f.type, value)}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      );
-    case 'bool':
-      return (
-        <Checkbox
-          id={id}
-          aria-label={f.label}
-          checked={value === true}
-          onCheckedChange={(v) => onChange(v)}
-        />
-      );
-    case 'select':
-      return (
-        <NativeSelect
-          {...common}
-          className="w-full"
-          value={toEditor(f.type, value)}
-          onChange={(e) => onChange(e.target.value)}
-        >
-          <option value="">{t('select.placeholder', lang)}</option>
-          {(f.options ?? []).map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </NativeSelect>
-      );
-    default: {
-      const type =
-        INPUT_TYPE[f.type] ?? (def.format ? FORMAT_TYPE[def.format] : undefined) ?? 'text';
-      const numeric = f.type === 'decimal' || f.type === 'money';
-      return (
-        <div className="flex items-center gap-2">
-          <Input
-            {...common}
-            type={type}
-            inputMode={numeric ? 'decimal' : undefined}
-            className={cn(numeric && 'text-right tabular-nums')}
-            value={toEditor(f.type, value)}
-            onChange={(e) => onChange(e.target.value)}
-          />
-          {f.type === 'datetime' ? (
-            <span className="text-xs text-muted">{t('form.utc', lang)}</span>
-          ) : null}
-        </div>
-      );
-    }
-  }
-}
+import { TableEditor } from './table-editor.js';
+import { Widget, editableField, labelClass, rowsToApi, toApi } from './widgets.js';
 
 function ReadOnly({ f, lang }: { f: FormField; lang: Lang }): ReactNode {
-  if (f.table) {
-    return (
-      <div className="overflow-x-auto rounded-sd border border-border">
-        <table className="w-full text-sm" aria-labelledby={`f-${f.name}-label`}>
-          <thead className="bg-surface-2 text-left text-xs text-muted">
-            <tr>
-              {f.table.columns.map((c) => (
-                <th
-                  key={c.field}
-                  className={cn('px-pad py-1 font-medium', c.align === 'right' && 'text-right')}
-                >
-                  {c.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {f.table.rows.map((r, i) => (
-              <tr key={i} className="border-t border-border">
-                {r.cells.map((c, j) => (
-                  <td
-                    key={j}
-                    className={cn(
-                      'px-pad py-1',
-                      f.table!.columns[j]?.align === 'right' && 'text-right tabular-nums',
-                    )}
-                  >
-                    {c.href ? <Link to={c.href}>{c.text}</Link> : c.text}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {f.table.rows
-          .flatMap((r, i) => r.errors.map((e) => `#${i + 1} ${e}`))
-          .map((e) => (
-            <p key={e} className="px-pad py-1 text-xs text-danger">
-              {e}
-            </p>
-          ))}
-      </div>
-    );
-  }
   if (f.type === 'attachment') {
     return (
       <p className="text-sm text-muted" aria-labelledby={`f-${f.name}-label`}>
@@ -255,6 +108,8 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
     queryFn: async () => (await loadFormData(source, model, object, id)) ?? null,
   });
   const [values, setValues] = useState<Record<string, unknown>>({});
+  const [picked, setPicked] = useState<Map<string, string>>(new Map());
+  const onTitle = (key: string, title: string) => setPicked((m) => new Map(m).set(key, title));
   const [issues, setIssues] = useState<ApiIssue[]>([]);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -285,10 +140,15 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
         {
           values,
           issues,
-          titles: data.data.titles,
+          titles: new Map([...data.data.titles, ...picked]),
         },
       )
     : undefined;
+  const defOf = (name: string) => def.fields.find((x) => x.name === name)!;
+  const apiValue = (name: string, v: unknown) => {
+    const fd = defOf(name);
+    return fd.type === 'table' ? rowsToApi(fd, v) : toApi(fd.type, v);
+  };
 
   const fail = (e: unknown) => {
     if (e instanceof SourceError) {
@@ -302,14 +162,12 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
     setBusy(true);
     setSaved(false);
     try {
-      const editable = vm.fields.filter(
-        (f) => !f.readonly && !f.table && f.type !== 'attachment' && !f.link,
-      );
+      const editable = vm.fields.filter((f) => !f.readonly && editableField(defOf(f.name)));
       if (vm.mode === 'create') {
         const input: Record<string, unknown> = {};
         for (const f of editable) {
-          const v = toApi(f.type, f.value);
-          if (v !== null) input[f.name] = v;
+          const v = apiValue(f.name, f.value);
+          if (v !== null && !(Array.isArray(v) && v.length === 0)) input[f.name] = v;
         }
         const created: DocLike = await source.insert(object, input);
         dirtyRef.current = false;
@@ -319,11 +177,11 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
       } else {
         const patch: Record<string, unknown> & { version: number } = { version: vm.version! };
         for (const f of editable)
-          if (f.name in values) patch[f.name] = toApi(f.type, values[f.name]);
+          if (f.name in values) patch[f.name] = apiValue(f.name, values[f.name]);
         const updated = await source.update(object, vm.id!, patch);
         client.setQueryData(['form', object, id ?? ''], {
           doc: updated,
-          titles: data.data!.titles,
+          titles: new Map([...data.data!.titles, ...picked]),
         });
         void client.invalidateQueries({ queryKey: ['list', object] });
         void client.invalidateQueries({ queryKey: ['history', object, vm.id] });
@@ -457,12 +315,13 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
         {vm.errors.length ? <ErrorState lang={lang} lines={vm.errors} /> : null}
         <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
           {vm.fields.map((f) => {
-            const fdef = def.fields.find((x) => x.name === f.name)!;
+            const fdef = defOf(f.name);
             const wide = f.type === 'longtext' || f.type === 'table';
-            const editable = !f.readonly && !f.table && !f.link && f.type !== 'attachment';
+            const editable = !f.readonly && editableField(fdef);
+            const value = f.name in values ? values[f.name] : f.value;
             return (
               <div key={f.name} className={cn('flex flex-col gap-1', wide && 'sm:col-span-2')}>
-                {editable ? (
+                {editable && f.type !== 'table' ? (
                   <label htmlFor={`f-${f.name}`} className={labelClass(f.required)}>
                     {f.label}
                   </label>
@@ -471,12 +330,26 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
                     {f.label}
                   </span>
                 )}
-                {editable ? (
-                  <Widget
-                    f={f}
+                {f.type === 'table' ? (
+                  <TableEditor
+                    field={f}
                     def={fdef}
-                    value={f.name in values ? values[f.name] : f.value}
+                    rows={Array.isArray(value) ? (value as Record<string, unknown>[]) : []}
                     onChange={change(f.name)}
+                    onTitle={onTitle}
+                    lang={lang}
+                  />
+                ) : editable ? (
+                  <Widget
+                    id={`f-${f.name}`}
+                    field={fdef}
+                    label={f.label}
+                    value={value}
+                    text={f.text}
+                    error={f.error}
+                    options={f.options}
+                    onChange={change(f.name)}
+                    onTitle={onTitle}
                     lang={lang}
                   />
                 ) : (

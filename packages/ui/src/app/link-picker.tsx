@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState, type KeyboardEvent } from 'react';
+import { Link } from 'react-router';
+import { cn } from '../cn.js';
+import { Input } from '../components/fields.js';
+import { t, type Lang } from '../i18n.js';
+import { recordTitle } from '../model/format.js';
+import { SourceError } from '../model/source.js';
+import { useApp } from './context.js';
+
+export interface Picked {
+  id: string;
+  title: string;
+}
+
+interface Option extends Picked {
+  /** Second line: the record number when the title is a name, the email for users. */
+  sub?: string | undefined;
+}
+
+export interface LinkPickerProps {
+  id: string;
+  /** Target object name, or `user` for tenant members. */
+  target: string;
+  value: string | null;
+  /** Title of the current value. */
+  text: string;
+  onPick: (picked: Picked | null) => void;
+  lang: Lang;
+  'aria-label'?: string | undefined;
+  'aria-invalid'?: boolean | undefined;
+  'aria-describedby'?: string | undefined;
+  'aria-required'?: boolean | undefined;
+}
+
+export const PICK_LIMIT = 10;
+
+/** The query a picker search sends: `like` on the title field (or record number). */
+export function pickQuery(titleField: string | undefined, search: string): string {
+  const s = search.trim();
+  const key = titleField ?? 'record_name';
+  return s ? `${key}[like]=${encodeURIComponent(s)}&limit=${PICK_LIMIT}` : `limit=${PICK_LIMIT}`;
+}
+
+/** A combobox that searches the target object and picks one record (or a member). */
+export function LinkPicker({ id, target, value, text, onPick, lang, ...aria }: LinkPickerProps) {
+  const { source, model } = useApp();
+  const def = model.objects.find((o) => o.name === target);
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    const h = setTimeout(() => setQuery(search), 150);
+    return () => clearTimeout(h);
+  }, [search]);
+
+  const options = useQuery({
+    queryKey: ['pick', target, query],
+    enabled: open,
+    queryFn: async (): Promise<Option[]> => {
+      if (target === 'user') {
+        const s = query.trim().toLowerCase();
+        return (await source.members())
+          .filter((m) => !s || (m.full_name ?? '').toLowerCase().includes(s) || m.email.includes(s))
+          .slice(0, PICK_LIMIT)
+          .map((m) => ({ id: m.id, title: m.full_name ?? m.email, sub: m.email }));
+      }
+      const page = await source.list(target, pickQuery(def?.title_field, query));
+      return page.rows.map((d) => {
+        const title = recordTitle(def, d);
+        return { id: d.id, title, sub: title === d.record_name ? undefined : d.record_name };
+      });
+    },
+  });
+  const list = options.data ?? [];
+  const listId = `${id}-options`;
+
+  const pick = (o: Option | null) => {
+    onPick(o && { id: o.id, title: o.title });
+    setOpen(false);
+    setSearch('');
+  };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) setOpen(true);
+      else
+        setActive((a) =>
+          Math.max(0, Math.min(list.length - 1, a + (e.key === 'ArrowDown' ? 1 : -1))),
+        );
+    } else if (e.key === 'Enter' && open) {
+      e.preventDefault();
+      const o = list[active];
+      if (o) pick(o);
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      setSearch('');
+    }
+  };
+
+  return (
+    <div className="relative flex items-center gap-1">
+      <Input
+        id={id}
+        {...aria}
+        role="combobox"
+        autoComplete="off"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={open && list[active] ? `${listId}-${active}` : undefined}
+        placeholder={open ? t('link.search', lang) : ''}
+        value={open ? search : text}
+        onFocus={() => {
+          setOpen(true);
+          setActive(0);
+        }}
+        onBlur={() => {
+          setOpen(false);
+          setSearch('');
+        }}
+        onChange={(e) => {
+          setOpen(true);
+          setSearch(e.target.value);
+          setActive(0);
+        }}
+        onKeyDown={onKey}
+      />
+      {value && !open ? (
+        <>
+          {target !== 'user' ? (
+            <Link
+              to={`/${target}/${value}`}
+              className="px-1 text-muted hover:text-accent"
+              aria-label={t('link.open', lang, { title: text })}
+            >
+              ↗
+            </Link>
+          ) : null}
+          <button
+            type="button"
+            className="px-1 text-muted hover:text-danger"
+            aria-label={t('link.clear', lang, { title: text })}
+            onClick={() => pick(null)}
+          >
+            ×
+          </button>
+        </>
+      ) : null}
+      {open ? (
+        <ul
+          id={listId}
+          role="listbox"
+          className="absolute top-full left-0 z-20 mt-1 max-h-64 w-full min-w-56 overflow-auto rounded-sd border border-border bg-surface shadow-lg"
+        >
+          {options.isError ? (
+            <li className="p-2 text-xs text-danger">
+              {options.error instanceof SourceError
+                ? options.error.lines().join('\n')
+                : options.error.message}
+            </li>
+          ) : options.isPending || query !== search ? (
+            <li className="p-2 text-xs text-muted">{t('state.loading', lang)}</li>
+          ) : list.length === 0 ? (
+            <li className="p-2 text-xs text-muted">{t('link.none', lang)}</li>
+          ) : (
+            list.map((o, i) => (
+              <li
+                key={o.id}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className={cn('cursor-pointer px-2 py-1 text-sm', i === active && 'bg-accent-soft')}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(o);
+                }}
+                onMouseEnter={() => setActive(i)}
+              >
+                {o.title}
+                {o.sub ? <span className="ml-2 text-xs text-muted">{o.sub}</span> : null}
+              </li>
+            ))
+          )}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
