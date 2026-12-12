@@ -1,0 +1,14 @@
+[form purchase_request Ember 5] v1
+Subject*: Ember 5
+Request date*: Dec 28, 2026
+Needed by: Dec 31, 2026
+Status: Draft (read-only)
+Reason: Iris notes for record 5.
+Items*: 3 row(s)
+  | Item    | Quantity | Estimated price | Note     |
+  | Fjord 1 |  182.971 |                 | Cedar 13 |
+  | Alpha 4 |  865.409 |                 |          |
+  | Alpha 5 |  795.214 |         €220.81 |          |
+Estimated total: — (read-only)
+Attachments: —
+actions: save

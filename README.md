@@ -48,6 +48,7 @@ pnpm specdesk serve <app-dir> --pglite .data/dev      # API on :3000/api/v1 and 
 pnpm specdesk openapi <app-dir>       # OpenAPI 3.1 document of that API
 pnpm specdesk admin                  # create tenants, users, members and API keys
 pnpm specdesk render --text <app-dir> /<object>   # print a screen as text (sample data)
+pnpm smoke:ui                          # browser smoke test of the built UI (screenshots in smoke-out/)
 pnpm --filter @specdesk/ui build:app   # build the web UI that serve hosts
 pnpm --filter @specdesk/ui exec vite   # UI dev server (proxies /api to :3000; /gallery.html shows components)
 python3 scripts/progress.py   # step progress and test count

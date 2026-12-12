@@ -7,3 +7,4 @@ docs/
 **/fixtures/
 # spec YAML keeps its compact flow style
 examples/**/*.yaml
+smoke-out/

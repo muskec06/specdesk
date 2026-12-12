@@ -13,7 +13,8 @@
     "test": "vitest run --reporter=dot",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "specdesk": "tsc -b && node packages/cli/bin/specdesk.js"
+    "specdesk": "tsc -b && node packages/cli/bin/specdesk.js",
+    "smoke:ui": "tsc -b && pnpm -s --filter @specdesk/ui build:app && node scripts/ui-smoke.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -21,6 +22,7 @@
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "playwright": "1.63.0",
     "prettier": "^3.10.2",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.75.0",

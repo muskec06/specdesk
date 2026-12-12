@@ -22,6 +22,10 @@ const CASES: [string, string[]][] = [
     ['/purchase_request?sort=-request_date&limit=3', '--as', 'requester', '--lang', 'tr'],
   ],
   ['pr-new', ['/purchase_request/new']],
+  ['pr-form', ['/purchase_request/@1']],
+  ['item-list', ['/item?sort=item_code&limit=8']],
+  ['supplier-list', ['/supplier']],
+  ['supplier-form', ['/supplier/@1']],
   ['item-form-approver', ['/item/@2', '--as', 'approver']],
 ];
 

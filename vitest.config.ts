@@ -16,8 +16,21 @@ export default defineConfig({
         test: {
           name: 'ui',
           include: ['packages/ui/src/**/*.test.{ts,tsx}'],
+          exclude: ['packages/ui/src/e2e/**', '**/node_modules/**'],
           environment: 'jsdom',
           setupFiles: ['packages/ui/src/test-setup.ts'],
+        },
+      },
+      {
+        // The UI over HTTP against a real server started once in Node (faz-3/08).
+        esbuild: { jsx: 'automatic' },
+        test: {
+          name: 'ui-e2e',
+          include: ['packages/ui/src/e2e/**/*.test.{ts,tsx}'],
+          environment: 'jsdom',
+          setupFiles: ['packages/ui/src/test-setup.ts'],
+          globalSetup: ['packages/ui/src/e2e/global-setup.ts'],
+          testTimeout: 20000,
         },
       },
     ],

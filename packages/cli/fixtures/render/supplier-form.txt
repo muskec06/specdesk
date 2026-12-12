@@ -1,0 +1,10 @@
+[form supplier SUP-005] v1
+Name*: SUP-005
+Tax ID: TAX-005
+Email: harbor5@example.com
+Phone: —
+Website: —
+Address: Fjord notes for record 5.
+Payment terms (days): 30
+Active: Yes
+actions: save

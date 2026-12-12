@@ -26,3 +26,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm -s build
       - run: pnpm -s exec vitest run examples/purchasing/src/api.test.ts
+  ui-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -s build
+      - run: pnpm -s --filter @specdesk/ui build:app
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: node scripts/ui-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-smoke-screenshots
+          path: smoke-out/
+          if-no-files-found: ignore

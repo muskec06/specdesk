@@ -5,7 +5,9 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/dist-app/**', '**/node_modules/**', 'coverage/**'] },
+  {
+    ignores: ['**/dist/**', '**/dist-app/**', '**/node_modules/**', 'coverage/**', 'smoke-out/**'],
+  },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
@@ -21,8 +23,15 @@ export default tseslint.config(
     },
   },
   {
-    files: ['**/*.js'],
-    languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
+    files: ['**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        setTimeout: 'readonly',
+      },
+    },
   },
   prettier,
 );
