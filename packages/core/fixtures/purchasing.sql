@@ -141,6 +141,10 @@ CREATE INDEX "purchase_order_supplier_idx" ON "app_purchasing"."purchase_order" 
 
 CREATE INDEX "purchase_order_request_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "request");
 
+CREATE INDEX "purchase_order_order_date_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "order_date");
+
+CREATE INDEX "purchase_order_status_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "status");
+
 CREATE INDEX "purchase_order_approved_by_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "approved_by");
 
 CREATE UNIQUE INDEX "purchase_order__lines_parent_id_idx" ON "app_purchasing"."purchase_order__lines" ("parent_id", "idx");

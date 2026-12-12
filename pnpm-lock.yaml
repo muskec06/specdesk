@@ -38,6 +38,9 @@ importers:
       '@specdesk/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@specdesk/server':
+        specifier: workspace:*
+        version: link:../../packages/server
       '@specdesk/spec':
         specifier: workspace:*
         version: link:../../packages/spec

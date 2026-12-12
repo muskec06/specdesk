@@ -4,13 +4,14 @@ naming: "PO-{YYYY}-{#####}"
 fields:
   supplier: { type: link, to: supplier, label: { en: Supplier, tr: Tedarikçi }, required: true }
   request: { type: link, to: purchase_request, label: { en: Purchase request, tr: Satınalma talebi } }
-  order_date: { type: date, label: { en: Order date, tr: Sipariş tarihi }, default: today, required: true }
+  order_date: { type: date, label: { en: Order date, tr: Sipariş tarihi }, default: today, required: true, index: true }
   delivery_date: { type: date, label: { en: Delivery date, tr: Teslim tarihi } }
   status:
     type: select
     label: { en: Status, tr: Durum }
     default: draft
     readonly: true
+    index: true
     options:
       - { value: draft, label: { en: Draft, tr: Taslak } }
       - { value: pending_approval, label: { en: Pending approval, tr: Onay bekliyor } }

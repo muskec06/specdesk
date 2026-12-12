@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  applyMigration,
+  createPgDb,
+  createPlatform,
+  sql,
+  testDb,
+  toPhysical,
+  type Db,
+} from '@specdesk/core';
+import { createServer } from '@specdesk/server';
+import type { SpecModel } from '@specdesk/spec';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadPurchasing } from './seed.js';
+
+/** Set to run against a real PostgreSQL (nightly CI); otherwise PGlite in process. */
+const PG_URL = process.env['SPECDESK_TEST_DATABASE_URL'];
+
+let db: Db;
+let app: Awaited<ReturnType<typeof createServer>>;
+let model: SpecModel;
+let tenantId: string;
+const token: Record<string, string> = {};
+
+type Body = { data?: unknown; errors?: { code: string; target: string }[]; total?: number };
+type Res = { status: number; body: Body };
+
+async function call(
+  who: string,
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  url: string,
+  payload?: Record<string, unknown>,
+): Promise<Res> {
+  const r = await app.inject({
+    method,
+    url: `/api/v1${url}`,
+    headers: { authorization: `Bearer ${token[who]}` },
+    ...(payload ? { payload } : {}),
+  });
+  return { status: r.statusCode, body: r.body ? (r.json() as Body) : {} };
+}
+const data = <T = Record<string, unknown>>(r: Res): T => r.body.data as T;
+const code = (r: Res): string => `${r.status} ${r.body.errors?.[0]?.code ?? ''}`;
+
+beforeAll(async () => {
+  model = await loadPurchasing();
+  if (PG_URL) {
+    db = createPgDb(PG_URL);
+    await db.exec(
+      'DROP SCHEMA IF EXISTS app_purchasing CASCADE; DROP SCHEMA IF EXISTS sd_meta CASCADE; DROP SCHEMA IF EXISTS sd_core CASCADE;',
+    );
+  } else {
+    db = await testDb();
+  }
+  await applyMigration(db, toPhysical(model));
+  // Admin setup (what `specdesk admin` does).
+  const pf = createPlatform(db);
+  tenantId = (await pf.createTenant('Example Co')).id;
+  for (const [email, roles] of [
+    ['rita@example.com', ['requester']],
+    ['ralf@example.com', ['requester']],
+    ['bob@example.com', ['buyer']],
+    ['ada@example.com', ['approver']],
+  ] as const) {
+    const u = await pf.createUser({ email, password: `${email}-pw` });
+    await pf.addMember(tenantId, u.id, [...roles]);
+  }
+  app = await createServer({ db, model });
+  for (const email of ['rita', 'ralf', 'bob', 'ada']) {
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/v1/_auth/login',
+      payload: { email: `${email}@example.com`, password: `${email}@example.com-pw` },
+    });
+    token[email] = (r.json() as { data: { token: string } }).data.token;
+  }
+}, 60_000);
+afterAll(async () => {
+  await app.close();
+  await db.close();
+});
+
+describe('purchasing over HTTP', () => {
+  it('runs request → order with permissions enforced', async () => {
+    // Buyer keeps master data.
+    const sup = data<{ id: string }>(
+      await call('bob', 'POST', '/supplier', { supplier_name: 'Bolt & Co' }),
+    );
+    const item = data<{ id: string }>(
+      await call('bob', 'POST', '/item', { item_code: 'B-10', item_name: 'Bolt M10' }),
+    );
+    expect(code(await call('rita', 'POST', '/item', { item_code: 'X' }))).toBe('403 PE001');
+
+    // A requester asks; another requester cannot see it, the buyer can.
+    const pr = await call('rita', 'POST', '/purchase_request', {
+      subject: 'Bolts for line 2',
+      lines: [{ item: item.id, qty: 100, estimated_price: '0.25' }],
+    });
+    expect(pr.status).toBe(201);
+    const prId = data<{ id: string }>(pr).id;
+    expect(data(pr)).toMatchObject({ status: 'draft', record_name: expect.stringMatching(/^PR-/) });
+    expect(code(await call('ralf', 'GET', `/purchase_request/${prId}`))).toBe('404 DA003');
+    expect((await call('ralf', 'GET', '/purchase_request')).body.total).toBe(0);
+    expect((await call('bob', 'GET', '/purchase_request')).body.total).toBe(1);
+
+    // The buyer orders; requesters may read orders but not create them.
+    const po = await call('bob', 'POST', '/purchase_order', {
+      supplier: sup.id,
+      request: prId,
+      lines: [{ item: item.id, qty: 100, price: '0.22' }],
+    });
+    expect(po.status).toBe(201);
+    const order = data<{ id: string; version: number }>(po);
+    expect(code(await call('rita', 'POST', '/purchase_order', { supplier: sup.id }))).toBe(
+      '403 PE001',
+    );
+    expect((await call('rita', 'GET', `/purchase_order/${order.id}`)).status).toBe(200);
+
+    // The approver may update orders but not delete them; status moves by workflow
+    // (Phase 5), so a direct status change is refused as readonly.
+    const note = await call('ada', 'PATCH', `/purchase_order/${order.id}`, {
+      version: order.version,
+      notes: 'Checked prices',
+    });
+    expect(data(note)).toMatchObject({ notes: 'Checked prices', version: 2 });
+    const status = await call('ada', 'PATCH', `/purchase_order/${order.id}`, {
+      version: 2,
+      status: 'approved',
+    });
+    expect(status.status).toBe(422);
+    expect(status.body.errors?.[0]).toMatchObject({ target: 'purchase_order.status' });
+    expect(code(await call('ada', 'DELETE', `/purchase_order/${order.id}`))).toBe('403 PE001');
+
+    const h = await call('bob', 'GET', `/purchase_order/${order.id}/history`);
+    expect(data<{ action: string }[]>(h).map((e) => e.action)).toEqual(['update', 'insert']);
+  });
+
+  it('lists 100k orders with filter and sort quickly', async () => {
+    const [sup] = await db.query<{ id: string }>(
+      sql`SELECT id FROM app_purchasing.supplier WHERE tenant_id = ${tenantId} LIMIT 1`,
+    );
+    const t0 = performance.now();
+    await db.query(sql`INSERT INTO app_purchasing.purchase_order
+        (id, tenant_id, record_name, supplier, order_date, status)
+      SELECT gen_random_uuid(), ${tenantId}, 'PO-BULK-' || g, ${sup!.id},
+        date '2026-01-01' + (g % 365), (ARRAY['draft','approved','sent'])[g % 3 + 1]
+      FROM generate_series(1, 100000) g`);
+    await db.exec('ANALYZE app_purchasing.purchase_order');
+    const seedMs = performance.now() - t0;
+
+    const url =
+      '/purchase_order?status=approved&order_date[gte]=2026-06-01&sort=-order_date,record_name&limit=50';
+    await call('bob', 'GET', url); // warm-up
+    const t1 = performance.now();
+    const r = await call('bob', 'GET', url);
+    const ms = performance.now() - t1;
+    expect(r.status).toBe(200);
+    expect(r.body.total).toBeGreaterThan(10_000);
+    expect(data<unknown[]>(r)).toHaveLength(50);
+    expect(data<{ order_date: string }[]>(r)[0]!.order_date).toBe('2026-12-31');
+    console.log(
+      `[perf] API list 100k orders (${PG_URL ? 'PostgreSQL' : 'PGlite'}): ${ms.toFixed(1)} ms; seed ${(seedMs / 1000).toFixed(1)} s`,
+    );
+    expect(ms).toBeLessThan(2000);
+  }, 120_000);
+});
