@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-1/04-crud-service
-**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-12 Phase 0 end](reports/2026-12-12-faz-0-faz-sonu.md)
+**Next step:** faz-1/05-field-validation
+**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-12 Phase 1 interim](reports/2026-12-12-faz-1-ara.md)
 **Completed phases:** 0
 
 ## Phases
@@ -30,13 +30,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-db-adapter](steps/faz-1/01-db-adapter.md) | done | b25bd2d |
 | [02-physical-schema](steps/faz-1/02-physical-schema.md) | done | 4a2dc0a |
 | [03-migrations](steps/faz-1/03-migrations.md) | done | 97c7c1d |
-| [04-crud-service](steps/faz-1/04-crud-service.md) | pending | |
+| [04-crud-service](steps/faz-1/04-crud-service.md) | done | f38595b |
 | [05-field-validation](steps/faz-1/05-field-validation.md) | pending | |
 | [06-naming-series](steps/faz-1/06-naming-series.md) | pending | |
 | [07-purchasing-e2e](steps/faz-1/07-purchasing-e2e.md) | pending | |
 | [08-faz-2-plani](steps/faz-1/08-faz-2-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 04-crud-service — done (f38595b)
+- Has: packages/core/src/data — records.ts (`createRecordService(db, model)`, `Ctx`, `Doc`, `ListQuery`), errors.ts (`DataError`, `DATA_CODES`), uuid.ts (`uuidv7`, `isUuid`)
+- Next step uses: insert/update in records.ts are where `validateRecord` and defaults plug in; `guard()` maps PG errors; `split()` rejects unknown fields
+- Run: `pnpm test`
+- Decision: D-025 (record service contract)
+- Open: links checked only by FK (any tenant) → tenant check in 05; record_name = id until 06
 
 ### 03-migrations — done (97c7c1d)
 - Has: packages/core/src/migrate — diff.ts (`diffSchemas`, `planText`, `isWidening`, `MIGRATION_CODES`), store.ts (`applyMigration`, `planMigration`, `readSnapshot`, `MigrationError`); packages/cli/src/db.ts (`specdesk db plan|apply`)
@@ -51,13 +58,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm test` ; `UPDATE_GOLDEN=1 pnpm test` rewrites goldens
 - Decision: D-023 (defaults in data layer, constraints and names, currency)
 - Open: child tables carry no timestamps (saved with parent); created_by/updated_by have no FK until the user object (D-021)
-
-### 01-db-adapter — done (b25bd2d)
-- Has: packages/core/src/db — types.ts (`Db`, `TYPE_PARSERS`), sql.ts (`sql`, `ident`, `join`, `unsafeRaw`), pglite.ts (`createPgliteDb(dataDir?)`), pg.ts (`createPgDb(url | pool)`), testing.ts (`testDb()`)
-- Next step uses: `db.exec(ddl)` for CREATE statements, `ident(schema, table)` for quoting, `testDb()` in tests
-- Run: `pnpm test` (PGlite in-process, ~1 s startup per test file)
-- Decision: D-022 (value types, UTC session, savepoints)
-- Open: pg adapter tested with a fake pool only (no server in CI, D-011)
 
 ## Tried and dropped
 - (none)
