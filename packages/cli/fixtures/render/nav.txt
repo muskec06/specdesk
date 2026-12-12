@@ -1,0 +1,5 @@
+[app purchasing]
+- Item /item
+- Purchase Order /purchase_order
+- Purchase Request /purchase_request
+- Supplier /supplier

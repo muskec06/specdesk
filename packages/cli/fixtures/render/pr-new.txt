@@ -1,0 +1,10 @@
+[form purchase_request new] New Purchase Request
+Subject*: —
+Request date*: —
+Needed by: —
+Status: — (read-only)
+Reason: —
+Items*: 0 row(s)
+Estimated total: — (read-only)
+Attachments: —
+actions: save

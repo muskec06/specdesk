@@ -59,6 +59,9 @@ importers:
       '@specdesk/spec':
         specifier: workspace:*
         version: link:../spec
+      '@specdesk/ui':
+        specifier: workspace:*
+        version: link:../ui
 
   packages/core:
     dependencies:

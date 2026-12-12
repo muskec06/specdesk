@@ -11,6 +11,7 @@ import {
 } from '@specdesk/spec';
 import { adminCommand } from './admin.js';
 import { dbCommand } from './db.js';
+import { renderCommand } from './render.js';
 import { serveCommand } from './serve.js';
 import { toOpenApi } from '@specdesk/server';
 
@@ -31,6 +32,8 @@ const USAGE = [
   '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '                                 migrate a database to the spec (or DATABASE_URL)',
   '  admin <command>                tenants, users, members, API keys (run for usage)',
+  '  render --text <dir> [<route>] [--as <role>] [--lang tr]',
+  '                                 print a screen as text (sample data unless --pglite --user)',
   '  openapi <dir>                  print the OpenAPI 3.1 document of the REST API',
   '  serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate]',
   '                                 serve the REST API at /api/v1 (or DATABASE_URL)',
@@ -84,6 +87,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return openapi(rest);
     case 'admin':
       return adminCommand(rest);
+    case 'render':
+      return renderCommand(rest);
     case 'serve': {
       const s = await serveCommand(rest);
       if (s.close) {

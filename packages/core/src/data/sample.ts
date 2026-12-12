@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Field, ObjectDef, SpecModel } from '@specdesk/spec';
+import type { Ctx, Doc, RecordService } from './records.js';
+
+export interface SampleOptions {
+  /** Records per object (default 5). */
+  perObject?: number;
+  /** Same seed → same data (default 1). */
+  seed?: number;
+  /** Clock for defaults and naming series (default 2027-01-15T09:00:00Z). */
+  now?: Date;
+}
+
+/** Small deterministic random generator (mulberry32). */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const WORDS = ['Alpha', 'Bravo', 'Cedar', 'Delta', 'Ember', 'Fjord', 'Grove', 'Harbor', 'Iris'];
+export const SAMPLE_NOW = new Date('2027-01-15T09:00:00Z');
+
+/** Objects ordered so required link targets come first (optional links may point back). */
+export function creationOrder(model: SpecModel): ObjectDef[] {
+  const done = new Set<string>();
+  const out: ObjectDef[] = [];
+  const needs = (o: ObjectDef): string[] => {
+    const deps: string[] = [];
+    const walk = (fs: Field[]) => {
+      for (const f of fs) {
+        if (f.type === 'link' && f.required && f.to && f.to !== o.name && f.to !== 'user')
+          deps.push(f.to);
+        if (f.type === 'table') walk(f.fields ?? []);
+      }
+    };
+    walk(o.fields);
+    return deps;
+  };
+  let progress = true;
+  while (out.length < model.objects.length && progress) {
+    progress = false;
+    for (const o of model.objects) {
+      if (done.has(o.name) || !needs(o).every((d) => done.has(d))) continue;
+      done.add(o.name);
+      out.push(o);
+      progress = true;
+    }
+  }
+  // Cycles of required links: add the rest in model order (their inserts may fail).
+  for (const o of model.objects) if (!done.has(o.name)) out.push(o);
+  return out;
+}
+
+/**
+ * Fills a tenant with plausible records for any spec, through the record service
+ * (validation, naming and audit apply). For screens, demos and agents (D-046).
+ */
+export async function sampleData(
+  svc: RecordService,
+  model: SpecModel,
+  ctx: Ctx,
+  opts: SampleOptions = {},
+): Promise<Map<string, Doc[]>> {
+  const n = opts.perObject ?? 5;
+  const now = opts.now ?? SAMPLE_NOW;
+  const rand = rng(opts.seed ?? 1);
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
+  const made = new Map<string, Doc[]>();
+
+  const value = (f: Field, i: number, owner: string): unknown => {
+    switch (f.type) {
+      case 'text': {
+        if (f.format === 'email') return `${pick(WORDS).toLowerCase()}${i + 1}@example.com`;
+        if (f.format === 'phone') return `+90 555 000 ${String(1000 + i)}`;
+        if (f.format === 'url') return `https://example.com/${owner}/${i + 1}`;
+        const base = f.unique
+          ? `${f.name.toUpperCase().slice(0, 3)}-${String(i + 1).padStart(3, '0')}`
+          : `${pick(WORDS)} ${i + 1}`;
+        return base.slice(0, f.max_length ?? 140);
+      }
+      case 'longtext':
+        return `${pick(WORDS)} notes for record ${i + 1}.`;
+      case 'int': {
+        const lo = f.min ?? 1;
+        const hi = f.max ?? Math.max(lo + 100, 100);
+        return lo + Math.floor(rand() * (hi - lo + 1));
+      }
+      case 'decimal':
+      case 'money': {
+        const lo = f.min ?? 0;
+        const hi = f.max ?? 1000;
+        const scale = f.type === 'money' ? 2 : Math.min(f.scale ?? 2, 3);
+        return (lo + rand() * (hi - lo)).toFixed(scale);
+      }
+      case 'bool':
+        return i % 2 === 0;
+      case 'date': {
+        const d = new Date(now.getTime() + Math.floor(rand() * 60 - 30) * 86_400_000);
+        return d.toISOString().slice(0, 10);
+      }
+      case 'datetime':
+        return new Date(now.getTime() - Math.floor(rand() * 30 * 86_400_000)).toISOString();
+      case 'select':
+        return f.options?.length ? f.options[i % f.options.length]!.value : undefined;
+      case 'link': {
+        if (f.to === 'user') return ctx.userId;
+        const pool = made.get(f.to ?? '') ?? [];
+        return pool.length ? pick(pool).id : undefined;
+      }
+      default:
+        return undefined;
+    }
+  };
+
+  const fill = (fields: Field[], i: number, owner: string): Record<string, unknown> => {
+    const out: Record<string, unknown> = {};
+    for (const f of fields) {
+      if (f.readonly || f.computed !== undefined || f.hidden || f.type === 'attachment') continue;
+      if (f.type === 'table') {
+        const rows = 1 + Math.floor(rand() * 3);
+        out[f.name] = Array.from({ length: rows }, (_, r) =>
+          fill(f.fields ?? [], i * 3 + r, owner),
+        );
+        continue;
+      }
+      // Optional fields: about two in three get a value.
+      if (!f.required && f.default === undefined && rand() < 0.33) continue;
+      if (f.default !== undefined && rand() < 0.5) continue;
+      const v = value(f, i, owner);
+      if (v !== undefined) out[f.name] = v;
+    }
+    return out;
+  };
+
+  for (const o of creationOrder(model)) {
+    const docs: Doc[] = [];
+    for (let i = 0; i < n; i++) {
+      docs.push(await svc.insert(ctx, o.name, fill(o.fields, i, o.name), { now }));
+    }
+    made.set(o.name, docs);
+  }
+  return made;
+}

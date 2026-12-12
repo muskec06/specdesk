@@ -1,0 +1,10 @@
+[form item Alpha 4] v1
+Code*: ITE-004
+Name*: Alpha 4
+Unit*: Pieces
+Default supplier: —
+Last price: —
+Description: —
+Image: —
+Active: Yes
+actions: (read only)

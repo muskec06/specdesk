@@ -1,0 +1,6 @@
+[list purchase_request] 3 of 5 · sort -request_date
+| Numara        | Konu    | Talep tarihi | İhtiyaç tarihi | Durum  | Tahmini toplam |
+| PR-2027-00001 | Fjord 1 | 30 Oca 2027  |                | Taslak |                |
+| PR-2027-00002 | Cedar 2 | 28 Oca 2027  | 3 Oca 2027     | Taslak |                |
+| PR-2027-00004 | Bravo 4 | 17 Oca 2027  |                | Taslak |                |
+actions: new, next page

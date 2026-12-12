@@ -67,3 +67,4 @@ export {
   type NavItem,
   type ViewOptions,
 } from './model/views.js';
+export { renderForm, renderList, renderNav, table } from './text/render.js';
