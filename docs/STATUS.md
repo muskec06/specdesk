@@ -30,7 +30,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-db-adapter](steps/faz-1/01-db-adapter.md) | done | b25bd2d |
 | [02-physical-schema](steps/faz-1/02-physical-schema.md) | done | 4a2dc0a |
 | [03-migrations](steps/faz-1/03-migrations.md) | done | 97c7c1d |
-| [04-crud-service](steps/faz-1/04-crud-service.md) | done | f38595b |
+| [04-crud-service](steps/faz-1/04-crud-service.md) | done | 87d0d15 |
 | [05-field-validation](steps/faz-1/05-field-validation.md) | pending | |
 | [06-naming-series](steps/faz-1/06-naming-series.md) | pending | |
 | [07-purchasing-e2e](steps/faz-1/07-purchasing-e2e.md) | pending | |
@@ -38,7 +38,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 ## Latest handoff notes
 
-### 04-crud-service — done (f38595b)
+### 04-crud-service — done (87d0d15)
 - Has: packages/core/src/data — records.ts (`createRecordService(db, model)`, `Ctx`, `Doc`, `ListQuery`), errors.ts (`DataError`, `DATA_CODES`), uuid.ts (`uuidv7`, `isUuid`)
 - Next step uses: insert/update in records.ts are where `validateRecord` and defaults plug in; `guard()` maps PG errors; `split()` rejects unknown fields
 - Run: `pnpm test`
