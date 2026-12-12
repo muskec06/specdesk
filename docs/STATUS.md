@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-2/07-auth-endpoints
-**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-2/08-api-e2e
+**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 1 end](reports/2026-12-12-faz-1-faz-sonu.md)
 **Completed phases:** 0, 1
 
@@ -33,11 +33,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04-query-language](steps/faz-2/04-query-language.md) | done | 8a065ab |
 | [05-rest-server](steps/faz-2/05-rest-server.md) | done | b71b40b |
 | [06-openapi](steps/faz-2/06-openapi.md) | done | d27dcd9 |
-| [07-auth-endpoints](steps/faz-2/07-auth-endpoints.md) | pending | |
+| [07-auth-endpoints](steps/faz-2/07-auth-endpoints.md) | done | ca86f23 |
 | [08-api-e2e](steps/faz-2/08-api-e2e.md) | pending | |
 | [09-faz-3-plani](steps/faz-2/09-faz-3-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 07-auth-endpoints — done (ca86f23)
+- Has: packages/server/src/auth.ts (`authRoutes`, `LoginLimiter`, `PUBLIC_ROUTES`), errors AU002–AU005; platform service `getUser`, `findUserByEmail`, `tenantsOf`, `listKeys`, `revokeToken(id, owner?)`; packages/cli/src/admin.ts (`adminCommand`)
+- Next step uses: `specdesk admin` + `specdesk serve --migrate` for a real-port e2e; `createServer({db, model, limiter})`
+- Run: `pnpm -s exec vitest run packages/server packages/cli`
+- Decision: D-039
+- Open: limiter is per process (fine for one server; shared store later)
 
 ### 06-openapi — done (d27dcd9)
 - Has: packages/server/src/openapi.ts (`toOpenApi(model)`), constants.ts (`API_PREFIX`, `SESSION_COOKIE`); route `GET /api/v1/openapi.json`; CLI `specdesk openapi <dir>`; golden packages/server/fixtures/purchasing.openapi.json
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm -s exec vitest run packages/server packages/cli`
 - Decision: D-037 (status codes, version/ETag, serve refuses unmigrated db)
 - Open: no login yet (07) — tokens are made with createPlatform in code/tests
-
-### 04-query-language — done (8a065ab)
-- Has: packages/core/src/data/query.ts (`parseQuery(object, params)` → ListQuery | QueryIssue[], `formatQueryIssue`, `QUERY_CODES` QL001–QL005, `queryableFields`); records.ts `list` handles `where` + multi `sort`; `QUERY_SYNTAX` in spec summary
-- Next step uses: `parseQuery(def, url.searchParams)`, `createRecordService`, `createPlatform().resolveToken`, error shapes DataError/ValidationError/QueryIssue/PlatformError (all `{target, code, message, hint}`-like)
-- Run: `pnpm -s exec vitest run packages/core/src/data/query.test.ts`
-- Decision: D-036; interim report docs/reports/2026-12-12-faz-2-ara.md
-- Open: none
 
 ## Tried and dropped
 - (none)

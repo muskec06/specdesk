@@ -20,3 +20,10 @@
 - Run: `pnpm -s exec vitest run packages/core/src/data`
 - Decision: D-035 (audit content and scope)
 - Open: remove() now runs in a transaction; audit has no retention (out of scope)
+
+### 04-query-language — done (8a065ab)
+- Has: packages/core/src/data/query.ts (`parseQuery(object, params)` → ListQuery | QueryIssue[], `formatQueryIssue`, `QUERY_CODES` QL001–QL005, `queryableFields`); records.ts `list` handles `where` + multi `sort`; `QUERY_SYNTAX` in spec summary
+- Next step uses: `parseQuery(def, url.searchParams)`, `createRecordService`, `createPlatform().resolveToken`, error shapes DataError/ValidationError/QueryIssue/PlatformError (all `{target, code, message, hint}`-like)
+- Run: `pnpm -s exec vitest run packages/core/src/data/query.test.ts`
+- Decision: D-036; interim report docs/reports/2026-12-12-faz-2-ara.md
+- Open: none
