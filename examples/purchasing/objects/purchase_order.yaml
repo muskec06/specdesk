@@ -35,7 +35,7 @@ fields:
     computed: "sum(lines.amount * lines.tax_rate / 100)"
     readonly: true
   grand_total: { type: money, label: { en: Total, tr: Genel toplam }, computed: "subtotal + tax_total", readonly: true }
-  approved_by: { type: text, label: { en: Approved by, tr: Onaylayan }, readonly: true }
+  approved_by: { type: link, to: user, label: { en: Approved by, tr: Onaylayan }, readonly: true }
   approved_at: { type: datetime, label: { en: Approved at, tr: Onay zamanı }, readonly: true }
   notes: { type: longtext, label: { en: Notes, tr: Notlar } }
 permissions:

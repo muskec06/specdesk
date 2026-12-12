@@ -12,6 +12,7 @@ export {
   OPERATIONS,
   RESERVED_FIELD_NAMES,
   RESERVED_OBJECT_PREFIX,
+  BUILTIN_OBJECTS,
   type FieldType,
   type Operation,
 } from './schema.js';

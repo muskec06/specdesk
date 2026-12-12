@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   applyMigration,
+  createPlatform,
   createRecordService,
   ident,
   sql,
@@ -16,14 +17,23 @@ import { loadPurchasing, seed } from './seed.js';
 
 let db: Db;
 let svc: RecordService;
-const buyer: Ctx = { tenantId: uuidv7(), userId: uuidv7() };
-const approver: Ctx = { tenantId: buyer.tenantId, userId: uuidv7() };
+let buyer: Ctx;
+let approver: Ctx;
 
 beforeAll(async () => {
   const model = await loadPurchasing();
   db = await testDb();
   await applyMigration(db, toPhysical(model));
   svc = createRecordService(db, model);
+  // Real platform users: approved_by links to the tenant's users.
+  const pf = createPlatform(db);
+  const tenant = await pf.createTenant('Example Co');
+  const b = await pf.createUser({ email: 'buyer@example.com' });
+  const a = await pf.createUser({ email: 'approver@example.com' });
+  await pf.addMember(tenant.id, b.id, ['buyer']);
+  await pf.addMember(tenant.id, a.id, ['approver']);
+  buyer = { tenantId: tenant.id, userId: b.id, roles: ['buyer'] };
+  approver = { tenantId: tenant.id, userId: a.id, roles: ['approver'] };
 });
 afterAll(() => db.close());
 
@@ -98,7 +108,7 @@ describe('purchasing end to end', () => {
       {
         version: 1,
         status: 'approved',
-        approved_by: 'Approver',
+        approved_by: approver.userId,
         approved_at: '2026-12-12T09:00:00Z',
       },
       { system: true },

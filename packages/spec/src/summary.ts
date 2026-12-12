@@ -55,6 +55,7 @@ export function schemaSummary(): string {
     'label: text | {en: Text, tr: Metin}; omitted -> humanized name',
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
     `permissions: <role>: all | [${OPERATIONS.join(', ')}]; roles must be in app.yaml roles if declared`,
+    'links: to: <object> of this app, or to: user (platform users of the tenant)',
     'names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> on an object or field renames data instead of drop + add',
     `reserved field names: ${RESERVED_FIELD_NAMES.join(', ')}; object prefix: ${RESERVED_OBJECT_PREFIX}`,
   ].join('\n');

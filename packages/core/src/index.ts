@@ -8,3 +8,4 @@ export * from './db/index.js';
 export * from './schema/index.js';
 export * from './migrate/index.js';
 export * from './data/index.js';
+export * from './platform/index.js';

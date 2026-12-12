@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+export { hashPassword, verifyPassword } from './password.js';
+export { PLATFORM_DDL, ensurePlatformSchema } from './schema.js';
+export {
+  PlatformError,
+  SESSION_TTL_SECONDS,
+  createPlatform,
+  type IssueOptions,
+  type IssuedToken,
+  type Platform,
+  type Tenant,
+  type TokenKind,
+  type User,
+} from './service.js';

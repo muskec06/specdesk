@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql, ident } from '../db/sql.js';
 import { testDb } from '../db/testing.js';
 import type { Db } from '../db/types.js';
+import { ensurePlatformSchema } from '../platform/schema.js';
 import { toDdl } from './ddl.js';
 import { pgName, toPhysical } from './physical.js';
 
@@ -84,6 +85,7 @@ describe('DDL on PGlite', () => {
 
   beforeAll(async () => {
     db = await testDb();
+    await ensurePlatformSchema(db); // links to: user reference sd_core.users
     for (const stmt of toDdl(toPhysical(await purchasing()))) await db.exec(stmt);
   });
   afterAll(() => db.close());

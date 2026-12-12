@@ -39,7 +39,7 @@ CREATE TABLE "app_purchasing"."purchase_order" (
   "subtotal" numeric(18,4),
   "tax_total" numeric(18,4),
   "grand_total" numeric(18,4),
-  "approved_by" text,
+  "approved_by" uuid,
   "approved_at" timestamptz,
   "notes" text,
   CONSTRAINT "purchase_order_pkey" PRIMARY KEY ("id")
@@ -117,6 +117,8 @@ ALTER TABLE "app_purchasing"."purchase_order" ADD CONSTRAINT "purchase_order_sup
 
 ALTER TABLE "app_purchasing"."purchase_order" ADD CONSTRAINT "purchase_order_request_fk" FOREIGN KEY ("request") REFERENCES "app_purchasing"."purchase_request" ("id") ON DELETE RESTRICT;
 
+ALTER TABLE "app_purchasing"."purchase_order" ADD CONSTRAINT "purchase_order_approved_by_fk" FOREIGN KEY ("approved_by") REFERENCES "sd_core"."users" ("id") ON DELETE RESTRICT;
+
 ALTER TABLE "app_purchasing"."purchase_order__lines" ADD CONSTRAINT "purchase_order__lines_parent_id_fk" FOREIGN KEY ("parent_id") REFERENCES "app_purchasing"."purchase_order" ("id") ON DELETE CASCADE;
 
 ALTER TABLE "app_purchasing"."purchase_order__lines" ADD CONSTRAINT "purchase_order__lines_item_fk" FOREIGN KEY ("item") REFERENCES "app_purchasing"."item" ("id") ON DELETE RESTRICT;
@@ -138,6 +140,8 @@ CREATE UNIQUE INDEX "purchase_order_record_name_uq" ON "app_purchasing"."purchas
 CREATE INDEX "purchase_order_supplier_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "supplier");
 
 CREATE INDEX "purchase_order_request_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "request");
+
+CREATE INDEX "purchase_order_approved_by_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "approved_by");
 
 CREATE UNIQUE INDEX "purchase_order__lines_parent_id_idx" ON "app_purchasing"."purchase_order__lines" ("parent_id", "idx");
 

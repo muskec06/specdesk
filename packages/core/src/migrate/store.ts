@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { sql } from '../db/sql.js';
+import { ensurePlatformSchema } from '../platform/schema.js';
 import type { Db } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
 import {
@@ -71,6 +72,7 @@ export async function applyMigration(
 ): Promise<MigrationPlan> {
   return db.transaction(async (tx) => {
     await tx.exec(META_DDL);
+    await ensurePlatformSchema(tx);
     await tx.query(sql`SELECT pg_advisory_xact_lock(hashtext(${next.schema}))`);
     const plan = diffSchemas(await readSnapshot(tx, next.schema), next, opts);
     if (plan.refused.length) throw new MigrationError(plan.refused);

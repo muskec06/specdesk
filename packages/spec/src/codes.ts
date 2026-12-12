@@ -62,7 +62,7 @@ export const CODES = {
   },
   SD030: {
     title: 'link target not found',
-    hint: "set 'to' to the name of an existing object",
+    hint: "set 'to' to an object of this app or to 'user'",
     explain:
       "A link field points to an object that is not defined in this app. Define the object in objects/<name>.yaml or fix the name.\nExample: 'to: suppliers' -> 'to: supplier'",
   },

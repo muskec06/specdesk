@@ -9,6 +9,7 @@ import {
   OPERATIONS,
   RESERVED_FIELD_NAMES,
   RESERVED_OBJECT_PREFIX,
+  BUILTIN_OBJECTS,
   appSchema,
   objectSchema,
   type AppInput,
@@ -189,6 +190,8 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
         ['object'],
         `object name '${name}' uses reserved prefix '${RESERVED_OBJECT_PREFIX}'`,
       );
+    } else if ((BUILTIN_OBJECTS as readonly string[]).includes(name)) {
+      o.src.diag('SD032', ['object'], `object name '${name}' is a platform object`);
     }
     const first = byName.get(name);
     if (first) {
@@ -209,9 +212,9 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
   for (const o of objects) {
     const visit = (fields: ParsedField[]): void => {
       for (const f of fields) {
-        if (f.def.type === 'link' && !byName.has(f.def.to)) {
+        if (f.def.type === 'link' && !byName.has(f.def.to) && f.def.to !== 'user') {
           o.src.diag('SD030', [...f.path, 'to'], `link target '${f.def.to}' not found`, {
-            hint: didYouMean(f.def.to, byName.keys()),
+            hint: didYouMean(f.def.to, [...byName.keys(), 'user']),
           });
         }
         visit(f.children);

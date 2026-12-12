@@ -27,7 +27,7 @@ export function foreignKeyDdl(schema: string, t: Table, c: Column): string {
   const r = c.references!;
   return (
     `ALTER TABLE ${tableRef(schema, t.name)} ADD CONSTRAINT ${q(r.name)} ` +
-    `FOREIGN KEY (${q(c.name)}) REFERENCES ${tableRef(schema, r.table)} (${q('id')}) ` +
+    `FOREIGN KEY (${q(c.name)}) REFERENCES ${tableRef(r.schema ?? schema, r.table)} (${q('id')}) ` +
     `ON DELETE ${r.onDelete.toUpperCase()};`
   );
 }

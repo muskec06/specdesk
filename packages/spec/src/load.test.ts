@@ -70,3 +70,19 @@ describe('diagnostic format', () => {
     ]);
   });
 });
+
+describe('platform objects', () => {
+  it('allows links to user and refuses an object named user', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/task.yaml',
+        text: 'object: task\nfields:\n  owner: { type: link, to: user }\n',
+      },
+      { path: 'objects/user.yaml', text: 'object: user\nfields:\n  name: text\n' },
+    ]);
+    expect(r.diagnostics.map(formatDiagnostic)).toEqual([
+      "objects/user.yaml:1 SD032 object name 'user' is a platform object\n  hint: rename it; the platform defines this name itself",
+    ]);
+  });
+});

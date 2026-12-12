@@ -39,6 +39,8 @@ export const RESERVED_FIELD_NAMES = [
 ] as const;
 /** Object names starting with this prefix belong to the platform. */
 export const RESERVED_OBJECT_PREFIX = 'sd_';
+/** Platform objects a link may point to (`to: user`); apps cannot define them. */
+export const BUILTIN_OBJECTS = ['user', 'tenant'] as const;
 
 const name = z.string().regex(NAME_RE).max(NAME_MAX);
 const label = z.union([

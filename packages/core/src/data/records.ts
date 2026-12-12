@@ -12,6 +12,8 @@ import { ValidationError, validateRecord, type Validated, type WriteOptions } fr
 export interface Ctx {
   tenantId: string;
   userId?: string;
+  /** Roles of the user in the tenant (from the membership / token). */
+  roles?: string[];
 }
 
 /** A record as returned: columns plus one array per table field (child rows by idx). */
@@ -180,6 +182,13 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
     }
     const found = new Set<string>();
     for (const [target, ids] of byObject) {
+      if (target === 'user') {
+        const members = await tx.query<{ id: string }>(
+          sql`SELECT user_id AS id FROM sd_core.memberships WHERE tenant_id = ${ctx.tenantId} AND user_id = ANY(${[...ids]}::uuid[])`,
+        );
+        for (const r of members) found.add(`user:${r.id}`);
+        continue;
+      }
       const t = objects.get(target)?.table;
       if (!t) continue;
       const rows = await tx.query<{ id: string }>(

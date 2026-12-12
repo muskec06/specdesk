@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { createHash, randomBytes } from 'node:crypto';
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import type { Ctx } from '../data/records.js';
+import { uuidv7 } from '../data/uuid.js';
+import { hashPassword, verifyPassword } from './password.js';
+
+export type TokenKind = 'session' | 'api_key';
+
+export interface Tenant {
+  id: string;
+  name: string;
+}
+
+// A type alias (not an interface) so it fits the Row constraint of db.query.
+export type User = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  active: boolean;
+};
+
+export interface IssuedToken {
+  id: string;
+  /** The secret; shown once, only its hash is stored. */
+  token: string;
+  expires_at: string | null;
+}
+
+export interface IssueOptions {
+  kind: TokenKind;
+  /** Subset of the member's roles (API keys); omitted = all member roles. */
+  roles?: string[];
+  name?: string;
+  /** Lifetime in seconds; omitted = no expiry. */
+  ttlSeconds?: number;
+}
+
+/** Thrown for invalid platform operations; message is `target PLxxx message`. */
+export class PlatformError extends Error {
+  constructor(
+    readonly target: string,
+    readonly code: 'PL001' | 'PL002' | 'PL003',
+    detail: string,
+  ) {
+    super(`${target} ${code} ${detail}`);
+    this.name = 'PlatformError';
+  }
+}
+
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14;
+
+const PREFIX: Record<TokenKind, string> = { session: 'sds_', api_key: 'sdk_' };
+
+function tokenHash(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+/** Tenants, users, memberships and tokens (D-029). Expects ensurePlatformSchema to have run. */
+export function createPlatform(db: Db) {
+  return {
+    async createTenant(name: string): Promise<Tenant> {
+      const id = uuidv7();
+      await db.query(sql`INSERT INTO sd_core.tenants (id, name) VALUES (${id}, ${name})`);
+      return { id, name };
+    },
+
+    async createUser(input: {
+      email: string;
+      password?: string;
+      full_name?: string;
+    }): Promise<User> {
+      const email = input.email.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new PlatformError('user.email', 'PL001', `'${email}' is not a valid email`);
+      }
+      const [dup] = await db.query(
+        sql`SELECT 1 FROM sd_core.users WHERE lower(email) = lower(${email})`,
+      );
+      if (dup) throw new PlatformError('user.email', 'PL002', `'${email}' is already registered`);
+      const id = uuidv7();
+      const hash = input.password === undefined ? null : await hashPassword(input.password);
+      await db.query(sql`INSERT INTO sd_core.users (id, email, full_name, password_hash)
+        VALUES (${id}, ${email}, ${input.full_name ?? null}, ${hash})`);
+      return { id, email, full_name: input.full_name ?? null, active: true };
+    },
+
+    async setActive(userId: string, active: boolean): Promise<void> {
+      await db.query(sql`UPDATE sd_core.users SET active = ${active} WHERE id = ${userId}`);
+    },
+
+    /** Adds or replaces the roles of a user in a tenant. */
+    async addMember(tenantId: string, userId: string, roles: string[]): Promise<void> {
+      await db.query(sql`INSERT INTO sd_core.memberships (tenant_id, user_id, roles)
+        VALUES (${tenantId}, ${userId}, ${roles}::text[])
+        ON CONFLICT (tenant_id, user_id) DO UPDATE SET roles = EXCLUDED.roles`);
+    },
+
+    async removeMember(tenantId: string, userId: string): Promise<void> {
+      await db.query(
+        sql`DELETE FROM sd_core.memberships WHERE tenant_id = ${tenantId} AND user_id = ${userId}`,
+      );
+    },
+
+    /** The user when email and password match an active account. */
+    async checkPassword(email: string, password: string): Promise<User | undefined> {
+      const [row] = await db.query<User & { password_hash: string | null }>(
+        sql`SELECT id, email, full_name, active, password_hash FROM sd_core.users WHERE lower(email) = lower(${email})`,
+      );
+      if (!row?.password_hash || !row.active) return undefined;
+      if (!(await verifyPassword(password, row.password_hash))) return undefined;
+      return { id: row.id, email: row.email, full_name: row.full_name, active: row.active };
+    },
+
+    async issueToken(tenantId: string, userId: string, opts: IssueOptions): Promise<IssuedToken> {
+      const [member] = await db.query<{ roles: string[] }>(
+        sql`SELECT roles FROM sd_core.memberships WHERE tenant_id = ${tenantId} AND user_id = ${userId}`,
+      );
+      if (!member) throw new PlatformError('token', 'PL003', 'user is not a member of the tenant');
+      const extra = (opts.roles ?? []).filter((r) => !member.roles.includes(r));
+      if (extra.length)
+        throw new PlatformError(
+          'token.roles',
+          'PL003',
+          `user does not have role(s) ${extra.join(', ')}`,
+        );
+      const id = uuidv7();
+      const token = PREFIX[opts.kind] + randomBytes(32).toString('base64url');
+      const ttl = opts.ttlSeconds ?? (opts.kind === 'session' ? SESSION_TTL_SECONDS : undefined);
+      const expires = ttl === undefined ? null : new Date(Date.now() + ttl * 1000).toISOString();
+      await db.query(sql`INSERT INTO sd_core.tokens (id, token_hash, kind, user_id, tenant_id, roles, name, expires_at)
+        VALUES (${id}, ${tokenHash(token)}, ${opts.kind}, ${userId}, ${tenantId},
+                ${opts.roles ?? null}::text[], ${opts.name ?? null}, ${expires})`);
+      return { id, token, expires_at: expires };
+    },
+
+    /**
+     * The context a token grants, or undefined (unknown, revoked, expired, inactive
+     * user or membership gone). Roles = token roles ∩ current membership roles.
+     */
+    async resolveToken(
+      token: string,
+    ): Promise<(Ctx & { roles: string[]; tokenId: string }) | undefined> {
+      const [row] = await db.query<{
+        id: string;
+        user_id: string;
+        tenant_id: string;
+        roles: string[] | null;
+        member_roles: string[];
+      }>(sql`
+        SELECT t.id, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles
+        FROM sd_core.tokens t
+        JOIN sd_core.users u ON u.id = t.user_id AND u.active
+        JOIN sd_core.memberships m ON m.tenant_id = t.tenant_id AND m.user_id = t.user_id
+        WHERE t.token_hash = ${tokenHash(token)} AND t.revoked_at IS NULL
+          AND (t.expires_at IS NULL OR t.expires_at > now())`);
+      if (!row) return undefined;
+      await db.query(sql`UPDATE sd_core.tokens SET last_used_at = now() WHERE id = ${row.id}`);
+      const roles =
+        row.roles === null
+          ? row.member_roles
+          : row.roles.filter((r) => row.member_roles.includes(r));
+      return { tenantId: row.tenant_id, userId: row.user_id, roles, tokenId: row.id };
+    },
+
+    async revokeToken(tokenId: string): Promise<void> {
+      await db.query(
+        sql`UPDATE sd_core.tokens SET revoked_at = now() WHERE id = ${tokenId} AND revoked_at IS NULL`,
+      );
+    },
+  };
+}
+
+export type Platform = ReturnType<typeof createPlatform>;

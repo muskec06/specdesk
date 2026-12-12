@@ -16,7 +16,13 @@ export interface Column {
   /** Named CHECK constraint on this column. */
   check?: { name: string; expr: string };
   /** Foreign key to the id of another table in the same schema. */
-  references?: { name: string; table: string; onDelete: 'restrict' | 'cascade' };
+  references?: {
+    name: string;
+    table: string;
+    /** Other schema (platform tables, e.g. sd_core.users); default: the app schema. */
+    schema?: string;
+    onDelete: 'restrict' | 'cascade';
+  };
   /** System column added by the platform (not a spec field). */
   system: boolean;
   /** Previous column name (spec `renamed_from`); used by migrations only. */
@@ -141,11 +147,15 @@ function fieldColumn(table: string, f: Field): Column {
   const expr = checkExpr(f);
   if (expr) col.check = { name: pgName(table, f.name, 'chk'), expr };
   if (f.type === 'link' && f.to) {
-    col.references = {
-      name: pgName(table, f.name, 'fk'),
-      table: f.to,
-      onDelete: 'restrict',
-    };
+    col.references =
+      f.to === 'user'
+        ? {
+            name: pgName(table, f.name, 'fk'),
+            table: 'users',
+            schema: 'sd_core',
+            onDelete: 'restrict',
+          }
+        : { name: pgName(table, f.name, 'fk'), table: f.to, onDelete: 'restrict' };
   }
   return col;
 }
