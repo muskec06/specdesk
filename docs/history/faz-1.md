@@ -27,3 +27,23 @@
 - Run: `pnpm test`
 - Decision: D-025 (record service contract)
 - Open: links checked only by FK (any tenant) → tenant check in 05; record_name = id until 06
+
+### 05-field-validation — done (f17f2f0)
+- Has: packages/core/src/data/validate.ts (`validateRecord(object, input, mode, opts)`, `ValidationError`, `VALIDATION_CODES`, `defaultValue`); records.ts `checkLinks()` (same-tenant links), insert/update take `WriteOptions { system?, now? }`
+- Next step uses: insert in records.ts sets `record_name` = id today → replace with naming series inside the same transaction
+- Run: `pnpm test`
+- Decision: D-026 (validate-all-first, defaults, readonly/system writes, tenant links)
+- Open: attachment values unchecked (Phase 8); computed fields stay empty until Phase 5
+
+## Phase 1 — Data layer
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-db-adapter](steps/faz-1/01-db-adapter.md) | done | b25bd2d |
+| [02-physical-schema](steps/faz-1/02-physical-schema.md) | done | 4a2dc0a |
+| [03-migrations](steps/faz-1/03-migrations.md) | done | 97c7c1d |
+| [04-crud-service](steps/faz-1/04-crud-service.md) | done | 87d0d15 |
+| [05-field-validation](steps/faz-1/05-field-validation.md) | done | f17f2f0 |
+| [06-naming-series](steps/faz-1/06-naming-series.md) | done | dff365f |
+| [07-purchasing-e2e](steps/faz-1/07-purchasing-e2e.md) | done | 4e55bb9 |
+| [08-faz-2-plani](steps/faz-1/08-faz-2-plani.md) | done | 9f66485 |

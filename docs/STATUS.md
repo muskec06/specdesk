@@ -3,18 +3,18 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-1/08-faz-2-plani
-**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-12 Phase 1 interim](reports/2026-12-12-faz-1-ara.md)
-**Completed phases:** 0
+**Next step:** faz-2/01-platform-tables
+**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-12 Phase 1 end](reports/2026-12-12-faz-1-faz-sonu.md)
+**Completed phases:** 0, 1
 
 ## Phases
 
 | Phase | Name | Status |
 | --- | --- | --- |
 | 0 | Foundation (toolchain, spec v0, validator) | done |
-| 1 | Data layer (spec → schema, CRUD) | active |
-| 2 | API and authorization | pending |
+| 1 | Data layer (spec → schema, CRUD) | done |
+| 2 | API and authorization | active |
 | 3 | UI core (shell, list, form) | pending |
 | 4 | View language (kanban, master-detail, dashboard, custom page) | pending |
 | 5 | Business logic (hooks, workflow, computed fields) | pending |
@@ -23,20 +23,28 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 8 | Reports, print, files, i18n | pending |
 | 9 | Productization (Docker, docs, demo) | pending |
 
-## Phase 1 — Data layer
+## Phase 2 — API and authorization
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-db-adapter](steps/faz-1/01-db-adapter.md) | done | b25bd2d |
-| [02-physical-schema](steps/faz-1/02-physical-schema.md) | done | 4a2dc0a |
-| [03-migrations](steps/faz-1/03-migrations.md) | done | 97c7c1d |
-| [04-crud-service](steps/faz-1/04-crud-service.md) | done | 87d0d15 |
-| [05-field-validation](steps/faz-1/05-field-validation.md) | done | f17f2f0 |
-| [06-naming-series](steps/faz-1/06-naming-series.md) | done | dff365f |
-| [07-purchasing-e2e](steps/faz-1/07-purchasing-e2e.md) | done | 4e55bb9 |
-| [08-faz-2-plani](steps/faz-1/08-faz-2-plani.md) | pending | |
+| [01-platform-tables](steps/faz-2/01-platform-tables.md) | pending | |
+| [02-permissions](steps/faz-2/02-permissions.md) | pending | |
+| [03-audit-log](steps/faz-2/03-audit-log.md) | pending | |
+| [04-query-language](steps/faz-2/04-query-language.md) | pending | |
+| [05-rest-server](steps/faz-2/05-rest-server.md) | pending | |
+| [06-openapi](steps/faz-2/06-openapi.md) | pending | |
+| [07-auth-endpoints](steps/faz-2/07-auth-endpoints.md) | pending | |
+| [08-api-e2e](steps/faz-2/08-api-e2e.md) | pending | |
+| [09-faz-3-plani](steps/faz-2/09-faz-3-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 08-faz-2-plani — done (9f66485)
+- Has: docs/steps/faz-2/01..09, decisions D-029..D-033, Phase 1 end report, Phase 1 history in docs/history/faz-1.md
+- Next step uses: D-029 (sd_core tables, scrypt, hashed opaque tokens), `Ctx` in packages/core/src/data/records.ts gets `roles`
+- Run: `python3 scripts/progress.py`
+- Decision: D-029 auth, D-030 permissions, D-031 query language, D-032 REST layout, D-033 no RLS yet
+- Open: license (D-007) provisional
 
 ### 07-purchasing-e2e — done (4e55bb9)
 - Has: examples/purchasing as package `@specdesk/example-purchasing` — src/seed.ts (`seed(svc, ctx, opts)`, `loadPurchasing()`, `rng`), src/scenario.test.ts (end-to-end + 10k-row list smoke)
@@ -51,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm test`
 - Decision: D-027 (naming, counters, id fallback, title_field display only)
 - Open: record renaming not supported; PGlite serializes transactions, so the concurrency test is weak (real PG behaviour relies on the row lock of ON CONFLICT)
-
-### 05-field-validation — done (f17f2f0)
-- Has: packages/core/src/data/validate.ts (`validateRecord(object, input, mode, opts)`, `ValidationError`, `VALIDATION_CODES`, `defaultValue`); records.ts `checkLinks()` (same-tenant links), insert/update take `WriteOptions { system?, now? }`
-- Next step uses: insert in records.ts sets `record_name` = id today → replace with naming series inside the same transaction
-- Run: `pnpm test`
-- Decision: D-026 (validate-all-first, defaults, readonly/system writes, tenant links)
-- Open: attachment values unchecked (Phase 8); computed fields stay empty until Phase 5
 
 ## Tried and dropped
 - (none)
