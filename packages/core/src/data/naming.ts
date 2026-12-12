@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { ObjectDef } from '@specdesk/spec';
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import { ValidationError } from './validate.js';
+
+/** Next value of a counter; atomic and held until the transaction ends. */
+export type NextValue = (key: string) => Promise<number>;
+
+const TOKEN = /\{([^{}]*)\}/g;
+const COUNTER = /^#{1,10}$/;
+
+function datePart(token: string, now: Date): string | undefined {
+  const y = String(now.getUTCFullYear());
+  switch (token) {
+    case 'YYYY':
+      return y;
+    case 'YY':
+      return y.slice(-2);
+    case 'MM':
+      return String(now.getUTCMonth() + 1).padStart(2, '0');
+    case 'DD':
+      return String(now.getUTCDate()).padStart(2, '0');
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Renders a naming pattern such as "PO-{YYYY}-{#####}".
+ * Dates are UTC; `{field}` takes the field value; the counter key is the pattern with
+ * every other token filled in, so "{YYYY}" restarts the counter each year.
+ */
+export async function renderName(
+  object: ObjectDef,
+  pattern: string,
+  values: Record<string, unknown>,
+  now: Date,
+  next: NextValue,
+): Promise<string> {
+  const missing: string[] = [];
+  const fill = (withCounter: string | undefined): string =>
+    pattern.replace(TOKEN, (_m, token: string) => {
+      if (COUNTER.test(token))
+        return withCounter === undefined ? `{${token}}` : withCounter.padStart(token.length, '0');
+      const d = datePart(token, now);
+      if (d !== undefined) return d;
+      const v = values[token];
+      if (v === undefined || v === null || v === '') {
+        missing.push(token);
+        return '';
+      }
+      return String(v);
+    });
+  const key = `${object.name}:${fill(undefined)}`;
+  if (missing.length) {
+    throw new ValidationError(
+      missing.map((f) => ({
+        target: `${object.name}.${f}`,
+        code: 'DV001',
+        message: `'${f}' is required to name the record (${pattern})`,
+      })),
+    );
+  }
+  const hasCounter = [...pattern.matchAll(TOKEN)].some((m) => COUNTER.test(m[1] ?? ''));
+  return fill(hasCounter ? String(await next(key)) : undefined);
+}
+
+/** Counter in sd_meta.series per tenant and key. */
+export function seriesCounter(tx: Db, tenantId: string): NextValue {
+  return async (key) => {
+    const [row] = await tx.query<{ value: number }>(sql`
+      INSERT INTO sd_meta.series (tenant_id, key, value) VALUES (${tenantId}, ${key}, 1)
+      ON CONFLICT (tenant_id, key) DO UPDATE SET value = sd_meta.series.value + 1
+      RETURNING value`);
+    return row!.value;
+  };
+}
+
+/** record_name of a new record: from `naming`, else the id (title_field is display only). */
+export function recordName(
+  tx: Db,
+  tenantId: string,
+  object: ObjectDef,
+  values: Record<string, unknown>,
+  id: string,
+  now: Date,
+): Promise<string> {
+  if (object.naming === undefined) return Promise.resolve(id);
+  return renderName(object, object.naming, values, now, seriesCounter(tx, tenantId));
+}

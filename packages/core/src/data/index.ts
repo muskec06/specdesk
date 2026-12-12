@@ -23,3 +23,4 @@ export {
   type Validated,
   type WriteOptions,
 } from './validate.js';
+export { recordName, renderName, seriesCounter, type NextValue } from './naming.js';

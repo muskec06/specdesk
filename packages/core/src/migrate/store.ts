@@ -16,6 +16,12 @@ CREATE TABLE IF NOT EXISTS sd_meta.schema_snapshot (
   schema_name text PRIMARY KEY,
   snapshot jsonb NOT NULL,
   applied_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS sd_meta.series (
+  tenant_id uuid NOT NULL,
+  key text NOT NULL,
+  value int8 NOT NULL,
+  PRIMARY KEY (tenant_id, key)
 );`;
 
 /** Raised when a plan has refused changes or a statement fails; nothing is changed. */

@@ -4,6 +4,7 @@ import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
 import { DataError } from './errors.js';
+import { recordName } from './naming.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { ValidationError, validateRecord, type Validated, type WriteOptions } from './validate.js';
 
@@ -208,16 +209,24 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
         'updated_by',
         ...cols.map(([k]) => k),
       ];
-      const values = [
-        id,
-        ctx.tenantId,
-        id,
-        ctx.userId ?? null,
-        ctx.userId ?? null,
-        ...cols.map(([, v]) => v),
-      ];
       return db.transaction(async (tx) => {
         await checkLinks(tx, ctx, checked);
+        const name = await recordName(
+          tx,
+          ctx.tenantId,
+          o.def,
+          checked.values,
+          id,
+          opts.now ?? new Date(),
+        );
+        const values = [
+          id,
+          ctx.tenantId,
+          name,
+          ctx.userId ?? null,
+          ctx.userId ?? null,
+          ...cols.map(([, v]) => v),
+        ];
         await guard(o.table, object, () =>
           tx.query(
             sql`INSERT INTO ${ref(o.table)} (${join(names.map((n) => ident(n)))}) VALUES (${join(values)})`,
