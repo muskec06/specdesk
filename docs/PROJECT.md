@@ -1,0 +1,94 @@
+# specdesk — proje tanımı
+
+Oturumlar bu dosyayı baştan sona okumaz; ilgili bölüm grep ile okunur.
+
+## 1. Amaç
+İş uygulamaları (ERP benzeri: satınalma, stok, sözleşme, saha takibi...) için
+spec-öncelikli, low-code bir platform. Üç hedef birlikte:
+1. **İşlev:** Frappe düzeyi — nesne modeli, izin, iş akışı, rapor, baskı, eklenti.
+2. **GUI:** Otomatik formdan fazlası — iş akışına göre birleştirilebilen, cilalı ekranlar.
+3. **Ajan dostu:** Yapay zekâ ajanı az token ile, hatasız, tarayıcı görmeden uygulama kurabilir.
+
+## 2. Konumlandırma (2026-12 araştırması)
+- Frappe/ERPNext: güçlü çekirdek; Desk arayüzü otomatik üretim sınırlarında, modern ürünleri
+  ayrı Vue uygulamaları. Ajan desteği genel veri erişimi (MCP) düzeyinde.
+- Odoo: en cilalı arayüz; görsel özelleştirme ücretli sürümde.
+- NocoBase, ToolJet, Budibase, Appsmith: iyi arayüz/editör; tanımlar veritabanında, editör odaklı.
+- Twenty: metadata tabanlı, çok iyi arayüz; CRM odaklı.
+- Steedos/ObjectStack, Zenku: "AI-native metadata" yaklaşımı; en yakın rakipler.
+- Fark: (a) spec dosyada/git'te, (b) derleyici gibi kısa hata veren doğrulayıcı,
+  (c) birleştirilebilir görünüm dili, (d) tarayıcısız ekran dökümü ve ajan evali.
+
+## 3. Mimari
+```
+spec (YAML) ──► packages/spec  (yükle, doğrula, kanonik JSON)
+                    │
+        ┌───────────┼───────────────┐
+        ▼           ▼               ▼
+   packages/core  packages/server  packages/ui
+   şema farkı,    REST/OpenAPI,    kabuk + görünüm
+   göç, CRUD,     kimlik, yetki,   yorumlayıcısı
+   doğrulama,     denetim kaydı    (liste, form, kanban,
+   hook, iş akışı                  ana-detay, pano, sayfa)
+        ▲                               ▲
+        └──────── packages/cli ─────────┘
+          check, explain, schema, render --text, scaffold, dev
+```
+- Çalışma anı yorumlama: arayüz spec'i okur ve çizer; kod üretilmez (D-005).
+- Kaçış kapısı: özel alan bileşeni, özel sayfa ve hook'lar TypeScript ile yazılır,
+  spec'ten adla bağlanır.
+- Çok kiracılı: her kayıtta tenant_id; izinler rol × nesne × işlem + satır koşulu.
+
+## 4. Spec dili (taslak; Faz 0/02'de kesinleşir)
+```yaml
+# objects/purchase_order.yaml
+object: purchase_order
+label: { tr: Satınalma Siparişi, en: Purchase Order }
+naming: "PO-{YYYY}-{####}"
+fields:
+  supplier: { type: link, to: supplier, required: true }
+  date:     { type: date, default: today }
+  status:   { type: select, options: [draft, approved, received], default: draft }
+  lines:
+    type: table
+    fields:
+      item:  { type: link, to: item, required: true }
+      qty:   { type: decimal, min: 0 }
+      price: { type: money }
+  total:    { type: money, computed: "sum(lines.qty * lines.price)" }
+permissions:
+  buyer:    [read, create, update]
+  approver: [read, update]
+```
+Görünümler ayrı dosyada (views/*.yaml): list, form, kanban, master_detail, dashboard, page.
+Tanımlanmamış görünüm için makul varsayılan üretilir.
+
+## 5. Fazlar
+- **Faz 0 — Temel:** monorepo, spec şeması v0, `specdesk check`, örnek uygulama spec'i.
+- **Faz 1 — Veri katmanı:** spec → PostgreSQL şeması, şema farkı ve göç, CRUD servisi,
+  alan doğrulama, adlandırma serileri, alt tablolar; PGlite ile test.
+- **Faz 2 — API ve yetki:** REST + OpenAPI, oturum/kimlik, rol ve satır düzeyi izin,
+  denetim kaydı, filtre/sıralama/sayfalama dili.
+- **Faz 3 — Arayüz çekirdeği:** tasarım token'ları, uygulama kabuğu, gezinme, liste ve form
+  görünümü, link/alt tablo editörleri, `render --text`.
+- **Faz 4 — Görünüm dili:** kanban, ana-detay, pano (KPI + grafik), takvim, özel sayfa,
+  kayıtlı filtreler, toplu işlemler.
+- **Faz 5 — İş mantığı:** hook'lar, hesaplanan alanlar, durum makinesi/onay akışı,
+  bildirim, zamanlanmış iş.
+- **Faz 6 — Ajan araçları:** MCP sunucusu, `scaffold`, ajan kılavuzu (llms.txt), eval takımı:
+  ajan görevlerinde token ve başarı oranı ölçümü (hedef metrik).
+- **Faz 7 — Low-code stüdyo:** tarayıcıda nesne/görünüm editörü; aynı YAML'ı yazar.
+- **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
+- **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
+
+## 6. Kabul ölçütleri (ürün düzeyi)
+- Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,
+  elle düzeltme olmadan kurabilir (Faz 6 evali).
+- Varsayılan liste/form ekranı ek ayar olmadan "kullanılabilir" düzeydedir
+  (klavye ile gezinme, mobil uyum, boş/hata/yükleniyor durumları).
+- 100 bin kayıtlı listede sayfa yanıtı < 200 ms (sunucu), ilk boyama < 1,5 sn.
+
+## 7. Açık konular
+- Sorgu katmanı ve göç yaklaşımı (Faz 0/05'te karar).
+- Hesaplanan alan ifadesi dili: kendi mini dilimiz mi, kısıtlı JS mi.
+- Lisansın kesinleşmesi (D-007).

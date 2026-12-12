@@ -1,0 +1,31 @@
+# specdesk
+
+**Spec in, desk out.** A spec-first platform for business applications: describe
+objects, permissions, views and workflows in plain data files, and get a database,
+an API and a polished web UI — built so that AI coding agents can create and change
+apps quickly, cheaply and correctly.
+
+> Status: early development (Phase 0). Nothing is usable yet.
+
+## Why
+
+- Metadata-driven frameworks are productive, but their auto-generated UIs are limiting.
+- Visual low-code builders have good UIs, but keep definitions in a database, away from git and agents.
+- specdesk keeps the whole app as validated files, gives compiler-style feedback
+  (`file:line code message`), and can render any screen as text so it can be tested without a browser.
+
+## Planned pieces
+
+| Package | Role |
+| --- | --- |
+| `packages/spec` | Spec language, loader, validator |
+| `packages/core` | Schema diff and migration, CRUD, hooks, workflow |
+| `packages/server` | REST/OpenAPI, auth, permissions, audit |
+| `packages/ui` | App shell and view interpreter (list, form, kanban, master-detail, dashboard) |
+| `packages/cli` | `specdesk check`, `explain`, `render --text`, `scaffold`, `dev` |
+| `examples/purchasing` | Reference app |
+
+## License
+
+AGPL-3.0-or-later. Copyright (C) 2026 Mustafa Keceli. Commercial licensing is
+available; see [NOTICE.md](NOTICE.md).
