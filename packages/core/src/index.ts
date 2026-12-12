@@ -7,3 +7,4 @@ export const SUPPORTED_SPEC_VERSION: number = SPEC_VERSION;
 export * from './db/index.js';
 export * from './schema/index.js';
 export * from './migrate/index.js';
+export * from './data/index.js';
