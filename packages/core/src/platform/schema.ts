@@ -36,7 +36,19 @@ CREATE TABLE IF NOT EXISTS sd_core.tokens (
   revoked_at timestamptz,
   last_used_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
-);`;
+);
+CREATE TABLE IF NOT EXISTS sd_core.audit (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL,
+  user_id uuid,
+  app text NOT NULL,
+  object text NOT NULL,
+  record_id uuid NOT NULL,
+  action text NOT NULL CHECK (action IN ('insert', 'update', 'delete')),
+  changes jsonb NOT NULL DEFAULT '{}',
+  at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS audit_record_idx ON sd_core.audit (tenant_id, app, object, record_id, at);`;
 
 export async function ensurePlatformSchema(db: Db): Promise<void> {
   await db.exec(PLATFORM_DDL);

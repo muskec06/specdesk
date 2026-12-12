@@ -25,3 +25,10 @@ export {
 } from './validate.js';
 export { recordName, renderName, seriesCounter, type NextValue } from './naming.js';
 export { access, can, demand, type Access } from './permissions.js';
+export {
+  diffRecords,
+  HISTORY_LIMIT,
+  type AuditAction,
+  type AuditEntry,
+  type Changes,
+} from './audit.js';

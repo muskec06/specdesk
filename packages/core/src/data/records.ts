@@ -3,6 +3,7 @@ import type { ObjectDef, SpecModel } from '@specdesk/spec';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
+import { diffRecords, readAudit, writeAudit, type AuditEntry } from './audit.js';
 import { DataError } from './errors.js';
 import { recordName } from './naming.js';
 import { demand, type Access } from './permissions.js';
@@ -53,6 +54,8 @@ export interface RecordService {
   remove(ctx: Ctx, object: string, id: string, version?: number): Promise<void>;
   /** Parent rows only (no child tables), newest first unless sorted. */
   list(ctx: Ctx, object: string, query?: ListQuery): Promise<ListResult>;
+  /** Audit entries of a record, newest first; deleted records keep their history. */
+  history(ctx: Ctx, object: string, id: string, opts?: { limit?: number }): Promise<AuditEntry[]>;
 }
 
 export const LIST_LIMIT = { default: 50, max: 500 } as const;
@@ -82,6 +85,25 @@ interface ObjectInfo {
 export function createRecordService(db: Db, model: SpecModel): RecordService {
   const physical: PhysicalSchema = toPhysical(model);
   const S = physical.schema;
+  const app = model.app.name;
+  const audit = (
+    tx: Db,
+    ctx: Ctx,
+    object: string,
+    recordId: string,
+    action: 'insert' | 'update' | 'delete',
+    before: Row | undefined,
+    after: Row | undefined,
+  ): Promise<void> =>
+    writeAudit(tx, {
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      app,
+      object,
+      recordId,
+      action,
+      changes: diffRecords(info(object).def, before, after),
+    });
   const objects = new Map<string, ObjectInfo>();
   for (const t of physical.tables) {
     if (t.parent) continue;
@@ -256,7 +278,9 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
           ),
         );
         for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
-        return (await read(tx, ctx, object, id))!;
+        const doc = (await read(tx, ctx, object, id))!;
+        await audit(tx, ctx, object, id, 'insert', undefined, doc);
+        return doc;
       });
     },
 
@@ -282,6 +306,7 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       ];
       return db.transaction(async (tx) => {
         await checkLinks(tx, ctx, checked);
+        const before = await read(tx, ctx, object, id, scope);
         const done = await guard(o.table, object, () =>
           tx.query(sql`UPDATE ${ref(o.table)} SET ${join(sets)}
             WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND version = ${version}${scope}
@@ -290,7 +315,9 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
         if (done.length === 0)
           await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
         for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
-        return (await read(tx, ctx, object, id))!;
+        const doc = (await read(tx, ctx, object, id))!;
+        await audit(tx, ctx, object, id, 'update', before, doc);
+        return doc;
       });
     },
 
@@ -299,12 +326,27 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       const scope = rowScope(ctx, demand(o.def, ctx.roles, 'delete'));
       checkId(object, id);
       const versionCheck = version === undefined ? sql`` : sql` AND version = ${version}`;
-      const done =
-        await db.query(sql`UPDATE ${ref(o.table)} SET deleted_at = now(), version = version + 1,
-          updated_at = now(), updated_by = ${ctx.userId ?? null}
-        WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck}${scope} RETURNING id`);
-      if (done.length === 0)
-        await missingOrConflict(db, ctx, ref(o.table), object, id, version, scope);
+      await db.transaction(async (tx) => {
+        const done =
+          await tx.query(sql`UPDATE ${ref(o.table)} SET deleted_at = now(), version = version + 1,
+            updated_at = now(), updated_by = ${ctx.userId ?? null}
+          WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck}${scope} RETURNING id`);
+        if (done.length === 0)
+          await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
+        await audit(tx, ctx, object, id, 'delete', undefined, undefined);
+      });
+    },
+
+    async history(ctx, object, id, opts = {}) {
+      const o = info(object);
+      const scope = rowScope(ctx, demand(o.def, ctx.roles, 'read'));
+      checkId(object, id);
+      const [row] = await db.query(
+        sql`SELECT id FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId}${scope}`,
+      );
+      if (!row) throw new DataError(object, 'DA003', `record ${id} not found`);
+      const q = { tenantId: ctx.tenantId, app, object, recordId: id };
+      return readAudit(db, opts.limit === undefined ? q : { ...q, limit: opts.limit });
     },
 
     async list(ctx, object, query = {}) {
