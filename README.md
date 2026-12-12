@@ -45,6 +45,7 @@ pnpm specdesk schema                 # one-page summary of the spec language
 pnpm specdesk db plan <app-dir> --pglite .data/dev    # show schema changes (or DATABASE_URL)
 pnpm specdesk db apply <app-dir> --pglite .data/dev   # apply them (--allow-destructive for drops)
 pnpm specdesk serve <app-dir> --pglite .data/dev      # REST API on :3000/api/v1 (--migrate, --port)
+pnpm specdesk openapi <app-dir>       # OpenAPI 3.1 document of that API
 python3 scripts/progress.py   # step progress and test count
 ```
 

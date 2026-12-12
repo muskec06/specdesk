@@ -77,6 +77,8 @@ describe('REST API', () => {
     const r = await call('buyer', 'GET', '/_spec');
     expect(r.status).toBe(200);
     expect(r.body['app']).toMatchObject({ name: 'purchasing' });
+    const o = await call('buyer', 'GET', '/openapi.json');
+    expect(o.body).toMatchObject({ openapi: '3.1.0', servers: [{ url: '/api/v1' }] });
   });
 
   it('runs create, read, update, delete and history', async () => {

@@ -1,0 +1,420 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { FILTER_OPS, LIST_LIMIT, queryableFields } from '@specdesk/core';
+import { QUERY_SYNTAX, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { API_PREFIX, SESSION_COOKIE } from './constants.js';
+
+type Json = Record<string, unknown>;
+
+const DECIMAL_PATTERN = '^-?\\d+(\\.\\d+)?$';
+
+/** PascalCase schema name: purchase_order → PurchaseOrder. */
+function pascal(name: string): string {
+  return name.replace(/(^|_)([a-z0-9])/g, (_m, _s: string, c: string) => c.toUpperCase());
+}
+
+const ref = (name: string): Json => ({ $ref: `#/components/schemas/${name}` });
+
+function text(f: Field): string {
+  return f.label['en'] ?? Object.values(f.label)[0] ?? f.name;
+}
+
+/** JSON schema of one scalar field value; `input` = what a client may send. */
+function valueSchema(f: Field, input: boolean): Json {
+  const s: Json = {};
+  switch (f.type) {
+    case 'text':
+    case 'longtext':
+      s['type'] = 'string';
+      if (f.max_length !== undefined) s['maxLength'] = f.max_length;
+      if (f.format === 'email') s['format'] = 'email';
+      if (f.format === 'url') s['format'] = 'uri';
+      break;
+    case 'int':
+      s['type'] = 'integer';
+      if (f.min !== undefined) s['minimum'] = f.min;
+      if (f.max !== undefined) s['maximum'] = f.max;
+      break;
+    case 'decimal':
+    case 'money':
+      // Exact decimals travel as strings (D-022); clients may send numbers.
+      if (input) s['type'] = ['string', 'number'];
+      else s['type'] = 'string';
+      s['pattern'] = DECIMAL_PATTERN;
+      if (f.min !== undefined) s['x-minimum'] = f.min;
+      if (f.max !== undefined) s['x-maximum'] = f.max;
+      break;
+    case 'bool':
+      s['type'] = 'boolean';
+      break;
+    case 'date':
+      s['type'] = 'string';
+      s['format'] = 'date';
+      break;
+    case 'datetime':
+      s['type'] = 'string';
+      s['format'] = 'date-time';
+      break;
+    case 'select':
+      s['type'] = 'string';
+      s['enum'] = (f.options ?? []).map((o) => o.value);
+      break;
+    case 'link':
+      s['type'] = 'string';
+      s['format'] = 'uuid';
+      s['x-link'] = f.to;
+      break;
+    case 'attachment':
+      s['type'] = 'object';
+      break;
+    case 'table':
+      break;
+  }
+  s['title'] = text(f);
+  if (f.description) s['description'] = f.description;
+  return s;
+}
+
+const nullable = (s: Json): Json => {
+  const t = s['type'];
+  return { ...s, type: Array.isArray(t) ? [...t, 'null'] : [t, 'null'] };
+};
+
+const SYSTEM_OUT: [string, Json][] = [
+  ['id', { type: 'string', format: 'uuid' }],
+  ['record_name', { type: 'string' }],
+  ['created_at', { type: 'string', format: 'date-time' }],
+  ['created_by', { type: ['string', 'null'], format: 'uuid' }],
+  ['updated_at', { type: 'string', format: 'date-time' }],
+  ['updated_by', { type: ['string', 'null'], format: 'uuid' }],
+  ['version', { type: 'integer', minimum: 1 }],
+];
+
+/** Output, insert and patch schemas of an object (and of its child rows). */
+function objectSchemas(o: ObjectDef): [string, Json][] {
+  const name = pascal(o.name);
+  const out: [string, Json][] = [];
+  const outProps: Json = Object.fromEntries(SYSTEM_OUT);
+  const inProps: Json = {};
+  const required: string[] = [];
+  for (const f of o.fields) {
+    if (f.type === 'table') {
+      const row = `${name}${pascal(f.name)}Row`;
+      const rowOut: Json = { id: { type: 'string', format: 'uuid' }, idx: { type: 'integer' } };
+      const rowIn: Json = { id: { type: 'string', format: 'uuid' } };
+      const rowReq: string[] = [];
+      for (const c of f.fields ?? []) {
+        rowOut[c.name] = c.required ? valueSchema(c, false) : nullable(valueSchema(c, false));
+        if (c.readonly || c.computed !== undefined) continue;
+        rowIn[c.name] = c.required ? valueSchema(c, true) : nullable(valueSchema(c, true));
+        if (c.required && c.default === undefined) rowReq.push(c.name);
+      }
+      out.push([row, { type: 'object', properties: rowOut }]);
+      out.push([
+        `${row}Input`,
+        {
+          type: 'object',
+          properties: rowIn,
+          ...(rowReq.length ? { required: rowReq } : {}),
+          additionalProperties: false,
+        },
+      ]);
+      outProps[f.name] = { type: 'array', items: ref(row), title: text(f) };
+      inProps[f.name] = {
+        type: 'array',
+        items: ref(`${row}Input`),
+        title: text(f),
+        ...(f.required ? { minItems: 1 } : {}),
+      };
+      if (f.required) required.push(f.name);
+      continue;
+    }
+    const v = valueSchema(f, false);
+    outProps[f.name] = f.required && f.computed === undefined ? v : nullable(v);
+    if (f.readonly || f.computed !== undefined) {
+      (outProps[f.name] as Json)['readOnly'] = true;
+      continue;
+    }
+    inProps[f.name] = f.required ? valueSchema(f, true) : nullable(valueSchema(f, true));
+    if (f.required && f.default === undefined) required.push(f.name);
+  }
+  const doc = o.description ? { description: o.description } : {};
+  out.unshift([
+    name,
+    { type: 'object', title: o.label['en'] ?? o.name, ...doc, properties: outProps },
+  ]);
+  out.push([
+    `${name}Input`,
+    {
+      type: 'object',
+      properties: inProps,
+      ...(required.length ? { required } : {}),
+      additionalProperties: false,
+    },
+  ]);
+  out.push([
+    `${name}Patch`,
+    {
+      type: 'object',
+      description: 'Changed fields only; table fields replace all rows.',
+      properties: { version: { type: 'integer', minimum: 1 }, ...inProps },
+      additionalProperties: false,
+    },
+  ]);
+  return out;
+}
+
+const errorResponse = (description: string): Json => ({
+  description,
+  content: { 'application/json': { schema: ref('Errors') } },
+});
+
+const ERRORS: Json = {
+  '400': { $ref: '#/components/responses/BadRequest' },
+  '401': { $ref: '#/components/responses/Unauthorized' },
+  '403': { $ref: '#/components/responses/Forbidden' },
+  '404': { $ref: '#/components/responses/NotFound' },
+  '422': { $ref: '#/components/responses/Unprocessable' },
+};
+
+const json = (schema: Json, description = 'OK'): Json => ({
+  description,
+  content: { 'application/json': { schema } },
+});
+
+const ID_PARAM: Json = {
+  name: 'id',
+  in: 'path',
+  required: true,
+  schema: { type: 'string', format: 'uuid' },
+};
+const IF_MATCH: Json = {
+  name: 'If-Match',
+  in: 'header',
+  required: false,
+  description: 'Record version, e.g. "3" (instead of version in the body)',
+  schema: { type: 'string' },
+};
+
+function listParams(o: ObjectDef): Json[] {
+  const fields = queryableFields(o);
+  const params: Json[] = [
+    {
+      name: 'sort',
+      in: 'query',
+      description: `Comma-separated fields, '-' for descending: ${[...fields.keys()].join(', ')}`,
+      schema: { type: 'string' },
+    },
+    {
+      name: 'limit',
+      in: 'query',
+      schema: { type: 'integer', minimum: 1, maximum: LIST_LIMIT.max, default: LIST_LIMIT.default },
+    },
+    { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0, default: 0 } },
+  ];
+  for (const [name] of fields) {
+    params.push({
+      name,
+      in: 'query',
+      description: `Equals; also ${name}[op]=value with op in ${FILTER_OPS.filter((x) => x !== 'eq').join(', ')}`,
+      schema: { type: 'string' },
+    });
+  }
+  return params;
+}
+
+function objectPaths(o: ObjectDef): [string, Json][] {
+  const name = pascal(o.name);
+  const tag = [o.name];
+  const label = o.label['en'] ?? o.name;
+  return [
+    [
+      `/${o.name}`,
+      {
+        get: {
+          operationId: `list_${o.name}`,
+          tags: tag,
+          summary: `List ${label} records`,
+          description: QUERY_SYNTAX,
+          parameters: listParams(o),
+          responses: {
+            '200': json({
+              type: 'object',
+              required: ['data', 'total', 'limit', 'offset'],
+              properties: {
+                data: { type: 'array', items: ref(name) },
+                total: { type: 'integer' },
+                limit: { type: 'integer' },
+                offset: { type: 'integer' },
+              },
+            }),
+            ...ERRORS,
+          },
+        },
+        post: {
+          operationId: `create_${o.name}`,
+          tags: tag,
+          summary: `Create a ${label} record`,
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: ref(`${name}Input`) } },
+          },
+          responses: {
+            '201': json(dataOf(name), 'Created'),
+            ...ERRORS,
+            '409': errorResponse('Conflict'),
+          },
+        },
+      },
+    ],
+    [
+      `/${o.name}/{id}`,
+      {
+        parameters: [ID_PARAM],
+        get: {
+          operationId: `get_${o.name}`,
+          tags: tag,
+          summary: `Get a ${label} record`,
+          responses: { '200': json(dataOf(name)), ...ERRORS },
+        },
+        patch: {
+          operationId: `update_${o.name}`,
+          tags: tag,
+          summary: `Update a ${label} record (needs its version)`,
+          parameters: [IF_MATCH],
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: ref(`${name}Patch`) } },
+          },
+          responses: {
+            '200': json(dataOf(name)),
+            ...ERRORS,
+            '409': errorResponse('Version conflict or duplicate value'),
+            '428': errorResponse('Version missing'),
+          },
+        },
+        delete: {
+          operationId: `delete_${o.name}`,
+          tags: tag,
+          summary: `Delete a ${label} record`,
+          parameters: [IF_MATCH],
+          responses: {
+            '204': { description: 'Deleted' },
+            ...ERRORS,
+            '409': errorResponse('Version conflict'),
+          },
+        },
+      },
+    ],
+    [
+      `/${o.name}/{id}/history`,
+      {
+        parameters: [ID_PARAM],
+        get: {
+          operationId: `history_${o.name}`,
+          tags: tag,
+          summary: `Change history of a ${label} record, newest first`,
+          parameters: [
+            { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 500 } },
+          ],
+          responses: {
+            '200': json({
+              type: 'object',
+              properties: { data: { type: 'array', items: ref('AuditEntry') } },
+            }),
+            ...ERRORS,
+          },
+        },
+      },
+    ],
+  ];
+}
+
+const dataOf = (name: string): Json => ({
+  type: 'object',
+  required: ['data'],
+  properties: { data: ref(name) },
+});
+
+/** OpenAPI 3.1 description of the REST API for an app (deterministic). */
+export function toOpenApi(model: SpecModel): Json {
+  const objects = [...model.objects].sort((a, b) => a.name.localeCompare(b.name));
+  const schemas: Json = {
+    Errors: {
+      type: 'object',
+      required: ['errors'],
+      properties: {
+        errors: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['target', 'code', 'message'],
+            properties: {
+              target: { type: 'string', description: 'object.field, parameter or token' },
+              code: { type: 'string', description: 'e.g. DV001; see specdesk explain' },
+              message: { type: 'string' },
+              hint: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+    AuditEntry: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        at: { type: 'string', format: 'date-time' },
+        user_id: { type: ['string', 'null'], format: 'uuid' },
+        action: { type: 'string', enum: ['insert', 'update', 'delete'] },
+        changes: {
+          type: 'object',
+          description: 'field → [old, new]; table fields → [old row count, new row count]',
+          additionalProperties: { type: 'array', minItems: 2, maxItems: 2 },
+        },
+      },
+    },
+  };
+  for (const o of objects) for (const [k, v] of objectSchemas(o)) schemas[k] = v;
+  const paths: Json = {
+    '/_spec': {
+      get: {
+        operationId: 'get_spec',
+        summary: 'The canonical app spec',
+        responses: { '200': json({ type: 'object' }), '401': ERRORS['401'] },
+      },
+    },
+    '/openapi.json': {
+      get: {
+        operationId: 'get_openapi',
+        summary: 'This document',
+        responses: { '200': json({ type: 'object' }), '401': ERRORS['401'] },
+      },
+    },
+  };
+  for (const o of objects) for (const [k, v] of objectPaths(o)) paths[k] = v;
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: model.app.label['en'] ?? model.app.name,
+      version: '0',
+      ...(model.app.description ? { description: model.app.description } : {}),
+    },
+    servers: [{ url: API_PREFIX }],
+    security: [{ bearer: [] }, { session: [] }],
+    tags: objects.map((o) => ({ name: o.name, description: o.label['en'] ?? o.name })),
+    paths,
+    components: {
+      schemas,
+      securitySchemes: {
+        bearer: { type: 'http', scheme: 'bearer', description: 'API key (sdk_…) or session token' },
+        session: { type: 'apiKey', in: 'cookie', name: SESSION_COOKIE },
+      },
+      responses: {
+        BadRequest: errorResponse('Invalid request'),
+        Unauthorized: errorResponse('Missing or invalid token'),
+        Forbidden: errorResponse('No role allows this'),
+        NotFound: errorResponse('Not found'),
+        Unprocessable: errorResponse('Invalid values or query; every problem is listed'),
+      },
+    },
+  };
+}

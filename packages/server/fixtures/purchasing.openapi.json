@@ -1,0 +1,3413 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Purchasing",
+    "version": "0",
+    "description": "Reference app - purchase requests, purchase orders and their approval."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    },
+    {
+      "session": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "item",
+      "description": "Item"
+    },
+    {
+      "name": "purchase_order",
+      "description": "Purchase Order"
+    },
+    {
+      "name": "purchase_request",
+      "description": "Purchase Request"
+    },
+    {
+      "name": "supplier",
+      "description": "Supplier"
+    }
+  ],
+  "paths": {
+    "/_spec": {
+      "get": {
+        "operationId": "get_spec",
+        "summary": "The canonical app spec",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "operationId": "get_openapi",
+        "summary": "This document",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/item": {
+      "get": {
+        "operationId": "list_item",
+        "tags": [
+          "item"
+        ],
+        "summary": "List Item records",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Comma-separated fields, '-' for descending: id, record_name, created_at, created_by, updated_at, updated_by, version, item_code, item_name, unit, default_supplier, last_price, description, active",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record_name",
+            "in": "query",
+            "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_at",
+            "in": "query",
+            "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_by",
+            "in": "query",
+            "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_by",
+            "in": "query",
+            "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "item_code",
+            "in": "query",
+            "description": "Equals; also item_code[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "item_name",
+            "in": "query",
+            "description": "Equals; also item_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "unit",
+            "in": "query",
+            "description": "Equals; also unit[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "default_supplier",
+            "in": "query",
+            "description": "Equals; also default_supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "last_price",
+            "in": "query",
+            "description": "Equals; also last_price[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "description",
+            "in": "query",
+            "description": "Equals; also description[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Item"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_item",
+        "tags": [
+          "item"
+        ],
+        "summary": "Create a Item record",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Item"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/item/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "get_item",
+        "tags": [
+          "item"
+        ],
+        "summary": "Get a Item record",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Item"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_item",
+        "tags": [
+          "item"
+        ],
+        "summary": "Update a Item record (needs its version)",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Item"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict or duplicate value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "description": "Version missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_item",
+        "tags": [
+          "item"
+        ],
+        "summary": "Delete a Item record",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/item/{id}/history": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "history_item",
+        "tags": [
+          "item"
+        ],
+        "summary": "Change history of a Item record, newest first",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEntry"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_order": {
+      "get": {
+        "operationId": "list_purchase_order",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "List Purchase Order records",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Comma-separated fields, '-' for descending: id, record_name, created_at, created_by, updated_at, updated_by, version, supplier, request, order_date, delivery_date, status, subtotal, tax_total, grand_total, approved_by, approved_at, notes",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record_name",
+            "in": "query",
+            "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_at",
+            "in": "query",
+            "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_by",
+            "in": "query",
+            "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_by",
+            "in": "query",
+            "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplier",
+            "in": "query",
+            "description": "Equals; also supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request",
+            "in": "query",
+            "description": "Equals; also request[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "order_date",
+            "in": "query",
+            "description": "Equals; also order_date[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "delivery_date",
+            "in": "query",
+            "description": "Equals; also delivery_date[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Equals; also status[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subtotal",
+            "in": "query",
+            "description": "Equals; also subtotal[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tax_total",
+            "in": "query",
+            "description": "Equals; also tax_total[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "grand_total",
+            "in": "query",
+            "description": "Equals; also grand_total[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "approved_by",
+            "in": "query",
+            "description": "Equals; also approved_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "approved_at",
+            "in": "query",
+            "description": "Equals; also approved_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "notes",
+            "in": "query",
+            "description": "Equals; also notes[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PurchaseOrder"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_purchase_order",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "Create a Purchase Order record",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseOrderInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseOrder"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_order/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "get_purchase_order",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "Get a Purchase Order record",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseOrder"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_purchase_order",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "Update a Purchase Order record (needs its version)",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseOrderPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseOrder"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict or duplicate value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "description": "Version missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_purchase_order",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "Delete a Purchase Order record",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_order/{id}/history": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "history_purchase_order",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "Change history of a Purchase Order record, newest first",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEntry"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request": {
+      "get": {
+        "operationId": "list_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "List Purchase Request records",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Comma-separated fields, '-' for descending: id, record_name, created_at, created_by, updated_at, updated_by, version, subject, request_date, needed_by, status, reason, estimated_total",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record_name",
+            "in": "query",
+            "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_at",
+            "in": "query",
+            "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_by",
+            "in": "query",
+            "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_by",
+            "in": "query",
+            "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "description": "Equals; also subject[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "request_date",
+            "in": "query",
+            "description": "Equals; also request_date[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "needed_by",
+            "in": "query",
+            "description": "Equals; also needed_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Equals; also status[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "description": "Equals; also reason[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "estimated_total",
+            "in": "query",
+            "description": "Equals; also estimated_total[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PurchaseRequest"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Create a Purchase Request record",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseRequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseRequest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "get_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Get a Purchase Request record",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseRequest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Update a Purchase Request record (needs its version)",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseRequestPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseRequest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict or duplicate value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "description": "Version missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Delete a Purchase Request record",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request/{id}/history": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "history_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Change history of a Purchase Request record, newest first",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEntry"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/supplier": {
+      "get": {
+        "operationId": "list_supplier",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "List Supplier records",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Comma-separated fields, '-' for descending: id, record_name, created_at, created_by, updated_at, updated_by, version, supplier_name, tax_id, email, phone, website, address, payment_terms_days, active",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record_name",
+            "in": "query",
+            "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_at",
+            "in": "query",
+            "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_by",
+            "in": "query",
+            "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_by",
+            "in": "query",
+            "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplier_name",
+            "in": "query",
+            "description": "Equals; also supplier_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tax_id",
+            "in": "query",
+            "description": "Equals; also tax_id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "description": "Equals; also email[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "description": "Equals; also phone[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "website",
+            "in": "query",
+            "description": "Equals; also website[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "address",
+            "in": "query",
+            "description": "Equals; also address[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payment_terms_days",
+            "in": "query",
+            "description": "Equals; also payment_terms_days[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Supplier"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_supplier",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "Create a Supplier record",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Supplier"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/supplier/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "get_supplier",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "Get a Supplier record",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Supplier"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_supplier",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "Update a Supplier record (needs its version)",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Supplier"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict or duplicate value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "description": "Version missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_supplier",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "Delete a Supplier record",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/supplier/{id}/history": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "history_supplier",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "Change history of a Supplier record, newest first",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEntry"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Errors": {
+        "type": "object",
+        "required": [
+          "errors"
+        ],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "target",
+                "code",
+                "message"
+              ],
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "description": "object.field, parameter or token"
+                },
+                "code": {
+                  "type": "string",
+                  "description": "e.g. DV001; see specdesk explain"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AuditEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "insert",
+              "update",
+              "delete"
+            ]
+          },
+          "changes": {
+            "type": "object",
+            "description": "field → [old, new]; table fields → [old row count, new row count]",
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "title": "Item",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "item_code": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Code"
+          },
+          "item_name": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "kg",
+              "m",
+              "l",
+              "h"
+            ],
+            "title": "Unit"
+          },
+          "default_supplier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "x-link": "supplier",
+            "title": "Default supplier"
+          },
+          "last_price": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "title": "Last price",
+            "readOnly": true
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Description"
+          },
+          "image": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "title": "Image"
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "title": "Active"
+          }
+        }
+      },
+      "ItemInput": {
+        "type": "object",
+        "properties": {
+          "item_code": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Code"
+          },
+          "item_name": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "kg",
+              "m",
+              "l",
+              "h"
+            ],
+            "title": "Unit"
+          },
+          "default_supplier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "x-link": "supplier",
+            "title": "Default supplier"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Description"
+          },
+          "image": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "title": "Image"
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "title": "Active"
+          }
+        },
+        "required": [
+          "item_code",
+          "item_name"
+        ],
+        "additionalProperties": false
+      },
+      "ItemPatch": {
+        "type": "object",
+        "description": "Changed fields only; table fields replace all rows.",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "item_code": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Code"
+          },
+          "item_name": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "pcs",
+              "kg",
+              "m",
+              "l",
+              "h"
+            ],
+            "title": "Unit"
+          },
+          "default_supplier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "x-link": "supplier",
+            "title": "Default supplier"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Description"
+          },
+          "image": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "title": "Image"
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "title": "Active"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PurchaseOrder": {
+        "type": "object",
+        "title": "Purchase Order",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "supplier": {
+            "type": "string",
+            "format": "uuid",
+            "x-link": "supplier",
+            "title": "Supplier"
+          },
+          "request": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "x-link": "purchase_request",
+            "title": "Purchase request"
+          },
+          "order_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Order date"
+          },
+          "delivery_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "title": "Delivery date"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "draft",
+              "pending_approval",
+              "approved",
+              "sent",
+              "received",
+              "cancelled"
+            ],
+            "title": "Status",
+            "readOnly": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderLinesRow"
+            },
+            "title": "Items"
+          },
+          "subtotal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "title": "Subtotal",
+            "readOnly": true
+          },
+          "tax_total": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "title": "Tax",
+            "readOnly": true
+          },
+          "grand_total": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "title": "Total",
+            "readOnly": true
+          },
+          "approved_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "x-link": "user",
+            "title": "Approved by",
+            "readOnly": true
+          },
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "title": "Approved at",
+            "readOnly": true
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Notes"
+          }
+        }
+      },
+      "PurchaseOrderLinesRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "idx": {
+            "type": "integer"
+          },
+          "item": {
+            "type": "string",
+            "format": "uuid",
+            "x-link": "item",
+            "title": "Item"
+          },
+          "qty": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "title": "Quantity"
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "title": "Unit price"
+          },
+          "tax_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "x-maximum": 100,
+            "title": "Tax rate (%)"
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "title": "Amount"
+          }
+        }
+      },
+      "PurchaseOrderLinesRowInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item": {
+            "type": "string",
+            "format": "uuid",
+            "x-link": "item",
+            "title": "Item"
+          },
+          "qty": {
+            "type": [
+              "string",
+              "number"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "title": "Quantity"
+          },
+          "price": {
+            "type": [
+              "string",
+              "number"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "title": "Unit price"
+          },
+          "tax_rate": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "x-maximum": 100,
+            "title": "Tax rate (%)"
+          }
+        },
+        "required": [
+          "item",
+          "qty",
+          "price"
+        ],
+        "additionalProperties": false
+      },
+      "PurchaseOrderInput": {
+        "type": "object",
+        "properties": {
+          "supplier": {
+            "type": "string",
+            "format": "uuid",
+            "x-link": "supplier",
+            "title": "Supplier"
+          },
+          "request": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "x-link": "purchase_request",
+            "title": "Purchase request"
+          },
+          "order_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Order date"
+          },
+          "delivery_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "title": "Delivery date"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderLinesRowInput"
+            },
+            "title": "Items",
+            "minItems": 1
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "supplier",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "PurchaseOrderPatch": {
+        "type": "object",
+        "description": "Changed fields only; table fields replace all rows.",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "supplier": {
+            "type": "string",
+            "format": "uuid",
+            "x-link": "supplier",
+            "title": "Supplier"
+          },
+          "request": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "x-link": "purchase_request",
+            "title": "Purchase request"
+          },
+          "order_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Order date"
+          },
+          "delivery_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "title": "Delivery date"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderLinesRowInput"
+            },
+            "title": "Items",
+            "minItems": 1
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PurchaseRequest": {
+        "type": "object",
+        "title": "Purchase Request",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Subject"
+          },
+          "request_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Request date"
+          },
+          "needed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "title": "Needed by"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "draft",
+              "submitted",
+              "approved",
+              "rejected",
+              "ordered"
+            ],
+            "title": "Status",
+            "readOnly": true
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Reason"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseRequestLinesRow"
+            },
+            "title": "Items"
+          },
+          "estimated_total": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "title": "Estimated total",
+            "readOnly": true
+          },
+          "attachments": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "title": "Attachments"
+          }
+        }
+      },
+      "PurchaseRequestLinesRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "idx": {
+            "type": "integer"
+          },
+          "item": {
+            "type": "string",
+            "format": "uuid",
+            "x-link": "item",
+            "title": "Item"
+          },
+          "qty": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "title": "Quantity"
+          },
+          "estimated_price": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "title": "Estimated price"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 140,
+            "title": "Note"
+          }
+        }
+      },
+      "PurchaseRequestLinesRowInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item": {
+            "type": "string",
+            "format": "uuid",
+            "x-link": "item",
+            "title": "Item"
+          },
+          "qty": {
+            "type": [
+              "string",
+              "number"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "title": "Quantity"
+          },
+          "estimated_price": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "x-minimum": 0,
+            "title": "Estimated price"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 140,
+            "title": "Note"
+          }
+        },
+        "required": [
+          "item",
+          "qty"
+        ],
+        "additionalProperties": false
+      },
+      "PurchaseRequestInput": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Subject"
+          },
+          "request_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Request date"
+          },
+          "needed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "title": "Needed by"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Reason"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseRequestLinesRowInput"
+            },
+            "title": "Items",
+            "minItems": 1
+          },
+          "attachments": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "title": "Attachments"
+          }
+        },
+        "required": [
+          "subject",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "PurchaseRequestPatch": {
+        "type": "object",
+        "description": "Changed fields only; table fields replace all rows.",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Subject"
+          },
+          "request_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Request date"
+          },
+          "needed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "title": "Needed by"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Reason"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseRequestLinesRowInput"
+            },
+            "title": "Items",
+            "minItems": 1
+          },
+          "attachments": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "title": "Attachments"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Supplier": {
+        "type": "object",
+        "title": "Supplier",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "supplier_name": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Name"
+          },
+          "tax_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20,
+            "title": "Tax ID"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "title": "Email"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Phone"
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "title": "Website"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Address"
+          },
+          "payment_terms_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 365,
+            "title": "Payment terms (days)"
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "title": "Active"
+          }
+        }
+      },
+      "SupplierInput": {
+        "type": "object",
+        "properties": {
+          "supplier_name": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Name"
+          },
+          "tax_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20,
+            "title": "Tax ID"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "title": "Email"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Phone"
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "title": "Website"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Address"
+          },
+          "payment_terms_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 365,
+            "title": "Payment terms (days)"
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "title": "Active"
+          }
+        },
+        "required": [
+          "supplier_name"
+        ],
+        "additionalProperties": false
+      },
+      "SupplierPatch": {
+        "type": "object",
+        "description": "Changed fields only; table fields replace all rows.",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "supplier_name": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Name"
+          },
+          "tax_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 20,
+            "title": "Tax ID"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "title": "Email"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Phone"
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "title": "Website"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Address"
+          },
+          "payment_terms_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 365,
+            "title": "Payment terms (days)"
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "title": "Active"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "API key (sdk_…) or session token"
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sd_session"
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Errors"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid token",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Errors"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "No role allows this",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Errors"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Errors"
+            }
+          }
+        }
+      },
+      "Unprocessable": {
+        "description": "Invalid values or query; every problem is listed",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Errors"
+            }
+          }
+        }
+      }
+    }
+  }
+}

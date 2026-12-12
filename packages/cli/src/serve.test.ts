@@ -39,6 +39,13 @@ describe('specdesk serve', () => {
     }
   }, 30_000);
 
+  it('prints the OpenAPI document', async () => {
+    const r = await run(['openapi', EXAMPLE]);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout)).toMatchObject({ openapi: '3.1.0' });
+    expect((await run(['openapi'])).stderr).toMatch(/^cli openapi needs one app directory/);
+  });
+
   it('checks its arguments', async () => {
     expect((await run(['serve'])).stderr).toMatch(/^cli serve needs one app directory/);
     expect((await run(['serve', EXAMPLE, '--port', 'x', '--pglite', 'p'])).stderr).toMatch(

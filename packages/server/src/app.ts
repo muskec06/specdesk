@@ -11,7 +11,9 @@ import {
 } from '@specdesk/core';
 import type { SpecModel } from '@specdesk/spec';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { API_PREFIX, SESSION_COOKIE } from './constants.js';
 import { ApiError, QueryError, toHttp } from './errors.js';
+import { toOpenApi } from './openapi.js';
 
 export interface ServerOptions {
   db: Db;
@@ -19,10 +21,6 @@ export interface ServerOptions {
   /** Fastify logger; off by default (tests, CLI prints its own line). */
   logger?: boolean;
 }
-
-/** Session cookie name (set by the login endpoint, step 07). */
-export const SESSION_COOKIE = 'sd_session';
-export const API_PREFIX = '/api/v1';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -96,7 +94,9 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         req.ctx = { tenantId: ctx.tenantId, userId: ctx.userId, roles: ctx.roles };
       });
 
+      const openapi = toOpenApi(model);
       api.get('/_spec', async () => model);
+      api.get('/openapi.json', async () => openapi);
 
       api.get<{ Params: { object: string } }>('/:object', async (req) => {
         const def = object(req.params.object);

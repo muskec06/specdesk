@@ -11,6 +11,7 @@ import {
 } from '@specdesk/spec';
 import { dbCommand } from './db.js';
 import { serveCommand } from './serve.js';
+import { toOpenApi } from '@specdesk/server';
 
 export interface CliResult {
   code: number;
@@ -28,12 +29,13 @@ const USAGE = [
   '  schema                         print the spec language summary',
   '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '                                 migrate a database to the spec (or DATABASE_URL)',
+  '  openapi <dir>                  print the OpenAPI 3.1 document of the REST API',
   '  serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate]',
   '                                 serve the REST API at /api/v1 (or DATABASE_URL)',
   '  --version',
 ].join('\n');
 
-const COMMANDS = ['check', 'explain', 'schema', 'db', 'serve', '--version', '--help'];
+const COMMANDS = ['check', 'explain', 'schema', 'db', 'openapi', 'serve', '--version', '--help'];
 
 const ok = (stdout: string): CliResult => ({ code: 0, stdout, stderr: '' });
 const usageError = (message: string, hint = "run 'specdesk --help'"): CliResult => ({
@@ -66,6 +68,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return explain(rest);
     case 'db':
       return dbCommand(rest);
+    case 'openapi':
+      return openapi(rest);
     case 'serve': {
       const s = await serveCommand(rest);
       if (s.close) {
@@ -80,6 +84,19 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
     default:
       return usageError(`unknown command '${cmd}'`, didYouMean(cmd, COMMANDS) ?? USAGE);
   }
+}
+
+async function openapi(args: readonly string[]): Promise<CliResult> {
+  if (args.length !== 1 || args[0]!.startsWith('-')) {
+    return usageError('openapi needs one app directory', 'specdesk openapi <dir>');
+  }
+  const { model, diagnostics } = await loadSpecDir(args[0]!);
+  if (!model) {
+    const lines = diagnostics.map(formatDiagnostic);
+    lines.push(`spec has ${diagnostics.length} error(s); run specdesk check`);
+    return { code: 1, stdout: lines.join('\n'), stderr: '' };
+  }
+  return ok(JSON.stringify(toOpenApi(model), null, 2));
 }
 
 async function check(args: readonly string[]): Promise<CliResult> {
