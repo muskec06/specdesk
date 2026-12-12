@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { SpecModel } from '@specdesk/spec';
+import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
+import type { Db, Row } from '../db/types.js';
+import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
+import { DataError } from './errors.js';
+import { isUuid, uuidv7 } from './uuid.js';
+
+/** Who is acting. Every query is limited to `tenantId` (D-020). */
+export interface Ctx {
+  tenantId: string;
+  userId?: string;
+}
+
+/** A record as returned: columns plus one array per table field (child rows by idx). */
+export type Doc = Row & { id: string; record_name: string; version: number };
+export type Input = Record<string, unknown>;
+
+export interface ListQuery {
+  /** Equality filters; null means IS NULL. */
+  filter?: Record<string, string | number | boolean | null>;
+  sort?: { field: string; dir?: 'asc' | 'desc' };
+  limit?: number;
+  offset?: number;
+}
+
+export interface ListResult {
+  rows: Doc[];
+  total: number;
+}
+
+export interface RecordService {
+  insert(ctx: Ctx, object: string, input: Input): Promise<Doc>;
+  get(ctx: Ctx, object: string, id: string): Promise<Doc | undefined>;
+  /** `patch.version` must equal the stored version (optimistic locking). */
+  update(ctx: Ctx, object: string, id: string, patch: Input & { version: number }): Promise<Doc>;
+  /** Soft delete. With `version`, fails when the record changed meanwhile. */
+  remove(ctx: Ctx, object: string, id: string, version?: number): Promise<void>;
+  /** Parent rows only (no child tables), newest first unless sorted. */
+  list(ctx: Ctx, object: string, query?: ListQuery): Promise<ListResult>;
+}
+
+export const LIST_LIMIT = { default: 50, max: 500 } as const;
+
+/** System columns a caller may read, filter and sort on (never write). */
+const READABLE_SYSTEM = [
+  'id',
+  'record_name',
+  'created_at',
+  'created_by',
+  'updated_at',
+  'updated_by',
+  'version',
+];
+const HIDDEN = new Set(['tenant_id', 'deleted_at', 'parent_id']);
+
+interface ObjectInfo {
+  table: Table;
+  /** Writable scalar fields of the parent table. */
+  fields: Set<string>;
+  /** Table field name → child table. */
+  children: Map<string, Table>;
+}
+
+/** CRUD over the tables of an app, derived from its spec (D-018..D-020). */
+export function createRecordService(db: Db, model: SpecModel): RecordService {
+  const physical: PhysicalSchema = toPhysical(model);
+  const S = physical.schema;
+  const objects = new Map<string, ObjectInfo>();
+  for (const t of physical.tables) {
+    if (t.parent) continue;
+    objects.set(t.name, {
+      table: t,
+      fields: new Set(t.columns.filter((c) => !c.system).map((c) => c.name)),
+      children: new Map(
+        physical.tables.filter((c) => c.parent?.table === t.name).map((c) => [c.parent!.field, c]),
+      ),
+    });
+  }
+
+  const info = (object: string): ObjectInfo => {
+    const o = objects.get(object);
+    if (!o) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
+    return o;
+  };
+  const ref = (t: Table): Sql => sql`${ident(S, t.name)}`;
+  const checkId = (object: string, id: string): void => {
+    if (!isUuid(id)) throw new DataError(object, 'DA006', `'${id}' is not a valid id`);
+  };
+
+  /** Splits input into parent columns and child row arrays; rejects unknown keys. */
+  function split(
+    object: string,
+    o: ObjectInfo,
+    input: Input,
+  ): { cols: [string, unknown][]; children: [Table, Input[]][] } {
+    const cols: [string, unknown][] = [];
+    const children: [Table, Input[]][] = [];
+    for (const [k, v] of Object.entries(input)) {
+      if (o.fields.has(k)) cols.push([k, v]);
+      else if (o.children.has(k)) {
+        if (!Array.isArray(v))
+          throw new DataError(`${object}.${k}`, 'DA015', `'${k}' must be a list of rows`);
+        children.push([o.children.get(k)!, v as Input[]]);
+      } else throw new DataError(`${object}.${k}`, 'DA002', `unknown field '${k}'`);
+    }
+    return { cols, children };
+  }
+
+  async function writeChildren(
+    tx: Db,
+    ctx: Ctx,
+    object: string,
+    parentId: string,
+    t: Table,
+    rows: Input[],
+  ): Promise<void> {
+    const field = t.parent!.field;
+    const allowed = new Set(t.columns.filter((c) => !c.system).map((c) => c.name));
+    await tx.query(
+      sql`DELETE FROM ${ref(t)} WHERE parent_id = ${parentId} AND tenant_id = ${ctx.tenantId}`,
+    );
+    for (const [i, row] of rows.entries()) {
+      const names = ['id', 'tenant_id', 'parent_id', 'idx'];
+      const values: unknown[] = [
+        isUuid(row['id']) ? row['id'] : uuidv7(),
+        ctx.tenantId,
+        parentId,
+        i,
+      ];
+      for (const [k, v] of Object.entries(row)) {
+        if (k === 'id' || k === 'idx') continue;
+        if (!allowed.has(k))
+          throw new DataError(`${object}.${field}[${i}].${k}`, 'DA002', `unknown field '${k}'`);
+        names.push(k);
+        values.push(v);
+      }
+      await guard(t, `${object}.${field}[${i}]`, () =>
+        tx.query(
+          sql`INSERT INTO ${ref(t)} (${join(names.map((n) => ident(n)))}) VALUES (${join(values)})`,
+        ),
+      );
+    }
+  }
+
+  async function read(tx: Db, ctx: Ctx, object: string, id: string): Promise<Doc | undefined> {
+    const o = info(object);
+    const [row] = await tx.query(
+      sql`SELECT * FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`,
+    );
+    if (!row) return undefined;
+    const doc = visible(row) as Doc;
+    for (const [field, t] of o.children) {
+      const rows = await tx.query(
+        sql`SELECT * FROM ${ref(t)} WHERE parent_id = ${id} ORDER BY idx`,
+      );
+      doc[field] = rows.map((r) => visible(r));
+    }
+    return doc;
+  }
+
+  return {
+    async insert(ctx, object, input) {
+      const o = info(object);
+      const { cols, children } = split(object, o, input);
+      const id = uuidv7();
+      const names = [
+        'id',
+        'tenant_id',
+        'record_name',
+        'created_by',
+        'updated_by',
+        ...cols.map(([k]) => k),
+      ];
+      const values = [
+        id,
+        ctx.tenantId,
+        id,
+        ctx.userId ?? null,
+        ctx.userId ?? null,
+        ...cols.map(([, v]) => v),
+      ];
+      return db.transaction(async (tx) => {
+        await guard(o.table, object, () =>
+          tx.query(
+            sql`INSERT INTO ${ref(o.table)} (${join(names.map((n) => ident(n)))}) VALUES (${join(values)})`,
+          ),
+        );
+        for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
+        return (await read(tx, ctx, object, id))!;
+      });
+    },
+
+    async get(ctx, object, id) {
+      info(object);
+      checkId(object, id);
+      return read(db, ctx, object, id);
+    },
+
+    async update(ctx, object, id, patch) {
+      const o = info(object);
+      checkId(object, id);
+      const { version, ...rest } = patch;
+      const { cols, children } = split(object, o, rest);
+      const sets = [
+        ...cols.map(([k, v]) => sql`${ident(k)} = ${v}`),
+        sql`version = version + 1`,
+        sql`updated_at = now()`,
+        sql`updated_by = ${ctx.userId ?? null}`,
+      ];
+      return db.transaction(async (tx) => {
+        const done = await guard(o.table, object, () =>
+          tx.query(sql`UPDATE ${ref(o.table)} SET ${join(sets)}
+            WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND version = ${version}
+            RETURNING id`),
+        );
+        if (done.length === 0) await missingOrConflict(tx, ctx, ref(o.table), object, id, version);
+        for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
+        return (await read(tx, ctx, object, id))!;
+      });
+    },
+
+    async remove(ctx, object, id, version) {
+      const o = info(object);
+      checkId(object, id);
+      const versionCheck = version === undefined ? sql`` : sql` AND version = ${version}`;
+      const done =
+        await db.query(sql`UPDATE ${ref(o.table)} SET deleted_at = now(), version = version + 1,
+          updated_at = now(), updated_by = ${ctx.userId ?? null}
+        WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck} RETURNING id`);
+      if (done.length === 0) await missingOrConflict(db, ctx, ref(o.table), object, id, version);
+    },
+
+    async list(ctx, object, query = {}) {
+      const o = info(object);
+      const queryable = new Set([...READABLE_SYSTEM, ...o.fields]);
+      const where = [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`];
+      for (const [k, v] of Object.entries(query.filter ?? {})) {
+        if (!queryable.has(k))
+          throw new DataError(`${object}.${k}`, 'DA005', `cannot filter on '${k}'`);
+        where.push(v === null ? sql`${ident(k)} IS NULL` : sql`${ident(k)} = ${v}`);
+      }
+      const sortField = query.sort?.field ?? 'created_at';
+      if (!queryable.has(sortField)) {
+        throw new DataError(`${object}.${sortField}`, 'DA005', `cannot sort on '${sortField}'`);
+      }
+      const dir = unsafeRaw(
+        (query.sort?.dir ?? (query.sort ? 'asc' : 'desc')) === 'desc' ? 'DESC' : 'ASC',
+      );
+      const limit = Math.min(
+        Math.max(1, Math.trunc(query.limit ?? LIST_LIMIT.default)),
+        LIST_LIMIT.max,
+      );
+      const offset = Math.max(0, Math.trunc(query.offset ?? 0));
+      const rows = await guard(o.table, object, () =>
+        db.query(sql`SELECT *, count(*) OVER () AS sd_total FROM ${ref(o.table)}
+          WHERE ${join(where, ' AND ')}
+          ORDER BY ${ident(sortField)} ${dir} NULLS LAST, id ${dir}
+          LIMIT ${limit} OFFSET ${offset}`),
+      );
+      let total = Number(rows[0]?.['sd_total'] ?? 0);
+      if (rows.length === 0 && offset > 0) {
+        const [c] = await db.query(
+          sql`SELECT count(*)::int8 AS n FROM ${ref(o.table)} WHERE ${join(where, ' AND ')}`,
+        );
+        total = Number(c?.['n'] ?? 0);
+      }
+      return { rows: rows.map((r) => visible(r, ['sd_total']) as Doc), total };
+    },
+  };
+}
+
+function visible(row: Row, extra: readonly string[] = []): Row {
+  const out: Row = {};
+  for (const [k, v] of Object.entries(row)) if (!HIDDEN.has(k) && !extra.includes(k)) out[k] = v;
+  return out;
+}
+
+/** Explains why an update/remove matched no row: stale version or missing record. */
+async function missingOrConflict(
+  db: Db,
+  ctx: Ctx,
+  table: Sql,
+  object: string,
+  id: string,
+  version: number | undefined,
+): Promise<never> {
+  const [cur] = await db.query<{ version: number }>(
+    sql`SELECT version FROM ${table} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`,
+  );
+  if (cur && version !== undefined && cur.version !== version) {
+    throw new DataError(
+      object,
+      'DA004',
+      `record ${id} is at version ${cur.version}, not ${version}`,
+    );
+  }
+  throw new DataError(object, 'DA003', `record ${id} not found`);
+}
+
+/** Runs a statement and turns PostgreSQL constraint errors into DataErrors. */
+async function guard<T>(t: Table, target: string, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    const err = e as { code?: string; column?: string; constraint?: string; message?: string };
+    const byConstraint = (suffix: string): string | undefined =>
+      t.columns.find((c) =>
+        suffix === 'fk' ? c.references?.name === err.constraint : c.check?.name === err.constraint,
+      )?.name ??
+      t.indexes
+        .find((i) => i.name === err.constraint)
+        ?.columns.filter((c) => c !== 'tenant_id')
+        .join(',');
+    const at = (field: string | undefined): string => (field ? `${target}.${field}` : target);
+    switch (err.code) {
+      case '23502':
+        throw new DataError(at(err.column), 'DA011', `'${err.column ?? '?'}' is required`);
+      case '23503': {
+        const f = byConstraint('fk');
+        throw new DataError(at(f), 'DA012', `linked record for '${f ?? '?'}' not found`);
+      }
+      case '23514': {
+        const f = byConstraint('chk');
+        throw new DataError(
+          at(f),
+          'DA013',
+          `value of '${f ?? '?'}' breaks rule ${err.constraint ?? ''}`.trim(),
+        );
+      }
+      case '23505': {
+        const f = byConstraint('uq');
+        throw new DataError(at(f), 'DA014', `value of '${f ?? '?'}' is already used`);
+      }
+      case '22P02':
+      case '22003':
+      case '22007':
+      case '22008':
+        throw new DataError(target, 'DA015', (err.message ?? '').split('\n')[0]!);
+      default:
+        throw e;
+    }
+  }
+}
