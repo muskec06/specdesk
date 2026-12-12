@@ -22,6 +22,7 @@ export interface NavItem {
 export interface Column {
   field: string;
   label: string;
+  type: Field['type'];
   align: 'left' | 'right';
 }
 
@@ -208,6 +209,7 @@ export function listView(
     columns: fields.map((f) => ({
       field: f.name,
       label: label(f.label, o.lang),
+      type: f.type,
       align: alignOf(f),
     })),
     rows: page.rows.map((d) => ({
@@ -280,6 +282,7 @@ export function formView(
           columns: cols.map((c) => ({
             field: c.name,
             label: label(c.label, o.lang),
+            type: c.type,
             align: alignOf(c),
           })),
           rows: rows.map((r, i) => ({

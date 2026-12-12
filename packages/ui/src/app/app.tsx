@@ -7,6 +7,7 @@ import { Spinner } from '../components/feedback.js';
 import { label, t, type Lang } from '../i18n.js';
 import { SourceError, type AppSource, type Me } from '../model/source.js';
 import { AppContext, loadPrefs, savePrefs, useApp, type AppState, type Theme } from './context.js';
+import { ListPage } from './list.js';
 import { LoginPage } from './login.js';
 import { Shell } from './shell.js';
 
@@ -28,18 +29,19 @@ function Home() {
   );
 }
 
-/** Object screens; list and form content arrive in faz-3/05 and 06. */
+/** Object screens; the form arrives in faz-3/06. */
 function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
   const { model, lang } = useApp();
   const { object = '', id } = useParams();
   const def = model.objects.find((o) => o.name === object);
   if (!def) return <Navigate to="/" replace />;
+  if (mode === 'list') return <ListPage key={def.name} def={def} />;
   const title = label(def.label, lang);
   return (
     <section>
       <h1 className="text-xl font-semibold">{title}</h1>
       <p className="text-sm text-muted" data-testid="page">
-        {mode === 'list' ? `${object}` : `${object}/${id ?? 'new'}`}
+        {`${object}/${id ?? 'new'}`}
       </p>
     </section>
   );

@@ -1,0 +1,562 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { can, type Field, type ObjectDef } from '@specdesk/spec/browser';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+  type RowSelectionState,
+} from '@tanstack/react-table';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { cn } from '../cn.js';
+import { Button } from '../components/button.js';
+import { Badge, EmptyState, ErrorState } from '../components/feedback.js';
+import { Checkbox, Input, NativeSelect } from '../components/fields.js';
+import { label, t, type Lang } from '../i18n.js';
+import {
+  addFilter,
+  filterableFields,
+  operatorsFor,
+  pageQuery,
+  parseFilters,
+  removeFilter,
+  sortOf,
+  toggleSort,
+  type Filter,
+  type FilterOp,
+} from '../model/filters.js';
+import { SourceError } from '../model/source.js';
+import { loadListView, type Cell, type Column, type ListViewModel } from '../model/views.js';
+import { useApp } from './context.js';
+
+type Row = ListViewModel['rows'][number];
+
+/** Whether a key press belongs to a text field or dialog rather than the page. */
+function typing(e: globalThis.KeyboardEvent): boolean {
+  const el = e.target as HTMLElement | null;
+  if (!el || e.ctrlKey || e.metaKey || e.altKey) return true;
+  if (el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return true;
+  return document.querySelector('[role="dialog"]') !== null;
+}
+
+function valueText(field: Field | undefined, f: Filter, lang: Lang): string {
+  if (f.op === 'null') return '';
+  if (field?.type === 'bool') return t(f.value === 'true' ? 'value.yes' : 'value.no', lang);
+  if (field?.options) {
+    return f.value
+      .split(',')
+      .map((v) => {
+        const o = field.options?.find((x) => x.value === v);
+        return o ? label(o.label, lang) : v;
+      })
+      .join(', ');
+  }
+  return f.value;
+}
+
+function FilterBar({
+  def,
+  query,
+  onChange,
+}: {
+  def: ObjectDef;
+  query: string;
+  onChange: (query: string) => void;
+}) {
+  const { lang } = useApp();
+  const fields = filterableFields(def);
+  const filters = parseFilters(query);
+  const [adding, setAdding] = useState(false);
+  const [field, setField] = useState(fields[0]?.name ?? '');
+  const def0 = fields.find((f) => f.name === field);
+  const ops = def0 ? operatorsFor(def0.type) : [];
+  const [op, setOp] = useState<FilterOp>(ops[0] ?? 'eq');
+  const [value, setValue] = useState('');
+  const [many, setMany] = useState<string[]>([]);
+
+  const pickField = (name: string) => {
+    setField(name);
+    const f = fields.find((x) => x.name === name);
+    setOp(f ? (operatorsFor(f.type)[0] ?? 'eq') : 'eq');
+    setValue('');
+    setMany([]);
+  };
+  const pickOp = (next: FilterOp) => {
+    setOp(next);
+    setValue(next === 'null' || def0?.type === 'bool' ? 'true' : '');
+    setMany([]);
+  };
+  const raw = (): string => {
+    if (op === 'in') return many.join(',');
+    if (def0?.type === 'datetime' && value) {
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? value : d.toISOString();
+    }
+    return value.trim();
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const v = raw();
+    if (!def0 || !v) return;
+    onChange(addFilter(query, { field: def0.name, op, value: v }));
+    setAdding(false);
+    setValue('');
+    setMany([]);
+  };
+
+  const yesNo = (
+    <NativeSelect
+      aria-label={t('list.value', lang)}
+      value={value || 'true'}
+      onChange={(e) => setValue(e.target.value)}
+    >
+      <option value="true">{t('value.yes', lang)}</option>
+      <option value="false">{t('value.no', lang)}</option>
+    </NativeSelect>
+  );
+  let editor;
+  if (op === 'null' || def0?.type === 'bool') editor = yesNo;
+  else if (def0?.options) {
+    editor = (
+      <NativeSelect
+        aria-label={t('list.value', lang)}
+        multiple={op === 'in'}
+        value={op === 'in' ? many : value}
+        onChange={(e) =>
+          op === 'in'
+            ? setMany([...e.target.selectedOptions].map((o) => o.value))
+            : setValue(e.target.value)
+        }
+      >
+        {op === 'in' ? null : <option value="">{t('select.placeholder', lang)}</option>}
+        {def0.options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {label(o.label, lang)}
+          </option>
+        ))}
+      </NativeSelect>
+    );
+  } else {
+    const type =
+      def0?.type === 'date'
+        ? 'date'
+        : def0?.type === 'datetime'
+          ? 'datetime-local'
+          : ['int', 'decimal', 'money'].includes(def0?.type ?? '')
+            ? 'number'
+            : 'text';
+    editor = (
+      <Input
+        aria-label={t('list.value', lang)}
+        className="w-48"
+        type={type}
+        step={type === 'number' ? 'any' : undefined}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+    );
+  }
+
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2"
+      aria-label={t('list.filter', lang)}
+      role="group"
+    >
+      {filters.map((f, i) => {
+        const fd = def.fields.find((x) => x.name === f.field);
+        const name = fd ? label(fd.label, lang) : f.field;
+        const chip =
+          f.op === 'null'
+            ? `${name} ${t(f.value === 'false' ? 'op.notnull' : 'op.null', lang)}`
+            : `${name} ${t(`op.${f.op}`, lang)} ${valueText(fd, f, lang)}`;
+        return (
+          <span
+            key={`${i}-${f.field}`}
+            className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent"
+          >
+            {chip}
+            <button
+              type="button"
+              className="rounded-full px-1 hover:bg-surface"
+              aria-label={t('list.removeFilter', lang, { filter: chip })}
+              onClick={() => onChange(removeFilter(query, i))}
+            >
+              ×
+            </button>
+          </span>
+        );
+      })}
+      {filters.length > 1 ? (
+        <Button size="sm" variant="ghost" onClick={() => onChange(removeFilter(query))}>
+          {t('list.clearFilters', lang)}
+        </Button>
+      ) : null}
+      {fields.length === 0 ? null : adding ? (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          aria-label={t('list.addFilter', lang)}
+          onSubmit={submit}
+        >
+          <NativeSelect
+            aria-label={t('list.field', lang)}
+            value={field}
+            onChange={(e) => pickField(e.target.value)}
+          >
+            {fields.map((f) => (
+              <option key={f.name} value={f.name}>
+                {label(f.label, lang)}
+              </option>
+            ))}
+          </NativeSelect>
+          <NativeSelect
+            aria-label={t('list.operator', lang)}
+            value={op}
+            onChange={(e) => pickOp(e.target.value as FilterOp)}
+          >
+            {ops.map((o) => (
+              <option key={o} value={o}>
+                {t(`op.${o}`, lang)}
+              </option>
+            ))}
+          </NativeSelect>
+          {editor}
+          <Button size="sm" type="submit" variant="primary">
+            {t('list.apply', lang)}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
+            {t('action.cancel', lang)}
+          </Button>
+        </form>
+      ) : (
+        <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
+          + {t('list.addFilter', lang)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function CellView({
+  column,
+  cell,
+  first,
+  href,
+}: {
+  column: Column;
+  cell: Cell;
+  first: boolean;
+  href: string;
+}) {
+  if (first) {
+    return (
+      <Link to={href} className="font-medium text-accent hover:underline" tabIndex={-1}>
+        {cell.text || '—'}
+      </Link>
+    );
+  }
+  if (cell.href) {
+    return (
+      <Link
+        to={cell.href}
+        className="hover:underline"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {cell.text}
+      </Link>
+    );
+  }
+  if (column.type === 'select' && cell.text) return <Badge>{cell.text}</Badge>;
+  return <>{cell.text}</>;
+}
+
+function Skeleton() {
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-2">
+      <span className="sr-only">{t('state.loading')}</span>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="h-row animate-pulse rounded-sd-sm bg-surface-2" />
+      ))}
+    </div>
+  );
+}
+
+/** The default list of an object (D-043): filter bar, sortable table, paging; state in the URL. */
+export function ListPage({ def }: { def: ObjectDef }) {
+  const { model, source, me, lang } = useApp();
+  const object = def.name;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const query = location.search.replace(/^\?/, '');
+  const go = (next: string) => void navigate({ search: next ? `?${next}` : '' });
+  const canCreate = can(def, me.roles, 'create');
+  const create = () => void navigate(`/${object}/new`);
+
+  const q = useQuery({
+    queryKey: ['list', object, query, lang, me.roles.join(',')],
+    queryFn: () =>
+      loadListView(source, model, object, query, { lang, roles: me.roles, userId: me.user.id }),
+    placeholderData: keepPreviousData,
+  });
+  const vm = q.data;
+
+  const [selection, setSelection] = useState<RowSelectionState>({});
+  const [focus, setFocus] = useState(0);
+  const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
+  useEffect(() => {
+    setSelection({});
+    setFocus(0);
+  }, [query]);
+
+  // `n` anywhere on the page (outside fields and dialogs) creates a record.
+  useEffect(() => {
+    if (!canCreate) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if ((e.key === 'n' || e.key === 'N') && !typing(e)) {
+        e.preventDefault();
+        void navigate(`/${object}/new`);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canCreate, navigate, object]);
+
+  const columns = useMemo<ColumnDef<Row>[]>(() => {
+    if (!vm) return [];
+    return [
+      {
+        id: '_select',
+        header: ({ table }) => (
+          <Checkbox
+            aria-label={t('list.selectAll', lang)}
+            checked={table.getIsAllRowsSelected()}
+            onCheckedChange={(v) => table.toggleAllRowsSelected(v)}
+          />
+        ),
+        cell: ({ row }) => (
+          <Checkbox
+            aria-label={t('list.selectRow', lang, { name: row.original.cells[0]?.text ?? '' })}
+            checked={row.getIsSelected()}
+            onCheckedChange={(v) => row.toggleSelected(v)}
+          />
+        ),
+      },
+      ...vm.columns.map((c, i): ColumnDef<Row> => ({
+        id: c.field,
+        header: c.label,
+        cell: ({ row }) => (
+          <CellView
+            column={c}
+            cell={row.original.cells[i]!}
+            first={i === 0}
+            href={row.original.href}
+          />
+        ),
+      })),
+    ];
+  }, [vm, lang]);
+
+  const table = useReactTable({
+    data: vm?.rows ?? [],
+    columns,
+    getRowId: (r) => r.id,
+    getCoreRowModel: getCoreRowModel(),
+    state: { rowSelection: selection },
+    onRowSelectionChange: setSelection,
+    enableRowSelection: true,
+  });
+
+  const move = (to: number) => {
+    const n = vm?.rows.length ?? 0;
+    if (!n) return;
+    const next = Math.max(0, Math.min(n - 1, to));
+    setFocus(next);
+    rowRefs.current[next]?.focus();
+  };
+  const onRowKey = (e: KeyboardEvent<HTMLTableRowElement>, i: number, row: Row) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'ArrowDown') move(i + 1);
+    else if (e.key === 'ArrowUp') move(i - 1);
+    else if (e.key === 'Home') move(0);
+    else if (e.key === 'End') move(Number.MAX_SAFE_INTEGER);
+    else if (e.key === 'Enter') void navigate(row.href);
+    else if (e.key === ' ') table.getRow(row.id).toggleSelected();
+    else return;
+    e.preventDefault();
+  };
+
+  const selected = Object.keys(selection).length;
+  const filtered = parseFilters(query).length > 0;
+  let body;
+  if (q.isPending) body = <Skeleton />;
+  else if (q.isError) {
+    const e = q.error;
+    body = (
+      <ErrorState
+        lang={lang}
+        lines={e instanceof SourceError ? e.lines() : [e.message]}
+        onRetry={() => void q.refetch()}
+      />
+    );
+  } else if (vm && vm.total === 0 && vm.offset === 0) {
+    body = filtered ? (
+      <EmptyState
+        lang={lang}
+        title={t('list.noMatch', lang)}
+        action={
+          <Button size="sm" onClick={() => go(removeFilter(query))}>
+            {t('list.clearFilters', lang)}
+          </Button>
+        }
+      />
+    ) : (
+      <EmptyState
+        lang={lang}
+        action={
+          canCreate ? (
+            <Button size="sm" variant="primary" onClick={create}>
+              {t('form.new', lang, { object: label(def.label, lang) })}
+            </Button>
+          ) : undefined
+        }
+      />
+    );
+  } else if (vm) {
+    const from = vm.rows.length ? vm.offset + 1 : 0;
+    const to = vm.offset + vm.rows.length;
+    body = (
+      <>
+        <div
+          className={cn(
+            'overflow-x-auto rounded-sd border border-border',
+            q.isPlaceholderData && 'opacity-60',
+          )}
+        >
+          <table className="w-full border-collapse text-sm" aria-label={vm.title}>
+            <thead className="bg-surface-2 text-left text-xs text-muted">
+              {table.getHeaderGroups().map((hg) => (
+                <tr key={hg.id}>
+                  {hg.headers.map((h) => {
+                    if (h.id === '_select') {
+                      return (
+                        <th key={h.id} className="w-8 px-pad py-1">
+                          {flexRender(h.column.columnDef.header, h.getContext())}
+                        </th>
+                      );
+                    }
+                    const c = vm.columns.find((x) => x.field === h.id)!;
+                    const dir = sortOf(query, c.field);
+                    return (
+                      <th
+                        key={h.id}
+                        className={cn(
+                          'px-pad py-1 font-medium',
+                          c.align === 'right' && 'text-right',
+                        )}
+                        aria-sort={
+                          dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined
+                        }
+                      >
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 hover:text-text"
+                          onClick={() => go(toggleSort(query, c.field))}
+                        >
+                          {c.label}
+                          <span aria-hidden>{dir === 'asc' ? '↑' : dir === 'desc' ? '↓' : ''}</span>
+                        </button>
+                      </th>
+                    );
+                  })}
+                </tr>
+              ))}
+            </thead>
+            <tbody>
+              {table.getRowModel().rows.map((r, i) => (
+                <tr
+                  key={r.id}
+                  ref={(el) => {
+                    rowRefs.current[i] = el;
+                  }}
+                  tabIndex={i === focus ? 0 : -1}
+                  aria-selected={r.getIsSelected()}
+                  className="cursor-pointer border-t border-border hover:bg-surface-2 focus:bg-accent-soft focus:outline-none"
+                  onFocus={() => setFocus(i)}
+                  onKeyDown={(e) => onRowKey(e, i, r.original)}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest('button, a, [role="checkbox"]')) return;
+                    void navigate(r.original.href);
+                  }}
+                >
+                  {r.getVisibleCells().map((cell) => {
+                    const c = vm.columns.find((x) => x.field === cell.column.id);
+                    return (
+                      <td
+                        key={cell.id}
+                        className={cn(
+                          'px-pad py-1',
+                          c?.align === 'right' && 'text-right tabular-nums',
+                        )}
+                        onClick={
+                          cell.column.id === '_select' ? (e) => e.stopPropagation() : undefined
+                        }
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center gap-2 text-sm text-muted">
+          <span>{selected ? t('list.selected', lang, { n: selected }) : t('list.keys', lang)}</span>
+          <nav
+            className="ml-auto flex items-center gap-2"
+            aria-label={t('list.range', lang, { from, to, total: vm.total })}
+          >
+            <span>{t('list.range', lang, { from, to, total: vm.total })}</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t('list.prev', lang)}
+              disabled={vm.offset === 0}
+              onClick={() => go(pageQuery(query, Math.max(0, vm.offset - vm.limit)))}
+            >
+              ‹
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t('list.next', lang)}
+              disabled={to >= vm.total}
+              onClick={() => go(pageQuery(query, vm.offset + vm.limit))}
+            >
+              ›
+            </Button>
+          </nav>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-3">
+      <header className="flex items-center gap-2">
+        <h1 className="text-xl font-semibold">{label(def.label, lang)}</h1>
+        {vm ? <span className="text-sm text-muted">{vm.total}</span> : null}
+        {canCreate ? (
+          <Button className="ml-auto" variant="primary" onClick={create} aria-keyshortcuts="N">
+            {t('action.create', lang)}
+          </Button>
+        ) : null}
+      </header>
+      <FilterBar def={def} query={query} onChange={go} />
+      {body}
+    </section>
+  );
+}

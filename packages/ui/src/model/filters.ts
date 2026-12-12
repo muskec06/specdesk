@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * List query state as query-language text (D-031): filters, sort and paging are read from and
+ * written to the same string the API, the URL and `render --text` use.
+ */
+import type { Field, ObjectDef } from '@specdesk/spec/browser';
+
+export const FILTER_OPS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'null'] as const;
+export type FilterOp = (typeof FILTER_OPS)[number];
+
+export interface Filter {
+  field: string;
+  op: FilterOp;
+  /** As written in the query, e.g. `2027-01-01`, `draft,sent`, `true`. */
+  value: string;
+}
+
+const RESERVED = new Set(['sort', 'limit', 'offset']);
+const ORDERED: FilterOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'null'];
+
+/** Operators the filter bar offers for a field type (the API accepts the same ones). */
+export function operatorsFor(type: Field['type']): FilterOp[] {
+  switch (type) {
+    case 'text':
+    case 'longtext':
+      return ['like', 'eq', 'ne', 'null'];
+    case 'select':
+      return ['eq', 'ne', 'in', 'null'];
+    case 'bool':
+      return ['eq'];
+    case 'int':
+    case 'decimal':
+    case 'money':
+    case 'date':
+    case 'datetime':
+      return ORDERED;
+    default:
+      return [];
+  }
+}
+
+/** Fields the filter bar offers; links wait for the link picker (faz-3/07). */
+export function filterableFields(def: ObjectDef): Field[] {
+  return def.fields.filter((f) => !f.hidden && operatorsFor(f.type).length > 0);
+}
+
+const params = (query: string) => new URLSearchParams(query.replace(/^\?/, ''));
+const text = (p: URLSearchParams) =>
+  p.toString().replace(/%2C/g, ',').replace(/%5B/g, '[').replace(/%5D/g, ']');
+
+export function filterKey(f: Pick<Filter, 'field' | 'op'>): string {
+  return f.op === 'eq' ? f.field : `${f.field}[${f.op}]`;
+}
+
+/** Filters in the order they were written. */
+export function parseFilters(query: string): Filter[] {
+  const out: Filter[] = [];
+  for (const [key, value] of params(query)) {
+    if (RESERVED.has(key)) continue;
+    const m = /^([a-z][a-z0-9_]*)(?:\[([a-z]+)\])?$/.exec(key);
+    const op = (m?.[2] ?? 'eq') as FilterOp;
+    if (m && FILTER_OPS.includes(op)) out.push({ field: m[1]!, op, value });
+  }
+  return out;
+}
+
+/** Adds a filter and goes back to the first page. */
+export function addFilter(query: string, f: Filter): string {
+  const p = params(query);
+  p.delete('offset');
+  p.append(filterKey(f), f.value);
+  return text(p);
+}
+
+/** Removes the `index`-th filter (as parseFilters lists them), or all with `index` undefined. */
+export function removeFilter(query: string, index?: number): string {
+  const p = params(query);
+  const next = new URLSearchParams();
+  let i = 0;
+  for (const [k, v] of p) {
+    if (k === 'offset') continue;
+    if (!RESERVED.has(k) && (index === undefined || i++ === index)) continue;
+    next.append(k, v);
+  }
+  return text(next);
+}
+
+export type SortDir = 'asc' | 'desc';
+
+/** Direction of `field` in the sort, if it sorts by it. */
+export function sortOf(query: string, field: string): SortDir | undefined {
+  for (const key of (params(query).get('sort') ?? '').split(',')) {
+    if (key === field) return 'asc';
+    if (key === `-${field}`) return 'desc';
+  }
+  return undefined;
+}
+
+/** Header click: ascending, then descending, then no sort; one column at a time. */
+export function toggleSort(query: string, field: string): string {
+  const p = params(query);
+  p.delete('offset');
+  const now = (p.get('sort') ?? '').split(',')[0];
+  if (now === field) p.set('sort', `-${field}`);
+  else if (now === `-${field}`) p.delete('sort');
+  else p.set('sort', field);
+  return text(p);
+}
+
+/** The query at another page offset (0 drops the parameter). */
+export function pageQuery(query: string, offset: number): string {
+  const p = params(query);
+  if (offset > 0) p.set('offset', String(offset));
+  else p.delete('offset');
+  return text(p);
+}

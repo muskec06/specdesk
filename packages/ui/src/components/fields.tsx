@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
 import * as SelectPrimitive from '@radix-ui/react-select';
-import type { InputHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { cn } from '../cn.js';
 
 const FIELD =
@@ -20,6 +20,11 @@ export function Input({ invalid = false, className, ...rest }: InputProps) {
       {...rest}
     />
   );
+}
+
+/** A plain <select>: for compact toolbars (filter bar) where a popup list is too heavy. */
+export function NativeSelect({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className={cn(FIELD, 'h-row w-auto pr-6', className)} {...rest} />;
 }
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {

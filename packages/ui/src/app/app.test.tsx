@@ -4,7 +4,7 @@ import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SourceError, type AppSource, type Me } from '../model/source.js';
+import { fakeSource, unauthorized } from '../testing/fake-source.js';
 import { App } from './app.js';
 
 let model: SpecModel;
@@ -18,47 +18,12 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-const user = { id: 'u1', email: 'rita@acme.test', full_name: 'Rita Requester' };
-const unauthorized = () =>
-  new SourceError(401, [{ target: 'token', code: 'AU001', message: 'no token' }]);
-
 /** A fake backend: signed out until `login`, with the given roles after. */
-function fakeSource(roles: string[], signedIn = false) {
-  let session = signedIn;
-  const me = (): Me => ({
-    user,
-    tenant_id: 't1',
-    tenant: { id: 't1', name: 'Acme' },
-    roles,
-  });
-  const source = {
-    me: vi.fn(() => (session ? Promise.resolve(me()) : Promise.reject(unauthorized()))),
-    spec: vi.fn(() => Promise.resolve(model)),
-    login: vi.fn((email: string, password: string) => {
-      if (password !== 'secret') {
-        return Promise.reject(
-          new SourceError(401, [
-            { target: 'password', code: 'AU002', message: 'wrong email or password' },
-          ]),
-        );
-      }
-      session = true;
-      return Promise.resolve({ token: 'x', user: { ...user, email }, tenant: me().tenant!, roles });
-    }),
-    logout: vi.fn(() => {
-      session = false;
-      return Promise.resolve();
-    }),
-    list: vi.fn(() => Promise.resolve({ data: [], next: null })),
-    get: vi.fn(() => Promise.resolve(undefined)),
-    insert: vi.fn(),
-    update: vi.fn(),
-    remove: vi.fn(),
-    history: vi.fn(() => Promise.resolve([])),
-    lookup: vi.fn(() => Promise.resolve([])),
-    members: vi.fn(() => Promise.resolve([])),
-  };
-  return source as typeof source & AppSource;
+function fake(roles: string[], signedIn = false) {
+  const s = fakeSource({ model, roles, signedIn });
+  vi.spyOn(s, 'login');
+  vi.spyOn(s, 'logout');
+  return s;
 }
 
 const navLinks = () =>
@@ -68,7 +33,7 @@ const navLinks = () =>
 
 describe('sign in', () => {
   it('shows the login page when signed out, then the shell after signing in', async () => {
-    const source = fakeSource(['requester']);
+    const source = fake(['requester']);
     render(<App source={source} initialPath="/" />);
     const email = await screen.findByLabelText('Email');
     await userEvent.type(email, 'rita@acme.test');
@@ -85,7 +50,7 @@ describe('sign in', () => {
   });
 
   it('signs out back to the login page', async () => {
-    const source = fakeSource(['buyer'], true);
+    const source = fake(['buyer'], true);
     render(<App source={source} initialPath="/" />);
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(await screen.findByLabelText('Email')).toBeTruthy();
@@ -95,27 +60,27 @@ describe('sign in', () => {
 
 describe('navigation', () => {
   it('lists the objects the roles can read and opens them', async () => {
-    render(<App source={fakeSource(['buyer'], true)} initialPath="/" />);
+    render(<App source={fake(['buyer'], true)} initialPath="/" />);
     await screen.findByRole('navigation', { name: 'Main navigation' });
     expect(navLinks()).toEqual(['Home', 'Item', 'Purchase Order', 'Purchase Request', 'Supplier']);
     await userEvent.click(screen.getByRole('link', { name: 'Purchase Order' }));
     expect(await screen.findByRole('heading', { name: 'Purchase Order' })).toBeTruthy();
-    expect(screen.getByTestId('page').textContent).toBe('purchase_order');
+    expect(await screen.findByText('Nothing here yet')).toBeTruthy();
   });
 
   it('shows only home to a role without read access', async () => {
-    render(<App source={fakeSource(['visitor'], true)} initialPath="/" />);
+    render(<App source={fake(['visitor'], true)} initialPath="/" />);
     await screen.findByRole('navigation', { name: 'Main navigation' });
     expect(navLinks()).toEqual(['Home']);
   });
 
   it('sends unknown objects home', async () => {
-    render(<App source={fakeSource(['buyer'], true)} initialPath="/nothing" />);
+    render(<App source={fake(['buyer'], true)} initialPath="/nothing" />);
     expect(await screen.findByRole('heading', { name: /Welcome/ })).toBeTruthy();
   });
 
   it('switches language and remembers it', async () => {
-    render(<App source={fakeSource(['buyer'], true)} initialPath="/" />);
+    render(<App source={fake(['buyer'], true)} initialPath="/" />);
     await userEvent.click(await screen.findByRole('button', { name: 'Türkçe' }));
     expect(await screen.findByRole('heading', { name: 'Hoş geldin, Rita Requester' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Satınalma Siparişi' })).toBeTruthy();
@@ -126,7 +91,7 @@ describe('navigation', () => {
 
 describe('command palette', () => {
   it('opens with Ctrl+K, filters and runs a command', async () => {
-    render(<App source={fakeSource(['requester'], true)} initialPath="/" />);
+    render(<App source={fake(['requester'], true)} initialPath="/" />);
     await screen.findByRole('heading', { name: /Welcome/ });
     await userEvent.keyboard('{Control>}k{/Control}');
     const input = await screen.findByRole('combobox', { name: 'Type a command…' });
@@ -142,15 +107,25 @@ describe('command palette', () => {
   });
 
   it('moves the selection with arrow keys and says when nothing matches', async () => {
-    render(<App source={fakeSource(['buyer'], true)} initialPath="/" />);
+    render(<App source={fake(['buyer'], true)} initialPath="/" />);
     await screen.findByRole('heading', { name: /Welcome/ });
     await userEvent.keyboard('{Meta>}k{/Meta}');
     const input = await screen.findByRole('combobox');
     await userEvent.type(input, 'go to');
     await userEvent.keyboard('{ArrowDown}{Enter}');
-    expect((await screen.findByTestId('page')).textContent).toBe('purchase_order');
+    expect(await screen.findByRole('heading', { name: 'Purchase Order' })).toBeTruthy();
     await userEvent.keyboard('{Control>}k{/Control}');
     await userEvent.type(await screen.findByRole('combobox'), 'zzz');
     expect(screen.getByText('No matching command')).toBeTruthy();
+  });
+});
+
+describe('session end', () => {
+  it('returns to login with a notice when a data query gets 401', async () => {
+    const source = fake(['buyer'], true);
+    source.listError = unauthorized();
+    render(<App source={source} initialPath="/item" />);
+    expect(await screen.findByText('Your session ended; sign in again.')).toBeTruthy();
+    expect(screen.getByLabelText('Email')).toBeTruthy();
   });
 });

@@ -12,6 +12,7 @@ export {
 export {
   Checkbox,
   Input,
+  NativeSelect,
   Select,
   Textarea,
   type CheckboxProps,
@@ -72,3 +73,18 @@ export {
 export { renderForm, renderList, renderNav, table } from './text/render.js';
 export { App, type AppProps } from './app/app.js';
 export { useApp, type AppState, type Theme } from './app/context.js';
+export {
+  FILTER_OPS,
+  addFilter,
+  filterKey,
+  filterableFields,
+  operatorsFor,
+  pageQuery,
+  parseFilters,
+  removeFilter,
+  sortOf,
+  toggleSort,
+  type Filter,
+  type FilterOp,
+  type SortDir,
+} from './model/filters.js';
