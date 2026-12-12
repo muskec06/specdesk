@@ -24,6 +24,10 @@ export const DATA_CODES = {
   },
   DA014: { title: 'value not unique', hint: 'another record already has this value' },
   DA015: { title: 'invalid value', hint: 'give a value of the field type' },
+  PE001: {
+    title: 'permission denied',
+    hint: "the spec's permissions decide which roles may do this",
+  },
 } as const;
 export type DataCode = keyof typeof DATA_CODES;
 
@@ -33,13 +37,14 @@ export class DataError extends Error {
     readonly target: string,
     readonly code: DataCode,
     readonly detail: string,
+    private readonly opts: { hint?: string } = {},
   ) {
     super(`${target} ${code} ${detail}`);
     this.name = 'DataError';
   }
 
   get hint(): string {
-    return DATA_CODES[this.code].hint;
+    return this.opts.hint ?? DATA_CODES[this.code].hint;
   }
 
   /** `target CODE message` plus an indented hint line. */

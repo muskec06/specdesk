@@ -44,7 +44,13 @@ export interface ObjectDef {
   title_field?: string;
   renamed_from?: string;
   fields: Field[];
-  permissions: Record<string, Operation[]>;
+  permissions: Record<string, Permission>;
+}
+
+/** Operations a role may do; `only: own` limits read/update/delete to rows it created. */
+export interface Permission {
+  ops: Operation[];
+  only?: 'own';
 }
 
 export interface AppDef {

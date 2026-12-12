@@ -34,6 +34,6 @@ fields:
     readonly: true
   attachments: { type: attachment, label: { en: Attachments, tr: Ekler }, multiple: true }
 permissions:
-  requester: [read, create, update]
+  requester: { ops: [read, create, update], only: own }
   buyer: [read, update]
   approver: [read, update]

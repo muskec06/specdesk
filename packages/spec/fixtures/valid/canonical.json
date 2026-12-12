@@ -176,15 +176,19 @@
         }
       ],
       "permissions": {
-        "buyer": [
-          "read",
-          "create",
-          "update"
-        ],
-        "approver": [
-          "read",
-          "update"
-        ]
+        "buyer": {
+          "ops": [
+            "read",
+            "create",
+            "update"
+          ]
+        },
+        "approver": {
+          "ops": [
+            "read",
+            "update"
+          ]
+        }
       },
       "naming": "PO-{YYYY}-{####}"
     },
@@ -247,15 +251,19 @@
         }
       ],
       "permissions": {
-        "buyer": [
-          "read",
-          "create",
-          "update",
-          "delete"
-        ],
-        "approver": [
-          "read"
-        ]
+        "buyer": {
+          "ops": [
+            "read",
+            "create",
+            "update",
+            "delete"
+          ]
+        },
+        "approver": {
+          "ops": [
+            "read"
+          ]
+        }
       },
       "naming": "{supplier_name}"
     }

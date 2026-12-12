@@ -5,6 +5,7 @@ import type { Db, Row } from '../db/types.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
 import { DataError } from './errors.js';
 import { recordName } from './naming.js';
+import { demand, type Access } from './permissions.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { ValidationError, validateRecord, type Validated, type WriteOptions } from './validate.js';
 
@@ -12,7 +13,10 @@ import { ValidationError, validateRecord, type Validated, type WriteOptions } fr
 export interface Ctx {
   tenantId: string;
   userId?: string;
-  /** Roles of the user in the tenant (from the membership / token). */
+  /**
+   * Roles of the user in the tenant (from the membership / token). Undefined means
+   * trusted code with full access (D-034); the API always sets it.
+   */
   roles?: string[];
 }
 
@@ -97,6 +101,9 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
     return o;
   };
   const ref = (t: Table): Sql => sql`${ident(S, t.name)}`;
+  /** Row condition for an access level: `own` = rows created by the caller. */
+  const rowScope = (ctx: Ctx, a: Exclude<Access, 'none'>): Sql =>
+    a === 'own' ? sql` AND created_by = ${ctx.userId ?? null}` : sql``;
   const checkId = (object: string, id: string): void => {
     if (!isUuid(id)) throw new DataError(object, 'DA006', `'${id}' is not a valid id`);
   };
@@ -156,10 +163,16 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
     }
   }
 
-  async function read(tx: Db, ctx: Ctx, object: string, id: string): Promise<Doc | undefined> {
+  async function read(
+    tx: Db,
+    ctx: Ctx,
+    object: string,
+    id: string,
+    scope: Sql = sql``,
+  ): Promise<Doc | undefined> {
     const o = info(object);
     const [row] = await tx.query(
-      sql`SELECT * FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`,
+      sql`SELECT * FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${scope}`,
     );
     if (!row) return undefined;
     const doc = visible(row) as Doc;
@@ -207,6 +220,7 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
   return {
     async insert(ctx, object, input, opts = {}) {
       const o = info(object);
+      demand(o.def, ctx.roles, 'create');
       const checked = validateRecord(o.def, input, 'insert', opts);
       const { cols, children } = split(object, o, checked.values);
       const id = uuidv7();
@@ -247,13 +261,15 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
     },
 
     async get(ctx, object, id) {
-      info(object);
+      const o = info(object);
+      const scope = rowScope(ctx, demand(o.def, ctx.roles, 'read'));
       checkId(object, id);
-      return read(db, ctx, object, id);
+      return read(db, ctx, object, id, scope);
     },
 
     async update(ctx, object, id, patch, opts = {}) {
       const o = info(object);
+      const scope = rowScope(ctx, demand(o.def, ctx.roles, 'update'));
       checkId(object, id);
       const { version, ...rest } = patch;
       const checked = validateRecord(o.def, rest, 'update', opts);
@@ -268,10 +284,11 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
         await checkLinks(tx, ctx, checked);
         const done = await guard(o.table, object, () =>
           tx.query(sql`UPDATE ${ref(o.table)} SET ${join(sets)}
-            WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND version = ${version}
+            WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND version = ${version}${scope}
             RETURNING id`),
         );
-        if (done.length === 0) await missingOrConflict(tx, ctx, ref(o.table), object, id, version);
+        if (done.length === 0)
+          await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
         for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
         return (await read(tx, ctx, object, id))!;
       });
@@ -279,19 +296,23 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
 
     async remove(ctx, object, id, version) {
       const o = info(object);
+      const scope = rowScope(ctx, demand(o.def, ctx.roles, 'delete'));
       checkId(object, id);
       const versionCheck = version === undefined ? sql`` : sql` AND version = ${version}`;
       const done =
         await db.query(sql`UPDATE ${ref(o.table)} SET deleted_at = now(), version = version + 1,
           updated_at = now(), updated_by = ${ctx.userId ?? null}
-        WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck} RETURNING id`);
-      if (done.length === 0) await missingOrConflict(db, ctx, ref(o.table), object, id, version);
+        WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck}${scope} RETURNING id`);
+      if (done.length === 0)
+        await missingOrConflict(db, ctx, ref(o.table), object, id, version, scope);
     },
 
     async list(ctx, object, query = {}) {
       const o = info(object);
+      const own = demand(o.def, ctx.roles, 'read') === 'own';
       const queryable = new Set([...READABLE_SYSTEM, ...o.fields]);
       const where = [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`];
+      if (own) where.push(sql`created_by = ${ctx.userId ?? null}`);
       for (const [k, v] of Object.entries(query.filter ?? {})) {
         if (!queryable.has(k))
           throw new DataError(`${object}.${k}`, 'DA005', `cannot filter on '${k}'`);
@@ -341,9 +362,10 @@ async function missingOrConflict(
   object: string,
   id: string,
   version: number | undefined,
+  scope: Sql,
 ): Promise<never> {
   const [cur] = await db.query<{ version: number }>(
-    sql`SELECT version FROM ${table} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`,
+    sql`SELECT version FROM ${table} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${scope}`,
   );
   if (cur && version !== undefined && cur.version !== version) {
     throw new DataError(

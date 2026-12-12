@@ -139,10 +139,20 @@ export const FIELD_SCHEMAS = {
 
 export type FieldInput = z.infer<(typeof FIELD_SCHEMAS)[FieldType]>;
 
-const permissionOps = z.preprocess(
+/** Row rules a permission may carry; `own` = rows the current user created. */
+export const PERMISSION_ONLY = ['own'] as const;
+
+/** `all` or a list of operations. */
+export const permissionOps = z.preprocess(
   (v) => (v === 'all' ? [...OPERATIONS] : v),
   z.array(z.enum(OPERATIONS)),
 );
+
+/** Map form of a permission: `{ ops: [read, update], only: own }`. */
+export const permissionRuleSchema = z.strictObject({
+  ops: permissionOps,
+  only: z.enum(PERMISSION_ONLY).optional(),
+});
 
 export const objectSchema = z.strictObject({
   object: name,
@@ -152,7 +162,8 @@ export const objectSchema = z.strictObject({
   title_field: z.string().optional(),
   renamed_from: name.optional(),
   fields: z.record(z.string(), z.unknown()),
-  permissions: z.record(z.string(), permissionOps).optional(),
+  /** role → `all` | [ops] | { ops, only }; checked per role in load (keeps positions). */
+  permissions: z.record(z.string(), z.unknown()).optional(),
 });
 export type ObjectInput = z.infer<typeof objectSchema>;
 

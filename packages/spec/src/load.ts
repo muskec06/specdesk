@@ -2,7 +2,7 @@
 import { basename, extname, join } from 'node:path';
 import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
 import { parseWith } from './issues.js';
-import type { AppDef, Field, I18nText, ObjectDef, SpecModel } from './model.js';
+import type { AppDef, Field, I18nText, ObjectDef, Permission, SpecModel } from './model.js';
 import {
   FIELD_SCHEMAS,
   FIELD_TYPES,
@@ -12,6 +12,8 @@ import {
   BUILTIN_OBJECTS,
   appSchema,
   objectSchema,
+  permissionOps,
+  permissionRuleSchema,
   type AppInput,
   type FieldInput,
   type FieldType,
@@ -43,6 +45,7 @@ interface ParsedObject {
   src: SourceFile;
   def: ObjectInput;
   fields: ParsedField[];
+  permissions: Record<string, Permission>;
 }
 
 const RESERVED = new Set<string>(RESERVED_FIELD_NAMES);
@@ -67,7 +70,9 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       const def = parseWith(src, objectSchema, data, [], () => keys);
       const raw = data['fields'];
       const fields = isPlainObject(raw) ? parseFields(src, raw, ['fields'], false) : [];
-      if (def) objects.push({ src, def, fields });
+      const rawPerms = data['permissions'];
+      const permissions = isPlainObject(rawPerms) ? parsePermissions(src, rawPerms) : {};
+      if (def) objects.push({ src, def, fields, permissions });
     } else {
       const keys = Object.keys(appSchema.shape);
       appSeen = true;
@@ -243,6 +248,26 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
   }
 }
 
+/** Each role's permission: `all`, a list of operations, or `{ ops, only }`. */
+function parsePermissions(
+  src: SourceFile,
+  raw: Record<string, unknown>,
+): Record<string, Permission> {
+  const out: Record<string, Permission> = {};
+  const ruleKeys = Object.keys(permissionRuleSchema.shape);
+  for (const [role, v] of Object.entries(raw)) {
+    const path = ['permissions', role];
+    if (isPlainObject(v)) {
+      const r = parseWith(src, permissionRuleSchema, v, path, () => ruleKeys);
+      if (r?.ops) out[role] = r.only ? { ops: r.ops, only: r.only } : { ops: r.ops };
+    } else {
+      const ops = parseWith(src, permissionOps, v, path, () => []);
+      if (Array.isArray(ops)) out[role] = { ops };
+    }
+  }
+  return out;
+}
+
 const PG_MAX = 63;
 
 /** Database-level limits: schema and child table names, app currency (D-019). */
@@ -360,8 +385,10 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
     .sort((a, b) => a.def.object.localeCompare(b.def.object))
     .map((o) => {
       const permissions: ObjectDef['permissions'] = {};
-      for (const [role, ops] of Object.entries(o.def.permissions ?? {})) {
-        permissions[role] = OPERATIONS.filter((op) => ops.includes(op));
+      for (const role of Object.keys(o.permissions)) {
+        const p = o.permissions[role]!;
+        permissions[role] = { ops: OPERATIONS.filter((op) => p.ops.includes(op)) };
+        if (p.only) permissions[role].only = p.only;
       }
       const def: ObjectDef = {
         name: o.def.object,

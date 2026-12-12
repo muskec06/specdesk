@@ -86,3 +86,31 @@ describe('platform objects', () => {
     ]);
   });
 });
+
+describe('permission forms', () => {
+  it('reports bad map-form permissions at their position', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/task.yaml',
+        text: [
+          'object: task',
+          'fields:',
+          '  title: text',
+          'permissions:',
+          '  a: { ops: [read, wirte], only: own }',
+          '  b: { ops: all, only: mine }',
+          '  c: { op: [read] }',
+          '  d: all',
+          '',
+        ].join('\n'),
+      },
+    ]);
+    expect(r.diagnostics.map((d) => formatDiagnostic(d).split('\n')[0])).toEqual([
+      "objects/task.yaml:5 SD013 'wirte' not allowed in 'ops'; expected read|create|update|delete",
+      "objects/task.yaml:6 SD013 'mine' not allowed in 'only'; expected own",
+      "objects/task.yaml:7 SD011 missing required key 'ops'",
+      "objects/task.yaml:7 SD010 unknown key 'op'",
+    ]);
+  });
+});

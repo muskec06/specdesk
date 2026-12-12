@@ -19,6 +19,8 @@ let db: Db;
 let svc: RecordService;
 let buyer: Ctx;
 let approver: Ctx;
+let requester: Ctx;
+let requester2: Ctx;
 
 beforeAll(async () => {
   const model = await loadPurchasing();
@@ -32,6 +34,12 @@ beforeAll(async () => {
   const a = await pf.createUser({ email: 'approver@example.com' });
   await pf.addMember(tenant.id, b.id, ['buyer']);
   await pf.addMember(tenant.id, a.id, ['approver']);
+  const r = await pf.createUser({ email: 'requester@example.com' });
+  const r2 = await pf.createUser({ email: 'requester2@example.com' });
+  await pf.addMember(tenant.id, r.id, ['requester']);
+  await pf.addMember(tenant.id, r2.id, ['requester']);
+  requester = { tenantId: tenant.id, userId: r.id, roles: ['requester'] };
+  requester2 = { tenantId: tenant.id, userId: r2.id, roles: ['requester'] };
   buyer = { tenantId: tenant.id, userId: b.id, roles: ['buyer'] };
   approver = { tenantId: tenant.id, userId: a.id, roles: ['approver'] };
 });
@@ -48,7 +56,7 @@ describe('purchasing end to end', () => {
     const year = new Date().getUTCFullYear();
 
     // 1. A requester asks for items.
-    const pr = await svc.insert(buyer, 'purchase_request', {
+    const pr = await svc.insert(requester, 'purchase_request', {
       subject: 'Bolts for line 2',
       needed_by: '2027-01-15',
       lines: [
@@ -60,7 +68,7 @@ describe('purchasing end to end', () => {
 
     // 2. Workflow (Phase 5) will move status; today a platform write does it.
     const submitted = await svc.update(
-      buyer,
+      requester,
       'purchase_request',
       pr.id,
       { version: 1, status: 'submitted' },
@@ -143,6 +151,28 @@ describe('purchasing end to end', () => {
         sql`DELETE FROM ${ident('app_purchasing', 'supplier')} WHERE id = ${suppliers[0]!.id}`,
       ),
     ).rejects.toThrow(/update or delete on table "supplier"/);
+  });
+
+  it('shows requesters only their own requests', async () => {
+    const [item] = (await svc.list(requester2, 'item', { limit: 1 })).rows;
+    const mine = await svc.insert(requester2, 'purchase_request', {
+      subject: 'Gloves',
+      lines: [{ item: item!.id, qty: 5 }],
+    });
+    expect((await svc.list(requester2, 'purchase_request')).rows.map((r) => r.id)).toEqual([
+      mine.id,
+    ]);
+    expect(await svc.get(requester, 'purchase_request', mine.id)).toBeUndefined();
+    await expect(
+      svc.update(requester, 'purchase_request', mine.id, { version: 1, subject: 'x' }),
+    ).rejects.toThrow('DA003');
+    const all = await svc.list(buyer, 'purchase_request');
+    expect(all.rows.map((r) => r.id)).toContain(mine.id);
+    expect(all.total).toBeGreaterThan(1);
+    await expect(svc.insert(requester, 'purchase_order', {})).rejects.toThrow(
+      'purchase_order PE001 role(s) requester cannot create purchase_order',
+    );
+    await expect(svc.remove(requester2, 'purchase_request', mine.id)).rejects.toThrow('PE001');
   });
 
   it('seeds deterministic data', async () => {
