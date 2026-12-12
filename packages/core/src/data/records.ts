@@ -6,6 +6,7 @@ import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.
 import { diffRecords, readAudit, writeAudit, type AuditEntry } from './audit.js';
 import { DataError } from './errors.js';
 import { recordName } from './naming.js';
+import { LIST_LIMIT, queryableFields, type Condition, type ListQuery } from './query.js';
 import { demand, type Access } from './permissions.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { ValidationError, validateRecord, type Validated, type WriteOptions } from './validate.js';
@@ -24,14 +25,6 @@ export interface Ctx {
 /** A record as returned: columns plus one array per table field (child rows by idx). */
 export type Doc = Row & { id: string; record_name: string; version: number };
 export type Input = Record<string, unknown>;
-
-export interface ListQuery {
-  /** Equality filters; null means IS NULL. */
-  filter?: Record<string, string | number | boolean | null>;
-  sort?: { field: string; dir?: 'asc' | 'desc' };
-  limit?: number;
-  offset?: number;
-}
 
 export interface ListResult {
   rows: Doc[];
@@ -58,18 +51,6 @@ export interface RecordService {
   history(ctx: Ctx, object: string, id: string, opts?: { limit?: number }): Promise<AuditEntry[]>;
 }
 
-export const LIST_LIMIT = { default: 50, max: 500 } as const;
-
-/** System columns a caller may read, filter and sort on (never write). */
-const READABLE_SYSTEM = [
-  'id',
-  'record_name',
-  'created_at',
-  'created_by',
-  'updated_at',
-  'updated_by',
-  'version',
-];
 const HIDDEN = new Set(['tenant_id', 'deleted_at', 'parent_id']);
 
 interface ObjectInfo {
@@ -352,21 +333,34 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
     async list(ctx, object, query = {}) {
       const o = info(object);
       const own = demand(o.def, ctx.roles, 'read') === 'own';
-      const queryable = new Set([...READABLE_SYSTEM, ...o.fields]);
+      const queryable = queryableFields(o.def);
       const where = [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`];
       if (own) where.push(sql`created_by = ${ctx.userId ?? null}`);
-      for (const [k, v] of Object.entries(query.filter ?? {})) {
-        if (!queryable.has(k))
-          throw new DataError(`${object}.${k}`, 'DA005', `cannot filter on '${k}'`);
-        where.push(v === null ? sql`${ident(k)} IS NULL` : sql`${ident(k)} = ${v}`);
+      const conds: Condition[] = [
+        ...Object.entries(query.filter ?? {}).map(([field, v]): Condition =>
+          v === null ? { field, op: 'null', value: true } : { field, op: 'eq', value: v },
+        ),
+        ...(query.where ?? []),
+      ];
+      for (const c of conds) {
+        if (!queryable.has(c.field))
+          throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
+        where.push(condition(c, o.table.columns.find((x) => x.name === c.field)?.type ?? 'text'));
       }
-      const sortField = query.sort?.field ?? 'created_at';
-      if (!queryable.has(sortField)) {
-        throw new DataError(`${object}.${sortField}`, 'DA005', `cannot sort on '${sortField}'`);
+      const sorts = query.sort
+        ? [query.sort].flat()
+        : [{ field: 'created_at', dir: 'desc' as const }];
+      const order: Sql[] = [];
+      for (const k of sorts) {
+        if (!queryable.has(k.field)) {
+          throw new DataError(`${object}.${k.field}`, 'DA005', `cannot sort on '${k.field}'`);
+        }
+        order.push(
+          sql`${ident(k.field)} ${unsafeRaw(k.dir === 'desc' ? 'DESC' : 'ASC')} NULLS LAST`,
+        );
       }
-      const dir = unsafeRaw(
-        (query.sort?.dir ?? (query.sort ? 'asc' : 'desc')) === 'desc' ? 'DESC' : 'ASC',
-      );
+      const last = sorts[sorts.length - 1]?.dir === 'desc' ? 'DESC' : 'ASC';
+      order.push(sql`id ${unsafeRaw(last)}`);
       const limit = Math.min(
         Math.max(1, Math.trunc(query.limit ?? LIST_LIMIT.default)),
         LIST_LIMIT.max,
@@ -375,7 +369,7 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       const rows = await guard(o.table, object, () =>
         db.query(sql`SELECT *, count(*) OVER () AS sd_total FROM ${ref(o.table)}
           WHERE ${join(where, ' AND ')}
-          ORDER BY ${ident(sortField)} ${dir} NULLS LAST, id ${dir}
+          ORDER BY ${join(order)}
           LIMIT ${limit} OFFSET ${offset}`),
       );
       let total = Number(rows[0]?.['sd_total'] ?? 0);
@@ -388,6 +382,27 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       return { rows: rows.map((r) => visible(r, ['sd_total']) as Doc), total };
     },
   };
+}
+
+const SQL_OPS = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
+
+/** SQL for one condition; `type` is the column type for array casts. */
+function condition(c: Condition, type: string): Sql {
+  const col = ident(c.field);
+  switch (c.op) {
+    case 'null':
+      return c.value ? sql`${col} IS NULL` : sql`${col} IS NOT NULL`;
+    case 'in':
+      return sql`${col} = ANY(${c.value}::${unsafeRaw(type)}[])`;
+    case 'like': {
+      const escaped = c.value.replace(/[\\%_]/g, (ch) => `\\${ch}`).replace(/\*/g, '%');
+      return sql`${col} ILIKE ${c.value.includes('*') ? escaped : `%${escaped}%`}`;
+    }
+    case 'ne':
+      return sql`${col} IS DISTINCT FROM ${c.value}`;
+    default:
+      return sql`${col} ${unsafeRaw(SQL_OPS[c.op])} ${c.value}`;
+  }
 }
 
 function visible(row: Row, extra: readonly string[] = []): Row {

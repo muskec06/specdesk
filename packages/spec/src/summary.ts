@@ -35,6 +35,10 @@ function keys(schema: z.ZodObject, skip: readonly string[] = []): string {
  * Compact description of the spec language, generated from the Zod schemas so it
  * never drifts from the validator. Meant for agents: few tokens, complete.
  */
+/** One-line form of the list query language (D-031), shared by API, CLI and agent docs. */
+export const QUERY_SYNTAX =
+  'query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset';
+
 export function schemaSummary(): string {
   const types = FIELD_TYPES.map((t) => {
     const extra = keys(FIELD_SCHEMAS[t], COMMON);
@@ -56,6 +60,7 @@ export function schemaSummary(): string {
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
     `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops: all|[...], only: own} (own = rows the user created; create unaffected); roles must be in app.yaml roles if declared`,
     'links: to: <object> of this app, or to: user (platform users of the tenant)',
+    QUERY_SYNTAX,
     'names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> on an object or field renames data instead of drop + add',
     `reserved field names: ${RESERVED_FIELD_NAMES.join(', ')}; object prefix: ${RESERVED_OBJECT_PREFIX}`,
   ].join('\n');

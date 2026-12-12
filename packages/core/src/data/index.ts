@@ -1,15 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 export { DATA_CODES, DataError, type DataCode } from './errors.js';
 export {
-  LIST_LIMIT,
   createRecordService,
   type Ctx,
   type Doc,
   type Input,
-  type ListQuery,
   type ListResult,
   type RecordService,
 } from './records.js';
+export {
+  FILTER_OPS,
+  LIST_LIMIT,
+  QUERY_CODES,
+  formatQueryIssue,
+  parseQuery,
+  queryableFields,
+  type Condition,
+  type FilterOp,
+  type ListQuery,
+  type QueryCode,
+  type QueryIssue,
+  type Scalar,
+  type SortKey,
+} from './query.js';
 export { isUuid, uuidv7 } from './uuid.js';
 export {
   VALIDATION_CODES,

@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { loadSpec, type SpecModel } from '@specdesk/spec';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { testDb } from '../db/testing.js';
+import type { Db } from '../db/types.js';
+import { applyMigration } from '../migrate/store.js';
+import { toPhysical } from '../schema/physical.js';
+import { formatQueryIssue, parseQuery, type ListQuery } from './query.js';
+import { createRecordService, type Ctx, type RecordService } from './records.js';
+import { uuidv7 } from './uuid.js';
+
+const TASK = `object: task
+fields:
+  title: text
+  qty: int
+  price: money
+  done: bool
+  due: date
+  status: { type: select, options: [open, closed] }
+  owner: { type: link, to: task }
+  lines: { type: table, fields: { t: text } }
+`;
+
+const m: SpecModel = loadSpec([
+  { path: 'app.yaml', text: 'app: ql\ncurrency: EUR\n' },
+  { path: 'objects/task.yaml', text: TASK },
+]).model!;
+const task = m.objects[0]!;
+const ID = '0190a5d6-4e3f-7c2b-9a1d-1234567890ab';
+
+const parse = (qs: string): ListQuery | string[] => {
+  const r = parseQuery(task, new URLSearchParams(qs));
+  return Array.isArray(r) ? r.map((i) => formatQueryIssue(i).replace('\n  hint: ', ' | ')) : r;
+};
+
+describe('parseQuery', () => {
+  it.each<[string, ListQuery]>([
+    ['', {}],
+    ['title=Bolts', { where: [{ field: 'title', op: 'eq', value: 'Bolts' }] }],
+    [
+      'qty[gte]=2&qty[lt]=10',
+      {
+        where: [
+          { field: 'qty', op: 'gte', value: 2 },
+          { field: 'qty', op: 'lt', value: 10 },
+        ],
+      },
+    ],
+    ['price[gt]=12.50', { where: [{ field: 'price', op: 'gt', value: '12.50' }] }],
+    ['done=true', { where: [{ field: 'done', op: 'eq', value: true }] }],
+    ['due[lte]=2027-01-31', { where: [{ field: 'due', op: 'lte', value: '2027-01-31' }] }],
+    [
+      'status[in]=open,closed',
+      {
+        where: [{ field: 'status', op: 'in', value: ['open', 'closed'] }],
+      },
+    ],
+    ['owner[null]=true', { where: [{ field: 'owner', op: 'null', value: true }] }],
+    [`owner=${ID}`, { where: [{ field: 'owner', op: 'eq', value: ID }] }],
+    ['title[like]=bo*', { where: [{ field: 'title', op: 'like', value: 'bo*' }] }],
+    [
+      'created_at[gt]=2026-01-01T10:00:00%2B02:00',
+      {
+        where: [{ field: 'created_at', op: 'gt', value: '2026-01-01T08:00:00.000Z' }],
+      },
+    ],
+    [
+      'sort=-due,title&limit=10&offset=20',
+      {
+        sort: [
+          { field: 'due', dir: 'desc' },
+          { field: 'title', dir: 'asc' },
+        ],
+        limit: 10,
+        offset: 20,
+      },
+    ],
+  ])('%s', (qs, expected) => {
+    expect(parse(qs)).toEqual(expected);
+  });
+
+  it('reports every issue with a hint', () => {
+    expect(
+      parse(
+        'titel=x&qty[gtt]=1&qty=abc&done[gt]=true&qty[like]=1&status=done&lines=1&sort=-dew&limit=900&offset=-1&owner[null]=yes&due=2027-13-45',
+      ),
+    ).toEqual([
+      "titel QL001 unknown field 'titel' | did you mean 'title'?",
+      "qty[gtt] QL002 unknown operator 'gtt' | did you mean 'gt'?",
+      "qty QL004 'abc' is not valid for qty | expected an integer",
+      "done[gt] QL003 gt is not allowed on bool field 'done' | use eq or ne",
+      "qty[like] QL003 like is not allowed on int field 'qty' | like works on text fields only",
+      "status QL004 'done' is not valid for status | options: open, closed",
+      "lines QL001 unknown field 'lines' | filter and sort on fields listed by 'specdesk schema'",
+      "sort QL001 unknown field 'dew' | filter and sort on fields listed by 'specdesk schema'",
+      "limit QL005 invalid limit '900' | limit 1..500, offset >= 0",
+      "offset QL005 invalid offset '-1' | limit 1..500, offset >= 0",
+      "owner[null] QL004 'yes' is not valid for [null] | use true or false",
+      "due QL004 '2027-13-45' is not valid for due | expected a date YYYY-MM-DD",
+    ]);
+  });
+
+  it('accepts a plain record of params, repeated values included', () => {
+    expect(parseQuery(task, { qty: ['1', '2'] })).toEqual({
+      where: [
+        { field: 'qty', op: 'eq', value: 1 },
+        { field: 'qty', op: 'eq', value: 2 },
+      ],
+    });
+  });
+});
+
+describe('list with conditions', () => {
+  const T: Ctx = { tenantId: uuidv7() };
+  let db: Db;
+  let svc: RecordService;
+  const names = async (qs: string): Promise<string[]> => {
+    const q = parseQuery(task, new URLSearchParams(qs));
+    if (Array.isArray(q)) throw new Error(q.map(formatQueryIssue).join('\n'));
+    return (await svc.list(T, 'task', q)).rows.map((r) => r['title'] as string);
+  };
+
+  beforeAll(async () => {
+    db = await testDb();
+    await applyMigration(db, toPhysical(m));
+    svc = createRecordService(db, m);
+    const rows = [
+      { title: 'Bolts', qty: 5, price: '1.50', done: false, due: '2027-01-10', status: 'open' },
+      {
+        title: 'Nuts 50%',
+        qty: 10,
+        price: '0.20',
+        done: true,
+        due: '2027-02-01',
+        status: 'closed',
+      },
+      { title: 'Big bolts', qty: 1, price: '9.99', done: false, status: 'open' },
+      { title: 'Washers', qty: 10, done: true, due: '2027-01-10' },
+    ];
+    for (const r of rows) await svc.insert(T, 'task', r);
+  });
+  afterAll(() => db.close());
+
+  it.each([
+    ['qty[gte]=5&sort=title', ['Bolts', 'Nuts 50%', 'Washers']],
+    ['qty=10&sort=-title', ['Washers', 'Nuts 50%']],
+    ['qty[ne]=10&sort=qty', ['Big bolts', 'Bolts']],
+    ['price[gt]=1&sort=price', ['Bolts', 'Big bolts']],
+    ['done=false&sort=title', ['Big bolts', 'Bolts']],
+    ['due[lt]=2027-02-01&sort=title', ['Bolts', 'Washers']],
+    ['due[null]=true', ['Big bolts']],
+    ['status[null]=false&status[ne]=closed&sort=title', ['Big bolts', 'Bolts']],
+    ['status[in]=open,closed&sort=title', ['Big bolts', 'Bolts', 'Nuts 50%']],
+    ['qty[in]=1,5&sort=-qty', ['Bolts', 'Big bolts']],
+    ['price[in]=0.20,9.99&sort=title', ['Big bolts', 'Nuts 50%']],
+    ['title[like]=BOLT&sort=title', ['Big bolts', 'Bolts']],
+    ['title[like]=bolt*', ['Bolts']],
+    ['title[like]=50%', ['Nuts 50%']],
+    ['sort=-due,title', ['Nuts 50%', 'Bolts', 'Washers', 'Big bolts']],
+    ['sort=qty,-title&limit=2&offset=1', ['Bolts', 'Washers']],
+  ])('%s', async (qs, expected) => {
+    expect(await names(qs)).toEqual(expected);
+  });
+
+  it('checks fields given directly to the service', async () => {
+    await expect(
+      svc.list(T, 'task', { where: [{ field: 'tenant_id', op: 'eq', value: 'x' }] }),
+    ).rejects.toThrow("task.tenant_id DA005 cannot filter on 'tenant_id'");
+    await expect(svc.list(T, 'task', { sort: [{ field: 'lines' }] })).rejects.toThrow('DA005');
+  });
+});

@@ -129,6 +129,6 @@ describe('specdesk schema', () => {
     const r = await run(['schema']);
     expect(r.code).toBe(0);
     for (const t of FIELD_TYPES) expect(r.stdout).toContain(`\n  ${t}`);
-    expect(r.stdout.length).toBeLessThan(2000);
+    expect(r.stdout.length).toBeLessThan(2200);
   });
 });
