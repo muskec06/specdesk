@@ -26,3 +26,10 @@
 | [03-dogrulayici-cli](steps/faz-0/03-dogrulayici-cli.md) | done | fb7b0d9 |
 | [04-ornek-uygulama-spec](steps/faz-0/04-ornek-uygulama-spec.md) | done | 4dadf77 |
 | [05-faz-1-plani](steps/faz-0/05-faz-1-plani.md) | done | 69c570d |
+
+### 03-dogrulayici-cli — done (fb7b0d9)
+- Has: packages/cli/src/index.ts (`run(argv): Promise<{code, stdout, stderr}>`, check/explain/schema), packages/spec/src/summary.ts (`schemaSummary()`), `CODES[code].explain`
+- Next step uses: `pnpm specdesk check examples/purchasing` (prints `ok <app>: N objects, M fields`); `pnpm -s specdesk schema` as the language reference
+- Run: `pnpm test` ; `pnpm -s specdesk check packages/spec/fixtures/values`
+- Decision: D-015 (CLI output contract, 20-diagnostic cap)
+- Open: none
