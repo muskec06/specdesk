@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-1/06-naming-series
-**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-1/07-purchasing-e2e
+**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 1 interim](reports/2026-12-12-faz-1-ara.md)
 **Completed phases:** 0
 
@@ -32,11 +32,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-migrations](steps/faz-1/03-migrations.md) | done | 97c7c1d |
 | [04-crud-service](steps/faz-1/04-crud-service.md) | done | 87d0d15 |
 | [05-field-validation](steps/faz-1/05-field-validation.md) | done | f17f2f0 |
-| [06-naming-series](steps/faz-1/06-naming-series.md) | pending | |
+| [06-naming-series](steps/faz-1/06-naming-series.md) | done | dff365f |
 | [07-purchasing-e2e](steps/faz-1/07-purchasing-e2e.md) | pending | |
 | [08-faz-2-plani](steps/faz-1/08-faz-2-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 06-naming-series — done (dff365f)
+- Has: packages/core/src/data/naming.ts (`renderName`, `seriesCounter`, `recordName`); `sd_meta.series` created by applyMigration's meta DDL
+- Next step uses: full flow = `applyMigration` + `createRecordService`; record names like `PR-2026-00001`, `SUP-00001`
+- Run: `pnpm test`
+- Decision: D-027 (naming, counters, id fallback, title_field display only)
+- Open: record renaming not supported; PGlite serializes transactions, so the concurrency test is weak (real PG behaviour relies on the row lock of ON CONFLICT)
 
 ### 05-field-validation — done (f17f2f0)
 - Has: packages/core/src/data/validate.ts (`validateRecord(object, input, mode, opts)`, `ValidationError`, `VALIDATION_CODES`, `defaultValue`); records.ts `checkLinks()` (same-tenant links), insert/update take `WriteOptions { system?, now? }`
@@ -51,13 +58,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm test`
 - Decision: D-025 (record service contract)
 - Open: links checked only by FK (any tenant) → tenant check in 05; record_name = id until 06
-
-### 03-migrations — done (97c7c1d)
-- Has: packages/core/src/migrate — diff.ts (`diffSchemas`, `planText`, `isWidening`, `MIGRATION_CODES`), store.ts (`applyMigration`, `planMigration`, `readSnapshot`, `MigrationError`); packages/cli/src/db.ts (`specdesk db plan|apply`)
-- Next step uses: `applyMigration(db, toPhysical(model))` to set up test databases; `PhysicalSchema` tables/columns for CRUD SQL
-- Run: `pnpm -s specdesk db apply examples/purchasing --pglite .data/dev`
-- Decision: D-024 (all-or-nothing apply, refused destructive ops, fill from default); spec `renamed_from` on objects and fields
-- Open: tests share one PGlite per file and drop schemas between tests (startup ~1 s)
 
 ## Tried and dropped
 - (none)

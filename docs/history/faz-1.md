@@ -13,3 +13,10 @@
 - Run: `pnpm test` ; `UPDATE_GOLDEN=1 pnpm test` rewrites goldens
 - Decision: D-023 (defaults in data layer, constraints and names, currency)
 - Open: child tables carry no timestamps (saved with parent); created_by/updated_by have no FK until the user object (D-021)
+
+### 03-migrations — done (97c7c1d)
+- Has: packages/core/src/migrate — diff.ts (`diffSchemas`, `planText`, `isWidening`, `MIGRATION_CODES`), store.ts (`applyMigration`, `planMigration`, `readSnapshot`, `MigrationError`); packages/cli/src/db.ts (`specdesk db plan|apply`)
+- Next step uses: `applyMigration(db, toPhysical(model))` to set up test databases; `PhysicalSchema` tables/columns for CRUD SQL
+- Run: `pnpm -s specdesk db apply examples/purchasing --pglite .data/dev`
+- Decision: D-024 (all-or-nothing apply, refused destructive ops, fill from default); spec `renamed_from` on objects and fields
+- Open: tests share one PGlite per file and drop schemas between tests (startup ~1 s)
