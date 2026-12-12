@@ -1,12 +1,40 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readFileSync } from 'node:fs';
+import {
+  CODES,
+  didYouMean,
+  formatDiagnostic,
+  loadSpecDir,
+  schemaSummary,
+  type Code,
+  type Diagnostic,
+} from '@specdesk/spec';
 
 export interface CliResult {
   code: number;
-  out: string;
+  stdout: string;
+  stderr: string;
 }
 
-const USAGE = 'usage: specdesk --version';
+/** Diagnostics printed before the output is cut short (use --all for every one). */
+export const DEFAULT_LIMIT = 20;
+
+const USAGE = [
+  'usage: specdesk <command>',
+  '  check <dir> [--json] [--all]   validate the app spec in <dir>',
+  '  explain [<code>]               explain a diagnostic code (no code: list all)',
+  '  schema                         print the spec language summary',
+  '  --version',
+].join('\n');
+
+const COMMANDS = ['check', 'explain', 'schema', '--version', '--help'];
+
+const ok = (stdout: string): CliResult => ({ code: 0, stdout, stderr: '' });
+const usageError = (message: string, hint = "run 'specdesk --help'"): CliResult => ({
+  code: 2,
+  stdout: '',
+  stderr: `cli ${message}\n  hint: ${hint}`,
+});
 
 /** Reads the CLI version from this package's package.json. */
 export function version(): string {
@@ -16,9 +44,85 @@ export function version(): string {
 }
 
 /** Runs the CLI with the given arguments (without node and script path). */
-export function run(argv: readonly string[]): CliResult {
-  const [cmd] = argv;
-  if (cmd === '--version' || cmd === '-v') return { code: 0, out: version() };
-  if (cmd === undefined || cmd === '--help' || cmd === '-h') return { code: 0, out: USAGE };
-  return { code: 2, out: `cli E_UNKNOWN_COMMAND unknown command '${cmd}'\n  hint: ${USAGE}` };
+export async function run(argv: readonly string[]): Promise<CliResult> {
+  const [cmd, ...rest] = argv;
+  switch (cmd) {
+    case '--version':
+    case '-v':
+      return ok(version());
+    case undefined:
+    case '--help':
+    case '-h':
+      return ok(USAGE);
+    case 'check':
+      return check(rest);
+    case 'explain':
+      return explain(rest);
+    case 'schema':
+      return rest.length ? usageError(`'schema' takes no arguments`) : ok(schemaSummary());
+    default:
+      return usageError(`unknown command '${cmd}'`, didYouMean(cmd, COMMANDS) ?? USAGE);
+  }
+}
+
+async function check(args: readonly string[]): Promise<CliResult> {
+  const flags = new Set(args.filter((a) => a.startsWith('-')));
+  const dirs = args.filter((a) => !a.startsWith('-'));
+  for (const f of flags) {
+    if (f !== '--json' && f !== '--all') {
+      return usageError(`unknown option '${f}' for check`, 'options: --json, --all');
+    }
+  }
+  if (dirs.length !== 1) return usageError('check needs exactly one app directory');
+  const dir = dirs[0]!;
+  const { model, diagnostics } = await loadSpecDir(dir);
+  const files = new Set(diagnostics.map((d) => d.file)).size;
+  const summary = model
+    ? `ok ${model.app.name}: ${model.objects.length} objects, ${countFields(model.objects)} fields`
+    : `${diagnostics.length} error${diagnostics.length === 1 ? '' : 's'} in ${files} file${files === 1 ? '' : 's'}`;
+  const code = model ? 0 : 1;
+
+  if (flags.has('--json')) {
+    const out = { ok: code === 0, summary, diagnostics: diagnostics.map(jsonDiagnostic) };
+    return { code, stdout: JSON.stringify(out), stderr: '' };
+  }
+  const limit = flags.has('--all') ? Infinity : DEFAULT_LIMIT;
+  const lines = diagnostics.slice(0, limit).map(formatDiagnostic);
+  if (diagnostics.length > limit) {
+    lines.push(`... ${diagnostics.length - limit} more (use --all)`);
+  }
+  lines.push(summary);
+  return { code, stdout: lines.join('\n'), stderr: '' };
+}
+
+function countFields(
+  objects: readonly { fields: readonly { fields?: readonly unknown[] }[] }[],
+): number {
+  let n = 0;
+  for (const o of objects) for (const f of o.fields) n += 1 + (f.fields?.length ?? 0);
+  return n;
+}
+
+function jsonDiagnostic(d: Diagnostic): Diagnostic & { hint: string } {
+  return { ...d, hint: d.hint ?? CODES[d.code].hint };
+}
+
+function explain(args: readonly string[]): CliResult {
+  if (args.length === 0) {
+    return ok(
+      Object.entries(CODES)
+        .map(([code, c]) => `${code} ${c.title}`)
+        .join('\n'),
+    );
+  }
+  if (args.length > 1) return usageError('explain takes one code');
+  const code = args[0]!.toUpperCase();
+  if (!(code in CODES)) {
+    return usageError(
+      `unknown code '${args[0]!}'`,
+      didYouMean(code, Object.keys(CODES)) ?? "run 'specdesk explain' to list codes",
+    );
+  }
+  const c = CODES[code as Code];
+  return ok(`${code} ${c.title}\n${c.explain}\nfix: ${c.hint}`);
 }

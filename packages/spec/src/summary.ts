@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { z } from 'zod';
+import {
+  FIELD_SCHEMAS,
+  FIELD_TYPES,
+  OPERATIONS,
+  RESERVED_FIELD_NAMES,
+  RESERVED_OBJECT_PREFIX,
+  appSchema,
+  objectSchema,
+} from './schema.js';
+
+const COMMON = [
+  'type',
+  'label',
+  'description',
+  'required',
+  'readonly',
+  'hidden',
+  'unique',
+  'index',
+  'computed',
+];
+
+/** Keys of a strict object schema; required ones end with '*'. */
+function keys(schema: z.ZodObject, skip: readonly string[] = []): string {
+  return Object.entries(schema.shape)
+    .filter(([k]) => !skip.includes(k))
+    .map(([k, v]) => ((v as z.ZodType).safeParse(undefined).success ? k : `${k}*`))
+    .join(', ');
+}
+
+/**
+ * Compact description of the spec language, generated from the Zod schemas so it
+ * never drifts from the validator. Meant for agents: few tokens, complete.
+ */
+export function schemaSummary(): string {
+  const types = FIELD_TYPES.map((t) => {
+    const extra = keys(FIELD_SCHEMAS[t], COMMON);
+    return `  ${t}${extra ? `: ${extra}` : ''}`;
+  });
+  return [
+    'specdesk spec v0 (* = required)',
+    'layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)',
+    `app.yaml: ${keys(appSchema)}`,
+    `object file: ${keys(objectSchema)}`,
+    'fields: map of <name>: <type> | {type: <type>, ...keys}',
+    `field keys (all types): ${COMMON.join(', ')}`,
+    'type-specific keys:',
+    ...types,
+    'table: fields = map of child fields (no table inside table; no unique, index, computed); select options: [a, b] or [{value, label}]',
+    'defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ; computed: expression text',
+    'label: text | {en: Text, tr: Metin}; omitted -> humanized name',
+    'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
+    `permissions: <role>: all | [${OPERATIONS.join(', ')}]; roles must be in app.yaml roles if declared`,
+    'names: snake_case, [a-z][a-z0-9_]*, max 63',
+    `reserved field names: ${RESERVED_FIELD_NAMES.join(', ')}; object prefix: ${RESERVED_OBJECT_PREFIX}`,
+  ].join('\n');
+}

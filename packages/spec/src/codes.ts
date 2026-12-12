@@ -3,45 +3,128 @@
 /**
  * Diagnostic code catalog. Every code has a short title and a one-line default hint.
  * A diagnostic may carry a more specific hint (e.g. "did you mean ...").
+ * `explain` is the longer text shown by `specdesk explain <code>`.
  */
 export const CODES = {
-  SD001: { title: 'YAML syntax error', hint: 'fix the YAML syntax at this line' },
+  SD001: {
+    title: 'YAML syntax error',
+    hint: 'fix the YAML syntax at this line',
+    explain:
+      "The file is not valid YAML, so nothing in it was checked. Common causes: tabs for indentation, an unclosed { or [, or a ':' missing after a key.\nExample: 'qty: { type: int' -> 'qty: { type: int }'",
+  },
   SD002: {
     title: 'unknown spec file kind',
     hint: "start the file with 'app: <name>' or 'object: <name>'",
+    explain:
+      "A spec file must be a YAML map whose first key says what it defines: 'app' in app.yaml, 'object' in objects/<name>.yaml.\nExample: 'name: supplier' -> 'object: supplier'",
   },
-  SD010: { title: 'unknown key', hint: 'remove the key or fix its spelling' },
-  SD011: { title: 'missing required key', hint: 'add the key' },
-  SD012: { title: 'wrong value type', hint: 'change the value to the expected type' },
-  SD013: { title: 'value not allowed', hint: 'use one of the allowed values' },
+  SD010: {
+    title: 'unknown key',
+    hint: 'remove the key or fix its spelling',
+    explain:
+      "The key is not part of the spec language at this place. It is often a typo; the hint lists the allowed keys. Run 'specdesk schema' for all keys.\nExample: 'requird: true' -> 'required: true'",
+  },
+  SD011: {
+    title: 'missing required key',
+    hint: 'add the key',
+    explain:
+      "A key that must always be present is missing.\nExample: a link field needs 'to': '{ type: link, to: supplier }'",
+  },
+  SD012: {
+    title: 'wrong value type',
+    hint: 'change the value to the expected type',
+    explain:
+      "The value has the wrong shape or type, e.g. text where true/false or a number is expected.\nExample: 'required: \"yes\"' -> 'required: true'",
+  },
+  SD013: {
+    title: 'value not allowed',
+    hint: 'use one of the allowed values',
+    explain:
+      "The value must be one of a fixed set of words.\nExample: permissions 'buyer: [read, wirte]' -> 'buyer: [read, update]'",
+  },
   SD014: {
     title: 'invalid name',
     hint: 'use snake_case: a lowercase letter, then lowercase letters, digits or _ (max 63)',
+    explain:
+      "Names of apps, objects, fields and roles become database and API identifiers: lowercase letters, digits and _, starting with a letter, at most 63 characters.\nExample: 'Qty' -> 'qty', 'order-line' -> 'order_line'",
   },
-  SD015: { title: 'value out of range', hint: 'change the value to fit the limit' },
+  SD015: {
+    title: 'value out of range',
+    hint: 'change the value to fit the limit',
+    explain:
+      "A number or a length is outside the allowed range.\nExample: 'max_length: 0' -> 'max_length: 140'",
+  },
   SD020: {
     title: 'unknown field type',
     hint: 'types: text, longtext, int, decimal, money, bool, date, datetime, select, link, table, attachment',
+    explain:
+      "The field type is not known. Use one of the listed types; run 'specdesk schema' for the keys each type accepts.\nExample: 'type: string' -> 'type: text'",
   },
-  SD030: { title: 'link target not found', hint: "set 'to' to the name of an existing object" },
-  SD031: { title: 'duplicate object name', hint: 'give each object a unique name' },
-  SD032: { title: 'reserved name', hint: 'rename it; the platform defines this name itself' },
-  SD033: { title: 'duplicate key or option', hint: 'remove or rename the duplicate' },
-  SD034: { title: 'default not in options', hint: 'set default to one of the select options' },
+  SD030: {
+    title: 'link target not found',
+    hint: "set 'to' to the name of an existing object",
+    explain:
+      "A link field points to an object that is not defined in this app. Define the object in objects/<name>.yaml or fix the name.\nExample: 'to: suppliers' -> 'to: supplier'",
+  },
+  SD031: {
+    title: 'duplicate object name',
+    hint: 'give each object a unique name',
+    explain:
+      'Two files define an object with the same name. Object names are unique within an app.',
+  },
+  SD032: {
+    title: 'reserved name',
+    hint: 'rename it; the platform defines this name itself',
+    explain:
+      "The platform adds some fields to every record (id, tenant_id, created_at, ...) and owns object names starting with 'sd_'. Pick another name.\nExample: field 'id' -> 'code'",
+  },
+  SD033: {
+    title: 'duplicate key or option',
+    hint: 'remove or rename the duplicate',
+    explain:
+      'A key appears twice in the same map, or a select option is listed twice. Only one can stay.',
+  },
+  SD034: {
+    title: 'default not in options',
+    hint: 'set default to one of the select options',
+    explain:
+      "The default of a select field must be one of its options.\nExample: 'options: [draft, done], default: new' -> 'default: draft'",
+  },
   SD035: {
     title: 'invalid naming pattern',
     hint: 'tokens: {YYYY} {YY} {MM} {DD} {####} or {<field>}, e.g. "PO-{YYYY}-{####}"',
+    explain:
+      "Naming builds record names from tokens in braces: {YYYY} {YY} {MM} {DD} for dates, {###} (1-10 #) for a counter, {field} for a field value.\nExample: 'PO-{YYYY}-{seq}' -> 'PO-{YYYY}-{####}'",
   },
-  SD036: { title: 'undeclared role', hint: "add the role to 'roles' in app.yaml" },
-  SD037: { title: 'nested table', hint: 'a table field cannot contain another table field' },
+  SD036: {
+    title: 'undeclared role',
+    hint: "add the role to 'roles' in app.yaml",
+    explain:
+      "app.yaml declares 'roles', and permissions use a role that is not in that list. Add the role to app.yaml or fix the name.",
+  },
+  SD037: {
+    title: 'nested table',
+    hint: 'a table field cannot contain another table field',
+    explain:
+      'A table field holds child rows; a child row cannot contain another table. Model the deeper level as a separate object with a link.',
+  },
   SD038: {
     title: 'object name does not match file name',
     hint: 'name the file <object>.yaml or change the object name',
+    explain:
+      "Each object lives in objects/<object>.yaml so that people and agents can find it by name. Rename the file or the object.\nExample: objects/client.yaml with 'object: customer' -> objects/customer.yaml",
   },
-  SD039: { title: 'inconsistent limits', hint: 'make min <= max and scale <= precision' },
+  SD039: {
+    title: 'inconsistent limits',
+    hint: 'make min <= max and scale <= precision',
+    explain:
+      "Limits contradict each other: min is above max, or scale (digits after the point) is above precision (all digits).\nExample: '{ min: 10, max: 5 }' -> '{ min: 5, max: 10 }'",
+  },
   SD040: {
     title: 'app file missing or repeated',
     hint: 'keep exactly one app.yaml in the app root',
+    explain:
+      "An app directory needs exactly one app.yaml with 'app: <name>' at its root, next to the objects/ folder.",
   },
 } as const;
 

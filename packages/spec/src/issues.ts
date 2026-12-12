@@ -90,7 +90,7 @@ function report(
         src.diag(
           'SD013',
           path,
-          `'${key}' value '${String(input)}' not allowed; expected ${allowed.join('|')}`,
+          `'${String(input)}' not allowed in '${key}'; expected ${allowed.join('|')}`,
           { hint: didYouMean(String(input), allowed) },
         );
         break;

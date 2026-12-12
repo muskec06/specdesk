@@ -22,7 +22,7 @@ objects/order.yaml:10 SD012 'default' has invalid format 'tomorrow'
   hint: use a value of the field type (date: today or YYYY-MM-DD; datetime: now or ISO UTC)
 objects/order.yaml:14 SD037 table field 'sub' inside a table
   hint: a table field cannot contain another table field
-objects/order.yaml:17 SD013 'buyer' value 'wirte' not allowed; expected read|create|update|delete
+objects/order.yaml:17 SD013 'wirte' not allowed in 'buyer'; expected read|create|update|delete
   hint: use one of the allowed values
 objects/order.yaml:18 SD036 role 'byuer' is not declared in app.yaml
   hint: did you mean 'buyer'?

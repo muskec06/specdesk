@@ -39,7 +39,9 @@ pnpm install          # install workspace dependencies
 pnpm check            # type-check (tsc -b), lint (eslint), format check (prettier)
 pnpm test             # run unit tests (vitest)
 pnpm format           # apply prettier formatting
-pnpm specdesk --version
+pnpm specdesk check <app-dir>        # validate an app spec (--json, --all)
+pnpm specdesk explain [<code>]       # explain a diagnostic code, e.g. SD030
+pnpm specdesk schema                 # one-page summary of the spec language
 python3 scripts/progress.py   # step progress and test count
 ```
 

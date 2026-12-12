@@ -15,3 +15,5 @@ export {
   type FieldType,
   type Operation,
 } from './schema.js';
+export { schemaSummary } from './summary.js';
+export { didYouMean } from './util.js';

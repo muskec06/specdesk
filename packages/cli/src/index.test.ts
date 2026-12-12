@@ -1,15 +1,124 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { run } from './index.js';
+import { CODES, FIELD_TYPES } from '@specdesk/spec';
+import { DEFAULT_LIMIT, run } from './index.js';
 
-describe('specdesk cli', () => {
-  it('prints the version', () => {
-    expect(run(['--version'])).toEqual({ code: 0, out: '0.0.0' });
+// Relative to the working directory, as a user would type it (keeps paths short).
+const FIXTURES = relative(
+  process.cwd(),
+  fileURLToPath(new URL('../../spec/fixtures', import.meta.url)),
+);
+const DIAG_LINE = /^\S+:\d+ SD\d{3} \S/;
+
+describe('specdesk cli basics', () => {
+  it('prints the version', async () => {
+    expect(await run(['--version'])).toEqual({ code: 0, stdout: '0.0.0', stderr: '' });
   });
 
-  it('rejects unknown commands with a hint', () => {
-    const r = run(['nope']);
+  it('rejects unknown commands with a hint', async () => {
+    const r = await run(['chek']);
     expect(r.code).toBe(2);
-    expect(r.out).toMatch(/^cli E_UNKNOWN_COMMAND .*\n {2}hint: /);
+    expect(r.stderr).toBe("cli unknown command 'chek'\n  hint: did you mean 'check'?");
+  });
+});
+
+describe('specdesk check', () => {
+  it('prints one summary line for a valid app', async () => {
+    const r = await run(['check', join(FIXTURES, 'valid')]);
+    expect(r).toEqual({ code: 0, stdout: 'ok purchasing: 2 objects, 14 fields', stderr: '' });
+  });
+
+  it('lists positioned diagnostics and a summary for an invalid app', async () => {
+    const r = await run(['check', join(FIXTURES, 'values')]);
+    expect(r.code).toBe(1);
+    const lines = r.stdout.split('\n');
+    expect(lines.at(-1)).toBe('14 errors in 2 files');
+    const diagLines = lines.filter((l) => !l.startsWith('  hint: ')).slice(0, -1);
+    expect(diagLines).toHaveLength(14);
+    for (const l of diagLines) expect(l).toMatch(DIAG_LINE);
+  });
+
+  it('keeps the output small (token budget)', async () => {
+    const r = await run(['check', join(FIXTURES, 'values')]);
+    // 14 errors, each one diagnostic line plus one hint line.
+    expect(r.stdout.length).toBeLessThan(14 * 150);
+    // Without the file path, no line is longer than 100 characters.
+    for (const l of r.stdout.split('\n')) {
+      expect(l.replace(/^\S+:\d+ /, '').length).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('cuts long output unless --all is given', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'specdesk-cli-'));
+    mkdirSync(join(dir, 'objects'));
+    writeFileSync(join(dir, 'app.yaml'), 'app: many\n');
+    const fields = Array.from({ length: 30 }, (_, i) => `  f${i}: strng`).join('\n');
+    writeFileSync(join(dir, 'objects', 'thing.yaml'), `object: thing\nfields:\n${fields}\n`);
+
+    const short = await run(['check', dir]);
+    expect(short.stdout.split('\n').slice(-2)).toEqual([
+      `... ${30 - DEFAULT_LIMIT} more (use --all)`,
+      '30 errors in 1 file',
+    ]);
+    const all = await run(['check', dir, '--all']);
+    expect(all.stdout.split('\n').filter((l) => DIAG_LINE.test(l))).toHaveLength(30);
+  });
+
+  it('emits JSON with --json', async () => {
+    const r = await run(['check', join(FIXTURES, 'references'), '--json']);
+    expect(r.code).toBe(1);
+    const out = JSON.parse(r.stdout) as {
+      ok: boolean;
+      summary: string;
+      diagnostics: { code: string; line: number; hint: string }[];
+    };
+    expect(out.ok).toBe(false);
+    expect(out.diagnostics[0]).toMatchObject({
+      file: expect.stringMatching(/client\.yaml$/),
+      line: 1,
+      code: 'SD038',
+    });
+    expect(out.diagnostics.every((d) => d.hint.length > 0)).toBe(true);
+  });
+
+  it('rejects bad arguments', async () => {
+    expect((await run(['check'])).code).toBe(2);
+    expect((await run(['check', 'a', '--yaml'])).stderr).toMatch(/unknown option '--yaml'/);
+  });
+});
+
+describe('specdesk explain', () => {
+  it('lists every code with no argument', async () => {
+    const r = await run(['explain']);
+    expect(r.stdout.split('\n')).toHaveLength(Object.keys(CODES).length);
+  });
+
+  it('explains one code, case-insensitive', async () => {
+    const r = await run(['explain', 'sd030']);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/^SD030 link target not found\n[\s\S]+\nfix: /);
+  });
+
+  it('suggests a close code for an unknown one', async () => {
+    const r = await run(['explain', 'SD31']);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toMatch(/did you mean 'SD0\d+'\?|explain/);
+  });
+
+  it('has an explanation for every code', () => {
+    for (const c of Object.values(CODES)) expect(c.explain.length).toBeGreaterThan(20);
+  });
+});
+
+describe('specdesk schema', () => {
+  it('describes every field type within a small budget', async () => {
+    const r = await run(['schema']);
+    expect(r.code).toBe(0);
+    for (const t of FIELD_TYPES) expect(r.stdout).toContain(`\n  ${t}`);
+    expect(r.stdout.length).toBeLessThan(2000);
   });
 });
