@@ -33,6 +33,15 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/node@22.20.8)(yaml@2.9.1)
 
+  examples/purchasing:
+    dependencies:
+      '@specdesk/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@specdesk/spec':
+        specifier: workspace:*
+        version: link:../../packages/spec
+
   packages/cli:
     dependencies:
       '@specdesk/core':

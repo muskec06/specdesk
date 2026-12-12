@@ -49,3 +49,14 @@ python3 scripts/progress.py   # step progress and test count
 
 Packages live under `packages/` (`spec`, `core`, `cli`) and are built with
 TypeScript project references (`tsc -b`) into each package's `dist/`.
+
+### Try the reference app
+
+```bash
+pnpm specdesk check examples/purchasing
+pnpm specdesk db apply examples/purchasing --pglite .data/dev
+```
+
+`examples/purchasing/src/seed.ts` fills a tenant with deterministic sample data
+(`seed(recordService, ctx, { seed: 42 })`); `scenario.test.ts` walks a request
+through to a received order.
