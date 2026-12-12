@@ -1,9 +1,9 @@
-# Kalıcı kararlar
+# Lasting decisions
 
-Her oturum okur. Tek satır: `D-NNN | tarih | adım | karar | gerekçe`.
-Değişen karar silinmez, sonuna "→ D-MMM ile değişti" eklenir.
+Every session reads this. One line each: `D-NNN | date | step | decision | reason`.
+A changed decision is not deleted; "→ changed by D-MMM" is appended.
 
-| No | Tarih | Adım | Karar | Gerekçe |
+| No | Date | Step | Decision | Reason |
 | --- | --- | --- | --- | --- |
 | D-001 | 2026-12-12 | planlama | Uçtan uca TypeScript: Node 22, pnpm workspace monorepo | Spec tipleri sunucu ve arayüzde ortak; tek araç zinciri; tsc ajan için hızlı geri bildirim |
 | D-002 | 2026-12-12 | planlama | Spec = YAML veri dosyaları, Zod ile doğrulanır, kanonik JSON'a derlenir; iş mantığı ayrı TS hook dosyalarında | Stüdyo ve ajan aynı dosyayı yazabilmeli; hata mesajları bizim kontrolümüzde |
@@ -58,3 +58,4 @@ Değişen karar silinmez, sonuna "→ D-MMM ile değişti" eklenir.
 | D-052 | 2026-12-12 | faz-3/09 | View spec: `views/<object>.yaml` = `object:` + named `views:` map (types list, form, kanban, calendar, master_detail); names `list`/`form` replace the D-043 defaults, others show as tabs at `/<object>/views/<name>`; `views/_app.yaml` = `menu` (groups, order) + `pages` (dashboard, page) at `/p/<name>`; filters in views use the query language (D-031); no view file = D-043 defaults | One compact file per object for agents; same query text everywhere |
 | D-053 | 2026-12-12 | faz-3/09 | Saved filters live in the platform schema (sd_core.saved_filters, per tenant and user, optional shared), not in spec files: they are user data; views in spec are the app's shared defaults | Spec stays the app definition; personal state stays out of git |
 | D-054 | 2026-12-12 | faz-4/01 | View files are told apart by top-level keys (`views:` = object views, `menu:`/`pages:` = app views) and read from `<app>/views/`; canonical model gets optional `views` (sorted by object, name), `menu`, `pages` (absent when no view files, so older goldens stay); checks VW001–VW007 run on the parsed objects; view language details live in `specdesk schema views` to keep `schema` under 2.2 KB | Agents learn views on demand; no churn for apps without views |
+| D-055 | 2026-12-12 | faz-4/02 | A list view's `filter` is a base filter (not a chip, user filters add to it); its `sort`/`page_size` are defaults the URL overrides. Form `rules` run client-side on current values with the query language; fields left out of a layout go to an "Other" section; menu-unlisted objects come last | Views stay data; one filter language; nothing silently disappears |

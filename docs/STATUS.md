@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-4/02-list-and-form-views
-**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-4/03-saved-filters-and-bulk-actions
+**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 3 end](reports/2026-12-12-faz-3-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3
 
@@ -28,7 +28,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-view-spec](steps/faz-4/01-view-spec.md) | done | b632bee |
-| [02-list-and-form-views](steps/faz-4/02-list-and-form-views.md) | pending | |
+| [02-list-and-form-views](steps/faz-4/02-list-and-form-views.md) | done | 3519ba6 |
 | [03-saved-filters-and-bulk-actions](steps/faz-4/03-saved-filters-and-bulk-actions.md) | pending | |
 | [04-kanban](steps/faz-4/04-kanban.md) | pending | |
 | [05-master-detail](steps/faz-4/05-master-detail.md) | pending | |
@@ -39,6 +39,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-5-plani](steps/faz-4/10-faz-5-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-4/02-list-and-form-views — done (3519ba6)
+- Has: ui model/views.ts (listViews, listQuery, navGroups, formView sections+rules), filters.ts (withDefaults, matches); app/list.tsx view tabs, app/form.tsx Sections (labelled sections, 1–3 column grid, tablist); route `/<object>/views/<name>`; text render sections/tabs/nav groups
+- Next step uses: `listQuery(model, object, query, view)`, `findView`, `ListPage({def, view})`, `withoutViews(model)` (testing) for D-043-default tests
+- Run: npx vitest run --project ui packages/ui/src/app/views.test.tsx
+- Decision: D-055 (base filter, view defaults, client-side rules, "Other" section)
+- Open: menu icons not in the view spec yet (no icon set chosen); non-list views on `/views/` redirect to the list until 04–07
 
 ### 01-view-spec — done (b632bee)
 - Has: packages/spec/src/views.ts (`parseViews`, `objectFields`, VIEW_SCHEMAS, BLOCK_SCHEMAS, VIEW_TYPES); model.ts ViewDef (list/form/kanban/calendar/master_detail), MenuGroup, PageDef, Block; SpecModel.views/menu/pages (optional); codes VW001–VW007; `specdesk schema views` (`viewsSummary`); fixtures spec/fixtures/views, views-errors; examples/purchasing/views (purchase_order list/form/board, _app.yaml menu)
@@ -51,13 +58,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: spec loader (packages/spec/src/load.ts, schema.ts), canonical model + golden, schema summary (summary.ts, size limit 2200)
 - Run: pnpm specdesk check examples/purchasing
 - Decision: D-052, D-053
-
-### 08-ui-e2e — done (7c81cd6)
-- Has: packages/ui/src/e2e (global-setup.ts starts server on PGlite in Node; purchasing.test.tsx drives App over HTTP with a cookie jar; users.ts); vitest project `ui-e2e`; goldens pr-form, item-list, supplier-list, supplier-form; scripts/ui-smoke.mjs (`pnpm smoke:ui`) + nightly job `ui-smoke` (run 49040379545 green, screenshots artifact); styles/tokens.test.ts (AA contrast)
-- Next step uses: docs/PROJECT.md Phase 4 section; this phase's notes for the report
-- Run: pnpm vitest run --project ui-e2e
-- Decision: D-051; light success/warning tokens darkened for AA
-- Open: the interim report due at 4/4 is folded into the Phase 3 report (next step); e2e tests in purchasing.test.tsx run in order (the order test uses the request)
 
 ## Tried and dropped
 - (none)

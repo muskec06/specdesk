@@ -62,3 +62,10 @@
 - Run: pnpm vitest run --project ui packages/ui/src/app/editors.test.tsx
 - Decision: D-050
 - Open: computed child values (amount) are shown as stored until Phase 5 computes them live
+
+### 08-ui-e2e — done (7c81cd6)
+- Has: packages/ui/src/e2e (global-setup.ts starts server on PGlite in Node; purchasing.test.tsx drives App over HTTP with a cookie jar; users.ts); vitest project `ui-e2e`; goldens pr-form, item-list, supplier-list, supplier-form; scripts/ui-smoke.mjs (`pnpm smoke:ui`) + nightly job `ui-smoke` (run 49040379545 green, screenshots artifact); styles/tokens.test.ts (AA contrast)
+- Next step uses: docs/PROJECT.md Phase 4 section; this phase's notes for the report
+- Run: pnpm vitest run --project ui-e2e
+- Decision: D-051; light success/warning tokens darkened for AA
+- Open: the interim report due at 4/4 is folded into the Phase 3 report (next step); e2e tests in purchasing.test.tsx run in order (the order test uses the request)
