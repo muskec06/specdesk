@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-0/04-ornek-uygulama-spec
-**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
-**Last report:** none
+**Next step:** faz-0/05-faz-1-plani
+**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-12 Phase 0 interim](reports/2026-12-12-faz-0-ara.md)
 **Completed phases:** none
 
 ## Phases
@@ -30,10 +30,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-monorepo-iskelet](steps/faz-0/01-monorepo-iskelet.md) | done | d52d1dd |
 | [02-spec-semasi-v0](steps/faz-0/02-spec-semasi-v0.md) | done | 75ff2ec |
 | [03-dogrulayici-cli](steps/faz-0/03-dogrulayici-cli.md) | done | fb7b0d9 |
-| [04-ornek-uygulama-spec](steps/faz-0/04-ornek-uygulama-spec.md) | pending | |
+| [04-ornek-uygulama-spec](steps/faz-0/04-ornek-uygulama-spec.md) | done | 4dadf77 |
 | [05-faz-1-plani](steps/faz-0/05-faz-1-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 04-ornek-uygulama-spec — done (4dadf77)
+- Has: examples/purchasing (app.yaml; objects supplier, item, purchase_request, purchase_order), spec additions `title_field` (SD041) and text `format`
+- Next step uses: PROJECT.md §7 gap list (user object, currency, row permissions, table min rows) when planning Phase 1
+- Run: `pnpm -s specdesk check examples/purchasing` (also in CI and in cli tests)
+- Decision: D-016
+- Open: computed expressions unchecked; see PROJECT.md §7
 
 ### 03-dogrulayici-cli — done (fb7b0d9)
 - Has: packages/cli/src/index.ts (`run(argv): Promise<{code, stdout, stderr}>`, check/explain/schema), packages/spec/src/summary.ts (`schemaSummary()`), `CODES[code].explain`
@@ -48,12 +55,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm test` ; goldens in packages/spec/fixtures/<case>/expected.txt, rewrite with `UPDATE_GOLDEN=1 pnpm test`
 - Decision: D-012 (repo in English), D-013 (codes + one-pass reporting), D-014 (app.yaml + objects/<name>.yaml, shorthands)
 - Open: YAML syntax errors in flow maps are reported one line late (yaml library position); decimal/money precision defaults left to Phase 1
-
-### 01-monorepo-iskelet — done (d52d1dd)
-- Has: pnpm workspace (packages/spec, core, cli), tsconfig.base.json (strict, NodeNext, project references), vitest.config.ts, eslint.config.js, scripts/progress.py, CI on real commands
-- Next step uses: packages build to dist/ with `tsc -b`; cross-package imports `@specdesk/<pkg>`; CLI `run(argv): {code, out}` (packages/cli/src/index.ts)
-- Run: `pnpm check && pnpm test` ; `pnpm -s specdesk --version`
-- Decision: `pnpm check` includes prettier --check; bin file carries SPDX on line 2 (shebang); eslint no-non-null-assertion off (noUncheckedIndexedAccess)
 
 ## Tried and dropped
 - (none)

@@ -1,27 +1,27 @@
-# specdesk ilerleme raporu — <YYYY-MM-DD> — <faz> <ara|faz sonu>
+# specdesk progress report — <YYYY-MM-DD> — <phase> <interim|phase end>
 
-En fazla 40 satır. Ham veri: `python3 scripts/progress.py`.
+At most 40 lines. Raw data: `python3 scripts/progress.py`.
 
-## Özet
-<2–3 cümle: nerede olduğumuz, önceki rapora göre ne değişti, en önemli bulgu>
+## Summary
+<2–3 sentences: where we are, what changed since the last report, the most important finding>
 
-## Tamamlanan adımlar (bu rapor dönemi)
-| Adım | Commit | Bir cümle |
+## Completed steps (this period)
+| Step | Commit | One sentence |
 | --- | --- | --- |
 
-## Ölçümler
-| Metrik | Değer | Önceki | Hedef |
+## Metrics
+| Metric | Value | Previous | Target |
 | --- | --- | --- | --- |
-| Test sayısı / durum | | | yeşil |
-| Ajan evali: görev başına token / başarı oranı (Faz 6'dan itibaren) | | | |
-| check süresi (examples/purchasing) | | | |
+| Tests / status | | | green |
+| Agent eval: tokens per task / success rate (from Phase 6) | | | |
+| check time (examples/purchasing) | | | |
 
-## Yeni kararlar
-- D-NNN: <karar> (yalnızca bu dönemde eklenenler)
+## New decisions
+- D-NNN: <decision> (only those added in this period)
 
-## Riskler ve açık konular
-- <risk> → <önlem / kim karar verecek>
+## Risks and open questions
+- <risk> → <mitigation / who decides>
 
-## Sıradaki
-- <sonraki 2–4 adım>
-- Kullanıcıdan beklenen: <varsa karar/veri; yoksa "yok">
+## Next
+- <next 2–4 steps>
+- Needed from the user: <decision/data if any; otherwise "none">
