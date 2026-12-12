@@ -9,7 +9,8 @@
     "roles": [
       "buyer",
       "approver"
-    ]
+    ],
+    "currency": "EUR"
   },
   "objects": [
     {

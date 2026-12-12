@@ -82,6 +82,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     extra.push({ file, line: 1, col: 1, code: 'SD040', message: 'app.yaml not found' });
   }
   checkObjects(objects, app?.def);
+  if (app) checkDbNames(app, objects);
 
   const diagnostics = sortDiagnostics([...extra, ...files.flatMap((f) => f.diagnostics)]);
   if (diagnostics.length > 0 || !app) return { diagnostics };
@@ -239,6 +240,42 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
   }
 }
 
+const PG_MAX = 63;
+
+/** Database-level limits: schema and child table names, app currency (D-019). */
+function checkDbNames(app: { src: SourceFile; def: AppInput }, objects: ParsedObject[]): void {
+  if (`app_${app.def.app}`.length > PG_MAX) {
+    app.src.diag(
+      'SD042',
+      ['app'],
+      `app name '${app.def.app}' is longer than ${PG_MAX - 4} characters`,
+    );
+  }
+  let moneyAt: ParsedObject | undefined;
+  for (const o of objects) {
+    for (const f of o.fields) {
+      const table = `${o.def.object}__${f.name}`;
+      if (f.def.type === 'table' && table.length > PG_MAX) {
+        o.src.diag('SD042', f.path, `table name '${table}' is longer than ${PG_MAX} characters`, {
+          key: true,
+        });
+      }
+      const all = [f, ...f.children];
+      if (!moneyAt && all.some((x) => x.def.type === 'money')) moneyAt = o;
+    }
+  }
+  if (moneyAt && app.def.currency === undefined) {
+    app.src.diag(
+      'SD043',
+      ['app'],
+      `app has money fields (e.g. in '${moneyAt.def.object}') but no currency`,
+      {
+        key: true,
+      },
+    );
+  }
+}
+
 function checkNaming(o: ParsedObject): void {
   const pattern = o.def.naming ?? '';
   const scalarFields = new Set(
@@ -336,6 +373,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
   const roles = app.roles ?? [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();
   const appDef: AppDef = { name: app.app, label: i18n(app.label, app.app), roles };
   if (app.description !== undefined) appDef.description = app.description;
+  if (app.currency !== undefined) appDef.currency = app.currency;
   return { specVersion: 0, app: appDef, objects: objs };
 }
 

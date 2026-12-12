@@ -1,0 +1,156 @@
+CREATE SCHEMA IF NOT EXISTS "app_purchasing";
+
+CREATE TABLE "app_purchasing"."item" (
+  "id" uuid NOT NULL,
+  "tenant_id" uuid NOT NULL,
+  "record_name" text NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "created_by" uuid,
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_by" uuid,
+  "version" int8 NOT NULL DEFAULT 1,
+  "deleted_at" timestamptz,
+  "item_code" text NOT NULL CONSTRAINT "item_item_code_chk" CHECK (char_length("item_code") <= 40),
+  "item_name" text NOT NULL CONSTRAINT "item_item_name_chk" CHECK (char_length("item_name") <= 140),
+  "unit" text NOT NULL CONSTRAINT "item_unit_chk" CHECK ("unit" IN ('pcs', 'kg', 'm', 'l', 'h')),
+  "default_supplier" uuid,
+  "last_price" numeric(18,4) CONSTRAINT "item_last_price_chk" CHECK ("last_price" >= 0),
+  "description" text,
+  "image" jsonb,
+  "active" boolean,
+  CONSTRAINT "item_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "app_purchasing"."purchase_order" (
+  "id" uuid NOT NULL,
+  "tenant_id" uuid NOT NULL,
+  "record_name" text NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "created_by" uuid,
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_by" uuid,
+  "version" int8 NOT NULL DEFAULT 1,
+  "deleted_at" timestamptz,
+  "supplier" uuid NOT NULL,
+  "request" uuid,
+  "order_date" date NOT NULL,
+  "delivery_date" date,
+  "status" text CONSTRAINT "purchase_order_status_chk" CHECK ("status" IN ('draft', 'pending_approval', 'approved', 'sent', 'received', 'cancelled')),
+  "subtotal" numeric(18,4),
+  "tax_total" numeric(18,4),
+  "grand_total" numeric(18,4),
+  "approved_by" text,
+  "approved_at" timestamptz,
+  "notes" text,
+  CONSTRAINT "purchase_order_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "app_purchasing"."purchase_order__lines" (
+  "id" uuid NOT NULL,
+  "tenant_id" uuid NOT NULL,
+  "parent_id" uuid NOT NULL,
+  "idx" int4 NOT NULL,
+  "item" uuid NOT NULL,
+  "qty" numeric(18,3) NOT NULL CONSTRAINT "purchase_order__lines_qty_chk" CHECK ("qty" >= 0),
+  "price" numeric(18,4) NOT NULL CONSTRAINT "purchase_order__lines_price_chk" CHECK ("price" >= 0),
+  "tax_rate" numeric(5,2) CONSTRAINT "purchase_order__lines_tax_rate_chk" CHECK ("tax_rate" >= 0 AND "tax_rate" <= 100),
+  "amount" numeric(18,4),
+  CONSTRAINT "purchase_order__lines_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "app_purchasing"."purchase_request" (
+  "id" uuid NOT NULL,
+  "tenant_id" uuid NOT NULL,
+  "record_name" text NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "created_by" uuid,
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_by" uuid,
+  "version" int8 NOT NULL DEFAULT 1,
+  "deleted_at" timestamptz,
+  "subject" text NOT NULL CONSTRAINT "purchase_request_subject_chk" CHECK (char_length("subject") <= 140),
+  "request_date" date NOT NULL,
+  "needed_by" date,
+  "status" text CONSTRAINT "purchase_request_status_chk" CHECK ("status" IN ('draft', 'submitted', 'approved', 'rejected', 'ordered')),
+  "reason" text,
+  "estimated_total" numeric(18,4),
+  "attachments" jsonb,
+  CONSTRAINT "purchase_request_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "app_purchasing"."purchase_request__lines" (
+  "id" uuid NOT NULL,
+  "tenant_id" uuid NOT NULL,
+  "parent_id" uuid NOT NULL,
+  "idx" int4 NOT NULL,
+  "item" uuid NOT NULL,
+  "qty" numeric(18,3) NOT NULL CONSTRAINT "purchase_request__lines_qty_chk" CHECK ("qty" >= 0),
+  "estimated_price" numeric(18,4) CONSTRAINT "purchase_request__lines_estimated_price_chk" CHECK ("estimated_price" >= 0),
+  "note" text CONSTRAINT "purchase_request__lines_note_chk" CHECK (char_length("note") <= 140),
+  CONSTRAINT "purchase_request__lines_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "app_purchasing"."supplier" (
+  "id" uuid NOT NULL,
+  "tenant_id" uuid NOT NULL,
+  "record_name" text NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "created_by" uuid,
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_by" uuid,
+  "version" int8 NOT NULL DEFAULT 1,
+  "deleted_at" timestamptz,
+  "supplier_name" text NOT NULL CONSTRAINT "supplier_supplier_name_chk" CHECK (char_length("supplier_name") <= 140),
+  "tax_id" text CONSTRAINT "supplier_tax_id_chk" CHECK (char_length("tax_id") <= 20),
+  "email" text,
+  "phone" text,
+  "website" text,
+  "address" text,
+  "payment_terms_days" int8 CONSTRAINT "supplier_payment_terms_days_chk" CHECK ("payment_terms_days" >= 0 AND "payment_terms_days" <= 365),
+  "active" boolean,
+  CONSTRAINT "supplier_pkey" PRIMARY KEY ("id")
+);
+
+ALTER TABLE "app_purchasing"."item" ADD CONSTRAINT "item_default_supplier_fk" FOREIGN KEY ("default_supplier") REFERENCES "app_purchasing"."supplier" ("id") ON DELETE RESTRICT;
+
+ALTER TABLE "app_purchasing"."purchase_order" ADD CONSTRAINT "purchase_order_supplier_fk" FOREIGN KEY ("supplier") REFERENCES "app_purchasing"."supplier" ("id") ON DELETE RESTRICT;
+
+ALTER TABLE "app_purchasing"."purchase_order" ADD CONSTRAINT "purchase_order_request_fk" FOREIGN KEY ("request") REFERENCES "app_purchasing"."purchase_request" ("id") ON DELETE RESTRICT;
+
+ALTER TABLE "app_purchasing"."purchase_order__lines" ADD CONSTRAINT "purchase_order__lines_parent_id_fk" FOREIGN KEY ("parent_id") REFERENCES "app_purchasing"."purchase_order" ("id") ON DELETE CASCADE;
+
+ALTER TABLE "app_purchasing"."purchase_order__lines" ADD CONSTRAINT "purchase_order__lines_item_fk" FOREIGN KEY ("item") REFERENCES "app_purchasing"."item" ("id") ON DELETE RESTRICT;
+
+ALTER TABLE "app_purchasing"."purchase_request__lines" ADD CONSTRAINT "purchase_request__lines_parent_id_fk" FOREIGN KEY ("parent_id") REFERENCES "app_purchasing"."purchase_request" ("id") ON DELETE CASCADE;
+
+ALTER TABLE "app_purchasing"."purchase_request__lines" ADD CONSTRAINT "purchase_request__lines_item_fk" FOREIGN KEY ("item") REFERENCES "app_purchasing"."item" ("id") ON DELETE RESTRICT;
+
+CREATE UNIQUE INDEX "item_record_name_uq" ON "app_purchasing"."item" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
+
+CREATE UNIQUE INDEX "item_item_code_uq" ON "app_purchasing"."item" ("tenant_id", "item_code") WHERE deleted_at IS NULL;
+
+CREATE INDEX "item_item_name_idx" ON "app_purchasing"."item" ("tenant_id", "item_name");
+
+CREATE INDEX "item_default_supplier_idx" ON "app_purchasing"."item" ("tenant_id", "default_supplier");
+
+CREATE UNIQUE INDEX "purchase_order_record_name_uq" ON "app_purchasing"."purchase_order" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
+
+CREATE INDEX "purchase_order_supplier_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "supplier");
+
+CREATE INDEX "purchase_order_request_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "request");
+
+CREATE UNIQUE INDEX "purchase_order__lines_parent_id_idx" ON "app_purchasing"."purchase_order__lines" ("parent_id", "idx");
+
+CREATE INDEX "purchase_order__lines_item_idx" ON "app_purchasing"."purchase_order__lines" ("tenant_id", "item");
+
+CREATE UNIQUE INDEX "purchase_request_record_name_uq" ON "app_purchasing"."purchase_request" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
+
+CREATE UNIQUE INDEX "purchase_request__lines_parent_id_idx" ON "app_purchasing"."purchase_request__lines" ("parent_id", "idx");
+
+CREATE INDEX "purchase_request__lines_item_idx" ON "app_purchasing"."purchase_request__lines" ("tenant_id", "item");
+
+CREATE UNIQUE INDEX "supplier_record_name_uq" ON "app_purchasing"."supplier" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
+
+CREATE UNIQUE INDEX "supplier_supplier_name_uq" ON "app_purchasing"."supplier" ("tenant_id", "supplier_name") WHERE deleted_at IS NULL;
+
+CREATE UNIQUE INDEX "supplier_tax_id_uq" ON "app_purchasing"."supplier" ("tenant_id", "tax_id") WHERE deleted_at IS NULL;

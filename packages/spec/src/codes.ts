@@ -132,6 +132,18 @@ export const CODES = {
     explain:
       "'title_field' names the field shown for a record in links, lists and titles. It must be a field of the object itself (not inside a table).\nExample: 'title_field: name' -> 'title_field: supplier_name'",
   },
+  SD042: {
+    title: 'name too long for the database',
+    hint: 'shorten the name',
+    explain:
+      "Names become PostgreSQL identifiers (max 63 bytes). The schema is app_<app> and a table field's rows live in <object>__<field>, so those combinations must fit too.\nExample: a 40-character object with a 30-character table field -> shorten one of them",
+  },
+  SD043: {
+    title: 'currency missing',
+    hint: "add 'currency: <ISO 4217 code>' to app.yaml, e.g. currency: EUR",
+    explain:
+      "Money fields store amounts only; the app has one currency (D-019), set in app.yaml.\nExample: 'currency: TRY'",
+  },
 } as const;
 
 export type Code = keyof typeof CODES;

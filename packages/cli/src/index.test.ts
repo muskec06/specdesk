@@ -46,16 +46,16 @@ describe('specdesk check', () => {
     const r = await run(['check', join(FIXTURES, 'values')]);
     expect(r.code).toBe(1);
     const lines = r.stdout.split('\n');
-    expect(lines.at(-1)).toBe('15 errors in 2 files');
+    expect(lines.at(-1)).toBe('16 errors in 3 files');
     const diagLines = lines.filter((l) => !l.startsWith('  hint: ')).slice(0, -1);
-    expect(diagLines).toHaveLength(15);
+    expect(diagLines).toHaveLength(16);
     for (const l of diagLines) expect(l).toMatch(DIAG_LINE);
   });
 
   it('keeps the output small (token budget)', async () => {
     const r = await run(['check', join(FIXTURES, 'values')]);
-    // 15 errors, each one diagnostic line plus one hint line.
-    expect(r.stdout.length).toBeLessThan(15 * 150);
+    // 16 errors, each one diagnostic line plus one hint line.
+    expect(r.stdout.length).toBeLessThan(16 * 150);
     // Without the file path, no line is longer than 100 characters.
     for (const l of r.stdout.split('\n')) {
       expect(l.replace(/^\S+:\d+ /, '').length).toBeLessThanOrEqual(100);

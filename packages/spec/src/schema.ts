@@ -35,6 +35,7 @@ export const RESERVED_FIELD_NAMES = [
   'version',
   'parent_id',
   'idx',
+  'record_name',
 ] as const;
 /** Object names starting with this prefix belong to the platform. */
 export const RESERVED_OBJECT_PREFIX = 'sd_';
@@ -155,6 +156,10 @@ export const appSchema = z.strictObject({
   label: label.optional(),
   description: z.string().optional(),
   roles: z.array(name).optional(),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
 });
 export type AppInput = z.infer<typeof appSchema>;
 

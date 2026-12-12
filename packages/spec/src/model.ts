@@ -49,6 +49,7 @@ export interface AppDef {
   label: I18nText;
   description?: string;
   roles: string[];
+  currency?: string;
 }
 
 export interface SpecModel {
