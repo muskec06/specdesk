@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-1/03-migrations
-**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-1/04-crud-service
+**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 0 end](reports/2026-12-12-faz-0-faz-sonu.md)
 **Completed phases:** 0
 
@@ -29,7 +29,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-db-adapter](steps/faz-1/01-db-adapter.md) | done | b25bd2d |
 | [02-physical-schema](steps/faz-1/02-physical-schema.md) | done | 4a2dc0a |
-| [03-migrations](steps/faz-1/03-migrations.md) | pending | |
+| [03-migrations](steps/faz-1/03-migrations.md) | done | 97c7c1d |
 | [04-crud-service](steps/faz-1/04-crud-service.md) | pending | |
 | [05-field-validation](steps/faz-1/05-field-validation.md) | pending | |
 | [06-naming-series](steps/faz-1/06-naming-series.md) | pending | |
@@ -37,6 +37,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [08-faz-2-plani](steps/faz-1/08-faz-2-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 03-migrations — done (97c7c1d)
+- Has: packages/core/src/migrate — diff.ts (`diffSchemas`, `planText`, `isWidening`, `MIGRATION_CODES`), store.ts (`applyMigration`, `planMigration`, `readSnapshot`, `MigrationError`); packages/cli/src/db.ts (`specdesk db plan|apply`)
+- Next step uses: `applyMigration(db, toPhysical(model))` to set up test databases; `PhysicalSchema` tables/columns for CRUD SQL
+- Run: `pnpm -s specdesk db apply examples/purchasing --pglite .data/dev`
+- Decision: D-024 (all-or-nothing apply, refused destructive ops, fill from default); spec `renamed_from` on objects and fields
+- Open: tests share one PGlite per file and drop schemas between tests (startup ~1 s)
 
 ### 02-physical-schema — done (4a2dc0a)
 - Has: packages/core/src/schema — physical.ts (`toPhysical(model): PhysicalSchema`, `pgName`, `literal`, `tableRef`), ddl.ts (`toDdl`, `createTableDdl`, `columnDdl`, `foreignKeyDdl`, `createIndexDdl`); golden packages/core/fixtures/purchasing.sql
@@ -51,13 +58,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm test` (PGlite in-process, ~1 s startup per test file)
 - Decision: D-022 (value types, UTC session, savepoints)
 - Open: pg adapter tested with a fake pool only (no server in CI, D-011)
-
-### 05-faz-1-plani — done (69c570d)
-- Has: docs/steps/faz-1/01..08, decisions D-017..D-021, Phase 0 end report, Phase 0 history in docs/history/faz-0.md
-- Next step uses: D-017 (`Db` interface, PGlite + pg adapters), D-018/D-019 (system columns, type mapping)
-- Run: `python3 scripts/progress.py`
-- Decision: D-017 own SQL helpers, D-018 snapshot diff migrations, D-019 type mapping, D-020 tenancy in data layer, D-021 user object in Phase 2
-- Open: license (D-007) provisional; money uses one app-level currency
 
 ## Tried and dropped
 - (none)

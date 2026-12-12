@@ -40,3 +40,10 @@
 - Run: `pnpm -s specdesk check examples/purchasing` (also in CI and in cli tests)
 - Decision: D-016
 - Open: computed expressions unchecked; see PROJECT.md §7
+
+### 05-faz-1-plani — done (69c570d)
+- Has: docs/steps/faz-1/01..08, decisions D-017..D-021, Phase 0 end report, Phase 0 history in docs/history/faz-0.md
+- Next step uses: D-017 (`Db` interface, PGlite + pg adapters), D-018/D-019 (system columns, type mapping)
+- Run: `python3 scripts/progress.py`
+- Decision: D-017 own SQL helpers, D-018 snapshot diff migrations, D-019 type mapping, D-020 tenancy in data layer, D-021 user object in Phase 2
+- Open: license (D-007) provisional; money uses one app-level currency
