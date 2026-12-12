@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-2/05-rest-server
-**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-2/06-openapi
+**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 1 end](reports/2026-12-12-faz-1-faz-sonu.md)
 **Completed phases:** 0, 1
 
@@ -31,13 +31,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-permissions](steps/faz-2/02-permissions.md) | done | 50d4e19 |
 | [03-audit-log](steps/faz-2/03-audit-log.md) | done | 9573a8e |
 | [04-query-language](steps/faz-2/04-query-language.md) | done | 8a065ab |
-| [05-rest-server](steps/faz-2/05-rest-server.md) | pending | |
+| [05-rest-server](steps/faz-2/05-rest-server.md) | done | b71b40b |
 | [06-openapi](steps/faz-2/06-openapi.md) | pending | |
 | [07-auth-endpoints](steps/faz-2/07-auth-endpoints.md) | pending | |
 | [08-api-e2e](steps/faz-2/08-api-e2e.md) | pending | |
 | [09-faz-3-plani](steps/faz-2/09-faz-3-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-rest-server — done (b71b40b)
+- Has: packages/server — app.ts (`createServer({db, model})`, routes under `API_PREFIX`, auth hook, `SESSION_COOKIE`), errors.ts (`toHttp`, `API_CODES` AU001/AP001–AP003/AP500, `ApiError`, `QueryError`); packages/cli/src/serve.ts (`serveCommand`)
+- Next step uses: route list in app.ts; `queryableFields(def)`, `FILTER_OPS`, field types → JSON schema; error body shape `ApiIssue`
+- Run: `pnpm -s exec vitest run packages/server packages/cli`
+- Decision: D-037 (status codes, version/ETag, serve refuses unmigrated db)
+- Open: no login yet (07) — tokens are made with createPlatform in code/tests
 
 ### 04-query-language — done (8a065ab)
 - Has: packages/core/src/data/query.ts (`parseQuery(object, params)` → ListQuery | QueryIssue[], `formatQueryIssue`, `QUERY_CODES` QL001–QL005, `queryableFields`); records.ts `list` handles `where` + multi `sort`; `QUERY_SYNTAX` in spec summary
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm -s exec vitest run packages/core/src/data`
 - Decision: D-035 (audit content and scope)
 - Open: remove() now runs in a transaction; audit has no retention (out of scope)
-
-### 02-permissions — done (50d4e19)
-- Has: packages/core/src/data/permissions.ts (`access`, `can`, `demand` → PE001); records.ts applies them (row scope `created_by = userId` for `own`); spec `Permission = {ops, only?: 'own'}` in model.ts, parsed per role in load.ts (`parsePermissions`)
-- Next step uses: write paths in records.ts insert/update/remove (one tx each) for audit rows; `Ctx.userId`
-- Run: `pnpm test`
-- Decision: D-034 (roles combine; Ctx without roles = trusted code)
-- Open: link targets are not permission-checked (only tenant, DV010)
 
 ## Tried and dropped
 - (none)
