@@ -1,0 +1,6 @@
+object: order
+fields:
+  customer: { type: link, to: custmer }
+  id: int
+  Qty: int
+  note:

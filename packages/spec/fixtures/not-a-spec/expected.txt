@@ -1,0 +1,4 @@
+objects/list.yaml:1 SD002 spec file must be a map with a top-level app or object key
+  hint: start the file with 'app: <name>' or 'object: <name>'
+objects/thing.yaml:1 SD002 spec file must be a map with a top-level app or object key
+  hint: start the file with 'app: <name>' or 'object: <name>'

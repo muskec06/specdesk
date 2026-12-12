@@ -1,0 +1,2 @@
+app.yaml:1 SD040 app.yaml not found
+  hint: keep exactly one app.yaml in the app root

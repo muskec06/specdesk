@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { basename, extname, join } from 'node:path';
+import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
+import { parseWith } from './issues.js';
+import type { AppDef, Field, I18nText, ObjectDef, SpecModel } from './model.js';
+import {
+  FIELD_SCHEMAS,
+  FIELD_TYPES,
+  OPERATIONS,
+  RESERVED_FIELD_NAMES,
+  RESERVED_OBJECT_PREFIX,
+  appSchema,
+  objectSchema,
+  type AppInput,
+  type FieldInput,
+  type FieldType,
+  type ObjectInput,
+} from './schema.js';
+import { SourceFile, type PathSeg } from './source.js';
+import { didYouMean, humanize, isName, isPlainObject } from './util.js';
+
+export interface SpecSource {
+  /** Path used in diagnostics, e.g. "examples/purchasing/objects/supplier.yaml". */
+  path: string;
+  text: string;
+}
+
+export interface LoadResult {
+  /** Present only when there are no diagnostics. */
+  model?: SpecModel;
+  diagnostics: Diagnostic[];
+}
+
+interface ParsedField {
+  name: string;
+  path: PathSeg[];
+  def: FieldInput;
+  children: ParsedField[];
+}
+
+interface ParsedObject {
+  src: SourceFile;
+  def: ObjectInput;
+  fields: ParsedField[];
+}
+
+const RESERVED = new Set<string>(RESERVED_FIELD_NAMES);
+const DATE_TOKENS = new Set(['YYYY', 'YY', 'MM', 'DD']);
+
+/** Loads, validates and normalizes a set of spec files. Pure: no file system access. */
+export function loadSpec(sources: readonly SpecSource[], opts: { root?: string } = {}): LoadResult {
+  const files = sources.map((s) => new SourceFile(s.path, s.text));
+  const apps: { src: SourceFile; def: AppInput }[] = [];
+  const objects: ParsedObject[] = [];
+  let appSeen = false;
+
+  for (const src of files) {
+    const data = src.data;
+    if (data === undefined) continue;
+    if (!isPlainObject(data) || (!('object' in data) && !('app' in data))) {
+      src.diag('SD002', [], 'spec file must be a map with a top-level app or object key');
+      continue;
+    }
+    if ('object' in data) {
+      const keys = Object.keys(objectSchema.shape);
+      const def = parseWith(src, objectSchema, data, [], () => keys);
+      const raw = data['fields'];
+      const fields = isPlainObject(raw) ? parseFields(src, raw, ['fields'], false) : [];
+      if (def) objects.push({ src, def, fields });
+    } else {
+      const keys = Object.keys(appSchema.shape);
+      appSeen = true;
+      const def = parseWith(src, appSchema, data, [], () => keys);
+      if (def) apps.push({ src, def });
+    }
+  }
+
+  const app = checkApp(apps);
+  const extra: Diagnostic[] = [];
+  if (!app && !appSeen && files.every((f) => f.data !== undefined)) {
+    const file = opts.root === undefined ? 'app.yaml' : join(opts.root, 'app.yaml');
+    extra.push({ file, line: 1, col: 1, code: 'SD040', message: 'app.yaml not found' });
+  }
+  checkObjects(objects, app?.def);
+
+  const diagnostics = sortDiagnostics([...extra, ...files.flatMap((f) => f.diagnostics)]);
+  if (diagnostics.length > 0 || !app) return { diagnostics };
+  return { diagnostics, model: canonical(app.def, objects) };
+}
+
+function checkApp(
+  apps: { src: SourceFile; def: AppInput }[],
+): { src: SourceFile; def: AppInput } | undefined {
+  for (const extra of apps.slice(1)) {
+    extra.src.diag('SD040', ['app'], `second app definition '${extra.def.app}'`, {
+      key: true,
+      hint: `already defined in ${apps[0]!.src.path}`,
+    });
+  }
+  return apps[0];
+}
+
+function parseFields(
+  src: SourceFile,
+  raw: Record<string, unknown>,
+  base: PathSeg[],
+  inTable: boolean,
+): ParsedField[] {
+  const out: ParsedField[] = [];
+  for (const [name, value] of Object.entries(raw)) {
+    const path = [...base, name];
+    if (!isName(name)) src.diag('SD014', path, `invalid field name '${name}'`, { key: true });
+    else if (RESERVED.has(name))
+      src.diag('SD032', path, `field name '${name}' is reserved`, { key: true });
+
+    const v = typeof value === 'string' ? { type: value } : value;
+    if (!isPlainObject(v)) {
+      src.diag('SD012', path, `field '${name}' must be a map or a type name`, {
+        key: value === null,
+      });
+      continue;
+    }
+    const type = v['type'];
+    const typePath = typeof value === 'string' ? path : [...path, 'type'];
+    if (type === undefined) {
+      src.diag('SD011', path, "missing required key 'type'", { key: true });
+      continue;
+    }
+    if (typeof type !== 'string' || !(FIELD_TYPES as readonly string[]).includes(type)) {
+      src.diag('SD020', typePath, `unknown field type '${String(type)}'`, {
+        hint: didYouMean(String(type), FIELD_TYPES),
+      });
+      continue;
+    }
+    if (type === 'table' && inTable) {
+      src.diag('SD037', typePath, `table field '${name}' inside a table`);
+      continue;
+    }
+    const schema = FIELD_SCHEMAS[type as FieldType];
+    const keys = Object.keys(schema.shape);
+    const def = parseWith(src, schema, v, path, (rel) =>
+      rel[0] === 'options' ? ['value', 'label'] : keys,
+    ) as FieldInput | undefined;
+    if (def) checkFieldValues(src, path, def);
+    const rawChildren = v['fields'];
+    const children =
+      type === 'table' && isPlainObject(rawChildren)
+        ? parseFields(src, rawChildren, [...path, 'fields'], true)
+        : [];
+    if (def) out.push({ name, path, def, children });
+  }
+  return out;
+}
+
+function checkFieldValues(src: SourceFile, path: PathSeg[], def: FieldInput): void {
+  if ('min' in def && def.min !== undefined && def.max !== undefined && def.min > def.max) {
+    src.diag('SD039', [...path, 'min'], `min ${def.min} is greater than max ${def.max}`);
+  }
+  if (def.type === 'decimal' && def.scale !== undefined && def.scale > (def.precision ?? 38)) {
+    src.diag(
+      'SD039',
+      [...path, 'scale'],
+      `scale ${def.scale} is greater than precision ${def.precision ?? 38}`,
+    );
+  }
+  if (def.type === 'select') {
+    const values = def.options.map((o) => (typeof o === 'string' ? o : o.value));
+    const seen = new Set<string>();
+    values.forEach((val, i) => {
+      if (seen.has(val)) src.diag('SD033', [...path, 'options', i], `duplicate option '${val}'`);
+      seen.add(val);
+    });
+    if (def.default !== undefined && !seen.has(def.default)) {
+      src.diag('SD034', [...path, 'default'], `default '${def.default}' is not an option`, {
+        hint: didYouMean(def.default, values) ?? `options: ${values.join(', ')}`,
+      });
+    }
+  }
+}
+
+function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void {
+  const byName = new Map<string, ParsedObject>();
+  for (const o of objects) {
+    const name = o.def.object;
+    if (name.startsWith(RESERVED_OBJECT_PREFIX)) {
+      o.src.diag(
+        'SD032',
+        ['object'],
+        `object name '${name}' uses reserved prefix '${RESERVED_OBJECT_PREFIX}'`,
+      );
+    }
+    const first = byName.get(name);
+    if (first) {
+      o.src.diag('SD031', ['object'], `object '${name}' already defined`, {
+        hint: `first defined in ${first.src.path}`,
+      });
+    } else byName.set(name, o);
+    const stem = basename(o.src.path, extname(o.src.path));
+    if (stem !== name)
+      o.src.diag(
+        'SD038',
+        ['object'],
+        `object '${name}' is in file '${stem}${extname(o.src.path)}'`,
+      );
+  }
+
+  const roles = app?.roles ? new Set(app.roles) : undefined;
+  for (const o of objects) {
+    const visit = (fields: ParsedField[]): void => {
+      for (const f of fields) {
+        if (f.def.type === 'link' && !byName.has(f.def.to)) {
+          o.src.diag('SD030', [...f.path, 'to'], `link target '${f.def.to}' not found`, {
+            hint: didYouMean(f.def.to, byName.keys()),
+          });
+        }
+        visit(f.children);
+      }
+    };
+    visit(o.fields);
+    if (o.def.naming !== undefined) checkNaming(o);
+    for (const role of Object.keys(o.def.permissions ?? {})) {
+      const path = ['permissions', role];
+      if (!isName(role)) o.src.diag('SD014', path, `invalid role name '${role}'`, { key: true });
+      else if (roles && !roles.has(role)) {
+        o.src.diag('SD036', path, `role '${role}' is not declared in app.yaml`, {
+          key: true,
+          hint: didYouMean(role, roles),
+        });
+      }
+    }
+  }
+}
+
+function checkNaming(o: ParsedObject): void {
+  const pattern = o.def.naming ?? '';
+  const scalarFields = new Set(
+    Object.entries(o.def.fields)
+      .filter(([, v]) => {
+        const t = isPlainObject(v) ? v['type'] : v;
+        return t !== 'table' && t !== 'attachment';
+      })
+      .map(([k]) => k),
+  );
+  const stray = pattern.replace(/\{[^{}]*\}/g, '');
+  if (/[{}]/.test(stray)) {
+    o.src.diag('SD035', ['naming'], `unbalanced braces in '${pattern}'`);
+    return;
+  }
+  for (const [, token = ''] of pattern.matchAll(/\{([^{}]*)\}/g)) {
+    if (DATE_TOKENS.has(token) || /^#{1,10}$/.test(token) || scalarFields.has(token)) continue;
+    o.src.diag('SD035', ['naming'], `unknown naming token '{${token}}'`, {
+      hint: didYouMean(token, [...DATE_TOKENS, ...scalarFields]),
+    });
+  }
+}
+
+// ---- canonical model ----
+
+function i18n(label: string | Record<string, string> | undefined, name: string): I18nText {
+  if (label === undefined) return { en: humanize(name) };
+  if (typeof label === 'string') return { en: label };
+  return { ...label };
+}
+
+const FIELD_KEYS = [
+  'description',
+  'default',
+  'computed',
+  'max_length',
+  'min',
+  'max',
+  'precision',
+  'scale',
+  'to',
+  'accept',
+  'multiple',
+] as const;
+
+function canonicalField(f: ParsedField): Field {
+  const d = f.def as Record<string, unknown> & FieldInput;
+  const out: Field = {
+    name: f.name,
+    type: d.type,
+    label: i18n(d.label, f.name),
+    required: d.required ?? false,
+    readonly: d.readonly ?? false,
+    hidden: d.hidden ?? false,
+    unique: 'unique' in d && d.unique === true,
+    index: 'index' in d && d.index === true,
+  };
+  const target = out as unknown as Record<string, unknown>;
+  for (const k of FIELD_KEYS) if (d[k] !== undefined) target[k] = d[k];
+  if (d.type === 'select') {
+    out.options = d.options.map((o) =>
+      typeof o === 'string'
+        ? { value: o, label: { en: humanize(o) } }
+        : { value: o.value, label: i18n(o.label, o.value) },
+    );
+  }
+  if (d.type === 'attachment') {
+    out.accept = d.accept ?? [];
+    out.multiple = d.multiple ?? false;
+  }
+  if (d.type === 'table') out.fields = f.children.map(canonicalField);
+  return out;
+}
+
+function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
+  const objs: ObjectDef[] = [...objects]
+    .sort((a, b) => a.def.object.localeCompare(b.def.object))
+    .map((o) => {
+      const permissions: ObjectDef['permissions'] = {};
+      for (const [role, ops] of Object.entries(o.def.permissions ?? {})) {
+        permissions[role] = OPERATIONS.filter((op) => ops.includes(op));
+      }
+      const def: ObjectDef = {
+        name: o.def.object,
+        label: i18n(o.def.label, o.def.object),
+        fields: o.fields.map(canonicalField),
+        permissions,
+      };
+      if (o.def.description !== undefined) def.description = o.def.description;
+      if (o.def.naming !== undefined) def.naming = o.def.naming;
+      return def;
+    });
+  const roles = app.roles ?? [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();
+  const appDef: AppDef = { name: app.app, label: i18n(app.label, app.app), roles };
+  if (app.description !== undefined) appDef.description = app.description;
+  return { specVersion: 0, app: appDef, objects: objs };
+}
+
+/** Deterministic JSON text of the canonical model. */
+export function toCanonicalJson(model: SpecModel): string {
+  return JSON.stringify(model, null, 2) + '\n';
+}

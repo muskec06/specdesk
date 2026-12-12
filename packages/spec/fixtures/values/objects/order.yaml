@@ -1,0 +1,18 @@
+object: order
+label: { english: Order }
+naming: "ORD-{YYYY}-{seq}"
+fields:
+  status: { type: select, options: [draft, done, draft], default: drafted }
+  qty: { type: int, min: 10, max: 5 }
+  rate: { type: decimal, precision: 4, scale: 6 }
+  code: { type: text, max_length: 0, required: "yes" }
+  ref: { type: link }
+  day: { type: date, default: tomorrow }
+  lines:
+    type: table
+    fields:
+      sub: { type: table, fields: { a: text } }
+      amount: money
+permissions:
+  buyer: [read, wirte]
+  byuer: [read]

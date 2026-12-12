@@ -1,0 +1,14 @@
+objects/client.yaml:1 SD038 object 'customer' is in file 'client.yaml'
+  hint: name the file <object>.yaml or change the object name
+objects/customer.yaml:1 SD031 object 'customer' already defined
+  hint: first defined in objects/client.yaml
+objects/order.yaml:3 SD030 link target 'custmer' not found
+  hint: did you mean 'customer'?
+objects/order.yaml:4 SD032 field name 'id' is reserved
+  hint: rename it; the platform defines this name itself
+objects/order.yaml:5 SD014 invalid field name 'Qty'
+  hint: use snake_case: a lowercase letter, then lowercase letters, digits or _ (max 63)
+objects/order.yaml:6 SD012 field 'note' must be a map or a type name
+  hint: change the value to the expected type
+objects/sd_log.yaml:1 SD032 object name 'sd_log' uses reserved prefix 'sd_'
+  hint: rename it; the platform defines this name itself

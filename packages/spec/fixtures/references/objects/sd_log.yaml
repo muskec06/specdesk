@@ -1,0 +1,3 @@
+object: sd_log
+fields:
+  message: text

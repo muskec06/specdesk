@@ -1,0 +1,9 @@
+object: item
+lable: Item
+fields:
+  code: { type: text, requird: true }
+  size: { type: strng }
+  weight: { type: text, min: 1 }
+  colour:
+    type: select
+    options: [red, { value: blue, title: Blue }]

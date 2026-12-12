@@ -1,0 +1,4 @@
+objects/item.yaml:4 SD033 duplicate key 'code'
+  hint: remove or rename the duplicate
+objects/order.yaml:4 SD001 Flow map in block collection must be sufficiently indented and end with a }
+  hint: fix the YAML syntax at this line

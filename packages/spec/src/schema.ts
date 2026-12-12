@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { z } from 'zod';
+import { NAME_MAX, NAME_RE } from './util.js';
+
+export const FIELD_TYPES = [
+  'text',
+  'longtext',
+  'int',
+  'decimal',
+  'money',
+  'bool',
+  'date',
+  'datetime',
+  'select',
+  'link',
+  'table',
+  'attachment',
+] as const;
+export type FieldType = (typeof FIELD_TYPES)[number];
+
+export const OPERATIONS = ['read', 'create', 'update', 'delete'] as const;
+export type Operation = (typeof OPERATIONS)[number];
+
+/** Field names the platform adds to every record (or child row). */
+export const RESERVED_FIELD_NAMES = [
+  'id',
+  'tenant_id',
+  'created_at',
+  'updated_at',
+  'created_by',
+  'updated_by',
+  'deleted_at',
+  'version',
+  'parent_id',
+  'idx',
+] as const;
+/** Object names starting with this prefix belong to the platform. */
+export const RESERVED_OBJECT_PREFIX = 'sd_';
+
+const name = z.string().regex(NAME_RE).max(NAME_MAX);
+const label = z.union([
+  z.string().min(1),
+  z.record(z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/), z.string().min(1)),
+]);
+const dateValue = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const datetimeValue = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/);
+
+const base = {
+  label: label.optional(),
+  description: z.string().optional(),
+  required: z.boolean().optional(),
+  readonly: z.boolean().optional(),
+  hidden: z.boolean().optional(),
+  unique: z.boolean().optional(),
+  index: z.boolean().optional(),
+  computed: z.string().min(1).optional(),
+};
+const numRange = { min: z.number().optional(), max: z.number().optional() };
+const option = z.union([
+  z.string().min(1),
+  z.strictObject({ value: z.string().min(1), label: label.optional() }),
+]);
+
+export const FIELD_SCHEMAS = {
+  text: z.strictObject({
+    type: z.literal('text'),
+    ...base,
+    default: z.string().optional(),
+    max_length: z.number().int().min(1).optional(),
+  }),
+  longtext: z.strictObject({
+    type: z.literal('longtext'),
+    ...base,
+    default: z.string().optional(),
+  }),
+  int: z.strictObject({
+    type: z.literal('int'),
+    ...base,
+    default: z.number().int().optional(),
+    min: z.number().int().optional(),
+    max: z.number().int().optional(),
+  }),
+  decimal: z.strictObject({
+    type: z.literal('decimal'),
+    ...base,
+    default: z.number().optional(),
+    ...numRange,
+    precision: z.number().int().min(1).max(38).optional(),
+    scale: z.number().int().min(0).max(38).optional(),
+  }),
+  money: z.strictObject({
+    type: z.literal('money'),
+    ...base,
+    default: z.number().optional(),
+    ...numRange,
+  }),
+  bool: z.strictObject({ type: z.literal('bool'), ...base, default: z.boolean().optional() }),
+  date: z.strictObject({
+    type: z.literal('date'),
+    ...base,
+    default: z.union([z.literal('today'), dateValue]).optional(),
+  }),
+  datetime: z.strictObject({
+    type: z.literal('datetime'),
+    ...base,
+    default: z.union([z.literal('now'), datetimeValue]).optional(),
+  }),
+  select: z.strictObject({
+    type: z.literal('select'),
+    ...base,
+    default: z.string().optional(),
+    options: z.array(option).min(1),
+  }),
+  link: z.strictObject({ type: z.literal('link'), ...base, to: name }),
+  table: z.strictObject({
+    type: z.literal('table'),
+    label: base.label,
+    description: base.description,
+    required: base.required,
+    readonly: base.readonly,
+    hidden: base.hidden,
+    fields: z.record(z.string(), z.unknown()),
+  }),
+  attachment: z.strictObject({
+    type: z.literal('attachment'),
+    ...base,
+    accept: z.array(z.string().min(1)).optional(),
+    multiple: z.boolean().optional(),
+  }),
+} satisfies Record<FieldType, z.ZodObject>;
+
+export type FieldInput = z.infer<(typeof FIELD_SCHEMAS)[FieldType]>;
+
+const permissionOps = z.preprocess(
+  (v) => (v === 'all' ? [...OPERATIONS] : v),
+  z.array(z.enum(OPERATIONS)),
+);
+
+export const objectSchema = z.strictObject({
+  object: name,
+  label: label.optional(),
+  description: z.string().optional(),
+  naming: z.string().min(1).optional(),
+  fields: z.record(z.string(), z.unknown()),
+  permissions: z.record(z.string(), permissionOps).optional(),
+});
+export type ObjectInput = z.infer<typeof objectSchema>;
+
+export const appSchema = z.strictObject({
+  app: name,
+  label: label.optional(),
+  description: z.string().optional(),
+  roles: z.array(name).optional(),
+});
+export type AppInput = z.infer<typeof appSchema>;
+
+/** Hints for values whose schema is a union (zod reports those without detail). */
+export const UNION_HINTS: Record<string, string> = {
+  label: 'use text, or a language map like {en: Order, tr: Sipariş}',
+  options: "use text, or a map like {value: draft, label: Draft}; 'options' must be a list",
+  default: 'use a value of the field type (date: today or YYYY-MM-DD; datetime: now or ISO UTC)',
+};

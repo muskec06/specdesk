@@ -1,0 +1,262 @@
+{
+  "specVersion": 0,
+  "app": {
+    "name": "purchasing",
+    "label": {
+      "en": "Purchasing",
+      "tr": "Satınalma"
+    },
+    "roles": [
+      "buyer",
+      "approver"
+    ]
+  },
+  "objects": [
+    {
+      "name": "purchase_order",
+      "label": {
+        "en": "Purchase Order",
+        "tr": "Satınalma Siparişi"
+      },
+      "fields": [
+        {
+          "name": "supplier",
+          "type": "link",
+          "label": {
+            "en": "Supplier"
+          },
+          "required": true,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false,
+          "to": "supplier"
+        },
+        {
+          "name": "date",
+          "type": "date",
+          "label": {
+            "en": "Date"
+          },
+          "required": false,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false,
+          "default": "today"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "label": {
+            "en": "Status"
+          },
+          "required": false,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false,
+          "default": "draft",
+          "options": [
+            {
+              "value": "draft",
+              "label": {
+                "en": "Draft"
+              }
+            },
+            {
+              "value": "approved",
+              "label": {
+                "en": "Approved",
+                "tr": "Onaylandı"
+              }
+            },
+            {
+              "value": "received",
+              "label": {
+                "en": "Received"
+              }
+            }
+          ]
+        },
+        {
+          "name": "lines",
+          "type": "table",
+          "label": {
+            "en": "Lines"
+          },
+          "required": false,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false,
+          "fields": [
+            {
+              "name": "item",
+              "type": "text",
+              "label": {
+                "en": "Item"
+              },
+              "required": true,
+              "readonly": false,
+              "hidden": false,
+              "unique": false,
+              "index": false
+            },
+            {
+              "name": "qty",
+              "type": "decimal",
+              "label": {
+                "en": "Qty"
+              },
+              "required": false,
+              "readonly": false,
+              "hidden": false,
+              "unique": false,
+              "index": false,
+              "min": 0,
+              "precision": 18,
+              "scale": 3
+            },
+            {
+              "name": "price",
+              "type": "money",
+              "label": {
+                "en": "Price"
+              },
+              "required": false,
+              "readonly": false,
+              "hidden": false,
+              "unique": false,
+              "index": false
+            }
+          ]
+        },
+        {
+          "name": "total",
+          "type": "money",
+          "label": {
+            "en": "Total"
+          },
+          "required": false,
+          "readonly": true,
+          "hidden": false,
+          "unique": false,
+          "index": false,
+          "computed": "sum(lines.qty * lines.price)"
+        },
+        {
+          "name": "quote",
+          "type": "attachment",
+          "label": {
+            "en": "Quote"
+          },
+          "required": false,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false,
+          "accept": [
+            "application/pdf"
+          ],
+          "multiple": false
+        },
+        {
+          "name": "received_at",
+          "type": "datetime",
+          "label": {
+            "en": "Received At"
+          },
+          "required": false,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false
+        }
+      ],
+      "permissions": {
+        "buyer": [
+          "read",
+          "create",
+          "update"
+        ],
+        "approver": [
+          "read",
+          "update"
+        ]
+      },
+      "naming": "PO-{YYYY}-{####}"
+    },
+    {
+      "name": "supplier",
+      "label": {
+        "en": "Supplier",
+        "tr": "Tedarikçi"
+      },
+      "fields": [
+        {
+          "name": "supplier_name",
+          "type": "text",
+          "label": {
+            "en": "Supplier Name"
+          },
+          "required": true,
+          "readonly": false,
+          "hidden": false,
+          "unique": true,
+          "index": false,
+          "max_length": 140
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "label": {
+            "en": "Email"
+          },
+          "required": false,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "label": {
+            "en": "Active"
+          },
+          "required": false,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false,
+          "default": true
+        },
+        {
+          "name": "notes",
+          "type": "longtext",
+          "label": {
+            "en": "Notes"
+          },
+          "required": false,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false
+        }
+      ],
+      "permissions": {
+        "buyer": [
+          "read",
+          "create",
+          "update",
+          "delete"
+        ],
+        "approver": [
+          "read"
+        ]
+      },
+      "naming": "{supplier_name}"
+    }
+  ]
+}

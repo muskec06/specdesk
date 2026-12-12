@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ROW = re.compile(r"^\|\s*\[([^\]]+)\]\([^)]*\)\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$")
-PHASE = re.compile(r"^## (Faz \d+)\b")
+PHASE = re.compile(r"^## ((?:Faz|Phase) \d+)\b")
 
 
 def steps():
@@ -50,7 +50,7 @@ def main():
     for phase, name, state, commit in rows:
         p = phases.setdefault(phase, {"done": 0, "total": 0, "current": None})
         p["total"] += 1
-        if state.startswith("tamam"):
+        if state.startswith(("done", "tamam")):
             p["done"] += 1
         elif p["current"] is None:
             p["current"] = f"{name} ({state})"

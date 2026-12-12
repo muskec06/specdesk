@@ -1,0 +1,28 @@
+objects/memo.yaml:2 SD035 unbalanced braces in 'M-{####'
+  hint: tokens: {YYYY} {YY} {MM} {DD} {####} or {<field>}, e.g. "PO-{YYYY}-{####}"
+objects/order.yaml:2 SD012 invalid value for 'label'
+  hint: use text, or a language map like {en: Order, tr: Sipariş}
+objects/order.yaml:3 SD035 unknown naming token '{seq}'
+  hint: tokens: {YYYY} {YY} {MM} {DD} {####} or {<field>}, e.g. "PO-{YYYY}-{####}"
+objects/order.yaml:5 SD033 duplicate option 'draft'
+  hint: remove or rename the duplicate
+objects/order.yaml:5 SD034 default 'drafted' is not an option
+  hint: did you mean 'draft'?
+objects/order.yaml:6 SD039 min 10 is greater than max 5
+  hint: make min <= max and scale <= precision
+objects/order.yaml:7 SD039 scale 6 is greater than precision 4
+  hint: make min <= max and scale <= precision
+objects/order.yaml:8 SD015 'max_length' value must be >= 1
+  hint: change the value to fit the limit
+objects/order.yaml:8 SD012 'required' must be boolean, got string
+  hint: change the value to the expected type
+objects/order.yaml:9 SD011 missing required key 'to'
+  hint: add the key
+objects/order.yaml:10 SD012 'default' has invalid format 'tomorrow'
+  hint: use a value of the field type (date: today or YYYY-MM-DD; datetime: now or ISO UTC)
+objects/order.yaml:14 SD037 table field 'sub' inside a table
+  hint: a table field cannot contain another table field
+objects/order.yaml:17 SD013 'buyer' value 'wirte' not allowed; expected read|create|update|delete
+  hint: use one of the allowed values
+objects/order.yaml:18 SD036 role 'byuer' is not declared in app.yaml
+  hint: did you mean 'buyer'?

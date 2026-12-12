@@ -100,8 +100,10 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
 - Rapor ayrı oturum değildir; tetiklendiği adımın sonunda aynı push'a girer.
 
 ### Dil
-- Kod, kod yorumları, commit mesajları, README ve hata mesajları İngilizce.
-- STATUS, devir notları, kararlar, adım dosyaları ve raporlar Türkçe.
+- Repodaki her şey İngilizce: kod, yorumlar, commit, README, hata mesajları, STATUS,
+  devir notları, kararlar, adım dosyaları ve raporlar (D-012). Eski Türkçe belgeler
+  dokunuldukça çevrilir.
+- Kullanıcıyla sohbet Türkçe.
 - Arayüz metinleri i18n ile TR + EN.
 
 ### Lisans başlığı

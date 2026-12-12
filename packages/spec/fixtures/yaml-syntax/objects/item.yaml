@@ -1,0 +1,4 @@
+object: item
+fields:
+  code: text
+  code: int

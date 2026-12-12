@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { z } from 'zod';
+import type { PathSeg, SourceFile } from './source.js';
+import { UNION_HINTS } from './schema.js';
+import { describeValue, didYouMean, isPlainObject } from './util.js';
+
+function lastKey(path: readonly PathSeg[]): string {
+  for (let i = path.length - 1; i >= 0; i--)
+    if (typeof path[i] === 'string') return path[i] as string;
+  return '';
+}
+
+/**
+ * Parses `value` with `schema` and reports zod issues as positioned diagnostics.
+ * `base` is the YAML path of `value`; `keysAt` lists allowed keys of a map at a path.
+ */
+export function parseWith<S extends z.ZodType>(
+  src: SourceFile,
+  schema: S,
+  value: unknown,
+  base: readonly PathSeg[],
+  keysAt: (rel: readonly PathSeg[]) => readonly string[],
+): z.infer<S> | undefined {
+  const r = schema.safeParse(value, { reportInput: true });
+  if (r.success) return r.data;
+  report(src, r.error.issues, base, keysAt);
+  return salvage(schema, value, r.error.issues);
+}
+
+/**
+ * Best-effort value with the failing parts removed, so later checks can still run
+ * and report every problem in one pass. Never used to build the canonical model.
+ */
+function salvage<S extends z.ZodType>(
+  schema: S,
+  value: unknown,
+  issues: readonly z.core.$ZodIssue[],
+): z.infer<S> | undefined {
+  if (!isPlainObject(value)) return undefined;
+  const drop = new Set<string>(); // "key" or "key.sub"
+  for (const issue of issues) {
+    const [k0, k1] = issue.path;
+    if (issue.code === 'unrecognized_keys' && issue.path.length === 0) {
+      for (const k of issue.keys) drop.add(k);
+    } else if (typeof k0 === 'string') {
+      drop.add(typeof k1 === 'string' && isPlainObject(value[k0]) ? `${k0}.${k1}` : k0);
+    }
+  }
+  const without = (obj: Record<string, unknown>, prefix: string): Record<string, unknown> =>
+    Object.fromEntries(Object.entries(obj).filter(([k]) => !drop.has(prefix + k)));
+  const copy = without(value, '');
+  for (const [k, v] of Object.entries(copy)) if (isPlainObject(v)) copy[k] = without(v, `${k}.`);
+  const again = schema.safeParse(copy);
+  return again.success ? again.data : undefined;
+}
+
+function report(
+  src: SourceFile,
+  issues: readonly z.core.$ZodIssue[],
+  base: readonly PathSeg[],
+  keysAt: (rel: readonly PathSeg[]) => readonly string[],
+): void {
+  for (const issue of issues) {
+    const rel = issue.path.filter((s): s is PathSeg => typeof s !== 'symbol');
+    const path = [...base, ...rel];
+    const key = lastKey(path);
+    const input = (issue as { input?: unknown }).input;
+    switch (issue.code) {
+      case 'unrecognized_keys':
+        for (const k of issue.keys) {
+          src.diag('SD010', [...path, k], `unknown key '${k}'`, {
+            key: true,
+            hint: didYouMean(k, keysAt(rel)) ?? `allowed: ${keysAt(rel).join(', ')}`,
+          });
+        }
+        break;
+      case 'invalid_type':
+        if (input === undefined) {
+          src.diag('SD011', path.slice(0, -1), `missing required key '${key}'`, { key: true });
+        } else {
+          src.diag(
+            'SD012',
+            path,
+            `'${key}' must be ${issue.expected}, got ${describeValue(input)}`,
+          );
+        }
+        break;
+      case 'invalid_value': {
+        const allowed = issue.values.map(String);
+        src.diag(
+          'SD013',
+          path,
+          `'${key}' value '${String(input)}' not allowed; expected ${allowed.join('|')}`,
+          { hint: didYouMean(String(input), allowed) },
+        );
+        break;
+      }
+      case 'invalid_format':
+        if (key === 'object' || key === 'app' || key === 'to' || key === 'roles') {
+          src.diag('SD014', path, `invalid name '${String(input)}'`);
+        } else {
+          src.diag('SD012', path, `'${key}' has invalid format '${String(input)}'`, {
+            hint: UNION_HINTS[key],
+          });
+        }
+        break;
+      case 'too_small':
+      case 'too_big': {
+        const op = issue.code === 'too_small' ? '>=' : '<=';
+        const lim = issue.code === 'too_small' ? issue.minimum : issue.maximum;
+        const what =
+          issue.origin === 'string' ? 'length' : issue.origin === 'array' ? 'item count' : 'value';
+        if (issue.origin === 'string' && (key === 'object' || key === 'app' || key === 'to')) {
+          src.diag('SD014', path, `invalid name '${String(input)}'`);
+        } else {
+          src.diag('SD015', path, `'${key}' ${what} must be ${op} ${String(lim)}`);
+        }
+        break;
+      }
+      default:
+        src.diag('SD012', path, `invalid value for '${key}'`, {
+          hint: UNION_HINTS[key] ?? issue.message,
+        });
+    }
+  }
+}

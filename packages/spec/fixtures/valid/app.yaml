@@ -1,0 +1,3 @@
+app: purchasing
+label: { en: Purchasing, tr: Satınalma }
+roles: [buyer, approver]

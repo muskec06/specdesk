@@ -1,0 +1,4 @@
+object: order
+fields:
+  qty: { type: int
+  price: money
