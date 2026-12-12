@@ -1,5 +1,7 @@
 objects/memo.yaml:2 SD035 unbalanced braces in 'M-{####'
   hint: tokens: {YYYY} {YY} {MM} {DD} {####} or {<field>}, e.g. "PO-{YYYY}-{####}"
+objects/memo.yaml:3 SD041 title field 'subject' not found
+  hint: set 'title_field' to a text-like field of this object
 objects/order.yaml:2 SD012 invalid value for 'label'
   hint: use text, or a language map like {en: Order, tr: Sipariş}
 objects/order.yaml:3 SD035 unknown naming token '{seq}'

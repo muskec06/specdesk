@@ -4,3 +4,5 @@ coverage/
 docs/
 *.md
 **/fixtures/
+# spec YAML keeps its compact flow style
+examples/**/*.yaml

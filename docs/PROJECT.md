@@ -88,7 +88,19 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   (klavye ile gezinme, mobil uyum, boş/hata/yükleniyor durumları).
 - 100 bin kayıtlı listede sayfa yanıtı < 200 ms (sunucu), ilk boyama < 1,5 sn.
 
-## 7. Açık konular
-- Sorgu katmanı ve göç yaklaşımı (Faz 0/05'te karar).
-- Hesaplanan alan ifadesi dili: kendi mini dilimiz mi, kısıtlı JS mi.
-- Lisansın kesinleşmesi (D-007).
+## 7. Open questions
+- Query layer and migration approach (decided in Phase 0/05).
+- Computed field expression language: own mini language or restricted JS (Phase 5).
+  Today `computed` is stored as text and not checked.
+- License confirmation (D-007).
+
+Gaps found while writing examples/purchasing (Phase 0/04):
+- User reference: fields like `approved_by` need a link to a platform user object
+  (`to: user` with a built-in, reserved object). Phase 1/2.
+- Currency: `money` has no currency; decide per-field, per-record currency field, or app default. Phase 1.
+- Link filters (only active suppliers/items) and fetch-from (copy `item.unit` or
+  `item.last_price` into a line). Phase 4/5.
+- Row-level permissions (requester sees own requests only): role × operation is not enough. Phase 2.
+- Status transitions and who may change `status` (workflow). Phase 5; status fields are `readonly` for now.
+- `required: true` on a table field should mean "at least one row"; not enforced yet. Phase 1.
+- Conditional visibility/requiredness (`depends_on`). Phase 4.

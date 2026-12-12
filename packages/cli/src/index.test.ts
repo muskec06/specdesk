@@ -27,6 +27,16 @@ describe('specdesk cli basics', () => {
 });
 
 describe('specdesk check', () => {
+  it('accepts the reference app examples/purchasing', async () => {
+    const dir = relative(
+      process.cwd(),
+      fileURLToPath(new URL('../../../examples/purchasing', import.meta.url)),
+    );
+    const r = await run(['check', dir]);
+    expect(r.stdout).toMatch(/^ok purchasing: 4 objects, \d+ fields$/);
+    expect(r.code).toBe(0);
+  });
+
   it('prints one summary line for a valid app', async () => {
     const r = await run(['check', join(FIXTURES, 'valid')]);
     expect(r).toEqual({ code: 0, stdout: 'ok purchasing: 2 objects, 14 fields', stderr: '' });
@@ -36,16 +46,16 @@ describe('specdesk check', () => {
     const r = await run(['check', join(FIXTURES, 'values')]);
     expect(r.code).toBe(1);
     const lines = r.stdout.split('\n');
-    expect(lines.at(-1)).toBe('14 errors in 2 files');
+    expect(lines.at(-1)).toBe('15 errors in 2 files');
     const diagLines = lines.filter((l) => !l.startsWith('  hint: ')).slice(0, -1);
-    expect(diagLines).toHaveLength(14);
+    expect(diagLines).toHaveLength(15);
     for (const l of diagLines) expect(l).toMatch(DIAG_LINE);
   });
 
   it('keeps the output small (token budget)', async () => {
     const r = await run(['check', join(FIXTURES, 'values')]);
-    // 14 errors, each one diagnostic line plus one hint line.
-    expect(r.stdout.length).toBeLessThan(14 * 150);
+    // 15 errors, each one diagnostic line plus one hint line.
+    expect(r.stdout.length).toBeLessThan(15 * 150);
     // Without the file path, no line is longer than 100 characters.
     for (const l of r.stdout.split('\n')) {
       expect(l.replace(/^\S+:\d+ /, '').length).toBeLessThanOrEqual(100);

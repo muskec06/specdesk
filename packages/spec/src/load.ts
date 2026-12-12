@@ -218,6 +218,14 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     };
     visit(o.fields);
     if (o.def.naming !== undefined) checkNaming(o);
+    const title = o.def.title_field;
+    const titleRaw = title === undefined ? undefined : o.def.fields[title];
+    const titleType = isPlainObject(titleRaw) ? titleRaw['type'] : titleRaw;
+    if (title !== undefined && (titleRaw === undefined || titleType === 'table')) {
+      o.src.diag('SD041', ['title_field'], `title field '${title}' not found`, {
+        hint: didYouMean(title, Object.keys(o.def.fields)),
+      });
+    }
     for (const role of Object.keys(o.def.permissions ?? {})) {
       const path = ['permissions', role];
       if (!isName(role)) o.src.diag('SD014', path, `invalid role name '${role}'`, { key: true });
@@ -267,6 +275,7 @@ const FIELD_KEYS = [
   'default',
   'computed',
   'max_length',
+  'format',
   'min',
   'max',
   'precision',
@@ -321,6 +330,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       };
       if (o.def.description !== undefined) def.description = o.def.description;
       if (o.def.naming !== undefined) def.naming = o.def.naming;
+      if (o.def.title_field !== undefined) def.title_field = o.def.title_field;
       return def;
     });
   const roles = app.roles ?? [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();

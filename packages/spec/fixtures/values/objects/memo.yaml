@@ -1,3 +1,4 @@
 object: memo
 naming: "M-{####"
+title_field: subject
 fields: {}

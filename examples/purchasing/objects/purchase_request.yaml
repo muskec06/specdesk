@@ -1,0 +1,39 @@
+object: purchase_request
+label: { en: Purchase Request, tr: Satınalma Talebi }
+naming: "PR-{YYYY}-{#####}"
+title_field: subject
+fields:
+  subject: { type: text, label: { en: Subject, tr: Konu }, required: true, max_length: 140 }
+  request_date: { type: date, label: { en: Request date, tr: Talep tarihi }, default: today, required: true }
+  needed_by: { type: date, label: { en: Needed by, tr: İhtiyaç tarihi } }
+  status:
+    type: select
+    label: { en: Status, tr: Durum }
+    default: draft
+    readonly: true
+    options:
+      - { value: draft, label: { en: Draft, tr: Taslak } }
+      - { value: submitted, label: { en: Submitted, tr: Gönderildi } }
+      - { value: approved, label: { en: Approved, tr: Onaylandı } }
+      - { value: rejected, label: { en: Rejected, tr: Reddedildi } }
+      - { value: ordered, label: { en: Ordered, tr: Siparişe dönüştü } }
+  reason: { type: longtext, label: { en: Reason, tr: Gerekçe } }
+  lines:
+    type: table
+    label: { en: Items, tr: Kalemler }
+    required: true
+    fields:
+      item: { type: link, to: item, label: { en: Item, tr: Malzeme }, required: true }
+      qty: { type: decimal, label: { en: Quantity, tr: Miktar }, required: true, min: 0, precision: 18, scale: 3 }
+      estimated_price: { type: money, label: { en: Estimated price, tr: Tahmini fiyat }, min: 0 }
+      note: { type: text, label: { en: Note, tr: Not }, max_length: 140 }
+  estimated_total:
+    type: money
+    label: { en: Estimated total, tr: Tahmini toplam }
+    computed: "sum(lines.qty * lines.estimated_price)"
+    readonly: true
+  attachments: { type: attachment, label: { en: Attachments, tr: Ekler }, multiple: true }
+permissions:
+  requester: [read, create, update]
+  buyer: [read, update]
+  approver: [read, update]

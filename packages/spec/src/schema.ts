@@ -18,6 +18,8 @@ export const FIELD_TYPES = [
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
+export const TEXT_FORMATS = ['email', 'phone', 'url'] as const;
+
 export const OPERATIONS = ['read', 'create', 'update', 'delete'] as const;
 export type Operation = (typeof OPERATIONS)[number];
 
@@ -67,6 +69,7 @@ export const FIELD_SCHEMAS = {
     ...base,
     default: z.string().optional(),
     max_length: z.number().int().min(1).optional(),
+    format: z.enum(TEXT_FORMATS).optional(),
   }),
   longtext: z.strictObject({
     type: z.literal('longtext'),
@@ -141,6 +144,7 @@ export const objectSchema = z.strictObject({
   label: label.optional(),
   description: z.string().optional(),
   naming: z.string().min(1).optional(),
+  title_field: z.string().optional(),
   fields: z.record(z.string(), z.unknown()),
   permissions: z.record(z.string(), permissionOps).optional(),
 });

@@ -22,6 +22,7 @@ export interface Field {
   default?: string | number | boolean;
   computed?: string;
   max_length?: number;
+  format?: 'email' | 'phone' | 'url';
   min?: number;
   max?: number;
   precision?: number;
@@ -38,6 +39,7 @@ export interface ObjectDef {
   label: I18nText;
   description?: string;
   naming?: string;
+  title_field?: string;
   fields: Field[];
   permissions: Record<string, Operation[]>;
 }

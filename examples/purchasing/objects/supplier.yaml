@@ -1,0 +1,17 @@
+object: supplier
+label: { en: Supplier, tr: Tedarikçi }
+naming: "SUP-{#####}"
+title_field: supplier_name
+fields:
+  supplier_name: { type: text, label: { en: Name, tr: Ad }, required: true, unique: true, max_length: 140 }
+  tax_id: { type: text, label: { en: Tax ID, tr: Vergi No }, unique: true, max_length: 20 }
+  email: { type: text, label: { en: Email, tr: E-posta }, format: email }
+  phone: { type: text, label: { en: Phone, tr: Telefon }, format: phone }
+  website: { type: text, label: { en: Website, tr: Web sitesi }, format: url }
+  address: { type: longtext, label: { en: Address, tr: Adres } }
+  payment_terms_days: { type: int, label: { en: Payment terms (days), tr: Vade (gün) }, min: 0, max: 365, default: 30 }
+  active: { type: bool, label: { en: Active, tr: Aktif }, default: true }
+permissions:
+  buyer: [read, create, update]
+  approver: [read]
+  requester: [read]

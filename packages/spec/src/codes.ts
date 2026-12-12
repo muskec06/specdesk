@@ -126,6 +126,12 @@ export const CODES = {
     explain:
       "An app directory needs exactly one app.yaml with 'app: <name>' at its root, next to the objects/ folder.",
   },
+  SD041: {
+    title: 'title field not found',
+    hint: "set 'title_field' to a text-like field of this object",
+    explain:
+      "'title_field' names the field shown for a record in links, lists and titles. It must be a field of the object itself (not inside a table).\nExample: 'title_field: name' -> 'title_field: supplier_name'",
+  },
 } as const;
 
 export type Code = keyof typeof CODES;

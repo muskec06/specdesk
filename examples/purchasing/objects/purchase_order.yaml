@@ -1,0 +1,44 @@
+object: purchase_order
+label: { en: Purchase Order, tr: Satınalma Siparişi }
+naming: "PO-{YYYY}-{#####}"
+fields:
+  supplier: { type: link, to: supplier, label: { en: Supplier, tr: Tedarikçi }, required: true }
+  request: { type: link, to: purchase_request, label: { en: Purchase request, tr: Satınalma talebi } }
+  order_date: { type: date, label: { en: Order date, tr: Sipariş tarihi }, default: today, required: true }
+  delivery_date: { type: date, label: { en: Delivery date, tr: Teslim tarihi } }
+  status:
+    type: select
+    label: { en: Status, tr: Durum }
+    default: draft
+    readonly: true
+    options:
+      - { value: draft, label: { en: Draft, tr: Taslak } }
+      - { value: pending_approval, label: { en: Pending approval, tr: Onay bekliyor } }
+      - { value: approved, label: { en: Approved, tr: Onaylandı } }
+      - { value: sent, label: { en: Sent to supplier, tr: Tedarikçiye gönderildi } }
+      - { value: received, label: { en: Received, tr: Teslim alındı } }
+      - { value: cancelled, label: { en: Cancelled, tr: İptal } }
+  lines:
+    type: table
+    label: { en: Items, tr: Kalemler }
+    required: true
+    fields:
+      item: { type: link, to: item, label: { en: Item, tr: Malzeme }, required: true }
+      qty: { type: decimal, label: { en: Quantity, tr: Miktar }, required: true, min: 0, precision: 18, scale: 3 }
+      price: { type: money, label: { en: Unit price, tr: Birim fiyat }, required: true, min: 0 }
+      tax_rate: { type: decimal, label: { en: Tax rate (%), tr: KDV (%) }, min: 0, max: 100, default: 20, precision: 5, scale: 2 }
+      amount: { type: money, label: { en: Amount, tr: Tutar }, computed: "qty * price", readonly: true }
+  subtotal: { type: money, label: { en: Subtotal, tr: Ara toplam }, computed: "sum(lines.amount)", readonly: true }
+  tax_total:
+    type: money
+    label: { en: Tax, tr: KDV }
+    computed: "sum(lines.amount * lines.tax_rate / 100)"
+    readonly: true
+  grand_total: { type: money, label: { en: Total, tr: Genel toplam }, computed: "subtotal + tax_total", readonly: true }
+  approved_by: { type: text, label: { en: Approved by, tr: Onaylayan }, readonly: true }
+  approved_at: { type: datetime, label: { en: Approved at, tr: Onay zamanı }, readonly: true }
+  notes: { type: longtext, label: { en: Notes, tr: Notlar } }
+permissions:
+  buyer: [read, create, update, delete]
+  approver: [read, update]
+  requester: [read]
