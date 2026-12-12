@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-2/01-platform-tables
-**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-2/02-permissions
+**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 1 end](reports/2026-12-12-faz-1-faz-sonu.md)
 **Completed phases:** 0, 1
 
@@ -27,7 +27,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-platform-tables](steps/faz-2/01-platform-tables.md) | pending | |
+| [01-platform-tables](steps/faz-2/01-platform-tables.md) | done | 2310c5d |
 | [02-permissions](steps/faz-2/02-permissions.md) | pending | |
 | [03-audit-log](steps/faz-2/03-audit-log.md) | pending | |
 | [04-query-language](steps/faz-2/04-query-language.md) | pending | |
@@ -38,6 +38,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-faz-3-plani](steps/faz-2/09-faz-3-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-platform-tables — done (2310c5d)
+- Has: packages/core/src/platform — schema.ts (`PLATFORM_DDL`, `ensurePlatformSchema`, run by applyMigration), password.ts (scrypt), service.ts (`createPlatform(db)`: createTenant/createUser/addMember/checkPassword/issueToken/resolveToken/revokeToken)
+- Next step uses: `Ctx.roles` (from `resolveToken`); spec permissions map in `ObjectDef.permissions`
+- Run: `pnpm test`
+- Decision: within D-029 — token prefixes sds_/sdk_, session TTL 14 days, key roles ∩ member roles at use time
+- Open: platform errors use PL00x codes (no catalog/explain yet)
 
 ### 08-faz-2-plani — done (9f66485)
 - Has: docs/steps/faz-2/01..09, decisions D-029..D-033, Phase 1 end report, Phase 1 history in docs/history/faz-1.md
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm -s exec vitest run examples`
 - Decision: D-028 (examples as workspace packages, perf smoke tests)
 - Open: status changes use system writes until workflow (Phase 5); computed totals still empty
-
-### 06-naming-series — done (dff365f)
-- Has: packages/core/src/data/naming.ts (`renderName`, `seriesCounter`, `recordName`); `sd_meta.series` created by applyMigration's meta DDL
-- Next step uses: full flow = `applyMigration` + `createRecordService`; record names like `PR-2026-00001`, `SUP-00001`
-- Run: `pnpm test`
-- Decision: D-027 (naming, counters, id fallback, title_field display only)
-- Open: record renaming not supported; PGlite serializes transactions, so the concurrency test is weak (real PG behaviour relies on the row lock of ON CONFLICT)
 
 ## Tried and dropped
 - (none)

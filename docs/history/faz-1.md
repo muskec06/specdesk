@@ -47,3 +47,10 @@
 | [06-naming-series](steps/faz-1/06-naming-series.md) | done | dff365f |
 | [07-purchasing-e2e](steps/faz-1/07-purchasing-e2e.md) | done | 4e55bb9 |
 | [08-faz-2-plani](steps/faz-1/08-faz-2-plani.md) | done | 9f66485 |
+
+### 06-naming-series — done (dff365f)
+- Has: packages/core/src/data/naming.ts (`renderName`, `seriesCounter`, `recordName`); `sd_meta.series` created by applyMigration's meta DDL
+- Next step uses: full flow = `applyMigration` + `createRecordService`; record names like `PR-2026-00001`, `SUP-00001`
+- Run: `pnpm test`
+- Decision: D-027 (naming, counters, id fallback, title_field display only)
+- Open: record renaming not supported; PGlite serializes transactions, so the concurrency test is weak (real PG behaviour relies on the row lock of ON CONFLICT)
