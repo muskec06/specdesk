@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-3/04-app-shell
-**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-12 Phase 2 end](reports/2026-12-12-faz-2-faz-sonu.md)
+**Next step:** faz-3/05-list-view
+**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-12 Phase 3 interim](reports/2026-12-12-faz-3-ara.md)
 **Completed phases:** 0, 1, 2
 
 ## Phases
@@ -30,7 +30,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-ui-package](steps/faz-3/01-ui-package.md) | done | 88d0359 |
 | [02-view-model](steps/faz-3/02-view-model.md) | done | 92d14d6 |
 | [03-render-text](steps/faz-3/03-render-text.md) | done | 49b95ef |
-| [04-app-shell](steps/faz-3/04-app-shell.md) | pending | |
+| [04-app-shell](steps/faz-3/04-app-shell.md) | done | ddbca91 |
 | [05-list-view](steps/faz-3/05-list-view.md) | pending | |
 | [06-form-view](steps/faz-3/06-form-view.md) | pending | |
 | [07-link-and-table-editors](steps/faz-3/07-link-and-table-editors.md) | pending | |
@@ -38,6 +38,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-faz-4-plani](steps/faz-3/09-faz-4-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 04-app-shell — done (ddbca91)
+- Has: ui/src/app (App, Root sign-in gate, Shell nav/header, LoginPage, CommandPalette, useApp context); main.tsx; createHttpSource is AppSource (login/logout/spec); @specdesk/spec/browser; server `uiDir` (@fastify/static + SPA fallback); serve finds ui dist-app (`--api-only`)
+- Next step uses: ObjectPage placeholder in app.tsx → replace with list/form screens; useApp() gives model, source, me, lang; QueryClient 401 → login
+- Run: pnpm vitest run --project ui packages/ui/src/app
+- Decision: D-047 (SPA served by serve, prefs in localStorage, browser-only spec entry)
+- Open: 401-from-query path untested until 05 adds queries; `/_auth/me` now returns tenant {id,name}
 
 ### 03-render-text — done (49b95ef)
 - Has: packages/ui/src/text/render.ts (`renderList`, `renderForm`, `renderNav`, `table`); packages/cli/src/render.ts (`renderCommand`); core data/sample.ts (`sampleData`, `creationOrder`, `SAMPLE_NOW`); goldens packages/cli/fixtures/render/*.txt
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm -s exec vitest run --project ui`
 - Decision: D-045
 - Open: tests that need PGlite in packages/ui use `// @vitest-environment node` on line 2
-
-### 01-ui-package — done (88d0359)
-- Has: packages/ui — styles/tokens.css (CSS vars + Tailwind `@theme inline`), i18n.ts (`t`, `label`, `Lang`), components/ (button, fields, feedback, overlays), gallery.tsx (Vite entry, `build:app` → dist-app)
-- Next step uses: `label(text, lang)` for spec labels; ui tsconfig references only spec — add `../core` reference for the record-service adapter
-- Run: `pnpm -s exec vitest run --project ui`
-- Decision: none new (D-041 applied); Vitest `projects` node + ui (jsdom, setup polyfills for Radix)
-- Open: import user-event as `{ userEvent }` (NodeNext types)
 
 ## Tried and dropped
 - (none)
