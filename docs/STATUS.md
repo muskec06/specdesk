@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-2/08-api-e2e
-**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-2/09-faz-3-plani
+**Report counter:** 4/4 (phase report due with 09) completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 1 end](reports/2026-12-12-faz-1-faz-sonu.md)
 **Completed phases:** 0, 1
 
@@ -34,10 +34,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-rest-server](steps/faz-2/05-rest-server.md) | done | b71b40b |
 | [06-openapi](steps/faz-2/06-openapi.md) | done | d27dcd9 |
 | [07-auth-endpoints](steps/faz-2/07-auth-endpoints.md) | done | ca86f23 |
-| [08-api-e2e](steps/faz-2/08-api-e2e.md) | pending | |
+| [08-api-e2e](steps/faz-2/08-api-e2e.md) | done | b14d22a |
 | [09-faz-3-plani](steps/faz-2/09-faz-3-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 08-api-e2e — done (b14d22a)
+- Has: examples/purchasing/src/api.test.ts (HTTP scenario + 100k perf; `SPECDESK_TEST_DATABASE_URL` switches to PostgreSQL); .github/workflows/nightly.yml (postgres:17 service, manual dispatch works: run 49034874259 green)
+- Next step uses: perf: 100k list filter+sort via API PGlite ~28–40 ms, PostgreSQL 20 ms (seed 2–5 s); readonly status needs workflow (Phase 5)
+- Run: `pnpm -s exec vitest run examples/purchasing/src/api.test.ts`
+- Decision: D-040
+- Open: approver cannot approve over HTTP until workflows (status is readonly) — by design
 
 ### 07-auth-endpoints — done (ca86f23)
 - Has: packages/server/src/auth.ts (`authRoutes`, `LoginLimiter`, `PUBLIC_ROUTES`), errors AU002–AU005; platform service `getUser`, `findUserByEmail`, `tenantsOf`, `listKeys`, `revokeToken(id, owner?)`; packages/cli/src/admin.ts (`adminCommand`)
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm -s exec vitest run packages/server`
 - Decision: D-038
 - Open: document is ~45 KB minified for 4 objects (one query param per field) — a compact agent form comes with MCP (Phase 6)
-
-### 05-rest-server — done (b71b40b)
-- Has: packages/server — app.ts (`createServer({db, model})`, routes under `API_PREFIX`, auth hook, `SESSION_COOKIE`), errors.ts (`toHttp`, `API_CODES` AU001/AP001–AP003/AP500, `ApiError`, `QueryError`); packages/cli/src/serve.ts (`serveCommand`)
-- Next step uses: route list in app.ts; `queryableFields(def)`, `FILTER_OPS`, field types → JSON schema; error body shape `ApiIssue`
-- Run: `pnpm -s exec vitest run packages/server packages/cli`
-- Decision: D-037 (status codes, version/ETag, serve refuses unmigrated db)
-- Open: no login yet (07) — tokens are made with createPlatform in code/tests
 
 ## Tried and dropped
 - (none)

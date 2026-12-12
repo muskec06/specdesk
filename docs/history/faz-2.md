@@ -27,3 +27,10 @@
 - Run: `pnpm -s exec vitest run packages/core/src/data/query.test.ts`
 - Decision: D-036; interim report docs/reports/2026-12-12-faz-2-ara.md
 - Open: none
+
+### 05-rest-server — done (b71b40b)
+- Has: packages/server — app.ts (`createServer({db, model})`, routes under `API_PREFIX`, auth hook, `SESSION_COOKIE`), errors.ts (`toHttp`, `API_CODES` AU001/AP001–AP003/AP500, `ApiError`, `QueryError`); packages/cli/src/serve.ts (`serveCommand`)
+- Next step uses: route list in app.ts; `queryableFields(def)`, `FILTER_OPS`, field types → JSON schema; error body shape `ApiIssue`
+- Run: `pnpm -s exec vitest run packages/server packages/cli`
+- Decision: D-037 (status codes, version/ETag, serve refuses unmigrated db)
+- Open: no login yet (07) — tokens are made with createPlatform in code/tests
