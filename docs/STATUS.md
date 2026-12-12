@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-1/07-purchasing-e2e
-**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-1/08-faz-2-plani
+**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 1 interim](reports/2026-12-12-faz-1-ara.md)
 **Completed phases:** 0
 
@@ -33,10 +33,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04-crud-service](steps/faz-1/04-crud-service.md) | done | 87d0d15 |
 | [05-field-validation](steps/faz-1/05-field-validation.md) | done | f17f2f0 |
 | [06-naming-series](steps/faz-1/06-naming-series.md) | done | dff365f |
-| [07-purchasing-e2e](steps/faz-1/07-purchasing-e2e.md) | pending | |
+| [07-purchasing-e2e](steps/faz-1/07-purchasing-e2e.md) | done | 4e55bb9 |
 | [08-faz-2-plani](steps/faz-1/08-faz-2-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 07-purchasing-e2e — done (4e55bb9)
+- Has: examples/purchasing as package `@specdesk/example-purchasing` — src/seed.ts (`seed(svc, ctx, opts)`, `loadPurchasing()`, `rng`), src/scenario.test.ts (end-to-end + 10k-row list smoke)
+- Next step uses: perf baseline ~15–25 ms per 50-row page over 10k rows (PGlite, no index on sort field); seed for demo/UI later
+- Run: `pnpm -s exec vitest run examples`
+- Decision: D-028 (examples as workspace packages, perf smoke tests)
+- Open: status changes use system writes until workflow (Phase 5); computed totals still empty
 
 ### 06-naming-series — done (dff365f)
 - Has: packages/core/src/data/naming.ts (`renderName`, `seriesCounter`, `recordName`); `sd_meta.series` created by applyMigration's meta DDL
@@ -51,13 +58,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm test`
 - Decision: D-026 (validate-all-first, defaults, readonly/system writes, tenant links)
 - Open: attachment values unchecked (Phase 8); computed fields stay empty until Phase 5
-
-### 04-crud-service — done (87d0d15)
-- Has: packages/core/src/data — records.ts (`createRecordService(db, model)`, `Ctx`, `Doc`, `ListQuery`), errors.ts (`DataError`, `DATA_CODES`), uuid.ts (`uuidv7`, `isUuid`)
-- Next step uses: insert/update in records.ts are where `validateRecord` and defaults plug in; `guard()` maps PG errors; `split()` rejects unknown fields
-- Run: `pnpm test`
-- Decision: D-025 (record service contract)
-- Open: links checked only by FK (any tenant) → tenant check in 05; record_name = id until 06
 
 ## Tried and dropped
 - (none)

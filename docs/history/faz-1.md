@@ -20,3 +20,10 @@
 - Run: `pnpm -s specdesk db apply examples/purchasing --pglite .data/dev`
 - Decision: D-024 (all-or-nothing apply, refused destructive ops, fill from default); spec `renamed_from` on objects and fields
 - Open: tests share one PGlite per file and drop schemas between tests (startup ~1 s)
+
+### 04-crud-service — done (87d0d15)
+- Has: packages/core/src/data — records.ts (`createRecordService(db, model)`, `Ctx`, `Doc`, `ListQuery`), errors.ts (`DataError`, `DATA_CODES`), uuid.ts (`uuidv7`, `isUuid`)
+- Next step uses: insert/update in records.ts are where `validateRecord` and defaults plug in; `guard()` maps PG errors; `split()` rejects unknown fields
+- Run: `pnpm test`
+- Decision: D-025 (record service contract)
+- Open: links checked only by FK (any tenant) → tenant check in 05; record_name = id until 06
