@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import * as MenuPrimitive from '@radix-ui/react-dropdown-menu';
+import * as TooltipPrimitive from '@radix-ui/react-tooltip';
+import type { ReactElement, ReactNode } from 'react';
+import { cn } from '../cn.js';
+
+export interface DialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description?: string;
+  children?: ReactNode;
+  footer?: ReactNode;
+}
+
+export function Dialog({ open, onOpenChange, title, description, children, footer }: DialogProps) {
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 bg-black/40" />
+        <DialogPrimitive.Content
+          className="fixed left-1/2 top-1/2 w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-sd border border-border bg-surface p-6 shadow-xl"
+          {...(description ? {} : { 'aria-describedby': undefined })}
+        >
+          <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>
+          {description ? (
+            <DialogPrimitive.Description className="mt-1 text-sm text-muted">
+              {description}
+            </DialogPrimitive.Description>
+          ) : null}
+          <div className="mt-4">{children}</div>
+          {footer ? <div className="mt-6 flex justify-end gap-2">{footer}</div> : null}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+export interface MenuItem {
+  label: string;
+  onSelect: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}
+
+export function DropdownMenu({ trigger, items }: { trigger: ReactElement; items: MenuItem[] }) {
+  return (
+    <MenuPrimitive.Root>
+      <MenuPrimitive.Trigger asChild>{trigger}</MenuPrimitive.Trigger>
+      <MenuPrimitive.Portal>
+        <MenuPrimitive.Content
+          align="end"
+          className="z-50 min-w-[10rem] rounded-sd-sm border border-border bg-surface p-1 shadow-lg"
+        >
+          {items.map((i) => (
+            <MenuPrimitive.Item
+              key={i.label}
+              onSelect={i.onSelect}
+              {...(i.disabled ? { disabled: true } : {})}
+              className={cn(
+                'cursor-default rounded-sd-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-surface-2',
+                i.danger && 'text-danger',
+              )}
+            >
+              {i.label}
+            </MenuPrimitive.Item>
+          ))}
+        </MenuPrimitive.Content>
+      </MenuPrimitive.Portal>
+    </MenuPrimitive.Root>
+  );
+}
+
+export function Tooltip({ content, children }: { content: string; children: ReactElement }) {
+  return (
+    <TooltipPrimitive.Provider delayDuration={300}>
+      <TooltipPrimitive.Root>
+        <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+        <TooltipPrimitive.Portal>
+          <TooltipPrimitive.Content
+            sideOffset={4}
+            className="z-50 rounded-sd-sm bg-text px-2 py-1 text-xs text-bg"
+          >
+            {content}
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      </TooltipPrimitive.Root>
+    </TooltipPrimitive.Provider>
+  );
+}

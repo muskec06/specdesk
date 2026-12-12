@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
+import * as SelectPrimitive from '@radix-ui/react-select';
+import type { InputHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import { cn } from '../cn.js';
+
+const FIELD =
+  'w-full rounded-sd-sm border border-border bg-surface px-pad text-sm text-text placeholder:text-muted ' +
+  'disabled:opacity-60 aria-[invalid=true]:border-danger';
+
+export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  invalid?: boolean;
+}
+
+export function Input({ invalid = false, className, ...rest }: InputProps) {
+  return (
+    <input
+      aria-invalid={invalid || undefined}
+      className={cn(FIELD, 'h-row', className)}
+      {...rest}
+    />
+  );
+}
+
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  invalid?: boolean;
+}
+
+export function Textarea({ invalid = false, className, rows = 4, ...rest }: TextareaProps) {
+  return (
+    <textarea
+      rows={rows}
+      aria-invalid={invalid || undefined}
+      className={cn(FIELD, 'py-2', className)}
+      {...rest}
+    />
+  );
+}
+
+export interface SelectOption {
+  value: string;
+  label: string;
+}
+
+export interface SelectProps {
+  options: SelectOption[];
+  value?: string;
+  onValueChange?: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  id?: string;
+  'aria-label'?: string;
+}
+
+export function Select({
+  options,
+  value,
+  onValueChange,
+  placeholder,
+  disabled,
+  invalid = false,
+  id,
+  ...aria
+}: SelectProps) {
+  return (
+    <SelectPrimitive.Root
+      {...(value === undefined ? {} : { value })}
+      {...(onValueChange ? { onValueChange } : {})}
+      {...(disabled === undefined ? {} : { disabled })}
+    >
+      <SelectPrimitive.Trigger
+        id={id}
+        aria-invalid={invalid || undefined}
+        className={cn(FIELD, 'h-row inline-flex items-center justify-between')}
+        {...aria}
+      >
+        <SelectPrimitive.Value {...(placeholder === undefined ? {} : { placeholder })} />
+        <SelectPrimitive.Icon aria-hidden>▾</SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Content
+          position="popper"
+          className="z-50 min-w-[8rem] rounded-sd-sm border border-border bg-surface shadow-lg"
+        >
+          <SelectPrimitive.Viewport className="p-1">
+            {options.map((o) => (
+              <SelectPrimitive.Item
+                key={o.value}
+                value={o.value}
+                className="cursor-default rounded-sd-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-accent-soft"
+              >
+                <SelectPrimitive.ItemText>{o.label}</SelectPrimitive.ItemText>
+              </SelectPrimitive.Item>
+            ))}
+          </SelectPrimitive.Viewport>
+        </SelectPrimitive.Content>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
+  );
+}
+
+export interface CheckboxProps {
+  checked?: boolean;
+  onCheckedChange?: (checked: boolean) => void;
+  disabled?: boolean;
+  id?: string;
+  'aria-label'?: string;
+}
+
+export function Checkbox({ checked, onCheckedChange, disabled, id, ...aria }: CheckboxProps) {
+  return (
+    <CheckboxPrimitive.Root
+      id={id}
+      {...(checked === undefined ? {} : { checked })}
+      {...(onCheckedChange ? { onCheckedChange: (c) => onCheckedChange(c === true) } : {})}
+      {...(disabled === undefined ? {} : { disabled })}
+      className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] border border-border bg-surface data-[state=checked]:bg-accent data-[state=checked]:text-accent-text"
+      {...aria}
+    >
+      <CheckboxPrimitive.Indicator aria-hidden className="text-[10px] leading-none">
+        ✓
+      </CheckboxPrimitive.Indicator>
+    </CheckboxPrimitive.Root>
+  );
+}

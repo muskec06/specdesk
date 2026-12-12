@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { Slot } from '@radix-ui/react-slot';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { cn } from '../cn.js';
+import { Spinner } from './feedback.js';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonSize = 'sm' | 'md';
+
+const VARIANTS: Record<ButtonVariant, string> = {
+  primary: 'bg-accent text-accent-text hover:opacity-90',
+  secondary: 'bg-surface text-text border border-border hover:bg-surface-2',
+  ghost: 'bg-transparent text-text hover:bg-surface-2',
+  danger: 'bg-danger text-accent-text hover:opacity-90',
+};
+const SIZES: Record<ButtonSize, string> = {
+  sm: 'h-8 px-2.5 text-sm gap-1.5',
+  md: 'h-row px-pad text-sm gap-2',
+};
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** Shows a spinner and disables the button. */
+  loading?: boolean;
+  /** Renders the child element (e.g. a link) with button styles. */
+  asChild?: boolean;
+  children?: ReactNode;
+}
+
+export function Button({
+  variant = 'secondary',
+  size = 'md',
+  loading = false,
+  asChild = false,
+  className,
+  disabled,
+  children,
+  type,
+  ...rest
+}: ButtonProps) {
+  const classes = cn(
+    'inline-flex items-center justify-center rounded-sd-sm font-medium transition-colors',
+    'disabled:opacity-50 disabled:pointer-events-none',
+    VARIANTS[variant],
+    SIZES[size],
+    className,
+  );
+  if (asChild) {
+    return (
+      <Slot className={classes} {...rest}>
+        {children}
+      </Slot>
+    );
+  }
+  return (
+    <button
+      type={type ?? 'button'}
+      className={classes}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...rest}
+    >
+      {loading ? <Spinner size="sm" label="" /> : null}
+      {children}
+    </button>
+  );
+}
+
+export interface IconButtonProps extends Omit<ButtonProps, 'children' | 'asChild'> {
+  /** Required: the accessible name (icons alone have none). */
+  'aria-label': string;
+  icon: ReactNode;
+}
+
+export function IconButton({ icon, className, variant = 'ghost', ...rest }: IconButtonProps) {
+  return (
+    <Button variant={variant} className={cn('aspect-square px-0', className)} {...rest}>
+      {icon}
+    </Button>
+  );
+}

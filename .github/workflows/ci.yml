@@ -14,3 +14,4 @@ jobs:
       - run: pnpm check
       - run: pnpm test
       - run: pnpm -s specdesk check examples/purchasing
+      - run: pnpm -s --filter @specdesk/ui build:app
