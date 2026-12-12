@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-3/01-ui-package
-**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-3/02-view-model
+**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 2 end](reports/2026-12-12-faz-2-faz-sonu.md)
 **Completed phases:** 0, 1, 2
 
@@ -27,7 +27,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-ui-package](steps/faz-3/01-ui-package.md) | pending | |
+| [01-ui-package](steps/faz-3/01-ui-package.md) | done | 88d0359 |
 | [02-view-model](steps/faz-3/02-view-model.md) | pending | |
 | [03-render-text](steps/faz-3/03-render-text.md) | pending | |
 | [04-app-shell](steps/faz-3/04-app-shell.md) | pending | |
@@ -38,6 +38,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-faz-4-plani](steps/faz-3/09-faz-4-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-ui-package — done (88d0359)
+- Has: packages/ui — styles/tokens.css (CSS vars + Tailwind `@theme inline`), i18n.ts (`t`, `label`, `Lang`), components/ (button, fields, feedback, overlays), gallery.tsx (Vite entry, `build:app` → dist-app)
+- Next step uses: `label(text, lang)` for spec labels; ui tsconfig references only spec — add `../core` reference for the record-service adapter
+- Run: `pnpm -s exec vitest run --project ui`
+- Decision: none new (D-041 applied); Vitest `projects` node + ui (jsdom, setup polyfills for Radix)
+- Open: import user-event as `{ userEvent }` (NodeNext types)
 
 ### 09-faz-3-plani — done (939d829)
 - Has: docs/steps/faz-3/01..09; UI decisions D-041..D-044; Phase 2 table and notes in docs/history/faz-2.md; report docs/reports/2026-12-12-faz-2-faz-sonu.md
