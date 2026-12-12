@@ -1,8 +1,8 @@
-[list purchase_order] 5 of 5
-| Number        | Supplier | Purchase request | Order date   | Delivery date | Status | Subtotal |
-| PO-2027-00005 | SUP-004  | Fjord 1          | Feb 9, 2027  |               | Draft  |          |
-| PO-2027-00004 | SUP-004  |                  | Jan 15, 2027 | Jan 21, 2027  | Draft  |          |
-| PO-2027-00003 | SUP-001  | Ember 5          | Jan 15, 2027 | Dec 22, 2026  | Draft  |          |
-| PO-2027-00002 | SUP-005  |                  | Jan 1, 2027  | Jan 2, 2027   | Draft  |          |
-| PO-2027-00001 | SUP-003  | Bravo 4          | Jan 15, 2027 | Jan 21, 2027  | Draft  |          |
+[list purchase_order] 5 of 5 · sort -order_date,record_name
+| Number        | Supplier | Order date   | Delivery date | Status | Total |
+| PO-2027-00005 | SUP-004  | Feb 9, 2027  |               | Draft  |       |
+| PO-2027-00001 | SUP-003  | Jan 15, 2027 | Jan 21, 2027  | Draft  |       |
+| PO-2027-00003 | SUP-001  | Jan 15, 2027 | Dec 22, 2026  | Draft  |       |
+| PO-2027-00004 | SUP-004  | Jan 15, 2027 | Jan 21, 2027  | Draft  |       |
+| PO-2027-00002 | SUP-005  | Jan 1, 2027  | Jan 2, 2027   | Draft  |       |
 actions: new

@@ -93,17 +93,15 @@ describe('view models over the record source', () => {
     expect(vm.columns.map((c) => c.label)).toEqual([
       'Number',
       'Supplier',
-      'Purchase request',
       'Order date',
       'Delivery date',
       'Status',
-      'Subtotal',
+      'Total',
     ]);
     const cells = vm.rows[0]!.cells;
     expect(cells.map((c) => c.text)).toEqual([
       expect.stringMatching(/^PO-\d{4}-00001$/),
       'Bolt & Co',
-      '',
       'Jan 15, 2027',
       '',
       'Draft',

@@ -10,7 +10,13 @@ import { Dialog } from '../components/overlays.js';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue } from '../model/format.js';
 import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
-import { formView, loadFormData, type FormField } from '../model/views.js';
+import {
+  formView,
+  loadFormData,
+  type FormField,
+  type FormSectionModel,
+  type FormViewModel,
+} from '../model/views.js';
 import { useApp } from './context.js';
 import { TableEditor } from './table-editor.js';
 import { Widget, editableField, labelClass, rowsToApi, toApi } from './widgets.js';
@@ -115,6 +121,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
   const [saved, setSaved] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [tab, setTab] = useState(0);
   const dirty = Object.keys(values).length > 0;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -263,6 +270,56 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
     setValues((old) => ({ ...old, [name]: v }));
   };
 
+  const field = (f: FormField) => {
+    const fdef = defOf(f.name);
+    const wide = f.type === 'longtext' || f.type === 'table';
+    const editable = !f.readonly && editableField(fdef);
+    const value = f.name in values ? values[f.name] : f.value;
+    return (
+      <div key={f.name} className={cn('flex flex-col gap-1', wide && 'sm:col-span-full')}>
+        {editable && f.type !== 'table' ? (
+          <label htmlFor={`f-${f.name}`} className={labelClass(f.required)}>
+            {f.label}
+          </label>
+        ) : (
+          <span id={`f-${f.name}-label`} className={labelClass(f.required)}>
+            {f.label}
+          </span>
+        )}
+        {f.type === 'table' ? (
+          <TableEditor
+            field={f}
+            def={fdef}
+            rows={Array.isArray(value) ? (value as Record<string, unknown>[]) : []}
+            onChange={change(f.name)}
+            onTitle={onTitle}
+            lang={lang}
+          />
+        ) : editable ? (
+          <Widget
+            id={`f-${f.name}`}
+            field={fdef}
+            label={f.label}
+            value={value}
+            text={f.text}
+            error={f.error}
+            options={f.options}
+            onChange={change(f.name)}
+            onTitle={onTitle}
+            lang={lang}
+          />
+        ) : (
+          <ReadOnly f={f} lang={lang} />
+        )}
+        {f.error ? (
+          <p id={`f-${f.name}-error`} className="text-xs text-danger">
+            {f.error}
+          </p>
+        ) : null}
+      </div>
+    );
+  };
+
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <nav className="text-sm">
@@ -313,57 +370,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
           </div>
         ) : null}
         {vm.errors.length ? <ErrorState lang={lang} lines={vm.errors} /> : null}
-        <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-          {vm.fields.map((f) => {
-            const fdef = defOf(f.name);
-            const wide = f.type === 'longtext' || f.type === 'table';
-            const editable = !f.readonly && editableField(fdef);
-            const value = f.name in values ? values[f.name] : f.value;
-            return (
-              <div key={f.name} className={cn('flex flex-col gap-1', wide && 'sm:col-span-2')}>
-                {editable && f.type !== 'table' ? (
-                  <label htmlFor={`f-${f.name}`} className={labelClass(f.required)}>
-                    {f.label}
-                  </label>
-                ) : (
-                  <span id={`f-${f.name}-label`} className={labelClass(f.required)}>
-                    {f.label}
-                  </span>
-                )}
-                {f.type === 'table' ? (
-                  <TableEditor
-                    field={f}
-                    def={fdef}
-                    rows={Array.isArray(value) ? (value as Record<string, unknown>[]) : []}
-                    onChange={change(f.name)}
-                    onTitle={onTitle}
-                    lang={lang}
-                  />
-                ) : editable ? (
-                  <Widget
-                    id={`f-${f.name}`}
-                    field={fdef}
-                    label={f.label}
-                    value={value}
-                    text={f.text}
-                    error={f.error}
-                    options={f.options}
-                    onChange={change(f.name)}
-                    onTitle={onTitle}
-                    lang={lang}
-                  />
-                ) : (
-                  <ReadOnly f={f} lang={lang} />
-                )}
-                {f.error ? (
-                  <p id={`f-${f.name}-error`} className="text-xs text-danger">
-                    {f.error}
-                  </p>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+        <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
         {vm.canSave ? <p className="text-xs text-muted">{t('form.keys', lang)}</p> : null}
       </form>
       {vm.id ? <History def={def} id={vm.id} /> : null}
@@ -399,5 +406,118 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
         }
       />
     </section>
+  );
+}
+
+const GRID = { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' } as const;
+
+/** The fields of one section in a grid of its column count. */
+function Grid({
+  sec,
+  vm,
+  field,
+}: {
+  sec: FormSectionModel;
+  vm: FormViewModel;
+  field: (f: FormField) => ReactNode;
+}) {
+  return (
+    <div className={cn('grid grid-cols-1 gap-x-6 gap-y-3', GRID[sec.columns])}>
+      {sec.fields.map((n) => {
+        const f = vm.fields.find((x) => x.name === n);
+        return f ? field(f) : null;
+      })}
+    </div>
+  );
+}
+
+/**
+ * Form layout (D-052): sections are labelled groups; consecutive tabs form one tablist
+ * whose hidden panels stay mounted, so their values and errors are kept.
+ */
+function Sections({
+  vm,
+  field,
+  tab,
+  onTab,
+}: {
+  vm: FormViewModel;
+  field: (f: FormField) => ReactNode;
+  tab: number;
+  onTab: (i: number) => void;
+}) {
+  const groups: FormSectionModel[][] = [];
+  for (const sec of vm.sections) {
+    if (!sec.fields.length) continue;
+    const last = groups.at(-1);
+    if (sec.kind === 'tab' && last?.[0]?.kind === 'tab') last.push(sec);
+    else groups.push([sec]);
+  }
+  const failed = (sec: FormSectionModel) =>
+    sec.fields.some((n) => vm.fields.find((f) => f.name === n)?.error);
+  return (
+    <div className="flex flex-col gap-6">
+      {groups.map((g, gi) => {
+        const first = g[0]!;
+        if (first.kind === 'section') {
+          const id = `sec-${gi}`;
+          return (
+            <section key={id} aria-labelledby={first.label ? id : undefined}>
+              {first.label ? (
+                <h2 id={id} className="mb-2 border-b border-border pb-1 text-sm font-semibold">
+                  {first.label}
+                </h2>
+              ) : null}
+              <Grid sec={first} vm={vm} field={field} />
+            </section>
+          );
+        }
+        const active = Math.min(tab, g.length - 1);
+        const select = (i: number) => {
+          onTab(i);
+          document.getElementById(`tab-${gi}-${i}`)?.focus();
+        };
+        return (
+          <div key={`tabs-${gi}`}>
+            <div role="tablist" className="mb-3 flex gap-1 border-b border-border">
+              {g.map((sec, i) => (
+                <button
+                  key={i}
+                  id={`tab-${gi}-${i}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === active}
+                  aria-controls={`panel-${gi}-${i}`}
+                  tabIndex={i === active ? 0 : -1}
+                  onClick={() => onTab(i)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight') select((i + 1) % g.length);
+                    if (e.key === 'ArrowLeft') select((i - 1 + g.length) % g.length);
+                  }}
+                  className={cn(
+                    '-mb-px border-b-2 px-3 py-1.5 text-sm',
+                    i === active ? 'border-accent font-medium' : 'border-transparent text-muted',
+                    failed(sec) && 'text-danger',
+                  )}
+                >
+                  {sec.label}
+                </button>
+              ))}
+            </div>
+            {g.map((sec, i) => (
+              <div
+                key={i}
+                id={`panel-${gi}-${i}`}
+                role="tabpanel"
+                aria-labelledby={`tab-${gi}-${i}`}
+                hidden={i !== active}
+              >
+                <Grid sec={sec} vm={vm} field={field} />
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
   );
 }

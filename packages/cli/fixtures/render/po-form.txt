@@ -1,18 +1,21 @@
 [form purchase_order PO-2027-00005] v1
+-- Order --
 Supplier*: SUP-004
 Purchase request: Fjord 1
 Order date*: Feb 9, 2027
 Delivery date: —
 Status: Draft (read-only)
+-- Items --
 Items*: 3 row(s)
   | Item    | Quantity | Unit price | Tax rate (%) | Amount |
   | Bravo 3 |  564.605 |    €374.78 |           20 |        |
   | Fjord 1 |  684.418 |    €375.70 |           20 |        |
   | Bravo 3 |  550.662 |    €686.18 |        49.69 |        |
+-- Totals --
 Subtotal: — (read-only)
 Tax: — (read-only)
 Total: — (read-only)
+== Approval and notes ==
 Approved by: — (read-only)
-Approved at: — (read-only)
 Notes: Alpha notes for record 5.
 actions: save, delete

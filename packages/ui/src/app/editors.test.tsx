@@ -6,14 +6,16 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { SourceError, type DocLike } from '../model/source.js';
 import { fakeSource } from '../testing/fake-source.js';
+import { withoutViews } from '../testing/fake-source.js';
 import { App } from './app.js';
 import { pickQuery } from './link-picker.js';
 
 let model: SpecModel;
 
 beforeAll(async () => {
-  model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
-    .model!;
+  model = withoutViews(
+    (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing'))).model!,
+  );
 });
 
 beforeEach(() => {

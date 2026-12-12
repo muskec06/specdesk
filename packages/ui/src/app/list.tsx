@@ -9,7 +9,7 @@ import {
   type RowSelectionState,
 } from '@tanstack/react-table';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Badge, EmptyState, ErrorState } from '../components/feedback.js';
@@ -26,9 +26,17 @@ import {
   toggleSort,
   type Filter,
   type FilterOp,
+  withDefaults,
 } from '../model/filters.js';
 import { SourceError } from '../model/source.js';
-import { loadListView, type Cell, type Column, type ListViewModel } from '../model/views.js';
+import {
+  findView,
+  listViews,
+  loadListView,
+  type Cell,
+  type Column,
+  type ListViewModel,
+} from '../model/views.js';
 import { useApp } from './context.js';
 
 type Row = ListViewModel['rows'][number];
@@ -285,20 +293,32 @@ function Skeleton() {
 }
 
 /** The default list of an object (D-043): filter bar, sortable table, paging; state in the URL. */
-export function ListPage({ def }: { def: ObjectDef }) {
+export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string }) {
   const { model, source, me, lang } = useApp();
   const object = def.name;
   const location = useLocation();
   const navigate = useNavigate();
   const query = location.search.replace(/^\?/, '');
   const go = (next: string) => void navigate({ search: next ? `?${next}` : '' });
+  const configured = findView(model, object, view);
+  const viewSort = configured?.type === 'list' ? configured.sort : undefined;
+  /** The user's query with the view's default sort: what the headers show and toggle. */
+  const sorted = withDefaults(query, viewSort ? { sort: viewSort } : {});
+  const tabs = listViews(model, object, lang);
   const canCreate = can(def, me.roles, 'create');
   const create = () => void navigate(`/${object}/new`);
 
   const q = useQuery({
-    queryKey: ['list', object, query, lang, me.roles.join(',')],
+    queryKey: ['list', object, view, query, lang, me.roles.join(',')],
     queryFn: () =>
-      loadListView(source, model, object, query, { lang, roles: me.roles, userId: me.user.id }),
+      loadListView(
+        source,
+        model,
+        object,
+        query,
+        { lang, roles: me.roles, userId: me.user.id },
+        view,
+      ),
     placeholderData: keepPreviousData,
   });
   const vm = q.data;
@@ -448,7 +468,7 @@ export function ListPage({ def }: { def: ObjectDef }) {
                       );
                     }
                     const c = vm.columns.find((x) => x.field === h.id)!;
-                    const dir = sortOf(query, c.field);
+                    const dir = sortOf(sorted, c.field);
                     return (
                       <th
                         key={h.id}
@@ -463,7 +483,7 @@ export function ListPage({ def }: { def: ObjectDef }) {
                         <button
                           type="button"
                           className="inline-flex items-center gap-1 hover:text-text"
-                          onClick={() => go(toggleSort(query, c.field))}
+                          onClick={() => go(toggleSort(sorted, c.field, !viewSort))}
                         >
                           {c.label}
                           <span aria-hidden>{dir === 'asc' ? '↑' : dir === 'desc' ? '↓' : ''}</span>
@@ -555,6 +575,27 @@ export function ListPage({ def }: { def: ObjectDef }) {
           </Button>
         ) : null}
       </header>
+      {tabs.length > 1 ? (
+        <nav aria-label={t('view.tabs', lang)} className="flex gap-1 border-b border-border">
+          {tabs.map((tab) => (
+            <NavLink
+              key={tab.name}
+              to={tab.href}
+              end
+              className={({ isActive }) =>
+                cn(
+                  '-mb-px border-b-2 px-3 py-1.5 text-sm',
+                  isActive
+                    ? 'border-accent text-accent'
+                    : 'border-transparent text-muted hover:text-text',
+                )
+              }
+            >
+              {tab.label}
+            </NavLink>
+          ))}
+        </nav>
+      ) : null}
       <FilterBar def={def} query={query} onChange={go} />
       {body}
     </section>

@@ -107,7 +107,7 @@ describe('purchasing flow over HTTP', () => {
     await userEvent.click(within(nav()).getByRole('link', { name: 'Purchase Order' }));
     const table = await screen.findByRole('table', { name: 'Purchase Order' });
     expect(within(table).getByRole('link', { name: heading.textContent! })).toBeTruthy();
-    expect(within(table).getByText('Safety gloves')).toBeTruthy();
+    expect(within(table).getByText('Acme Tools')).toBeTruthy();
   });
 
   it('shows server errors at their fields', async () => {

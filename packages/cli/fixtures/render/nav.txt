@@ -1,5 +1,7 @@
 [app purchasing]
-- Item /item
-- Purchase Order /purchase_order
-- Purchase Request /purchase_request
-- Supplier /supplier
+Buying:
+  - Purchase Request /purchase_request
+  - Purchase Order /purchase_order
+Master data:
+  - Supplier /supplier
+  - Item /item

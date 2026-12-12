@@ -7,6 +7,8 @@ export {
   listView,
   loadFormView,
   loadListView,
+  findView,
+  navGroups,
   navigation,
   type FormViewModel,
   type ListViewModel,

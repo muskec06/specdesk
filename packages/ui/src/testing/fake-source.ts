@@ -151,3 +151,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
   };
   return src;
 }
+
+/** The model without configured views: tests of the D-043 defaults. */
+export function withoutViews(model: SpecModel): SpecModel {
+  return { specVersion: model.specVersion, app: model.app, objects: model.objects };
+}

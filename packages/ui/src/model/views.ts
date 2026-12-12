@@ -4,10 +4,14 @@ import {
   can,
   defaultValue,
   type Field,
+  type FormSection,
+  type ListViewDef,
   type ObjectDef,
   type SpecModel,
+  type ViewDef,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
+import { matches, withDefaults } from './filters.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
 import type { ApiIssue, DataSource, DocLike, ListPage } from './source.js';
 
@@ -20,6 +24,17 @@ export interface ViewOptions {
   timeZone?: string;
   /** Clock for create-form defaults (`today`, `now`); default: the current time. */
   now?: Date;
+}
+
+export interface ViewTab {
+  name: string;
+  label: string;
+  href: string;
+}
+
+export interface NavGroup {
+  label?: string;
+  items: NavItem[];
 }
 
 export interface NavItem {
@@ -57,6 +72,8 @@ export interface ListViewModel {
   /** Filter parameters as written, e.g. `status=draft`. */
   filters: string[];
   canCreate: boolean;
+  /** Name of a configured list view other than the default `list`. */
+  view?: string;
 }
 
 export interface FormField {
@@ -79,8 +96,18 @@ export interface FormField {
   };
 }
 
+/** A form section or tab with the names of its shown fields, in order. */
+export interface FormSectionModel {
+  kind: FormSection['kind'];
+  label?: string;
+  columns: FormSection['columns'];
+  fields: string[];
+}
+
 export interface FormViewModel {
   kind: 'form';
+  /** Layout of `fields` (one unlabeled section when the object has no form view). */
+  sections: FormSectionModel[];
   object: string;
   mode: 'create' | 'edit';
   id?: string;
@@ -109,6 +136,29 @@ export function navigation(model: SpecModel, o: ViewOptions): NavItem[] {
     .map((d) => ({ object: d.name, label: label(d.label, o.lang), href: `/${d.name}` }));
 }
 
+/** Navigation in menu groups (views/_app.yaml), unlisted readable objects last (D-052). */
+export function navGroups(model: SpecModel, o: ViewOptions): NavGroup[] {
+  const items = navigation(model, o);
+  if (!model.menu) return [{ items }];
+  const by = new Map(items.map((i) => [i.object, i]));
+  const used = new Set<string>();
+  const groups: NavGroup[] = [];
+  for (const g of model.menu) {
+    const group: NavGroup = {
+      items: g.items.flatMap((n) => {
+        const it = by.get(n);
+        if (it) used.add(n);
+        return it ? [it] : [];
+      }),
+    };
+    if (g.label) group.label = label(g.label, o.lang);
+    if (group.items.length) groups.push(group);
+  }
+  const rest = items.filter((i) => !used.has(i.object));
+  if (rest.length) groups.push({ items: rest });
+  return groups;
+}
+
 /** Default list columns (D-043): a name column, then up to 6 scalar fields. */
 export function defaultColumns(def: ObjectDef): string[] {
   const nameCol = def.naming ? 'record_name' : (def.title_field ?? 'record_name');
@@ -130,8 +180,63 @@ const NAME_FIELD = (lang: Lang): Field => ({
   index: false,
 });
 
+const SYSTEM_FIELDS: Record<string, [Field['type'], string, string, string?]> = {
+  id: ['text', 'ID', 'ID'],
+  version: ['int', 'Version', 'Sürüm'],
+  created_at: ['datetime', 'Created', 'Oluşturulma'],
+  updated_at: ['datetime', 'Updated', 'Güncellenme'],
+  created_by: ['link', 'Created by', 'Oluşturan', 'user'],
+  updated_by: ['link', 'Updated by', 'Güncelleyen', 'user'],
+};
+
 function fieldOf(def: ObjectDef, name: string, lang: Lang): Field {
-  return def.fields.find((f) => f.name === name) ?? NAME_FIELD(lang);
+  const own = def.fields.find((f) => f.name === name);
+  if (own) return own;
+  const sys = SYSTEM_FIELDS[name];
+  if (!sys) return NAME_FIELD(lang);
+  const f: Field = { ...NAME_FIELD(lang), name, type: sys[0], label: { en: sys[1], tr: sys[2] } };
+  if (sys[3]) f.to = sys[3];
+  return f;
+}
+
+/** A configured view of an object by name (D-052). */
+export function findView(model: SpecModel, object: string, name: string): ViewDef | undefined {
+  return model.views?.find((v) => v.object === object && v.name === name);
+}
+
+function listDef(model: SpecModel, object: string, name: string): ListViewDef | undefined {
+  const v = findView(model, object, name);
+  return v?.type === 'list' ? v : undefined;
+}
+
+/** List-type views of an object for the view tabs, the default list first. */
+export function listViews(model: SpecModel, object: string, lang: Lang): ViewTab[] {
+  const tabs = (model.views ?? [])
+    .filter((v) => v.object === object && v.type === 'list' && v.name !== 'list')
+    .map((v) => ({
+      name: v.name,
+      label: label(v.label, lang),
+      href: `/${object}/views/${v.name}`,
+    }));
+  const main = findView(model, object, 'list');
+  return [
+    {
+      name: 'list',
+      label: main ? label(main.label, lang) : t('view.all', lang),
+      href: `/${object}`,
+    },
+    ...tabs,
+  ];
+}
+
+/** What a list view asks the API for: its base filter, then the user's query with view defaults. */
+export function listQuery(model: SpecModel, object: string, query: string, view = 'list'): string {
+  const v = listDef(model, object, view);
+  const q = withDefaults(query, {
+    ...(v?.sort ? { sort: v.sort } : {}),
+    ...(v?.page_size ? { limit: v.page_size } : {}),
+  });
+  return [v?.filter, q].filter(Boolean).join('&');
 }
 
 /** Linked records to look up for titles: object → ids. */
@@ -207,11 +312,15 @@ export function listView(
   page: ListPage,
   o: ViewOptions,
   titles: Map<string, string> = new Map(),
+  view = 'list',
 ): ListViewModel {
   const def = objectDef(model, object);
   const fmt = fmtOf(model, o, titles);
-  const fields = defaultColumns(def).map((n) => fieldOf(def, n, o.lang));
-  const params = new URLSearchParams(query.replace(/^\?/, ''));
+  const v = listDef(model, object, view);
+  const fields = (v?.columns ?? defaultColumns(def)).map((n) => fieldOf(def, n, o.lang));
+  const params = new URLSearchParams(
+    withDefaults(query.replace(/^\?/, ''), v?.sort ? { sort: v.sort } : {}),
+  );
   const filters: string[] = [];
   for (const [k, v] of params)
     if (!['sort', 'limit', 'offset'].includes(k)) filters.push(`${k}=${v}`);
@@ -236,6 +345,7 @@ export function listView(
     sort: (params.get('sort') ?? '').split(',').filter(Boolean),
     filters,
     canCreate: can(def, o.roles, 'create'),
+    ...(view === 'list' ? {} : { view }),
   };
 }
 
@@ -320,14 +430,50 @@ export function formView(
       return ff;
     });
 
+  // Form view (D-052): rules on the current values, then sections in layout order.
+  const fv = findView(model, object, 'form');
+  const formDef = fv?.type === 'form' ? fv : undefined;
+  const vals: Record<string, unknown> = Object.fromEntries(fields.map((f) => [f.name, f.value]));
+  const hidden = new Set<string>();
+  for (const [name, r] of Object.entries(formDef?.rules ?? {})) {
+    const f = fields.find((x) => x.name === name);
+    if (!f) continue;
+    if (r.show_if && !matches(r.show_if, vals)) hidden.add(name);
+    if (r.require_if && matches(r.require_if, vals)) f.required = true;
+  }
+  const shown = fields.filter((f) => !hidden.has(f.name));
+  let sections: FormSectionModel[] = [
+    { kind: 'section', columns: 2, fields: shown.map((f) => f.name) },
+  ];
+  if (formDef?.layout) {
+    const used = new Set<string>();
+    const has = (n: string) => shown.some((f) => f.name === n);
+    sections = formDef.layout.map((sec) => {
+      const out: FormSectionModel = {
+        kind: sec.kind,
+        columns: sec.columns,
+        fields: sec.fields.filter((n) => (used.add(n), has(n))),
+      };
+      if (sec.label) out.label = label(sec.label, o.lang);
+      return out;
+    });
+    const rest = shown.filter((f) => !used.has(f.name)).map((f) => f.name);
+    if (rest.length)
+      sections.push({ kind: 'section', columns: 2, label: t('form.other', o.lang), fields: rest });
+  }
+  const ordered = sections.flatMap((sec) =>
+    sec.fields.map((n) => shown.find((f) => f.name === n)!),
+  );
+
   const vm: FormViewModel = {
     kind: 'form',
+    sections,
     object,
     mode: doc ? 'edit' : 'create',
     title: doc
       ? recordTitle(def, doc)
       : t('form.new', o.lang, { object: label(def.label, o.lang) }),
-    fields,
+    fields: ordered,
     errors: issues.filter((i) => !used.has(i)).map((i) => `${i.target} ${i.code} ${i.message}`),
     canSave: canWrite,
     canDelete: !!doc && mine(access(def, o.roles, 'delete')),
@@ -346,10 +492,11 @@ export async function loadListView(
   object: string,
   query: string,
   o: ViewOptions,
+  view = 'list',
 ): Promise<ListViewModel> {
   const def = objectDef(model, object);
-  const page = await source.list(object, query);
-  const cols = new Set(defaultColumns(def));
+  const page = await source.list(object, listQuery(model, object, query, view));
+  const cols = new Set(listDef(model, object, view)?.columns ?? defaultColumns(def));
   const titles = await loadTitles(
     source,
     model,
@@ -359,7 +506,7 @@ export async function loadListView(
       def.fields.filter((f) => cols.has(f.name)),
     ),
   );
-  return listView(model, object, query, page, o, titles);
+  return listView(model, object, query, page, o, titles, view);
 }
 
 /** Loads a record (or none, for create) with link titles, then builds the view model. */

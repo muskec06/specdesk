@@ -4,7 +4,7 @@ import { NavLink } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { label, t } from '../i18n.js';
-import { navigation } from '../model/views.js';
+import { navGroups } from '../model/views.js';
 import { useApp } from './context.js';
 import { CommandPalette } from './palette.js';
 
@@ -25,20 +25,29 @@ function Nav({ onPick }: { onPick?: () => void }) {
       >
         {t('nav.home', lang)}
       </NavLink>
-      {navigation(model, { lang, roles: me.roles }).map((n) => (
-        <NavLink
-          key={n.object}
-          to={n.href}
-          onClick={onPick}
-          className={({ isActive }) =>
-            cn(
-              'rounded-sd-sm px-2 py-1.5 text-sm',
-              isActive ? 'bg-accent-soft text-accent' : 'hover:bg-surface-2',
-            )
-          }
-        >
-          {n.label}
-        </NavLink>
+      {navGroups(model, { lang, roles: me.roles }).map((g, gi) => (
+        <div key={gi} className="mt-2 flex flex-col gap-0.5" role="group" aria-label={g.label}>
+          {g.label ? (
+            <p className="px-2 pt-1 text-xs font-medium tracking-wide text-muted uppercase">
+              {g.label}
+            </p>
+          ) : null}
+          {g.items.map((n) => (
+            <NavLink
+              key={n.object}
+              to={n.href}
+              onClick={onPick}
+              className={({ isActive }) =>
+                cn(
+                  'rounded-sd-sm px-2 py-1.5 text-sm',
+                  isActive ? 'bg-accent-soft text-accent' : 'hover:bg-surface-2',
+                )
+              }
+            >
+              {n.label}
+            </NavLink>
+          ))}
+        </div>
       ))}
     </nav>
   );

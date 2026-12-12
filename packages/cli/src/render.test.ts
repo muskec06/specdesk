@@ -63,7 +63,7 @@ describe('specdesk render --text', () => {
       '--user',
       'rita@acme.test',
     ]);
-    expect(r.stdout).toBe('[list purchase_order] 0 of 0\n(no rows)');
+    expect(r.stdout).toBe('[list purchase_order] 0 of 0 · sort -order_date,record_name\n(no rows)');
     const nobody = await run([
       'render',
       '--text',

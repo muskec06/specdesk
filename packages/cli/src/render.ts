@@ -19,7 +19,8 @@ import {
   createRecordSource,
   loadFormView,
   loadListView,
-  navigation,
+  findView,
+  navGroups,
   renderForm,
   renderList,
   renderNav,
@@ -36,6 +37,7 @@ const usage = (message: string): CliResult => ({
   stderr: `cli ${message}\n  hint: ${RENDER_USAGE.replace('usage: ', '')}`,
 });
 
+const ROUTES = '/ /<object> /<object>/<id|@n|new> /<object>/views/<name>';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -124,12 +126,20 @@ export async function renderCommand(
     const o: ViewOptions = { lang, roles: ctx.roles!, userId: ctx.userId!, now };
     const [path = '', query = ''] = route.split('?');
     const [object, id, ...more] = path.split('/').filter(Boolean);
-    if (more.length) return usage(`unknown route '${route}'`);
+    const viewName = id === 'views' && more.length === 1 ? more[0]! : undefined;
+    if (more.length && !viewName) return usage(`unknown route '${route}'`);
     if (object === undefined) {
-      return { code: 0, stdout: renderNav(model.app.name, navigation(model, o)), stderr: '' };
+      return { code: 0, stdout: renderNav(model.app.name, navGroups(model, o)), stderr: '' };
     }
     if (!model.objects.some((d) => d.name === object)) {
-      return usage(`unknown object '${object}'; routes: / /<object> /<object>/<id|@n|new>`);
+      return usage(`unknown object '${object}'; routes: ${ROUTES}`);
+    }
+    if (viewName) {
+      const view = findView(model, object, viewName);
+      if (!view) return usage(`unknown view '${viewName}' of ${object}`);
+      if (view.type !== 'list') return usage(`${view.type} views are not rendered yet`);
+      const vm = await loadListView(source, model, object, query, o, viewName);
+      return { code: 0, stdout: renderList(vm), stderr: '' };
     }
     if (id === undefined) {
       return {

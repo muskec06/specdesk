@@ -14,6 +14,7 @@ import {
 import { Spinner } from '../components/feedback.js';
 import { t, type Lang } from '../i18n.js';
 import { SourceError, type AppSource, type Me } from '../model/source.js';
+import { findView } from '../model/views.js';
 import { AppContext, loadPrefs, savePrefs, useApp, type AppState, type Theme } from './context.js';
 import { FormPage } from './form.js';
 import { ListPage } from './list.js';
@@ -41,10 +42,14 @@ function Home() {
 /** Object screens: list, or form for one record (`new` = create). */
 function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
   const { model } = useApp();
-  const { object = '', id } = useParams();
+  const { object = '', id, view = 'list' } = useParams();
   const def = model.objects.find((o) => o.name === object);
   if (!def) return <Navigate to="/" replace />;
-  if (mode === 'list') return <ListPage key={def.name} def={def} />;
+  if (mode === 'list') {
+    const v = findView(model, object, view);
+    if (view !== 'list' && v?.type !== 'list') return <Navigate to={`/${object}`} replace />;
+    return <ListPage key={`${def.name}/${view}`} def={def} view={view} />;
+  }
   return <FormPage key={`${def.name}/${id ?? ''}`} def={def} id={id} />;
 }
 
@@ -133,6 +138,7 @@ function Root({ source }: { source: AppSource }) {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Navigate to="/" replace />} />
             <Route path="/:object" element={<ObjectPage mode="list" />} />
+            <Route path="/:object/views/:view" element={<ObjectPage mode="list" />} />
             <Route path="/:object/new" element={<ObjectPage mode="form" />} />
             <Route path="/:object/:id" element={<ObjectPage mode="form" />} />
             <Route path="*" element={<Navigate to="/" replace />} />

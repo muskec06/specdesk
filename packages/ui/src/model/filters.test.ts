@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import {
+  matches,
+  withDefaults,
   addFilter,
   operatorsFor,
   pageQuery,
@@ -50,5 +52,22 @@ describe('list query helpers', () => {
     expect(operatorsFor('date')).not.toContain('like');
     expect(operatorsFor('bool')).toEqual(['eq']);
     expect(operatorsFor('table')).toEqual([]);
+  });
+});
+
+describe('view helpers', () => {
+  it('adds view defaults only where the query has none', () => {
+    expect(withDefaults('', { sort: '-a', limit: 20 })).toBe('sort=-a&limit=20');
+    expect(withDefaults('sort=b&x=1', { sort: '-a' })).toBe('sort=b&x=1');
+  });
+
+  it('evaluates filters on record values', () => {
+    const v = { status: 'sent', n: 5, note: 'Hello', empty: null };
+    expect(matches('status[in]=approved,sent', v)).toBe(true);
+    expect(matches('status=draft', v)).toBe(false);
+    expect(matches('n[gt]=4&n[lte]=5', v)).toBe(true);
+    expect(matches('note[like]=ell', v)).toBe(true);
+    expect(matches('empty[null]=true&status[ne]=x', v)).toBe(true);
+    expect(matches('n[lt]=3', {})).toBe(false);
   });
 });

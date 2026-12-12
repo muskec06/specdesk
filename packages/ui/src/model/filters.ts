@@ -96,13 +96,16 @@ export function sortOf(query: string, field: string): SortDir | undefined {
   return undefined;
 }
 
-/** Header click: ascending, then descending, then no sort; one column at a time. */
-export function toggleSort(query: string, field: string): string {
+/**
+ * Header click: ascending, then descending, then no sort; one column at a time. With
+ * `none: false` (a view has a default sort) it only flips between ascending and descending.
+ */
+export function toggleSort(query: string, field: string, none = true): string {
   const p = params(query);
   p.delete('offset');
   const now = (p.get('sort') ?? '').split(',')[0];
   if (now === field) p.set('sort', `-${field}`);
-  else if (now === `-${field}`) p.delete('sort');
+  else if (now === `-${field}` && none) p.delete('sort');
   else p.set('sort', field);
   return text(p);
 }
@@ -113,4 +116,40 @@ export function pageQuery(query: string, offset: number): string {
   if (offset > 0) p.set('offset', String(offset));
   else p.delete('offset');
   return text(p);
+}
+
+/** The user's query with a view's default sort and page size where the user gave none. */
+export function withDefaults(query: string, d: { sort?: string; limit?: number }): string {
+  const p = params(query);
+  if (d.sort && !p.has('sort')) p.set('sort', d.sort);
+  if (d.limit && !p.has('limit')) p.set('limit', String(d.limit));
+  return text(p);
+}
+
+/** Whether a record's values meet a filter (form rules, D-052); same operators as the API. */
+export function matches(filter: string, values: Record<string, unknown>): boolean {
+  return parseFilters(filter).every((f) => {
+    const v = values[f.field];
+    const empty = v === undefined || v === null || v === '';
+    const s = empty ? '' : String(v);
+    switch (f.op) {
+      case 'null':
+        return empty === (f.value === 'true');
+      case 'eq':
+        return s === f.value;
+      case 'ne':
+        return s !== f.value;
+      case 'in':
+        return f.value.split(',').includes(s);
+      case 'like':
+        return s.toLowerCase().includes(f.value.replace(/\*/g, '').toLowerCase());
+      default: {
+        if (empty) return false;
+        const a = Number(s);
+        const b = Number(f.value);
+        const c = Number.isNaN(a) || Number.isNaN(b) ? s.localeCompare(f.value) : a - b;
+        return f.op === 'gt' ? c > 0 : f.op === 'gte' ? c >= 0 : f.op === 'lt' ? c < 0 : c <= 0;
+      }
+    }
+  });
 }

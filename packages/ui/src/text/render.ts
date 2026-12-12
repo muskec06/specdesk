@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Column, FormViewModel, ListViewModel, NavItem } from '../model/views.js';
+import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
 
 /** Visible width of text (code points; enough for Latin and Turkish text). */
 const width = (s: string): number => [...s].length;
@@ -25,6 +25,7 @@ export function renderList(vm: ListViewModel): string {
   const range =
     vm.offset > 0 ? `${vm.offset + 1}–${vm.offset + vm.rows.length}` : String(vm.rows.length);
   const head = [`[list ${vm.object}] ${range} of ${vm.total}`];
+  if (vm.view) head.push(`view ${vm.view}`);
   if (vm.sort.length) head.push(`sort ${vm.sort.join(',')}`);
   if (vm.filters.length) head.push(`filter ${vm.filters.join('&')}`);
   const lines = [head.join(' · ')];
@@ -50,9 +51,21 @@ export function renderForm(vm: FormViewModel): string {
       ? `[form ${vm.object} new] ${vm.title}`
       : `[form ${vm.object} ${vm.title}] v${vm.version ?? '?'}`;
   const lines = [head];
-  for (const f of vm.fields) {
+  const byName = new Map(vm.fields.map((f) => [f.name, f]));
+  for (const sec of vm.sections) {
+    if (sec.label) lines.push(sec.kind === 'tab' ? `== ${sec.label} ==` : `-- ${sec.label} --`);
+    for (const n of sec.fields) formField(lines, byName.get(n)!, vm.canSave);
+  }
+  for (const e of vm.errors) lines.push(`! ${e}`);
+  const actions = [vm.canSave ? 'save' : '', vm.canDelete ? 'delete' : ''].filter(Boolean);
+  lines.push(actions.length ? `actions: ${actions.join(', ')}` : 'actions: (read only)');
+  return lines.join('\n');
+}
+
+function formField(lines: string[], f: FormField, canSave: boolean): void {
+  {
     const name = `${f.label}${f.required ? '*' : ''}`;
-    const ro = f.readonly && vm.canSave ? ' (read-only)' : '';
+    const ro = f.readonly && canSave ? ' (read-only)' : '';
     if (f.table) {
       lines.push(`${name}: ${f.table.rows.length} row(s)${ro}`);
       if (f.table.rows.length) {
@@ -71,13 +84,14 @@ export function renderForm(vm: FormViewModel): string {
     }
     if (f.error) lines.push(`  ! ${f.error}`);
   }
-  for (const e of vm.errors) lines.push(`! ${e}`);
-  const actions = [vm.canSave ? 'save' : '', vm.canDelete ? 'delete' : ''].filter(Boolean);
-  lines.push(actions.length ? `actions: ${actions.join(', ')}` : 'actions: (read only)');
-  return lines.join('\n');
 }
 
-/** Text form of the navigation (the app's start screen). */
-export function renderNav(app: string, items: NavItem[]): string {
-  return [`[app ${app}]`, ...items.map((i) => `- ${i.label} ${i.href}`)].join('\n');
+/** Text form of the navigation (the app's start screen), in menu groups. */
+export function renderNav(app: string, groups: NavGroup[]): string {
+  const lines = [`[app ${app}]`];
+  for (const g of groups) {
+    if (g.label) lines.push(`${g.label}:`);
+    for (const i of g.items) lines.push(`${g.label ? '  ' : ''}- ${i.label} ${i.href}`);
+  }
+  return lines.join('\n');
 }

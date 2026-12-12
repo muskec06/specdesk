@@ -5,13 +5,15 @@ import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeSource, unauthorized } from '../testing/fake-source.js';
+import { withoutViews } from '../testing/fake-source.js';
 import { App } from './app.js';
 
 let model: SpecModel;
 
 beforeAll(async () => {
-  model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
-    .model!;
+  model = withoutViews(
+    (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing'))).model!,
+  );
 });
 
 beforeEach(() => {
