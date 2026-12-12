@@ -33,7 +33,7 @@ describe('specdesk check', () => {
       fileURLToPath(new URL('../../../examples/purchasing', import.meta.url)),
     );
     const r = await run(['check', dir]);
-    expect(r.stdout).toMatch(/^ok purchasing: 4 objects, \d+ fields$/);
+    expect(r.stdout).toMatch(/^ok purchasing: 4 objects, \d+ fields, 3 views$/);
     expect(r.code).toBe(0);
   });
 
@@ -130,5 +130,13 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const t of FIELD_TYPES) expect(r.stdout).toContain(`\n  ${t}`);
     expect(r.stdout.length).toBeLessThan(2200);
+  });
+
+  it('describes the view language on request', async () => {
+    const r = await run(['schema', 'views']);
+    expect(r.code).toBe(0);
+    for (const t of ['list', 'form', 'kanban', 'calendar', 'master_detail', 'dashboard'])
+      expect(r.stdout).toContain(t);
+    expect(r.stdout.length).toBeLessThan(1600);
   });
 });

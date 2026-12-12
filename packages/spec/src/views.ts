@@ -1,0 +1,583 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * View files (D-052): `views/<object>.yaml` (`object:` + named `views:`) and `views/_app.yaml`
+ * (`menu:`, `pages:`). Parsed with positions, checked against the objects, made canonical.
+ */
+import { z } from 'zod';
+import { parseWith } from './issues.js';
+import type {
+  Block,
+  FormSection,
+  I18nText,
+  MenuGroup,
+  PageDef,
+  RelatedList,
+  ViewDef,
+  ViewType,
+} from './model.js';
+import type { FieldType } from './schema.js';
+import type { SourceFile, PathSeg } from './source.js';
+import { didYouMean, humanize, isName, isPlainObject } from './util.js';
+
+const name = z
+  .string()
+  .regex(/^[a-z][a-z0-9_]*$/)
+  .max(63);
+const label = z.union([
+  z.string().min(1),
+  z.record(z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/), z.string().min(1)),
+]);
+const fieldList = z.array(z.string()).min(1);
+const query = z.string();
+
+export const VIEW_TYPES = ['list', 'form', 'kanban', 'calendar', 'master_detail'] as const;
+export const PAGE_TYPES = ['dashboard', 'page'] as const;
+export const BLOCK_KINDS = ['text', 'kpi', 'chart', 'list', 'links'] as const;
+export const CHARTS = ['bar', 'line', 'donut'] as const;
+
+const section = z.strictObject({
+  section: label.optional(),
+  tab: label.optional(),
+  columns: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+  fields: fieldList,
+});
+const related = z.strictObject({
+  object: name,
+  link_field: name,
+  columns: fieldList.optional(),
+  sort: query.optional(),
+});
+const common = { type: z.enum(VIEW_TYPES), label: label.optional() };
+
+export const VIEW_SCHEMAS = {
+  list: z.strictObject({
+    ...common,
+    columns: fieldList.optional(),
+    sort: query.optional(),
+    filter: query.optional(),
+    page_size: z.number().int().min(1).max(500).optional(),
+  }),
+  form: z.strictObject({
+    ...common,
+    layout: z.array(section).min(1).optional(),
+    rules: z
+      .record(
+        z.string(),
+        z.strictObject({ show_if: query.optional(), require_if: query.optional() }),
+      )
+      .optional(),
+    related: z.array(related).optional(),
+  }),
+  kanban: z.strictObject({
+    ...common,
+    group_by: z.string(),
+    card: fieldList.optional(),
+    filter: query.optional(),
+    limits: z.record(z.string(), z.number().int().min(1)).optional(),
+  }),
+  calendar: z.strictObject({
+    ...common,
+    date_field: z.string(),
+    end_field: z.string().optional(),
+    color_by: z.string().optional(),
+    filter: query.optional(),
+  }),
+  master_detail: z.strictObject({
+    ...common,
+    columns: fieldList.optional(),
+    sort: query.optional(),
+    filter: query.optional(),
+  }),
+} as const;
+
+const blockCommon = { width: z.number().int().min(1).max(4).optional(), label: label.optional() };
+export const BLOCK_SCHEMAS = {
+  text: label,
+  kpi: z.strictObject({
+    ...blockCommon,
+    object: name,
+    measure: z.string(),
+    filter: query.optional(),
+  }),
+  chart: z.strictObject({
+    ...blockCommon,
+    object: name,
+    chart: z.enum(CHARTS),
+    group: z.string(),
+    measure: z.string().optional(),
+    filter: query.optional(),
+  }),
+  list: z.strictObject({
+    ...blockCommon,
+    object: name,
+    view: name.optional(),
+    filter: query.optional(),
+    limit: z.number().int().min(1).max(50).optional(),
+  }),
+  links: z.array(z.strictObject({ label, to: z.string().min(1) })).min(1),
+} as const;
+
+const objectViewsSchema = z.strictObject({
+  object: name,
+  views: z.record(z.string(), z.unknown()),
+});
+const appViewsSchema = z.strictObject({
+  menu: z.array(z.strictObject({ group: label.optional(), items: fieldList })).optional(),
+  pages: z.record(z.string(), z.unknown()).optional(),
+});
+const pageSchema = z.strictObject({
+  type: z.enum(PAGE_TYPES),
+  label: label.optional(),
+  blocks: z.array(z.unknown()).min(1),
+});
+
+/** What view checks need to know about an object's fields. */
+export interface FieldInfo {
+  type: FieldType | 'system';
+  options?: string[];
+  to?: string;
+}
+export type ObjectFields = Map<string, Map<string, FieldInfo>>;
+
+const SYSTEM = [
+  'id',
+  'record_name',
+  'version',
+  'created_at',
+  'created_by',
+  'updated_at',
+  'updated_by',
+];
+const SYSTEM_TYPES: Record<string, FieldType | 'system'> = {
+  created_at: 'datetime',
+  updated_at: 'datetime',
+  created_by: 'link',
+  updated_by: 'link',
+};
+const FILTER_OPS = new Set(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'null']);
+const NUMERIC = new Set<string>(['int', 'decimal', 'money']);
+
+export interface ParsedViews {
+  views: ViewDef[];
+  menu?: MenuGroup[];
+  pages?: PageDef[];
+}
+
+function i18n(text: string | Record<string, string> | undefined, fallback: string): I18nText {
+  if (text === undefined) return { en: humanize(fallback) };
+  return typeof text === 'string' ? { en: text } : { ...text };
+}
+
+/** Parses and checks all view files; diagnostics go to each file. */
+export function parseViews(
+  objectFiles: { src: SourceFile; data: Record<string, unknown> }[],
+  appFiles: { src: SourceFile; data: Record<string, unknown> }[],
+  objects: ObjectFields,
+): ParsedViews {
+  const views: ViewDef[] = [];
+  const seen = new Map<string, string>();
+  const viewNames = new Map<string, Set<string>>();
+
+  for (const { src, data } of objectFiles) {
+    const def = parseWith(src, objectViewsSchema, data, [], () => ['object', 'views']);
+    if (!def) continue;
+    const fields = objects.get(def.object);
+    if (!fields) {
+      src.diag('VW001', ['object'], `unknown object '${def.object}'`, {
+        hint: hintFor(def.object, objects.keys(), 'objects'),
+      });
+      continue;
+    }
+    if (seen.has(def.object)) {
+      src.diag('VW005', ['object'], `second views file for '${def.object}'`, {
+        hint: `already in ${seen.get(def.object)}`,
+      });
+      continue;
+    }
+    seen.set(def.object, src.path);
+    const names = new Set<string>();
+    viewNames.set(def.object, names);
+    for (const [vname, raw] of Object.entries(def.views)) {
+      const at: PathSeg[] = ['views', vname];
+      if (!isName(vname)) {
+        src.diag('SD014', at, `invalid view name '${vname}'`, { key: true });
+        continue;
+      }
+      const type = isPlainObject(raw) ? raw['type'] : undefined;
+      if (typeof type !== 'string' || !(VIEW_TYPES as readonly string[]).includes(type)) {
+        src.diag(
+          'VW007',
+          type === undefined ? at : [...at, 'type'],
+          `unknown view type '${String(type ?? '')}'`,
+          {
+            key: type === undefined,
+            hint: `types: ${VIEW_TYPES.join(', ')}`,
+          },
+        );
+        continue;
+      }
+      const schema = VIEW_SCHEMAS[type as ViewType];
+      const v = parseWith(src, schema, raw, at, () => Object.keys(schema.shape));
+      if (!v) continue;
+      names.add(vname);
+      const view = checkView(
+        src,
+        at,
+        def.object,
+        vname,
+        v as Record<string, unknown>,
+        fields,
+        objects,
+      );
+      if (view) views.push(view);
+    }
+  }
+
+  const out: ParsedViews = {
+    views: views.sort((a, b) => a.object.localeCompare(b.object) || a.name.localeCompare(b.name)),
+  };
+  const app = appFiles[0];
+  for (const extra of appFiles.slice(1)) {
+    extra.src.diag('VW005', [], 'second app views file', { hint: `already in ${app!.src.path}` });
+  }
+  if (!app) return out;
+  const def = parseWith(app.src, appViewsSchema, app.data, [], () => ['menu', 'pages']);
+  if (!def) return out;
+  const pages: PageDef[] = [];
+  const pageNames = new Set(Object.keys(def.pages ?? {}));
+  for (const [pname, raw] of Object.entries(def.pages ?? {})) {
+    const at: PathSeg[] = ['pages', pname];
+    if (!isName(pname)) {
+      app.src.diag('SD014', at, `invalid page name '${pname}'`, { key: true });
+      continue;
+    }
+    const p = parseWith(app.src, pageSchema, raw, at, () => Object.keys(pageSchema.shape));
+    if (!p) continue;
+    const blocks: Block[] = [];
+    p.blocks.forEach((b, i) => {
+      const blk = checkBlock(app.src, [...at, 'blocks', i], b, objects, viewNames, pageNames);
+      if (blk) blocks.push(blk);
+    });
+    pages.push({ name: pname, type: p.type, label: i18n(p.label, pname), blocks });
+  }
+  if (def.menu) {
+    out.menu = def.menu.map((g, gi) => {
+      g.items.forEach((item, ii) => {
+        const ok = item.startsWith('page:') ? pageNames.has(item.slice(5)) : objects.has(item);
+        if (!ok) {
+          app.src.diag('VW006', ['menu', gi, 'items', ii], `unknown menu item '${item}'`, {
+            hint: `use an object name or page:<name>; pages: ${[...pageNames].join(', ') || 'none'}`,
+          });
+        }
+      });
+      const group: MenuGroup = { items: [...g.items] };
+      if (g.group !== undefined) group.label = i18n(g.group, 'group');
+      return group;
+    });
+  }
+  if (def.pages) out.pages = pages.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}
+
+function hintFor(input: string, candidates: Iterable<string>, what: string): string {
+  const list = [...candidates];
+  const near = didYouMean(input, list);
+  return near ?? `${what}: ${list.join(', ') || 'none'}`;
+}
+
+/** Checks a field reference; returns its info when it exists and has an allowed type. */
+function fieldRef(
+  src: SourceFile,
+  path: readonly PathSeg[],
+  ref: unknown,
+  fields: Map<string, FieldInfo>,
+  allowed?: { types: readonly string[]; what: string },
+): FieldInfo | undefined {
+  if (typeof ref !== 'string') return undefined;
+  const info = fields.get(ref);
+  if (!info) {
+    src.diag('VW002', path, `unknown field '${ref}'`, {
+      hint: hintFor(ref, fields.keys(), 'fields'),
+    });
+    return undefined;
+  }
+  if (allowed && !allowed.types.includes(info.type)) {
+    src.diag('VW003', path, `'${ref}' is ${info.type}; ${allowed.what}`, {
+      hint: `use a field of type ${allowed.types.join('/')}`,
+    });
+    return undefined;
+  }
+  return info;
+}
+
+function fieldRefs(
+  src: SourceFile,
+  path: readonly PathSeg[],
+  refs: readonly string[] | undefined,
+  fields: Map<string, FieldInfo>,
+  seen = new Set<string>(),
+): void {
+  refs?.forEach((r, i) => {
+    if (seen.has(r)) src.diag('VW005', [...path, i], `'${r}' is listed twice`);
+    seen.add(r);
+    fieldRef(src, [...path, i], r, fields);
+  });
+}
+
+/** Checks query-language text: `filter` (params) or `sort` (comma list). */
+function checkQuery(
+  src: SourceFile,
+  path: readonly PathSeg[],
+  text: string | undefined,
+  kind: 'filter' | 'sort',
+  fields: Map<string, FieldInfo>,
+): void {
+  if (text === undefined) return;
+  const bad = (message: string, hint?: string) =>
+    src.diag('VW004', path, message, { hint: hint ?? 'see `specdesk schema` (query:)' });
+  if (kind === 'sort') {
+    for (const key of text.split(',')) {
+      const f = key.replace(/^-/, '');
+      if (!fields.has(f)) bad(`unknown sort field '${f}'`, hintFor(f, fields.keys(), 'fields'));
+    }
+    return;
+  }
+  for (const part of text.split('&').filter(Boolean)) {
+    const m = /^([a-z][a-z0-9_]*)(?:\[([a-z]+)\])?=(.*)$/.exec(part);
+    if (!m) {
+      bad(`'${part}' is not field=value or field[op]=value`);
+      continue;
+    }
+    const [, f, op] = m;
+    if (!fields.has(f!)) bad(`unknown filter field '${f}'`, hintFor(f!, fields.keys(), 'fields'));
+    else if (op !== undefined && !FILTER_OPS.has(op))
+      bad(`unknown operator '${op}'`, `operators: ${[...FILTER_OPS].join(', ')}`);
+  }
+}
+
+function checkView(
+  src: SourceFile,
+  at: PathSeg[],
+  object: string,
+  name: string,
+  v: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+  objects: ObjectFields,
+): ViewDef | undefined {
+  const base = { object, name, label: i18n(v['label'] as string | undefined, name) };
+  const copy = (keys: string[]) => {
+    const out: Record<string, unknown> = {};
+    for (const k of keys) if (v[k] !== undefined) out[k] = v[k];
+    return out;
+  };
+  const q = (key: string, kind: 'filter' | 'sort') =>
+    checkQuery(src, [...at, key], v[key] as string | undefined, kind, fields);
+  switch (v['type'] as ViewType) {
+    case 'list':
+    case 'master_detail':
+      fieldRefs(src, [...at, 'columns'], v['columns'] as string[] | undefined, fields);
+      q('sort', 'sort');
+      q('filter', 'filter');
+      return {
+        ...base,
+        type: v['type'],
+        ...copy(['columns', 'sort', 'filter', 'page_size']),
+      } as ViewDef;
+    case 'form': {
+      const seen = new Set<string>();
+      const layout = (v['layout'] as z.infer<typeof section>[] | undefined)?.map(
+        (s, i): FormSection => {
+          fieldRefs(src, [...at, 'layout', i, 'fields'], s.fields, fields, seen);
+          const sec: FormSection = {
+            kind: s.tab !== undefined ? 'tab' : 'section',
+            columns: s.columns ?? 2,
+            fields: [...s.fields],
+          };
+          const l = s.tab ?? s.section;
+          if (l !== undefined) sec.label = i18n(l, 'section');
+          return sec;
+        },
+      );
+      const rules = v['rules'] as
+        Record<string, { show_if?: string; require_if?: string }> | undefined;
+      for (const [f, r] of Object.entries(rules ?? {})) {
+        fieldRef(src, [...at, 'rules', f], f, fields);
+        checkQuery(src, [...at, 'rules', f, 'show_if'], r.show_if, 'filter', fields);
+        checkQuery(src, [...at, 'rules', f, 'require_if'], r.require_if, 'filter', fields);
+      }
+      const rel = v['related'] as z.infer<typeof related>[] | undefined;
+      rel?.forEach((r, i) => {
+        const p: PathSeg[] = [...at, 'related', i];
+        const other = objects.get(r.object);
+        if (!other) {
+          src.diag('VW001', [...p, 'object'], `unknown object '${r.object}'`, {
+            hint: hintFor(r.object, objects.keys(), 'objects'),
+          });
+          return;
+        }
+        const link = fieldRef(src, [...p, 'link_field'], r.link_field, other, {
+          types: ['link'],
+          what: 'related lists need a link field',
+        });
+        if (link && link.to !== object)
+          src.diag(
+            'VW003',
+            [...p, 'link_field'],
+            `'${r.link_field}' links to ${link.to}, not ${object}`,
+          );
+        fieldRefs(src, [...p, 'columns'], r.columns, other);
+        checkQuery(src, [...p, 'sort'], r.sort, 'sort', other);
+      });
+      const out: ViewDef = { ...base, type: 'form' };
+      if (layout) out.layout = layout;
+      if (rules) out.rules = rules;
+      if (rel)
+        out.related = rel.map((r) => {
+          const x: RelatedList = { object: r.object, link_field: r.link_field };
+          if (r.columns) x.columns = r.columns;
+          if (r.sort !== undefined) x.sort = r.sort;
+          return x;
+        });
+      return out;
+    }
+    case 'kanban':
+      fieldRef(src, [...at, 'group_by'], v['group_by'], fields, {
+        types: ['select'],
+        what: 'boards group by a select field',
+      });
+      fieldRefs(src, [...at, 'card'], v['card'] as string[] | undefined, fields);
+      q('filter', 'filter');
+      return {
+        ...base,
+        type: 'kanban',
+        ...copy(['group_by', 'card', 'filter', 'limits']),
+      } as ViewDef;
+    case 'calendar': {
+      const dates = {
+        types: ['date', 'datetime'],
+        what: 'calendars need a date or datetime field',
+      };
+      fieldRef(src, [...at, 'date_field'], v['date_field'], fields, dates);
+      if (v['end_field'] !== undefined)
+        fieldRef(src, [...at, 'end_field'], v['end_field'], fields, dates);
+      if (v['color_by'] !== undefined)
+        fieldRef(src, [...at, 'color_by'], v['color_by'], fields, {
+          types: ['select'],
+          what: 'colors come from a select field',
+        });
+      q('filter', 'filter');
+      return {
+        ...base,
+        type: 'calendar',
+        ...copy(['date_field', 'end_field', 'color_by', 'filter']),
+      } as ViewDef;
+    }
+  }
+}
+
+function checkMeasure(
+  src: SourceFile,
+  path: readonly PathSeg[],
+  measure: string,
+  fields: Map<string, FieldInfo>,
+): void {
+  if (measure === 'count') return;
+  const m = /^(sum|avg|min|max):(.+)$/.exec(measure);
+  if (!m) {
+    src.diag('VW004', path, `invalid measure '${measure}'`, {
+      hint: 'count or sum|avg|min|max:<field>',
+    });
+    return;
+  }
+  fieldRef(src, path, m[2], fields, { types: [...NUMERIC], what: `${m[1]} needs a number field` });
+}
+
+function checkBlock(
+  src: SourceFile,
+  at: PathSeg[],
+  raw: unknown,
+  objects: ObjectFields,
+  viewNames: Map<string, Set<string>>,
+  pages: Set<string>,
+): Block | undefined {
+  const kind =
+    isPlainObject(raw) && Object.keys(raw).length === 1 ? Object.keys(raw)[0]! : undefined;
+  if (!kind || !(BLOCK_KINDS as readonly string[]).includes(kind)) {
+    src.diag('VW007', at, `unknown block '${kind ?? typeof raw}'`, {
+      hint: `one key per block: ${BLOCK_KINDS.join(', ')}`,
+    });
+    return undefined;
+  }
+  const p: PathSeg[] = [...at, kind];
+  const schema = BLOCK_SCHEMAS[kind as keyof typeof BLOCK_SCHEMAS];
+  const keys = 'shape' in schema ? Object.keys(schema.shape) : [];
+  const b = parseWith(src, schema, (raw as Record<string, unknown>)[kind], p, () => keys);
+  if (b === undefined) return undefined;
+  if (kind === 'text') return { kind: 'text', width: 4, text: i18n(b as string, 'text') };
+  if (kind === 'links') {
+    const links = (b as { label: string; to: string }[]).map((l, i) => {
+      const to = l.to;
+      const target = to.replace(/^\//, '').split(/[/?]/)[0] ?? '';
+      const ok = to.startsWith('/p/')
+        ? pages.has(to.slice(3).split(/[/?]/)[0]!)
+        : objects.has(target);
+      if (!ok)
+        src.diag('VW006', [...p, i, 'to'], `unknown link target '${to}'`, {
+          hint: 'use /<object>[/new|?query] or /p/<page>',
+        });
+      return { label: i18n(l.label, 'link'), to };
+    });
+    return { kind: 'links', width: 4, links };
+  }
+  const o = b as Record<string, unknown> & { object: string; width?: number; label?: string };
+  const fields = objects.get(o.object);
+  if (!fields) {
+    src.diag('VW001', [...p, 'object'], `unknown object '${o.object}'`, {
+      hint: hintFor(o.object, objects.keys(), 'objects'),
+    });
+    return undefined;
+  }
+  checkQuery(src, [...p, 'filter'], o['filter'] as string | undefined, 'filter', fields);
+  const out: Record<string, unknown> = { kind, width: o.width ?? (kind === 'kpi' ? 1 : 2) };
+  if (o.label !== undefined) out['label'] = i18n(o.label, kind);
+  for (const k of ['object', 'filter', 'chart', 'group', 'view', 'limit'])
+    if (o[k] !== undefined) out[k] = o[k];
+  if (kind === 'kpi' || kind === 'chart') {
+    const measure = (o['measure'] as string | undefined) ?? 'count';
+    checkMeasure(src, [...p, 'measure'], measure, fields);
+    out['measure'] = measure;
+  }
+  if (kind === 'chart') fieldRef(src, [...p, 'group'], o['group'], fields);
+  if (
+    kind === 'list' &&
+    o['view'] !== undefined &&
+    !viewNames.get(o.object)?.has(o['view'] as string)
+  )
+    src.diag('VW006', [...p, 'view'], `unknown view '${String(o['view'])}' of ${o.object}`, {
+      hint: `views: ${[...(viewNames.get(o.object) ?? [])].join(', ') || 'none (defaults only)'}`,
+    });
+  return out as unknown as Block;
+}
+
+/** Field info of every object for the view checks (system columns included). */
+export function objectFields(
+  objects: {
+    name: string;
+    fields: { name: string; type: FieldType; options?: string[]; to?: string }[];
+  }[],
+): ObjectFields {
+  const out: ObjectFields = new Map();
+  for (const o of objects) {
+    const m = new Map<string, FieldInfo>();
+    for (const s of SYSTEM)
+      m.set(s, { type: SYSTEM_TYPES[s] ?? 'system', ...(s.endsWith('_by') ? { to: 'user' } : {}) });
+    for (const f of o.fields) {
+      const info: FieldInfo = { type: f.type };
+      if (f.options) info.options = f.options;
+      if (f.to) info.to = f.to;
+      m.set(f.name, info);
+    }
+    out.set(o.name, m);
+  }
+  return out;
+}

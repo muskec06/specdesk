@@ -1,0 +1,16 @@
+menu:
+  - items: [page:home]
+  - group: { en: Buying, tr: Satınalma }
+    items: [purchase_order, supplier]
+pages:
+  home:
+    type: dashboard
+    label: Home
+    blocks:
+      - text: "Welcome to **purchasing**."
+      - kpi: { object: purchase_order, measure: count, filter: status=draft, label: Drafts }
+      - kpi: { object: purchase_order, measure: "sum:total" }
+      - chart: { object: purchase_order, chart: bar, group: status }
+      - list: { object: purchase_order, view: list, limit: 5, width: 4 }
+      - links:
+          - { label: New order, to: /purchase_order/new }

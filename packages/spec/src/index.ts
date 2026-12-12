@@ -18,5 +18,6 @@ export {
 } from './schema.js';
 export { access, can, type Access } from './permissions.js';
 export { defaultValue } from './defaults.js';
-export { QUERY_SYNTAX, schemaSummary } from './summary.js';
+export { BLOCK_KINDS, PAGE_TYPES, VIEW_TYPES } from './views.js';
+export { QUERY_SYNTAX, schemaSummary, viewsSummary } from './summary.js';
 export { didYouMean } from './util.js';

@@ -144,6 +144,48 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has one currency (D-019), set in app.yaml.\nExample: 'currency: TRY'",
   },
+  VW001: {
+    title: 'unknown object in a view',
+    hint: 'use an object name from objects/',
+    explain:
+      "A view, related list or page block names an object that is not defined.\nExample: 'object: purchase_orders' -> 'object: purchase_order'",
+  },
+  VW002: {
+    title: 'unknown field in a view',
+    hint: 'use a field of the object (or record_name, created_at, updated_at)',
+    explain:
+      "Views list fields by name; the name must exist on the view's object. System columns (id, record_name, version, created_at/by, updated_at/by) are allowed too.\nExample: 'columns: [supplier, total]' -> 'columns: [supplier, grand_total]'",
+  },
+  VW003: {
+    title: 'field type not allowed here',
+    hint: 'pick a field of the type the view key needs',
+    explain:
+      "Some view keys need a certain field type: kanban group_by and calendar color_by a select field, calendar date_field/end_field a date or datetime, sum/avg/min/max a number, related link_field a link to the form's object.\nExample: 'group_by: supplier' -> 'group_by: status'",
+  },
+  VW004: {
+    title: 'invalid query in a view',
+    hint: 'write filters as field=value or field[op]=value joined by &, sorts as -a,b',
+    explain:
+      "View filters, sorts and rules use the list query language of the API.\nExample: 'filter: status != cancelled' -> 'filter: status[ne]=cancelled'",
+  },
+  VW005: {
+    title: 'duplicate in views',
+    hint: 'list each field once; keep one views file per object',
+    explain:
+      "A field appears twice in one view or layout, or two files define views for the same object.\nExample: two sections both list 'status' -> keep it in one",
+  },
+  VW006: {
+    title: 'unknown view reference',
+    hint: 'use an object name, page:<name>, or a view name that exists',
+    explain:
+      "Menu items, links and list blocks refer to objects, pages and views by name; the name must exist.\nExample: 'items: [page:hom]' -> 'items: [page:home]'",
+  },
+  VW007: {
+    title: 'unknown view or block type',
+    hint: 'use one of the listed types',
+    explain:
+      "Object views have type list, form, kanban, calendar or master_detail. Page blocks are single-key maps: text, kpi, chart, list or links.\nExample: 'type: board' -> 'type: kanban'",
+  },
 } as const;
 
 export type Code = keyof typeof CODES;

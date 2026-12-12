@@ -6,6 +6,7 @@ import {
   formatDiagnostic,
   loadSpecDir,
   schemaSummary,
+  viewsSummary,
   type Code,
   type Diagnostic,
 } from '@specdesk/spec';
@@ -28,7 +29,7 @@ const USAGE = [
   'usage: specdesk <command>',
   '  check <dir> [--json] [--all]   validate the app spec in <dir>',
   '  explain [<code>]               explain a diagnostic code (no code: list all)',
-  '  schema                         print the spec language summary',
+  '  schema [views]                 print the spec (or view) language summary',
   '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '                                 migrate a database to the spec (or DATABASE_URL)',
   '  admin <command>                tenants, users, members, API keys (run for usage)',
@@ -99,7 +100,10 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return s.result;
     }
     case 'schema':
-      return rest.length ? usageError(`'schema' takes no arguments`) : ok(schemaSummary());
+      if (rest.length === 1 && rest[0] === 'views') return ok(viewsSummary());
+      return rest.length
+        ? usageError(`'schema' takes no arguments or 'views'`)
+        : ok(schemaSummary());
     default:
       return usageError(`unknown command '${cmd}'`, didYouMean(cmd, COMMANDS) ?? USAGE);
   }
@@ -131,7 +135,7 @@ async function check(args: readonly string[]): Promise<CliResult> {
   const { model, diagnostics } = await loadSpecDir(dir);
   const files = new Set(diagnostics.map((d) => d.file)).size;
   const summary = model
-    ? `ok ${model.app.name}: ${model.objects.length} objects, ${countFields(model.objects)} fields`
+    ? `ok ${model.app.name}: ${model.objects.length} objects, ${countFields(model.objects)} fields${model.views?.length ? `, ${model.views.length} views` : ''}${model.pages?.length ? `, ${model.pages.length} pages` : ''}`
     : `${diagnostics.length} error${diagnostics.length === 1 ? '' : 's'} in ${files} file${files === 1 ? '' : 's'}`;
   const code = model ? 0 : 1;
 

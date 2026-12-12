@@ -20,6 +20,7 @@ import {
   type ObjectInput,
 } from './schema.js';
 import { SourceFile, type PathSeg } from './source.js';
+import { objectFields, parseViews } from './views.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 
 export interface SpecSource {
@@ -56,11 +57,21 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   const files = sources.map((s) => new SourceFile(s.path, s.text));
   const apps: { src: SourceFile; def: AppInput }[] = [];
   const objects: ParsedObject[] = [];
+  const viewFiles: { src: SourceFile; data: Record<string, unknown> }[] = [];
+  const appViewFiles: { src: SourceFile; data: Record<string, unknown> }[] = [];
   let appSeen = false;
 
   for (const src of files) {
     const data = src.data;
     if (data === undefined) continue;
+    if (isPlainObject(data) && 'views' in data) {
+      viewFiles.push({ src, data });
+      continue;
+    }
+    if (isPlainObject(data) && !('app' in data) && ('menu' in data || 'pages' in data)) {
+      appViewFiles.push({ src, data });
+      continue;
+    }
     if (!isPlainObject(data) || (!('object' in data) && !('app' in data))) {
       src.diag('SD002', [], 'spec file must be a map with a top-level app or object key');
       continue;
@@ -89,10 +100,35 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   }
   checkObjects(objects, app?.def);
   if (app) checkDbNames(app, objects);
+  const views = parseViews(viewFiles, appViewFiles, objectFields(objects.map(fieldsOf)));
 
   const diagnostics = sortDiagnostics([...extra, ...files.flatMap((f) => f.diagnostics)]);
   if (diagnostics.length > 0 || !app) return { diagnostics };
-  return { diagnostics, model: canonical(app.def, objects) };
+  const model = canonical(app.def, objects);
+  if (views.views.length) model.views = views.views;
+  if (views.menu) model.menu = views.menu;
+  if (views.pages) model.pages = views.pages;
+  return { diagnostics, model };
+}
+
+/** Names and types of an object's top-level fields, for the view checks. */
+function fieldsOf(o: ParsedObject) {
+  return {
+    name: o.def.object,
+    fields: o.fields.map((f) => {
+      const d = f.def as Record<string, unknown> & FieldInput;
+      const out: { name: string; type: FieldType; options?: string[]; to?: string } = {
+        name: f.name,
+        type: d.type,
+      };
+      if (Array.isArray(d['options']))
+        out.options = (d['options'] as unknown[]).map((x) =>
+          isPlainObject(x) ? String(x['value']) : String(x),
+        );
+      if (typeof d['to'] === 'string') out.to = d['to'];
+      return out;
+    }),
+  };
 }
 
 function checkApp(

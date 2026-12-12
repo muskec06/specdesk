@@ -1,0 +1,11 @@
+menu:
+  - items: [purchase_order, page:hom]
+pages:
+  home:
+    type: dashboard
+    blocks:
+      - kpi: { object: purchase_order, measure: "sum:status" }
+      - chart: { object: supplier, chart: pie, group: email }
+      - list: { object: purchase_order, view: grid }
+      - gauge: { object: supplier }
+      - links: [{ label: Go, to: /nowhere }]

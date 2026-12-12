@@ -65,4 +65,118 @@ export interface SpecModel {
   specVersion: 0;
   app: AppDef;
   objects: ObjectDef[];
+  /** Configured object views (views/*.yaml); absent = D-043 defaults only. */
+  views?: ViewDef[];
+  menu?: MenuGroup[];
+  pages?: PageDef[];
+}
+
+/** Common keys of a view of one object (views/<object>.yaml, D-052). */
+interface ViewBase {
+  object: string;
+  name: string;
+  label: I18nText;
+}
+
+export interface ListViewDef extends ViewBase {
+  type: 'list';
+  columns?: string[];
+  /** Query-language sort, e.g. `-order_date,record_name`. */
+  sort?: string;
+  /** Query-language filter, e.g. `status[ne]=cancelled`. */
+  filter?: string;
+  page_size?: number;
+}
+
+export interface FormSection {
+  kind: 'section' | 'tab';
+  label?: I18nText;
+  columns: 1 | 2 | 3;
+  fields: string[];
+}
+
+/** Conditions in the query language over the record's own fields. */
+export interface FieldRule {
+  show_if?: string;
+  require_if?: string;
+}
+
+export interface RelatedList {
+  object: string;
+  /** Link field in `object` that points at the form's record. */
+  link_field: string;
+  columns?: string[];
+  sort?: string;
+}
+
+export interface FormViewDef extends ViewBase {
+  type: 'form';
+  layout?: FormSection[];
+  rules?: Record<string, FieldRule>;
+  related?: RelatedList[];
+}
+
+export interface KanbanViewDef extends ViewBase {
+  type: 'kanban';
+  group_by: string;
+  card?: string[];
+  filter?: string;
+  /** Work-in-progress limit per option value. */
+  limits?: Record<string, number>;
+}
+
+export interface CalendarViewDef extends ViewBase {
+  type: 'calendar';
+  date_field: string;
+  end_field?: string;
+  color_by?: string;
+  filter?: string;
+}
+
+export interface MasterDetailViewDef extends ViewBase {
+  type: 'master_detail';
+  columns?: string[];
+  sort?: string;
+  filter?: string;
+}
+
+export type ViewDef =
+  ListViewDef | FormViewDef | KanbanViewDef | CalendarViewDef | MasterDetailViewDef;
+export type ViewType = ViewDef['type'];
+
+/** A menu group; items are object names or `page:<name>`. */
+export interface MenuGroup {
+  label?: I18nText;
+  items: string[];
+}
+
+/** `count`, or `sum|avg|min|max:<field>`. */
+export type Measure = string;
+
+interface BlockBase {
+  /** Grid columns out of 4. */
+  width: number;
+  label?: I18nText;
+}
+
+export type Block =
+  | (BlockBase & { kind: 'text'; text: I18nText })
+  | (BlockBase & { kind: 'kpi'; object: string; measure: Measure; filter?: string })
+  | (BlockBase & {
+      kind: 'chart';
+      object: string;
+      chart: 'bar' | 'line' | 'donut';
+      group: string;
+      measure: Measure;
+      filter?: string;
+    })
+  | (BlockBase & { kind: 'list'; object: string; view?: string; filter?: string; limit?: number })
+  | (BlockBase & { kind: 'links'; links: { label: I18nText; to: string }[] });
+
+/** An app page (views/_app.yaml `pages`), at `/p/<name>`. */
+export interface PageDef {
+  name: string;
+  type: 'dashboard' | 'page';
+  label: I18nText;
+  blocks: Block[];
 }

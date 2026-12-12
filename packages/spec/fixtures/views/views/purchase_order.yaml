@@ -1,0 +1,30 @@
+object: purchase_order
+views:
+  list:
+    type: list
+    columns: [record_name, supplier, date, status, total]
+    sort: -date,record_name
+    filter: status[ne]=cancelled
+    page_size: 25
+  form:
+    type: form
+    layout:
+      - section: { en: Order, tr: Sipariş }
+        fields: [supplier, date, status]
+      - section: Items
+        columns: 1
+        fields: [lines, total]
+      - tab: Files
+        fields: [quote, received_at]
+    rules:
+      received_at: { show_if: status=received }
+  board:
+    type: kanban
+    label: Board
+    group_by: status
+    card: [supplier, total]
+    limits: { draft: 10 }
+  plan:
+    type: calendar
+    date_field: date
+    color_by: status

@@ -1,0 +1,11 @@
+object: supplier
+label: { en: Supplier, tr: Tedarikçi }
+naming: "{supplier_name}"
+fields:
+  supplier_name: { type: text, required: true, unique: true, max_length: 140 }
+  email: text
+  active: { type: bool, default: true }
+  notes: longtext
+permissions:
+  buyer: all
+  approver: [read]

@@ -1,0 +1,9 @@
+object: supplier
+views:
+  form:
+    type: form
+    related:
+      - { object: purchase_order, link_field: supplier, columns: [record_name, date, total], sort: -date }
+  browse:
+    type: master_detail
+    columns: [supplier_name, email]

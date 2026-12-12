@@ -1,0 +1,27 @@
+object: purchase_order
+views:
+  list:
+    type: list
+    columns: [record_name, supplier, order_date, delivery_date, status, grand_total]
+    sort: -order_date,record_name
+  form:
+    type: form
+    layout:
+      - section: { en: Order, tr: Sipariş }
+        fields: [supplier, request, order_date, delivery_date, status]
+      - section: { en: Items, tr: Kalemler }
+        columns: 1
+        fields: [lines]
+      - section: { en: Totals, tr: Toplamlar }
+        columns: 3
+        fields: [subtotal, tax_total, grand_total]
+      - tab: { en: Approval and notes, tr: Onay ve notlar }
+        fields: [approved_by, approved_at, notes]
+    rules:
+      approved_at: { show_if: "status[in]=approved,sent,received" }
+  board:
+    type: kanban
+    label: { en: Board, tr: Pano }
+    group_by: status
+    card: [supplier, order_date, grand_total]
+    filter: "status[ne]=cancelled"

@@ -1,0 +1,30 @@
+views/_app.yaml:2 VW006 unknown menu item 'page:hom'
+  hint: use an object name or page:<name>; pages: home
+views/_app.yaml:7 VW003 'status' is select; sum needs a number field
+  hint: use a field of type int/decimal/money
+views/_app.yaml:8 SD013 'pie' not allowed in 'chart'; expected bar|line|donut
+  hint: use one of the allowed values
+views/_app.yaml:9 VW006 unknown view 'grid' of purchase_order
+  hint: views: list, board, plan
+views/_app.yaml:10 VW007 unknown block 'gauge'
+  hint: one key per block: text, kpi, chart, list, links
+views/_app.yaml:11 VW006 unknown link target '/nowhere'
+  hint: use /<object>[/new|?query] or /p/<page>
+views/orders.yaml:1 VW001 unknown object 'purchase_orders'
+  hint: did you mean 'purchase_order'?
+views/purchase_order.yaml:5 VW002 unknown field 'suplier'
+  hint: did you mean 'supplier'?
+views/purchase_order.yaml:5 VW005 'status' is listed twice
+  hint: list each field once; keep one views file per object
+views/purchase_order.yaml:6 VW004 unknown sort field 'dat'
+  hint: did you mean 'date'?
+views/purchase_order.yaml:7 VW004 'status != cancelled' is not field=value or field[op]=value
+  hint: see `specdesk schema` (query:)
+views/purchase_order.yaml:10 VW003 'supplier' is link; boards group by a select field
+  hint: use a field of type select
+views/purchase_order.yaml:11 SD010 unknown key 'colour'
+  hint: allowed: type, label, group_by, card, filter, limits
+views/purchase_order.yaml:14 VW003 'status' is select; calendars need a date or datetime field
+  hint: use a field of type date/datetime
+views/purchase_order.yaml:16 VW007 unknown view type 'board'
+  hint: types: list, form, kanban, calendar, master_detail

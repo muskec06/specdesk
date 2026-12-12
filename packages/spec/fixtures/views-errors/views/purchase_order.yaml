@@ -1,0 +1,16 @@
+object: purchase_order
+views:
+  list:
+    type: list
+    columns: [record_name, suplier, status, status]
+    sort: -dat
+    filter: status != cancelled
+  board:
+    type: kanban
+    group_by: supplier
+    colour: red
+  plan:
+    type: calendar
+    date_field: status
+  odd:
+    type: board

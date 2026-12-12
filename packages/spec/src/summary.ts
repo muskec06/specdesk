@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { z } from 'zod';
+import { CHARTS, VIEW_SCHEMAS, VIEW_TYPES } from './views.js';
 import {
   FIELD_SCHEMAS,
   FIELD_TYPES,
@@ -60,8 +61,25 @@ export function schemaSummary(): string {
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
     `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops: all|[...], only: own} (own = rows the user created; create unaffected); roles must be in app.yaml roles if declared`,
     'links: to: <object> of this app, or to: user (platform users of the tenant)',
+    'views: views/<object>.yaml {object, views: {<name>: {type, ...}}}; views/_app.yaml {menu, pages}; none = defaults; keys: specdesk schema views',
     QUERY_SYNTAX,
     'names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> on an object or field renames data instead of drop + add',
     `reserved field names: ${RESERVED_FIELD_NAMES.join(', ')}; object prefix: ${RESERVED_OBJECT_PREFIX}`,
+  ].join('\n');
+}
+
+/** The view language (D-052) in a few lines: `specdesk schema views`. */
+export function viewsSummary(): string {
+  const types = VIEW_TYPES.map((t) => `  ${t}: ${keys(VIEW_SCHEMAS[t], ['type'])}`);
+  return [
+    'views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names list/form replace the defaults; others at /<object>/views/<name>',
+    ...types,
+    '  form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}',
+    '  form related: [{object, link_field (link to this object), columns, sort}]',
+    '  kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime',
+    'views/_app.yaml: menu: [{group?: label, items: [<object> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>',
+    `  blocks (one key each): text: label | kpi: {object, measure, filter} | chart: {object, chart: ${CHARTS.join('|')}, group, measure} | list: {object, view, filter, limit} | links: [{label, to}]; width: 1..4`,
+    '  measure: count | sum|avg|min|max:<number field>; filter/sort: the query language below',
+    QUERY_SYNTAX,
   ].join('\n');
 }

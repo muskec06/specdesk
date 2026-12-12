@@ -56,6 +56,27 @@ describe('loadSpecDir', () => {
     expect(r.model?.objects.map((o) => o.name)).toEqual(['purchase_order', 'supplier']);
   });
 
+  it('reads views/ too', async () => {
+    const r = await loadSpecDir(join(FIXTURES, 'views'));
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model?.views?.map((v) => `${v.object}.${v.name}:${v.type}`)).toEqual([
+      'purchase_order.board:kanban',
+      'purchase_order.form:form',
+      'purchase_order.list:list',
+      'purchase_order.plan:calendar',
+      'supplier.browse:master_detail',
+      'supplier.form:form',
+    ]);
+    expect(r.model?.pages?.[0]?.blocks.map((b) => b.kind)).toEqual([
+      'text',
+      'kpi',
+      'kpi',
+      'chart',
+      'list',
+      'links',
+    ]);
+  });
+
   it('reports a missing app for an empty directory', async () => {
     const r = await loadSpecDir(join(FIXTURES, 'valid', 'objects', 'nope'));
     expect(r.diagnostics.map((d) => d.code)).toEqual(['SD040']);
