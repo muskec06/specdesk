@@ -1,51 +1,56 @@
-# Durum
+# Status
 
-Her oturum aşağıdaki tabloda ilk "bekliyor" veya "yarım" adımı uygular.
-Kurallar: CLAUDE.md → "Oturum düzeni".
+Each session runs the first "pending" or "partial" step in the table below.
+Rules: CLAUDE.md → "Oturum düzeni".
 
-**Sıradaki adım:** faz-0/02-spec-semasi-v0
-**Rapor sayacı:** 1/4 tamamlanan adım (4'te ara rapor; faz sonunda faz raporu)
-**Son rapor:** yok
-**Tamamlanan fazlar:** yok
+**Next step:** faz-0/03-dogrulayici-cli
+**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
+**Last report:** none
+**Completed phases:** none
 
-## Fazlar
+## Phases
 
-| Faz | Ad | Durum |
+| Phase | Name | Status |
 | --- | --- | --- |
-| 0 | Temel (araç zinciri, spec v0, doğrulayıcı) | aktif |
-| 1 | Veri katmanı (spec → şema, CRUD) | bekliyor |
-| 2 | API ve yetki | bekliyor |
-| 3 | Arayüz çekirdeği (kabuk, liste, form) | bekliyor |
-| 4 | Görünüm dili (kanban, ana-detay, pano, özel sayfa) | bekliyor |
-| 5 | İş mantığı (hook, iş akışı, hesaplanan alan) | bekliyor |
-| 6 | Ajan araçları (MCP, scaffold, eval) | bekliyor |
-| 7 | Low-code stüdyo | bekliyor |
-| 8 | Rapor, baskı, dosya, i18n | bekliyor |
-| 9 | Ürünleşme (Docker, belgeler, demo) | bekliyor |
+| 0 | Foundation (toolchain, spec v0, validator) | active |
+| 1 | Data layer (spec → schema, CRUD) | pending |
+| 2 | API and authorization | pending |
+| 3 | UI core (shell, list, form) | pending |
+| 4 | View language (kanban, master-detail, dashboard, custom page) | pending |
+| 5 | Business logic (hooks, workflow, computed fields) | pending |
+| 6 | Agent tooling (MCP, scaffold, eval) | pending |
+| 7 | Low-code studio | pending |
+| 8 | Reports, print, files, i18n | pending |
+| 9 | Productization (Docker, docs, demo) | pending |
 
-## Faz 0 — Temel
+## Phase 0 — Foundation
 
-| Adım | Durum | Commit |
+| Step | Status | Commit |
 | --- | --- | --- |
-| [01-monorepo-iskelet](steps/faz-0/01-monorepo-iskelet.md) | tamam | d52d1dd |
-| [02-spec-semasi-v0](steps/faz-0/02-spec-semasi-v0.md) | bekliyor | |
-| [03-dogrulayici-cli](steps/faz-0/03-dogrulayici-cli.md) | bekliyor | |
-| [04-ornek-uygulama-spec](steps/faz-0/04-ornek-uygulama-spec.md) | bekliyor | |
-| [05-faz-1-plani](steps/faz-0/05-faz-1-plani.md) | bekliyor | |
+| [01-monorepo-iskelet](steps/faz-0/01-monorepo-iskelet.md) | done | d52d1dd |
+| [02-spec-semasi-v0](steps/faz-0/02-spec-semasi-v0.md) | done | 75ff2ec |
+| [03-dogrulayici-cli](steps/faz-0/03-dogrulayici-cli.md) | pending | |
+| [04-ornek-uygulama-spec](steps/faz-0/04-ornek-uygulama-spec.md) | pending | |
+| [05-faz-1-plani](steps/faz-0/05-faz-1-plani.md) | pending | |
 
-## Son devir notları
+## Latest handoff notes
 
-### 01-monorepo-iskelet — tamam (d52d1dd)
-- Ne var: pnpm workspace (packages/spec, core, cli), tsconfig.base.json (strict, NodeNext, project references), vitest.config.ts, eslint.config.js (typescript-eslint strict + prettier), scripts/progress.py, CI gerçek komutlarla
-- Sonraki adımın kullanacağı: paketler `tsc -b` ile dist/'e derlenir; paketler arası import `@specdesk/<paket>` (workspace:*); CLI `run(argv): {code, out}` (packages/cli/src/index.ts)
-- Çalıştır: `pnpm check && pnpm test` ; `pnpm -s specdesk --version`
-- Karar: `pnpm check` prettier --check'i de içerir; bin dosyası (packages/cli/bin/specdesk.js) shebang nedeniyle SPDX'i 2. satırda taşır
-- Açık/sorun: pnpm esbuild postinstall'ını onaylamadan atlıyor (vitest etkilenmiyor)
+### 02-spec-semasi-v0 — done (75ff2ec)
+- Has: packages/spec/src — schema.ts (Zod, FIELD_SCHEMAS), load.ts (`loadSpec`, `toCanonicalJson`), fs.ts (`loadSpecDir`), source.ts (YAML → line), issues.ts (zod → SDxxx), codes.ts (`CODES` catalog), model.ts (`SpecModel`)
+- Next step uses: `loadSpecDir(dir): Promise<{model?, diagnostics}>`, `formatDiagnostic(d)`, `CODES[code].{title,hint}`; JSON output = `Diagnostic` objects
+- Run: `pnpm test` ; goldens in packages/spec/fixtures/<case>/expected.txt, rewrite with `UPDATE_GOLDEN=1 pnpm test`
+- Decision: D-012 (repo in English), D-013 (codes + one-pass reporting), D-014 (app.yaml + objects/<name>.yaml, shorthands)
+- Open: YAML syntax errors in flow maps are reported one line late (yaml library position); decimal/money precision defaults left to Phase 1
 
-### planlama — tamam
-- Ne var: CLAUDE.md, docs/ (PROJECT, DECISIONS, STATUS, steps/faz-0), LICENSE, NOTICE.md, CI iskeleti
-- Sonraki adımın kullanacağı: D-001..D-011
-- Açık/sorun: Lisans (D-007) kullanıcı kesinleştirene kadar geçici
+### 01-monorepo-iskelet — done (d52d1dd)
+- Has: pnpm workspace (packages/spec, core, cli), tsconfig.base.json (strict, NodeNext, project references), vitest.config.ts, eslint.config.js, scripts/progress.py, CI on real commands
+- Next step uses: packages build to dist/ with `tsc -b`; cross-package imports `@specdesk/<pkg>`; CLI `run(argv): {code, out}` (packages/cli/src/index.ts)
+- Run: `pnpm check && pnpm test` ; `pnpm -s specdesk --version`
+- Decision: `pnpm check` includes prettier --check; bin file carries SPDX on line 2 (shebang); eslint no-non-null-assertion off (noUncheckedIndexedAccess)
 
-## Denenip alınmayanlar
-- (boş)
+### planning — done
+- Has: CLAUDE.md, docs/ (PROJECT, DECISIONS, STATUS, steps/faz-0), LICENSE, NOTICE.md, CI skeleton
+- Open: license (D-007) provisional until the user confirms
+
+## Tried and dropped
+- (none)
