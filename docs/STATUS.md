@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-3/08-ui-e2e
-**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-3/09-faz-4-plani
+**Report counter:** 4/4 (report in 09) completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 3 interim](reports/2026-12-12-faz-3-ara.md)
 **Completed phases:** 0, 1, 2
 
@@ -34,10 +34,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-list-view](steps/faz-3/05-list-view.md) | done | 51e78eb |
 | [06-form-view](steps/faz-3/06-form-view.md) | done | 04364b3 |
 | [07-link-and-table-editors](steps/faz-3/07-link-and-table-editors.md) | done | 3f1c3ae |
-| [08-ui-e2e](steps/faz-3/08-ui-e2e.md) | pending | |
+| [08-ui-e2e](steps/faz-3/08-ui-e2e.md) | done | 7c81cd6 |
 | [09-faz-4-plani](steps/faz-3/09-faz-4-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 08-ui-e2e — done (7c81cd6)
+- Has: packages/ui/src/e2e (global-setup.ts starts server on PGlite in Node; purchasing.test.tsx drives App over HTTP with a cookie jar; users.ts); vitest project `ui-e2e`; goldens pr-form, item-list, supplier-list, supplier-form; scripts/ui-smoke.mjs (`pnpm smoke:ui`) + nightly job `ui-smoke` (run 49040379545 green, screenshots artifact); styles/tokens.test.ts (AA contrast)
+- Next step uses: docs/PROJECT.md Phase 4 section; this phase's notes for the report
+- Run: pnpm vitest run --project ui-e2e
+- Decision: D-051; light success/warning tokens darkened for AA
+- Open: the interim report due at 4/4 is folded into the Phase 3 report (next step); e2e tests in purchasing.test.tsx run in order (the order test uses the request)
 
 ### 07-link-and-table-editors — done (3f1c3ae)
 - Has: ui/src/app/link-picker.tsx (`LinkPicker`, `pickQuery`), table-editor.tsx (`TableEditor`, `newRow`), widgets.tsx (`Widget`, `toApi`, `rowsToApi`, `editableField`, `labelClass`); FormField.table rows have `issues` by child field; fakeSource supports `[like]`
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm vitest run --project ui packages/ui/src/app/form.test.tsx
 - Decision: D-049
 - Open: attachment upload is a placeholder (Phase 8); 'today' default is the UTC date
-
-### 05-list-view — done (51e78eb)
-- Has: ui/src/app/list.tsx (`ListPage`: FilterBar, TanStack Table, pager, skeleton/empty/error, keys); model/filters.ts (`parseFilters`, `addFilter`, `removeFilter`, `toggleSort`, `sortOf`, `pageQuery`, `operatorsFor`, `filterableFields`); components `NativeSelect`; Column has `type`; testing/fake-source.ts (`fakeSource`)
-- Next step uses: ObjectPage form placeholder in app.tsx (`data-testid="page"`) → FormPage; `loadFormView`; fakeSource for tests (insert/update reject today — extend)
-- Run: pnpm vitest run --project ui packages/ui/src/app
-- Decision: D-048 (URL = query string, sort cycle, filter bar, keys)
-- Open: link fields not filterable until the link picker (07)
 
 ## Tried and dropped
 - (none)

@@ -1,8 +1,8 @@
 
 
-### 04-app-shell — done (ddbca91)
-- Has: ui/src/app (App, Root sign-in gate, Shell nav/header, LoginPage, CommandPalette, useApp context); main.tsx; createHttpSource is AppSource (login/logout/spec); @specdesk/spec/browser; server `uiDir` (@fastify/static + SPA fallback); serve finds ui dist-app (`--api-only`)
-- Next step uses: ObjectPage placeholder in app.tsx → replace with list/form screens; useApp() gives model, source, me, lang; QueryClient 401 → login
+### 05-list-view — done (51e78eb)
+- Has: ui/src/app/list.tsx (`ListPage`: FilterBar, TanStack Table, pager, skeleton/empty/error, keys); model/filters.ts (`parseFilters`, `addFilter`, `removeFilter`, `toggleSort`, `sortOf`, `pageQuery`, `operatorsFor`, `filterableFields`); components `NativeSelect`; Column has `type`; testing/fake-source.ts (`fakeSource`)
+- Next step uses: ObjectPage form placeholder in app.tsx (`data-testid="page"`) → FormPage; `loadFormView`; fakeSource for tests (insert/update reject today — extend)
 - Run: pnpm vitest run --project ui packages/ui/src/app
-- Decision: D-047 (SPA served by serve, prefs in localStorage, browser-only spec entry)
-- Open: 401-from-query path untested until 05 adds queries; `/_auth/me` now returns tenant {id,name}
+- Decision: D-048 (URL = query string, sort cycle, filter bar, keys)
+- Open: link fields not filterable until the link picker (07)
