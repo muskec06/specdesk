@@ -1,8 +1,8 @@
 
 
-### 02-view-model — done (92d14d6)
-- Has: packages/ui/src/model — source.ts (`DataSource`, `createHttpSource`, `SourceError`), format.ts (`formatValue`, `recordTitle`), views.ts (`navigation`, `defaultColumns`, `listView`, `formView`, `loadListView`, `loadFormView`); src/node/record-source.ts (`createRecordSource(db, model, ctx)`)
-- Next step uses: `loadListView/loadFormView(source, model, object, …, {lang, roles, userId})` → print view models; examples seed for `--seed`
-- Run: `pnpm -s exec vitest run --project ui`
-- Decision: D-045
-- Open: tests that need PGlite in packages/ui use `// @vitest-environment node` on line 2
+### 03-render-text — done (49b95ef)
+- Has: packages/ui/src/text/render.ts (`renderList`, `renderForm`, `renderNav`, `table`); packages/cli/src/render.ts (`renderCommand`); core data/sample.ts (`sampleData`, `creationOrder`, `SAMPLE_NOW`); goldens packages/cli/fixtures/render/*.txt
+- Next step uses: `navigation(model, {lang, roles})`, `createHttpSource()`, `/_auth/login|me|logout`; serve built UI from packages/ui/dist-app
+- Run: `pnpm specdesk render --text examples/purchasing /purchase_order/@1`
+- Decision: D-046
+- Open: create form does not show defaults yet (today/now) — handle in 06-form-view

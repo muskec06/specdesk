@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-3/06-form-view
-**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-3/07-link-and-table-editors
+**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 3 interim](reports/2026-12-12-faz-3-ara.md)
 **Completed phases:** 0, 1, 2
 
@@ -32,12 +32,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-render-text](steps/faz-3/03-render-text.md) | done | 49b95ef |
 | [04-app-shell](steps/faz-3/04-app-shell.md) | done | ddbca91 |
 | [05-list-view](steps/faz-3/05-list-view.md) | done | 51e78eb |
-| [06-form-view](steps/faz-3/06-form-view.md) | pending | |
+| [06-form-view](steps/faz-3/06-form-view.md) | done | 04364b3 |
 | [07-link-and-table-editors](steps/faz-3/07-link-and-table-editors.md) | pending | |
 | [08-ui-e2e](steps/faz-3/08-ui-e2e.md) | pending | |
 | [09-faz-4-plani](steps/faz-3/09-faz-4-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 06-form-view — done (04364b3)
+- Has: ui/src/app/form.tsx (`FormPage`: Widget per type, ReadOnly, History, delete dialog, leave guard via useBlocker, Ctrl/⌘S); views `loadFormData`, ViewOptions.now (create defaults); spec `defaultValue` (moved from core); App uses createBrowserRouter/createMemoryRouter; fakeSource has insert/update/remove/audit
+- Next step uses: Widget in form.tsx (link and table fields are read-only today: `editable` excludes `f.link`/`f.table`); `source.lookup`/`list` for the picker; FormField.link/table
+- Run: pnpm vitest run --project ui packages/ui/src/app/form.test.tsx
+- Decision: D-049
+- Open: attachment upload is a placeholder (Phase 8); 'today' default is the UTC date
 
 ### 05-list-view — done (51e78eb)
 - Has: ui/src/app/list.tsx (`ListPage`: FilterBar, TanStack Table, pager, skeleton/empty/error, keys); model/filters.ts (`parseFilters`, `addFilter`, `removeFilter`, `toggleSort`, `sortOf`, `pageQuery`, `operatorsFor`, `filterableFields`); components `NativeSelect`; Column has `type`; testing/fake-source.ts (`fakeSource`)
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm vitest run --project ui packages/ui/src/app
 - Decision: D-047 (SPA served by serve, prefs in localStorage, browser-only spec entry)
 - Open: 401-from-query path untested until 05 adds queries; `/_auth/me` now returns tenant {id,name}
-
-### 03-render-text — done (49b95ef)
-- Has: packages/ui/src/text/render.ts (`renderList`, `renderForm`, `renderNav`, `table`); packages/cli/src/render.ts (`renderCommand`); core data/sample.ts (`sampleData`, `creationOrder`, `SAMPLE_NOW`); goldens packages/cli/fixtures/render/*.txt
-- Next step uses: `navigation(model, {lang, roles})`, `createHttpSource()`, `/_auth/login|me|logout`; serve built UI from packages/ui/dist-app
-- Run: `pnpm specdesk render --text examples/purchasing /purchase_order/@1`
-- Decision: D-046
-- Open: create form does not show defaults yet (today/now) — handle in 06-form-view
 
 ## Tried and dropped
 - (none)
