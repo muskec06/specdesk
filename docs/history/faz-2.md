@@ -12,7 +12,7 @@
 | [06-openapi](steps/faz-2/06-openapi.md) | done | d27dcd9 |
 | [07-auth-endpoints](steps/faz-2/07-auth-endpoints.md) | done | ca86f23 |
 | [08-api-e2e](steps/faz-2/08-api-e2e.md) | done | b14d22a |
-| [09-faz-3-plani](steps/faz-2/09-faz-3-plani.md) | pending | |
+| [09-faz-3-plani](steps/faz-2/09-faz-3-plani.md) | done | 939d829 |
 
 ### 01-platform-tables — done (2310c5d)
 - Has: packages/core/src/platform — schema.ts (`PLATFORM_DDL`, `ensurePlatformSchema`, run by applyMigration), password.ts (scrypt), service.ts (`createPlatform(db)`: createTenant/createUser/addMember/checkPassword/issueToken/resolveToken/revokeToken)

@@ -13,7 +13,7 @@ document. The purchasing flow runs over HTTP, and a 100k-row filtered, sorted li
 | 06-openapi | d27dcd9 | OpenAPI 3.1 from the spec, golden, `specdesk openapi`. |
 | 07-auth-endpoints | ca86f23 | Login/logout/me, API keys with role subsets, login limit, `specdesk admin`. |
 | 08-api-e2e | b14d22a | HTTP scenario, 100k perf, nightly PostgreSQL job. |
-| 09-faz-3-plani | (this push) | Phase 3 step files and UI decisions. |
+| 09-faz-3-plani | 939d829 | Phase 3 step files and UI decisions. |
 
 ## Metrics
 | Metric | Value | Previous | Target |

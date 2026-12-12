@@ -39,7 +39,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 ## Latest handoff notes
 
-### 09-faz-3-plani — done (HASH)
+### 09-faz-3-plani — done (939d829)
 - Has: docs/steps/faz-3/01..09; UI decisions D-041..D-044; Phase 2 table and notes in docs/history/faz-2.md; report docs/reports/2026-12-12-faz-2-faz-sonu.md
 - Next step uses: D-041 (stack), D-005/D-006; packages layout like packages/server (package.json, tsconfig reference in root tsconfig.json, vitest include)
 - Run: `python3 scripts/progress.py`
