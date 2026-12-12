@@ -21,6 +21,7 @@
   ],
   "dependencies": {
     "@specdesk/spec": "workspace:*",
-    "@specdesk/core": "workspace:*"
+    "@specdesk/core": "workspace:*",
+    "@specdesk/server": "workspace:*"
   }
 }

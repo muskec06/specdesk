@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  DataError,
+  createPlatform,
+  createRecordService,
+  parseQuery,
+  LIST_LIMIT,
+  type Ctx,
+  type Db,
+  type Doc,
+} from '@specdesk/core';
+import type { SpecModel } from '@specdesk/spec';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { ApiError, QueryError, toHttp } from './errors.js';
+
+export interface ServerOptions {
+  db: Db;
+  model: SpecModel;
+  /** Fastify logger; off by default (tests, CLI prints its own line). */
+  logger?: boolean;
+}
+
+/** Session cookie name (set by the login endpoint, step 07). */
+export const SESSION_COOKIE = 'sd_session';
+export const API_PREFIX = '/api/v1';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    ctx: Ctx;
+  }
+}
+
+/** Token from `Authorization: Bearer <token>` or the session cookie. */
+function tokenOf(req: FastifyRequest): string | undefined {
+  const auth = req.headers.authorization;
+  if (auth?.startsWith('Bearer ')) return auth.slice(7).trim();
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === SESSION_COOKIE) return decodeURIComponent(v.join('='));
+  }
+  return undefined;
+}
+
+/** Version from the body or an `If-Match: "<n>"` header. */
+function versionOf(req: FastifyRequest, body: Record<string, unknown>): number | undefined {
+  if (typeof body['version'] === 'number') return body['version'];
+  const m = /^(?:W\/)?"?(\d+)"?$/.exec(String(req.headers['if-match'] ?? '').trim());
+  return m ? Number(m[1]) : undefined;
+}
+
+function bodyObject(req: FastifyRequest): Record<string, unknown> {
+  const b = req.body;
+  if (b === null || typeof b !== 'object' || Array.isArray(b)) {
+    throw new ApiError('body', 'AP001', 'body must be a JSON object');
+  }
+  return b as Record<string, unknown>;
+}
+
+function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
+  return reply.code(status).header('etag', `"${doc.version}"`).send({ data: doc });
+}
+
+/** A Fastify app serving one app spec as a REST API (D-032). */
+export async function createServer(opts: ServerOptions): Promise<FastifyInstance> {
+  const { db, model } = opts;
+  const app = Fastify({ logger: opts.logger ?? false });
+  const records = createRecordService(db, model);
+  const platform = createPlatform(db);
+  const objects = new Map(model.objects.map((o) => [o.name, o]));
+  const object = (name: string) => {
+    const o = objects.get(name);
+    if (!o) throw new ApiError(name, 'AP003', `object '${name}' is not in the spec`);
+    return o;
+  };
+
+  app.decorateRequest('ctx', null as unknown as Ctx);
+  app.setErrorHandler((e, req, reply) => {
+    const { status, errors } = toHttp(e);
+    if (status >= 500) req.log.error(e);
+    return reply.code(status).send({ errors });
+  });
+  app.setNotFoundHandler((req, reply) => {
+    const { status, errors } = toHttp(
+      new ApiError(req.url, 'AP003', `no route ${req.method} ${req.url}`),
+    );
+    return reply.code(status).send({ errors });
+  });
+
+  await app.register(
+    async (api) => {
+      api.addHook('onRequest', async (req) => {
+        const token = tokenOf(req);
+        const ctx = token ? await platform.resolveToken(token) : undefined;
+        if (!ctx)
+          throw new ApiError('token', 'AU001', token ? 'token is invalid or expired' : 'no token');
+        req.ctx = { tenantId: ctx.tenantId, userId: ctx.userId, roles: ctx.roles };
+      });
+
+      api.get('/_spec', async () => model);
+
+      api.get<{ Params: { object: string } }>('/:object', async (req) => {
+        const def = object(req.params.object);
+        const qs = new URLSearchParams(req.url.split('?')[1] ?? '');
+        const q = parseQuery(def, qs);
+        if (Array.isArray(q)) throw new QueryError(q);
+        const r = await records.list(req.ctx, def.name, q);
+        return {
+          data: r.rows,
+          total: r.total,
+          limit: q.limit ?? LIST_LIMIT.default,
+          offset: q.offset ?? 0,
+        };
+      });
+
+      api.post<{ Params: { object: string } }>('/:object', async (req, reply) => {
+        const def = object(req.params.object);
+        const doc = await records.insert(req.ctx, def.name, bodyObject(req));
+        return sendDoc(reply, doc, 201);
+      });
+
+      api.get<{ Params: { object: string; id: string } }>('/:object/:id', async (req, reply) => {
+        const def = object(req.params.object);
+        const doc = await records.get(req.ctx, def.name, req.params.id);
+        if (!doc) throw notFound(def.name, req.params.id);
+        return sendDoc(reply, doc);
+      });
+
+      api.patch<{ Params: { object: string; id: string } }>('/:object/:id', async (req, reply) => {
+        const def = object(req.params.object);
+        const body = bodyObject(req);
+        const version = versionOf(req, body);
+        if (version === undefined) {
+          throw new ApiError(`${def.name}.version`, 'AP002', 'PATCH needs the record version');
+        }
+        const patch = Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'version'));
+        const doc = await records.update(req.ctx, def.name, req.params.id, { ...patch, version });
+        return sendDoc(reply, doc);
+      });
+
+      api.delete<{ Params: { object: string; id: string } }>('/:object/:id', async (req, reply) => {
+        const def = object(req.params.object);
+        await records.remove(req.ctx, def.name, req.params.id, versionOf(req, {}));
+        return reply.code(204).send();
+      });
+
+      api.get<{ Params: { object: string; id: string }; Querystring: { limit?: string } }>(
+        '/:object/:id/history',
+        async (req) => {
+          const def = object(req.params.object);
+          const limit = req.query.limit === undefined ? undefined : Number(req.query.limit);
+          const data = await records.history(
+            req.ctx,
+            def.name,
+            req.params.id,
+            limit === undefined || Number.isNaN(limit) ? {} : { limit },
+          );
+          return { data };
+        },
+      );
+    },
+    { prefix: API_PREFIX },
+  );
+  return app;
+}
+
+/** Same error as the record service gives for update/remove (no existence leak). */
+function notFound(object: string, id: string): DataError {
+  return new DataError(object, 'DA003', `record ${id} not found`);
+}

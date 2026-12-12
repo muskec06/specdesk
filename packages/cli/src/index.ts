@@ -10,6 +10,7 @@ import {
   type Diagnostic,
 } from '@specdesk/spec';
 import { dbCommand } from './db.js';
+import { serveCommand } from './serve.js';
 
 export interface CliResult {
   code: number;
@@ -27,10 +28,12 @@ const USAGE = [
   '  schema                         print the spec language summary',
   '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '                                 migrate a database to the spec (or DATABASE_URL)',
+  '  serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate]',
+  '                                 serve the REST API at /api/v1 (or DATABASE_URL)',
   '  --version',
 ].join('\n');
 
-const COMMANDS = ['check', 'explain', 'schema', 'db', '--version', '--help'];
+const COMMANDS = ['check', 'explain', 'schema', 'db', 'serve', '--version', '--help'];
 
 const ok = (stdout: string): CliResult => ({ code: 0, stdout, stderr: '' });
 const usageError = (message: string, hint = "run 'specdesk --help'"): CliResult => ({
@@ -63,6 +66,15 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return explain(rest);
     case 'db':
       return dbCommand(rest);
+    case 'serve': {
+      const s = await serveCommand(rest);
+      if (s.close) {
+        const stop = (): void => void s.close!();
+        process.once('SIGINT', stop);
+        process.once('SIGTERM', stop);
+      }
+      return s.result;
+    }
     case 'schema':
       return rest.length ? usageError(`'schema' takes no arguments`) : ok(schemaSummary());
     default:

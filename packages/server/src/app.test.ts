@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { fileURLToPath } from 'node:url';
+import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@specdesk/core';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createServer } from './app.js';
+
+let db: Db;
+let app: FastifyInstance;
+let model: SpecModel;
+const tokens: Record<string, string> = {};
+
+beforeAll(async () => {
+  const r = await loadSpecDir(
+    fileURLToPath(new URL('../../../examples/purchasing', import.meta.url)),
+  );
+  model = r.model!;
+  db = await testDb();
+  await applyMigration(db, toPhysical(model));
+  const pf = createPlatform(db);
+  const t = await pf.createTenant('Acme');
+  const other = await pf.createTenant('Other');
+  for (const role of ['buyer', 'requester', 'approver']) {
+    const u = await pf.createUser({ email: `${role}@acme.test` });
+    await pf.addMember(t.id, u.id, [role]);
+    tokens[role] = (await pf.issueToken(t.id, u.id, { kind: 'api_key' })).token;
+  }
+  const o = await pf.createUser({ email: 'buyer@other.test' });
+  await pf.addMember(other.id, o.id, ['buyer']);
+  tokens['other'] = (await pf.issueToken(other.id, o.id, { kind: 'session' })).token;
+  app = await createServer({ db, model });
+});
+afterAll(async () => {
+  await app.close();
+  await db.close();
+});
+
+type Res = { status: number; body: Record<string, unknown>; headers: Record<string, unknown> };
+async function call(
+  as: string | undefined,
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  url: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Res> {
+  const h: Record<string, string> = { ...headers };
+  if (as) h['authorization'] = `Bearer ${tokens[as] ?? as}`;
+  const r = await app.inject({
+    method,
+    url: `/api/v1${url}`,
+    headers: h,
+    ...(body === undefined ? {} : { payload: body as Record<string, unknown> }),
+  });
+  return { status: r.statusCode, body: r.body ? r.json() : {}, headers: r.headers };
+}
+const firstError = (r: Res): string => {
+  const e = (r.body['errors'] as { target: string; code: string; message: string }[])[0]!;
+  return `${r.status} ${e.target} ${e.code} ${e.message}`;
+};
+
+describe('REST API', () => {
+  it('requires a valid token', async () => {
+    expect(firstError(await call(undefined, 'GET', '/item'))).toBe('401 token AU001 no token');
+    expect(firstError(await call('sdk_nope', 'GET', '/item'))).toBe(
+      '401 token AU001 token is invalid or expired',
+    );
+    const cookie = await app.inject({
+      method: 'GET',
+      url: '/api/v1/item',
+      headers: { cookie: `x=1; sd_session=${tokens['other']}` },
+    });
+    expect(cookie.statusCode).toBe(200);
+  });
+
+  it('serves the canonical model', async () => {
+    const r = await call('buyer', 'GET', '/_spec');
+    expect(r.status).toBe(200);
+    expect(r.body['app']).toMatchObject({ name: 'purchasing' });
+  });
+
+  it('runs create, read, update, delete and history', async () => {
+    const c = await call('buyer', 'POST', '/item', {
+      item_code: 'BOLT-1',
+      item_name: 'Bolt',
+      unit: 'pcs',
+    });
+    expect(c.status).toBe(201);
+    const item = c.body['data'] as { id: string; version: number };
+    expect(c.headers['etag']).toBe('"1"');
+
+    const g = await call('requester', 'GET', `/item/${item.id}`);
+    expect(g.status).toBe(200);
+    expect(g.body['data']).toMatchObject({ item_code: 'BOLT-1' });
+
+    const p = await call(
+      'buyer',
+      'PATCH',
+      `/item/${item.id}`,
+      { item_name: 'Hex bolt' },
+      {
+        'if-match': '"1"',
+      },
+    );
+    expect(p.status).toBe(200);
+    expect(p.body['data']).toMatchObject({ item_name: 'Hex bolt', version: 2 });
+
+    const stale = await call('buyer', 'PATCH', `/item/${item.id}`, { version: 1, unit: 'kg' });
+    expect(firstError(stale)).toBe(`409 item DA004 record ${item.id} is at version 2, not 1`);
+    const noVersion = await call('buyer', 'PATCH', `/item/${item.id}`, { unit: 'kg' });
+    expect(firstError(noVersion)).toBe('428 item.version AP002 PATCH needs the record version');
+
+    const h = await call('buyer', 'GET', `/item/${item.id}/history`);
+    expect((h.body['data'] as { action: string }[]).map((e) => e.action)).toEqual([
+      'update',
+      'insert',
+    ]);
+
+    expect(
+      (await call('buyer', 'DELETE', `/item/${item.id}`, undefined, { 'if-match': '2' })).status,
+    ).toBe(204);
+    expect(firstError(await call('buyer', 'GET', `/item/${item.id}`))).toBe(
+      `404 item DA003 record ${item.id} not found`,
+    );
+  });
+
+  it('lists with the query language', async () => {
+    for (const code of ['A-1', 'A-2', 'B-1']) {
+      await call('buyer', 'POST', '/item', { item_code: code, item_name: code, unit: 'pcs' });
+    }
+    const r = await call('buyer', 'GET', '/item?item_code[like]=A-*&sort=-item_code&limit=1');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ total: 2, limit: 1, offset: 0 });
+    expect((r.body['data'] as { item_code: string }[]).map((d) => d.item_code)).toEqual(['A-2']);
+    const bad = await call('buyer', 'GET', '/item?item_kode=A&limit=0');
+    expect(bad.status).toBe(422);
+    expect((bad.body['errors'] as { code: string }[]).map((e) => e.code)).toEqual([
+      'QL001',
+      'QL005',
+    ]);
+  });
+
+  it('maps errors to status codes with hints', async () => {
+    const v = await call('buyer', 'POST', '/item', { item_name: 'x' });
+    expect(v.status).toBe(422);
+    expect(v.body['errors']).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'DV001',
+          target: 'item.item_code',
+          hint: expect.any(String),
+        }),
+      ]),
+    );
+    expect(firstError(await call('requester', 'POST', '/item', { item_code: 'R' }))).toBe(
+      '403 item PE001 role(s) requester cannot create item',
+    );
+    expect(firstError(await call('buyer', 'GET', '/nothing'))).toBe(
+      "404 nothing AP003 object 'nothing' is not in the spec",
+    );
+    expect(firstError(await call('buyer', 'GET', '/item/123'))).toBe(
+      "404 item DA006 '123' is not a valid id",
+    );
+    const dup = await call('buyer', 'POST', '/item', {
+      item_code: 'A-1',
+      item_name: 'again',
+      unit: 'pcs',
+    });
+    expect(dup.status).toBe(409);
+    const notJson = await app.inject({
+      method: 'POST',
+      url: '/api/v1/item',
+      headers: { authorization: `Bearer ${tokens['buyer']}`, 'content-type': 'application/json' },
+      payload: '{bad',
+    });
+    expect(notJson.statusCode).toBe(400);
+    expect(firstError(await call('buyer', 'POST', '/item', [1]))).toBe(
+      '400 body AP001 body must be a JSON object',
+    );
+    expect((await app.inject({ method: 'GET', url: '/nowhere' })).statusCode).toBe(404);
+  });
+
+  it('keeps tenants apart', async () => {
+    const r = await call('other', 'GET', '/item');
+    expect(r.body).toMatchObject({ total: 0, data: [] });
+  });
+});

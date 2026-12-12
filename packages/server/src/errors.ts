@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  DataError,
+  PlatformError,
+  VALIDATION_CODES,
+  ValidationError,
+  type QueryIssue,
+} from '@specdesk/core';
+
+/** One error in a response body: `{ errors: [ApiIssue] }` (D-032). */
+export interface ApiIssue {
+  target: string;
+  code: string;
+  message: string;
+  hint?: string;
+}
+
+export const API_CODES = {
+  AU001: { status: 401, title: 'not signed in', hint: 'send Authorization: Bearer <token>' },
+  AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
+  AP002: {
+    status: 428,
+    title: 'version required',
+    hint: 'send the record version in the body or an If-Match header',
+  },
+  AP003: { status: 404, title: 'no such route', hint: 'see GET /api/v1/_spec for objects' },
+  AP500: { status: 500, title: 'internal error', hint: 'the server log has details' },
+} as const;
+export type ApiCode = keyof typeof API_CODES;
+
+/** An error raised by the HTTP layer itself. */
+export class ApiError extends Error {
+  constructor(
+    readonly target: string,
+    readonly code: ApiCode,
+    readonly detail: string,
+  ) {
+    super(`${target} ${code} ${detail}`);
+    this.name = 'ApiError';
+  }
+}
+
+/** Query issues reported together (422). */
+export class QueryError extends Error {
+  constructor(readonly issues: QueryIssue[]) {
+    super(issues.map((i) => `${i.target} ${i.code} ${i.message}`).join('\n'));
+    this.name = 'QueryError';
+  }
+}
+
+const DATA_STATUS: Record<string, number> = {
+  DA001: 404,
+  DA003: 404,
+  DA004: 409,
+  DA005: 400,
+  DA006: 404,
+  DA014: 409,
+  PE001: 403,
+};
+
+/** HTTP status and body for any error thrown while handling a request. */
+export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
+  if (e instanceof ValidationError) {
+    return {
+      status: 422,
+      errors: e.issues.map((i) => ({ ...i, hint: VALIDATION_CODES[i.code].hint })),
+    };
+  }
+  if (e instanceof QueryError) return { status: 422, errors: e.issues };
+  if (e instanceof DataError) {
+    return {
+      status: DATA_STATUS[e.code] ?? 422,
+      errors: [{ target: e.target, code: e.code, message: e.detail, hint: e.hint }],
+    };
+  }
+  if (e instanceof PlatformError) {
+    return {
+      status: e.code === 'PL002' ? 409 : 422,
+      errors: [{ target: e.target, code: e.code, message: e.detail }],
+    };
+  }
+  if (e instanceof ApiError) {
+    const c = API_CODES[e.code];
+    return {
+      status: c.status,
+      errors: [{ target: e.target, code: e.code, message: e.detail, hint: c.hint }],
+    };
+  }
+  const fst = e as { code?: string; statusCode?: number; message?: string };
+  if (
+    typeof fst.code === 'string' &&
+    fst.code.startsWith('FST_') &&
+    (fst.statusCode ?? 500) < 500
+  ) {
+    return {
+      status: 400,
+      errors: [
+        {
+          target: 'body',
+          code: 'AP001',
+          message: fst.message ?? 'invalid request',
+          hint: API_CODES.AP001.hint,
+        },
+      ],
+    };
+  }
+  return {
+    status: 500,
+    errors: [
+      { target: 'server', code: 'AP500', message: 'internal error', hint: API_CODES.AP500.hint },
+    ],
+  };
+}

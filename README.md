@@ -44,10 +44,11 @@ pnpm specdesk explain [<code>]       # explain a diagnostic code, e.g. SD030
 pnpm specdesk schema                 # one-page summary of the spec language
 pnpm specdesk db plan <app-dir> --pglite .data/dev    # show schema changes (or DATABASE_URL)
 pnpm specdesk db apply <app-dir> --pglite .data/dev   # apply them (--allow-destructive for drops)
+pnpm specdesk serve <app-dir> --pglite .data/dev      # REST API on :3000/api/v1 (--migrate, --port)
 python3 scripts/progress.py   # step progress and test count
 ```
 
-Packages live under `packages/` (`spec`, `core`, `cli`) and are built with
+Packages live under `packages/` (`spec`, `core`, `server`, `cli`) and are built with
 TypeScript project references (`tsc -b`) into each package's `dist/`.
 
 ### Try the reference app

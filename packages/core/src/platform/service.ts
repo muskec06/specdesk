@@ -42,7 +42,7 @@ export class PlatformError extends Error {
   constructor(
     readonly target: string,
     readonly code: 'PL001' | 'PL002' | 'PL003',
-    detail: string,
+    readonly detail: string,
   ) {
     super(`${target} ${code} ${detail}`);
     this.name = 'PlatformError';
@@ -141,7 +141,7 @@ export function createPlatform(db: Db) {
      */
     async resolveToken(
       token: string,
-    ): Promise<(Ctx & { roles: string[]; tokenId: string }) | undefined> {
+    ): Promise<(Ctx & { userId: string; roles: string[]; tokenId: string }) | undefined> {
       const [row] = await db.query<{
         id: string;
         user_id: string;

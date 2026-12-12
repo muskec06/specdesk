@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { run } from './index.js';
+import { serveCommand } from './serve.js';
+
+const EXAMPLE = relative(
+  process.cwd(),
+  fileURLToPath(new URL('../../../examples/purchasing', import.meta.url)),
+);
+
+describe('specdesk serve', () => {
+  it('refuses an unmigrated database, then serves with --migrate', async () => {
+    const data = join(mkdtempSync(join(tmpdir(), 'specdesk-serve-')), 'pg');
+    const behind = await serveCommand([EXAMPLE, '--pglite', data, '--port', '0']);
+    expect(behind.close).toBeUndefined();
+    expect(behind.result.code).toBe(1);
+    expect(behind.result.stdout.split('\n').at(-1)).toBe(
+      'database is behind the spec; run specdesk db apply or pass --migrate',
+    );
+
+    const s = await serveCommand([EXAMPLE, '--pglite', data, '--port', '0', '--migrate']);
+    try {
+      expect(s.result.code).toBe(0);
+      const [first, second] = s.result.stdout.split('\n');
+      expect(first).toMatch(
+        /^serving purchasing \(4 objects\) on http:\/\/127\.0\.0\.1:\d+\/api\/v1$/,
+      );
+      expect(second).toBe('7 change(s) applied');
+      const base = first!.split(' on ')[1]!;
+      const r = await fetch(`${base}/item`);
+      expect(r.status).toBe(401);
+      expect(await r.json()).toMatchObject({ errors: [{ code: 'AU001' }] });
+    } finally {
+      await s.close?.();
+    }
+  }, 30_000);
+
+  it('checks its arguments', async () => {
+    expect((await run(['serve'])).stderr).toMatch(/^cli serve needs one app directory/);
+    expect((await run(['serve', EXAMPLE, '--port', 'x', '--pglite', 'p'])).stderr).toMatch(
+      /^cli invalid port 'x'/,
+    );
+    expect((await serveCommand([EXAMPLE], {})).result.stderr).toMatch(/^cli no database/);
+  });
+});
