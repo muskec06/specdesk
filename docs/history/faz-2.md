@@ -13,3 +13,10 @@
 - Run: `pnpm test`
 - Decision: D-034 (roles combine; Ctx without roles = trusted code)
 - Open: link targets are not permission-checked (only tenant, DV010)
+
+### 03-audit-log — done (9573a8e)
+- Has: packages/core/src/data/audit.ts (`diffRecords`, `writeAudit`, `readAudit`); table sd_core.audit in platform/schema.ts; `RecordService.history(ctx, object, id, {limit})`
+- Next step uses: `RecordService.list(ctx, object, ListQuery)` — today equality filters only; extend `ListQuery.filter` for operators
+- Run: `pnpm -s exec vitest run packages/core/src/data`
+- Decision: D-035 (audit content and scope)
+- Open: remove() now runs in a transaction; audit has no retention (out of scope)
