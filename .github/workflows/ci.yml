@@ -7,18 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: toolchain present?
-        id: tc
-        run: echo "ready=$([ -f package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
-        if: steps.tc.outputs.ready == 'true'
-        with: { version: 10 }
       - uses: actions/setup-node@v4
-        if: steps.tc.outputs.ready == 'true'
         with: { node-version: 22, cache: pnpm }
-      - if: steps.tc.outputs.ready == 'true'
-        run: pnpm install --frozen-lockfile
-      - if: steps.tc.outputs.ready == 'true'
-        run: pnpm check
-      - if: steps.tc.outputs.ready == 'true'
-        run: pnpm test
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm -s specdesk --version

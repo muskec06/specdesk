@@ -1,0 +1,28 @@
+{
+  "name": "specdesk-monorepo",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "check": "tsc -b --pretty false && eslint . --quiet && prettier --check . --log-level warn",
+    "test": "vitest run --reporter=dot",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "specdesk": "tsc -b && node packages/cli/bin/specdesk.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^3.2.7"
+  }
+}

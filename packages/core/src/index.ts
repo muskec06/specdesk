@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { SPEC_VERSION } from '@specdesk/spec';
+
+/** Spec language version supported by this core build. */
+export const SUPPORTED_SPEC_VERSION: number = SPEC_VERSION;

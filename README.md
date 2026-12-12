@@ -29,3 +29,19 @@ apps quickly, cheaply and correctly.
 
 AGPL-3.0-or-later. Copyright (C) 2026 Mustafa Keceli. Commercial licensing is
 available; see [NOTICE.md](NOTICE.md).
+
+## Development
+
+Requires Node 22 and pnpm 10 (`corepack enable` picks the pinned version).
+
+```bash
+pnpm install          # install workspace dependencies
+pnpm check            # type-check (tsc -b), lint (eslint), format check (prettier)
+pnpm test             # run unit tests (vitest)
+pnpm format           # apply prettier formatting
+pnpm specdesk --version
+python3 scripts/progress.py   # step progress and test count
+```
+
+Packages live under `packages/` (`spec`, `core`, `cli`) and are built with
+TypeScript project references (`tsc -b`) into each package's `dist/`.
