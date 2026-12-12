@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-2/02-permissions
-**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-2/03-audit-log
+**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 1 end](reports/2026-12-12-faz-1-faz-sonu.md)
 **Completed phases:** 0, 1
 
@@ -28,7 +28,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-platform-tables](steps/faz-2/01-platform-tables.md) | done | 2310c5d |
-| [02-permissions](steps/faz-2/02-permissions.md) | pending | |
+| [02-permissions](steps/faz-2/02-permissions.md) | done | 50d4e19 |
 | [03-audit-log](steps/faz-2/03-audit-log.md) | pending | |
 | [04-query-language](steps/faz-2/04-query-language.md) | pending | |
 | [05-rest-server](steps/faz-2/05-rest-server.md) | pending | |
@@ -38,6 +38,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-faz-3-plani](steps/faz-2/09-faz-3-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 02-permissions — done (50d4e19)
+- Has: packages/core/src/data/permissions.ts (`access`, `can`, `demand` → PE001); records.ts applies them (row scope `created_by = userId` for `own`); spec `Permission = {ops, only?: 'own'}` in model.ts, parsed per role in load.ts (`parsePermissions`)
+- Next step uses: write paths in records.ts insert/update/remove (one tx each) for audit rows; `Ctx.userId`
+- Run: `pnpm test`
+- Decision: D-034 (roles combine; Ctx without roles = trusted code)
+- Open: link targets are not permission-checked (only tenant, DV010)
 
 ### 01-platform-tables — done (2310c5d)
 - Has: packages/core/src/platform — schema.ts (`PLATFORM_DDL`, `ensurePlatformSchema`, run by applyMigration), password.ts (scrypt), service.ts (`createPlatform(db)`: createTenant/createUser/addMember/checkPassword/issueToken/resolveToken/revokeToken)
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `python3 scripts/progress.py`
 - Decision: D-029 auth, D-030 permissions, D-031 query language, D-032 REST layout, D-033 no RLS yet
 - Open: license (D-007) provisional
-
-### 07-purchasing-e2e — done (4e55bb9)
-- Has: examples/purchasing as package `@specdesk/example-purchasing` — src/seed.ts (`seed(svc, ctx, opts)`, `loadPurchasing()`, `rng`), src/scenario.test.ts (end-to-end + 10k-row list smoke)
-- Next step uses: perf baseline ~15–25 ms per 50-row page over 10k rows (PGlite, no index on sort field); seed for demo/UI later
-- Run: `pnpm -s exec vitest run examples`
-- Decision: D-028 (examples as workspace packages, perf smoke tests)
-- Open: status changes use system writes until workflow (Phase 5); computed totals still empty
 
 ## Tried and dropped
 - (none)

@@ -54,3 +54,10 @@
 - Run: `pnpm test`
 - Decision: D-027 (naming, counters, id fallback, title_field display only)
 - Open: record renaming not supported; PGlite serializes transactions, so the concurrency test is weak (real PG behaviour relies on the row lock of ON CONFLICT)
+
+### 07-purchasing-e2e — done (4e55bb9)
+- Has: examples/purchasing as package `@specdesk/example-purchasing` — src/seed.ts (`seed(svc, ctx, opts)`, `loadPurchasing()`, `rng`), src/scenario.test.ts (end-to-end + 10k-row list smoke)
+- Next step uses: perf baseline ~15–25 ms per 50-row page over 10k rows (PGlite, no index on sort field); seed for demo/UI later
+- Run: `pnpm -s exec vitest run examples`
+- Decision: D-028 (examples as workspace packages, perf smoke tests)
+- Open: status changes use system writes until workflow (Phase 5); computed totals still empty
