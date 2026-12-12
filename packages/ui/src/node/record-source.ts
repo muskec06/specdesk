@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { createPlatform, createRecordService, parseQuery, type Ctx, type Db } from '@specdesk/core';
+import { QueryError, toHttp } from '@specdesk/server';
+import type { SpecModel } from '@specdesk/spec';
+import { SourceError, type DataSource, type DocLike } from '../model/source.js';
+
+/**
+ * DataSource over the record service, without HTTP (tests, `specdesk render`).
+ * Errors come out exactly as the API would send them.
+ */
+export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSource {
+  const records = createRecordService(db, model);
+  const platform = createPlatform(db);
+  const def = (object: string) => {
+    const d = model.objects.find((o) => o.name === object);
+    if (!d)
+      throw new SourceError(404, [
+        { target: object, code: 'AP003', message: `object '${object}' is not in the spec` },
+      ]);
+    return d;
+  };
+  async function wrap<T>(fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e instanceof SourceError) throw e;
+      const { status, errors } = toHttp(e);
+      if (status >= 500) throw e;
+      throw new SourceError(status, errors);
+    }
+  }
+
+  return {
+    list: (object, query = '') =>
+      wrap(async () => {
+        const q = parseQuery(def(object), new URLSearchParams(query.replace(/^\?/, '')));
+        if (Array.isArray(q)) throw new QueryError(q);
+        const r = await records.list(ctx, object, q);
+        return {
+          rows: r.rows as DocLike[],
+          total: r.total,
+          limit: q.limit ?? 50,
+          offset: q.offset ?? 0,
+        };
+      }),
+    get: (object, id) =>
+      wrap(async () => (await records.get(ctx, object, id)) as DocLike | undefined),
+    insert: (object, input) =>
+      wrap(async () => (await records.insert(ctx, object, input)) as DocLike),
+    update: (object, id, patch) =>
+      wrap(async () => (await records.update(ctx, object, id, patch)) as DocLike),
+    remove: (object, id, version) => wrap(() => records.remove(ctx, object, id, version)),
+    history: (object, id) => wrap(() => records.history(ctx, object, id)),
+    lookup: (object, ids) =>
+      wrap(async () => {
+        if (!ids.length) return [];
+        const r = await records.list(ctx, object, {
+          where: [{ field: 'id', op: 'in', value: ids }],
+          limit: 500,
+        });
+        return r.rows as DocLike[];
+      }),
+    members: () =>
+      wrap(async () =>
+        (await platform.membersOf(ctx.tenantId)).map((u) => ({
+          id: u.id,
+          email: u.email,
+          full_name: u.full_name,
+        })),
+      ),
+    me: () =>
+      wrap(async () => {
+        const u = ctx.userId ? await platform.getUser(ctx.userId) : undefined;
+        return {
+          user: u
+            ? { id: u.id, email: u.email, full_name: u.full_name }
+            : { id: '', email: '', full_name: null },
+          tenant_id: ctx.tenantId,
+          roles: ctx.roles ?? [],
+        };
+      }),
+  };
+}

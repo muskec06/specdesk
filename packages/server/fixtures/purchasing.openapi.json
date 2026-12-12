@@ -201,6 +201,30 @@
         }
       }
     },
+    "/_auth/members": {
+      "get": {
+        "operationId": "list_members",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Active users of this tenant (id, email, full_name)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
     "/_auth/keys": {
       "get": {
         "operationId": "list_keys",

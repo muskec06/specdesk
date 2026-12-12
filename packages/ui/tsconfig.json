@@ -8,5 +8,5 @@
     "types": ["node"]
   },
   "include": ["src"],
-  "references": [{ "path": "../spec" }]
+  "references": [{ "path": "../spec" }, { "path": "../core" }, { "path": "../server" }]
 }

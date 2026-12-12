@@ -123,6 +123,14 @@ export function authRoutes(api: FastifyInstance, platform: Platform, limiter: Lo
     };
   });
 
+  api.get('/_auth/members', async (req) => ({
+    data: (await platform.membersOf(req.ctx.tenantId)).map((u) => ({
+      id: u.id,
+      email: u.email,
+      full_name: u.full_name,
+    })),
+  }));
+
   api.get('/_auth/keys', async (req) => ({
     data: await platform.listKeys(req.ctx.tenantId, req.ctx.userId!),
   }));

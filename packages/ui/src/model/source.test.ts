@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { SourceError, createHttpSource } from './source.js';
+
+type Seen = { url: string; method: string; headers: Record<string, string>; body?: string };
+
+function fakeFetch(responses: [number, unknown][]): { fetch: typeof fetch; seen: Seen[] } {
+  const seen: Seen[] = [];
+  const fn = async (url: string | URL | Request, init: RequestInit = {}) => {
+    seen.push({
+      url: String(url),
+      method: init.method ?? 'GET',
+      headers: init.headers as Record<string, string>,
+      ...(init.body ? { body: String(init.body) } : {}),
+    });
+    const [status, body] = responses.shift() ?? [500, {}];
+    return new Response(status === 204 ? null : JSON.stringify(body), { status });
+  };
+  return { fetch: fn as typeof fetch, seen };
+}
+
+describe('createHttpSource', () => {
+  it('calls the REST API with the token and maps bodies', async () => {
+    const { fetch, seen } = fakeFetch([
+      [200, { data: [{ id: 'a' }], total: 1, limit: 50, offset: 0 }],
+      [201, { data: { id: 'b', version: 1 } }],
+      [204, null],
+      [200, { data: [{ id: 'u', email: 'u@x', full_name: null }] }],
+    ]);
+    const s = createHttpSource({ baseUrl: 'http://h/api/v1/', token: 'sdk_x', fetch });
+    expect(await s.list('item', '?item_code[like]=A*')).toEqual({
+      rows: [{ id: 'a' }],
+      total: 1,
+      limit: 50,
+      offset: 0,
+    });
+    expect(await s.insert('item', { item_code: 'A' })).toEqual({ id: 'b', version: 1 });
+    await s.remove('item', 'b', 1);
+    await s.members();
+    expect(seen.map((x) => `${x.method} ${x.url}`)).toEqual([
+      'GET http://h/api/v1/item?item_code[like]=A*',
+      'POST http://h/api/v1/item',
+      'DELETE http://h/api/v1/item/b',
+      'GET http://h/api/v1/_auth/members',
+    ]);
+    expect(seen[0]!.headers['authorization']).toBe('Bearer sdk_x');
+    expect(seen[1]!.body).toBe('{"item_code":"A"}');
+    expect(seen[2]!.headers['if-match']).toBe('"1"');
+  });
+
+  it('turns error bodies into SourceError and 404 on get into undefined', async () => {
+    const { fetch } = fakeFetch([
+      [
+        422,
+        {
+          errors: [{ target: 'item.item_code', code: 'DV001', message: "'item_code' is required" }],
+        },
+      ],
+      [404, { errors: [{ target: 'item', code: 'DA003', message: 'record x not found' }] }],
+      [500, 'not json'],
+    ]);
+    const s = createHttpSource({ fetch });
+    const e = await s.insert('item', {}).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(SourceError);
+    expect((e as SourceError).status).toBe(422);
+    expect((e as SourceError).lines()).toEqual(["item.item_code DV001 'item_code' is required"]);
+    expect(await s.get('item', 'x')).toBeUndefined();
+    await expect(s.me()).rejects.toThrow('status 500');
+  });
+
+  it('looks up records by id with the in operator', async () => {
+    const { fetch, seen } = fakeFetch([[200, { data: [], total: 0, limit: 500, offset: 0 }]]);
+    const s = createHttpSource({ fetch });
+    expect(await s.lookup('supplier', [])).toEqual([]);
+    await s.lookup('supplier', ['a', 'b']);
+    expect(seen.map((x) => x.url)).toEqual(['/api/v1/supplier?id[in]=a,b&limit=500']);
+  });
+});

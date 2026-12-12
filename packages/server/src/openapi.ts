@@ -399,6 +399,14 @@ const AUTH_PATHS: Json = {
       responses: { '200': json({ type: 'object' }), '401': ERRORS['401'] },
     },
   },
+  '/_auth/members': {
+    get: {
+      operationId: 'list_members',
+      tags: ['auth'],
+      summary: 'Active users of this tenant (id, email, full_name)',
+      responses: { '200': json({ type: 'object' }), '401': ERRORS['401'] },
+    },
+  },
   '/_auth/keys': {
     get: {
       operationId: 'list_keys',

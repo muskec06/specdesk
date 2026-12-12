@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** A record as the API returns it. */
+export type DocLike = {
+  id: string;
+  record_name: string;
+  version: number;
+  [field: string]: unknown;
+};
+
+export interface ListPage {
+  rows: DocLike[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+/** One error of the API error body (D-032). */
+export interface ApiIssue {
+  target: string;
+  code: string;
+  message: string;
+  hint?: string;
+}
+
+export interface Member {
+  id: string;
+  email: string;
+  full_name: string | null;
+}
+
+export interface Me {
+  user: Member;
+  tenant_id: string;
+  roles: string[];
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  user_id: string | null;
+  action: 'insert' | 'update' | 'delete';
+  changes: Record<string, [unknown, unknown]>;
+}
+
+/** An API failure with every issue the server reported. */
+export class SourceError extends Error {
+  constructor(
+    readonly status: number,
+    readonly issues: ApiIssue[],
+  ) {
+    super(issues.map((i) => `${i.target} ${i.code} ${i.message}`).join('\n') || `HTTP ${status}`);
+    this.name = 'SourceError';
+  }
+
+  /** `target CODE message` lines for error states. */
+  lines(): string[] {
+    return this.issues.map((i) => `${i.target} ${i.code} ${i.message}`);
+  }
+}
+
+/** Where screens get data (D-042): HTTP in the browser, the record service in tests and CLI. */
+export interface DataSource {
+  /** `query` is the list query language (D-031), e.g. `status=draft&sort=-order_date`. */
+  list(object: string, query?: string): Promise<ListPage>;
+  get(object: string, id: string): Promise<DocLike | undefined>;
+  insert(object: string, input: Record<string, unknown>): Promise<DocLike>;
+  update(
+    object: string,
+    id: string,
+    patch: Record<string, unknown> & { version: number },
+  ): Promise<DocLike>;
+  remove(object: string, id: string, version?: number): Promise<void>;
+  history(object: string, id: string): Promise<AuditEntry[]>;
+  /** Records by id, for link titles (missing or hidden ids are left out). */
+  lookup(object: string, ids: string[]): Promise<DocLike[]>;
+  members(): Promise<Member[]>;
+  me(): Promise<Me>;
+}
+
+export interface HttpSourceOptions {
+  /** Default `/api/v1`. */
+  baseUrl?: string;
+  /** API key or session token; without it the session cookie is used. */
+  token?: string;
+  fetch?: typeof fetch;
+}
+
+/** DataSource over the REST API. */
+export function createHttpSource(opts: HttpSourceOptions = {}): DataSource {
+  const base = (opts.baseUrl ?? '/api/v1').replace(/\/$/, '');
+  const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
+
+  async function call<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    extra: Record<string, string> = {},
+  ): Promise<T> {
+    const headers: Record<string, string> = { accept: 'application/json', ...extra };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
+    const res = await doFetch(`${base}${path}`, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (res.status === 204) return undefined as T;
+    const text = await res.text();
+    let json: unknown;
+    try {
+      json = text ? JSON.parse(text) : {};
+    } catch {
+      throw new SourceError(res.status, [
+        { target: path, code: 'HTTP', message: `invalid response (${res.status})` },
+      ]);
+    }
+    if (!res.ok) {
+      const issues = (json as { errors?: ApiIssue[] }).errors;
+      throw new SourceError(
+        res.status,
+        issues?.length ? issues : [{ target: path, code: 'HTTP', message: `status ${res.status}` }],
+      );
+    }
+    return json as T;
+  }
+  const enc = encodeURIComponent;
+
+  return {
+    async list(object, query = '') {
+      const r = await call<{ data: DocLike[]; total: number; limit: number; offset: number }>(
+        'GET',
+        `/${enc(object)}${query ? `?${query.replace(/^\?/, '')}` : ''}`,
+      );
+      return { rows: r.data, total: r.total, limit: r.limit, offset: r.offset };
+    },
+    async get(object, id) {
+      try {
+        return (await call<{ data: DocLike }>('GET', `/${enc(object)}/${enc(id)}`)).data;
+      } catch (e) {
+        if (e instanceof SourceError && e.status === 404) return undefined;
+        throw e;
+      }
+    },
+    async insert(object, input) {
+      return (await call<{ data: DocLike }>('POST', `/${enc(object)}`, input)).data;
+    },
+    async update(object, id, patch) {
+      return (await call<{ data: DocLike }>('PATCH', `/${enc(object)}/${enc(id)}`, patch)).data;
+    },
+    async remove(object, id, version) {
+      const ifMatch = version === undefined ? {} : { 'if-match': `"${version}"` };
+      await call('DELETE', `/${enc(object)}/${enc(id)}`, undefined, ifMatch);
+    },
+    async history(object, id) {
+      return (await call<{ data: AuditEntry[] }>('GET', `/${enc(object)}/${enc(id)}/history`)).data;
+    },
+    async lookup(object, ids) {
+      if (!ids.length) return [];
+      const q = `id[in]=${ids.map(enc).join(',')}&limit=500`;
+      return (await this.list(object, q)).rows;
+    },
+    async members() {
+      return (await call<{ data: Member[] }>('GET', '/_auth/members')).data;
+    },
+    async me() {
+      return (await call<{ data: Me }>('GET', '/_auth/me')).data;
+    },
+  };
+}

@@ -16,5 +16,6 @@ export {
   type FieldType,
   type Operation,
 } from './schema.js';
+export { access, can, type Access } from './permissions.js';
 export { QUERY_SYNTAX, schemaSummary } from './summary.js';
 export { didYouMean } from './util.js';

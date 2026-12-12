@@ -84,6 +84,14 @@ describe('auth endpoints', () => {
       token: { kind: 'session' },
     });
 
+    const members = await call('GET', '/_auth/members', { token });
+    expect(members.body.data.map((m: { email: string }) => m.email)).toEqual([
+      'ann@x.test',
+      'bea@x.test',
+      'dan@x.test',
+    ]);
+    expect(Object.keys(members.body.data[0]).sort()).toEqual(['email', 'full_name', 'id']);
+
     const out = await call('POST', '/_auth/logout', { token });
     expect(out.status).toBe(204);
     expect(String(out.headers['set-cookie'])).toContain('Max-Age=0');

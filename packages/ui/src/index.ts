@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 export { cn } from './cn.js';
-export { LANGS, MESSAGES, label, t, type Lang, type MessageKey } from './i18n.js';
+export { LANGS, LOCALES, MESSAGES, label, t, type Lang, type MessageKey } from './i18n.js';
 export {
   Button,
   IconButton,
@@ -36,3 +36,34 @@ export {
   type DialogProps,
   type MenuItem,
 } from './components/overlays.js';
+export { alignOf, formatValue, recordTitle, type FormatOptions } from './model/format.js';
+export {
+  SourceError,
+  createHttpSource,
+  type ApiIssue,
+  type AuditEntry,
+  type DataSource,
+  type DocLike,
+  type HttpSourceOptions,
+  type ListPage,
+  type Me,
+  type Member,
+} from './model/source.js';
+export {
+  MAX_DEFAULT_COLUMNS,
+  defaultColumns,
+  formView,
+  linkTargets,
+  listView,
+  loadFormView,
+  loadListView,
+  loadTitles,
+  navigation,
+  type Cell,
+  type Column,
+  type FormField,
+  type FormViewModel,
+  type ListViewModel,
+  type NavItem,
+  type ViewOptions,
+} from './model/views.js';

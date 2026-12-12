@@ -118,6 +118,14 @@ export function createPlatform(db: Db) {
         WHERE m.user_id = ${userId} ORDER BY t.name, t.id`);
     },
 
+    /** Active users of a tenant (for user links and pickers); no roles or secrets. */
+    async membersOf(tenantId: string): Promise<User[]> {
+      return db.query<User>(sql`
+        SELECT u.id, u.email, u.full_name, u.active FROM sd_core.memberships m
+        JOIN sd_core.users u ON u.id = m.user_id
+        WHERE m.tenant_id = ${tenantId} AND u.active ORDER BY lower(u.email)`);
+    },
+
     /** Live (not revoked) API keys of a user in a tenant; never the secret. */
     async listKeys(tenantId: string, userId: string): Promise<KeyInfo[]> {
       return db.query<KeyInfo>(sql`
