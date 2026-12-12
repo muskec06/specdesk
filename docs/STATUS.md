@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-3/05-list-view
-**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-3/06-form-view
+**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 3 interim](reports/2026-12-12-faz-3-ara.md)
 **Completed phases:** 0, 1, 2
 
@@ -31,13 +31,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-view-model](steps/faz-3/02-view-model.md) | done | 92d14d6 |
 | [03-render-text](steps/faz-3/03-render-text.md) | done | 49b95ef |
 | [04-app-shell](steps/faz-3/04-app-shell.md) | done | ddbca91 |
-| [05-list-view](steps/faz-3/05-list-view.md) | pending | |
+| [05-list-view](steps/faz-3/05-list-view.md) | done | 51e78eb |
 | [06-form-view](steps/faz-3/06-form-view.md) | pending | |
 | [07-link-and-table-editors](steps/faz-3/07-link-and-table-editors.md) | pending | |
 | [08-ui-e2e](steps/faz-3/08-ui-e2e.md) | pending | |
 | [09-faz-4-plani](steps/faz-3/09-faz-4-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-list-view — done (51e78eb)
+- Has: ui/src/app/list.tsx (`ListPage`: FilterBar, TanStack Table, pager, skeleton/empty/error, keys); model/filters.ts (`parseFilters`, `addFilter`, `removeFilter`, `toggleSort`, `sortOf`, `pageQuery`, `operatorsFor`, `filterableFields`); components `NativeSelect`; Column has `type`; testing/fake-source.ts (`fakeSource`)
+- Next step uses: ObjectPage form placeholder in app.tsx (`data-testid="page"`) → FormPage; `loadFormView`; fakeSource for tests (insert/update reject today — extend)
+- Run: pnpm vitest run --project ui packages/ui/src/app
+- Decision: D-048 (URL = query string, sort cycle, filter bar, keys)
+- Open: link fields not filterable until the link picker (07)
 
 ### 04-app-shell — done (ddbca91)
 - Has: ui/src/app (App, Root sign-in gate, Shell nav/header, LoginPage, CommandPalette, useApp context); main.tsx; createHttpSource is AppSource (login/logout/spec); @specdesk/spec/browser; server `uiDir` (@fastify/static + SPA fallback); serve finds ui dist-app (`--api-only`)
@@ -52,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm specdesk render --text examples/purchasing /purchase_order/@1`
 - Decision: D-046
 - Open: create form does not show defaults yet (today/now) — handle in 06-form-view
-
-### 02-view-model — done (92d14d6)
-- Has: packages/ui/src/model — source.ts (`DataSource`, `createHttpSource`, `SourceError`), format.ts (`formatValue`, `recordTitle`), views.ts (`navigation`, `defaultColumns`, `listView`, `formView`, `loadListView`, `loadFormView`); src/node/record-source.ts (`createRecordSource(db, model, ctx)`)
-- Next step uses: `loadListView/loadFormView(source, model, object, …, {lang, roles, userId})` → print view models; examples seed for `--seed`
-- Run: `pnpm -s exec vitest run --project ui`
-- Decision: D-045
-- Open: tests that need PGlite in packages/ui use `// @vitest-environment node` on line 2
 
 ## Tried and dropped
 - (none)

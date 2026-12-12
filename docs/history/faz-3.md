@@ -1,8 +1,8 @@
-# Phase 3 — handoff notes (archived)
 
-### 01-ui-package — done (88d0359)
-- Has: packages/ui — styles/tokens.css (CSS vars + Tailwind `@theme inline`), i18n.ts (`t`, `label`, `Lang`), components/ (button, fields, feedback, overlays), gallery.tsx (Vite entry, `build:app` → dist-app)
-- Next step uses: `label(text, lang)` for spec labels; ui tsconfig references only spec — add `../core` reference for the record-service adapter
+
+### 02-view-model — done (92d14d6)
+- Has: packages/ui/src/model — source.ts (`DataSource`, `createHttpSource`, `SourceError`), format.ts (`formatValue`, `recordTitle`), views.ts (`navigation`, `defaultColumns`, `listView`, `formView`, `loadListView`, `loadFormView`); src/node/record-source.ts (`createRecordSource(db, model, ctx)`)
+- Next step uses: `loadListView/loadFormView(source, model, object, …, {lang, roles, userId})` → print view models; examples seed for `--seed`
 - Run: `pnpm -s exec vitest run --project ui`
-- Decision: none new (D-041 applied); Vitest `projects` node + ui (jsdom, setup polyfills for Radix)
-- Open: import user-event as `{ userEvent }` (NodeNext types)
+- Decision: D-045
+- Open: tests that need PGlite in packages/ui use `// @vitest-environment node` on line 2
