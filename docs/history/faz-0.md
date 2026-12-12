@@ -33,3 +33,10 @@
 - Run: `pnpm test` ; `pnpm -s specdesk check packages/spec/fixtures/values`
 - Decision: D-015 (CLI output contract, 20-diagnostic cap)
 - Open: none
+
+### 04-ornek-uygulama-spec — done (4dadf77)
+- Has: examples/purchasing (app.yaml; objects supplier, item, purchase_request, purchase_order), spec additions `title_field` (SD041) and text `format`
+- Next step uses: PROJECT.md §7 gap list (user object, currency, row permissions, table min rows) when planning Phase 1
+- Run: `pnpm -s specdesk check examples/purchasing` (also in CI and in cli tests)
+- Decision: D-016
+- Open: computed expressions unchecked; see PROJECT.md §7
