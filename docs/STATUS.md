@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-3/02-view-model
-**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-3/03-render-text
+**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 2 end](reports/2026-12-12-faz-2-faz-sonu.md)
 **Completed phases:** 0, 1, 2
 
@@ -28,7 +28,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-ui-package](steps/faz-3/01-ui-package.md) | done | 88d0359 |
-| [02-view-model](steps/faz-3/02-view-model.md) | pending | |
+| [02-view-model](steps/faz-3/02-view-model.md) | done | 92d14d6 |
 | [03-render-text](steps/faz-3/03-render-text.md) | pending | |
 | [04-app-shell](steps/faz-3/04-app-shell.md) | pending | |
 | [05-list-view](steps/faz-3/05-list-view.md) | pending | |
@@ -38,6 +38,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-faz-4-plani](steps/faz-3/09-faz-4-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 02-view-model — done (92d14d6)
+- Has: packages/ui/src/model — source.ts (`DataSource`, `createHttpSource`, `SourceError`), format.ts (`formatValue`, `recordTitle`), views.ts (`navigation`, `defaultColumns`, `listView`, `formView`, `loadListView`, `loadFormView`); src/node/record-source.ts (`createRecordSource(db, model, ctx)`)
+- Next step uses: `loadListView/loadFormView(source, model, object, …, {lang, roles, userId})` → print view models; examples seed for `--seed`
+- Run: `pnpm -s exec vitest run --project ui`
+- Decision: D-045
+- Open: tests that need PGlite in packages/ui use `// @vitest-environment node` on line 2
 
 ### 01-ui-package — done (88d0359)
 - Has: packages/ui — styles/tokens.css (CSS vars + Tailwind `@theme inline`), i18n.ts (`t`, `label`, `Lang`), components/ (button, fields, feedback, overlays), gallery.tsx (Vite entry, `build:app` → dist-app)
