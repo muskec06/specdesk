@@ -3,17 +3,17 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-0/05-faz-1-plani
+**Next step:** faz-1/01-db-adapter
 **Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-12 Phase 0 interim](reports/2026-12-12-faz-0-ara.md)
-**Completed phases:** none
+**Last report:** [2026-12-12 Phase 0 end](reports/2026-12-12-faz-0-faz-sonu.md)
+**Completed phases:** 0
 
 ## Phases
 
 | Phase | Name | Status |
 | --- | --- | --- |
-| 0 | Foundation (toolchain, spec v0, validator) | active |
-| 1 | Data layer (spec → schema, CRUD) | pending |
+| 0 | Foundation (toolchain, spec v0, validator) | done |
+| 1 | Data layer (spec → schema, CRUD) | active |
 | 2 | API and authorization | pending |
 | 3 | UI core (shell, list, form) | pending |
 | 4 | View language (kanban, master-detail, dashboard, custom page) | pending |
@@ -23,17 +23,27 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 8 | Reports, print, files, i18n | pending |
 | 9 | Productization (Docker, docs, demo) | pending |
 
-## Phase 0 — Foundation
+## Phase 1 — Data layer
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-monorepo-iskelet](steps/faz-0/01-monorepo-iskelet.md) | done | d52d1dd |
-| [02-spec-semasi-v0](steps/faz-0/02-spec-semasi-v0.md) | done | 75ff2ec |
-| [03-dogrulayici-cli](steps/faz-0/03-dogrulayici-cli.md) | done | fb7b0d9 |
-| [04-ornek-uygulama-spec](steps/faz-0/04-ornek-uygulama-spec.md) | done | 4dadf77 |
-| [05-faz-1-plani](steps/faz-0/05-faz-1-plani.md) | pending | |
+| [01-db-adapter](steps/faz-1/01-db-adapter.md) | pending | |
+| [02-physical-schema](steps/faz-1/02-physical-schema.md) | pending | |
+| [03-migrations](steps/faz-1/03-migrations.md) | pending | |
+| [04-crud-service](steps/faz-1/04-crud-service.md) | pending | |
+| [05-field-validation](steps/faz-1/05-field-validation.md) | pending | |
+| [06-naming-series](steps/faz-1/06-naming-series.md) | pending | |
+| [07-purchasing-e2e](steps/faz-1/07-purchasing-e2e.md) | pending | |
+| [08-faz-2-plani](steps/faz-1/08-faz-2-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-faz-1-plani — done (69c570d)
+- Has: docs/steps/faz-1/01..08, decisions D-017..D-021, Phase 0 end report, Phase 0 history in docs/history/faz-0.md
+- Next step uses: D-017 (`Db` interface, PGlite + pg adapters), D-018/D-019 (system columns, type mapping)
+- Run: `python3 scripts/progress.py`
+- Decision: D-017 own SQL helpers, D-018 snapshot diff migrations, D-019 type mapping, D-020 tenancy in data layer, D-021 user object in Phase 2
+- Open: license (D-007) provisional; money uses one app-level currency
 
 ### 04-ornek-uygulama-spec — done (4dadf77)
 - Has: examples/purchasing (app.yaml; objects supplier, item, purchase_request, purchase_order), spec additions `title_field` (SD041) and text `format`
@@ -48,13 +58,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm test` ; `pnpm -s specdesk check packages/spec/fixtures/values`
 - Decision: D-015 (CLI output contract, 20-diagnostic cap)
 - Open: none
-
-### 02-spec-semasi-v0 — done (75ff2ec)
-- Has: packages/spec/src — schema.ts (Zod, FIELD_SCHEMAS), load.ts (`loadSpec`, `toCanonicalJson`), fs.ts (`loadSpecDir`), source.ts (YAML → line), issues.ts (zod → SDxxx), codes.ts (`CODES` catalog), model.ts (`SpecModel`)
-- Next step uses: `loadSpecDir(dir): Promise<{model?, diagnostics}>`, `formatDiagnostic(d)`, `CODES[code].{title,hint}`; JSON output = `Diagnostic` objects
-- Run: `pnpm test` ; goldens in packages/spec/fixtures/<case>/expected.txt, rewrite with `UPDATE_GOLDEN=1 pnpm test`
-- Decision: D-012 (repo in English), D-013 (codes + one-pass reporting), D-014 (app.yaml + objects/<name>.yaml, shorthands)
-- Open: YAML syntax errors in flow maps are reported one line late (yaml library position); decimal/money precision defaults left to Phase 1
 
 ## Tried and dropped
 - (none)
