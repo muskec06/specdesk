@@ -11,3 +11,15 @@ export {
   type RecordService,
 } from './records.js';
 export { isUuid, uuidv7 } from './uuid.js';
+export {
+  VALIDATION_CODES,
+  ValidationError,
+  defaultValue,
+  formatFieldIssue,
+  validateRecord,
+  type FieldIssue,
+  type LinkRef,
+  type ValidationCode,
+  type Validated,
+  type WriteOptions,
+} from './validate.js';

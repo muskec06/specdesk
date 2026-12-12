@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Field, ObjectDef } from '@specdesk/spec';
+import { isUuid } from './uuid.js';
+
+export const VALIDATION_CODES = {
+  DV001: { title: 'value required', hint: 'give a value; required fields cannot be empty' },
+  DV002: { title: 'wrong value type', hint: 'give a value of the field type' },
+  DV003: { title: 'text too long', hint: 'shorten the text to max_length' },
+  DV004: { title: 'value too small', hint: 'give a value >= min' },
+  DV005: { title: 'value too large', hint: 'give a value <= max' },
+  DV006: { title: 'not an option', hint: 'use one of the select options' },
+  DV007: { title: 'invalid format', hint: 'give a valid email, phone number or http(s) URL' },
+  DV008: {
+    title: 'too many digits',
+    hint: 'round to the allowed decimal places or use a smaller number',
+  },
+  DV009: {
+    title: 'field cannot be set',
+    hint: 'readonly and computed fields are set by the platform',
+  },
+  DV010: {
+    title: 'linked record not found',
+    hint: 'link to an existing record of the same tenant',
+  },
+  DV011: { title: 'table needs rows', hint: 'add at least one row' },
+  DV012: {
+    title: 'invalid date',
+    hint: 'use YYYY-MM-DD for dates and ISO 8601 with Z or offset for datetimes',
+  },
+} as const;
+export type ValidationCode = keyof typeof VALIDATION_CODES;
+
+export interface FieldIssue {
+  /** `object.field` or `object.table[i].field` */
+  target: string;
+  code: ValidationCode;
+  message: string;
+}
+
+export function formatFieldIssue(i: FieldIssue): string {
+  return `${i.target} ${i.code} ${i.message}\n  hint: ${VALIDATION_CODES[i.code].hint}`;
+}
+
+/** All problems of one write, reported together so the caller can fix them in one go. */
+export class ValidationError extends Error {
+  constructor(readonly issues: FieldIssue[]) {
+    super(issues.map((i) => `${i.target} ${i.code} ${i.message}`).join('\n'));
+    this.name = 'ValidationError';
+  }
+
+  format(): string {
+    return this.issues.map(formatFieldIssue).join('\n');
+  }
+}
+
+/** A link value to check against the database (same tenant, not deleted). */
+export interface LinkRef {
+  target: string;
+  object: string;
+  id: string;
+}
+
+export interface Validated {
+  values: Record<string, unknown>;
+  issues: FieldIssue[];
+  links: LinkRef[];
+}
+
+export interface WriteOptions {
+  /** Platform writes (hooks, workflow) may set readonly fields. */
+  system?: boolean;
+  /** Clock for defaults (tests). */
+  now?: Date;
+}
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/;
+const NUMBER_RE = /^-?(\d+)(?:\.(\d+))?$/;
+const FORMATS = {
+  email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+  phone: /^\+?[0-9][0-9 ()./-]{3,24}$/,
+  url: /^https?:\/\/[^\s]+$/,
+} as const;
+
+const MONEY = { precision: 18, scale: 4 };
+const DECIMAL = { precision: 18, scale: 6 };
+
+function validDate(s: string): boolean {
+  const m = DATE_RE.exec(s);
+  if (!m) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return (
+    d.getUTCFullYear() === Number(m[1]) &&
+    d.getUTCMonth() + 1 === Number(m[2]) &&
+    d.getUTCDate() === Number(m[3])
+  );
+}
+
+/** Default value of a field at `now`, or undefined. */
+export function defaultValue(f: Field, now: Date): unknown {
+  if (f.default === undefined) return undefined;
+  if (f.type === 'date' && f.default === 'today') return now.toISOString().slice(0, 10);
+  if (f.type === 'datetime' && f.default === 'now') return now.toISOString();
+  return f.default;
+}
+
+/**
+ * Checks and normalizes one value. Returns [value, issue?]; numbers stay exact
+ * (decimal/money as strings), datetimes become ISO UTC strings.
+ */
+function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?] {
+  const bad = (code: ValidationCode, message: string): [unknown, FieldIssue] => [
+    v,
+    { target, code, message },
+  ];
+  const typeErr = (want: string) =>
+    bad('DV002', `'${f.name}' must be ${want}, got ${v === null ? 'null' : typeof v}`);
+  switch (f.type) {
+    case 'text':
+    case 'longtext':
+    case 'select': {
+      if (typeof v !== 'string') return typeErr('text');
+      if (f.type === 'select' && !f.options?.some((o) => o.value === v)) {
+        return bad(
+          'DV006',
+          `'${v}' is not an option of '${f.name}' (${f.options?.map((o) => o.value).join('|')})`,
+        );
+      }
+      if (f.required && v.trim() === '') return bad('DV001', `'${f.name}' is required`);
+      if (f.max_length !== undefined && [...v].length > f.max_length) {
+        return bad('DV003', `'${f.name}' has ${[...v].length} characters, max ${f.max_length}`);
+      }
+      if (f.format && v !== '' && !FORMATS[f.format].test(v)) {
+        return bad('DV007', `'${f.name}' is not a valid ${f.format}`);
+      }
+      return [v];
+    }
+    case 'int':
+    case 'decimal':
+    case 'money': {
+      const text =
+        typeof v === 'number' && Number.isFinite(v)
+          ? String(v)
+          : typeof v === 'string'
+            ? v.trim()
+            : undefined;
+      const m = text === undefined ? null : NUMBER_RE.exec(text);
+      if (!m || text === undefined) return typeErr('a number');
+      if (f.type === 'int' && m[2] !== undefined) return typeErr('a whole number');
+      if (f.type !== 'int') {
+        const { precision, scale } =
+          f.type === 'money'
+            ? MONEY
+            : { precision: f.precision ?? DECIMAL.precision, scale: f.scale ?? DECIMAL.scale };
+        const decimals = (m[2] ?? '').replace(/0+$/, '').length;
+        const whole = m[1]!.replace(/^0+(?=\d)/, '').length;
+        if (decimals > scale) return bad('DV008', `'${f.name}' allows ${scale} decimal places`);
+        if (whole > precision - scale)
+          return bad('DV008', `'${f.name}' allows ${precision - scale} digits before the point`);
+      }
+      const n = Number(text);
+      if (f.type === 'int' && !Number.isSafeInteger(n))
+        return bad('DV005', `'${f.name}' is too large`);
+      if (f.min !== undefined && n < f.min)
+        return bad('DV004', `'${f.name}' is ${text}, min ${f.min}`);
+      if (f.max !== undefined && n > f.max)
+        return bad('DV005', `'${f.name}' is ${text}, max ${f.max}`);
+      return [f.type === 'int' ? n : text];
+    }
+    case 'bool':
+      return typeof v === 'boolean' ? [v] : typeErr('true or false');
+    case 'date':
+      if (typeof v !== 'string') return typeErr('a date text');
+      return validDate(v) ? [v] : bad('DV012', `'${f.name}' is not a valid date: '${v}'`);
+    case 'datetime': {
+      if (typeof v !== 'string') return typeErr('a datetime text');
+      const d = new Date(v);
+      if (!DATETIME_RE.test(v) || Number.isNaN(d.getTime()) || !validDate(v.slice(0, 10))) {
+        return bad('DV012', `'${f.name}' is not a valid datetime: '${v}'`);
+      }
+      return [d.toISOString()];
+    }
+    case 'link':
+      return isUuid(v) ? [v] : typeErr('a record id');
+    case 'attachment':
+      return typeof v === 'object' ? [v] : typeErr('attachment metadata');
+    case 'table':
+      return [v];
+  }
+}
+
+function checkFields(
+  fields: readonly Field[],
+  input: Record<string, unknown>,
+  prefix: string,
+  mode: 'insert' | 'update',
+  opts: WriteOptions,
+  out: Validated,
+  values: Record<string, unknown>,
+): void {
+  const now = opts.now ?? new Date();
+  for (const f of fields) {
+    const target = `${prefix}.${f.name}`;
+    const given = Object.hasOwn(input, f.name);
+    let v = input[f.name];
+    if (given && (f.computed !== undefined || (f.readonly && !opts.system))) {
+      out.issues.push({
+        target,
+        code: 'DV009',
+        message: `'${f.name}' is ${f.computed !== undefined ? 'computed' : 'readonly'}`,
+      });
+      continue;
+    }
+    if (!given) {
+      if (mode === 'update') continue;
+      v = defaultValue(f, now);
+      if (v === undefined) {
+        if (f.required && f.computed === undefined) {
+          out.issues.push({
+            target,
+            code: f.type === 'table' ? 'DV011' : 'DV001',
+            message:
+              f.type === 'table' ? `'${f.name}' needs at least one row` : `'${f.name}' is required`,
+          });
+        }
+        continue;
+      }
+    }
+    if (v === null || v === undefined) {
+      if (f.required)
+        out.issues.push({ target, code: 'DV001', message: `'${f.name}' is required` });
+      else values[f.name] = null;
+      continue;
+    }
+    if (f.type === 'table') {
+      if (!Array.isArray(v)) {
+        out.issues.push({ target, code: 'DV002', message: `'${f.name}' must be a list of rows` });
+        continue;
+      }
+      if (f.required && v.length === 0) {
+        out.issues.push({ target, code: 'DV011', message: `'${f.name}' needs at least one row` });
+      }
+      values[f.name] = v.map((row: unknown, i) => {
+        const r = (typeof row === 'object' && row !== null ? row : {}) as Record<string, unknown>;
+        const rowValues: Record<string, unknown> = {};
+        if (r['id'] !== undefined) rowValues['id'] = r['id'];
+        for (const k of Object.keys(r))
+          if (k !== 'id' && k !== 'idx' && !f.fields?.some((c) => c.name === k))
+            rowValues[k] = r[k];
+        checkFields(f.fields ?? [], r, `${prefix}.${f.name}[${i}]`, 'insert', opts, out, rowValues);
+        return rowValues;
+      });
+      continue;
+    }
+    const [norm, issue] = checkValue(f, v, target);
+    if (issue) out.issues.push(issue);
+    else {
+      values[f.name] = norm;
+      if (f.type === 'link') out.links.push({ target, object: f.to!, id: norm as string });
+    }
+  }
+}
+
+/**
+ * Validates a write against the object's spec. Insert applies defaults and requires
+ * required fields; update checks only the given fields. Unknown keys are passed
+ * through untouched (the record service rejects them).
+ */
+export function validateRecord(
+  object: ObjectDef,
+  input: Record<string, unknown>,
+  mode: 'insert' | 'update',
+  opts: WriteOptions = {},
+): Validated {
+  const out: Validated = { values: {}, issues: [], links: [] };
+  const known = new Set(object.fields.map((f) => f.name));
+  for (const k of Object.keys(input)) if (!known.has(k)) out.values[k] = input[k];
+  checkFields(object.fields, input, object.name, mode, opts, out, out.values);
+  return out;
+}

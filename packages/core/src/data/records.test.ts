@@ -7,6 +7,7 @@ import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/store.js';
 import { toPhysical } from '../schema/physical.js';
 import { DataError } from './errors.js';
+import { ValidationError } from './validate.js';
 import { createRecordService, type Ctx, type RecordService } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
 
@@ -33,7 +34,9 @@ async function failure(fn: () => Promise<unknown>): Promise<string> {
     () => undefined,
     (x: unknown) => x,
   );
-  if (!(e instanceof DataError)) throw new Error(`expected DataError, got ${String(e)}`);
+  if (!(e instanceof DataError) && !(e instanceof ValidationError)) {
+    throw new Error(`expected DataError or ValidationError, got ${String(e)}`);
+  }
   return e.message;
 }
 
@@ -129,9 +132,11 @@ describe('record service', () => {
     expect(inB.rows.some((r) => r.id === s.id)).toBe(false);
     // A link to another tenant's record is not found either.
     const other = await supplier(B);
-    await expect(
-      svc.insert(A, 'purchase_order', { supplier: other.id, order_date: '2026-12-12' }),
-    ).resolves.toBeDefined(); // DB-level FK only checks existence; tenant check of links comes in faz-1/05.
+    expect(
+      await failure(() => svc.insert(A, 'purchase_order', { supplier: other.id, lines: [] })),
+    ).toBe(
+      `purchase_order.lines DV011 'lines' needs at least one row\npurchase_order.supplier DV010 supplier ${other.id} not found`,
+    );
   });
 
   it('lists with filters, sort and paging', async () => {
@@ -159,33 +164,64 @@ describe('record service', () => {
     );
   });
 
-  it('reports constraint errors at the field', async () => {
-    expect(await failure(() => svc.insert(A, 'supplier', {}))).toBe(
-      "supplier.supplier_name DA011 'supplier_name' is required",
+  it('validates all fields at once before writing', async () => {
+    expect(
+      await failure(() => svc.insert(A, 'supplier', { payment_terms_days: 999, email: 'x' })),
+    ).toBe(
+      [
+        "supplier.supplier_name DV001 'supplier_name' is required",
+        "supplier.email DV007 'email' is not a valid email",
+        "supplier.payment_terms_days DV005 'payment_terms_days' is 999, max 365",
+      ].join('\n'),
     );
-    expect(
-      await failure(() =>
-        svc.insert(A, 'supplier', { supplier_name: 'x', payment_terms_days: 999 }),
-      ),
-    ).toMatch(/^supplier\.payment_terms_days DA013 /);
     const s = await supplier();
-    expect(
-      await failure(() => svc.insert(A, 'supplier', { supplier_name: s['supplier_name'] })),
-    ).toBe("supplier.supplier_name DA014 value of 'supplier_name' is already used");
-    expect(
-      await failure(() =>
-        svc.insert(A, 'purchase_order', { supplier: uuidv7(), order_date: '2026-12-12' }),
-      ),
-    ).toBe("purchase_order.supplier DA012 linked record for 'supplier' not found");
+    const i = await item();
     expect(
       await failure(() =>
         svc.insert(A, 'purchase_order', {
           supplier: s.id,
-          order_date: '2026-12-12',
-          lines: [{ qty: 1 }],
+          lines: [{ qty: '1.2345', price: 1 }],
+          grand_total: 5,
         }),
       ),
-    ).toMatch(/^purchase_order\.lines\[0\]\.item DA011 /);
+    ).toBe(
+      [
+        "purchase_order.lines[0].item DV001 'item' is required",
+        "purchase_order.lines[0].qty DV008 'qty' allows 3 decimal places",
+        "purchase_order.grand_total DV009 'grand_total' is computed",
+      ].join('\n'),
+    );
+    // Defaults: order_date = today (UTC), status = draft, line tax_rate = 20.
+    const po = await svc.insert(A, 'purchase_order', {
+      supplier: s.id,
+      lines: [{ item: i.id, qty: 1, price: 2 }],
+    });
+    expect(po).toMatchObject({
+      order_date: new Date().toISOString().slice(0, 10),
+      status: 'draft',
+    });
+    expect((po['lines'] as Record<string, unknown>[])[0]).toMatchObject({ tax_rate: '20.00' });
+    // Readonly fields: refused from callers, allowed for platform writes.
+    expect(
+      await failure(() =>
+        svc.update(A, 'purchase_order', po.id, { version: 1, status: 'approved' }),
+      ),
+    ).toMatch(/^purchase_order\.status DV009 'status' is readonly$/);
+    const sys = await svc.update(
+      A,
+      'purchase_order',
+      po.id,
+      { version: 1, status: 'approved' },
+      { system: true },
+    );
+    expect(sys['status']).toBe('approved');
+  });
+
+  it('still maps database-only errors to fields', async () => {
+    const s = await supplier();
+    expect(
+      await failure(() => svc.insert(A, 'supplier', { supplier_name: s['supplier_name'] })),
+    ).toBe("supplier.supplier_name DA014 value of 'supplier_name' is already used");
     expect(await failure(() => svc.insert(A, 'supplier', { supplier_name: 'y', fax: '1' }))).toBe(
       "supplier.fax DA002 unknown field 'fax'",
     );
@@ -195,10 +231,5 @@ describe('record service', () => {
     expect(await failure(() => svc.get(A, 'supplier', '42'))).toBe(
       "supplier DA006 '42' is not a valid id",
     );
-    expect(
-      await failure(() =>
-        svc.insert(A, 'item', { item_code: 'z', item_name: 'z', unit: 'pcs', last_price: 'abc' }),
-      ),
-    ).toMatch(/^item DA015 invalid input syntax/);
   });
 });

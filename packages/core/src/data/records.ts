@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { SpecModel } from '@specdesk/spec';
+import type { ObjectDef, SpecModel } from '@specdesk/spec';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
 import { DataError } from './errors.js';
 import { isUuid, uuidv7 } from './uuid.js';
+import { ValidationError, validateRecord, type Validated, type WriteOptions } from './validate.js';
 
 /** Who is acting. Every query is limited to `tenantId` (D-020). */
 export interface Ctx {
@@ -30,10 +31,17 @@ export interface ListResult {
 }
 
 export interface RecordService {
-  insert(ctx: Ctx, object: string, input: Input): Promise<Doc>;
+  /** Validates (DVxxx, all issues at once), applies defaults, then writes. */
+  insert(ctx: Ctx, object: string, input: Input, opts?: WriteOptions): Promise<Doc>;
   get(ctx: Ctx, object: string, id: string): Promise<Doc | undefined>;
   /** `patch.version` must equal the stored version (optimistic locking). */
-  update(ctx: Ctx, object: string, id: string, patch: Input & { version: number }): Promise<Doc>;
+  update(
+    ctx: Ctx,
+    object: string,
+    id: string,
+    patch: Input & { version: number },
+    opts?: WriteOptions,
+  ): Promise<Doc>;
   /** Soft delete. With `version`, fails when the record changed meanwhile. */
   remove(ctx: Ctx, object: string, id: string, version?: number): Promise<void>;
   /** Parent rows only (no child tables), newest first unless sorted. */
@@ -55,6 +63,7 @@ const READABLE_SYSTEM = [
 const HIDDEN = new Set(['tenant_id', 'deleted_at', 'parent_id']);
 
 interface ObjectInfo {
+  def: ObjectDef;
   table: Table;
   /** Writable scalar fields of the parent table. */
   fields: Set<string>;
@@ -70,6 +79,7 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
   for (const t of physical.tables) {
     if (t.parent) continue;
     objects.set(t.name, {
+      def: model.objects.find((o) => o.name === t.name)!,
       table: t,
       fields: new Set(t.columns.filter((c) => !c.system).map((c) => c.name)),
       children: new Map(
@@ -159,10 +169,36 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
     return doc;
   }
 
+  /** Throws ValidationError for schema issues and for links outside the tenant (DV010). */
+  async function checkLinks(tx: Db, ctx: Ctx, checked: Validated): Promise<void> {
+    const issues = [...checked.issues];
+    const byObject = new Map<string, Set<string>>();
+    for (const l of checked.links) {
+      if (!byObject.has(l.object)) byObject.set(l.object, new Set());
+      byObject.get(l.object)!.add(l.id);
+    }
+    const found = new Set<string>();
+    for (const [target, ids] of byObject) {
+      const t = objects.get(target)?.table;
+      if (!t) continue;
+      const rows = await tx.query<{ id: string }>(
+        sql`SELECT id FROM ${ref(t)} WHERE id = ANY(${[...ids]}::uuid[]) AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`,
+      );
+      for (const r of rows) found.add(`${target}:${r.id}`);
+    }
+    for (const l of checked.links) {
+      if (!found.has(`${l.object}:${l.id}`)) {
+        issues.push({ target: l.target, code: 'DV010', message: `${l.object} ${l.id} not found` });
+      }
+    }
+    if (issues.length) throw new ValidationError(issues);
+  }
+
   return {
-    async insert(ctx, object, input) {
+    async insert(ctx, object, input, opts = {}) {
       const o = info(object);
-      const { cols, children } = split(object, o, input);
+      const checked = validateRecord(o.def, input, 'insert', opts);
+      const { cols, children } = split(object, o, checked.values);
       const id = uuidv7();
       const names = [
         'id',
@@ -181,6 +217,7 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
         ...cols.map(([, v]) => v),
       ];
       return db.transaction(async (tx) => {
+        await checkLinks(tx, ctx, checked);
         await guard(o.table, object, () =>
           tx.query(
             sql`INSERT INTO ${ref(o.table)} (${join(names.map((n) => ident(n)))}) VALUES (${join(values)})`,
@@ -197,11 +234,12 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       return read(db, ctx, object, id);
     },
 
-    async update(ctx, object, id, patch) {
+    async update(ctx, object, id, patch, opts = {}) {
       const o = info(object);
       checkId(object, id);
       const { version, ...rest } = patch;
-      const { cols, children } = split(object, o, rest);
+      const checked = validateRecord(o.def, rest, 'update', opts);
+      const { cols, children } = split(object, o, checked.values);
       const sets = [
         ...cols.map(([k, v]) => sql`${ident(k)} = ${v}`),
         sql`version = version + 1`,
@@ -209,6 +247,7 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
         sql`updated_by = ${ctx.userId ?? null}`,
       ];
       return db.transaction(async (tx) => {
+        await checkLinks(tx, ctx, checked);
         const done = await guard(o.table, object, () =>
           tx.query(sql`UPDATE ${ref(o.table)} SET ${join(sets)}
             WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND version = ${version}
