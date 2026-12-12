@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field, ObjectDef } from '@specdesk/spec';
+import { defaultValue, type Field, type ObjectDef } from '@specdesk/spec';
 import { isUuid } from './uuid.js';
 
 export const VALIDATION_CODES = {
@@ -94,14 +94,6 @@ function validDate(s: string): boolean {
     d.getUTCMonth() + 1 === Number(m[2]) &&
     d.getUTCDate() === Number(m[3])
   );
-}
-
-/** Default value of a field at `now`, or undefined. */
-export function defaultValue(f: Field, now: Date): unknown {
-  if (f.default === undefined) return undefined;
-  if (f.type === 'date' && f.default === 'today') return now.toISOString().slice(0, 10);
-  if (f.type === 'datetime' && f.default === 'now') return now.toISOString();
-  return f.default;
 }
 
 /**

@@ -58,6 +58,7 @@ export {
   formView,
   linkTargets,
   listView,
+  loadFormData,
   loadFormView,
   loadListView,
   loadTitles,

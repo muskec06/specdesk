@@ -174,7 +174,7 @@ describe('list states', () => {
   it('offers create on an empty list', async () => {
     setup('/item');
     await userEvent.click(await screen.findByRole('button', { name: 'New Item' }));
-    expect((await screen.findByTestId('page')).textContent).toBe('item/new');
+    expect(await screen.findByRole('heading', { name: 'New Item' })).toBeTruthy();
   });
 
   it('offers to clear filters when nothing matches', async () => {
@@ -209,7 +209,7 @@ describe('list keyboard', () => {
     await userEvent.keyboard('{End}');
     expect(document.activeElement).toBe(dataRows()[4]);
     await userEvent.keyboard('{Enter}');
-    expect((await screen.findByTestId('page')).textContent).toBe('purchase_order/po5');
+    expect(await screen.findByRole('heading', { name: 'PO-2027-00005' })).toBeTruthy();
   });
 
   it('selects the whole page from the header checkbox', async () => {
@@ -224,10 +224,10 @@ describe('list keyboard', () => {
     await waitFor(() => expect(dataRows()).toHaveLength(50));
     await userEvent.click(screen.getByRole('button', { name: '+ Add filter' }));
     await userEvent.type(screen.getByLabelText('Value'), 'n');
-    expect(screen.queryByTestId('page')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'New Purchase Order' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await userEvent.keyboard('n');
-    expect((await screen.findByTestId('page')).textContent).toBe('purchase_order/new');
+    expect(await screen.findByRole('heading', { name: 'New Purchase Order' })).toBeTruthy();
   });
 
   it('hides create from roles without it', async () => {
@@ -235,6 +235,6 @@ describe('list keyboard', () => {
     await waitFor(() => expect(dataRows()).toHaveLength(50));
     expect(screen.queryByRole('button', { name: 'New' })).toBeNull();
     await userEvent.keyboard('n');
-    expect(screen.queryByTestId('page')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'New Purchase Order' })).toBeNull();
   });
 });

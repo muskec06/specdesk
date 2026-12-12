@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { resolve } from 'node:path';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { SourceError, type DocLike } from '../model/source.js';
+import { fakeSource, fakeUser } from '../testing/fake-source.js';
+import { App } from './app.js';
+
+let model: SpecModel;
+
+beforeAll(async () => {
+  model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
+    .model!;
+});
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+const bolt = (): DocLike => ({
+  id: 'i1',
+  record_name: 'i1',
+  version: 1,
+  created_by: fakeUser.id,
+  item_code: 'B-10',
+  item_name: 'Bolt M10',
+  unit: 'pcs',
+  last_price: '0.25',
+  active: true,
+});
+
+function setup(path: string, roles = ['buyer']) {
+  const source = fakeSource({
+    model,
+    roles,
+    signedIn: true,
+    records: { item: [bolt()], supplier: [] },
+  });
+  render(<App source={source} initialPath={path} />);
+  return source;
+}
+
+const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+
+describe('create', () => {
+  it('fills defaults, saves and opens the new record', async () => {
+    const source = setup('/item/new');
+    expect(await screen.findByRole('heading', { name: 'New Item' })).toBeTruthy();
+    expect(field('Unit').value).toBe('pcs');
+    expect(screen.getByRole('checkbox', { name: 'Active' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    await userEvent.type(field('Code'), 'N-8');
+    await userEvent.type(field('Name'), 'Nut M8');
+    await userEvent.selectOptions(field('Unit'), 'kg');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('heading', { name: 'Nut M8' })).toBeTruthy();
+    expect(source.writes).toEqual([
+      'insert item {"item_code":"N-8","item_name":"Nut M8","unit":"kg","active":true}',
+    ]);
+  });
+
+  it('shows date defaults and read-only defaults', async () => {
+    setup('/purchase_request/new', ['requester']);
+    await screen.findByRole('heading', { name: 'New Purchase Request' });
+    expect(field('Request date').value).toBe(new Date().toISOString().slice(0, 10));
+    expect(field('Status').textContent).toBe('Draft');
+  });
+
+  it('shows every API issue at its field or at the top', async () => {
+    const source = setup('/item/new');
+    await screen.findByRole('heading', { name: 'New Item' });
+    source.insert = () =>
+      Promise.reject(
+        new SourceError(422, [
+          { target: 'item.item_code', code: 'DV001', message: "'item_code' is required" },
+          { target: 'item.item_name', code: 'DV003', message: 'longer than 140' },
+          { target: 'item', code: 'DA005', message: 'item_code B-10 already exists' },
+        ]),
+      );
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText("DV001 'item_code' is required")).toBeTruthy();
+    expect(field('Code').getAttribute('aria-invalid')).toBe('true');
+    expect(field('Code').getAttribute('aria-describedby')).toBe('f-item_code-error');
+    expect(screen.getByText('DV003 longer than 140')).toBeTruthy();
+    expect(
+      within(screen.getByRole('alert')).getByText('item DA005 item_code B-10 already exists'),
+    ).toBeTruthy();
+  });
+});
+
+describe('edit', () => {
+  it('saves changed fields with the version on Ctrl+S', async () => {
+    const source = setup('/item/i1');
+    await screen.findByRole('heading', { name: 'Bolt M10' });
+    expect(field('Last price').textContent).toBe('€0.25');
+    await userEvent.clear(field('Name'));
+    await userEvent.type(field('Name'), 'Bolt M12');
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    await userEvent.keyboard('{Control>}s{/Control}');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(source.writes).toEqual(['update item i1 {"version":1,"item_name":"Bolt M12"}']);
+    expect(screen.getByRole('heading', { name: 'Bolt M12' })).toBeTruthy();
+    // The next save carries the new version.
+    await userEvent.type(field('Code'), 'X');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(source.writes[1]).toBe('update item i1 {"version":2,"item_code":"B-10X"}'),
+    );
+  });
+
+  it('offers reload on a version conflict', async () => {
+    const source = setup('/item/i1');
+    await screen.findByRole('heading', { name: 'Bolt M10' });
+    source.records['item']![0] = { ...bolt(), item_name: 'Bolt M10 zinc', version: 2 };
+    await userEvent.type(field('Code'), 'Z');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Someone else changed this record');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByRole('heading', { name: 'Bolt M10 zinc' })).toBeTruthy();
+    expect(field('Code').value).toBe('B-10');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is read-only without update permission', async () => {
+    setup('/item/i1', ['approver']);
+    await screen.findByRole('heading', { name: 'Bolt M10' });
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(field('Name').textContent).toBe('Bolt M10');
+  });
+
+  it('says when the record is not there', async () => {
+    setup('/item/nope');
+    expect(await screen.findByText('Record not found, or you may not see it.')).toBeTruthy();
+  });
+});
+
+describe('delete and leave', () => {
+  it('deletes after confirmation and returns to the list', async () => {
+    const source = setup('/item/i1');
+    await screen.findByRole('heading', { name: 'Bolt M10' });
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Bolt M10?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('Nothing here yet')).toBeTruthy();
+    expect(source.writes).toEqual(['remove item i1 1']);
+  });
+
+  it('asks before leaving with unsaved changes', async () => {
+    setup('/item/i1');
+    await screen.findByRole('heading', { name: 'Bolt M10' });
+    await userEvent.type(field('Name'), '!');
+    await userEvent.click(screen.getByRole('link', { name: 'Supplier' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    expect(field('Name').value).toBe('Bolt M10!');
+    await userEvent.click(screen.getByRole('link', { name: 'Supplier' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Discard changes' }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Supplier' })).toBeTruthy();
+  });
+
+  it('shows the history with field changes', async () => {
+    const source = setup('/item/i1');
+    source.audit.push(
+      { id: 'a1', at: '2027-01-15T09:00:00Z', user_id: 'u1', action: 'insert', changes: {} },
+      {
+        id: 'a2',
+        at: '2027-01-16T10:30:00Z',
+        user_id: 'u1',
+        action: 'update',
+        changes: { item_name: ['Bolt', 'Bolt M10'], unit: ['kg', 'pcs'] },
+      },
+    );
+    await screen.findByRole('heading', { name: 'Bolt M10' });
+    await userEvent.click(screen.getByText('History'));
+    const panel = screen.getByText('History').closest('details')!;
+    expect(await screen.findByText('Name: Bolt → Bolt M10')).toBeTruthy();
+    expect(screen.getByText('Unit: Kilogram → Pieces')).toBeTruthy();
+    expect(within(panel).getAllByText(/Rita Requester/)).toHaveLength(2);
+  });
+});

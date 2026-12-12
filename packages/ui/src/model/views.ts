@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { access, can, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec/browser';
+import {
+  access,
+  can,
+  defaultValue,
+  type Field,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
 import type { ApiIssue, DataSource, DocLike, ListPage } from './source.js';
@@ -11,6 +18,8 @@ export interface ViewOptions {
   /** Current user id; decides `own` permissions in the form actions. */
   userId?: string;
   timeZone?: string;
+  /** Clock for create-form defaults (`today`, `now`); default: the current time. */
+  now?: Date;
 }
 
 export interface NavItem {
@@ -251,8 +260,13 @@ export function formView(
     used.add(i);
     return `${i.code} ${i.message}`;
   };
+  const now = o.now ?? new Date();
   const valueOf = (f: Field): unknown =>
-    extra.values && f.name in extra.values ? extra.values[f.name] : doc?.[f.name];
+    extra.values && f.name in extra.values
+      ? extra.values[f.name]
+      : doc
+        ? doc[f.name]
+        : defaultValue(f, now);
 
   const fields: FormField[] = def.fields
     .filter((f) => !f.hidden)
@@ -347,9 +361,20 @@ export async function loadFormView(
   id: string | undefined,
   o: ViewOptions,
 ): Promise<FormViewModel | undefined> {
+  const data = await loadFormData(source, model, object, id);
+  return data && formView(model, object, data.doc, o, { titles: data.titles });
+}
+
+/** A record (none for create) and the titles of its links; undefined when not found. */
+export async function loadFormData(
+  source: DataSource,
+  model: SpecModel,
+  object: string,
+  id: string | undefined,
+): Promise<{ doc: DocLike | undefined; titles: Map<string, string> } | undefined> {
   const def = objectDef(model, object);
   const doc = id === undefined ? undefined : await source.get(object, id);
   if (id !== undefined && !doc) return undefined;
   const titles = await loadTitles(source, model, linkTargets(def, doc ? [doc] : []));
-  return formView(model, object, doc, o, { titles });
+  return { doc, titles };
 }

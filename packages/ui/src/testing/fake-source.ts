@@ -4,6 +4,7 @@ import type { SpecModel } from '@specdesk/spec/browser';
 import {
   SourceError,
   type AppSource,
+  type AuditEntry,
   type DocLike,
   type Me,
   type Session,
@@ -19,6 +20,11 @@ export interface FakeOptions {
 }
 
 export type FakeSource = AppSource & {
+  /** Records by object; tests may change them behind the UI's back. */
+  records: Record<string, DocLike[]>;
+  /** Every write as `insert|update|remove object id? json`. */
+  writes: string[];
+  audit: AuditEntry[];
   /** Every `list` call as `object?query`. */
   calls: string[];
   signedIn: boolean;
@@ -45,7 +51,15 @@ export function fakeSource(o: FakeOptions): FakeSource {
     tenant: { id: 't1', name: 'Acme' },
     roles: o.roles,
   });
+  let seq = 0;
+  const conflict = () =>
+    new SourceError(409, [
+      { target: 'version', code: 'DA004', message: 'the record was changed by someone else' },
+    ]);
   const src: FakeSource = {
+    records,
+    writes: [],
+    audit: [],
     calls: [],
     signedIn: o.signedIn ?? false,
     listError: o.listError,
@@ -97,10 +111,33 @@ export function fakeSource(o: FakeOptions): FakeSource {
       });
     },
     get: (object, id) => Promise.resolve(records[object]?.find((r) => r.id === id)),
-    insert: () => Promise.reject(new Error('not in the fake')),
-    update: () => Promise.reject(new Error('not in the fake')),
-    remove: () => Promise.reject(new Error('not in the fake')),
-    history: () => Promise.resolve([]),
+    insert(object, input) {
+      src.writes.push(`insert ${object} ${JSON.stringify(input)}`);
+      const doc: DocLike = { ...input, id: `new${++seq}`, record_name: `NEW-${seq}`, version: 1 };
+      (records[object] ??= []).push(doc);
+      return Promise.resolve(doc);
+    },
+    update(object, id, patch) {
+      src.writes.push(`update ${object} ${id} ${JSON.stringify(patch)}`);
+      const list = records[object] ?? [];
+      const i = list.findIndex((r) => r.id === id);
+      if (i < 0) return Promise.reject(new SourceError(404, []));
+      if (list[i]!.version !== patch.version) return Promise.reject(conflict());
+      const doc: DocLike = { ...list[i]!, ...patch, version: list[i]!.version + 1 };
+      list[i] = doc;
+      return Promise.resolve(doc);
+    },
+    remove(object, id, version) {
+      src.writes.push(`remove ${object} ${id} ${version}`);
+      const list = records[object] ?? [];
+      const i = list.findIndex((r) => r.id === id);
+      if (i >= 0 && version !== undefined && list[i]!.version !== version) {
+        return Promise.reject(conflict());
+      }
+      if (i >= 0) list.splice(i, 1);
+      return Promise.resolve();
+    },
+    history: () => Promise.resolve(src.audit),
     lookup: (object, ids) =>
       Promise.resolve((records[object] ?? []).filter((r) => ids.includes(r.id))),
     members: () => Promise.resolve([fakeUser]),

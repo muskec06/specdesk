@@ -7,6 +7,7 @@ import {
   createPlatform,
   createRecordService,
   ensurePlatformSchema,
+  SAMPLE_NOW,
   sampleData,
   toPhysical,
   type Ctx,
@@ -93,6 +94,7 @@ export async function renderCommand(
 
   let db: Db;
   let ctx: Ctx;
+  let now = new Date();
   if (real) {
     db = v.pglite !== undefined ? await createPgliteDb(v.pglite) : createPgDb(url!);
     await ensurePlatformSchema(db);
@@ -113,12 +115,13 @@ export async function renderCommand(
     ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
   } else {
     ({ db, ctx } = await sampleDb(model));
+    now = SAMPLE_NOW;
   }
   if (v.as !== undefined) ctx = { ...ctx, roles: [v.as] };
 
   try {
     const source = createRecordSource(db, model, ctx);
-    const o: ViewOptions = { lang, roles: ctx.roles!, userId: ctx.userId! };
+    const o: ViewOptions = { lang, roles: ctx.roles!, userId: ctx.userId!, now };
     const [path = '', query = ''] = route.split('?');
     const [object, id, ...more] = path.split('/').filter(Boolean);
     if (more.length) return usage(`unknown route '${route}'`);

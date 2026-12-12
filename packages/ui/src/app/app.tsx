@@ -2,11 +2,20 @@
 import type { SpecModel } from '@specdesk/spec/browser';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useParams } from 'react-router';
+import {
+  Navigate,
+  Route,
+  RouterProvider,
+  Routes,
+  createBrowserRouter,
+  createMemoryRouter,
+  useParams,
+} from 'react-router';
 import { Spinner } from '../components/feedback.js';
-import { label, t, type Lang } from '../i18n.js';
+import { t, type Lang } from '../i18n.js';
 import { SourceError, type AppSource, type Me } from '../model/source.js';
 import { AppContext, loadPrefs, savePrefs, useApp, type AppState, type Theme } from './context.js';
+import { FormPage } from './form.js';
 import { ListPage } from './list.js';
 import { LoginPage } from './login.js';
 import { Shell } from './shell.js';
@@ -29,22 +38,14 @@ function Home() {
   );
 }
 
-/** Object screens; the form arrives in faz-3/06. */
+/** Object screens: list, or form for one record (`new` = create). */
 function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
-  const { model, lang } = useApp();
+  const { model } = useApp();
   const { object = '', id } = useParams();
   const def = model.objects.find((o) => o.name === object);
   if (!def) return <Navigate to="/" replace />;
   if (mode === 'list') return <ListPage key={def.name} def={def} />;
-  const title = label(def.label, lang);
-  return (
-    <section>
-      <h1 className="text-xl font-semibold">{title}</h1>
-      <p className="text-sm text-muted" data-testid="page">
-        {`${object}/${id ?? 'new'}`}
-      </p>
-    </section>
-  );
+  return <FormPage key={`${def.name}/${id ?? ''}`} def={def} id={id} />;
 }
 
 type Status =
@@ -142,15 +143,13 @@ function Root({ source }: { source: AppSource }) {
   );
 }
 
-/** The whole app: sign-in gate, shell and routes (D-041). */
+/** The whole app: sign-in gate, shell and routes (D-041); a data router for leave guards. */
 export function App({ source, initialPath }: AppProps): ReactNode {
-  return initialPath === undefined ? (
-    <BrowserRouter>
-      <Root source={source} />
-    </BrowserRouter>
-  ) : (
-    <MemoryRouter initialEntries={[initialPath]}>
-      <Root source={source} />
-    </MemoryRouter>
-  );
+  const [router] = useState(() => {
+    const routes = [{ path: '*', element: <Root source={source} /> }];
+    return initialPath === undefined
+      ? createBrowserRouter(routes)
+      : createMemoryRouter(routes, { initialEntries: [initialPath] });
+  });
+  return <RouterProvider router={router} />;
 }

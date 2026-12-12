@@ -1,8 +1,8 @@
 [form purchase_request new] New Purchase Request
 Subject*: —
-Request date*: —
+Request date*: Jan 15, 2027
 Needed by: —
-Status: — (read-only)
+Status: Draft (read-only)
 Reason: —
 Items*: 0 row(s)
 Estimated total: — (read-only)

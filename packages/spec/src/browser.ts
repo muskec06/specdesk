@@ -6,3 +6,4 @@
 export type * from './model.js';
 export type { FieldType, Operation } from './schema.js';
 export { access, can, type Access } from './permissions.js';
+export { defaultValue } from './defaults.js';

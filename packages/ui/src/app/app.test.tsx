@@ -101,8 +101,7 @@ describe('command palette', () => {
     await userEvent.type(input, 'new purch');
     expect(options()).toEqual(['New Purchase Request']);
     await userEvent.keyboard('{Enter}');
-    expect(await screen.findByTestId('page')).toBeTruthy();
-    expect(screen.getByTestId('page').textContent).toBe('purchase_request/new');
+    expect(await screen.findByRole('heading', { name: 'New Purchase Request' })).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
   });
 

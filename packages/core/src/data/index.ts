@@ -24,10 +24,10 @@ export {
   type SortKey,
 } from './query.js';
 export { isUuid, uuidv7 } from './uuid.js';
+export { defaultValue } from '@specdesk/spec';
 export {
   VALIDATION_CODES,
   ValidationError,
-  defaultValue,
   formatFieldIssue,
   validateRecord,
   type FieldIssue,
