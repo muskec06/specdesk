@@ -1,0 +1,24 @@
+object: item
+label: { en: Item, tr: Ürün }
+title_field: item_name
+fields:
+  item_code: { type: text, label: { en: Code, tr: Kod }, required: true, unique: true, max_length: 50 }
+  item_name: { type: text, label: { en: Name, tr: Ad }, required: true, max_length: 140, index: true }
+  unit:
+    type: select
+    label: { en: Unit, tr: Birim }
+    required: true
+    default: pcs
+    options:
+      - { value: pcs, label: { en: Pieces, tr: Adet } }
+      - { value: kg, label: { en: Kilogram, tr: Kilogram } }
+      - box
+  default_supplier: { type: link, to: supplier, label: { en: Default supplier, tr: Varsayılan tedarikçi } }
+  last_price: { type: money, label: { en: Last price, tr: Son fiyat }, min: 0, readonly: true }
+  active: { type: bool, label: { en: Active, tr: Aktif }, default: true }
+  description: { type: longtext, label: { en: Description, tr: Açıklama } }
+  photo: { type: attachment, label: { en: Image, tr: Görsel }, accept: [ image/png, image/jpeg ], renamed_from: image }
+permissions:
+  buyer: all
+  approver: [read]
+  requester: [read]

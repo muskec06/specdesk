@@ -152,6 +152,10 @@ export interface AppSource extends DataSource {
   spec(): Promise<SpecModel>;
   /** Studio check results (GET /_studio/check); only when `me.studio`. */
   studioCheck?(): Promise<StudioCheck>;
+  /** Spec files with their tags (GET /_studio/files). */
+  studioFiles?(): Promise<{ path: string; tag: string }[]>;
+  /** New object from the compact field form (POST /_studio/object). */
+  studioCreateObject?(name: string, fields: string): Promise<StudioWriteResult>;
   /** A spec file's text and tag (GET /_studio/file). */
   studioFile?(path: string): Promise<StudioFileText>;
   /** Patch a spec file (POST /_studio/patch); 409 when `base` is stale. */
@@ -306,6 +310,13 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async studioCheck() {
       return (await call<{ data: StudioCheck }>('GET', '/_studio/check')).data;
+    },
+    async studioFiles() {
+      return (await call<{ data: { path: string; tag: string }[] }>('GET', '/_studio/files')).data;
+    },
+    async studioCreateObject(name, fields) {
+      return (await call<{ data: StudioWriteResult }>('POST', '/_studio/object', { name, fields }))
+        .data;
     },
     async studioFile(path) {
       return (await call<{ data: StudioFileText }>('GET', `/_studio/file?path=${enc(path)}`)).data;

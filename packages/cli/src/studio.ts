@@ -15,6 +15,7 @@ import {
 } from '@specdesk/server';
 import { checkDir } from './index.js';
 import { appFile, patchYaml, SPEC_PATH } from './mcp-write.js';
+import { scaffoldObject } from './scaffold.js';
 
 /** Short content tag of a file text. */
 export const tagOf = (text: string): string =>
@@ -122,5 +123,23 @@ export function createStudioBackend(appDir: string): StudioBackend {
       return save(file, yaml, opts.dryRun, []);
     },
     check: () => check(),
+    async createObject(name, fields) {
+      const r = await scaffoldObject(dir, name, fields);
+      if (r.code !== 0) {
+        const line = (r.stderr || r.stdout).split('\n')[0]!.replace(/^cli /, '');
+        throw new StudioError('ST001', name, line);
+      }
+      const path = `objects/${name}.yaml`;
+      const text = await readFile(join(dir, path), 'utf8');
+      const c = await check();
+      return {
+        ok: c.ok,
+        written: true,
+        tag: tagOf(text),
+        text,
+        changes: [r.stdout.split('\n')[0]!],
+        diagnostics: c.diagnostics,
+      };
+    },
   };
 }

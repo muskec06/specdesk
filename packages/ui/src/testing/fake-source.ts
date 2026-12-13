@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** An in-memory AppSource for UI tests: canned records, simple eq filters, sort and paging. */
 import type { SpecModel } from '@specdesk/spec/browser';
-import { parseDocument } from 'yaml';
+import { parseDocument, type Scalar, type YAMLMap } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
 import type { StudioCheck, StudioDiagnostic, StudioWriteResult } from '../model/studio.js';
 import {
@@ -344,10 +344,39 @@ export function withoutViews(model: SpecModel): SpecModel {
 function studioFake(
   files: Record<string, string>,
   diagnose: (path: string, text: string) => StudioDiagnostic[] = () => [],
-): Pick<AppSource, 'studioFile' | 'studioPatch'> {
+): Pick<AppSource, 'studioFile' | 'studioPatch' | 'studioFiles' | 'studioCreateObject'> {
   const tags: Record<string, number> = {};
   const tag = (p: string) => `v${tags[p] ?? 1}`;
   return {
+    studioFiles: () =>
+      Promise.resolve(
+        Object.keys(files)
+          .sort()
+          .map((path) => ({ path, tag: tag(path) })),
+      ),
+    studioCreateObject(name, fields) {
+      const path = `objects/${name}.yaml`;
+      if (files[path] !== undefined)
+        return Promise.reject(
+          new SourceError(400, [
+            { target: name, code: 'ST001', message: `object '${name}' already exists` },
+          ]),
+        );
+      const lines = fields.split(',').map((f) => {
+        const [n, type = 'text'] = f.split(':');
+        const req = type.endsWith('!');
+        return `  ${n}: { type: ${type.replace('!', '')}${req ? ', required: true' : ''} }`;
+      });
+      files[path] = `object: ${name}\nfields:\n${lines.join('\n')}\n`;
+      return Promise.resolve({
+        ok: true,
+        written: true,
+        tag: tag(path),
+        text: files[path],
+        changes: [`wrote ${path}`],
+        diagnostics: [],
+      });
+    },
     studioFile: (path) =>
       files[path] === undefined
         ? Promise.reject(
@@ -363,7 +392,22 @@ function studioFake(
       const changes: string[] = [];
       for (const op of ops) {
         const at = op.at.split('.').map((x) => (/^\d+$/.test(x) ? Number(x) : x));
-        if (op.remove) {
+        if (op.rename !== undefined || op.move !== undefined) {
+          const parent = doc.getIn(at.slice(0, -1), true) as YAMLMap | undefined;
+          const i = parent?.items.findIndex((p) => (p.key as Scalar).value === at.at(-1)) ?? -1;
+          if (!parent || i < 0)
+            return Promise.reject(
+              new SourceError(400, [{ target: op.at, code: 'ST001', message: 'nothing there' }]),
+            );
+          if (op.rename !== undefined) {
+            parent.items[i]!.key = doc.createNode(op.rename);
+            changes.push(`renamed ${op.at} to ${op.rename}`);
+          } else {
+            const [item] = parent.items.splice(i, 1);
+            parent.items.splice(Math.max(0, Math.min(parent.items.length, i + op.move!)), 0, item!);
+            changes.push(`moved ${op.at}`);
+          }
+        } else if (op.remove) {
           doc.deleteIn(at);
           changes.push(`removed ${op.at}`);
         } else {

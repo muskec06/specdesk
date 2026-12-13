@@ -9,7 +9,16 @@ import { stripTypeScriptTypes } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import ts from 'typescript';
-import { isMap, isPair, isSeq, parseDocument, type Document } from 'yaml';
+import {
+  isMap,
+  isPair,
+  isScalar,
+  isSeq,
+  parseDocument,
+  type Document,
+  type Pair,
+  type Scalar,
+} from 'yaml';
 import { z } from 'zod';
 import { checkDir, type CliResult } from './index.js';
 import { removeFromMenu } from './scaffold.js';
@@ -45,15 +54,39 @@ async function writeAndCheck(dir: string, file: string, text: string, dry: boole
   return { ...r, stdout: `wrote ${relative(dir, file)}\n${r.stdout}` };
 }
 
-type PatchOp = { at: string; set?: unknown; remove?: boolean };
+/**
+ * One patch step. `rename` and `move` (studio, D-094) rename a map key in place or move an
+ * item by that many places; the MCP tool only exposes set and remove.
+ */
+export type PatchOp = {
+  at: string;
+  set?: unknown;
+  remove?: boolean;
+  rename?: string;
+  move?: number;
+};
 
 /**
  * The YAML node for a patch value, so later ops can reach inside it. A small map or list joins
  * a parent whose items are all one-line flow collections in the same flow style.
  */
-function valueNode(doc: Document, parent: unknown, value: unknown): unknown {
+function valueNode(doc: Document, parent: unknown, value: unknown, existing?: unknown): unknown {
   if (value === null || typeof value !== 'object') return value;
   const node = doc.createNode(value);
+  // Replacing a list or map whose items were one-line collections: new items look the same.
+  if ((isSeq(existing) || isMap(existing)) && (isSeq(node) || isMap(node))) {
+    const old = existing.items.map((i) => (isPair(i) ? i.value : i));
+    const oldFlow =
+      old.some((v) => isMap(v) || isSeq(v)) &&
+      old.every((v) => !(isMap(v) || isSeq(v)) || v.flow === true);
+    if (oldFlow)
+      for (const i of node.items as unknown[]) {
+        const v: unknown = isPair(i) ? i.value : i;
+        if (isMap(v) || isSeq(v)) v.flow = true;
+      }
+    node.flow = existing.flow ?? false;
+    return node;
+  }
   const siblings = isMap(parent) || isSeq(parent) ? parent.items : [];
   const values = siblings.map((i) => (isPair(i) ? i.value : i));
   const flowSiblings =
@@ -102,7 +135,30 @@ export function patchYaml(
         return fail(`'${op.at}' appends only to a list`, 'point at a list, e.g. blocks.-');
       path[path.length - 1] = parent.items.length;
     }
-    if (op.remove) {
+    if (op.rename !== undefined || op.move !== undefined) {
+      const key = path.at(-1);
+      const items = isMap(parent) || isSeq(parent) ? parent.items : undefined;
+      const i = isMap(parent)
+        ? parent.items.findIndex((p) => isPair(p) && isScalar(p.key) && p.key.value === key)
+        : typeof key === 'number'
+          ? key
+          : -1;
+      if (!items || i < 0 || i >= items.length)
+        return fail(`nothing at '${op.at}'`, 'check the path with objects');
+      if (op.rename !== undefined) {
+        if (!isMap(parent) || !/^[a-z][a-z0-9_]*$/.test(op.rename))
+          return fail(`cannot rename '${op.at}' to '${op.rename}'`, 'rename map keys to a_name');
+        if (parent.has(op.rename))
+          return fail(`'${op.rename}' already exists`, 'pick another name');
+        (parent.items[i] as Pair<Scalar>).key = doc.createNode(op.rename) as Scalar;
+        log.push(`renamed ${path.join('.')} to ${op.rename}`);
+      } else {
+        const to = Math.min(items.length - 1, Math.max(0, i + Math.trunc(op.move!)));
+        const [item] = items.splice(i, 1);
+        items.splice(to, 0, item!);
+        log.push(`moved ${path.join('.')} to place ${to + 1}`);
+      }
+    } else if (op.remove) {
       if (!doc.hasIn(path)) return fail(`nothing at '${op.at}'`, 'check the path with objects');
       doc.deleteIn(path);
       log.push(`removed ${path.join('.')}`);
@@ -112,7 +168,7 @@ export function patchYaml(
       if (parent !== undefined && parent !== null && !isMap(parent) && !isSeq(parent))
         return fail(`'${op.at}' is inside a plain value`, 'set the parent instead');
       log.push(`${doc.hasIn(path) ? 'replaced' : 'added'} ${path.join('.')}`);
-      doc.setIn(path, valueNode(doc, parent, op.set));
+      doc.setIn(path, valueNode(doc, parent, op.set, doc.getIn(path, true)));
     }
   }
   // No folding: long one-line fields stay on one line, as people and agents wrote them.

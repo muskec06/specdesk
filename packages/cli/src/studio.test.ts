@@ -9,13 +9,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   addFieldOps,
   editOps,
+  headOps,
+  moveOps,
   objectFields,
+  objectHead,
   removeFieldOps,
+  renameOps,
+  settingOps,
   type PatchOp,
 } from '@specdesk/ui/node';
 import { run } from './index.js';
 import { createStudioBackend, tagOf } from './studio.js';
 
+const APP = resolve(import.meta.dirname, '../../../examples/purchasing');
 const GOLDEN = resolve(import.meta.dirname, '../fixtures/studio');
 const root = mkdtempSync(join(tmpdir(), 'specdesk-studio-'));
 const dir = join(root, 'app');
@@ -175,6 +181,58 @@ describe('object editor writes', () => {
     const file = join(GOLDEN, 'supplier-edited.yaml');
     if (process.env['UPDATE_GOLDEN']) writeFileSync(file, read(path));
     expect(read(path)).toBe(readFileSync(file, 'utf8'));
+  });
+});
+
+describe('object editor settings writes', () => {
+  it('renames in place with renamed_from, moves and sets options (golden)', async () => {
+    const path = 'objects/item.yaml';
+    const original = read(path);
+    writeFileSync(join(dir, path), readFileSync(join(APP, path), 'utf8'));
+    const be = createStudioBackend(dir);
+    const { rows } = objectFields(read(path), 'en');
+    const row = (n: string) => rows.find((r) => r.name === n)!;
+    const ops = [
+      ...settingOps(row('unit'), 'options', 'pcs|kg|box'),
+      ...settingOps(row('item_code'), 'max_length', '50'),
+      ...(renameOps(rows, row('image'), 'photo', true) as PatchOp[]),
+      ...moveOps(row('active'), -2),
+      ...headOps(objectHead(read(path), 'tr'), { label: 'Ürün' }, 'tr'),
+    ];
+    const r = await be.patch(path, ops, { dryRun: false, base: tagOf(read(path)) });
+    expect(r.changes).toEqual([
+      'replaced fields.unit.options',
+      'replaced fields.item_code.max_length',
+      'renamed fields.image to photo',
+      'added fields.photo.renamed_from',
+      'moved fields.active to place 6',
+      'replaced label.tr',
+    ]);
+    // The item form still lists `image`: the check points at it (rename does not edit views).
+    expect(r.ok).toBe(false);
+    expect(r.diagnostics.map((d) => `${d.file} ${d.code}`)).toEqual(['views/item.yaml VW002']);
+    const file = join(GOLDEN, 'item-settings.yaml');
+    if (process.env['UPDATE_GOLDEN']) writeFileSync(file, read(path));
+    expect(read(path)).toBe(readFileSync(file, 'utf8'));
+    writeFileSync(join(dir, path), original);
+  });
+
+  it('creates an object from the compact field form', async () => {
+    const created = await call('POST', '/object', {
+      name: 'book',
+      fields: 'title:text!,pages:int',
+    });
+    expect(created.status).toBe(200);
+    expect(created.data).toMatchObject({ ok: true, written: true });
+    expect(read('objects/book.yaml')).toMatch(/title:/);
+    const again = await call('POST', '/object', { name: 'book', fields: 'a:text' });
+    expect([again.status, again.error!.code]).toEqual([400, 'ST001']);
+    expect(again.error!.message).toMatch(/already exists/);
+    const bad = await call('POST', '/patch', {
+      path: 'objects/book.yaml',
+      ops: [{ at: 'fields.title', rename: 7 }],
+    });
+    expect(bad.status).toBe(400);
   });
 });
 

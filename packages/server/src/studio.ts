@@ -40,6 +40,10 @@ export interface PatchOp {
   at: string;
   set?: unknown;
   remove?: boolean;
+  /** Rename the map key at `at` in place (D-094). */
+  rename?: string;
+  /** Move the item at `at` by this many places (D-094). */
+  move?: number;
 }
 
 /** Thrown by a backend for a request it refuses; mapped to ST001 (400), ST002 (409), ST004 (404). */
@@ -68,6 +72,8 @@ export interface StudioBackend {
     opts: { dryRun: boolean; base?: string },
   ): Promise<StudioWriteResult>;
   check(): Promise<{ ok: boolean; summary: string; diagnostics: StudioDiagnostic[] }>;
+  /** New object from the compact field form of `scaffold object` (`a:text!,b:link>x`). */
+  createObject(name: string, fields: string): Promise<StudioWriteResult>;
 }
 
 export interface StudioOptions {
@@ -121,9 +127,19 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
       const ops = bd['ops'];
       if (!Array.isArray(ops) || ops.length === 0)
         throw new ApiError('ops', 'AP001', "'ops' must be a non-empty list");
-      for (const op of ops)
-        if (op === null || typeof op !== 'object' || typeof (op as PatchOp).at !== 'string')
-          throw new ApiError('ops', 'AP001', 'each op needs at: "<path>" and set or remove');
+      for (const op of ops as PatchOp[])
+        if (
+          op === null ||
+          typeof op !== 'object' ||
+          typeof op.at !== 'string' ||
+          (op.rename !== undefined && typeof op.rename !== 'string') ||
+          (op.move !== undefined && typeof op.move !== 'number')
+        )
+          throw new ApiError(
+            'ops',
+            'AP001',
+            'each op needs at: "<path>" and set, remove, rename or move',
+          );
       return {
         data: await b.patch(str(bd, 'path'), ops as PatchOp[], writeOpts(bd)).catch(asApi),
       };
@@ -133,5 +149,9 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
       return { data: await b.write(str(bd, 'path'), str(bd, 'yaml'), writeOpts(bd)).catch(asApi) };
     });
     s.get('/_studio/check', async () => ({ data: await b.check() }));
+    s.post('/_studio/object', async (req) => {
+      const bd = body(req);
+      return { data: await b.createObject(str(bd, 'name'), str(bd, 'fields')).catch(asApi) };
+    });
   });
 }

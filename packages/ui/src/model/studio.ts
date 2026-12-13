@@ -72,6 +72,8 @@ export function studioModel(
   check: StudioCheck,
   lang: Lang = 'en',
   selected?: { kind: string; name: string },
+  /** Spec files on disk (GET /_studio/files): object files the loaded model lacks are listed too. */
+  files: readonly string[] = [],
 ): StudioViewModel {
   const errorsIn = (file: string) => check.diagnostics.filter((d) => d.file === file).length;
   const item = (kind: StudioKind, name: string, text: string): StudioItem => {
@@ -87,6 +89,10 @@ export function studioModel(
   };
   const items: StudioItem[] = [];
   for (const o of model.objects) items.push(item('object', o.name, label(o.label, lang)));
+  for (const f of files) {
+    const m = /^objects\/([a-z][a-z0-9_]*)\.yaml$/.exec(f);
+    if (m && !model.objects.some((o) => o.name === m[1])) items.push(item('object', m[1]!, m[1]!));
+  }
   const viewObjects = [...new Set((model.views ?? []).map((v) => v.object))];
   for (const o of viewObjects) {
     const def = model.objects.find((x) => x.name === o);
@@ -94,8 +100,8 @@ export function studioModel(
   }
   for (const p of model.pages ?? []) items.push(item('page', p.name, label(p.label, lang)));
 
-  const files = [...new Set(check.diagnostics.map((d) => d.file))].sort();
-  const groups = files.map((file) => {
+  const problemFiles = [...new Set(check.diagnostics.map((d) => d.file))].sort();
+  const groups = problemFiles.map((file) => {
     const owner =
       items.find((i) => i.file === file && i.kind !== 'page') ?? items.find((i) => i.file === file);
     return {

@@ -8,9 +8,14 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addFieldOps,
   editOps,
+  headOps,
+  moveOps,
   objectFields,
+  objectHead,
   removeFieldOps,
+  renameOps,
   renderObjectFields,
+  settingOps,
 } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { fakeSource } from '../testing/fake-source.js';
@@ -86,8 +91,58 @@ describe('object editor model', () => {
     const out = objectFields(itemYaml, 'en', [d]).rows;
     expect(out.find((r) => r.name === 'unit')!.problems).toEqual([d]);
     expect(renderObjectFields(out).split('\n').slice(3, 5)).toEqual([
-      '  unit: select "Unit" required default=pcs',
+      '  unit: select "Unit" required default=pcs options=pcs|kg|m|l|h',
       `    ! ${d.line} SD013 bad option`,
+    ]);
+  });
+});
+
+describe('object editor settings model', () => {
+  const { rows } = objectFields(itemYaml, 'en');
+  const row = (n: string) => rows.find((r) => r.name === n)!;
+
+  it('reads and edits type settings', () => {
+    expect(row('unit').settings).toEqual({ options: 'pcs|kg|m|l|h', computed: '', fetch: '' });
+    expect(row('default_supplier').settings['to']).toBe('supplier');
+    expect(row('item_code').settings['max_length']).toBe('40');
+    const opts = settingOps(row('unit'), 'options', 'pcs| box |kg');
+    expect(opts).toEqual([
+      {
+        at: 'fields.unit.options',
+        set: [
+          { value: 'pcs', label: { en: 'Pieces', tr: 'Adet' } },
+          'box',
+          { value: 'kg', label: { en: 'Kilogram', tr: 'Kilogram' } },
+        ],
+      },
+    ]);
+    expect(settingOps(row('item_code'), 'max_length', '60')).toEqual([
+      { at: 'fields.item_code.max_length', set: 60 },
+    ]);
+    expect(settingOps(row('item_code'), 'max_length', '')).toEqual([
+      { at: 'fields.item_code.max_length', remove: true },
+    ]);
+    expect(settingOps(row('item_code'), 'max_length', '40')).toEqual([]);
+    expect(settingOps(row('default_supplier'), 'filter', 'active=true')).toEqual([
+      { at: 'fields.default_supplier.filter', set: 'active=true' },
+    ]);
+  });
+
+  it('renames in place, moves, and edits the object head', () => {
+    expect(renameOps(rows, row('description'), 'notes', true)).toEqual([
+      { at: 'fields.description', rename: 'notes' },
+      { at: 'fields.notes.renamed_from', set: 'description' },
+    ]);
+    expect(renameOps(rows, row('description'), 'notes', false)).toEqual([
+      { at: 'fields.description', rename: 'notes' },
+    ]);
+    expect(renameOps(rows, row('description'), 'unit', true)).toBe("'unit' already exists");
+    expect(moveOps(row('active'), -1)).toEqual([{ at: 'fields.active', move: -1 }]);
+    const head = objectHead(itemYaml, 'tr');
+    expect(head).toEqual({ label: 'Malzeme', labelMap: true, titleField: 'item_name' });
+    expect(headOps(head, { label: 'Ürün', titleField: 'item_code' }, 'tr')).toEqual([
+      { at: 'label.tr', set: 'Ürün' },
+      { at: 'title_field', set: 'item_code' },
     ]);
   });
 });
@@ -136,7 +191,7 @@ describe('object editor screen', () => {
       'decimal',
     );
     await userEvent.click(within(fields).getByRole('button', { name: 'Add field' }));
-    expect(await within(fields).findByText('weight')).toBeTruthy();
+    expect(await within(fields).findByText('weight', { selector: 'td' })).toBeTruthy();
     expect(files['objects/item.yaml']).toBe(itemYaml);
     await waitFor(() =>
       expect(within(fields).getByRole('button', { name: 'Save' })).toHaveProperty(
@@ -177,5 +232,64 @@ describe('object editor screen', () => {
     expect(await within(fields).findByRole('alert')).toBeTruthy();
     await userEvent.click(within(fields).getByRole('button', { name: 'Reload' }));
     await waitFor(() => expect(within(fields).queryByRole('alert')).toBeNull());
+  });
+
+  it('changes settings, renames and moves a field, and the object label', async () => {
+    const files = { 'objects/item.yaml': itemYaml };
+    setup(files);
+    const fields = await screen.findByRole('region', { name: 'Fields' });
+    await userEvent.click(within(fields).getByRole('button', { name: 'unit Settings' }));
+    const opts = within(fields).getByRole('textbox', { name: 'unit options' });
+    await userEvent.clear(opts);
+    await userEvent.type(opts, 'pcs|box');
+    await userEvent.tab();
+    await userEvent.click(within(fields).getByRole('button', { name: 'description Settings' }));
+    const name = within(fields).getByRole('textbox', { name: 'description Rename' });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'notes');
+    await userEvent.tab();
+    expect(await within(fields).findByText('notes', { selector: 'td' })).toBeTruthy();
+    await userEvent.click(within(fields).getByRole('button', { name: 'active Move up' }));
+    const label = within(fields).getByRole('textbox', { name: 'Object label' });
+    await userEvent.clear(label);
+    await userEvent.type(label, 'Article');
+    await userEvent.tab();
+    expect(await within(fields).findByText('5 unsaved change(s)')).toBeTruthy();
+    await waitFor(() =>
+      expect(within(fields).getByRole('button', { name: 'Save' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    await userEvent.click(within(fields).getByRole('button', { name: 'Save' }));
+    expect(await within(fields).findByText('Saved.')).toBeTruthy();
+    const text = files['objects/item.yaml'];
+    expect(text).toMatch(/- box/);
+    expect(text).toMatch(/notes:[\s\S]*renamed_from: description/);
+    expect(text.indexOf('active:')).toBeLessThan(text.indexOf('image:'));
+    expect(text).toMatch(/en: Article/);
+  });
+
+  it('creates a new object and opens it', async () => {
+    const files: Record<string, string> = { 'objects/item.yaml': itemYaml };
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      signedIn: true,
+      studio: { ok: true, summary: 'ok', diagnostics: [] },
+      studioFiles: files,
+    });
+    render(<App source={source} initialPath="/studio" />);
+    const form = await screen.findByRole('form', { name: 'New object' });
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Object name' }), 'book');
+    await userEvent.type(
+      within(form).getByRole('textbox', { name: 'Fields (name:type, ! = required)' }),
+      'title:text!,pages:int',
+    );
+    await userEvent.click(within(form).getByRole('button', { name: 'Create' }));
+    const fields = await screen.findByRole('region', { name: 'Fields' });
+    expect(within(fields).getByText('title', { selector: 'td' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'book' })).toBeTruthy();
+    expect(files['objects/book.yaml']).toMatch(/title: \{ type: text, required: true \}/);
   });
 });

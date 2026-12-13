@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useQuery } from '@tanstack/react-query';
-import { Link, Navigate, NavLink, useParams } from 'react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { cn } from '../cn.js';
+import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
+import { Input } from '../components/fields.js';
+import { SourceError } from '../model/source.js';
 import { t } from '../i18n.js';
 import { studioModel, type StudioKind } from '../model/studio.js';
 import { useApp } from './context.js';
@@ -19,6 +23,11 @@ export function StudioPage() {
     queryFn: () => source.studioCheck!(),
     enabled: Boolean(me.studio && source.studioCheck),
   });
+  const files = useQuery({
+    queryKey: ['studio', 'files'],
+    queryFn: () => source.studioFiles!(),
+    enabled: Boolean(me.studio && source.studioFiles),
+  });
   if (!me.studio || !source.studioCheck) return <Navigate to="/" replace />;
   if (q.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (q.isError)
@@ -29,7 +38,13 @@ export function StudioPage() {
         onRetry={() => void q.refetch()}
       />
     );
-  const vm = studioModel(model, q.data, lang, kind && name ? { kind, name } : undefined);
+  const vm = studioModel(
+    model,
+    q.data,
+    lang,
+    kind && name ? { kind, name } : undefined,
+    files.data?.map((f) => f.path) ?? [],
+  );
 
   return (
     <div className="flex flex-col gap-4 md:flex-row">
@@ -88,7 +103,10 @@ export function StudioPage() {
               )}
             </>
           ) : (
-            <p className="text-sm text-muted">{t('studio.pick', lang)}</p>
+            <>
+              <p className="text-sm text-muted">{t('studio.pick', lang)}</p>
+              {source.studioCreateObject ? <NewObject /> : null}
+            </>
           )}
         </section>
         <section aria-label={t('studio.check', lang)} className="flex flex-col gap-2">
@@ -123,5 +141,61 @@ export function StudioPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** New object from a name and the compact field form of `scaffold object`. */
+function NewObject() {
+  const { source, lang } = useApp();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [name, setName] = useState('');
+  const [fields, setFields] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await source.studioCreateObject!(name.trim(), fields.trim());
+      await client.invalidateQueries({ queryKey: ['studio'] });
+      void navigate(`/studio/object/${name.trim()}`);
+    } catch (e) {
+      setError(e instanceof SourceError ? (e.issues[0]?.message ?? e.message) : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      aria-label={t('studio.newObject', lang)}
+      className="mt-4 flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void create();
+      }}
+    >
+      <label className="flex flex-col gap-1 text-sm">
+        {t('studio.objectName', lang)}
+        <Input value={name} onChange={(e) => setName(e.target.value)} className="w-40" />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        {t('studio.objectFields', lang)}
+        <Input
+          value={fields}
+          placeholder="title:text!,pages:int"
+          onChange={(e) => setFields(e.target.value)}
+          className="w-80"
+        />
+      </label>
+      <Button type="submit" loading={busy} disabled={!name.trim() || !fields.trim()}>
+        {t('studio.create', lang)}
+      </Button>
+      {error ? (
+        <p role="alert" className="w-full text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </form>
   );
 }

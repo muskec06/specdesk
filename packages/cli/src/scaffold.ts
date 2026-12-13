@@ -185,7 +185,11 @@ async function scaffoldApp(dir: string, roles: string[]): Promise<CliResult> {
   };
 }
 
-async function scaffoldObject(dir: string, name: string, fieldSpec: string): Promise<CliResult> {
+export async function scaffoldObject(
+  dir: string,
+  name: string,
+  fieldSpec: string,
+): Promise<CliResult> {
   if (!NAME.test(name)) return usage(`bad object name '${name}' (lower_snake_case)`);
   const roles = await appRoles(dir);
   if (!roles) return usage(`no app.yaml with roles in '${dir}'`);

@@ -4,7 +4,7 @@
  * `spec_patch` ops an edit becomes. The server applies the ops (same patcher as MCP, D-091), so
  * the browser only reads YAML.
  */
-import { LineCounter, isMap, isPair, isScalar, parseDocument, type Node } from 'yaml';
+import { LineCounter, isMap, isPair, isScalar, isSeq, parseDocument, type Node } from 'yaml';
 import type { Lang } from '../i18n.js';
 import type { StudioDiagnostic } from './studio.js';
 
@@ -12,7 +12,27 @@ export interface PatchOp {
   at: string;
   set?: unknown;
   remove?: boolean;
+  /** Rename the map key at `at` in place. */
+  rename?: string;
+  /** Move the item at `at` by this many places. */
+  move?: number;
 }
+
+/** Type settings the editor shows, by field type; `computed` and `fetch` apply to all but table. */
+export const TYPE_SETTINGS: Record<string, readonly string[]> = {
+  text: ['max_length', 'format'],
+  int: ['min', 'max'],
+  decimal: ['min', 'max', 'precision', 'scale'],
+  money: ['min', 'max'],
+  select: ['options'],
+  link: ['to', 'filter'],
+};
+const COMMON_SETTINGS = ['computed', 'fetch'] as const;
+const NUMBER_SETTINGS = new Set(['max_length', 'min', 'max', 'precision', 'scale']);
+
+/** Settings keys of a field type, in display order. */
+export const settingsOf = (type: string): string[] =>
+  type === 'table' ? [] : [...(TYPE_SETTINGS[type] ?? []), ...COMMON_SETTINGS];
 
 export interface FieldRow {
   name: string;
@@ -25,6 +45,11 @@ export interface FieldRow {
   unique: boolean;
   /** Default as text; '' when none. */
   default: string;
+  /** Type settings as text (options as `a|b|c`), by key; '' when unset. */
+  settings: Record<string, string>;
+  /** Options as written (string or `{value, label}`), so edits keep their labels. */
+  optionItems: unknown[];
+  renamedFrom: string;
   /** First and last line (1-based) of the field in the file. */
   line: number;
   endLine: number;
@@ -53,6 +78,9 @@ export const FIELD_TYPES = [
 ] as const;
 
 const NAME_RE = /^[a-z][a-z0-9_]*$/;
+
+const optionValue = (o: unknown): string =>
+  o !== null && typeof o === 'object' ? String((o as { value?: unknown }).value ?? '') : String(o);
 
 function scalarText(n: unknown): string {
   return isScalar(n) && n.value !== null && n.value !== undefined ? String(n.value) : '';
@@ -86,14 +114,23 @@ export function objectFields(
       ? scalarText(lbl.get(lang, true)) || scalarText(lbl.get('en', true))
       : scalarText(lbl);
     const name = String(key.toJSON());
+    const type = scalarText(get('type'));
+    const opts = get('options');
+    const optionItems = isSeq(opts) ? (opts.toJSON() as unknown[]) : [];
+    const settings: Record<string, string> = {};
+    for (const k of settingsOf(type))
+      settings[k] = k === 'options' ? optionItems.map(optionValue).join('|') : scalarText(get(k));
     rows.push({
       name,
-      type: scalarText(get('type')),
+      type,
       label,
       labelMap,
       required: scalarText(get('required')) === 'true',
       unique: scalarText(get('unique')) === 'true',
       default: scalarText(get('default')),
+      settings,
+      optionItems,
+      renamedFrom: scalarText(get('renamed_from')),
       line,
       endLine,
       problems: diagnostics.filter((d) => d.line >= line && d.line <= endLine),
@@ -136,6 +173,96 @@ export function editOps(row: FieldRow, edit: FieldEdit, lang: Lang = 'en'): Patc
   return ops;
 }
 
+/** Ops for one type setting; options are `a|b|c` and keep the labels of kept values. */
+export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] {
+  const at = `fields.${row.name}.${key}`;
+  const v = text.trim();
+  if (v === (row.settings[key] ?? '')) return [];
+  if (!v) return [{ at, remove: true }];
+  if (key === 'options') {
+    const values = [
+      ...new Set(
+        v
+          .split('|')
+          .map((x) => x.trim())
+          .filter(Boolean),
+      ),
+    ];
+    return [
+      {
+        at,
+        set: values.map((x) => row.optionItems.find((o) => optionValue(o) === x) ?? x),
+      },
+    ];
+  }
+  if (NUMBER_SETTINGS.has(key) && /^-?\d+(\.\d+)?$/.test(v)) return [{ at, set: Number(v) }];
+  return [{ at, set: v }];
+}
+
+/**
+ * Ops that rename a field in place. A field already saved gets `renamed_from`, so the migration
+ * renames its column and keeps the data.
+ */
+export function renameOps(
+  rows: FieldRow[],
+  row: FieldRow,
+  to: string,
+  saved: boolean,
+): PatchOp[] | string {
+  const n = to.trim();
+  if (n === row.name) return [];
+  if (!NAME_RE.test(n)) return 'use lower-case letters, digits and _ (start with a letter)';
+  if (rows.some((r) => r.name === n)) return `'${n}' already exists`;
+  const ops: PatchOp[] = [{ at: `fields.${row.name}`, rename: n }];
+  if (saved && !row.renamedFrom) ops.push({ at: `fields.${n}.renamed_from`, set: row.name });
+  return ops;
+}
+
+/** Move a field up (-1) or down (+1). */
+export const moveOps = (row: FieldRow, by: number): PatchOp[] => [
+  { at: `fields.${row.name}`, move: by },
+];
+
+export interface ObjectHead {
+  label: string;
+  labelMap: boolean;
+  titleField: string;
+}
+
+/** The object's label and title field. */
+export function objectHead(text: string, lang: Lang = 'en'): ObjectHead {
+  const doc = parseDocument(text);
+  const lbl = doc.get('label', true);
+  const labelMap = isMap(lbl);
+  return {
+    label: labelMap
+      ? scalarText(lbl.get(lang, true)) || scalarText(lbl.get('en', true))
+      : scalarText(lbl),
+    labelMap,
+    titleField: scalarText(doc.get('title_field', true)),
+  };
+}
+
+export function headOps(
+  head: ObjectHead,
+  edit: Partial<Pick<ObjectHead, 'label' | 'titleField'>>,
+  lang: Lang = 'en',
+): PatchOp[] {
+  const ops: PatchOp[] = [];
+  if (edit.label !== undefined && edit.label.trim() !== head.label) {
+    const v = edit.label.trim();
+    if (head.labelMap) ops.push({ at: `label.${lang}`, set: v });
+    else ops.push(v ? { at: 'label', set: v } : { at: 'label', remove: true });
+  }
+  if (edit.titleField !== undefined && edit.titleField !== head.titleField)
+    ops.push(
+      edit.titleField
+        ? { at: 'title_field', set: edit.titleField }
+        : { at: 'title_field', remove: true },
+    );
+  return ops;
+}
+
 /** Ops for a new field, or a one-line problem with the name. */
 export function addFieldOps(rows: FieldRow[], name: string, type: string): PatchOp[] | string {
   const n = name.trim();
@@ -156,7 +283,10 @@ export function renderObjectFields(rows: FieldRow[]): string {
     lines.push(
       `  ${r.name}: ${r.type || '?'}${r.label ? ` "${r.label}"` : ''}${flags ? ` ${flags}` : ''}${
         r.default ? ` default=${r.default}` : ''
-      }`,
+      }${Object.entries(r.settings)
+        .filter(([, v]) => v)
+        .map(([k, v]) => ` ${k}=${v}`)
+        .join('')}${r.renamedFrom ? ` (was ${r.renamedFrom})` : ''}`,
     );
     for (const p of r.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
   }

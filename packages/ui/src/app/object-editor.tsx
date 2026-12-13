@@ -9,8 +9,14 @@ import {
   FIELD_TYPES,
   addFieldOps,
   editOps,
+  headOps,
+  moveOps,
   objectFields,
+  objectHead,
   removeFieldOps,
+  renameOps,
+  settingOps,
+  settingsOf,
   type FieldEdit,
   type FieldRow,
   type PatchOp,
@@ -24,7 +30,7 @@ import { useApp } from './context.js';
  * dry run on the server, whose new text and check messages the table shows until Save.
  */
 export function ObjectEditor({ path, checked }: { path: string; checked: StudioDiagnostic[] }) {
-  const { source, lang } = useApp();
+  const { source, lang, model } = useApp();
   const client = useQueryClient();
   const [ops, setOps] = useState<PatchOp[]>([]);
   const [newName, setNewName] = useState('');
@@ -51,6 +57,9 @@ export function ObjectEditor({ path, checked }: { path: string; checked: StudioD
   const draft = ops.length && preview.data ? preview.data : undefined;
   const diagnostics = draft ? draft.diagnostics.filter((d) => d.file === path) : checked;
   const { rows, error } = objectFields(draft?.text ?? file.data.text, lang, diagnostics);
+  const head = objectHead(draft?.text ?? file.data.text, lang);
+  const saved = new Set(objectFields(file.data.text).rows.map((r) => r.name));
+  const targets = model.objects.map((o) => o.name);
   const previewError =
     ops.length && preview.isError
       ? preview.error instanceof SourceError && preview.error.status === 409
@@ -64,6 +73,10 @@ export function ObjectEditor({ path, checked }: { path: string; checked: StudioD
     setOps((o) => [...o, ...more]);
   };
   const edit = (row: FieldRow, e: FieldEdit) => add(editOps(row, e, lang));
+  const opsOr = (r: PatchOp[] | string) =>
+    typeof r === 'string' ? setNotice({ tone: 'error', text: r }) : add(r);
+  const rename = (row: FieldRow, to: string) =>
+    opsOr(renameOps(rows, row, to, saved.has(row.name)));
 
   const save = async () => {
     setSaving(true);
@@ -134,6 +147,31 @@ export function ObjectEditor({ path, checked }: { path: string; checked: StudioD
         </p>
       ) : null}
       {error ? <p className="text-sm text-danger">{error}</p> : null}
+      <div className="flex flex-wrap items-end gap-3" key={`head/${draft?.tag ?? tag}`}>
+        <label className="flex flex-col gap-1 text-sm">
+          {t('studio.objectLabel', lang)}
+          <Input
+            defaultValue={head.label}
+            onBlur={(e) => add(headOps(head, { label: e.target.value }, lang))}
+            className="w-56"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {t('studio.titleField', lang)}
+          <NativeSelect
+            value={head.titleField}
+            onChange={(e) => add(headOps(head, { titleField: e.target.value }, lang))}
+            className="w-48"
+          >
+            <option value="">—</option>
+            {rows.map((r) => (
+              <option key={r.name} value={r.name}>
+                {r.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      </div>
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-muted">
@@ -151,8 +189,10 @@ export function ObjectEditor({ path, checked }: { path: string; checked: StudioD
             <FieldLine
               key={`${r.name}/${draft?.tag ?? tag}`}
               row={r}
+              targets={targets}
               onEdit={edit}
-              onRemove={add}
+              onOps={add}
+              onRename={rename}
             />
           ))}
         </tbody>
@@ -188,18 +228,38 @@ export function ObjectEditor({ path, checked }: { path: string; checked: StudioD
   );
 }
 
+const TEXT_FORMATS = ['email', 'phone', 'url'];
+
 function FieldLine({
   row,
+  targets,
   onEdit,
-  onRemove,
+  onOps,
+  onRename,
 }: {
   row: FieldRow;
+  /** Objects a link may point at. */
+  targets: string[];
   onEdit: (row: FieldRow, e: FieldEdit) => void;
-  onRemove: (ops: PatchOp[]) => void;
+  onOps: (ops: PatchOp[]) => void;
+  onRename: (row: FieldRow, to: string) => void;
 }) {
   const { lang } = useApp();
-  const name = (k: 'type' | 'label' | 'required' | 'unique' | 'default' | 'remove') =>
-    `${row.name} ${t(`studio.${k}`, lang)}`;
+  const [open, setOpen] = useState(false);
+  const name = (
+    k:
+      | 'type'
+      | 'label'
+      | 'required'
+      | 'unique'
+      | 'default'
+      | 'remove'
+      | 'settings'
+      | 'up'
+      | 'down'
+      | 'rename',
+  ) => `${row.name} ${t(`studio.${k}`, lang)}`;
+  const setting = (k: string) => `${row.name} ${k}`;
   const types: string[] = FIELD_TYPES.includes(row.type as (typeof FIELD_TYPES)[number])
     ? [...FIELD_TYPES]
     : [row.type, ...FIELD_TYPES];
@@ -249,17 +309,100 @@ function FieldLine({
             className="w-28"
           />
         </td>
-        <td className="py-1">
+        <td className="flex gap-1 py-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={name('settings')}
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+          >
+            {t('studio.settings', lang)}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={name('up')}
+            onClick={() => onOps(moveOps(row, -1))}
+          >
+            ↑
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={name('down')}
+            onClick={() => onOps(moveOps(row, 1))}
+          >
+            ↓
+          </Button>
           <Button
             variant="ghost"
             size="sm"
             aria-label={name('remove')}
-            onClick={() => onRemove(removeFieldOps(row))}
+            onClick={() => onOps(removeFieldOps(row))}
           >
             {t('studio.remove', lang)}
           </Button>
         </td>
       </tr>
+      {open ? (
+        <tr>
+          <td colSpan={7} className="pb-2">
+            <div className="flex flex-wrap items-end gap-3 rounded-sd-sm bg-surface-2 p-2 text-sm">
+              <label className="flex flex-col gap-1">
+                {t('studio.rename', lang)}
+                <Input
+                  aria-label={name('rename')}
+                  defaultValue={row.name}
+                  onBlur={(e) => onRename(row, e.target.value)}
+                  className="w-40"
+                />
+              </label>
+              {settingsOf(row.type).map((k) => (
+                <label key={k} className="flex flex-col gap-1">
+                  {k}
+                  {k === 'format' || k === 'to' ? (
+                    <NativeSelect
+                      aria-label={setting(k)}
+                      value={row.settings[k] ?? ''}
+                      onChange={(e) => onOps(settingOps(row, k, e.target.value))}
+                    >
+                      <option value="">—</option>
+                      {[
+                        ...new Set([
+                          ...(k === 'to' ? targets : TEXT_FORMATS),
+                          row.settings[k] ?? '',
+                        ]),
+                      ]
+                        .filter(Boolean)
+                        .map((x) => (
+                          <option key={x} value={x}>
+                            {x}
+                          </option>
+                        ))}
+                    </NativeSelect>
+                  ) : (
+                    <Input
+                      aria-label={setting(k)}
+                      defaultValue={row.settings[k] ?? ''}
+                      placeholder={k === 'options' ? 'a|b|c' : ''}
+                      onBlur={(e) => onOps(settingOps(row, k, e.target.value))}
+                      className={
+                        k === 'options' || k === 'computed' || k === 'filter' ? 'w-64' : 'w-24'
+                      }
+                    />
+                  )}
+                </label>
+              ))}
+              {row.renamedFrom ? (
+                <p className="text-muted">
+                  {t('studio.renamedFrom', lang, { name: row.renamedFrom })}
+                </p>
+              ) : null}
+            </div>
+          </td>
+        </tr>
+      ) : null}
       {row.problems.length ? (
         <tr>
           <td colSpan={7} className="pb-2 text-sm text-danger">

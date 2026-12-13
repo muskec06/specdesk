@@ -137,9 +137,11 @@ export async function renderCommand(
   // The studio screen (D-091) needs the spec files and the check, not a database.
   const studio = /^\/studio(?:\/(object|view|page)\/([a-z_][a-z0-9_]*))?\/?$/.exec(route);
   if (studio) {
-    const check = await createStudioBackend(dir).check();
+    const backend = createStudioBackend(dir);
+    const check = await backend.check();
+    const files = (await backend.files()).map((f) => f.path);
     const sel = studio[1] && studio[2] ? { kind: studio[1], name: studio[2] } : undefined;
-    const vm = studioModel(model, check, lang, sel);
+    const vm = studioModel(model, check, lang, sel, files);
     const out = [renderStudio(vm)];
     const file = vm.selected?.kind === 'object' ? join(dir, vm.selected.file) : undefined;
     if (file && existsSync(file)) {
