@@ -90,8 +90,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 
 ## 7. Open questions
 - Query layer and migration approach (decided in Phase 0/05).
-- Computed field expression language: own mini language or restricted JS (Phase 5).
-  Today `computed` is stored as text and not checked.
+- Computed field expression language: decided — own mini language (D-063), built in Phase 5/01.
 - License confirmation (D-007).
 
 Gaps found while writing examples/purchasing (Phase 0/04):
