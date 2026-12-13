@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-7/07b-menu-editor
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-7/08-yaml-source-and-sync
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 7 interim (2)](reports/2026-12-13-faz-7-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
 
@@ -36,12 +36,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-apply-changes](steps/faz-7/05-apply-changes.md) | done | 4b96b4e |
 | [06-roles-and-workflow](steps/faz-7/06-roles-and-workflow.md) | done | 673bb03 |
 | [07a-page-blocks](steps/faz-7/07a-page-blocks.md) | done | 7c3cfe0 |
-| [07b-menu-editor](steps/faz-7/07b-menu-editor.md) | pending | |
+| [07b-menu-editor](steps/faz-7/07b-menu-editor.md) | done | 8e6be2b |
 | [08-yaml-source-and-sync](steps/faz-7/08-yaml-source-and-sync.md) | pending | |
 | [09-studio-e2e](steps/faz-7/09-studio-e2e.md) | pending | |
 | [10-faz-8-plani](steps/faz-7/10-faz-8-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 07b-menu-editor — done (8e6be2b)
+- Has: ui model/menu-editor.ts (menuOf, groupOps, moveItemOps, addGroupOps, removeGroupOps, moveGroupOps, putOnMenuOps, menuChoices, renderMenu), app/menu-editor.tsx (MenuEditor, MenuButton); studio kind `app` (/studio/app/menu)
+- cli yaml-style.ts (keepLines) shared by patchYaml and scaffold's addToMenu/removeFromMenu; golden fixtures/studio/app-menu.yaml
+- Next step uses: every studio editor writes through useStudioDraft → patch ops; YAML source view (08) can reuse PUT /_studio/file
+- Run: pnpm specdesk render --text examples/purchasing /studio/app/menu
+- Decision: D-100
 
 ### 07a-page-blocks — done (7c3cfe0)
 - Has: ui model/page-editor.ts (pageOf, pageNames, blockOps, addBlockOps, moveBlockOps, removeBlockOps, newPageOps, renderPage), app/page-editor.tsx (PageEditor, BlockCard), studio NewPage form; studioModel(…, pages)
@@ -57,14 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: useStudioDraft, studio item kinds (page), renderViews pattern for the text dump
 - Run: pnpm specdesk render --text examples/purchasing /studio/object/purchase_request
 - Decision: D-098; interim report docs/reports/2026-12-13-faz-7-ara-2.md
-
-### 05-apply-changes — done (4b96b4e)
-- Has: server host.ts (createAppHost: reload, listen, close), studio routes GET /_studio/plan, POST /_studio/apply (StudioPlan); cli createStudioBackend(dir, {db}) plan/apply; serve uses the host
-- UI: studio Migration banner (plan, Apply, destructive checkbox); AppState.reloadModel(); fake source studioPlan/appliedModel
-- Next step uses: StudioOptions.onApplied, useStudioDraft, reloadModel
-- Run: pnpm vitest run packages/cli/src/studio-apply.test.ts
-- Decision: D-097
-- Open: jobs runner and hook modules keep the startup model (ESM import cache) until restart
 
 ## Tried and dropped
 - (none)

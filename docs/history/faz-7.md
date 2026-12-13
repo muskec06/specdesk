@@ -44,3 +44,11 @@ Old handoff notes moved out of STATUS.md.
 - Next step uses: useStudioDraft, the studio check panel; viewRoute(object, view, type)
 - Run: pnpm specdesk render --text examples/purchasing /studio/view/item
 - Open: field rename does not update views (VW002); calendar/master-detail edited as YAML in 08
+
+### 05-apply-changes — done (4b96b4e)
+- Has: server host.ts (createAppHost: reload, listen, close), studio routes GET /_studio/plan, POST /_studio/apply (StudioPlan); cli createStudioBackend(dir, {db}) plan/apply; serve uses the host
+- UI: studio Migration banner (plan, Apply, destructive checkbox); AppState.reloadModel(); fake source studioPlan/appliedModel
+- Next step uses: StudioOptions.onApplied, useStudioDraft, reloadModel
+- Run: pnpm vitest run packages/cli/src/studio-apply.test.ts
+- Decision: D-097
+- Open: jobs runner and hook modules keep the startup model (ESM import cache) until restart
