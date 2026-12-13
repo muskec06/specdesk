@@ -10,6 +10,8 @@ import {
   TEXT_FORMATS,
   appSchema,
   objectSchema,
+  transitionSchema,
+  workflowSchema,
 } from './schema.js';
 
 const COMMON = [
@@ -64,7 +66,7 @@ export function schemaSummary(): string {
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
     `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops, only: own} (own = rows the user created); roles from app.yaml if declared`,
     'links: to: <object> or user (tenant users); filter: <query on target> limits picks; fetch: <link>.<field> fills an empty value on save',
-    'views: views/<object>.yaml, views/_app.yaml (menu, pages); none = defaults; see specdesk schema views',
+    'views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow',
     'hooks: {before_save|after_save|before_delete|after_delete: name}: export function name(ctx, doc, prev) in hooks/<object>.ts',
     QUERY_SYNTAX,
     'names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data',
@@ -85,5 +87,20 @@ export function viewsSummary(): string {
     `  blocks (one key each): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: ${CHARTS.join('|')}, group, by, measure} | list: {object, view, filter, limit} | links: [{label, to}]; width: 1..4`,
     `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query language`,
     QUERY_SYNTAX,
+  ].join('\n');
+}
+
+/** The workflow language (D-072) in a few lines: `specdesk schema workflow`. */
+export function workflowSummary(): string {
+  return [
+    `object key workflow: ${keys(workflowSchema)}`,
+    '  field: a readonly select; its options are the states',
+    '  initial: default = field default, else first option; final: default = states with no way out',
+    `  transitions: {<name>: {${keys(transitionSchema)}}}`,
+    '  from: state | [states]; roles: default = roles with update permission',
+    '  if: boolean expression; require: [fields] (table: a row); set: {field: expression}',
+    '  expressions: as computed, plus $user (acting user id) and now()',
+    '  hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition',
+    'example: approve: {from: pending, to: approved, roles: [approver], if: total > 0, set: {approved_by: $user, approved_at: now()}}',
   ].join('\n');
 }

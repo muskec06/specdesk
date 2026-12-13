@@ -284,3 +284,130 @@ describe('hooks', () => {
     expect(r.diagnostics.map((d) => d.code)).toEqual(['SD010']);
   });
 });
+
+describe('workflow', () => {
+  const STATUS =
+    '  status: { type: select, readonly: true, default: draft, options: [draft, open, done, lost] }\n';
+  const load = (wf: string, extra = '') =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/doc.yaml',
+        text:
+          'object: doc\nfields:\n' +
+          STATUS +
+          '  total: decimal\n  owner: { type: link, to: user }\n  closed_at: datetime\n' +
+          '  lines: { type: table, fields: { qty: int } }\n' +
+          `${extra}permissions:\n  clerk: [read, create, update]\n  boss: [read]\nworkflow:\n${wf}`,
+      },
+      { path: 'hooks/doc.ts', text: 'export function on_close() {}\n' },
+    ]);
+  const diags = (wf: string, extra = '') => load(wf, extra).diagnostics.map(formatDiagnostic);
+
+  it('normalizes defaults: initial from the field, final, roles from update permission', () => {
+    const r = load(
+      '  field: status\n  transitions:\n' +
+        '    open: { from: draft, to: open, require: [lines, total] }\n' +
+        '    close: { from: [open], to: done, roles: [boss], if: total > 0, set: { owner: $user, closed_at: now() }, hook: on_close }\n' +
+        '    lose: { from: [draft, open], to: lost, label: { en: Lost, tr: Kayıp } }\n',
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.objects[0]!.workflow).toEqual({
+      field: 'status',
+      initial: 'draft',
+      final: ['done', 'lost'],
+      transitions: [
+        {
+          name: 'open',
+          label: { en: 'Open' },
+          from: ['draft'],
+          to: 'open',
+          roles: ['clerk'],
+          require: ['lines', 'total'],
+        },
+        {
+          name: 'close',
+          label: { en: 'Close' },
+          from: ['open'],
+          to: 'done',
+          roles: ['boss'],
+          if: 'total > 0',
+          set: { owner: '$user', closed_at: 'now()' },
+          hook: 'on_close',
+        },
+        {
+          name: 'lose',
+          label: { en: 'Lost', tr: 'Kayıp' },
+          from: ['draft', 'open'],
+          to: 'lost',
+          roles: ['clerk'],
+        },
+      ],
+    });
+  });
+
+  it('WF001 unknown state, WF002 unreachable state, WF003 leaving a final state', () => {
+    expect(
+      diags(
+        '  field: status\n  final: [done, gone]\n  transitions:\n' +
+          '    open: { from: draft, to: opne }\n' +
+          '    reopen: { from: done, to: draft }\n',
+      ),
+    ).toEqual([
+      "objects/doc.yaml:3 WF002 state 'open' cannot be reached from 'draft'\n  hint: add a transition with 'to: open', or remove the option",
+      "objects/doc.yaml:3 WF002 state 'done' cannot be reached from 'draft'\n  hint: add a transition with 'to: done', or remove the option",
+      "objects/doc.yaml:3 WF002 state 'lost' cannot be reached from 'draft'\n  hint: add a transition with 'to: lost', or remove the option",
+      "objects/doc.yaml:13 WF001 'gone' is not an option of status\n  hint: did you mean 'done'?",
+      "objects/doc.yaml:15 WF001 'opne' is not an option of status\n  hint: did you mean 'open'?",
+      "objects/doc.yaml:16 WF003 'done' is a final state; 'reopen' cannot leave it\n  hint: remove 'done' from final or from this transition",
+    ]);
+  });
+
+  it('WF004 roles, WF005 fields, expression and hook errors', () => {
+    const out = diags(
+      '  field: status\n  transitions:\n' +
+        '    go: { from: draft, to: open, roles: [bos], require: [totl] }\n' +
+        '    end: { from: open, to: done, if: total + 1, set: { lines: "1", total: "\'x\'", status: "\'done\'" }, hook: nope }\n' +
+        '    lose: { from: [draft, open], to: lost, set: { owner: $usr } }\n',
+    );
+    expect(out.map((l) => l.split('\n')[0])).toEqual([
+      "objects/doc.yaml:14 WF004 role 'bos' has no permission on doc",
+      "objects/doc.yaml:14 WF005 'totl' is not a field of doc",
+      "objects/doc.yaml:15 EX004 gives number, but 'if' needs bool (col 1)",
+      'objects/doc.yaml:15 WF005 a table field cannot be set',
+      "objects/doc.yaml:15 EX004 gives string, but 'total' (decimal) needs number (col 1)",
+      "objects/doc.yaml:15 WF005 'status' is the workflow field; use 'to'",
+      "objects/doc.yaml:15 HK001 hook 'nope' is not exported by hooks/doc.ts or hooks/_shared.ts",
+      "objects/doc.yaml:16 EX002 unknown field '$usr' (col 1)",
+    ]);
+  });
+
+  it('WF004 without updaters, WF006 not readonly, WF007 not a select', () => {
+    const noUpdate = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/doc.yaml',
+        text: `object: doc\nfields:\n${STATUS}  kind: text\npermissions:\n  boss: [read]\nworkflow:\n  field: status\n  transitions:\n    go: { from: draft, to: open }\n    a: { from: open, to: done, roles: [boss] }\n    b: { from: open, to: lost, roles: [boss] }\n`,
+      },
+    ]);
+    expect(noUpdate.diagnostics.map((d) => `${d.line} ${d.code}`)).toEqual(['10 WF004']);
+    const writable = load(
+      '  field: status\n  transitions: {}\n'.replace('{}', '{ a: { from: draft, to: open } }'),
+    ).diagnostics;
+    expect(writable.map((d) => d.code)).toEqual(['WF002', 'WF002']);
+    expect(diags('  field: kind\n  transitions: {}\n', '').map((l) => l.split('\n')[0])).toEqual([
+      "objects/doc.yaml:12 WF007 field 'kind' not found",
+    ]);
+    expect(diags('  field: total\n  transitions: {}\n').map((l) => l.split('\n')[0])).toEqual([
+      "objects/doc.yaml:12 WF007 'total' is decimal, not select",
+    ]);
+    const rw = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/doc.yaml',
+        text: 'object: doc\nfields:\n  status: { type: select, options: [a, b] }\npermissions:\n  c: all\nworkflow:\n  field: status\n  transitions:\n    go: { from: a, to: b }\n',
+      },
+    ]);
+    expect(rw.diagnostics.map((d) => `${d.line} ${d.code}`)).toEqual(['3 WF006']);
+  });
+});

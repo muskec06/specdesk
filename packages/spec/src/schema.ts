@@ -168,6 +168,37 @@ export const HOOK_EVENTS = ['before_save', 'after_save', 'before_delete', 'after
 export type HookEvent = (typeof HOOK_EVENTS)[number];
 const hookName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 
+/** One state or a list of states. */
+const states = z.union([name, z.array(name).min(1)]);
+
+/** A workflow transition (D-072): moves `field` from one of `from` to `to`. */
+export const transitionSchema = z.strictObject({
+  from: states,
+  to: name,
+  label: label.optional(),
+  /** Roles that may run it; omitted = roles that may update the object. */
+  roles: z.array(name).optional(),
+  /** Expression that must be true to run it. */
+  if: z.string().min(1).optional(),
+  /** Fields that must have a value (tables: a row) to run it. */
+  require: z.array(z.string()).optional(),
+  /** field → expression, written when it runs ($user, now() allowed). */
+  set: z.record(z.string(), z.string().min(1)).optional(),
+  hook: hookName.optional(),
+});
+export type TransitionInput = z.infer<typeof transitionSchema>;
+
+/** State machine on a select field (D-072). */
+export const workflowSchema = z.strictObject({
+  field: name,
+  /** State of new records; omitted = the field default, else the first option. */
+  initial: name.optional(),
+  /** States with no way out; omitted = states without outgoing transitions. */
+  final: z.array(name).optional(),
+  transitions: z.record(name, transitionSchema),
+});
+export type WorkflowInput = z.infer<typeof workflowSchema>;
+
 export const objectSchema = z.strictObject({
   object: name,
   label: label.optional(),
@@ -189,6 +220,7 @@ export const objectSchema = z.strictObject({
       >,
     )
     .optional(),
+  workflow: workflowSchema.optional(),
 });
 export type ObjectInput = z.infer<typeof objectSchema>;
 

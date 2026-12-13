@@ -51,6 +51,30 @@ export interface ObjectDef {
   permissions: Record<string, Permission>;
   /** Hook names per event (D-064), resolved to TypeScript exports by the server. */
   hooks?: Partial<Record<HookEvent, string[]>>;
+  workflow?: Workflow;
+}
+
+/** State machine on a select field (D-072); the field changes only through transitions. */
+export interface Workflow {
+  field: string;
+  initial: string;
+  final: string[];
+  /** In spec order (the order of the buttons). */
+  transitions: Transition[];
+}
+
+export interface Transition {
+  name: string;
+  label: I18nText;
+  from: string[];
+  to: string;
+  /** Explicit list (defaults resolved by the loader). */
+  roles: string[];
+  if?: string;
+  require?: string[];
+  /** field → expression; `$user` is the acting user, `now()` the time it runs. */
+  set?: Record<string, string>;
+  hook?: string;
 }
 
 /** Operations a role may do; `only: own` limits read/update/delete to rows it created. */

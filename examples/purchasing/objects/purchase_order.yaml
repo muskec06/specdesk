@@ -46,3 +46,19 @@ permissions:
 hooks:
   before_save: check_dates
   after_save: remember_prices
+workflow:
+  field: status
+  final: [received, cancelled]
+  transitions:
+    submit: { from: draft, to: pending_approval, roles: [buyer], label: { en: Submit for approval, tr: Onaya gönder } }
+    approve:
+      from: pending_approval
+      to: approved
+      roles: [approver]
+      label: { en: Approve, tr: Onayla }
+      if: grand_total > 0
+      set: { approved_by: $user, approved_at: now() }
+    send_back: { from: pending_approval, to: draft, roles: [approver], label: { en: Send back, tr: Geri gönder } }
+    send: { from: approved, to: sent, roles: [buyer], label: { en: Send to supplier, tr: Tedarikçiye gönder }, require: [delivery_date] }
+    receive: { from: sent, to: received, roles: [buyer], label: { en: Mark received, tr: Teslim alındı } }
+    cancel: { from: [draft, pending_approval, approved], to: cancelled, roles: [buyer], label: { en: Cancel, tr: İptal et } }

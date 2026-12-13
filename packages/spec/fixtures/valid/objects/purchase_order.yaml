@@ -6,6 +6,7 @@ fields:
   date: { type: date, default: today }
   status:
     type: select
+    readonly: true
     options: [draft, { value: approved, label: { en: Approved, tr: Onaylandı } }, received]
     default: draft
   lines:
@@ -20,3 +21,8 @@ fields:
 permissions:
   buyer: [read, create, update]
   approver: [update, read]
+workflow:
+  field: status
+  transitions:
+    approve: { from: draft, to: approved, roles: [approver], if: total > 0 }
+    receive: { from: approved, to: received, set: { received_at: now() }, label: { en: Receive, tr: Teslim al } }

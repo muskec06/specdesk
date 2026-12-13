@@ -162,6 +162,48 @@ export const CODES = {
     explain:
       "Hooks are TypeScript functions named in the object spec per event (before_save, after_save, before_delete, after_delete). The server loads hooks/<object>.ts and hooks/_shared.ts and calls the export with this name: (ctx, doc, prev?) => void | Promise<void>. ctx: tenantId, userId, roles, now, records (same transaction, full access), fail(field, code, message).\nExample: hooks: { before_save: check_dates } + 'export function check_dates(ctx, doc) {...}'",
   },
+  WF001: {
+    title: 'unknown workflow state',
+    hint: 'use an option of the workflow field',
+    explain:
+      "Workflow states are the options of the select field named in workflow.field; initial, final, from and to must be one of them.\nExample: 'to: aproved' -> 'to: approved'",
+  },
+  WF002: {
+    title: 'unreachable state',
+    hint: 'add a transition to it, or remove the option',
+    explain:
+      "Every option of the workflow field must be reachable from the initial state through transitions; otherwise no record can ever get there.\nExample: options [draft, sent, archived] with only draft -> sent: add 'archive: { from: sent, to: archived }'",
+  },
+  WF003: {
+    title: 'transition from a final state',
+    hint: 'remove the state from final or from the transition',
+    explain:
+      "States listed under workflow.final have no way out. A transition whose from includes one contradicts that.\nExample: final: [received] + 'reopen: { from: received, to: draft }' -> drop received from final",
+  },
+  WF004: {
+    title: 'role cannot run the transition',
+    hint: 'use a role listed under permissions',
+    explain:
+      "A transition's roles must have a permission on the object. Without roles, the roles that may update the object run it; if none may, list roles explicitly.\nExample: 'roles: [aprover]' -> 'roles: [approver]'",
+  },
+  WF005: {
+    title: 'not a field the transition can use',
+    hint: 'name a stored field of this object',
+    explain:
+      "require lists fields that must have a value (a table: at least one row); set writes fields when the transition runs. Both need fields of this object; set cannot write computed, table, attachment or the workflow field itself (use to).\nExample: 'set: { approver: $user }' -> 'set: { approved_by: $user }'",
+  },
+  WF006: {
+    title: 'workflow field not readonly',
+    hint: 'add readonly: true to the field',
+    explain:
+      "The workflow field changes only through transitions, so it must be readonly; forms and the API then refuse direct edits.\nExample: 'status: { type: select, options: [...] }' -> add 'readonly: true'",
+  },
+  WF007: {
+    title: 'workflow field not a select',
+    hint: 'name a select field of this object',
+    explain:
+      "workflow.field names the select field that holds the state; its options are the states.\nExample: 'field: state' -> 'field: status'",
+  },
   EX001: {
     title: 'expression syntax error',
     hint: 'fix the expression at the given column',

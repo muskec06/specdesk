@@ -51,8 +51,9 @@ function tokenize(src: string): Tok[] {
       const m = /^[0-9]+(\.[0-9]+)?/.exec(src.slice(i))!;
       out.push({ t: 'num', v: m[0], pos: start });
       i += m[0].length;
-    } else if (/[a-z_]/i.test(c)) {
-      const m = /^[a-z_][a-z0-9_]*/i.exec(src.slice(i))!;
+    } else if (/[a-z_$]/i.test(c)) {
+      const m = /^\$?[a-z_][a-z0-9_]*/i.exec(src.slice(i));
+      if (!m) throw new ExprError('EX001', start + 1, `unexpected '${c}'`, 'variables: $user');
       out.push({ t: 'id', v: m[0], pos: start });
       i += m[0].length;
     } else if (c === "'" || c === '"') {

@@ -53,7 +53,7 @@
             "en": "Status"
           },
           "required": false,
-          "readonly": false,
+          "readonly": true,
           "hidden": false,
           "unique": false,
           "index": false,
@@ -189,6 +189,47 @@
             "update"
           ]
         }
+      },
+      "workflow": {
+        "field": "status",
+        "initial": "draft",
+        "final": [
+          "received"
+        ],
+        "transitions": [
+          {
+            "name": "approve",
+            "label": {
+              "en": "Approve"
+            },
+            "from": [
+              "draft"
+            ],
+            "to": "approved",
+            "roles": [
+              "approver"
+            ],
+            "if": "total > 0"
+          },
+          {
+            "name": "receive",
+            "label": {
+              "en": "Receive",
+              "tr": "Teslim al"
+            },
+            "from": [
+              "approved"
+            ],
+            "to": "received",
+            "roles": [
+              "buyer",
+              "approver"
+            ],
+            "set": {
+              "received_at": "now()"
+            }
+          }
+        ]
       },
       "naming": "PO-{YYYY}-{####}"
     },

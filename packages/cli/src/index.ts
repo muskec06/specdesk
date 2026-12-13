@@ -7,6 +7,7 @@ import {
   loadSpecDir,
   schemaSummary,
   viewsSummary,
+  workflowSummary,
   type Code,
   type Diagnostic,
 } from '@specdesk/spec';
@@ -29,7 +30,7 @@ const USAGE = [
   'usage: specdesk <command>',
   '  check <dir> [--json] [--all]   validate the app spec in <dir>',
   '  explain [<code>]               explain a diagnostic code (no code: list all)',
-  '  schema [views]                 print the spec (or view) language summary',
+  '  schema [views|workflow]        print the spec (views, workflow) language summary',
   '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '                                 migrate a database to the spec (or DATABASE_URL)',
   '  admin <command>                tenants, users, members, API keys (run for usage)',
@@ -101,8 +102,9 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
     }
     case 'schema':
       if (rest.length === 1 && rest[0] === 'views') return ok(viewsSummary());
+      if (rest.length === 1 && rest[0] === 'workflow') return ok(workflowSummary());
       return rest.length
-        ? usageError(`'schema' takes no arguments or 'views'`)
+        ? usageError(`'schema' takes no arguments, 'views' or 'workflow'`)
         : ok(schemaSummary());
     default:
       return usageError(`unknown command '${cmd}'`, didYouMean(cmd, COMMANDS) ?? USAGE);

@@ -37,3 +37,10 @@ permissions:
   requester: { ops: [read, create, update], only: own }
   buyer: [read, update]
   approver: [read, update]
+workflow:
+  field: status
+  transitions:
+    submit: { from: draft, to: submitted, roles: [requester], label: { en: Submit, tr: Gönder }, require: [needed_by] }
+    approve: { from: submitted, to: approved, roles: [approver], label: { en: Approve, tr: Onayla } }
+    reject: { from: submitted, to: rejected, roles: [approver], label: { en: Reject, tr: Reddet } }
+    order: { from: approved, to: ordered, roles: [buyer], label: { en: Mark ordered, tr: Siparişe dönüştü } }

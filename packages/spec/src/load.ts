@@ -31,6 +31,7 @@ import {
 } from './schema.js';
 import { SourceFile, type PathSeg } from './source.js';
 import { objectFields, parseViews } from './views.js';
+import { canonicalWorkflow, checkWorkflow } from './workflow.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 
 export interface SpecSource {
@@ -45,14 +46,14 @@ export interface LoadResult {
   diagnostics: Diagnostic[];
 }
 
-interface ParsedField {
+export interface ParsedField {
   name: string;
   path: PathSeg[];
   def: FieldInput;
   children: ParsedField[];
 }
 
-interface ParsedObject {
+export interface ParsedObject {
   src: SourceFile;
   def: ObjectInput;
   fields: ParsedField[];
@@ -298,7 +299,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
       }
     };
     visit(o.fields);
-    checkComputed(o);
+    checkWorkflow(o, checkComputed(o));
     checkFetch(o, byName);
     if (o.def.naming !== undefined) checkNaming(o);
     const title = o.def.title_field;
@@ -332,7 +333,7 @@ const SYSTEM_EXPR: [string, ExprType][] = [
 ];
 
 /** Computed expressions (D-063): syntax, fields, types, and no cycles between fields. */
-function checkComputed(o: ParsedObject): void {
+function checkComputed(o: ParsedObject): ExprScope {
   const typed = (fields: ParsedField[]) =>
     new Map(
       fields.flatMap((f) => {
@@ -390,6 +391,7 @@ function checkComputed(o: ParsedObject): void {
     state.set(key, 'done');
   };
   for (const key of deps.keys()) walk(key, []);
+  return top;
 }
 
 /** `fetch: <link>.<field>` (D-067): a link of the same row/object, a field of its target, same type. */
@@ -476,6 +478,16 @@ function checkHooks(objects: ParsedObject[], exportsByFile: Map<string, Set<stri
           },
         );
       });
+    }
+    for (const [tn, t] of Object.entries(o.def.workflow?.transitions ?? {})) {
+      const n = t.hook;
+      if (n === undefined || own.has(n) || shared.has(n)) continue;
+      o.src.diag(
+        'HK001',
+        ['workflow', 'transitions', tn, 'hook'],
+        `hook '${n}' is not exported by hooks/${o.def.object}.ts or hooks/_shared.ts`,
+        { hint: didYouMean(n, [...own, ...shared]) },
+      );
     }
   }
 }
@@ -642,6 +654,8 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
         }
         def.hooks = hooks;
       }
+      const wf = canonicalWorkflow(o);
+      if (wf) def.workflow = wf;
       if (o.def.naming !== undefined) def.naming = o.def.naming;
       if (o.def.title_field !== undefined) def.title_field = o.def.title_field;
       if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;
