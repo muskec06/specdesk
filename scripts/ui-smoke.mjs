@@ -2,7 +2,7 @@
 /**
  * UI smoke test in a real browser (nightly CI, D-011): a temp PGlite database with the
  * purchasing example, `specdesk serve` with the built UI, then sign in, open a list and a form,
- * a board and the dashboard.
+ * a board and the dashboard, a workflow transition and the notification bell (faz-5/09).
  * Screenshots go to smoke-out/. Needs `pnpm -s build` and the UI build (build:app) first.
  * Usage: node scripts/ui-smoke.mjs [port]
  */
@@ -29,6 +29,8 @@ cli('db', 'apply', app);
 const tenant = cli('admin', 'create-tenant', 'Smoke Co').split(' ')[1];
 cli('admin', 'create-user', 'bob@example.com', '--name', 'Bob Buyer');
 cli('admin', 'add-member', tenant, 'bob@example.com', 'buyer');
+cli('admin', 'create-user', 'ada@example.com', '--name', 'Ada Approver');
+cli('admin', 'add-member', tenant, 'ada@example.com', 'approver');
 
 const server = spawn(
   'node',
@@ -100,17 +102,20 @@ try {
     new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - n, 5))
       .toISOString()
       .slice(0, 10);
+  const orders = [];
   for (const [n, qty] of [
     [0, 3],
     [0, 1],
     [1, 2],
     [2, 5],
   ])
-    await api('purchase_order', {
-      supplier: supplier.id,
-      order_date: monthsAgo(n),
-      lines: [{ item: items[n].id, qty: String(qty), price: '10.00' }],
-    });
+    orders.push(
+      await api('purchase_order', {
+        supplier: supplier.id,
+        order_date: monthsAgo(n),
+        lines: [{ item: items[n].id, qty: String(qty), price: '10.00' }],
+      }),
+    );
   await page.goto(`${base}/item/views/by_unit`);
   await page.getByRole('region', { name: /^Pieces/ }).waitFor();
   await page.getByRole('button', { name: /^Bolt M10/ }).focus();
@@ -132,6 +137,40 @@ try {
   await page.getByRole('heading', { name: 'Purchasing' }).waitFor();
   await page.screenshot({ path: `${out}/6-home-page.png`, fullPage: true });
   step('dashboard and home page');
+
+  const po = orders[0];
+  await page.goto(`${base}/purchase_order/${po.id}`);
+  await page.getByRole('heading', { name: po.record_name }).waitFor();
+  await page.getByRole('button', { name: 'Submit for approval' }).click();
+  await page
+    .getByLabel('Status', { exact: true })
+    .filter({ hasText: /^Pending approval$/ })
+    .waitFor();
+  await page.screenshot({ path: `${out}/7-submitted.png` });
+  step('ran a transition');
+
+  const approver = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  approver.on('pageerror', (e) => errors.push(e.message));
+  await approver.goto(`${base}/`);
+  await approver.getByLabel('Email').fill('ada@example.com');
+  await approver.getByLabel('Password').fill('smoke-password');
+  await approver.getByRole('button', { name: 'Sign in' }).click();
+  await approver.getByRole('button', { name: 'Notifications, 1 unread' }).click();
+  const inbox = approver.getByRole('region', { name: 'Notifications' });
+  await inbox.getByText(`${po.record_name}`, { exact: false }).waitFor();
+  await approver.screenshot({ path: `${out}/8-bell.png` });
+  await inbox
+    .getByRole('button', { name: new RegExp(`${po.record_name}.*needs approval`) })
+    .click();
+  await approver.getByRole('heading', { name: po.record_name }).waitFor();
+  await approver.getByRole('button', { name: 'Approve' }).click();
+  await approver.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+  await approver
+    .getByLabel('Status', { exact: true })
+    .filter({ hasText: /^Approved$/ })
+    .waitFor();
+  await approver.screenshot({ path: `${out}/9-approved.png` });
+  step('notification bell and approval');
 
   if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
   console.log('smoke: ok');

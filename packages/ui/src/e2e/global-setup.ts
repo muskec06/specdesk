@@ -8,6 +8,7 @@ import {
   applyMigration,
   createPlatform,
   createRecordService,
+  loadHooks,
   testDb,
   toPhysical,
 } from '@specdesk/core';
@@ -23,8 +24,8 @@ declare module 'vitest' {
 }
 
 export default async function setup(project: TestProject) {
-  const model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
-    .model!;
+  const dir = resolve(import.meta.dirname, '../../../../examples/purchasing');
+  const model = (await loadSpecDir(dir)).model!;
   const db = await testDb();
   await applyMigration(db, toPhysical(model), { model });
   const pf = createPlatform(db);
@@ -39,8 +40,10 @@ export default async function setup(project: TestProject) {
   await svc.insert(admin, 'supplier', { supplier_name: 'Bolt & Co' });
   await svc.insert(admin, 'item', { item_code: 'B-10', item_name: 'Bolt M10' });
   await svc.insert(admin, 'item', { item_code: 'N-8', item_name: 'Nut M8', unit: 'kg' });
+  const hat = { item_code: 'H-1', item_name: 'Hard hat', last_price: '12.50' };
+  await svc.insert(admin, 'item', hat, { system: true });
 
-  const app = await createServer({ db, model });
+  const app = await createServer({ db, model, hooks: await loadHooks(dir, model) });
   const address = await app.listen({ port: 0, host: '127.0.0.1' });
   project.provide('apiUrl', address);
   return async () => {

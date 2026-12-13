@@ -195,6 +195,42 @@ describe('purchasing over HTTP', () => {
     ).toEqual(['approve', 'submit', 'update', 'insert']);
   });
 
+  it('keeps hooks and transitions fast (faz-5/09)', async () => {
+    const sup = data<{ id: string }>(
+      await call('bob', 'POST', '/supplier', { supplier_name: 'Timing Supplies' }),
+    );
+    const item = data<{ id: string }>(
+      await call('bob', 'POST', '/item', { item_code: 'T-1', item_name: 'Timer' }),
+    );
+    const n = 20;
+    const ids: string[] = [];
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) {
+      const r = await call('bob', 'POST', '/purchase_order', {
+        supplier: sup.id,
+        order_date: '2026-03-01',
+        delivery_date: '2026-03-10',
+        lines: [{ item: item.id, qty: 2, price: `${i + 1}.00` }],
+      });
+      expect(r.status).toBe(201);
+      ids.push(data<{ id: string }>(r).id);
+    }
+    const saveMs = (performance.now() - t0) / n;
+    const t1 = performance.now();
+    for (const id of ids) {
+      const r = await call('bob', 'POST', `/purchase_order/${id}/_transition/submit`, {
+        version: 1,
+      });
+      expect(r.status).toBe(200);
+    }
+    const trMs = (performance.now() - t1) / n;
+    console.log(
+      `[perf] save with 2 hooks ${saveMs.toFixed(1)} ms, transition with notify ${trMs.toFixed(1)} ms (avg of ${n}, ${PG_URL ? 'PostgreSQL' : 'PGlite'})`,
+    );
+    expect(saveMs).toBeLessThan(500);
+    expect(trMs).toBeLessThan(500);
+  }, 60_000);
+
   it('lists 100k orders with filter and sort quickly', async () => {
     const [sup] = await db.query<{ id: string }>(
       sql`SELECT id FROM app_purchasing.supplier WHERE tenant_id = ${tenantId} LIMIT 1`,

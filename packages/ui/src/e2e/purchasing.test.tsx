@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The purchasing flow through the real UI, HTTP adapter and server (faz-3/08). */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, inject, it } from 'vitest';
 import { App } from '../app/app.js';
@@ -186,5 +186,128 @@ describe('purchasing flow over HTTP', () => {
     expect((await screen.findByRole('link', { name: /^Active suppliers/ })).textContent).toBe(
       'Active suppliers2',
     );
+  });
+});
+
+/** Business logic end to end (faz-5/09): workflows, notifications, fetched and computed values. */
+describe('purchasing logic over HTTP', () => {
+  const bell = () => screen.getByRole('button', { name: /^Notifications, \d+ unread$/ });
+
+  it('a requester submits a request with a fetched price', async () => {
+    await signIn('rita@example.com');
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Purchase Request' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New' }));
+    await screen.findByRole('heading', { name: 'New Purchase Request' });
+    await userEvent.type(screen.getByLabelText('Subject'), 'Hard hats');
+    await userEvent.click(screen.getByRole('button', { name: '+ Add row' }));
+    await pick(screen.getByRole('combobox', { name: 'Item 1' }), 'hard', /^Hard hat/);
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('textbox', { name: 'Estimated price 1' }) as HTMLInputElement).value,
+      ).toMatch(/^12\.50*$/),
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Quantity 1' }), '4');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('heading', { name: 'Hard hats' });
+    expect(screen.getByLabelText('Estimated total').textContent).toMatch(/50\.00/);
+
+    // Submitting needs a "needed by" date: the button says why it is disabled.
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    expect(submit).toHaveProperty('disabled', true);
+    await userEvent.type(screen.getByLabelText('Needed by'), '2027-03-01');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Submit' })).toHaveProperty('disabled', false),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(screen.getByLabelText('Status').textContent).toBe('Submitted'));
+    expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+  });
+
+  it('the approver is notified and approves the request', async () => {
+    await signIn('ada@example.com');
+    await waitFor(() => expect(bell().getAttribute('aria-label')).toBe('Notifications, 1 unread'));
+    await userEvent.click(bell());
+    const panel = screen.getByRole('region', { name: 'Notifications' });
+    await userEvent.click(
+      await within(panel).findByRole('button', { name: /Hard hats needs approval/ }),
+    );
+    await screen.findByRole('heading', { name: 'Hard hats' });
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(screen.getByLabelText('Status').textContent).toBe('Approved'));
+    await waitFor(() => expect(bell().getAttribute('aria-label')).toBe('Notifications, 0 unread'));
+    await userEvent.click(screen.getByText('History'));
+    expect(await screen.findByText(/Ada Approver .*Approve/)).toBeTruthy();
+  });
+
+  it('a buyer orders the request with fetched prices and computed totals', async () => {
+    await signIn('bob@example.com');
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Purchase Order' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New' }));
+    await screen.findByRole('heading', { name: 'New Purchase Order' });
+    await pick(screen.getByRole('combobox', { name: 'Supplier' }), 'bolt', /^Bolt & Co/);
+    await pick(screen.getByRole('combobox', { name: 'Purchase request' }), 'hard', /^Hard hats/);
+    await userEvent.type(screen.getByLabelText('Delivery date'), '2099-03-01');
+    await userEvent.click(screen.getByRole('button', { name: '+ Add row' }));
+    await pick(screen.getByRole('combobox', { name: 'Item 1' }), 'hard', /^Hard hat/);
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('textbox', { name: 'Unit price 1' }) as HTMLInputElement).value,
+      ).toMatch(/^12\.50*$/),
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Quantity 1' }), '4');
+    await waitFor(() => expect(screen.getByLabelText('Total').textContent).toMatch(/60\.00/));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('heading', { name: /^PO-\d{4}-\d{5}$/ });
+    expect(screen.getByLabelText('Subtotal').textContent).toMatch(/50\.00/);
+    expect(screen.getByLabelText('Tax').textContent).toMatch(/10\.00/);
+    expect(screen.getByLabelText('Total').textContent).toMatch(/60\.00/);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Submit for approval' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Status').textContent).toBe('Pending approval'),
+    );
+  });
+
+  it('the approver approves on the board, the buyer sends it there', async () => {
+    const move = async (from: RegExp, to: RegExp) => {
+      await userEvent.click(within(nav()).getByRole('link', { name: 'Purchase Order' }));
+      const tabs = await screen.findByRole('navigation', { name: 'Views' });
+      await userEvent.click(within(tabs).getByRole('link', { name: 'Board' }));
+      const card = within(await screen.findByRole('region', { name: from })).getByRole('button', {
+        name: /Bolt & Co/,
+      });
+      card.focus();
+      await userEvent.keyboard(' {ArrowRight} ');
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('region', { name: to })).getAllByRole('button', {
+            name: /Bolt & Co/,
+          }),
+        ).toHaveLength(1),
+      );
+    };
+    await signIn('ada@example.com');
+    await waitFor(() => expect(bell().getAttribute('aria-label')).toBe('Notifications, 1 unread'));
+    await move(/^Pending approval/, /^Approved/);
+    cleanup();
+
+    await signIn('bob@example.com');
+    await waitFor(() => expect(bell().getAttribute('aria-label')).toBe('Notifications, 1 unread'));
+    await userEvent.click(bell());
+    expect(
+      within(screen.getByRole('region', { name: 'Notifications' })).getByRole('button', {
+        name: /PO-\d{4}-\d{5} was approved/,
+      }),
+    ).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    await move(/^Approved/, /^Sent to supplier/);
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Purchase Order' }));
+    const table = await screen.findByRole('table', { name: 'Purchase Order' });
+    const row = within(table).getByText('Bolt & Co').closest('tr')!;
+    await userEvent.click(within(row).getByRole('link', { name: /^PO-\d{4}-\d{5}$/ }));
+    await screen.findByRole('heading', { name: /^PO-\d{4}-\d{5}$/ });
+    expect(screen.getByLabelText('Status').textContent).toBe('Sent to supplier');
+    expect(screen.getByLabelText('Approved by').textContent).toBe('Ada Approver');
   });
 });
