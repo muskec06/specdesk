@@ -5,7 +5,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 **Next step:** faz-7/03b-object-settings
 **Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-13 Phase 6 phase end](reports/2026-12-13-faz-6-faz-sonu.md)
+**Last report:** [2026-12-13 Phase 7 interim](reports/2026-12-13-faz-7-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
 
 ## Phases
