@@ -57,3 +57,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/spec/src/load.test.ts
 - Decision: D-072
 - Open: examples/purchasing has PR and PO workflows; nothing runs them yet (05)
+
+### 05-workflow-runtime — done (31f2e1a)
+- Has: spec/src/transitions.ts (transitionBlockers, transitionsFrom, transitionValues), core records.transition/transitions + save(), DV014–DV017, DA007, audit `transition` column; server POST /:object/:id/_transition/:name, GET /:object/:id/_transitions, OpenAPI; FormViewModel.transitions; text `transitions:` line
+- Next step uses: `vm.transitions` [{name, label, to, allowed, reason}], API transition routes (version in body or If-Match)
+- Run: npx vitest run --project node packages/core/src/data/transitions.test.ts examples/purchasing/src/api.test.ts
+- Decision: D-073
+- Open: UI buttons (06); hooks via ctx.records cannot run transitions yet

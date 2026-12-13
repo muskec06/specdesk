@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/07a-notifications-core
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-13 Phase 5 interim 2](reports/2026-12-13-faz-5-ara-2.md)
+**Next step:** faz-5/07b-notifications-ui
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-13 Phase 5 interim 3](reports/2026-12-13-faz-5-ara-3.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
 ## Phases
@@ -38,13 +38,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | done | 31f2e1a |
 | [06a-workflow-form](steps/faz-5/06a-workflow-form.md) | done | 56480d1 |
 | [06b-workflow-board-bulk](steps/faz-5/06b-workflow-board-bulk.md) | done | a09ae1b |
-| [07a-notifications-core](steps/faz-5/07a-notifications-core.md) | pending | |
+| [07a-notifications-core](steps/faz-5/07a-notifications-core.md) | done | e74e0a8 |
 | [07b-notifications-ui](steps/faz-5/07b-notifications-ui.md) | pending | |
 | [08-scheduled-jobs](steps/faz-5/08-scheduled-jobs.md) | pending | |
 | [09-logic-e2e](steps/faz-5/09-logic-e2e.md) | pending | |
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 07a-notifications-core — done (e74e0a8)
+- Has: core/src/notify (createNotifier, inAppChannel, emailOutboxChannel, membersWithRole, fillTitle; createInbox list/unread/markRead/markAllRead), sd_core.notifications + outbox, Transition.notify (WF008/WF009), HookContext.notify, server /_notifications routes + OpenAPI, ServerOptions.emailOutbox
+- Next step uses: GET /_notifications[?unread=true&limit], GET /_notifications/count → {unread}, POST /_notifications/:id/read (204), POST /_notifications/read-all
+- Run: npx vitest run --project node packages/core/src/notify examples/purchasing/src/api.test.ts
+- Decision: D-076
+- Open: no email sender (user decision); step 07 split into 07a/07b
 
 ### 06b-workflow-board-bulk — done (a09ae1b)
 - Has: ui/model/board.ts (BoardCard.moves, BoardViewModel.workflow, moveCard → transition), board.tsx canLand, BulkAction 'transition' + ListViewModel.transitions, Cell.tone, text board `-> states` per card
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/form.test.tsx
 - Decision: D-074
 - Open: step 06 split into 06a/06b
-
-### 05-workflow-runtime — done (31f2e1a)
-- Has: spec/src/transitions.ts (transitionBlockers, transitionsFrom, transitionValues), core records.transition/transitions + save(), DV014–DV017, DA007, audit `transition` column; server POST /:object/:id/_transition/:name, GET /:object/:id/_transitions, OpenAPI; FormViewModel.transitions; text `transitions:` line
-- Next step uses: `vm.transitions` [{name, label, to, allowed, reason}], API transition routes (version in body or If-Match)
-- Run: npx vitest run --project node packages/core/src/data/transitions.test.ts examples/purchasing/src/api.test.ts
-- Decision: D-073
-- Open: UI buttons (06); hooks via ctx.records cannot run transitions yet
 
 ## Tried and dropped
 - (none)
