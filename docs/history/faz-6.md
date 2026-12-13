@@ -17,3 +17,11 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/cli/src/mcp
 - Decision: D-083
 - Open: none
+
+### 02b-mcp-data — done (c544066)
+- Has: packages/cli/src/mcp-data.ts (registerDataTools, DEV_USER, recordText); mcp flags --user optional, --allow-apply; core `loadHooks(dir, model, {fresh})` re-imports changed hook files
+- Next step uses: MCP tools spec_write/spec_patch/hook_write/db_apply/data for scaffold tools; createMcpServer(opts, run, version) to register `scaffold_*`
+- Measured: tools/list 4098 bytes for 11 tools
+- Run: npx vitest run --project node packages/cli/src/mcp
+- Decision: D-084 (dev user, budget 4.5 KB; D-081 budget changed)
+- Open: tests copying the example must skip hooks/tsconfig.json (extends a repo path; Vite fails on it)

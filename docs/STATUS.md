@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-6/04-agent-guide
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-6/05-eval-harness
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 6 interim](reports/2026-12-13-faz-6-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5
 
@@ -32,13 +32,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-mcp-data](steps/faz-6/02b-mcp-data.md) | done | c544066 |
 | [03a-scaffold-cli](steps/faz-6/03a-scaffold-cli.md) | done | 85c0dc7 |
 | [03b-scaffold-mcp](steps/faz-6/03b-scaffold-mcp.md) | done | 95b2953 |
-| [04-agent-guide](steps/faz-6/04-agent-guide.md) | pending | |
+| [04-agent-guide](steps/faz-6/04-agent-guide.md) | done | b61053f |
 | [05-eval-harness](steps/faz-6/05-eval-harness.md) | pending | |
 | [06-eval-tasks](steps/faz-6/06-eval-tasks.md) | pending | |
 | [07-eval-baseline](steps/faz-6/07-eval-baseline.md) | pending (needs user decision: model provider + budget) | |
 | [08-faz-7-plani](steps/faz-6/08-faz-7-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 04-agent-guide — done (b61053f)
+- Has: packages/cli/llms.txt (2.9 KB; docs/llms.txt copy), cli `guide()` + `specdesk guide`, MCP instructions + prompt `guide`; cli `allCodes()` (112 codes from spec, core, server tables + UI001); core PLATFORM_CODES; guide.test.ts (size, names, code coverage)
+- Next step uses: `createMcpServer({dir, pglite}, run, version)` + InMemoryTransport for the eval harness's tool surface; `guide()` as the agent's starting context
+- Run: npx vitest run --project node packages/cli/src/guide.test.ts
+- Decision: D-087
+- Open: edit packages/cli/llms.txt, then copy it to docs/llms.txt (test fails otherwise)
 
 ### 03b-scaffold-mcp — done (95b2953)
 - Has: scaffold.ts `scaffold hook|workflow` (hookStub, scaffoldHook, scaffoldWorkflow); MCP tool `scaffold` (12 tools, tools/list 4481 bytes of 4.5 KB); goldens objects/order-after-logic.yaml, hooks/order.ts.txt
@@ -53,14 +60,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/cli/src/scaffold.test.ts (UPDATE_GOLDEN=1 to refresh)
 - Decision: D-085; interim report docs/reports/2026-12-13-faz-6-ara.md
 - Open: none
-
-### 02b-mcp-data — done (c544066)
-- Has: packages/cli/src/mcp-data.ts (registerDataTools, DEV_USER, recordText); mcp flags --user optional, --allow-apply; core `loadHooks(dir, model, {fresh})` re-imports changed hook files
-- Next step uses: MCP tools spec_write/spec_patch/hook_write/db_apply/data for scaffold tools; createMcpServer(opts, run, version) to register `scaffold_*`
-- Measured: tools/list 4098 bytes for 11 tools
-- Run: npx vitest run --project node packages/cli/src/mcp
-- Decision: D-084 (dev user, budget 4.5 KB; D-081 budget changed)
-- Open: tests copying the example must skip hooks/tsconfig.json (extends a repo path; Vite fails on it)
 
 ## Tried and dropped
 - (none)
