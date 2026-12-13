@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** An in-memory AppSource for UI tests: canned records, simple eq filters, sort and paging. */
-import type { SpecModel } from '@specdesk/spec/browser';
+import { acceptsFile, formatSize, type SpecModel } from '@specdesk/spec/browser';
 import { isSeq, parseDocument, type Scalar, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
 import type {
@@ -285,6 +285,53 @@ export function fakeSource(o: FakeOptions): FakeSource {
       list[i] = doc;
       return Promise.resolve(doc);
     },
+    async uploadFile(object, id, field, file, name) {
+      src.writes.push(`upload ${object} ${id} ${field} ${name}`);
+      const f = o.model.objects
+        .find((x) => x.name === object)
+        ?.fields.find((x) => x.name === field);
+      const list = records[object] ?? [];
+      const i = list.findIndex((r) => r.id === id);
+      if (!f || i < 0) throw new SourceError(404, []);
+      const max = f.max_size ?? 25 * 1024 * 1024;
+      if (file.size > max)
+        throw new SourceError(422, [
+          {
+            target: `${object}.${field}`,
+            code: 'DA013',
+            message: `file is ${formatSize(file.size)}, the limit is ${formatSize(max)}`,
+          },
+        ]);
+      if (!acceptsFile(f.accept ?? [], name, file.type))
+        throw new SourceError(422, [
+          {
+            target: `${object}.${field}`,
+            code: 'DA013',
+            message: `'${name}' (${file.type}) is not accepted`,
+          },
+        ]);
+      const ref = { id: `file${++seq}`, name, size: file.size, type: file.type };
+      const old = list[i]![field];
+      const value = f.multiple ? [...(Array.isArray(old) ? old : []), ref] : ref;
+      const doc: DocLike = { ...list[i]!, [field]: value, version: list[i]!.version + 1 };
+      list[i] = doc;
+      return doc;
+    },
+    async removeFile(object, id, field, fileId) {
+      src.writes.push(`unfile ${object} ${id} ${field} ${fileId ?? ''}`.trimEnd());
+      const list = records[object] ?? [];
+      const i = list.findIndex((r) => r.id === id);
+      if (i < 0) throw new SourceError(404, []);
+      const old = list[i]![field];
+      const value = Array.isArray(old)
+        ? old.filter((x) => (x as { id: string }).id !== fileId)
+        : null;
+      const doc: DocLike = { ...list[i]!, [field]: value, version: list[i]!.version + 1 };
+      list[i] = doc;
+      return doc;
+    },
+    fileUrl: (object, id, field, fileId) =>
+      `/files/${object}/${id}/${field}${fileId ? `/${fileId}` : ''}`,
     remove(object, id, version) {
       src.writes.push(`remove ${object} ${id} ${version}`);
       const fail = src.failures.get(id);

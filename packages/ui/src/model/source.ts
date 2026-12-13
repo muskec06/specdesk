@@ -146,6 +146,18 @@ export interface SavedFilterInput {
 
 /** What the app needs beyond data: sign in and out, and the app spec. */
 export interface AppSource extends DataSource {
+  /** Stores a file in an attachment field (POST /<object>/<id>/files/<field>, D-103). */
+  uploadFile?(
+    object: string,
+    id: string,
+    field: string,
+    file: Blob,
+    name: string,
+  ): Promise<DocLike>;
+  /** Takes a file out of an attachment field; `fileId` for `multiple` fields. */
+  removeFile?(object: string, id: string, field: string, fileId?: string): Promise<DocLike>;
+  /** Address of a stored file (download link, image source). */
+  fileUrl?(object: string, id: string, field: string, fileId?: string): string;
   login(email: string, password: string, tenant?: string): Promise<Session>;
   logout(): Promise<void>;
   /** The canonical model (GET /_spec). */
@@ -252,6 +264,36 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async update(object, id, patch) {
       return (await call<{ data: DocLike }>('PATCH', `/${enc(object)}/${enc(id)}`, patch)).data;
+    },
+    async uploadFile(object, id, field, file, name) {
+      const url = `${base}/${enc(object)}/${enc(id)}/files/${enc(field)}?name=${enc(name)}`;
+      const headers: Record<string, string> = {
+        accept: 'application/json',
+        'content-type': file.type || 'application/octet-stream',
+      };
+      if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
+      const res = await doFetch(url, {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: file,
+      });
+      const json = (await res.json().catch(() => ({}))) as { data?: DocLike; errors?: ApiIssue[] };
+      if (!res.ok || !json.data)
+        throw new SourceError(
+          res.status,
+          json.errors?.length
+            ? json.errors
+            : [{ target: field, code: 'HTTP', message: `status ${res.status}` }],
+        );
+      return json.data;
+    },
+    async removeFile(object, id, field, fileId) {
+      const path = `/${enc(object)}/${enc(id)}/files/${enc(field)}${fileId ? `/${enc(fileId)}` : ''}`;
+      return (await call<{ data: DocLike }>('DELETE', path)).data;
+    },
+    fileUrl(object, id, field, fileId) {
+      return `${base}/${enc(object)}/${enc(id)}/files/${enc(field)}${fileId ? `/${enc(fileId)}` : ''}`;
     },
     async remove(object, id, version) {
       const ifMatch = version === undefined ? {} : { 'if-match': `"${version}"` };

@@ -30,6 +30,12 @@ import { useStudioDraft } from './studio-draft.js';
  * Field table of one object file (Phase 7/03a). Edits collect as patch ops; every change runs a
  * dry run on the server, whose new text and check messages the table shows until Save.
  */
+const PLACEHOLDERS: Record<string, string> = {
+  options: 'a|b|c',
+  accept: 'image/*|.pdf',
+  max_size: '5MB',
+};
+
 export function ObjectEditor({ path, checked }: { path: string; checked: StudioDiagnostic[] }) {
   const { lang, model } = useApp();
   const d = useStudioDraft(path, checked);
@@ -278,7 +284,17 @@ function FieldLine({
               {settingsOf(row.type).map((k) => (
                 <label key={k} className="flex flex-col gap-1">
                   {k}
-                  {k === 'format' || k === 'to' ? (
+                  {k === 'multiple' ? (
+                    <NativeSelect
+                      aria-label={setting(k)}
+                      value={row.settings[k] ?? ''}
+                      onChange={(e) => onOps(settingOps(row, k, e.target.value))}
+                    >
+                      <option value="">—</option>
+                      <option value="true">true</option>
+                      <option value="false">false</option>
+                    </NativeSelect>
+                  ) : k === 'format' || k === 'to' ? (
                     <NativeSelect
                       aria-label={setting(k)}
                       value={row.settings[k] ?? ''}
@@ -302,10 +318,12 @@ function FieldLine({
                     <Input
                       aria-label={setting(k)}
                       defaultValue={row.settings[k] ?? ''}
-                      placeholder={k === 'options' ? 'a|b|c' : ''}
+                      placeholder={PLACEHOLDERS[k] ?? ''}
                       onBlur={(e) => onOps(settingOps(row, k, e.target.value))}
                       className={
-                        k === 'options' || k === 'computed' || k === 'filter' ? 'w-64' : 'w-24'
+                        k === 'options' || k === 'computed' || k === 'filter' || k === 'accept'
+                          ? 'w-64'
+                          : 'w-24'
                       }
                     />
                   )}

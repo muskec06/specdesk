@@ -23,8 +23,8 @@ export interface BoardCard {
   version: number;
   href: string;
   title: string;
-  /** The view's `card` fields, formatted. */
-  fields: { field: string; label: string; text: string }[];
+  /** The view's `card` fields, formatted; attachments also carry their files. */
+  fields: { field: string; label: string; text: string; files?: unknown }[];
   /** Workflow boards: target column → transition the user may run now (D-074). */
   moves?: Record<string, string>;
 }
@@ -98,6 +98,7 @@ export function boardView(
         field: f.name,
         label: label(f.label, o.lang),
         text: cell(f, d[f.name], fmt).text,
+        ...(f.type === 'attachment' && d[f.name] ? { files: d[f.name] } : {}),
       })),
     };
     if (workflow) {

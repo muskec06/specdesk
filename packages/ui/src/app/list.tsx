@@ -39,6 +39,7 @@ import {
   type ViewTab,
 } from '../model/views.js';
 import { useApp } from './context.js';
+import { FileThumb } from './file-field.js';
 import { BulkBar, SavedFilters } from './list-tools.js';
 
 type Row = ListViewModel['rows'][number];
@@ -254,12 +255,28 @@ function CellView({
   cell,
   first,
   href,
+  object,
+  id,
 }: {
   column: Column;
   cell: Cell;
   first: boolean;
   href: string;
+  object: string;
+  id: string;
 }) {
+  const { lang } = useApp();
+  if (column.type === 'attachment' && !first && cell.value)
+    return (
+      <FileThumb
+        object={object}
+        id={id}
+        field={column.field}
+        value={cell.value}
+        text={cell.text}
+        lang={lang}
+      />
+    );
   if (first) {
     return (
       <Link to={href} className="font-medium text-accent hover:underline" tabIndex={-1}>
@@ -403,6 +420,8 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
             cell={row.original.cells[i]!}
             first={i === 0}
             href={row.original.href}
+            object={vm.object}
+            id={row.original.id}
           />
         ),
       })),

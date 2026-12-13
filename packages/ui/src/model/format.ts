@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field, ObjectDef } from '@specdesk/spec/browser';
+import { formatSize, isFileRef, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { LOCALES, label, t, type Lang } from '../i18n.js';
 import type { DocLike } from './source.js';
 
@@ -71,8 +71,11 @@ function formatRaw(field: Field, value: unknown, o: FormatOptions): string {
       return o.titles?.get(`${field.to}:${id}`) ?? id.slice(0, 8);
     }
     case 'attachment': {
-      const n = Array.isArray(value) ? value.length : 1;
-      return t('value.files', lang, { n });
+      // Stored files read `name (size)`; anything else only counts.
+      const list = Array.isArray(value) ? value : [value];
+      if (list.length && list.every(isFileRef))
+        return list.map((r) => `${r.name} (${formatSize(r.size)})`).join(', ');
+      return t('value.files', lang, { n: list.length });
     }
     case 'table':
       return t('value.rows', lang, { n: Array.isArray(value) ? value.length : 0 });

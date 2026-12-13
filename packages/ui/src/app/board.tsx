@@ -11,6 +11,7 @@ import { loadBoardView, moveCard, type BoardCard, type BoardColumn } from '../mo
 import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
 import { useApp } from './context.js';
+import { FileThumb } from './file-field.js';
 import { FilterBar, ViewTabs } from './list.js';
 
 const without = (m: Record<string, string>, id: string): Record<string, string> =>
@@ -289,7 +290,18 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
                         .map((f) => (
                           <span key={f.field} className="text-xs text-muted">
                             <span className="sr-only">{f.label}: </span>
-                            {f.text}
+                            {f.files ? (
+                              <FileThumb
+                                object={vm.object}
+                                id={card.id}
+                                field={f.field}
+                                value={f.files}
+                                text={f.text}
+                                lang={lang}
+                              />
+                            ) : (
+                              f.text
+                            )}
                           </span>
                         ))}
                     </div>

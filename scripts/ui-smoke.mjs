@@ -6,6 +6,7 @@
  * Screenshots go to smoke-out/. Needs `pnpm -s build` and the UI build (build:app) first.
  * Usage: node scripts/ui-smoke.mjs [port]
  */
+import { Buffer } from 'node:buffer';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -107,6 +108,25 @@ try {
     ['O-5', 'Oil 5W30', 'l'],
   ])
     items.push(await api('item', { item_code: code, item_name: name, unit }));
+
+  // An image on an item: upload through the form's file input, then the preview loads.
+  const dot =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await page.goto(`${base}/item/${items[0].id}`);
+  await page.getByRole('tab', { name: 'Details' }).click();
+  await page.getByTestId('file-image').setInputFiles({
+    name: 'bolt.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(dot, 'base64'),
+  });
+  await page.getByText('bolt.png uploaded.').waitFor();
+  const preview = page.getByRole('img', { name: 'Preview of bolt.png' });
+  await preview.waitFor();
+  if (!(await preview.evaluate((img) => img.complete && img.naturalWidth === 1)))
+    throw new Error('uploaded image did not load');
+  await page.screenshot({ path: `${out}/11-attachment.png` });
+  step('uploaded an image');
+
   const supplier = await api('supplier', { supplier_name: 'Chart Supplies' });
   const today = new Date();
   const monthsAgo = (n) =>

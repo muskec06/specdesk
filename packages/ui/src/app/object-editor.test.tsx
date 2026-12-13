@@ -123,6 +123,17 @@ describe('object editor settings model', () => {
       { at: 'fields.item_code.max_length', remove: true },
     ]);
     expect(settingOps(row('item_code'), 'max_length', '40')).toEqual([]);
+    expect(row('image').settings).toEqual({
+      accept: 'image/png|image/jpeg',
+      max_size: '2MB',
+      multiple: '',
+    });
+    expect(settingOps(row('image'), 'accept', 'image/* | .pdf')).toEqual([
+      { at: 'fields.image.accept', set: ['image/*', '.pdf'] },
+    ]);
+    expect(settingOps(row('image'), 'multiple', 'true')).toEqual([
+      { at: 'fields.image.multiple', set: true },
+    ]);
     expect(settingOps(row('default_supplier'), 'filter', 'active=true')).toEqual([
       { at: 'fields.default_supplier.filter', set: 'active=true' },
     ]);

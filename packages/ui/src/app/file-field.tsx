@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  acceptsFile,
+  DEFAULT_MAX_FILE_SIZE,
+  formatSize,
+  isFileRef,
+  type Field,
+  type FileRef,
+} from '@specdesk/spec/browser';
+import { useRef, useState, type DragEvent } from 'react';
+import { cn } from '../cn.js';
+import { Button } from '../components/button.js';
+import { t, type Lang } from '../i18n.js';
+import { SourceError, type DocLike } from '../model/source.js';
+import { useApp } from './context.js';
+
+/** The files an attachment value holds. */
+export function filesOf(value: unknown): FileRef[] {
+  if (Array.isArray(value)) return value.filter(isFileRef);
+  return isFileRef(value) ? [value] : [];
+}
+
+const isImage = (r: FileRef) => r.type.startsWith('image/');
+
+const errorText = (e: unknown): string => {
+  const i = e instanceof SourceError ? e.issues[0] : undefined;
+  return i ? `${i.code} ${i.message}` : e instanceof Error ? e.message : String(e);
+};
+
+/**
+ * Files of an attachment field on a saved record (D-103): a link per file, an image
+ * preview, and, when the user may change the record, upload (button or drop), replace
+ * and remove. Each action is saved at once; `onSaved` gets the record it returns.
+ */
+export function FileField({
+  object,
+  id,
+  field,
+  value,
+  readonly,
+  labelId,
+  onSaved,
+  lang,
+}: {
+  object: string;
+  /** Undefined while the record is new: files need a saved record. */
+  id: string | undefined;
+  field: Field;
+  value: unknown;
+  readonly: boolean;
+  labelId: string;
+  onSaved: (doc: DocLike) => void;
+  lang: Lang;
+}) {
+  const { source } = useApp();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<string | undefined>();
+  const [notice, setNotice] = useState<{ error: boolean; text: string } | undefined>();
+  const [over, setOver] = useState(false);
+  const files = filesOf(value);
+  const canEdit = !readonly && id !== undefined && source.uploadFile !== undefined;
+  const accept = field.accept ?? [];
+  const max = field.max_size ?? DEFAULT_MAX_FILE_SIZE;
+  const url = (r: FileRef) =>
+    id && source.fileUrl
+      ? source.fileUrl(object, id, field.name, field.multiple ? r.id : undefined)
+      : undefined;
+
+  async function upload(list: File[]) {
+    if (!canEdit || busy) return;
+    for (const file of field.multiple ? list : list.slice(0, 1)) {
+      if (file.size > max) {
+        setNotice({
+          error: true,
+          text: t('file.tooBig', lang, {
+            name: file.name,
+            size: formatSize(file.size),
+            max: formatSize(max),
+          }),
+        });
+        return;
+      }
+      if (!acceptsFile(accept, file.name, file.type)) {
+        setNotice({
+          error: true,
+          text: t('file.notAccepted', lang, { name: file.name, accept: accept.join(', ') }),
+        });
+        return;
+      }
+      setBusy(file.name);
+      setNotice(undefined);
+      try {
+        onSaved(await source.uploadFile!(object, id!, field.name, file, file.name));
+        setNotice({ error: false, text: t('file.uploaded', lang, { name: file.name }) });
+      } catch (e) {
+        setNotice({ error: true, text: errorText(e) });
+        return;
+      } finally {
+        setBusy(undefined);
+      }
+    }
+  }
+
+  async function remove(r: FileRef) {
+    if (!canEdit || busy || !source.removeFile) return;
+    setBusy(r.name);
+    try {
+      onSaved(await source.removeFile(object, id!, field.name, field.multiple ? r.id : undefined));
+      setNotice({ error: false, text: t('file.removed', lang, { name: r.name }) });
+    } catch (e) {
+      setNotice({ error: true, text: errorText(e) });
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setOver(false);
+    void upload([...e.dataTransfer.files]);
+  };
+
+  return (
+    <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2 text-sm">
+      {files.length ? (
+        <ul className="flex flex-col gap-2">
+          {files.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-2">
+              {isImage(r) && url(r) ? (
+                <img
+                  src={url(r)}
+                  alt={t('file.preview', lang, { name: r.name })}
+                  className="h-16 w-16 rounded-sm border border-border object-cover"
+                />
+              ) : null}
+              {url(r) ? (
+                <a
+                  href={url(r)}
+                  className="text-accent hover:underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {r.name}
+                </a>
+              ) : (
+                <span>{r.name}</span>
+              )}
+              <span className="text-muted">{formatSize(r.size)}</span>
+              {canEdit ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy !== undefined}
+                  aria-label={t('file.remove', lang, { name: r.name })}
+                  onClick={() => void remove(r)}
+                >
+                  ×
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : id !== undefined ? (
+        <p className="text-muted">{t('file.none', lang)}</p>
+      ) : null}
+      {id === undefined && !readonly ? <p className="text-muted">{t('form.files', lang)}</p> : null}
+      {canEdit ? (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={onDrop}
+          className={cn(
+            'flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border px-3 py-2',
+            over && 'border-accent bg-accent/5',
+          )}
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={busy !== undefined}
+            onClick={() => input.current?.click()}
+          >
+            {field.multiple
+              ? t('file.chooseMore', lang)
+              : files.length
+                ? t('file.replace', lang)
+                : t('file.choose', lang)}
+          </Button>
+          <span className="text-muted">{t('file.drop', lang)}</span>
+          <input
+            ref={input}
+            type="file"
+            hidden
+            data-testid={`file-${field.name}`}
+            multiple={field.multiple ?? false}
+            {...(accept.length ? { accept: accept.join(',') } : {})}
+            onChange={(e) => {
+              const list = [...(e.target.files ?? [])];
+              e.target.value = '';
+              void upload(list);
+            }}
+          />
+        </div>
+      ) : null}
+      <p role="status" className={cn('text-xs', notice?.error ? 'text-danger' : 'text-muted')}>
+        {busy ? t('file.uploading', lang, { name: busy }) : (notice?.text ?? '')}
+      </p>
+    </div>
+  );
+}
+
+/** List and board cells: a small image of the first picture, else the file names. */
+export function FileThumb({
+  object,
+  id,
+  field,
+  value,
+  text,
+  lang,
+}: {
+  object: string;
+  id: string;
+  field: string;
+  value: unknown;
+  text: string;
+  lang: Lang;
+}) {
+  const { source } = useApp();
+  const files = filesOf(value);
+  const image = files.find(isImage);
+  const multiple = Array.isArray(value);
+  const src =
+    image && source.fileUrl
+      ? source.fileUrl(object, id, field, multiple ? image.id : undefined)
+      : undefined;
+  return (
+    <span className="inline-flex items-center gap-2">
+      {src ? (
+        <img
+          src={src}
+          alt={t('file.preview', lang, { name: image!.name })}
+          className="h-8 w-8 rounded-sm border border-border object-cover"
+          loading="lazy"
+        />
+      ) : null}
+      <span className={cn(src && 'sr-only')}>{text}</span>
+    </span>
+  );
+}

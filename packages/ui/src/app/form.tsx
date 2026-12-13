@@ -7,7 +7,7 @@ import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Badge, ErrorState } from '../components/feedback.js';
 import { Dialog } from '../components/overlays.js';
-import { label, t, type Lang } from '../i18n.js';
+import { label, t } from '../i18n.js';
 import { formatValue } from '../model/format.js';
 import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
 import {
@@ -21,17 +21,11 @@ import {
   type TransitionModel,
 } from '../model/views.js';
 import { useApp } from './context.js';
+import { FileField } from './file-field.js';
 import { TableEditor } from './table-editor.js';
 import { Widget, editableField, labelClass, rowsToApi, toApi } from './widgets.js';
 
-function ReadOnly({ f, lang }: { f: FormField; lang: Lang }): ReactNode {
-  if (f.type === 'attachment') {
-    return (
-      <p className="text-sm text-muted" aria-labelledby={`f-${f.name}-label`}>
-        {f.text || t('form.files', lang)}
-      </p>
-    );
-  }
+function ReadOnly({ f }: { f: FormField }): ReactNode {
   const text = f.text || '—';
   return (
     <p className="min-h-row py-1 text-sm" id={`f-${f.name}`} aria-labelledby={`f-${f.name}-label`}>
@@ -433,6 +427,16 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
     setValues((old) => ({ ...old, [name]: v }));
   };
 
+  /** An upload or removal saved the record: take its new version. */
+  const fileSaved = (updated: DocLike) => {
+    client.setQueryData(['form', object, id ?? ''], {
+      doc: updated,
+      titles: data.data!.titles,
+    });
+    void client.invalidateQueries({ queryKey: ['list', object] });
+    void client.invalidateQueries({ queryKey: ['history', object, updated.id] });
+  };
+
   const field = (f: FormField) => {
     const fdef = defOf(f.name);
     const wide = f.type === 'longtext' || f.type === 'table';
@@ -450,7 +454,18 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
             {f.label}
           </span>
         )}
-        {f.type === 'table' ? (
+        {f.type === 'attachment' ? (
+          <FileField
+            object={object}
+            id={vm?.id}
+            field={fdef}
+            value={f.value}
+            readonly={f.readonly}
+            labelId={`f-${f.name}-label`}
+            onSaved={fileSaved}
+            lang={lang}
+          />
+        ) : f.type === 'table' ? (
           <TableEditor
             field={f}
             def={fdef}
@@ -473,7 +488,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
             lang={lang}
           />
         ) : (
-          <ReadOnly f={f} lang={lang} />
+          <ReadOnly f={f} />
         )}
         {f.error ? (
           <p id={`f-${f.name}-error`} className="text-xs text-danger">

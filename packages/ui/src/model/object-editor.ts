@@ -26,13 +26,20 @@ export const TYPE_SETTINGS: Record<string, readonly string[]> = {
   money: ['min', 'max'],
   select: ['options'],
   link: ['to', 'filter'],
+  attachment: ['accept', 'max_size', 'multiple'],
 };
 const COMMON_SETTINGS = ['computed', 'fetch'] as const;
+/** Settings written as `a|b|c` lists. */
+const LIST_SETTINGS = new Set(['accept']);
 const NUMBER_SETTINGS = new Set(['max_length', 'min', 'max', 'precision', 'scale']);
 
 /** Settings keys of a field type, in display order. */
 export const settingsOf = (type: string): string[] =>
-  type === 'table' ? [] : [...(TYPE_SETTINGS[type] ?? []), ...COMMON_SETTINGS];
+  type === 'table'
+    ? []
+    : type === 'attachment'
+      ? [...TYPE_SETTINGS['attachment']!]
+      : [...(TYPE_SETTINGS[type] ?? []), ...COMMON_SETTINGS];
 
 export interface FieldRow {
   name: string;
@@ -119,7 +126,15 @@ export function objectFields(
     const optionItems = isSeq(opts) ? (opts.toJSON() as unknown[]) : [];
     const settings: Record<string, string> = {};
     for (const k of settingsOf(type))
-      settings[k] = k === 'options' ? optionItems.map(optionValue).join('|') : scalarText(get(k));
+      settings[k] =
+        k === 'options'
+          ? optionItems.map(optionValue).join('|')
+          : LIST_SETTINGS.has(k)
+            ? (() => {
+                const v = get(k);
+                return isSeq(v) ? (v.toJSON() as unknown[]).map(String).join('|') : scalarText(v);
+              })()
+            : scalarText(get(k));
     rows.push({
       name,
       type,
@@ -195,6 +210,17 @@ export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] 
       },
     ];
   }
+  if (LIST_SETTINGS.has(key))
+    return [
+      {
+        at,
+        set: v
+          .split('|')
+          .map((x) => x.trim())
+          .filter(Boolean),
+      },
+    ];
+  if (key === 'multiple' && (v === 'true' || v === 'false')) return [{ at, set: v === 'true' }];
   if (NUMBER_SETTINGS.has(key) && /^-?\d+(\.\d+)?$/.test(v)) return [{ at, set: Number(v) }];
   return [{ at, set: v }];
 }
