@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-7/09-studio-e2e
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-7/10
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 7 interim (2)](reports/2026-12-13-faz-7-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
 
@@ -38,10 +38,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07a-page-blocks](steps/faz-7/07a-page-blocks.md) | done | 7c3cfe0 |
 | [07b-menu-editor](steps/faz-7/07b-menu-editor.md) | done | 8e6be2b |
 | [08-yaml-source-and-sync](steps/faz-7/08-yaml-source-and-sync.md) | done | 9956fdc |
-| [09-studio-e2e](steps/faz-7/09-studio-e2e.md) | pending | |
+| [09-studio-e2e](steps/faz-7/09-studio-e2e.md) | done | 3d76662 |
 | [10-faz-8-plani](steps/faz-7/10-faz-8-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 09-studio-e2e — done (3d76662)
+- What's there: ui/src/e2e/studio.test.tsx (create object → apply → list column → record → KPI); e2e global-setup studioServer (serve --studio on a temp copy); evals task studio-extend + apps/studio-library; ui-smoke step 10-studio
+- Next step uses: StudioOptions.onWritten (serve reloads when plan has nothing pending); prepareApp skips missing spec dirs
+- Run: npx vitest run --project ui-e2e packages/ui/src/e2e/studio.test.tsx
+- Decision: D-102 (reload on save when no migration is pending)
+- Open: field rename does not update views (VW002); object editor table got min widths (smoke screenshot)
 
 ### 08-yaml-source-and-sync — done (9956fdc)
 - Has: ui app/source-editor.tsx (SourceEditor), studio-draft.tsx (useDiskTag, studioWatch.ms, keep/take choice), Editor/Source tabs in StudioPage; AppSource.studioWrite (PUT /_studio/file); fake studioWrite + studioExternalWrite
@@ -56,14 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: every studio editor writes through useStudioDraft → patch ops; YAML source view (08) can reuse PUT /_studio/file
 - Run: pnpm specdesk render --text examples/purchasing /studio/app/menu
 - Decision: D-100
-
-### 07a-page-blocks — done (7c3cfe0)
-- Has: ui model/page-editor.ts (pageOf, pageNames, blockOps, addBlockOps, moveBlockOps, removeBlockOps, newPageOps, renderPage), app/page-editor.tsx (PageEditor, BlockCard), studio NewPage form; studioModel(…, pages)
-- Preview: /p/<page> via studioPreview; golden fixtures/studio/app-pages.yaml
-- Next step uses: views/_app.yaml draft (useStudioDraft), pageNames, the studio file query ['studio','file','views/_app.yaml']
-- Run: pnpm specdesk render --text examples/purchasing /studio/page/overview
-- Decision: D-099
-- Open: scaffold's menu write pads lists ([ a, b ]) — fix with the menu editor in 07b
 
 ## Tried and dropped
 - (none)

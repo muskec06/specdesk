@@ -59,3 +59,11 @@ Old handoff notes moved out of STATUS.md.
 - Next step uses: useStudioDraft, studio item kinds (page), renderViews pattern for the text dump
 - Run: pnpm specdesk render --text examples/purchasing /studio/object/purchase_request
 - Decision: D-098; interim report docs/reports/2026-12-13-faz-7-ara-2.md
+
+### 07a-page-blocks — done (7c3cfe0)
+- Has: ui model/page-editor.ts (pageOf, pageNames, blockOps, addBlockOps, moveBlockOps, removeBlockOps, newPageOps, renderPage), app/page-editor.tsx (PageEditor, BlockCard), studio NewPage form; studioModel(…, pages)
+- Preview: /p/<page> via studioPreview; golden fixtures/studio/app-pages.yaml
+- Next step uses: views/_app.yaml draft (useStudioDraft), pageNames, the studio file query ['studio','file','views/_app.yaml']
+- Run: pnpm specdesk render --text examples/purchasing /studio/page/overview
+- Decision: D-099
+- Open: scaffold's menu write pads lists ([ a, b ]) — fix with the menu editor in 07b
