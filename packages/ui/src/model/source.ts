@@ -168,6 +168,12 @@ export interface AppSource extends DataSource {
   ): Promise<{ code: number; text: string }>;
   /** A spec file's text and tag (GET /_studio/file). */
   studioFile?(path: string): Promise<StudioFileText>;
+  /** Replace a spec file's text (PUT /_studio/file); 409 when `base` is stale. */
+  studioWrite?(
+    path: string,
+    yaml: string,
+    opts: { dryRun: boolean; base?: string },
+  ): Promise<StudioWriteResult>;
   /** Patch a spec file (POST /_studio/patch); 409 when `base` is stale. */
   studioPatch?(
     path: string,
@@ -349,6 +355,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async studioFile(path) {
       return (await call<{ data: StudioFileText }>('GET', `/_studio/file?path=${enc(path)}`)).data;
+    },
+    async studioWrite(path, yaml, o) {
+      const body = { path, yaml, dry_run: o.dryRun, ...(o.base ? { base: o.base } : {}) };
+      return (await call<{ data: StudioWriteResult }>('PUT', '/_studio/file', body)).data;
     },
     async studioPatch(path, ops, o) {
       const body = { path, ops, dry_run: o.dryRun, ...(o.base ? { base: o.base } : {}) };

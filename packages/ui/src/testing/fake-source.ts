@@ -42,6 +42,8 @@ export interface FakeOptions {
 }
 
 export type FakeSource = AppSource & {
+  /** A write to a studio file by someone else (an agent, git): new text and a new tag. */
+  studioExternalWrite?: (path: string, text: string) => void;
   /** Records by object; tests may change them behind the UI's back. */
   records: Record<string, DocLike[]>;
   /** Every write as `insert|update|remove object id? json`. */
@@ -382,11 +384,43 @@ function studioFake(
     `${route}\n${text}`,
 ): Pick<
   AppSource,
-  'studioFile' | 'studioPatch' | 'studioFiles' | 'studioCreateObject' | 'studioPreview'
-> {
+  | 'studioFile'
+  | 'studioPatch'
+  | 'studioFiles'
+  | 'studioCreateObject'
+  | 'studioPreview'
+  | 'studioWrite'
+> & { studioExternalWrite: (path: string, text: string) => void } {
   const tags: Record<string, number> = {};
   const tag = (p: string) => `v${tags[p] ?? 1}`;
   const api = {
+    studioExternalWrite(path: string, text: string) {
+      files[path] = text;
+      tags[path] = (tags[path] ?? 1) + 1;
+    },
+    studioWrite(
+      path: string,
+      yaml: string,
+      opts: { dryRun: boolean; base?: string },
+    ): Promise<StudioWriteResult> {
+      if (opts.base !== undefined && opts.base !== tag(path))
+        return Promise.reject(
+          new SourceError(409, [{ target: path, code: 'ST002', message: 'file changed' }]),
+        );
+      const diagnostics = diagnose(path, yaml);
+      if (!opts.dryRun) {
+        files[path] = yaml;
+        tags[path] = (tags[path] ?? 1) + 1;
+      }
+      return Promise.resolve({
+        ok: diagnostics.length === 0,
+        written: !opts.dryRun,
+        tag: tag(path),
+        text: yaml,
+        changes: [`wrote ${path}`],
+        diagnostics,
+      });
+    },
     async studioPreview(path: string, ops: PatchOp[], route: string) {
       const r = await api.studioPatch(path, ops, { dryRun: true });
       return { code: 0, text: renderFn(path, r.text, route) };

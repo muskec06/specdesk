@@ -457,6 +457,60 @@ describe('menu writes', () => {
   }, 30_000);
 });
 
+describe('agent and studio on one file', () => {
+  it('detects an MCP write made during a studio edit (shared content tag)', async () => {
+    const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+    const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
+    const { createMcpServer } = await import('./mcp.js');
+    const mcp = createMcpServer({ dir }, run, '0.0.0');
+    const client = new Client({ name: 'test', version: '0.0.0' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([mcp.connect(a), client.connect(b)]);
+    const path = 'objects/supplier.yaml';
+    const original = read(path);
+    try {
+      // The studio reads the file, then the agent patches it.
+      const opened = await call('GET', `/file?path=${path}`);
+      const base = String(opened.data?.['tag']);
+      const before = (await call('GET', '/files')).data as unknown as {
+        path: string;
+        tag: string;
+      }[];
+      expect(before.find((f) => f.path === path)?.tag).toBe(base);
+      const r = (await client.callTool({
+        name: 'spec_patch',
+        arguments: { path, ops: [{ at: 'fields.notes', set: { type: 'longtext' } }] },
+      })) as { isError?: boolean };
+      expect(r.isError).toBeFalsy();
+      const after = (await call('GET', '/files')).data as unknown as {
+        path: string;
+        tag: string;
+      }[];
+      expect(after.find((f) => f.path === path)?.tag).toBe(tagOf(read(path)));
+      expect(after.find((f) => f.path === path)?.tag).not.toBe(base);
+      // The studio's save with its old tag is refused; nothing is lost.
+      const stale = await call('POST', '/patch', {
+        path,
+        ops: [{ at: 'label', set: 'Vendor' }],
+        base,
+      });
+      expect(stale.status).toBe(409);
+      expect(stale.error?.code).toBe('ST002');
+      expect(read(path)).toMatch(/notes: \{ ?type: longtext ?\}/);
+      expect(read(path)).not.toMatch(/Vendor/);
+
+      // Source round trip: the whole text through PUT /_studio/file with the new tag.
+      const text = `${read(path)}# reviewed\n`;
+      const put = await call('PUT', '/file', { path, yaml: text, base: tagOf(read(path)) });
+      expect(put.data).toMatchObject({ ok: true, written: true, tag: tagOf(text) });
+      expect(read(path)).toBe(text);
+    } finally {
+      await client.close();
+      writeFileSync(join(dir, path), original);
+    }
+  }, 30_000);
+});
+
 describe('studio off', () => {
   it('has no studio routes without the option', async () => {
     const model = (await loadSpecDir(dir)).model!;

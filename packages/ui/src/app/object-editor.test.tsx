@@ -230,8 +230,21 @@ describe('object editor screen', () => {
     });
     await userEvent.click(within(fields).getByRole('checkbox', { name: 'active Required' }));
     expect(await within(fields).findByRole('alert')).toBeTruthy();
-    await userEvent.click(within(fields).getByRole('button', { name: 'Reload' }));
+    await userEvent.click(within(fields).getByRole('button', { name: 'Keep my edits' }));
     await waitFor(() => expect(within(fields).queryByRole('alert')).toBeNull());
+    expect(within(fields).getByText('1 unsaved change(s)')).toBeTruthy();
+    await waitFor(() =>
+      expect(within(fields).getByRole('button', { name: 'Save' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    await userEvent.click(within(fields).getByRole('button', { name: 'Save' }));
+    expect(await within(fields).findByText('Saved.')).toBeTruthy();
+    expect(files['objects/item.yaml']).toMatch(/title_field: item_code/);
+    expect(
+      objectFields(files['objects/item.yaml']).rows.find((r) => r.name === 'active')!.required,
+    ).toBe(true);
   });
 
   it('changes settings, renames and moves a field, and the object label', async () => {

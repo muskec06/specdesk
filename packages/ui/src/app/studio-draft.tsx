@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../components/button.js';
 import { t } from '../i18n.js';
 import type { PatchOp } from '../model/object-editor.js';
@@ -30,6 +30,21 @@ export interface StudioDraft {
  * One studio file being edited (D-093): the file, the ops collected so far, a dry run of them
  * (new text + check messages), save with the file tag as base, and the conflict reload.
  */
+/** How often the studio asks for the file tags to notice writes by agents or git (D-101). */
+export const studioWatch = { ms: 3000 };
+
+/** Tag of `path` on disk, polled; undefined until known or when the file is gone. */
+export function useDiskTag(path: string): string | undefined {
+  const { source } = useApp();
+  const files = useQuery({
+    queryKey: ['studio', 'files'],
+    queryFn: () => source.studioFiles!(),
+    enabled: Boolean(source.studioFiles),
+    refetchInterval: studioWatch.ms,
+  });
+  return files.data?.find((f) => f.path === path)?.tag;
+}
+
 export function useStudioDraft(path: string, checked: StudioDiagnostic[]): StudioDraft {
   const { source, lang } = useApp();
   const client = useQueryClient();
@@ -43,6 +58,14 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
     queryFn: () => source.studioFile!(path),
   });
   const tag = file.data?.tag;
+  const diskTag = useDiskTag(path);
+  // Written elsewhere (agent, git, another tab): reload, or ask when there are unsaved edits.
+  const changed = diskTag !== undefined && tag !== undefined && diskTag !== tag && !saving;
+  const { refetch } = file;
+  useEffect(() => {
+    if (changed && !ops.length) void refetch();
+  }, [changed, ops.length, refetch]);
+  const outdated = conflict || (changed && ops.length > 0);
   const preview = useQuery({
     queryKey: ['studio', 'dry', path, tag, JSON.stringify(ops)],
     queryFn: () => source.studioPatch!(path, ops, { dryRun: true, ...(tag ? { base: tag } : {}) }),
@@ -50,12 +73,8 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
     placeholderData: (prev) => prev,
   });
   const dryRun = ops.length && preview.data ? preview.data : undefined;
-  const previewError =
-    ops.length && preview.isError
-      ? preview.error instanceof SourceError && preview.error.status === 409
-        ? t('studio.conflict', lang)
-        : String(preview.error)
-      : undefined;
+  const stale = preview.error instanceof SourceError && preview.error.status === 409;
+  const previewError = ops.length && preview.isError && !stale ? String(preview.error) : undefined;
 
   const add = (more: PatchOp[] | string) => {
     if (typeof more === 'string') return setNotice({ tone: 'error', text: more });
@@ -83,8 +102,9 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
       setSaving(false);
     }
   };
-  const reload = async () => {
-    setOps([]);
+  /** Takes the file on disk; `keep` re-applies the unsaved edits on top of it. */
+  const reload = async (keep: boolean) => {
+    if (!keep) setOps([]);
     setConflict(false);
     setNotice(null);
     await client.invalidateQueries({ queryKey: ['studio'] });
@@ -101,20 +121,27 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
           {t('studio.discard', lang)}
         </Button>
         <Button
-          disabled={!ops.length || conflict || preview.isFetching}
+          disabled={!ops.length || outdated || stale || preview.isFetching}
           loading={saving}
           onClick={() => void save()}
         >
           {t('action.save', lang)}
         </Button>
       </div>
-      {conflict || previewError ? (
-        <div role="alert" className="flex items-center gap-2 text-sm text-danger">
-          <span>{conflict ? t('studio.conflict', lang) : previewError}</span>
-          <Button variant="secondary" size="sm" onClick={() => void reload()}>
-            {t('studio.reload', lang)}
+      {outdated || (stale && ops.length) ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
+          <span>{t('studio.conflict', lang)}</span>
+          <Button variant="secondary" size="sm" onClick={() => void reload(true)}>
+            {t('studio.keepMine', lang)}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => void reload(false)}>
+            {t('studio.takeTheirs', lang)}
           </Button>
         </div>
+      ) : previewError ? (
+        <p role="alert" className="text-sm text-danger">
+          {previewError}
+        </p>
       ) : null}
       {notice ? (
         <p

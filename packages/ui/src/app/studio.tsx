@@ -14,6 +14,7 @@ import { useApp } from './context.js';
 import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor } from './object-editor.js';
 import { PageEditor } from './page-editor.js';
+import { SourceEditor } from './source-editor.js';
 import { ViewEditor } from './view-editor.js';
 
 const KINDS: StudioKind[] = ['object', 'view', 'page', 'app'];
@@ -22,6 +23,7 @@ const KINDS: StudioKind[] = ['object', 'view', 'page', 'app'];
 export function StudioPage() {
   const { source, model, me, lang } = useApp();
   const { kind, name } = useParams();
+  const [mode, setMode] = useState<'editor' | 'source'>('editor');
   const q = useQuery({
     queryKey: ['studio', 'check'],
     queryFn: () => source.studioCheck!(),
@@ -104,7 +106,29 @@ export function StudioPage() {
               <p className="text-sm text-muted">
                 {t('studio.file', lang)}: <code>{vm.selected.file}</code>
               </p>
-              {vm.selected.kind === 'app' && source.studioFile && source.studioPatch ? (
+              {source.studioWrite ? (
+                <div role="tablist" className="my-2 flex gap-1">
+                  {(['editor', 'source'] as const).map((m) => (
+                    <Button
+                      key={m}
+                      role="tab"
+                      size="sm"
+                      aria-selected={mode === m}
+                      variant={mode === m ? 'secondary' : 'ghost'}
+                      onClick={() => setMode(m)}
+                    >
+                      {t(`studio.${m}`, lang)}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+              {mode === 'source' && source.studioWrite ? (
+                <SourceEditor
+                  key={vm.selected.file}
+                  path={vm.selected.file}
+                  checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
+                />
+              ) : vm.selected.kind === 'app' && source.studioFile && source.studioPatch ? (
                 <MenuEditor
                   checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
                 />
