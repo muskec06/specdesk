@@ -18,6 +18,15 @@
   --sd-success: #237a35;
   --sd-warning: #9a4f00;
   --sd-focus: #4c6ef5;
+  /* Chart series, fixed categorical order (validated palette, D-059). */
+  --sd-chart-1: #257de0;
+  --sd-chart-2: #f47230;
+  --sd-chart-3: #00b894;
+  --sd-chart-4: #f2a600;
+  --sd-chart-5: #ee7fac;
+  --sd-chart-6: #008a17;
+  --sd-chart-7: #6a4ce2;
+  --sd-chart-8: #ec4647;
   --sd-radius: 8px;
   --sd-radius-sm: 6px;
   --sd-row: 40px;
@@ -42,6 +51,14 @@
   --sd-success: #51cf66;
   --sd-warning: #ffa94d;
   --sd-focus: #91a7ff;
+  --sd-chart-1: #338ced;
+  --sd-chart-2: #e76624;
+  --sd-chart-3: #00a888;
+  --sd-chart-4: #d28e05;
+  --sd-chart-5: #e24d8b;
+  --sd-chart-6: #0aac23;
+  --sd-chart-7: #9887ef;
+  --sd-chart-8: #eb6263;
 }
 
 [data-density='compact'] {

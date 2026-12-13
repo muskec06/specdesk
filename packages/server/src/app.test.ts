@@ -269,3 +269,35 @@ describe('saved filters API', () => {
     expect(await names('requester')).toEqual([]);
   });
 });
+
+describe('aggregate API', () => {
+  it('groups permitted rows and reports bad parameters', async () => {
+    const item = await call('buyer', 'POST', '/item', { item_code: 'AGG-1', item_name: 'Agg' });
+    const itemId = (item.body['data'] as { id: string }).id;
+    for (const subject of ['Gloves', 'Boots']) {
+      const r = await call('requester', 'POST', '/purchase_request', {
+        subject,
+        lines: [{ item: itemId, qty: 2, estimated_price: '5.00' }],
+      });
+      expect(r.status).toBe(201);
+    }
+    const groups = await call(
+      'requester',
+      'GET',
+      '/purchase_request/_aggregate?group=status&count&sum=estimated_total',
+    );
+    // Computed totals are not stored yet, so their sum is empty.
+    expect(groups.body['data']).toEqual([{ key: 'draft', values: [2, null] }]);
+    expect(
+      (await call('other', 'GET', '/purchase_request/_aggregate?group=status')).body['data'],
+    ).toEqual([]);
+    expect(
+      (await call('buyer', 'GET', '/purchase_order/_aggregate?group=order_date&by=month&count'))
+        .status,
+    ).toBe(200);
+    expect(firstError(await call('buyer', 'GET', '/purchase_request/_aggregate?sum=subject'))).toBe(
+      "422 sum QL006 'subject' is not a number field",
+    );
+    expect(firstError(await call('buyer', 'GET', '/ghost/_aggregate'))).toMatch(/^404 ghost AP003/);
+  });
+});

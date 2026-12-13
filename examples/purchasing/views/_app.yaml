@@ -1,5 +1,52 @@
 menu:
+  - items: [page:overview]
   - group: { en: Buying, tr: Satınalma }
     items: [purchase_request, purchase_order]
   - group: { en: Master data, tr: Ana veriler }
     items: [supplier, item]
+pages:
+  overview:
+    type: dashboard
+    label: { en: Overview, tr: Genel bakış }
+    blocks:
+      - kpi:
+          object: purchase_order
+          measure: count
+          date: order_date
+          period: month
+          label: { en: Orders this month, tr: Bu ayki siparişler }
+      - kpi:
+          object: purchase_order
+          measure: "sum:grand_total"
+          filter: "status[ne]=cancelled"
+          label: { en: Order value, tr: Sipariş tutarı }
+      - kpi:
+          object: purchase_request
+          measure: count
+          filter: status=submitted
+          label: { en: Requests to approve, tr: Onay bekleyen talepler }
+      - kpi:
+          object: supplier
+          measure: count
+          filter: active=true
+          label: { en: Active suppliers, tr: Aktif tedarikçiler }
+      - chart:
+          object: purchase_order
+          chart: bar
+          group: status
+          label: { en: Orders by status, tr: Duruma göre siparişler }
+      - chart:
+          object: purchase_order
+          chart: line
+          group: order_date
+          by: month
+          label: { en: Orders per month, tr: Aylık siparişler }
+      - list:
+          object: purchase_request
+          filter: status=submitted
+          limit: 5
+          width: 4
+          label: { en: Waiting for approval, tr: Onay bekleyenler }
+      - links:
+          - { label: { en: New request, tr: Yeni talep }, to: /purchase_request/new }
+          - { label: { en: New order, tr: Yeni sipariş }, to: /purchase_order/new }

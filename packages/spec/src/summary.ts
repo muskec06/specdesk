@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { z } from 'zod';
-import { CHARTS, VIEW_SCHEMAS, VIEW_TYPES } from './views.js';
+import { CHARTS, DATE_UNITS, VIEW_SCHEMAS, VIEW_TYPES } from './views.js';
 import {
   FIELD_SCHEMAS,
   FIELD_TYPES,
@@ -78,8 +78,8 @@ export function viewsSummary(): string {
     '  form related: [{object, link_field (link to this object), columns, sort}]',
     '  kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime',
     'views/_app.yaml: menu: [{group?: label, items: [<object> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>',
-    `  blocks (one key each): text: label | kpi: {object, measure, filter} | chart: {object, chart: ${CHARTS.join('|')}, group, measure} | list: {object, view, filter, limit} | links: [{label, to}]; width: 1..4`,
-    '  measure: count | sum|avg|min|max:<number field>; filter/sort: the query language below',
+    `  blocks (one key each): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: ${CHARTS.join('|')}, group, by, measure} | list: {object, view, filter, limit} | links: [{label, to}]; width: 1..4`,
+    `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query language`,
     QUERY_SYNTAX,
   ].join('\n');
 }

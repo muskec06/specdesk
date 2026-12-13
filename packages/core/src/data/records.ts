@@ -3,6 +3,7 @@ import type { ObjectDef, SpecModel } from '@specdesk/spec';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
+import { AGGREGATE_GROUPS, type AggregateQuery, type AggregateRow } from './aggregate.js';
 import { diffRecords, readAudit, writeAudit, type AuditEntry } from './audit.js';
 import { DataError } from './errors.js';
 import { recordName } from './naming.js';
@@ -47,6 +48,8 @@ export interface RecordService {
   remove(ctx: Ctx, object: string, id: string, version?: number): Promise<void>;
   /** Parent rows only (no child tables), newest first unless sorted. */
   list(ctx: Ctx, object: string, query?: ListQuery): Promise<ListResult>;
+  /** Counts and sums over the rows the caller may read (D-059). */
+  aggregate(ctx: Ctx, object: string, query: AggregateQuery): Promise<AggregateRow[]>;
   /** Audit entries of a record, newest first; deleted records keep their history. */
   history(ctx: Ctx, object: string, id: string, opts?: { limit?: number }): Promise<AuditEntry[]>;
 }
@@ -380,6 +383,57 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
         total = Number(c?.['n'] ?? 0);
       }
       return { rows: rows.map((r) => visible(r, ['sd_total']) as Doc), total };
+    },
+
+    async aggregate(ctx, object, query) {
+      const o = info(object);
+      const own = demand(o.def, ctx.roles, 'read') === 'own';
+      const queryable = queryableFields(o.def);
+      const where = [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`];
+      if (own) where.push(sql`created_by = ${ctx.userId ?? null}`);
+      const colType = (f: string) => o.table.columns.find((x) => x.name === f)?.type ?? 'text';
+      for (const c of query.where ?? []) {
+        if (!queryable.has(c.field))
+          throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
+        where.push(condition(c, colType(c.field)));
+      }
+      const values = query.measures.map((m, i) => {
+        if (m.fn === 'count') return sql`count(*)::int8 AS ${ident(`v${i}`)}`;
+        if (!queryable.has(m.field))
+          throw new DataError(`${object}.${m.field}`, 'DA005', `cannot aggregate '${m.field}'`);
+        const fn = unsafeRaw(m.fn);
+        const scale = o.def.fields.find((f) => f.name === m.field)?.scale;
+        const expr =
+          m.fn === 'avg' && scale !== undefined
+            ? sql`round(avg(${ident(m.field)}), ${scale})`
+            : sql`${fn}(${ident(m.field)})`;
+        return sql`(${expr})::text AS ${ident(`v${i}`)}`;
+      });
+      const g = query.group;
+      if (g && !queryable.has(g.field))
+        throw new DataError(`${object}.${g.field}`, 'DA005', `cannot group by '${g.field}'`);
+      const key = !g
+        ? sql`NULL::text`
+        : g.by
+          ? sql`to_char(date_trunc(${g.by}, ${
+              colType(g.field).startsWith('timestamp')
+                ? sql`${ident(g.field)} AT TIME ZONE 'UTC'`
+                : sql`${ident(g.field)}::timestamp`
+            }), 'YYYY-MM-DD')`
+          : sql`${ident(g.field)}::text`;
+      const rows = await guard(o.table, object, () =>
+        db.query(sql`SELECT ${key} AS sd_key, ${join(values)} FROM ${ref(o.table)}
+          WHERE ${join(where, ' AND ')}
+          ${g ? sql`GROUP BY 1 ORDER BY 1 NULLS LAST LIMIT ${AGGREGATE_GROUPS}` : sql``}`),
+      );
+      return rows.map((r) => ({
+        key: (r['sd_key'] as string | null) ?? null,
+        values: query.measures.map((m, i) => {
+          const v = r[`v${i}`];
+          if (v === null || v === undefined) return m.fn === 'count' ? 0 : null;
+          return m.fn === 'count' ? Number(v) : String(v);
+        }),
+      }));
     },
   };
 }

@@ -3,6 +3,7 @@ import {
   createPlatform,
   createRecordService,
   createSavedFilters,
+  parseAggregate,
   parseQuery,
   type Ctx,
   type Db,
@@ -67,6 +68,12 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
           limit: 500,
         });
         return r.rows as DocLike[];
+      }),
+    aggregate: (object, query) =>
+      wrap(async () => {
+        const q = parseAggregate(def(object), new URLSearchParams(query.replace(/^\?/, '')));
+        if (Array.isArray(q)) throw new QueryError(q);
+        return records.aggregate(ctx, object, q);
       }),
     // Without a user (e.g. `specdesk render` on sample data) there are no saved filters.
     filters: (object) => wrap(async () => (ctx.userId ? saved.list(ctx, object) : [])),

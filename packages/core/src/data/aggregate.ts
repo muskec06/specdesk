@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { ObjectDef } from '@specdesk/spec';
+import { didYouMean } from '@specdesk/spec';
+import {
+  parseQuery,
+  queryableFields,
+  QUERY_CODES,
+  type Condition,
+  type QueryIssue,
+} from './query.js';
+
+export const AGGREGATE_FNS = ['count', 'sum', 'avg', 'min', 'max'] as const;
+export type AggregateFn = (typeof AGGREGATE_FNS)[number];
+export const DATE_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
+export type DateUnit = (typeof DATE_UNITS)[number];
+
+export type Measure = { fn: 'count' } | { fn: Exclude<AggregateFn, 'count'>; field: string };
+
+/** Counts and sums over the permitted rows of an object, optionally per group (D-059). */
+export interface AggregateQuery {
+  where?: Condition[];
+  group?: { field: string; by?: DateUnit };
+  measures: Measure[];
+}
+
+export interface AggregateRow {
+  /** Group value as text (date groups: first day, YYYY-MM-DD); null = no value / no group. */
+  key: string | null;
+  /** One value per measure: count as a number, the others as decimal text (null when empty). */
+  values: (number | string | null)[];
+}
+
+/** At most this many groups come back (largest keys dropped). */
+export const AGGREGATE_GROUPS = 200;
+
+const NUMERIC = new Set(['int', 'decimal', 'money']);
+const GROUPABLE = new Set(['text', 'select', 'bool', 'uuid', 'int', 'date', 'datetime']);
+const KEYS = new Set(['group', 'by', ...AGGREGATE_FNS]);
+
+/**
+ * Aggregate query from URL parameters: `group`, `by`, `count`, `sum=f` (repeatable, in
+ * order) and filters in the list query language. Sort and paging are not accepted.
+ */
+export function parseAggregate(
+  object: ObjectDef,
+  params: URLSearchParams,
+): AggregateQuery | QueryIssue[] {
+  const fields = queryableFields(object);
+  const issues: QueryIssue[] = [];
+  const bad = (target: string, message: string, hint?: string) =>
+    issues.push({ target, code: 'QL006', message, hint: hint ?? QUERY_CODES.QL006.hint });
+  const rest = new URLSearchParams();
+  const q: AggregateQuery = { measures: [] };
+  for (const [k, v] of params) {
+    if (!KEYS.has(k)) {
+      if (k === 'sort' || k === 'limit' || k === 'offset') bad(k, `'${k}' does not apply here`);
+      else rest.append(k, v);
+      continue;
+    }
+    if (k === 'group') {
+      const t = fields.get(v);
+      if (!t) bad('group', `unknown field '${v}'`, didYouMean(v, [...fields.keys()]));
+      else if (!GROUPABLE.has(t)) bad('group', `cannot group by a ${t} field`);
+      else q.group = { ...q.group, field: v };
+    } else if (k === 'by') {
+      if (!(DATE_UNITS as readonly string[]).includes(v))
+        bad('by', `unknown unit '${v}'`, `units: ${DATE_UNITS.join(', ')}`);
+      else q.group = { field: q.group?.field ?? '', by: v as DateUnit };
+    } else if (k === 'count') q.measures.push({ fn: 'count' });
+    else {
+      const t = fields.get(v);
+      if (!t || !NUMERIC.has(t))
+        bad(k, t ? `'${v}' is not a number field` : `unknown field '${v}'`);
+      else q.measures.push({ fn: k as Exclude<AggregateFn, 'count'>, field: v });
+    }
+  }
+  if (q.group?.by && !q.group.field) bad('by', 'by needs group=<date field>');
+  else if (q.group?.by && !['date', 'datetime'].includes(fields.get(q.group.field) ?? ''))
+    bad('by', `'${q.group.field}' is not a date field`);
+  if (!q.measures.length) q.measures.push({ fn: 'count' });
+  const list = parseQuery(object, rest);
+  if (Array.isArray(list)) issues.push(...list);
+  else if (list.where?.length || list.filter) {
+    q.where = [
+      ...Object.entries(list.filter ?? {}).map(([field, value]): Condition =>
+        value === null ? { field, op: 'null', value: true } : { field, op: 'eq', value },
+      ),
+      ...(list.where ?? []),
+    ];
+  }
+  return issues.length ? issues : q;
+}

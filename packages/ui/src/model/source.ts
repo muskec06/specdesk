@@ -85,11 +85,19 @@ export interface DataSource {
   lookup(object: string, ids: string[]): Promise<DocLike[]>;
   members(): Promise<Member[]>;
   me(): Promise<Me>;
+  /** Counts and sums (GET /<object>/_aggregate, D-059); `query` as the API takes it. */
+  aggregate(object: string, query: string): Promise<AggregateRow[]>;
   /** The caller's saved filters of an object and the shared ones (D-053). */
   filters(object: string): Promise<SavedFilter[]>;
   saveFilter(input: SavedFilterInput): Promise<SavedFilter>;
   updateFilter(id: string, patch: Partial<Omit<SavedFilterInput, 'object'>>): Promise<SavedFilter>;
   deleteFilter(id: string): Promise<void>;
+}
+
+/** One group of an aggregate: count as a number, sums and averages as decimal text. */
+export interface AggregateRow {
+  key: string | null;
+  values: (number | string | null)[];
 }
 
 /** A saved list filter (GET /_views/filters). */
@@ -207,6 +215,14 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async me() {
       return (await call<{ data: Me }>('GET', '/_auth/me')).data;
+    },
+    async aggregate(object, query) {
+      return (
+        await call<{ data: AggregateRow[] }>(
+          'GET',
+          `/${enc(object)}/_aggregate${query ? `?${query.replace(/^\?/, '')}` : ''}`,
+        )
+      ).data;
     },
     async filters(object) {
       return (await call<{ data: SavedFilter[] }>('GET', `/_views/filters?object=${enc(object)}`))

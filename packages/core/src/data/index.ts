@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 export { DATA_CODES, DataError, type DataCode } from './errors.js';
 export {
+  AGGREGATE_FNS,
+  AGGREGATE_GROUPS,
+  DATE_UNITS,
+  parseAggregate,
+  type AggregateFn,
+  type AggregateQuery,
+  type AggregateRow,
+  type DateUnit,
+  type Measure,
+} from './aggregate.js';
+export {
   createRecordService,
   type Ctx,
   type Doc,

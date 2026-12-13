@@ -4,6 +4,7 @@ import {
   createPlatform,
   createRecordService,
   createSavedFilters,
+  parseAggregate,
   parseQuery,
   LIST_LIMIT,
   type Ctx,
@@ -149,6 +150,13 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       api.delete<{ Params: { id: string } }>('/_views/filters/:id', async (req, reply) => {
         await filters.remove(req.ctx, req.params.id);
         return reply.code(204).send();
+      });
+
+      api.get<{ Params: { object: string } }>('/:object/_aggregate', async (req) => {
+        const def = object(req.params.object);
+        const q = parseAggregate(def, new URLSearchParams(req.url.split('?')[1] ?? ''));
+        if (Array.isArray(q)) throw new QueryError(q);
+        return { data: await records.aggregate(req.ctx, def.name, q) };
       });
 
       api.get<{ Params: { object: string } }>('/:object', async (req) => {

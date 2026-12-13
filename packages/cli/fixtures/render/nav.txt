@@ -1,4 +1,5 @@
 [app purchasing]
+- Overview /p/overview
 Buying:
   - Purchase Request /purchase_request
   - Purchase Order /purchase_order

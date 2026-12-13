@@ -39,6 +39,10 @@ export const QUERY_CODES = {
   QL003: { title: 'operator not allowed for this field', hint: 'like works on text fields only' },
   QL004: { title: 'invalid value', hint: 'give a value of the field type' },
   QL005: { title: 'invalid paging', hint: `limit 1..${LIST_LIMIT.max}, offset >= 0` },
+  QL006: {
+    title: 'invalid aggregate',
+    hint: 'group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field>',
+  },
 } as const;
 export type QueryCode = keyof typeof QUERY_CODES;
 

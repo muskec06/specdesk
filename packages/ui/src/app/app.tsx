@@ -16,6 +16,7 @@ import { t, type Lang } from '../i18n.js';
 import { SourceError, type AppSource, type Me } from '../model/source.js';
 import { findView } from '../model/views.js';
 import { BoardPage } from './board.js';
+import { DashboardPage } from './dashboard.js';
 import { AppContext, loadPrefs, savePrefs, useApp, type AppState, type Theme } from './context.js';
 import { FormPage } from './form.js';
 import { ListPage } from './list.js';
@@ -42,6 +43,15 @@ function Home() {
 }
 
 /** Object screens: list, or form for one record (`new` = create). */
+/** An app page from views/_app.yaml (`/p/<name>`). */
+function Page() {
+  const { model } = useApp();
+  const { page = '' } = useParams();
+  const def = model.pages?.find((p) => p.name === page);
+  if (!def) return <Navigate to="/" replace />;
+  return <DashboardPage key={def.name} page={def} />;
+}
+
 function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
   const { model } = useApp();
   const { object = '', id, view = 'list' } = useParams();
@@ -143,6 +153,7 @@ function Root({ source }: { source: AppSource }) {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Navigate to="/" replace />} />
+            <Route path="/p/:page" element={<Page />} />
             <Route path="/:object" element={<ObjectPage mode="list" />} />
             <Route path="/:object/views/:view" element={<ObjectPage mode="list" />} />
             <Route path="/:object/views/:view/:id" element={<ObjectPage mode="list" />} />

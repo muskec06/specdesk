@@ -70,7 +70,13 @@ describe('configured views', () => {
     setup('/');
     const nav = await screen.findByRole('navigation', { name: /main/i });
     const groups = within(nav).getAllByRole('group');
-    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Buying', 'Master data']);
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
+      null,
+      'Buying',
+      'Master data',
+    ]);
+    expect(within(groups[0]!).getByRole('link').getAttribute('href')).toBe('/p/overview');
+    groups.shift();
     expect(
       within(groups[0]!)
         .getAllByRole('link')

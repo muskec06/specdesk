@@ -226,7 +226,41 @@ function objectPaths(o: ObjectDef): [string, Json][] {
   const name = pascal(o.name);
   const tag = [o.name];
   const label = o.label['en'] ?? o.name;
+  const aggregate: [string, Json] = [
+    `/${o.name}/_aggregate`,
+    {
+      get: {
+        operationId: `aggregate_${o.name}`,
+        tags: tag,
+        summary: `Count and sum ${label} records, optionally per group`,
+        description:
+          'group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text.',
+        parameters: listParams(o).filter(
+          (p) => !['sort', 'limit', 'offset'].includes(String((p as { name?: string }).name)),
+        ),
+        responses: {
+          '200': json({
+            type: 'object',
+            properties: {
+              data: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    key: { type: ['string', 'null'] },
+                    values: { type: 'array', items: { type: ['number', 'string', 'null'] } },
+                  },
+                },
+              },
+            },
+          }),
+          ...ERRORS,
+        },
+      },
+    },
+  ];
   return [
+    aggregate,
     [
       `/${o.name}`,
       {

@@ -19,11 +19,13 @@ import {
   createRecordSource,
   loadFormView,
   loadBoardView,
+  loadDashboard,
   loadListView,
   findView,
   navGroups,
   renderForm,
   renderBoard,
+  renderDashboard,
   renderList,
   renderNav,
   type FormViewModel,
@@ -40,7 +42,7 @@ const usage = (message: string): CliResult => ({
   stderr: `cli ${message}\n  hint: ${RENDER_USAGE.replace('usage: ', '')}`,
 });
 
-const ROUTES = '/ /<object> /<object>/<id|@n|new> /<object>/views/<name>[/<id|@n>]';
+const ROUTES = '/ /p/<page> /<object> /<object>/<id|@n|new> /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -148,6 +150,15 @@ export async function renderCommand(
     };
     if (object === undefined) {
       return { code: 0, stdout: renderNav(model.app.name, navGroups(model, o)), stderr: '' };
+    }
+    if (object === 'p') {
+      const page = model.pages?.find((p) => p.name === id);
+      if (!page || more.length) return usage(`unknown page '${id ?? ''}'; routes: ${ROUTES}`);
+      return {
+        code: 0,
+        stdout: renderDashboard(await loadDashboard(source, model, page, o)),
+        stderr: '',
+      };
     }
     if (!model.objects.some((d) => d.name === object)) {
       return usage(`unknown object '${object}'; routes: ${ROUTES}`);

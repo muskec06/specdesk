@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { BoardViewModel } from '../model/board.js';
+import type { DashboardModel } from '../model/dashboard.js';
 import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
 
 /** Visible width of text (code points; enough for Latin and Turkish text). */
@@ -134,5 +135,49 @@ export function renderBoard(vm: BoardViewModel): string {
     }
   }
   if (!vm.readonly) lines.push(`actions: move card (sets ${vm.field})`);
+  return lines.join('\n');
+}
+
+/** Text form of a dashboard page (D-059): KPI lines, chart data as tables, mini lists. */
+export function renderDashboard(vm: DashboardModel): string {
+  const lines = [`[page ${vm.name}] ${vm.title}`];
+  for (const b of vm.blocks) {
+    switch (b.kind) {
+      case 'text':
+        lines.push(b.text);
+        break;
+      case 'kpi': {
+        const prev =
+          b.previous === undefined
+            ? ''
+            : ` (this ${b.period}; previous ${b.previous}${b.change === undefined ? '' : `, ${b.change > 0 ? '+' : ''}${b.change}%`})`;
+        lines.push(`# ${b.label}: ${b.value}${prev}`);
+        break;
+      }
+      case 'chart':
+        lines.push(`## ${b.label} (${b.chart}, ${b.measureLabel})`);
+        if (!b.points.length) lines.push('(no data)');
+        else
+          lines.push(
+            ...table(
+              [
+                { field: 'key', label: b.groupLabel, type: 'text', align: 'left' },
+                { field: 'value', label: b.measureLabel, type: 'decimal', align: 'right' },
+              ],
+              b.points.map((p) => [p.label, p.text]),
+            ),
+          );
+        break;
+      case 'list':
+        lines.push(`## ${b.label}`, renderList(b.list));
+        break;
+      case 'links':
+        lines.push(`links: ${b.links.map((l) => `${l.label} ${l.href}`).join(' · ')}`);
+        break;
+      case 'error':
+        lines.push(`## ${b.label}`, ...b.lines.map((l) => `! ${l}`));
+        break;
+    }
+  }
   return lines.join('\n');
 }

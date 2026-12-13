@@ -1,0 +1,17 @@
+[page overview] Overview
+# Orders this month: 4 (this month; previous 0)
+# Order value: —
+# Requests to approve: 0
+# Active suppliers: 4
+## Orders by status (bar, Count)
+| Status | Count |
+| Draft  |     5 |
+## Orders per month (line, Count)
+| Order date | Count |
+| Jan 2027   |     4 |
+| Feb 2027   |     1 |
+## Waiting for approval
+[list purchase_request] 0 of 0 · filter status=submitted
+(no rows)
+actions: new
+links: New request /purchase_request/new · New order /purchase_order/new

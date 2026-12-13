@@ -34,6 +34,8 @@ export const VIEW_TYPES = ['list', 'form', 'kanban', 'calendar', 'master_detail'
 export const PAGE_TYPES = ['dashboard', 'page'] as const;
 export const BLOCK_KINDS = ['text', 'kpi', 'chart', 'list', 'links'] as const;
 export const CHARTS = ['bar', 'line', 'donut'] as const;
+/** Date grouping of charts and KPI periods. */
+export const DATE_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
 
 const section = z.strictObject({
   section: label.optional(),
@@ -98,12 +100,15 @@ export const BLOCK_SCHEMAS = {
     object: name,
     measure: z.string(),
     filter: query.optional(),
+    date: name.optional(),
+    period: z.enum(DATE_UNITS).optional(),
   }),
   chart: z.strictObject({
     ...blockCommon,
     object: name,
     chart: z.enum(CHARTS),
     group: z.string(),
+    by: z.enum(DATE_UNITS).optional(),
     measure: z.string().optional(),
     filter: query.optional(),
   }),
@@ -540,14 +545,30 @@ function checkBlock(
   checkQuery(src, [...p, 'filter'], o['filter'] as string | undefined, 'filter', fields);
   const out: Record<string, unknown> = { kind, width: o.width ?? (kind === 'kpi' ? 1 : 2) };
   if (o.label !== undefined) out['label'] = i18n(o.label, kind);
-  for (const k of ['object', 'filter', 'chart', 'group', 'view', 'limit'])
+  for (const k of ['object', 'filter', 'chart', 'group', 'by', 'view', 'limit', 'date', 'period'])
     if (o[k] !== undefined) out[k] = o[k];
+  const dateRef = (key: string) =>
+    fieldRef(src, [...p, key], o[key], fields, {
+      types: ['date', 'datetime'],
+      what: 'periods need a date field',
+    });
+  if (kind === 'kpi' && (o['date'] !== undefined) !== (o['period'] !== undefined))
+    src.diag(
+      'VW004',
+      [...p, o['date'] === undefined ? 'period' : 'date'],
+      'date and period go together',
+      {
+        hint: 'e.g. date: order_date, period: month',
+      },
+    );
+  else if (kind === 'kpi' && o['date'] !== undefined) dateRef('date');
   if (kind === 'kpi' || kind === 'chart') {
     const measure = (o['measure'] as string | undefined) ?? 'count';
     checkMeasure(src, [...p, 'measure'], measure, fields);
     out['measure'] = measure;
   }
-  if (kind === 'chart') fieldRef(src, [...p, 'group'], o['group'], fields);
+  if (kind === 'chart' && o['by'] !== undefined) dateRef('group');
+  else if (kind === 'chart') fieldRef(src, [...p, 'group'], o['group'], fields);
   if (
     kind === 'list' &&
     o['view'] !== undefined &&

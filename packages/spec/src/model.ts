@@ -152,6 +152,8 @@ export interface MenuGroup {
   items: string[];
 }
 
+export type DateUnit = 'day' | 'week' | 'month' | 'quarter' | 'year';
+
 /** `count`, or `sum|avg|min|max:<field>`. */
 export type Measure = string;
 
@@ -163,12 +165,22 @@ interface BlockBase {
 
 export type Block =
   | (BlockBase & { kind: 'text'; text: I18nText })
-  | (BlockBase & { kind: 'kpi'; object: string; measure: Measure; filter?: string })
+  | (BlockBase & {
+      kind: 'kpi';
+      object: string;
+      measure: Measure;
+      filter?: string;
+      /** With `period`: the value of the current period, compared to the previous one. */
+      date?: string;
+      period?: DateUnit;
+    })
   | (BlockBase & {
       kind: 'chart';
       object: string;
       chart: 'bar' | 'line' | 'donut';
       group: string;
+      /** Groups a date field by this unit. */
+      by?: DateUnit;
       measure: Measure;
       filter?: string;
     })

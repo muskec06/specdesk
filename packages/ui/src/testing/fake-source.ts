@@ -41,6 +41,63 @@ export const fakeUser = { id: 'u1', email: 'rita@acme.test', full_name: 'Rita Re
 export const unauthorized = (): SourceError =>
   new SourceError(401, [{ target: 'token', code: 'AU001', message: 'no token' }]);
 
+const SKIP = new Set([
+  'sort',
+  'limit',
+  'offset',
+  'group',
+  'by',
+  'count',
+  'sum',
+  'avg',
+  'min',
+  'max',
+]);
+
+/** Rows matching the filter parameters (eq, ne, in, like, gt/gte/lt/lte as text). */
+function filtered(rows: DocLike[], p: URLSearchParams): DocLike[] {
+  let out = [...rows];
+  for (const [k, v] of p) {
+    if (SKIP.has(k)) continue;
+    const [, field = k, op = 'eq'] = /^(\w+)\[(\w+)\]$/.exec(k) ?? [];
+    const text = (r: DocLike) => String(r[field] ?? '');
+    out = out.filter((r) => {
+      const t = text(r);
+      switch (op) {
+        case 'like':
+          return t.toLowerCase().includes(v.toLowerCase());
+        case 'ne':
+          return t !== v;
+        case 'in':
+          return v.split(',').includes(t);
+        case 'gt':
+          return t !== '' && t > v;
+        case 'gte':
+          return t !== '' && t >= v;
+        case 'lt':
+          return t !== '' && t < v;
+        case 'lte':
+          return t !== '' && t <= v;
+        default:
+          return String(r[field]) === v;
+      }
+    });
+  }
+  return out;
+}
+
+/** Date group key of the fake aggregate: first day of the unit (week = as given). */
+function dateKey(v: string, by: string): string {
+  const d = v.slice(0, 10);
+  if (by === 'month') return `${d.slice(0, 7)}-01`;
+  if (by === 'year') return `${d.slice(0, 4)}-01-01`;
+  if (by === 'quarter') {
+    const m = Math.floor((Number(d.slice(5, 7)) - 1) / 3) * 3 + 1;
+    return `${d.slice(0, 4)}-${String(m).padStart(2, '0')}-01`;
+  }
+  return d;
+}
+
 function compare(a: unknown, b: unknown): number {
   if (a === b) return 0;
   if (a === undefined || a === null) return 1;
@@ -97,21 +154,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
       src.calls.push(`${object}?${query}`);
       if (src.listError) return Promise.reject(src.listError);
       const p = new URLSearchParams(query);
-      let rows = [...(records[object] ?? [])];
-      for (const [k, v] of p) {
-        if (['sort', 'limit', 'offset'].includes(k)) continue;
-        const [, field = k, op = 'eq'] = /^(\w+)\[(\w+)\]$/.exec(k) ?? [];
-        const text = (r: DocLike) => String(r[field] ?? '');
-        rows = rows.filter((r) =>
-          op === 'like'
-            ? text(r).toLowerCase().includes(v.toLowerCase())
-            : op === 'ne'
-              ? text(r) !== v
-              : op === 'in'
-                ? v.split(',').includes(text(r))
-                : String(r[field]) === v,
-        );
-      }
+      const rows = filtered(records[object] ?? [], p);
       const sort = p.get('sort');
       if (sort) {
         const desc = sort.startsWith('-');
@@ -126,6 +169,50 @@ export function fakeSource(o: FakeOptions): FakeSource {
         limit,
         offset,
       });
+    },
+    aggregate(object, query) {
+      src.calls.push(`${object}/_aggregate?${query}`);
+      const p = new URLSearchParams(query);
+      const rows = filtered(records[object] ?? [], p);
+      const measures = [...p].filter(([k]) => ['count', 'sum', 'avg', 'min', 'max'].includes(k));
+      if (!measures.length) measures.push(['count', '']);
+      const group = p.get('group');
+      const by = p.get('by');
+      const groups = new Map<string | null, DocLike[]>();
+      for (const r of rows) {
+        const raw = group ? r[group] : null;
+        const key =
+          raw === null || raw === undefined || raw === ''
+            ? null
+            : by
+              ? dateKey(String(raw), by)
+              : String(raw);
+        groups.set(key, [...(groups.get(key) ?? []), r]);
+      }
+      if (!group && !groups.size) groups.set(null, []);
+      const keys = [...groups.keys()].sort((a, b) =>
+        a === null ? 1 : b === null ? -1 : a.localeCompare(b),
+      );
+      return Promise.resolve(
+        keys.map((key) => {
+          const g = groups.get(key)!;
+          return {
+            key,
+            values: measures.map(([fn, f]) => {
+              if (fn === 'count') return g.length;
+              const nums = g.map((r) => Number(r[f])).filter((n) => !Number.isNaN(n));
+              if (!nums.length) return null;
+              const v =
+                fn === 'sum' || fn === 'avg'
+                  ? nums.reduce((a, b) => a + b, 0) / (fn === 'avg' ? nums.length : 1)
+                  : fn === 'min'
+                    ? Math.min(...nums)
+                    : Math.max(...nums);
+              return v.toFixed(2);
+            }),
+          };
+        }),
+      );
     },
     get: (object, id) => Promise.resolve(records[object]?.find((r) => r.id === id)),
     insert(object, input) {

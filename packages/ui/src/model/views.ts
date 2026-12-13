@@ -225,6 +225,12 @@ export function navGroups(model: SpecModel, o: ViewOptions): NavGroup[] {
   for (const g of model.menu) {
     const group: NavGroup = {
       items: g.items.flatMap((n) => {
+        if (n.startsWith('page:')) {
+          const page = model.pages?.find((p) => p.name === n.slice(5));
+          return page
+            ? [{ object: n, label: label(page.label, o.lang), href: `/p/${page.name}` }]
+            : [];
+        }
         const it = by.get(n);
         if (it) used.add(n);
         return it ? [it] : [];

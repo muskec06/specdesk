@@ -135,7 +135,7 @@ async function check(args: readonly string[]): Promise<CliResult> {
   const { model, diagnostics } = await loadSpecDir(dir);
   const files = new Set(diagnostics.map((d) => d.file)).size;
   const summary = model
-    ? `ok ${model.app.name}: ${model.objects.length} objects, ${countFields(model.objects)} fields${model.views?.length ? `, ${model.views.length} views` : ''}${model.pages?.length ? `, ${model.pages.length} pages` : ''}`
+    ? `ok ${model.app.name}: ${model.objects.length} objects, ${countFields(model.objects)} fields${model.views?.length ? `, ${model.views.length} views` : ''}${model.pages?.length ? `, ${model.pages.length} page${model.pages.length === 1 ? '' : 's'}` : ''}`
     : `${diagnostics.length} error${diagnostics.length === 1 ? '' : 's'} in ${files} file${files === 1 ? '' : 's'}`;
   const code = model ? 0 : 1;
 

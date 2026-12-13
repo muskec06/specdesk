@@ -41,6 +41,7 @@ export { alignOf, formatValue, recordTitle, type FormatOptions } from './model/f
 export {
   SourceError,
   createHttpSource,
+  type AggregateRow,
   type ApiIssue,
   type AppSource,
   type AuditEntry,
@@ -88,7 +89,25 @@ export {
   type ViewOptions,
   type ViewTab,
 } from './model/views.js';
-export { renderBoard, renderForm, renderList, renderNav, table } from './text/render.js';
+export {
+  addPeriods,
+  loadDashboard,
+  periodLabel,
+  periodStart,
+  type BlockModel,
+  type ChartModel,
+  type ChartPoint,
+  type DashboardModel,
+  type KpiModel,
+} from './model/dashboard.js';
+export {
+  renderBoard,
+  renderDashboard,
+  renderForm,
+  renderList,
+  renderNav,
+  table,
+} from './text/render.js';
 export {
   BOARD_LIMIT,
   boardQuery,

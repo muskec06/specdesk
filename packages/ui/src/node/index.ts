@@ -1,7 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Node-only entry (`@specdesk/ui/node`): never imported by the browser bundle. */
 export { createRecordSource } from './record-source.js';
-export { renderBoard, renderForm, renderList, renderNav, table } from '../text/render.js';
+export {
+  addPeriods,
+  loadDashboard,
+  periodLabel,
+  periodStart,
+  type BlockModel,
+  type ChartModel,
+  type ChartPoint,
+  type DashboardModel,
+  type KpiModel,
+} from '../model/dashboard.js';
+export {
+  renderBoard,
+  renderDashboard,
+  renderForm,
+  renderList,
+  renderNav,
+  table,
+} from '../text/render.js';
 export {
   BOARD_LIMIT,
   boardQuery,
