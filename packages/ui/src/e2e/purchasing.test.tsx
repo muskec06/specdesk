@@ -306,8 +306,13 @@ describe('purchasing logic over HTTP', () => {
     await userEvent.keyboard('{Escape}');
     await move(/^Approved/, /^Sent to supplier/);
     await userEvent.click(within(nav()).getByRole('link', { name: 'Purchase Order' }));
-    const table = await screen.findByRole('table', { name: 'Purchase Order' });
-    const row = within(table).getByText('Bolt & Co').closest('tr')!;
+    // Wait until the list shows the moved order, so the row is not re-rendered under the click.
+    const row = await waitFor(() => {
+      const table = screen.getByRole('table', { name: 'Purchase Order' });
+      const tr = within(table).getByText('Bolt & Co').closest('tr')!;
+      expect(tr.textContent).toContain('Sent to supplier');
+      return tr;
+    });
     await userEvent.click(within(row).getByRole('link', { name: /^PO-\d{4}-\d{5}$/ }));
     await screen.findByRole('heading', { name: /^PO-\d{4}-\d{5}$/ });
     expect(screen.getByLabelText('Status').textContent).toBe('Sent to supplier');
