@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-4/06-dashboard
-**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-4/07-calendar
+**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 4 interim](reports/2026-12-13-faz-4-ara.md)
 **Completed phases:** 0, 1, 2, 3
 
@@ -32,13 +32,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-saved-filters-and-bulk-actions](steps/faz-4/03-saved-filters-and-bulk-actions.md) | done | 9a07a8f |
 | [04-kanban](steps/faz-4/04-kanban.md) | done | 902be30 |
 | [05-master-detail](steps/faz-4/05-master-detail.md) | done | 81153ff |
-| [06-dashboard](steps/faz-4/06-dashboard.md) | pending | |
+| [06-dashboard](steps/faz-4/06-dashboard.md) | done | 3b22a43 |
 | [07-calendar](steps/faz-4/07-calendar.md) | pending | |
 | [08-custom-page](steps/faz-4/08-custom-page.md) | pending | |
 | [09-views-e2e](steps/faz-4/09-views-e2e.md) | pending | |
 | [10-faz-5-plani](steps/faz-4/10-faz-5-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 06-dashboard — done (3b22a43)
+- Has: core data/aggregate.ts (parseAggregate, QL006) + records.aggregate; server `/:object/_aggregate` + OpenAPI; ui DataSource.aggregate; model/dashboard.ts (loadDashboard, periodStart/addPeriods/periodLabel); app/dashboard.tsx (DashboardPage, route `/p/:page`), app/charts.tsx (Chart); renderDashboard; CLI `/p/<page>`; nav `page:<name>` items; tokens `--sd-chart-1..8`
+- Next step uses: `periodStart/addPeriods` (calendar ranges), `DataSource.aggregate`, `TAB_TYPES` in views.ts
+- Run: npx vitest run --project ui packages/ui/src/app/dashboard.test.tsx
+- Decision: D-059
+- Open: computed fields are not stored yet (Phase 5), so money KPIs over grand_total are empty in sample data; charts not yet looked at in a real browser (09-views-e2e)
 
 ### 05-master-detail — done (81153ff)
 - Has: ui model/views.ts (loadRelated, prefillOf, RelatedListModel, formView `prefill`, loadFormView fills `related`), app/master-detail.tsx (MasterDetailPage, listbox + FormPage), form.tsx RelatedLists; spec link `filter` (SD044) used by LinkPicker/pickQuery; CLI `/<object>/views/<name>/<id|@n>`; examples views/supplier.yaml (browse, related POs), views/purchase_request.yaml
@@ -53,13 +60,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/board.test.tsx
 - Decision: D-057 (one page of 500 cards, versioned PATCH, read-only for system fields)
 - Open: interim report docs/reports/2026-12-13-faz-4-ara.md
-
-### 03-saved-filters-and-bulk-actions — done (9a07a8f)
-- Has: core data/saved-filters.ts (createSavedFilters list/create/update/remove), table sd_core.saved_filters; server `/_views/filters` CRUD + OpenAPI; ui DataSource.filters/saveFilter/updateFilter/deleteFilter; app/list-tools.tsx (SavedFilters, BulkBar); model runBulk, savedKey; ListViewModel.saved/canDelete/bulk/rows[].version
-- Next step uses: `ListPage` toolbar slots (view tabs, SavedFilters, BulkBar), `runBulk(source, object, rows, action)`
-- Run: npx vitest run --project ui packages/ui/src/app/list-tools.test.tsx
-- Decision: D-056 (sharing needs create permission; bulk = one request per row)
-- Open: text render prints `saved ...` in the header and a `selection:` line; saved filters are not shown in the e2e flow yet
 
 ## Tried and dropped
 - (none)

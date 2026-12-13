@@ -14,3 +14,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/views.test.tsx
 - Decision: D-055 (base filter, view defaults, client-side rules, "Other" section)
 - Open: menu icons not in the view spec yet (no icon set chosen); non-list views on `/views/` redirect to the list until 04–07
+
+### 03-saved-filters-and-bulk-actions — done (9a07a8f)
+- Has: core data/saved-filters.ts (createSavedFilters list/create/update/remove), table sd_core.saved_filters; server `/_views/filters` CRUD + OpenAPI; ui DataSource.filters/saveFilter/updateFilter/deleteFilter; app/list-tools.tsx (SavedFilters, BulkBar); model runBulk, savedKey; ListViewModel.saved/canDelete/bulk/rows[].version
+- Next step uses: `ListPage` toolbar slots (view tabs, SavedFilters, BulkBar), `runBulk(source, object, rows, action)`
+- Run: npx vitest run --project ui packages/ui/src/app/list-tools.test.tsx
+- Decision: D-056 (sharing needs create permission; bulk = one request per row)
+- Open: text render prints `saved ...` in the header and a `selection:` line; saved filters are not shown in the e2e flow yet
