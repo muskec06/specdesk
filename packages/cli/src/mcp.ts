@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * `specdesk mcp <dir>`: the app as MCP tools over stdio (D-081). Tools return the same short
+ * text as the CLI, so agents and people read one format; errors are tool results, not traces.
+ */
+import { parseArgs } from 'node:util';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { loadSpecDir, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { z } from 'zod';
+import type { CliResult } from './index.js';
+
+export const MCP_USAGE = 'usage: specdesk mcp <dir> [--pglite <path> --user <email>]';
+
+export interface McpOptions {
+  dir: string;
+  /** Live database for `render` (else sample data). */
+  pglite?: string;
+  user?: string;
+}
+
+type Run = (argv: readonly string[]) => Promise<CliResult>;
+
+/** One field as `name type[>to][*]`; `*` = required, `=` computed, `<-` fetched. */
+function fieldText(f: Field): string {
+  let s = `${f.name} ${f.type}`;
+  if (f.to) s += `>${f.to}`;
+  if (f.options) s += `(${f.options.map((o) => o.value).join('|')})`;
+  if (f.required) s += '*';
+  if (f.computed) s += ` = ${f.computed}`;
+  if (f.fetch) s += ` <- ${f.fetch}`;
+  if (f.fields) s += ` [${f.fields.map(fieldText).join(', ')}]`;
+  return s;
+}
+
+function objectLine(model: SpecModel, o: ObjectDef): string {
+  const views = (model.views ?? []).filter((v) => v.object === o.name).map((v) => v.name);
+  const parts = [`${o.name}: ${o.fields.length} fields`];
+  if (views.length) parts.push(`views ${views.join(', ')}`);
+  if (o.workflow) parts.push(`workflow on ${o.workflow.field}`);
+  return parts.join('; ');
+}
+
+function objectDetail(model: SpecModel, o: ObjectDef): string {
+  const lines = [`object ${o.name} (${o.label.en ?? o.name})`];
+  for (const f of o.fields) lines.push(`  ${fieldText(f)}`);
+  const perms = Object.entries(o.permissions).map(
+    ([role, p]) => `${role} ${p.ops.join(',')}${p.only ? ` (${p.only})` : ''}`,
+  );
+  lines.push(`permissions: ${perms.join('; ')}`);
+  for (const [event, names] of Object.entries(o.hooks ?? {}))
+    lines.push(`hook ${event}: ${names.join(', ')}`);
+  if (o.workflow)
+    for (const t of o.workflow.transitions)
+      lines.push(`transition ${t.name}: ${t.from.join('|')} -> ${t.to} (${t.roles.join(', ')})`);
+  for (const v of (model.views ?? []).filter((x) => x.object === o.name))
+    lines.push(`view ${v.name}: ${v.type}`);
+  return lines.join('\n');
+}
+
+/** `objects` tool text: one line per object, or the detail of one. */
+export function objectsText(model: SpecModel, name?: string): CliResult {
+  if (!name)
+    return {
+      code: 0,
+      stdout: model.objects.map((o) => objectLine(model, o)).join('\n'),
+      stderr: '',
+    };
+  const o = model.objects.find((x) => x.name === name);
+  if (o) return { code: 0, stdout: objectDetail(model, o), stderr: '' };
+  return {
+    code: 1,
+    stdout: '',
+    stderr: `mcp unknown object '${name}'\n  hint: objects: ${model.objects.map((x) => x.name).join(', ')}`,
+  };
+}
+
+const text = (r: CliResult) => ({
+  content: [{ type: 'text' as const, text: [r.stdout, r.stderr].filter(Boolean).join('\n') }],
+  ...(r.code ? { isError: true } : {}),
+});
+
+/** Builds the MCP server; `run` is the CLI entry (passed in to avoid an import cycle). */
+export function createMcpServer(opts: McpOptions, run: Run, version: string): McpServer {
+  const server = new McpServer({ name: 'specdesk', version });
+  const { dir } = opts;
+
+  server.registerTool(
+    'schema',
+    {
+      description: 'Spec language summary (topic: views, workflow).',
+      inputSchema: { topic: z.enum(['views', 'workflow']).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ topic }) => text(await run(['schema', ...(topic ? [topic] : [])])),
+  );
+  server.registerTool(
+    'check',
+    {
+      description: 'Validate the app spec: `file:line code message` lines.',
+      inputSchema: { all: z.boolean().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ all }) => text(await run(['check', dir, ...(all ? ['--all'] : [])])),
+  );
+  server.registerTool(
+    'objects',
+    {
+      description:
+        'Objects of the app; with `object`, its fields, permissions, hooks, transitions, views.',
+      inputSchema: { object: z.string().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ object }) => {
+      const { model, diagnostics } = await loadSpecDir(dir);
+      if (!model)
+        return text({
+          code: 1,
+          stdout: '',
+          stderr: `mcp spec has ${diagnostics.length} error(s)\n  hint: call check`,
+        });
+      return text(objectsText(model, object));
+    },
+  );
+  server.registerTool(
+    'render',
+    {
+      description: 'A screen as text, e.g. route /purchase_order/@1 (route / lists all routes).',
+      inputSchema: {
+        route: z.string(),
+        as: z.string().optional(),
+        lang: z.enum(['en', 'tr']).optional(),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ route, as, lang }) =>
+      text(
+        await run([
+          'render',
+          '--text',
+          dir,
+          route,
+          ...(opts.pglite && opts.user ? ['--pglite', opts.pglite, '--user', opts.user] : []),
+          ...(as ? ['--as', as] : []),
+          ...(lang ? ['--lang', lang] : []),
+        ]),
+      ),
+  );
+  server.registerTool(
+    'explain',
+    {
+      description: 'Explain a diagnostic code and its fix (no code: list all).',
+      inputSchema: { code: z.string().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ code }) => text(await run(['explain', ...(code ? [code] : [])])),
+  );
+  return server;
+}
+
+/** Parses `mcp` arguments; returns options or a usage error. */
+export function parseMcpArgs(args: readonly string[]): McpOptions | CliResult {
+  const bad = (message: string): CliResult => ({
+    code: 2,
+    stdout: '',
+    stderr: `cli ${message}\n  hint: ${MCP_USAGE.replace('usage: ', '')}`,
+  });
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: [...args],
+      allowPositionals: true,
+      options: { pglite: { type: 'string' }, user: { type: 'string' } },
+    });
+  } catch (e) {
+    return bad((e as Error).message.split('\n')[0]!);
+  }
+  const { positionals, values } = parsed;
+  if (positionals.length !== 1) return bad('mcp needs one app directory');
+  if (!!values.pglite !== !!values.user) return bad('--pglite and --user go together');
+  return {
+    dir: positionals[0]!,
+    ...(values.pglite ? { pglite: values.pglite } : {}),
+    ...(values.user ? { user: values.user } : {}),
+  };
+}
+
+/** Serves MCP on stdin/stdout until the client closes the stream. */
+export async function mcpCommand(
+  args: readonly string[],
+  run: Run,
+  version: string,
+): Promise<CliResult> {
+  const opts = parseMcpArgs(args);
+  if ('code' in opts) return opts;
+  const server = createMcpServer(opts, run, version);
+  await server.connect(new StdioServerTransport());
+  return { code: 0, stdout: '', stderr: '' };
+}

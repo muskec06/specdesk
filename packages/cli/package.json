@@ -20,9 +20,11 @@
     "dist"
   ],
   "dependencies": {
-    "@specdesk/spec": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@specdesk/core": "workspace:*",
     "@specdesk/server": "workspace:*",
-    "@specdesk/ui": "workspace:*"
+    "@specdesk/spec": "workspace:*",
+    "@specdesk/ui": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { jobsCommand } from './jobs.js';
+import { mcpCommand } from './mcp.js';
 import { readFileSync } from 'node:fs';
 import {
   CODES,
@@ -39,6 +40,8 @@ const USAGE = [
   '                                 print a screen as text (sample data unless --pglite --user)',
   '  jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now',
   '  openapi <dir>                  print the OpenAPI 3.1 document of the REST API',
+  '  mcp <dir> [--pglite <path> --user <email>]',
+  '                                 serve the app as MCP tools over stdio (for agents)',
   '  serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate]',
   '                                 serve the REST API at /api/v1 (or DATABASE_URL)',
   '  --version',
@@ -52,6 +55,7 @@ const COMMANDS = [
   'admin',
   'openapi',
   'jobs',
+  'mcp',
   'serve',
   '--version',
   '--help',
@@ -96,6 +100,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return adminCommand(rest);
     case 'render':
       return renderCommand(rest);
+    case 'mcp':
+      return mcpCommand(rest, run, version());
     case 'serve': {
       const s = await serveCommand(rest);
       if (s.close) {
