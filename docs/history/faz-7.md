@@ -29,3 +29,11 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/object-editor.test.tsx
 - Decision: D-094 (studio-only rename/move ops; renamed_from on rename; collection style kept)
 - Open: rename does not update views (check shows VW002); interim report docs/reports/2026-12-13-faz-7-ara.md
+
+### 04a-list-view-editor — done (34a02f8)
+- Has: ui model/view-editor.ts (objectViews, listSettings, listOps, addListViewOps, removeViewOps, renderViews, viewRoute), app/view-editor.tsx (ViewEditor, ListForm), app/studio-draft.tsx (useStudioDraft shared by editors)
+- Server POST /_studio/preview {path, ops, route} → {code, text}; CLI backend renders with renderCommand(args, env, overrides)
+- Next step uses: useStudioDraft(path, checked), objectViews rows (type), viewRoute for kanban/form previews
+- Run: pnpm specdesk render --text examples/purchasing /studio/view/item
+- Decision: D-095 (text preview server-side, edits locked during dry run)
+- Open: field rename in object editor does not update views (VW002 remains)
