@@ -8,3 +8,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/cli/src/studio.test.ts
 - Decision: D-092 (backend injected into the server; content tags; role flag)
 - Open: model reload after writes moved to 05; deleting files not in the studio API yet
+
+### 02-studio-shell — done (81003c8)
+- Has: packages/ui/src/model/studio.ts (studioModel, renderStudio, studioFile, StudioCheck); app/studio.tsx (StudioPage at /studio and /studio/:kind/:name); nav link when me.studio; AppSource.studioCheck?; fakeSource({studio}); server me.studio (authRoutes studioRole); render --text /studio[/<kind>/<name>]
+- Next step uses: StudioPage's selected item (kind object → objects/<name>.yaml) as the editor slot; source needs studioFile/patch methods (HTTP: GET file, POST patch)
+- Run: npx vitest run --project ui packages/ui/src/app/studio.test.tsx
+- Decision: studio items are objects, views (one per object views file) and pages (views/_app.yaml); check groups link to their item
+- Open: UI model is the server's loaded model (old until 05); invalid spec on disk shows only in the check panel
