@@ -69,3 +69,9 @@
 - Run: pnpm vitest run --project ui-e2e
 - Decision: D-051; light success/warning tokens darkened for AA
 - Open: the interim report due at 4/4 is folded into the Phase 3 report (next step); e2e tests in purchasing.test.tsx run in order (the order test uses the request)
+
+### 09-faz-4-plani — done (2d732ae)
+- Has: docs/steps/faz-4/01..10; D-052 (view spec format), D-053 (saved filters in sd_core); Phase 3 report docs/reports/2026-12-12-faz-3-faz-sonu.md; Phase 3 table + notes in docs/history/faz-3.md
+- Next step uses: spec loader (packages/spec/src/load.ts, schema.ts), canonical model + golden, schema summary (summary.ts, size limit 2200)
+- Run: pnpm specdesk check examples/purchasing
+- Decision: D-052, D-053

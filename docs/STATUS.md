@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-4/03-saved-filters-and-bulk-actions
-**Report counter:** 2/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-4/04-kanban
+**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-12 Phase 3 end](reports/2026-12-12-faz-3-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3
 
@@ -29,7 +29,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-view-spec](steps/faz-4/01-view-spec.md) | done | b632bee |
 | [02-list-and-form-views](steps/faz-4/02-list-and-form-views.md) | done | 3519ba6 |
-| [03-saved-filters-and-bulk-actions](steps/faz-4/03-saved-filters-and-bulk-actions.md) | pending | |
+| [03-saved-filters-and-bulk-actions](steps/faz-4/03-saved-filters-and-bulk-actions.md) | done | 9a07a8f |
 | [04-kanban](steps/faz-4/04-kanban.md) | pending | |
 | [05-master-detail](steps/faz-4/05-master-detail.md) | pending | |
 | [06-dashboard](steps/faz-4/06-dashboard.md) | pending | |
@@ -39,6 +39,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-5-plani](steps/faz-4/10-faz-5-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-4/03-saved-filters-and-bulk-actions — done (9a07a8f)
+- Has: core data/saved-filters.ts (createSavedFilters list/create/update/remove), table sd_core.saved_filters; server `/_views/filters` CRUD + OpenAPI; ui DataSource.filters/saveFilter/updateFilter/deleteFilter; app/list-tools.tsx (SavedFilters, BulkBar); model runBulk, savedKey; ListViewModel.saved/canDelete/bulk/rows[].version
+- Next step uses: `ListPage` toolbar slots (view tabs, SavedFilters, BulkBar), `runBulk(source, object, rows, action)`
+- Run: npx vitest run --project ui packages/ui/src/app/list-tools.test.tsx
+- Decision: D-056 (sharing needs create permission; bulk = one request per row)
+- Open: text render prints `saved ...` in the header and a `selection:` line; saved filters are not shown in the e2e flow yet
 
 ### faz-4/02-list-and-form-views — done (3519ba6)
 - Has: ui model/views.ts (listViews, listQuery, navGroups, formView sections+rules), filters.ts (withDefaults, matches); app/list.tsx view tabs, app/form.tsx Sections (labelled sections, 1–3 column grid, tablist); route `/<object>/views/<name>`; text render sections/tabs/nav groups
@@ -52,12 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: `model.views` (find by object+name), FormViewDef.layout/rules, ListViewDef.columns/sort/filter/page_size, `model.menu`; views.ts in ui (`navigation`, `listView`, `formView`)
 - Run: pnpm specdesk check examples/purchasing
 - Decision: D-054; D-008 moved to docs/history/decisions-archive.md (60-line rule)
-
-### 09-faz-4-plani — done (2d732ae)
-- Has: docs/steps/faz-4/01..10; D-052 (view spec format), D-053 (saved filters in sd_core); Phase 3 report docs/reports/2026-12-12-faz-3-faz-sonu.md; Phase 3 table + notes in docs/history/faz-3.md
-- Next step uses: spec loader (packages/spec/src/load.ts, schema.ts), canonical model + golden, schema summary (summary.ts, size limit 2200)
-- Run: pnpm specdesk check examples/purchasing
-- Decision: D-052, D-053
 
 ## Tried and dropped
 - (none)
