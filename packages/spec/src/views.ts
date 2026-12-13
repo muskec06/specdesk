@@ -508,8 +508,14 @@ function checkBlock(
   const kind =
     isPlainObject(raw) && Object.keys(raw).length === 1 ? Object.keys(raw)[0]! : undefined;
   if (!kind || !(BLOCK_KINDS as readonly string[]).includes(kind)) {
-    src.diag('VW007', at, `unknown block '${kind ?? typeof raw}'`, {
-      hint: `one key per block: ${BLOCK_KINDS.join(', ')}`,
+    // Several keys usually means the block's settings were written beside its kind.
+    const keys = isPlainObject(raw) ? Object.keys(raw) : [];
+    const what =
+      keys.length > 1
+        ? `block has keys ${keys.join(', ')}; it needs exactly one`
+        : `unknown block '${kind ?? typeof raw}'`;
+    src.diag('VW007', at, what, {
+      hint: `one key per block, settings inside it, e.g. {kpi: {object, measure, label}}; kinds: ${BLOCK_KINDS.join(', ')}`,
     });
     return undefined;
   }

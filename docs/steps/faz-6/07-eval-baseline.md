@@ -2,7 +2,7 @@
 
 **Goal:** First real measurement: success rate and tokens per task with a real model.
 
-**Needs a user decision first:** which model API/provider, account and budget (paid external service; CLAUDE.md). Until then this step stays `blocked` and the next pending step runs.
+**User decision (2026-12-13):** use the internal Sonnet model (Claude Code subagents) for now; try OpenRouter later. Subagents reach the tools through the shell bridge `packages/evals/src/agent-cli.ts` (D-090).
 
 **Tasks**
 - Wire the chosen provider into the `model` adapter (key from environment, never in the repo).

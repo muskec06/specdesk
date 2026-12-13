@@ -9,3 +9,4 @@ pages:
       - list: { object: purchase_order, view: grid }
       - gauge: { object: supplier }
       - links: [{ label: Go, to: /nowhere }]
+      - { kpi: { object: supplier, measure: count }, label: Suppliers }
