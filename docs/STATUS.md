@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/05-workflow-runtime
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-5/06-workflow-ui
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 interim 2](reports/2026-12-13-faz-5-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
@@ -35,7 +35,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-hook-spec](steps/faz-5/03a-hook-spec.md) | done | 1e42edf |
 | [03b-hook-runtime](steps/faz-5/03b-hook-runtime.md) | done | 7954df3 |
 | [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | done | 9548554 |
-| [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | pending | |
+| [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | done | 31f2e1a |
 | [06-workflow-ui](steps/faz-5/06-workflow-ui.md) | pending | |
 | [07-notifications](steps/faz-5/07-notifications.md) | pending | |
 | [08-scheduled-jobs](steps/faz-5/08-scheduled-jobs.md) | pending | |
@@ -43,6 +43,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-workflow-runtime — done (31f2e1a)
+- Has: spec/src/transitions.ts (transitionBlockers, transitionsFrom, transitionValues), core records.transition/transitions + save(), DV014–DV017, DA007, audit `transition` column; server POST /:object/:id/_transition/:name, GET /:object/:id/_transitions, OpenAPI; FormViewModel.transitions; text `transitions:` line
+- Next step uses: `vm.transitions` [{name, label, to, allowed, reason}], API transition routes (version in body or If-Match)
+- Run: npx vitest run --project node packages/core/src/data/transitions.test.ts examples/purchasing/src/api.test.ts
+- Decision: D-073
+- Open: UI buttons (06); hooks via ctx.records cannot run transitions yet
 
 ### 04-workflow-spec — done (9548554)
 - Has: spec/src/workflow.ts (checkWorkflow, canonicalWorkflow), schema.ts workflowSchema/transitionSchema, model.ts Workflow/Transition, codes WF001–WF007, summary.ts workflowSummary (`specdesk schema workflow`), expr `$user` variables
@@ -57,13 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/core/src/hooks examples/purchasing/src/api.test.ts
 - Decision: D-071 (hook order, system writes in the same transaction, error mapping)
 - Open: e2e global-setup does not load hooks
-
-### 03a-hook-spec — done (1e42edf)
-- Has: spec schema HOOK_EVENTS/HookEvent + object `hooks`; model ObjectDef.hooks (arrays); load.ts exportsOf/checkHooks (HK001), fs.ts reads hooks/*.ts; summary hooks line (2181 bytes, 19 left); examples hooks/purchase_order.ts (check_dates) + hooks/tsconfig.json in the root build
-- Next step uses: `ObjectDef.hooks[event]` names; hook file path `<app>/hooks/<object>.ts` or `_shared.ts`; the example's local `Ctx` type gets replaced by core's HookContext in 03b
-- Run: npx vitest run --project node packages/spec/src/load.test.ts -t hooks
-- Decision: D-070
-- Open: hooks are not run yet (03b); schema summary nearly full — new lines must replace old text
 
 ## Tried and dropped
 - (none)

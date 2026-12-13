@@ -36,3 +36,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/core/src/migrate/migrate.test.ts
 - Decision: D-069
 - Open: existing databases get a one-time recompute of all computed fields on the next apply (snapshots had no expressions)
+
+### 03a-hook-spec — done (1e42edf)
+- Has: spec schema HOOK_EVENTS/HookEvent + object `hooks`; model ObjectDef.hooks (arrays); load.ts exportsOf/checkHooks (HK001), fs.ts reads hooks/*.ts; summary hooks line (2181 bytes, 19 left); examples hooks/purchase_order.ts (check_dates) + hooks/tsconfig.json in the root build
+- Next step uses: `ObjectDef.hooks[event]` names; hook file path `<app>/hooks/<object>.ts` or `_shared.ts`; the example's local `Ctx` type gets replaced by core's HookContext in 03b
+- Run: npx vitest run --project node packages/spec/src/load.test.ts -t hooks
+- Decision: D-070
+- Open: hooks are not run yet (03b); schema summary nearly full — new lines must replace old text
