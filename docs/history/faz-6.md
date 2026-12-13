@@ -13,7 +13,7 @@
 | [05-eval-harness](steps/faz-6/05-eval-harness.md) | done | 16d7d1f |
 | [06-eval-tasks](steps/faz-6/06-eval-tasks.md) | done | 46df5a7 |
 | [07-eval-baseline](steps/faz-6/07-eval-baseline.md) | done | 387cd60 |
-| [08-faz-7-plani](steps/faz-6/08-faz-7-plani.md) | done | (this commit) |
+| [08-faz-7-plani](steps/faz-6/08-faz-7-plani.md) | done | 97c793d |
 
 Old handoff notes moved out of STATUS.md.
 

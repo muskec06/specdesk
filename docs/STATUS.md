@@ -40,7 +40,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 ## Latest handoff notes
 
-### 08-faz-7-plani — done (see git log)
+### 08-faz-7-plani — done (97c793d)
 - Has: docs/steps/faz-7/01..10; Phase 6 table and notes in docs/history/faz-6.md; report docs/reports/2026-12-13-faz-6-faz-sonu.md
 - Next step uses: cli `patchYaml`, `appFile`, `checkDir` (packages/cli/src/mcp-write.ts, index.ts) for the studio API; server app in packages/server/src/app.ts
 - Run: pnpm -s test

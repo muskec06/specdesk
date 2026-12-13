@@ -8,7 +8,7 @@ Phase 6 is finished. Agents now build and change apps through MCP: 12 tools, sca
 | --- | --- | --- |
 | 06-eval-tasks | 46df5a7 | 8 tasks with replays; outputs use relative paths; delete through spec_write |
 | 07-eval-baseline | 387cd60 | CLI bridge for subagents; baseline with Sonnet; 3 tool fixes; results under packages/evals/results |
-| 08-faz-7-plani | (this commit) | Phase 7 step files, Phase 6 history, this report |
+| 08-faz-7-plani | 97c793d | Phase 7 step files, Phase 6 history, this report |
 
 ## Metrics
 | Metric | Value | Previous | Target |
