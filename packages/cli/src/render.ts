@@ -26,6 +26,7 @@ import {
   renderBoard,
   renderList,
   renderNav,
+  type FormViewModel,
   type ViewOptions,
 } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
@@ -39,7 +40,7 @@ const usage = (message: string): CliResult => ({
   stderr: `cli ${message}\n  hint: ${RENDER_USAGE.replace('usage: ', '')}`,
 });
 
-const ROUTES = '/ /<object> /<object>/<id|@n|new> /<object>/views/<name>';
+const ROUTES = '/ /<object> /<object>/<id|@n|new> /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -128,8 +129,23 @@ export async function renderCommand(
     const o: ViewOptions = { lang, roles: ctx.roles!, userId: ctx.userId!, now };
     const [path = '', query = ''] = route.split('?');
     const [object, id, ...more] = path.split('/').filter(Boolean);
-    const viewName = id === 'views' && more.length === 1 ? more[0]! : undefined;
-    if (more.length && !viewName) return usage(`unknown route '${route}'`);
+    const viewName = id === 'views' && more.length >= 1 ? more[0]! : undefined;
+    const detail = viewName ? more[1] : undefined;
+    if (more.length > (viewName ? 2 : 0)) return usage(`unknown route '${route}'`);
+    /** The form of `new`, `@n` (n-th record in default order) or a record id. */
+    const formOf = async (ref: string): Promise<FormViewModel | CliResult> => {
+      let recordId: string | undefined;
+      if (ref === 'new') recordId = undefined;
+      else if (/^@\d+$/.test(ref)) {
+        const n = Number(ref.slice(1));
+        const page = await source.list(object!, `limit=1&offset=${Math.max(0, n - 1)}`);
+        recordId = page.rows[0]?.id;
+        if (!recordId) return { code: 1, stdout: `${object} DA003 no record ${ref}`, stderr: '' };
+      } else if (ID_RE.test(ref)) recordId = ref;
+      else return usage(`'${ref}' is not an id, @n or new`);
+      const vm = await loadFormView(source, model, object!, recordId, o);
+      return vm ?? { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
+    };
     if (object === undefined) {
       return { code: 0, stdout: renderNav(model.app.name, navGroups(model, o)), stderr: '' };
     }
@@ -143,9 +159,16 @@ export async function renderCommand(
         const vm = await loadBoardView(source, model, object, viewName, query, o);
         return { code: 0, stdout: renderBoard(vm), stderr: '' };
       }
-      if (view.type !== 'list') return usage(`${view.type} views are not rendered yet`);
+      if (view.type !== 'list' && view.type !== 'master_detail')
+        return usage(`${view.type} views are not rendered yet`);
+      if (detail && view.type !== 'master_detail') return usage(`unknown route '${route}'`);
       const vm = await loadListView(source, model, object, query, o, viewName);
-      return { code: 0, stdout: renderList(vm), stderr: '' };
+      if (!detail) return { code: 0, stdout: renderList(vm), stderr: '' };
+      // @n counts in the list shown, i.e. the view's order.
+      const n = /^@(\d+)$/.exec(detail);
+      const form = await formOf(n ? (vm.rows[Number(n[1]) - 1]?.id ?? detail) : detail);
+      if ('code' in form) return form;
+      return { code: 0, stdout: `${renderList(vm)}\n\n${renderForm(form)}`, stderr: '' };
     }
     if (id === undefined) {
       return {
@@ -154,18 +177,9 @@ export async function renderCommand(
         stderr: '',
       };
     }
-    let recordId: string | undefined;
-    if (id === 'new') recordId = undefined;
-    else if (/^@\d+$/.test(id)) {
-      const n = Number(id.slice(1));
-      const page = await source.list(object, `limit=1&offset=${Math.max(0, n - 1)}`);
-      recordId = page.rows[0]?.id;
-      if (!recordId) return { code: 1, stdout: `${object} DA003 no record ${id}`, stderr: '' };
-    } else if (ID_RE.test(id)) recordId = id;
-    else return usage(`'${id}' is not an id, @n or new`);
-    const vm = await loadFormView(source, model, object, recordId, o);
-    if (!vm) return { code: 1, stdout: `${object} DA003 record ${id} not found`, stderr: '' };
-    return { code: 0, stdout: renderForm(vm), stderr: '' };
+    const form = await formOf(id);
+    if ('code' in form) return form;
+    return { code: 0, stdout: renderForm(form), stderr: '' };
   } catch (e) {
     if (e instanceof SourceError) return { code: 1, stdout: e.lines().join('\n'), stderr: '' };
     throw e;

@@ -177,7 +177,26 @@ export interface FormViewModel {
   errors: string[];
   canSave: boolean;
   canDelete: boolean;
+  /** Records linking to this one (form view `related`, edit mode; filled by loadFormView). */
+  related?: RelatedListModel[];
 }
+
+/** A list of the records of another object that link to the form's record. */
+export interface RelatedListModel {
+  object: string;
+  linkField: string;
+  title: string;
+  columns: Column[];
+  rows: ListViewModel['rows'];
+  total: number;
+  /** The full list, filtered to this record. */
+  href: string;
+  /** Create with the link pre-filled; absent without create permission. */
+  newHref?: string;
+}
+
+/** Rows a related list shows on a form. */
+export const RELATED_LIMIT = 5;
 
 const LIST_SKIP = new Set(['longtext', 'attachment', 'table']);
 export const MAX_DEFAULT_COLUMNS = 6;
@@ -265,14 +284,19 @@ export function findView(model: SpecModel, object: string, name: string): ViewDe
   return model.views?.find((v) => v.object === object && v.name === name);
 }
 
-function listDef(model: SpecModel, object: string, name: string): ListViewDef | undefined {
+/** List settings of a list view, or of the list pane of a master-detail view. */
+function listDef(
+  model: SpecModel,
+  object: string,
+  name: string,
+): Pick<ListViewDef, 'columns' | 'sort' | 'filter' | 'page_size'> | undefined {
   const v = findView(model, object, name);
-  return v?.type === 'list' ? v : undefined;
+  return v?.type === 'list' || v?.type === 'master_detail' ? v : undefined;
 }
 
 /** List-type views of an object for the view tabs, the default list first. */
 /** View types that open from the object page tabs. */
-const TAB_TYPES = new Set<ViewDef['type']>(['list', 'kanban']);
+const TAB_TYPES = new Set<ViewDef['type']>(['list', 'kanban', 'master_detail']);
 
 export function listViews(model: SpecModel, object: string, lang: Lang): ViewTab[] {
   const tabs = (model.views ?? [])
@@ -440,6 +464,8 @@ export function formView(
     values?: Record<string, unknown>;
     issues?: ApiIssue[];
     titles?: Map<string, string>;
+    /** Create mode: starting values instead of defaults (e.g. a link from a related list). */
+    prefill?: Record<string, unknown>;
   } = {},
 ): FormViewModel {
   const def = objectDef(model, object);
@@ -461,7 +487,9 @@ export function formView(
       ? extra.values[f.name]
       : doc
         ? doc[f.name]
-        : defaultValue(f, now);
+        : extra.prefill && f.name in extra.prefill
+          ? extra.prefill[f.name]
+          : defaultValue(f, now);
 
   const fields: FormField[] = def.fields
     .filter((f) => !f.hidden)
@@ -603,7 +631,67 @@ export async function loadFormView(
   o: ViewOptions,
 ): Promise<FormViewModel | undefined> {
   const data = await loadFormData(source, model, object, id);
-  return data && formView(model, object, data.doc, o, { titles: data.titles });
+  if (!data) return undefined;
+  const vm = formView(model, object, data.doc, o, { titles: data.titles });
+  if (data.doc) vm.related = await loadRelated(source, model, object, data.doc.id, o);
+  return vm;
+}
+
+/** Create-mode values from URL parameters: only editable fields of the object. */
+export function prefillOf(def: ObjectDef, search: string): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of new URLSearchParams(search.replace(/^\?/, ''))) {
+    const f = def.fields.find((x) => x.name === k);
+    if (f && !f.hidden && !f.readonly && f.computed === undefined && f.type !== 'table') out[k] = v;
+  }
+  return out;
+}
+
+/** The related lists of a record's form view (D-058), each with its first rows. */
+export async function loadRelated(
+  source: DataSource,
+  model: SpecModel,
+  object: string,
+  id: string,
+  o: ViewOptions,
+): Promise<RelatedListModel[]> {
+  const fv = findView(model, object, 'form');
+  const out: RelatedListModel[] = [];
+  for (const r of fv?.type === 'form' ? (fv.related ?? []) : []) {
+    const def = objectDef(model, r.object);
+    if (!can(def, o.roles, 'read')) continue;
+    const by = `${r.link_field}=${encodeURIComponent(id)}`;
+    const q = [by, r.sort ? `sort=${r.sort}` : '', `limit=${RELATED_LIMIT}`]
+      .filter(Boolean)
+      .join('&');
+    const page = await source.list(r.object, q);
+    const names = r.columns ?? defaultColumns(def).filter((n) => n !== r.link_field);
+    const fields = names.map((n) => fieldOf(def, n, o.lang));
+    const titles = await loadTitles(source, model, linkTargets(def, page.rows, fields));
+    const fmt = fmtOf(model, o, titles);
+    const rel: RelatedListModel = {
+      object: r.object,
+      linkField: r.link_field,
+      title: label(def.label, o.lang),
+      columns: fields.map((f) => ({
+        field: f.name,
+        label: label(f.label, o.lang),
+        type: f.type,
+        align: alignOf(f),
+      })),
+      rows: page.rows.map((d) => ({
+        id: d.id,
+        version: d.version,
+        href: `/${r.object}/${d.id}`,
+        cells: fields.map((f) => cell(f, d[f.name], fmt)),
+      })),
+      total: page.total,
+      href: `/${r.object}?${by}`,
+    };
+    if (can(def, o.roles, 'create')) rel.newHref = `/${r.object}/new?${by}`;
+    out.push(rel);
+  }
+  return out;
 }
 
 /** A record (none for create) and the titles of its links; undefined when not found. */
@@ -612,10 +700,15 @@ export async function loadFormData(
   model: SpecModel,
   object: string,
   id: string | undefined,
+  prefill: Record<string, unknown> = {},
 ): Promise<{ doc: DocLike | undefined; titles: Map<string, string> } | undefined> {
   const def = objectDef(model, object);
   const doc = id === undefined ? undefined : await source.get(object, id);
   if (id !== undefined && !doc) return undefined;
-  const titles = await loadTitles(source, model, linkTargets(def, doc ? [doc] : []));
+  const titles = await loadTitles(
+    source,
+    model,
+    linkTargets(def, doc ? [doc] : [{ id: '', record_name: '', version: 0, ...prefill }]),
+  );
   return { doc, titles };
 }

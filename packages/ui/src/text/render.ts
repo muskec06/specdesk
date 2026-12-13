@@ -69,6 +69,17 @@ export function renderForm(vm: FormViewModel): string {
   for (const e of vm.errors) lines.push(`! ${e}`);
   const actions = [vm.canSave ? 'save' : '', vm.canDelete ? 'delete' : ''].filter(Boolean);
   lines.push(actions.length ? `actions: ${actions.join(', ')}` : 'actions: (read only)');
+  for (const r of vm.related ?? []) {
+    lines.push(`>> ${r.title} (${r.total}) · by ${r.linkField}${r.newHref ? ' · new' : ''}`);
+    if (r.rows.length)
+      lines.push(
+        ...table(
+          r.columns,
+          r.rows.map((row) => row.cells.map((c) => c.text)),
+          '  ',
+        ),
+      );
+  }
   return lines.join('\n');
 }
 

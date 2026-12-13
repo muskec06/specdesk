@@ -2,7 +2,7 @@ object: purchase_order
 label: { en: Purchase Order, tr: Satınalma Siparişi }
 naming: "PO-{YYYY}-{#####}"
 fields:
-  supplier: { type: link, to: supplier, label: { en: Supplier, tr: Tedarikçi }, required: true }
+  supplier: { type: link, to: supplier, label: { en: Supplier, tr: Tedarikçi }, required: true, filter: active=true }
   request: { type: link, to: purchase_request, label: { en: Purchase request, tr: Satınalma talebi } }
   order_date: { type: date, label: { en: Order date, tr: Sipariş tarihi }, default: today, required: true, index: true }
   delivery_date: { type: date, label: { en: Delivery date, tr: Teslim tarihi } }

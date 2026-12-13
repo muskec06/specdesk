@@ -258,6 +258,27 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
             hint: didYouMean(f.def.to, [...byName.keys(), 'user']),
           });
         }
+        if (f.def.type === 'link' && f.def.filter !== undefined) {
+          const target = byName.get(f.def.to);
+          const names = target ? [...target.fields.map((x) => x.name), ...LINK_SYSTEM] : [];
+          for (const part of f.def.filter.split('&').filter(Boolean)) {
+            const m = /^([a-z][a-z0-9_]*)(?:\[([a-z]+)\])?=.*$/.exec(part);
+            const bad = !m
+              ? `'${part}' is not field=value or field[op]=value`
+              : target && !names.includes(m[1]!)
+                ? `'${m[1]}' is not a field of ${f.def.to}`
+                : m[2] !== undefined && !LINK_FILTER_OPS.includes(m[2])
+                  ? `unknown operator '${m[2]}'`
+                  : undefined;
+            if (bad)
+              o.src.diag('SD044', [...f.path, 'filter'], bad, {
+                hint:
+                  m && target && !names.includes(m[1]!)
+                    ? didYouMean(m[1]!, names)
+                    : `operators: ${LINK_FILTER_OPS.join(', ')}`,
+              });
+          }
+        }
         visit(f.children);
       }
     };
@@ -371,6 +392,9 @@ function i18n(label: string | Record<string, string> | undefined, name: string):
   return { ...label };
 }
 
+const LINK_SYSTEM = ['id', 'record_name', 'created_by', 'updated_by', 'created_at', 'updated_at'];
+const LINK_FILTER_OPS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'null'];
+
 const FIELD_KEYS = [
   'description',
   'default',
@@ -382,6 +406,7 @@ const FIELD_KEYS = [
   'precision',
   'scale',
   'to',
+  'filter',
   'accept',
   'multiple',
   'renamed_from',

@@ -1,0 +1,8 @@
+object: purchase_request
+views:
+  form:
+    type: form
+    related:
+      - object: purchase_order
+        link_field: request
+        columns: [record_name, supplier, status, grand_total]

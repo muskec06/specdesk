@@ -144,6 +144,12 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has one currency (D-019), set in app.yaml.\nExample: 'currency: TRY'",
   },
+  SD044: {
+    title: 'invalid link filter',
+    hint: 'write field=value or field[op]=value with fields of the target object',
+    explain:
+      "A link field's filter limits which target records the picker offers; it uses the list query language on the target object.\nExample: supplier: { type: link, to: supplier, filter: active=true }",
+  },
   VW001: {
     title: 'unknown object in a view',
     hint: 'use an object name from objects/',

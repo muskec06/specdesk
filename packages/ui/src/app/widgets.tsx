@@ -98,6 +98,7 @@ export function Widget({
         <LinkPicker
           {...common}
           target={f.to ?? ''}
+          filter={f.filter}
           value={typeof value === 'string' ? value : null}
           text={text}
           onPick={(picked) => {

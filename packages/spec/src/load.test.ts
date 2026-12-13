@@ -135,3 +135,28 @@ describe('permission forms', () => {
     ]);
   });
 });
+
+describe('link filters', () => {
+  it('keeps a valid filter and reports unknown fields and operators', () => {
+    const files = (filter: string) => [
+      { path: 'app.yaml', text: 'app: x\n' },
+      { path: 'objects/firm.yaml', text: 'object: firm\nfields:\n  active: bool\n' },
+      {
+        path: 'objects/deal.yaml',
+        text: `object: deal\nfields:\n  firm: { type: link, to: firm, filter: "${filter}" }\n`,
+      },
+    ];
+    const ok = loadSpec(files('active=true&record_name[like]=A'));
+    expect(ok.diagnostics).toEqual([]);
+    expect(ok.model!.objects.find((o) => o.name === 'deal')!.fields[0]!.filter).toBe(
+      'active=true&record_name[like]=A',
+    );
+    expect(loadSpec(files('actve=true&active[has]=1&x')).diagnostics.map(formatDiagnostic)).toEqual(
+      [
+        "objects/deal.yaml:3 SD044 'actve' is not a field of firm\n  hint: did you mean 'active'?",
+        "objects/deal.yaml:3 SD044 unknown operator 'has'\n  hint: operators: eq, ne, gt, gte, lt, lte, in, like, null",
+        "objects/deal.yaml:3 SD044 'x' is not field=value or field[op]=value\n  hint: operators: eq, ne, gt, gte, lt, lte, in, like, null",
+      ],
+    );
+  });
+});

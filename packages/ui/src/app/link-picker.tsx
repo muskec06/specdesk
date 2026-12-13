@@ -23,6 +23,8 @@ export interface LinkPickerProps {
   id: string;
   /** Target object name, or `user` for tenant members. */
   target: string;
+  /** The link field's filter (query language on the target, D-058). */
+  filter?: string | undefined;
   value: string | null;
   /** Title of the current value. */
   text: string;
@@ -36,15 +38,28 @@ export interface LinkPickerProps {
 
 export const PICK_LIMIT = 10;
 
-/** The query a picker search sends: `like` on the title field (or record number). */
-export function pickQuery(titleField: string | undefined, search: string): string {
+/**
+ * The query a picker search sends: the link field's filter, then `like` on the title field
+ * (or record number).
+ */
+export function pickQuery(titleField: string | undefined, search: string, filter?: string): string {
   const s = search.trim();
   const key = titleField ?? 'record_name';
-  return s ? `${key}[like]=${encodeURIComponent(s)}&limit=${PICK_LIMIT}` : `limit=${PICK_LIMIT}`;
+  const parts = [filter, s ? `${key}[like]=${encodeURIComponent(s)}` : '', `limit=${PICK_LIMIT}`];
+  return parts.filter(Boolean).join('&');
 }
 
 /** A combobox that searches the target object and picks one record (or a member). */
-export function LinkPicker({ id, target, value, text, onPick, lang, ...aria }: LinkPickerProps) {
+export function LinkPicker({
+  id,
+  target,
+  filter,
+  value,
+  text,
+  onPick,
+  lang,
+  ...aria
+}: LinkPickerProps) {
   const { source, model } = useApp();
   const def = model.objects.find((o) => o.name === target);
   const [open, setOpen] = useState(false);
@@ -57,7 +72,7 @@ export function LinkPicker({ id, target, value, text, onPick, lang, ...aria }: L
   }, [search]);
 
   const options = useQuery({
-    queryKey: ['pick', target, query],
+    queryKey: ['pick', target, filter, query],
     enabled: open,
     queryFn: async (): Promise<Option[]> => {
       if (target === 'user') {
@@ -67,7 +82,7 @@ export function LinkPicker({ id, target, value, text, onPick, lang, ...aria }: L
           .slice(0, PICK_LIMIT)
           .map((m) => ({ id: m.id, title: m.full_name ?? m.email, sub: m.email }));
       }
-      const page = await source.list(target, pickQuery(def?.title_field, query));
+      const page = await source.list(target, pickQuery(def?.title_field, query, filter));
       return page.rows.map((d) => {
         const title = recordTitle(def, d);
         return { id: d.id, title, sub: title === d.record_name ? undefined : d.record_name };

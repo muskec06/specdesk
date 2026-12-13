@@ -31,6 +31,8 @@ export interface Field {
   scale?: number;
   options?: SelectOption[];
   to?: string;
+  /** Link fields: query-language filter on the target that limits the picker (D-058). */
+  filter?: string;
   fields?: Field[];
   accept?: string[];
   multiple?: boolean;

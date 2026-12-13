@@ -20,6 +20,7 @@ import { AppContext, loadPrefs, savePrefs, useApp, type AppState, type Theme } f
 import { FormPage } from './form.js';
 import { ListPage } from './list.js';
 import { LoginPage } from './login.js';
+import { MasterDetailPage } from './master-detail.js';
 import { Shell } from './shell.js';
 
 export interface AppProps {
@@ -48,6 +49,8 @@ function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
   if (!def) return <Navigate to="/" replace />;
   if (mode === 'list') {
     const v = findView(model, object, view);
+    if (v?.type === 'master_detail')
+      return <MasterDetailPage key={`${def.name}/${view}`} def={def} view={view} id={id} />;
     if (v?.type === 'kanban')
       return <BoardPage key={`${def.name}/${view}`} def={def} view={view} />;
     if (view !== 'list' && v?.type !== 'list') return <Navigate to={`/${object}`} replace />;
@@ -142,6 +145,7 @@ function Root({ source }: { source: AppSource }) {
             <Route path="/login" element={<Navigate to="/" replace />} />
             <Route path="/:object" element={<ObjectPage mode="list" />} />
             <Route path="/:object/views/:view" element={<ObjectPage mode="list" />} />
+            <Route path="/:object/views/:view/:id" element={<ObjectPage mode="list" />} />
             <Route path="/:object/new" element={<ObjectPage mode="form" />} />
             <Route path="/:object/:id" element={<ObjectPage mode="form" />} />
             <Route path="*" element={<Navigate to="/" replace />} />

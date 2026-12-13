@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Field, ObjectDef } from '@specdesk/spec/browser';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useBlocker, useNavigate } from 'react-router';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { ErrorState } from '../components/feedback.js';
@@ -13,6 +13,8 @@ import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
 import {
   formView,
   loadFormData,
+  loadRelated,
+  prefillOf,
   type FormField,
   type FormSectionModel,
   type FormViewModel,
@@ -40,6 +42,75 @@ function ReadOnly({ f, lang }: { f: FormField; lang: Lang }): ReactNode {
         text
       )}
     </p>
+  );
+}
+
+/** Records of other objects that link to this one (form view `related`, D-058). */
+function RelatedLists({ object, id }: { object: string; id: string }) {
+  const { source, model, me, lang } = useApp();
+  const related = useQuery({
+    queryKey: ['related', object, id, lang],
+    queryFn: () => loadRelated(source, model, object, id, { lang, roles: me.roles }),
+  });
+  if (!related.data?.length) return null;
+  return (
+    <div className="flex flex-col gap-4">
+      {related.data.map((r) => (
+        <section
+          key={`${r.object}.${r.linkField}`}
+          aria-labelledby={`rel-${r.object}-${r.linkField}`}
+        >
+          <header className="mb-1 flex items-center gap-2">
+            <h2 id={`rel-${r.object}-${r.linkField}`} className="text-sm font-semibold">
+              {r.title}
+            </h2>
+            <Link to={r.href} className="text-sm text-muted underline">
+              {t('related.all', lang, { n: r.total })}
+            </Link>
+            {r.newHref ? (
+              <Link to={r.newHref} className="ml-auto text-sm text-accent underline">
+                {t('related.new', lang, { object: r.title })}
+              </Link>
+            ) : null}
+          </header>
+          {r.rows.length ? (
+            <table className="w-full text-sm" aria-label={r.title}>
+              <thead>
+                <tr className="text-left text-muted">
+                  {r.columns.map((c) => (
+                    <th
+                      key={c.field}
+                      className={cn('px-2 py-1 font-medium', c.align === 'right' && 'text-right')}
+                    >
+                      {c.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {r.rows.map((row) => (
+                  <tr key={row.id} className="border-t border-border">
+                    {row.cells.map((c, i) => (
+                      <td
+                        key={r.columns[i]!.field}
+                        className={cn(
+                          'px-2 py-1',
+                          r.columns[i]!.align === 'right' && 'text-right tabular-nums',
+                        )}
+                      >
+                        {i === 0 ? <Link to={row.href}>{c.text || '—'}</Link> : c.text}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="text-sm text-muted">{t('related.none', lang)}</p>
+          )}
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -109,9 +180,12 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
   const object = def.name;
   const navigate = useNavigate();
   const client = useQueryClient();
+  const search = useLocation().search;
+  // Create mode: `?field=value` pre-fills fields (e.g. the link from a related list).
+  const prefill = useMemo(() => (id ? {} : prefillOf(def, search)), [def, id, search]);
   const data = useQuery({
-    queryKey: ['form', object, id ?? ''],
-    queryFn: async () => (await loadFormData(source, model, object, id)) ?? null,
+    queryKey: id ? ['form', object, id] : ['form', object, '', search],
+    queryFn: async () => (await loadFormData(source, model, object, id, prefill)) ?? null,
   });
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [picked, setPicked] = useState<Map<string, string>>(new Map());
@@ -148,6 +222,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
           values,
           issues,
           titles: new Map([...data.data.titles, ...picked]),
+          prefill,
         },
       )
     : undefined;
@@ -373,6 +448,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
         <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
         {vm.canSave ? <p className="text-xs text-muted">{t('form.keys', lang)}</p> : null}
       </form>
+      {vm.id ? <RelatedLists object={object} id={vm.id} /> : null}
       {vm.id ? <History def={def} id={vm.id} /> : null}
 
       <Dialog

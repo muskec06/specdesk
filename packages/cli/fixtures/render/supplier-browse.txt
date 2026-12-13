@@ -1,0 +1,23 @@
+[list supplier] 5 of 5 · view browse · sort supplier_name
+| Name    | Email               | Active |
+| SUP-001 | ember1@example.com  | Yes    |
+| SUP-002 |                     | No     |
+| SUP-003 |                     | Yes    |
+| SUP-004 | cedar4@example.com  | Yes    |
+| SUP-005 | harbor5@example.com | Yes    |
+actions: new
+selection: set active
+
+[form supplier SUP-001] v1
+Name*: SUP-001
+Tax ID: —
+Email: ember1@example.com
+Phone: —
+Website: https://example.com/supplier/1
+Address: —
+Payment terms (days): 315
+Active: Yes
+actions: save
+>> Purchase Order (1) · by supplier · new
+  | Number        | Order date   | Status | Total |
+  | PO-2027-00003 | Jan 15, 2027 | Draft  |       |

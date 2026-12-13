@@ -1,0 +1,14 @@
+object: supplier
+views:
+  browse:
+    type: master_detail
+    label: { en: Browse, tr: Gözat }
+    columns: [supplier_name, email, active]
+    sort: supplier_name
+  form:
+    type: form
+    related:
+      - object: purchase_order
+        link_field: supplier
+        columns: [record_name, order_date, status, grand_total]
+        sort: -order_date

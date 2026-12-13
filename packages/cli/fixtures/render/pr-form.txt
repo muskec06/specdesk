@@ -12,3 +12,6 @@ Items*: 3 row(s)
 Estimated total: — (read-only)
 Attachments: —
 actions: save
+>> Purchase Order (1) · by request · new
+  | Number        | Supplier | Status | Total |
+  | PO-2027-00003 | SUP-001  | Draft  |       |

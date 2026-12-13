@@ -118,7 +118,13 @@ export const FIELD_SCHEMAS = {
     default: z.string().optional(),
     options: z.array(option).min(1),
   }),
-  link: z.strictObject({ type: z.literal('link'), ...base, to: name }),
+  link: z.strictObject({
+    type: z.literal('link'),
+    ...base,
+    to: name,
+    /** Query-language filter on the target object; limits what the picker offers. */
+    filter: z.string().optional(),
+  }),
   table: z.strictObject({
     type: z.literal('table'),
     label: base.label,
