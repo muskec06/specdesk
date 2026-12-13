@@ -21,6 +21,8 @@ export interface Field {
   index: boolean;
   default?: string | number | boolean;
   computed?: string;
+  /** `<link>.<field>`: copied from the linked record on save when empty (D-067). */
+  fetch?: string;
   /** Previous name; makes a migration rename instead of drop + add. */
   renamed_from?: string;
   max_length?: number;

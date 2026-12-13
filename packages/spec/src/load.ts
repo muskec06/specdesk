@@ -293,6 +293,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     };
     visit(o.fields);
     checkComputed(o);
+    checkFetch(o, byName);
     if (o.def.naming !== undefined) checkNaming(o);
     const title = o.def.title_field;
     const titleRaw = title === undefined ? undefined : o.def.fields[title];
@@ -383,6 +384,55 @@ function checkComputed(o: ParsedObject): void {
     state.set(key, 'done');
   };
   for (const key of deps.keys()) walk(key, []);
+}
+
+/** `fetch: <link>.<field>` (D-067): a link of the same row/object, a field of its target, same type. */
+function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
+  const scan = (fields: ParsedField[]) => {
+    for (const f of fields) {
+      if (f.def.type === 'table') scan(f.children);
+      const spec = (f.def as { fetch?: string }).fetch;
+      if (spec === undefined) continue;
+      const [linkName = '', targetField = ''] = spec.split('.');
+      const path = [...f.path, 'fetch'];
+      const link = fields.find((x) => x.name === linkName);
+      const bad = (msg: string, hint?: string) => o.src.diag('SD045', path, msg, { hint });
+      if (f.def.type === 'table' || f.def.type === 'attachment') {
+        bad(`a ${f.def.type} field cannot fetch`);
+        continue;
+      }
+      if ((f.def as { computed?: string }).computed !== undefined) {
+        bad(`'${f.name}' is computed; it cannot also fetch`);
+        continue;
+      }
+      if (!link || link.def.type !== 'link') {
+        bad(
+          `'${linkName}' is not a link field here`,
+          didYouMean(
+            linkName,
+            fields.filter((x) => x.def.type === 'link').map((x) => x.name),
+          ),
+        );
+        continue;
+      }
+      const target = byName.get(link.def.to);
+      if (!target) continue;
+      const tf = target.fields.find((x) => x.name === targetField);
+      if (!tf || tf.def.type === 'table') {
+        bad(
+          `'${targetField}' is not a field of ${link.def.to}`,
+          didYouMean(
+            targetField,
+            target.fields.map((x) => x.name),
+          ),
+        );
+        continue;
+      }
+      if (exprTypeOf(tf.def.type) !== exprTypeOf(f.def.type))
+        bad(`${link.def.to}.${targetField} is ${tf.def.type}, '${f.name}' is ${f.def.type}`);
+    }
+  };
+  scan(o.fields);
 }
 
 /** Each role's permission: `all`, a list of operations, or `{ ops, only }`. */
@@ -479,6 +529,7 @@ const FIELD_KEYS = [
   'description',
   'default',
   'computed',
+  'fetch',
   'max_length',
   'format',
   'min',

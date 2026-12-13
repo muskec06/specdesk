@@ -26,7 +26,7 @@ fields:
     fields:
       item: { type: link, to: item, label: { en: Item, tr: Malzeme }, required: true }
       qty: { type: decimal, label: { en: Quantity, tr: Miktar }, required: true, min: 0, precision: 18, scale: 3 }
-      price: { type: money, label: { en: Unit price, tr: Birim fiyat }, required: true, min: 0 }
+      price: { type: money, label: { en: Unit price, tr: Birim fiyat }, required: true, min: 0, fetch: item.last_price }
       tax_rate: { type: decimal, label: { en: Tax rate (%), tr: KDV (%) }, min: 0, max: 100, default: 20, precision: 5, scale: 2 }
       amount: { type: money, label: { en: Amount, tr: Tutar }, computed: "qty * price", readonly: true }
   subtotal: { type: money, label: { en: Subtotal, tr: Ara toplam }, computed: "sum(lines.amount)", readonly: true }

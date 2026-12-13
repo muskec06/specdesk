@@ -27,6 +27,10 @@ export const VALIDATION_CODES = {
     title: 'invalid date',
     hint: 'use YYYY-MM-DD for dates and ISO 8601 with Z or offset for datetimes',
   },
+  DV013: {
+    title: 'linked record not allowed',
+    hint: "pick a record that matches the link field's filter",
+  },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;
 
@@ -58,6 +62,8 @@ export interface LinkRef {
   target: string;
   object: string;
   id: string;
+  /** The link field's filter (D-058), enforced on save (D-067). */
+  filter?: string;
 }
 
 export interface Validated {
@@ -207,7 +213,8 @@ function checkFields(
       if (mode === 'update') continue;
       v = defaultValue(f, now);
       if (v === undefined) {
-        if (f.required && f.computed === undefined) {
+        // Fetched fields are checked after the fetch (records service).
+        if (f.required && f.computed === undefined && f.fetch === undefined) {
           out.issues.push({
             target,
             code: f.type === 'table' ? 'DV011' : 'DV001',
@@ -219,7 +226,7 @@ function checkFields(
       }
     }
     if (v === null || v === undefined) {
-      if (f.required)
+      if (f.required && f.fetch === undefined)
         out.issues.push({ target, code: 'DV001', message: `'${f.name}' is required` });
       else values[f.name] = null;
       continue;
@@ -248,7 +255,13 @@ function checkFields(
     if (issue) out.issues.push(issue);
     else {
       values[f.name] = norm;
-      if (f.type === 'link') out.links.push({ target, object: f.to!, id: norm as string });
+      if (f.type === 'link')
+        out.links.push({
+          target,
+          object: f.to!,
+          id: norm as string,
+          ...(f.filter === undefined ? {} : { filter: f.filter }),
+        });
     }
   }
 }

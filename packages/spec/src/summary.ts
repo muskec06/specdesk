@@ -22,6 +22,7 @@ const COMMON = [
   'unique',
   'index',
   'computed',
+  'fetch',
   'renamed_from',
 ];
 
@@ -62,7 +63,7 @@ export function schemaSummary(): string {
     'label: text | {en: Text, tr: Metin}; omitted -> humanized name',
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
     `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops: all|[...], only: own} (own = rows the user created; create unaffected); roles must be in app.yaml roles if declared`,
-    'links: to: <object> or user (tenant users); filter: <query on target> limits the picker',
+    'links: to: <object> or user (tenant users); filter: <query on target> limits picks; fetch: <link>.<field> copies a value on save when empty',
     'views: views/<object>.yaml {object, views: {<name>: {type, ...}}}; views/_app.yaml {menu, pages}; none = defaults; keys: specdesk schema views',
     QUERY_SYNTAX,
     'names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data instead of drop + add',

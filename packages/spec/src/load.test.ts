@@ -212,3 +212,38 @@ describe('computed expressions', () => {
     expect(diags(`${lines}  n: { type: int, computed: "round(1.5, 0)" }\n`)).toEqual([]);
   });
 });
+
+describe('fetch', () => {
+  const diags = (line: string) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\ncurrency: EUR\n' },
+      {
+        path: 'objects/item.yaml',
+        text: 'object: item\nfields:\n  price: money\n  name: text\n',
+      },
+      {
+        path: 'objects/doc.yaml',
+        text: `object: doc\nfields:\n  owner: text\n  lines:\n    type: table\n    fields:\n      item: { type: link, to: item }\n${line}\n`,
+      },
+    ]).diagnostics.map(formatDiagnostic);
+
+  it('accepts a link field of the same row and a target field of the same type', () => {
+    expect(diags('      price: { type: money, fetch: item.price }')).toEqual([]);
+  });
+
+  it('reports bad links, fields, types and computed fields', () => {
+    const hint = '\n  hint: write fetch: <link field>.<field of its target> with the same type';
+    expect(diags('      price: { type: money, fetch: itme.price }')).toEqual([
+      "objects/doc.yaml:8 SD045 'itme' is not a link field here\n  hint: did you mean 'item'?",
+    ]);
+    expect(diags('      price: { type: money, fetch: item.prce }')).toEqual([
+      "objects/doc.yaml:8 SD045 'prce' is not a field of item\n  hint: did you mean 'price'?",
+    ]);
+    expect(diags('      price: { type: money, fetch: item.name }')).toEqual([
+      `objects/doc.yaml:8 SD045 item.name is text, 'price' is money${hint}`,
+    ]);
+    expect(diags('      price: { type: money, computed: "1", fetch: item.price }')).toEqual([
+      `objects/doc.yaml:8 SD045 'price' is computed; it cannot also fetch${hint}`,
+    ]);
+  });
+});

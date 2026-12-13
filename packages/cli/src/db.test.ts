@@ -36,7 +36,7 @@ describe('specdesk db', () => {
     rmSync(join(app, 'views', 'item.yaml'));
     writeFileSync(
       join(app, 'objects', 'item.yaml'),
-      'object: item\ntitle_field: item_name\nfields:\n  item_code: text\n  item_name: text\n',
+      'object: item\ntitle_field: item_name\nfields:\n  item_code: text\n  item_name: text\n  last_price: money\n',
     );
     const r = await run(['db', 'plan', app, '--pglite', data]);
     expect(r.code).toBe(1);

@@ -59,6 +59,10 @@ const base = {
   unique: z.boolean().optional(),
   index: z.boolean().optional(),
   computed: z.string().min(1).optional(),
+  fetch: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/)
+    .optional(),
   renamed_from: name.optional(),
 };
 const numRange = { min: z.number().optional(), max: z.number().optional() };

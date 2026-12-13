@@ -25,7 +25,7 @@ fields:
     fields:
       item: { type: link, to: item, label: { en: Item, tr: Malzeme }, required: true }
       qty: { type: decimal, label: { en: Quantity, tr: Miktar }, required: true, min: 0, precision: 18, scale: 3 }
-      estimated_price: { type: money, label: { en: Estimated price, tr: Tahmini fiyat }, min: 0 }
+      estimated_price: { type: money, label: { en: Estimated price, tr: Tahmini fiyat }, min: 0, fetch: item.last_price }
       note: { type: text, label: { en: Note, tr: Not }, max_length: 140 }
   estimated_total:
     type: money

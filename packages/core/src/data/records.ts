@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { ObjectDef, SpecModel } from '@specdesk/spec';
+import type { Field, ObjectDef, SpecModel } from '@specdesk/spec';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
@@ -7,11 +7,24 @@ import { AGGREGATE_GROUPS, type AggregateQuery, type AggregateRow } from './aggr
 import { diffRecords, readAudit, writeAudit, type AuditEntry } from './audit.js';
 import { DataError } from './errors.js';
 import { recordName } from './naming.js';
-import { LIST_LIMIT, queryableFields, type Condition, type ListQuery } from './query.js';
+import {
+  LIST_LIMIT,
+  parseQuery,
+  queryableFields,
+  type Condition,
+  type ListQuery,
+} from './query.js';
 import { demand, type Access } from './permissions.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { computeRows, computeTop, hasComputed } from './compute.js';
-import { ValidationError, validateRecord, type Validated, type WriteOptions } from './validate.js';
+import {
+  ValidationError,
+  validateRecord,
+  type FieldIssue,
+  type LinkRef,
+  type Validated,
+  type WriteOptions,
+} from './validate.js';
 
 /** Who is acting. Every query is limited to `tenantId` (D-020). */
 export interface Ctx {
@@ -221,6 +234,120 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
         issues.push({ target: l.target, code: 'DV010', message: `${l.object} ${l.id} not found` });
       }
     }
+    // Link filters (D-067): one query per target and filter.
+    const filtered = new Map<string, LinkRef[]>();
+    for (const l of checked.links)
+      if (l.filter !== undefined && found.has(`${l.object}:${l.id}`)) {
+        const key = `${l.object}?${l.filter}`;
+        filtered.set(key, [...(filtered.get(key) ?? []), l]);
+      }
+    for (const refs of filtered.values()) {
+      const { object: target, filter } = refs[0]! as LinkRef & { filter: string };
+      const t = objects.get(target)!;
+      const q = parseQuery(t.def, new URLSearchParams(filter));
+      if (Array.isArray(q)) continue; // the spec checker reports bad filters (SD044)
+      const conds: Condition[] = [
+        ...Object.entries(q.filter ?? {}).map(([field, v]): Condition =>
+          v === null ? { field, op: 'null', value: true } : { field, op: 'eq', value: v },
+        ),
+        ...(q.where ?? []),
+      ];
+      const where = conds.map((c) =>
+        condition(c, t.table.columns.find((x) => x.name === c.field)?.type ?? 'text'),
+      );
+      const ok = new Set(
+        (
+          await tx.query<{ id: string }>(
+            sql`SELECT id FROM ${ref(t.table)} WHERE id = ANY(${refs.map((r) => r.id)}::uuid[]) AND tenant_id = ${ctx.tenantId}${where.length ? sql` AND ${join(where, ' AND ')}` : sql``}`,
+          )
+        ).map((r) => r.id),
+      );
+      for (const l of refs)
+        if (!ok.has(l.id))
+          issues.push({
+            target: l.target,
+            code: 'DV013',
+            message: `${target} ${l.id} does not match ${filter}`,
+          });
+    }
+    if (issues.length) throw new ValidationError(issues);
+  }
+
+  /**
+   * Fetched fields (D-067): empty fields with `fetch: <link>.<field>` copy the linked
+   * record's value, one query per target object. Required fetched fields still empty
+   * afterwards are reported.
+   */
+  async function fillFetched(
+    tx: Db,
+    ctx: Ctx,
+    def: ObjectDef,
+    values: Record<string, unknown>,
+    before: Doc | undefined,
+  ): Promise<void> {
+    const wants: {
+      row: Record<string, unknown>;
+      field: Field;
+      target: string;
+      object: string;
+      id: unknown;
+      from: string;
+    }[] = [];
+    const empty = (v: unknown) => v === null || v === undefined || v === '';
+    const scan = (
+      fields: readonly Field[],
+      row: Record<string, unknown>,
+      base: Record<string, unknown> | undefined,
+      prefix: string,
+    ) => {
+      for (const f of fields) {
+        if (f.fetch === undefined) continue;
+        const [linkName = '', from = ''] = f.fetch.split('.');
+        // On update, only fields whose value or link is being written.
+        if (base && !Object.hasOwn(row, f.name) && !Object.hasOwn(row, linkName)) continue;
+        const cur = Object.hasOwn(row, f.name) ? row[f.name] : base?.[f.name];
+        if (!empty(cur)) continue;
+        const link = fields.find((x) => x.name === linkName);
+        const id = Object.hasOwn(row, linkName) ? row[linkName] : base?.[linkName];
+        wants.push({
+          row,
+          field: f,
+          target: `${prefix}.${f.name}`,
+          object: link?.to ?? '',
+          id,
+          from,
+        });
+      }
+    };
+    scan(def.fields, values, before, def.name);
+    for (const f of def.fields)
+      if (f.type === 'table' && Array.isArray(values[f.name]))
+        (values[f.name] as Record<string, unknown>[]).forEach((row, i) =>
+          scan(f.fields ?? [], row, undefined, `${def.name}.${f.name}[${i}]`),
+        );
+    const byObject = new Map<string, typeof wants>();
+    for (const w of wants)
+      if (!empty(w.id) && objects.has(w.object))
+        byObject.set(w.object, [...(byObject.get(w.object) ?? []), w]);
+    for (const [object, ws] of byObject) {
+      const t = objects.get(object)!;
+      const cols = [...new Set(ws.map((w) => w.from))];
+      const rows = await tx.query(
+        sql`SELECT id, ${join(cols.map((c) => ident(c)))} FROM ${ref(t.table)} WHERE id = ANY(${ws.map((w) => String(w.id))}::uuid[]) AND tenant_id = ${ctx.tenantId}`,
+      );
+      const byId = new Map(rows.map((r) => [r['id'] as string, visible(r)]));
+      for (const w of ws) {
+        const v = byId.get(String(w.id))?.[w.from];
+        if (!empty(v)) w.row[w.field.name] = v;
+      }
+    }
+    const issues = wants
+      .filter((w) => w.field.required && empty(w.row[w.field.name]))
+      .map((w): FieldIssue => ({
+        target: w.target,
+        code: 'DV001',
+        message: `'${w.field.name}' is required (nothing to fetch from ${w.field.fetch})`,
+      }));
     if (issues.length) throw new ValidationError(issues);
   }
 
@@ -245,20 +372,21 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       const o = info(object);
       demand(o.def, ctx.roles, 'create');
       const checked = validateRecord(o.def, input, 'insert', opts);
-      if (hasComputed(o.def))
-        withComputed(o.def, checked.values, undefined, opts.now ?? new Date());
-      const { cols, children } = split(object, o, checked.values);
       const id = uuidv7();
-      const names = [
-        'id',
-        'tenant_id',
-        'record_name',
-        'created_by',
-        'updated_by',
-        ...cols.map(([k]) => k),
-      ];
       return db.transaction(async (tx) => {
         await checkLinks(tx, ctx, checked);
+        await fillFetched(tx, ctx, o.def, checked.values, undefined);
+        if (hasComputed(o.def))
+          withComputed(o.def, checked.values, undefined, opts.now ?? new Date());
+        const { cols, children } = split(object, o, checked.values);
+        const names = [
+          'id',
+          'tenant_id',
+          'record_name',
+          'created_by',
+          'updated_by',
+          ...cols.map(([k]) => k),
+        ];
         const name = await recordName(
           tx,
           ctx.tenantId,
@@ -303,6 +431,7 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       return db.transaction(async (tx) => {
         await checkLinks(tx, ctx, checked);
         const before = await read(tx, ctx, object, id, scope);
+        if (before) await fillFetched(tx, ctx, o.def, checked.values, before);
         if (before && hasComputed(o.def))
           withComputed(o.def, checked.values, before, opts.now ?? new Date());
         const { cols, children } = split(object, o, checked.values);

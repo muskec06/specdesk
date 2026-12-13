@@ -150,6 +150,12 @@ export const CODES = {
     explain:
       "A link field's filter limits which target records the picker offers; it uses the list query language on the target object.\nExample: supplier: { type: link, to: supplier, filter: active=true }",
   },
+  SD045: {
+    title: 'invalid fetch',
+    hint: 'write fetch: <link field>.<field of its target> with the same type',
+    explain:
+      'A field with fetch copies a value from the record its link points to, when the field is empty on save. The link is a field of the same object (or the same child row).\nExample: price: { type: money, fetch: item.last_price }',
+  },
   EX001: {
     title: 'expression syntax error',
     hint: 'fix the expression at the given column',
