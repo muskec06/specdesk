@@ -7,6 +7,7 @@ import {
   type AuditEntry,
   type DocLike,
   type Me,
+  type NotificationItem,
   type SavedFilter,
   type Session,
 } from '../model/source.js';
@@ -34,6 +35,8 @@ export type FakeSource = AppSource & {
   saved: SavedFilter[];
   /** Record ids whose update or remove fails with this error (bulk action tests). */
   failures: Map<string, SourceError>;
+  /** The signed-in user's notifications. */
+  notes: NotificationItem[];
 };
 
 export const fakeUser = { id: 'u1', email: 'rita@acme.test', full_name: 'Rita Requester' };
@@ -127,6 +130,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     listError: o.listError,
     saved: [],
     failures: new Map(),
+    notes: [],
     me: () => (src.signedIn ? Promise.resolve(me()) : Promise.reject(unauthorized())),
     spec: () => Promise.resolve(o.model),
     login(email, password) {
@@ -263,6 +267,24 @@ export function fakeSource(o: FakeOptions): FakeSource {
     lookup: (object, ids) =>
       Promise.resolve((records[object] ?? []).filter((r) => ids.includes(r.id))),
     members: () => Promise.resolve([fakeUser]),
+    notifications: (opts = {}) =>
+      Promise.resolve(
+        [...src.notes]
+          .filter((n) => !opts.unread || n.read_at === null)
+          .sort((a, b) => Number(a.read_at !== null) - Number(b.read_at !== null)),
+      ),
+    unreadCount: () => Promise.resolve(src.notes.filter((n) => n.read_at === null).length),
+    markRead(id) {
+      src.writes.push(`read ${id}`);
+      const n = src.notes.find((x) => x.id === id);
+      if (n) n.read_at ??= '2026-01-01T00:00:00Z';
+      return Promise.resolve();
+    },
+    markAllRead() {
+      src.writes.push('read all');
+      for (const n of src.notes) n.read_at ??= '2026-01-01T00:00:00Z';
+      return Promise.resolve();
+    },
     filters: (object) =>
       Promise.resolve(
         src.saved

@@ -6,6 +6,7 @@ import { Button } from '../components/button.js';
 import { label, t } from '../i18n.js';
 import { navGroups } from '../model/views.js';
 import { useApp } from './context.js';
+import { Bell } from './bell.js';
 import { CommandPalette } from './palette.js';
 
 function Nav({ onPick }: { onPick?: () => void }) {
@@ -108,6 +109,7 @@ export function Shell({ children }: { children: ReactNode }) {
             >
               ⌘K
             </Button>
+            <Bell />
             <Button variant="ghost" size="sm" onClick={() => setLang(lang === 'en' ? 'tr' : 'en')}>
               {t('lang.switch', lang)}
             </Button>

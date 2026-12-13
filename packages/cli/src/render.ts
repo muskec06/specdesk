@@ -5,8 +5,10 @@ import {
   createPgDb,
   createPgliteDb,
   createPlatform,
+  createInbox,
   createRecordService,
   ensurePlatformSchema,
+  inAppChannel,
   SAMPLE_NOW,
   sampleData,
   toPhysical,
@@ -21,6 +23,7 @@ import {
   loadBoardView,
   loadCalendarView,
   loadDashboard,
+  loadInbox,
   loadListView,
   findView,
   navGroups,
@@ -28,6 +31,7 @@ import {
   renderBoard,
   renderCalendar,
   renderDashboard,
+  renderInbox,
   renderList,
   renderNav,
   type FormViewModel,
@@ -44,7 +48,8 @@ const usage = (message: string): CliResult => ({
   stderr: `cli ${message}\n  hint: ${RENDER_USAGE.replace('usage: ', '')}`,
 });
 
-const ROUTES = '/ /p/<page> /<object> /<object>/<id|@n|new> /<object>/views/<name>[/<id|@n>]';
+const ROUTES =
+  '/ /_inbox /p/<page> /<object> /<object>/<id|@n|new> /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -55,7 +60,27 @@ async function sampleDb(model: SpecModel): Promise<{ db: Db; ctx: Ctx }> {
   const tenant = await pf.createTenant('Sample');
   const user = await pf.createUser({ email: 'sample@example.com', full_name: 'Sample User' });
   await pf.addMember(tenant.id, user.id, model.app.roles);
-  await sampleData(createRecordService(db, model), model, { tenantId: tenant.id, userId: user.id });
+  const records = createRecordService(db, model);
+  const ctx: Ctx = { tenantId: tenant.id, userId: user.id };
+  await sampleData(records, model, ctx);
+  // Sample inbox: two notifications about the first records of the first workflow object.
+  const wf = model.objects.find((o) => o.workflow);
+  if (wf) {
+    const rows = (await records.list(ctx, wf.name, { limit: 2 })).rows;
+    for (const r of rows)
+      await inAppChannel.deliver(db, {
+        tenantId: tenant.id,
+        userIds: [user.id],
+        app: model.app.name,
+        object: wf.name,
+        recordId: r.id,
+        title: `${r.record_name} needs your attention`,
+        link: `/${wf.name}/${r.id}`,
+      });
+    const inbox = createInbox(db);
+    const last = (await inbox.list(ctx)).at(-1);
+    if (last) await inbox.markRead(ctx, last.id);
+  }
   return { db, ctx: { tenantId: tenant.id, userId: user.id, roles: model.app.roles } };
 }
 
@@ -152,6 +177,9 @@ export async function renderCommand(
     };
     if (object === undefined) {
       return { code: 0, stdout: renderNav(model.app.name, navGroups(model, o)), stderr: '' };
+    }
+    if (object === '_inbox' && id === undefined) {
+      return { code: 0, stdout: renderInbox(await loadInbox(source, model, lang)), stderr: '' };
     }
     if (object === 'p') {
       const page = model.pages?.find((p) => p.name === id);

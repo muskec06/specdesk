@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { InboxViewModel } from '../model/inbox.js';
 import type { BoardViewModel } from '../model/board.js';
 import type { CalendarViewModel } from '../model/calendar.js';
 import type { DashboardModel } from '../model/dashboard.js';
@@ -230,5 +231,14 @@ export function renderCalendar(vm: CalendarViewModel, lang: 'en' | 'tr' = 'en'):
   if (!vm.readonly) actions.push(`move record (sets ${vm.field})`);
   if (vm.newHref) actions.push('new on a day');
   lines.push(`actions: ${actions.join(', ')}`);
+  return lines.join('\n');
+}
+
+/** Text form of the notification inbox (D-076): unread first, no times (stable output). */
+export function renderInbox(vm: InboxViewModel): string {
+  const lines = [`[inbox] ${vm.unread} unread`];
+  if (!vm.items.length) lines.push('  (no notifications)');
+  for (const i of vm.items) lines.push(`  ${i.unread ? '*' : '-'} ${i.title} · ${i.object}`);
+  if (vm.unread) lines.push('actions: open, mark read, mark all read');
   return lines.join('\n');
 }

@@ -1,0 +1,4 @@
+[inbox] 1 unread
+  * PO-2027-00004 needs your attention · Purchase Order
+  - PO-2027-00005 needs your attention · Purchase Order
+actions: open, mark read, mark all read

@@ -30,6 +30,7 @@ export {
   renderBoard,
   renderCalendar,
   renderDashboard,
+  renderInbox,
   renderForm,
   renderList,
   renderNav,
@@ -66,3 +67,10 @@ export {
   type ViewOptions,
 } from '../model/views.js';
 export { SourceError, type DataSource } from '../model/source.js';
+export {
+  INBOX_SIZE,
+  inboxView,
+  loadInbox,
+  type InboxItem,
+  type InboxViewModel,
+} from '../model/inbox.js';

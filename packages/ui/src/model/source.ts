@@ -37,6 +37,18 @@ export interface Me {
   roles: string[];
 }
 
+/** A notification of the signed-in user (D-076). */
+export interface NotificationItem {
+  id: string;
+  object: string;
+  record_id: string | null;
+  title: string;
+  /** App route of the record. */
+  link: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+
 export interface Session {
   token: string;
   user: Member;
@@ -88,6 +100,11 @@ export interface DataSource {
   /** Records by id, for link titles (missing or hidden ids are left out). */
   lookup(object: string, ids: string[]): Promise<DocLike[]>;
   members(): Promise<Member[]>;
+  /** The user's notifications, unread first (GET /_notifications). */
+  notifications(opts?: { unread?: boolean; limit?: number }): Promise<NotificationItem[]>;
+  unreadCount(): Promise<number>;
+  markRead(id: string): Promise<void>;
+  markAllRead(): Promise<void>;
   me(): Promise<Me>;
   /** Counts and sums (GET /<object>/_aggregate, D-059); `query` as the API takes it. */
   aggregate(object: string, query: string): Promise<AggregateRow[]>;
@@ -217,6 +234,24 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       if (!ids.length) return [];
       const q = `id[in]=${ids.map(enc).join(',')}&limit=500`;
       return (await this.list(object, q)).rows;
+    },
+    async notifications(opts = {}) {
+      const q = new URLSearchParams();
+      if (opts.unread) q.set('unread', 'true');
+      if (opts.limit !== undefined) q.set('limit', String(opts.limit));
+      const qs = q.toString();
+      return (
+        await call<{ data: NotificationItem[] }>('GET', `/_notifications${qs ? `?${qs}` : ''}`)
+      ).data;
+    },
+    async unreadCount() {
+      return (await call<{ data: { unread: number } }>('GET', '/_notifications/count')).data.unread;
+    },
+    async markRead(id) {
+      await call('POST', `/_notifications/${enc(id)}/read`);
+    },
+    async markAllRead() {
+      await call('POST', '/_notifications/read-all');
     },
     async members() {
       return (await call<{ data: Member[] }>('GET', '/_auth/members')).data;

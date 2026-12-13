@@ -118,6 +118,7 @@ export {
   renderBoard,
   renderCalendar,
   renderDashboard,
+  renderInbox,
   renderForm,
   renderList,
   renderNav,
@@ -152,3 +153,10 @@ export {
   type FilterOp,
   type SortDir,
 } from './model/filters.js';
+export {
+  INBOX_SIZE,
+  inboxView,
+  loadInbox,
+  type InboxItem,
+  type InboxViewModel,
+} from './model/inbox.js';

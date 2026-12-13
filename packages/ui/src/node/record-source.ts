@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  createInbox,
   createPlatform,
   createRecordService,
   createSavedFilters,
@@ -39,6 +40,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
     }
   }
 
+  const inbox = createInbox(db);
   return {
     list: (object, query = '') =>
       wrap(async () => {
@@ -82,6 +84,13 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
     saveFilter: (input) => wrap(() => saved.create(ctx, input)),
     updateFilter: (id, patch) => wrap(() => saved.update(ctx, id, patch)),
     deleteFilter: (id) => wrap(() => saved.remove(ctx, id)),
+    notifications: (opts = {}) => wrap(async () => (ctx.userId ? inbox.list(ctx, opts) : [])),
+    unreadCount: () => wrap(async () => (ctx.userId ? inbox.unread(ctx) : 0)),
+    markRead: (id) => wrap(() => inbox.markRead(ctx, id)),
+    markAllRead: () =>
+      wrap(async () => {
+        await inbox.markAllRead(ctx);
+      }),
     members: () =>
       wrap(async () =>
         (await platform.membersOf(ctx.tenantId)).map((u) => ({
