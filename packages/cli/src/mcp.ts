@@ -9,15 +9,20 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { loadSpecDir, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { z } from 'zod';
 import type { CliResult } from './index.js';
+import { DEV_USER, registerDataTools } from './mcp-data.js';
 import { registerWriteTools } from './mcp-write.js';
 
-export const MCP_USAGE = 'usage: specdesk mcp <dir> [--pglite <path> --user <email>]';
+export const MCP_USAGE =
+  'usage: specdesk mcp <dir> [--pglite <path>] [--user <email>] [--allow-apply]';
 
 export interface McpOptions {
   dir: string;
-  /** Live database for `render` (else sample data). */
+  /** Database for render and data (else sample data); PostgreSQL via DATABASE_URL. */
   pglite?: string;
+  /** The user render and data act as (default with --pglite: agent@example.com). */
   user?: string;
+  /** Allow db_apply on PostgreSQL. */
+  allowApply?: boolean;
 }
 
 type Run = (argv: readonly string[]) => Promise<CliResult>;
@@ -141,7 +146,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
           '--text',
           dir,
           route,
-          ...(opts.pglite && opts.user ? ['--pglite', opts.pglite, '--user', opts.user] : []),
+          ...(opts.pglite ? ['--pglite', opts.pglite, '--user', opts.user ?? DEV_USER] : []),
           ...(as ? ['--as', as] : []),
           ...(lang ? ['--lang', lang] : []),
         ]),
@@ -157,6 +162,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
     async ({ code }) => text(await run(['explain', ...(code ? [code] : [])])),
   );
   registerWriteTools(server, dir);
+  registerDataTools(server, opts, run);
   return server;
 }
 
@@ -172,18 +178,22 @@ export function parseMcpArgs(args: readonly string[]): McpOptions | CliResult {
     parsed = parseArgs({
       args: [...args],
       allowPositionals: true,
-      options: { pglite: { type: 'string' }, user: { type: 'string' } },
+      options: {
+        pglite: { type: 'string' },
+        user: { type: 'string' },
+        'allow-apply': { type: 'boolean' },
+      },
     });
   } catch (e) {
     return bad((e as Error).message.split('\n')[0]!);
   }
   const { positionals, values } = parsed;
   if (positionals.length !== 1) return bad('mcp needs one app directory');
-  if (!!values.pglite !== !!values.user) return bad('--pglite and --user go together');
   return {
     dir: positionals[0]!,
     ...(values.pglite ? { pglite: values.pglite } : {}),
     ...(values.user ? { user: values.user } : {}),
+    ...(values['allow-apply'] ? { allowApply: true } : {}),
   };
 }
 

@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createPgliteDb, createPlatform } from '@specdesk/core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { run } from './index.js';
+import { createMcpServer, type McpOptions } from './mcp.js';
+
+const EXAMPLE = resolve(import.meta.dirname, '../../../examples/purchasing');
+let root: string;
+let dir: string;
+let pglite: string;
+
+type Out = { content: { text: string }[]; isError?: boolean };
+async function connect(opts: Omit<McpOptions, 'dir'>) {
+  const server = createMcpServer({ dir, ...opts }, run, '0.0.0');
+  const client = new Client({ name: 'test', version: '0.0.0' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  return async (name: string, args: Record<string, unknown> = {}) => {
+    const r = (await client.callTool({ name, arguments: args })) as Out;
+    return { text: r.content.map((c) => c.text).join('\n'), error: r.isError === true };
+  };
+}
+
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), 'specdesk-mcpdata-'));
+  dir = join(root, 'app');
+  pglite = join(root, 'db');
+  for (const p of ['app.yaml', 'objects', 'views', 'hooks'])
+    cpSync(join(EXAMPLE, p), join(dir, p), {
+      recursive: true,
+      filter: (f) => !f.endsWith('tsconfig.json'), // extends a path of the repo
+    });
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe('specdesk mcp (database and data tools)', () => {
+  it('builds and uses an app end to end', async () => {
+    const call = await connect({ pglite });
+    expect((await call('data', { op: 'list', object: 'item' })).text).toContain(
+      'call db_apply first',
+    );
+    expect((await call('db_plan')).text).toMatch(/planned$/m);
+    const applied = await call('db_apply');
+    expect(applied.error).toBe(false);
+    expect(applied.text).toMatch(/agent@example.com acts with roles requester, buyer, approver$/);
+
+    const w = await call('spec_write', {
+      path: 'objects/tag.yaml',
+      yaml: 'object: tag\nlabel: { en: Tag, tr: Etiket }\nfields:\n  tag_name: { type: text, label: { en: Name, tr: Ad }, required: true }\npermissions:\n  buyer: [read, create, update]\n',
+    });
+    expect(w.error).toBe(false);
+    expect((await call('db_apply')).text).toContain('tag');
+    const tag = await call('data', { op: 'insert', object: 'tag', values: { tag_name: 'urgent' } });
+    expect(tag.text).toMatch(/^[0-9a-f-]{36} v1 tag_name=urgent$/);
+    expect((await call('data', { op: 'insert', object: 'tag', values: {} })).text).toBe(
+      "tag.tag_name DV001 'tag_name' is required",
+    );
+
+    const id = (t: string) => t.split(' ')[0]!;
+    const sup = id(
+      (await call('data', { op: 'insert', object: 'supplier', values: { supplier_name: 'Acme' } }))
+        .text,
+    );
+    const item = id(
+      (
+        await call('data', {
+          op: 'insert',
+          object: 'item',
+          values: { item_code: 'B', item_name: 'Bolt' },
+        })
+      ).text,
+    );
+    const late = await call('data', {
+      op: 'insert',
+      object: 'purchase_order',
+      values: {
+        supplier: sup,
+        order_date: '2026-03-10',
+        delivery_date: '2026-03-01',
+        lines: [{ item, qty: 2, price: '5.00' }],
+      },
+    });
+    expect(late).toEqual({
+      text: expect.stringMatching(
+        /^purchase_order.delivery_date PO001 delivery date 2026-03-01 is before/,
+      ),
+      error: true,
+    });
+    const po = await call('data', {
+      op: 'insert',
+      object: 'purchase_order',
+      values: { supplier: sup, order_date: '2026-03-10', lines: [{ item, qty: 2, price: '5.00' }] },
+    });
+    expect(po.text).toMatch(/ v1 PO-\d{4}-\d{5} .*status=draft.*grand_total=12.00/);
+    expect(po.text).toMatch(
+      /\n {2}lines\[0\] item=\S+ qty=2.000 price=5.00 tax_rate=20.00 amount=10.00$/,
+    );
+    const sent = await call('data', {
+      op: 'transition',
+      object: 'purchase_order',
+      id: id(po.text),
+      name: 'submit',
+      version: 1,
+    });
+    expect(sent.text).toMatch(/ v2 .*status=pending_approval/);
+    const listed = await call('data', {
+      op: 'list',
+      object: 'purchase_order',
+      query: 'status=pending_approval',
+    });
+    expect(listed.text.split('\n')[0]).toBe('1 total');
+    expect(
+      (await call('data', { op: 'list', object: 'purchase_order', query: 'colour=red' })).text,
+    ).toMatch(/^colour QL001 unknown field/);
+    const r = await call('render', { route: '/tag/@1' });
+    expect(r.text).toMatch(/^\[form tag /);
+    expect(r.text).toContain('Name*: urgent');
+  }, 60_000);
+
+  it('acts as the given user: permissions apply', async () => {
+    const db = await createPgliteDb(pglite);
+    const pf = createPlatform(db);
+    const u = await pf.createUser({ email: 'rita@example.com' });
+    const [tenant] = await pf.tenantsOf((await pf.findUserByEmail('agent@example.com'))!.id);
+    await pf.addMember(tenant!.id, u.id, ['requester']);
+    await db.close();
+    const call = await connect({ pglite, user: 'rita@example.com' });
+    const r = await call('data', {
+      op: 'insert',
+      object: 'item',
+      values: { item_code: 'X', item_name: 'X' },
+    });
+    expect(r).toEqual({ text: expect.stringMatching(/^item PE001 .*\n {2}hint: /), error: true });
+    expect((await call('data', { op: 'get', object: 'item' })).text).toContain('get needs id');
+    expect((await call('data', { op: 'list', object: 'nope' })).text).toContain(
+      "unknown object 'nope'",
+    );
+  }, 30_000);
+
+  it('db_apply on PostgreSQL needs --allow-apply', async () => {
+    const call = await connect({});
+    expect((await call('db_apply')).text).toContain('no database');
+  });
+});

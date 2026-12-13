@@ -38,10 +38,13 @@ describe('specdesk mcp (read tools)', () => {
       'spec_write',
       'spec_patch',
       'hook_write',
+      'db_plan',
+      'db_apply',
+      'data',
     ]);
     const bytes = JSON.stringify(tools).length;
     console.log(`[size] MCP tools/list: ${bytes} bytes`);
-    expect(bytes).toBeLessThan(3000);
+    expect(bytes).toBeLessThan(4500);
   });
 
   it('schema and check return the CLI text', async () => {
@@ -108,6 +111,11 @@ describe('specdesk mcp (read tools)', () => {
   it('parses arguments', () => {
     expect(parseMcpArgs(['app'])).toEqual({ dir: 'app' });
     expect(parseMcpArgs([])).toMatchObject({ code: 2 });
-    expect(parseMcpArgs(['app', '--pglite', 'x'])).toMatchObject({ code: 2 });
+    expect(parseMcpArgs(['app', '--pglite', 'x', '--allow-apply'])).toEqual({
+      dir: 'app',
+      pglite: 'x',
+      allowApply: true,
+    });
+    expect(parseMcpArgs(['app', '--nope'])).toMatchObject({ code: 2 });
   });
 });

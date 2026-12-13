@@ -23,7 +23,10 @@ const read = (p: string) => readFileSync(join(dir, p), 'utf8');
 beforeAll(async () => {
   dir = join(mkdtempSync(join(tmpdir(), 'specdesk-mcp-')), 'app');
   for (const p of ['app.yaml', 'objects', 'views', 'hooks'])
-    cpSync(join(EXAMPLE, p), join(dir, p), { recursive: true });
+    cpSync(join(EXAMPLE, p), join(dir, p), {
+      recursive: true,
+      filter: (f) => !f.endsWith('tsconfig.json'), // extends a path of the repo
+    });
   const server = createMcpServer({ dir }, run, '0.0.0');
   client = new Client({ name: 'test', version: '0.0.0' });
   const [a, b] = InMemoryTransport.createLinkedPair();

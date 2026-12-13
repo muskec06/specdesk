@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HOOK_EVENTS, type SpecModel } from '@specdesk/spec';
@@ -10,7 +10,11 @@ import type { HookFn, Hooks } from './types.js';
  * and resolves the names the spec gives per event (D-064). Throws for a missing export;
  * `specdesk check` reports those first (HK001).
  */
-export async function loadHooks(appDir: string, model: SpecModel): Promise<Hooks> {
+export async function loadHooks(
+  appDir: string,
+  model: SpecModel,
+  opts: { fresh?: boolean } = {},
+): Promise<Hooks> {
   const hooks: Hooks = new Map();
   const modules = new Map<string, Record<string, unknown>>();
   const load = async (stem: string) => {
@@ -19,7 +23,10 @@ export async function loadHooks(appDir: string, model: SpecModel): Promise<Hooks
       modules.set(
         stem,
         existsSync(file)
-          ? ((await import(pathToFileURL(file).href)) as Record<string, unknown>)
+          ? ((await import(
+              // fresh: a changed file is imported anew (Node caches modules by URL)
+              `${pathToFileURL(file).href}${opts.fresh ? `?v=${Math.round(statSync(file).mtimeMs)}` : ''}`
+            )) as Record<string, unknown>)
           : {},
       );
     }

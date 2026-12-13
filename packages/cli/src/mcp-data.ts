@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * MCP database and data tools (faz-6/02b, D-084): db_plan, db_apply and `data`. Records go
+ * through the record service with the app's hooks, as a real user, so permissions apply.
+ */
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import {
+  createPgDb,
+  createPgliteDb,
+  createPlatform,
+  createRecordService,
+  DataError,
+  HookFailure,
+  ensurePlatformSchema,
+  loadHooks,
+  parseQuery,
+  ValidationError,
+  type Ctx,
+  type Db,
+} from '@specdesk/core';
+import { decText, loadSpecDir, placesOf, toDec, type Field, type SpecModel } from '@specdesk/spec';
+import { z } from 'zod';
+import type { CliResult } from './index.js';
+
+/** The user the tools act as when the server starts with --pglite and no --user. */
+export const DEV_USER = 'agent@example.com';
+
+export interface DataOptions {
+  dir: string;
+  pglite?: string;
+  user?: string;
+  /** Allow db_apply on PostgreSQL (DATABASE_URL); PGlite is always allowed. */
+  allowApply?: boolean;
+}
+
+type Run = (argv: readonly string[]) => Promise<CliResult>;
+
+const fail = (message: string, hint: string): CliResult => ({
+  code: 1,
+  stdout: '',
+  stderr: `mcp ${message}\n  hint: ${hint}`,
+});
+const ok = (stdout: string): CliResult => ({ code: 0, stdout, stderr: '' });
+
+function dbArgs(opts: DataOptions, env: Record<string, string | undefined>): string[] | CliResult {
+  if (opts.pglite) return ['--pglite', opts.pglite];
+  if (env['DATABASE_URL']) return [];
+  return fail('no database', 'start specdesk mcp with --pglite <path> (or set DATABASE_URL)');
+}
+
+/** Creates the dev tenant and user (all app roles) on a PGlite database without --user. */
+async function ensureDevUser(db: Db, model: SpecModel): Promise<string> {
+  await ensurePlatformSchema(db);
+  const pf = createPlatform(db);
+  const user =
+    (await pf.findUserByEmail(DEV_USER)) ??
+    (await pf.createUser({ email: DEV_USER, full_name: 'Agent' }));
+  const tenant = (await pf.tenantsOf(user.id))[0] ?? (await pf.createTenant('Dev'));
+  await pf.addMember(tenant.id, user.id, model.app.roles);
+  return `${DEV_USER} acts with roles ${model.app.roles.join(', ')}`;
+}
+
+/** Value as short text: numbers and strings as is, lists and maps as JSON. */
+const show = (v: unknown): string =>
+  typeof v === 'string' ? v : typeof v === 'object' ? JSON.stringify(v) : String(v);
+
+function fieldsLine(fields: readonly Field[], doc: Record<string, unknown>): string {
+  return fields
+    .filter((f) => f.type !== 'table' && doc[f.name] !== null && doc[f.name] !== undefined)
+    .map((f) => {
+      const places = placesOf(f);
+      const d = places === undefined ? undefined : toDec(doc[f.name]);
+      return `${f.name}=${d ? decText(d, places) : show(doc[f.name])}`;
+    })
+    .join(' ');
+}
+
+/** `<id> v<version> field=value ...`, then table rows indented. */
+export function recordText(model: SpecModel, object: string, doc: Record<string, unknown>): string {
+  const o = model.objects.find((x) => x.name === object)!;
+  const head = [
+    doc['id'],
+    `v${show(doc['version'])}`,
+    doc['record_name'] === doc['id'] ? '' : show(doc['record_name'] ?? ''),
+  ]
+    .filter((x) => x !== '')
+    .join(' ');
+  const lines = [`${head} ${fieldsLine(o.fields, doc)}`.trim()];
+  for (const t of o.fields.filter((f) => f.type === 'table')) {
+    const rows = Array.isArray(doc[t.name]) ? (doc[t.name] as Record<string, unknown>[]) : [];
+    rows.forEach((r, i) => lines.push(`  ${t.name}[${i}] ${fieldsLine(t.fields ?? [], r)}`));
+  }
+  return lines.join('\n');
+}
+
+function errorText(e: unknown): CliResult {
+  if (e instanceof ValidationError)
+    return {
+      code: 1,
+      stdout: e.issues.map((i) => `${i.target} ${i.code} ${i.message}`).join('\n'),
+      stderr: '',
+    };
+  if (e instanceof HookFailure) return { code: 1, stdout: e.message, stderr: '' };
+  if (e instanceof DataError)
+    return { code: 1, stdout: `${e.message}\n  hint: ${e.hint}`, stderr: '' };
+  const first = (e instanceof Error ? e.message : String(e)).split('\n')[0]!;
+  return fail(first, 'a server-side error; fix the hook or spec it names');
+}
+
+export function registerDataTools(
+  server: McpServer,
+  opts: DataOptions,
+  run: Run,
+  env: Record<string, string | undefined> = process.env,
+): void {
+  const text = (r: CliResult) => ({
+    content: [{ type: 'text' as const, text: [r.stdout, r.stderr].filter(Boolean).join('\n') }],
+    ...(r.code ? { isError: true } : {}),
+  });
+  const migrate = async (sub: 'plan' | 'apply', destructive: boolean): Promise<CliResult> => {
+    const where = dbArgs(opts, env);
+    if (!Array.isArray(where)) return where;
+    if (sub === 'apply' && !opts.pglite && !opts.allowApply)
+      return fail('db_apply on PostgreSQL is off', 'start specdesk mcp with --allow-apply');
+    const r = await run([
+      'db',
+      sub,
+      opts.dir,
+      ...where,
+      ...(destructive ? ['--allow-destructive'] : []),
+    ]);
+    if (sub !== 'apply' || r.code || !opts.pglite || opts.user) return r;
+    const { model } = await loadSpecDir(opts.dir);
+    const db = await createPgliteDb(opts.pglite);
+    try {
+      return { ...r, stdout: `${r.stdout}\n${await ensureDevUser(db, model!)}` };
+    } finally {
+      await db.close();
+    }
+  };
+
+  server.registerTool(
+    'db_plan',
+    {
+      description: 'Migration plan from the database to the spec.',
+      inputSchema: { allow_destructive: z.boolean().optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ allow_destructive }) => text(await migrate('plan', allow_destructive ?? false)),
+  );
+  server.registerTool(
+    'db_apply',
+    {
+      description: 'Migrate the database to the spec.',
+      inputSchema: { allow_destructive: z.boolean().optional() },
+    },
+    async ({ allow_destructive }) => text(await migrate('apply', allow_destructive ?? false)),
+  );
+  server.registerTool(
+    'data',
+    {
+      description:
+        'Records as the app user: op list (query "status=draft&sort=-x&limit=5"), get, insert, update (version), transition (name, version).',
+      inputSchema: {
+        op: z.enum(['list', 'get', 'insert', 'update', 'transition']),
+        object: z.string(),
+        id: z.string().optional(),
+        query: z.string().optional(),
+        values: z.record(z.string(), z.unknown()).optional(),
+        name: z.string().optional(),
+        version: z.number().int().optional(),
+      },
+    },
+    async (a) => text(await dataCall(opts, env, a).catch(errorText)),
+  );
+}
+
+interface DataArgs {
+  op: 'list' | 'get' | 'insert' | 'update' | 'transition';
+  object: string;
+  id?: string | undefined;
+  query?: string | undefined;
+  values?: Record<string, unknown> | undefined;
+  name?: string | undefined;
+  version?: number | undefined;
+}
+
+async function dataCall(
+  opts: DataOptions,
+  env: Record<string, string | undefined>,
+  a: DataArgs,
+): Promise<CliResult> {
+  const { model, diagnostics } = await loadSpecDir(opts.dir);
+  if (!model) return fail(`spec has ${diagnostics.length} error(s)`, 'call check');
+  const o = model.objects.find((x) => x.name === a.object);
+  if (!o)
+    return fail(
+      `unknown object '${a.object}'`,
+      `objects: ${model.objects.map((x) => x.name).join(', ')}`,
+    );
+  if (a.op !== 'list' && a.op !== 'insert' && !a.id)
+    return fail(`${a.op} needs id`, 'list to find ids');
+  if ((a.op === 'update' || a.op === 'transition') && a.version === undefined)
+    return fail(`${a.op} needs version`, 'the v<n> of get or list');
+  if (a.op === 'transition' && !a.name)
+    return fail('transition needs name', 'objects shows transitions');
+  if (!opts.pglite && !env['DATABASE_URL'])
+    return fail('no database', 'start specdesk mcp with --pglite <path> (or set DATABASE_URL)');
+
+  const db = opts.pglite ? await createPgliteDb(opts.pglite) : createPgDb(env['DATABASE_URL']!);
+  try {
+    await ensurePlatformSchema(db);
+    const pf = createPlatform(db);
+    const email = opts.user ?? DEV_USER;
+    const user = await pf.findUserByEmail(email);
+    const tenant = user ? (await pf.tenantsOf(user.id))[0] : undefined;
+    if (!user || !tenant)
+      return fail(
+        `no user '${email}' with a tenant`,
+        opts.user ? 'create it with specdesk admin' : 'call db_apply first',
+      );
+    const ctx: Ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
+    const svc = createRecordService(db, model, {
+      hooks: await loadHooks(opts.dir, model, { fresh: true }),
+    });
+    const one = (d: Record<string, unknown>) => ok(recordText(model, o.name, d));
+    try {
+      switch (a.op) {
+        case 'list': {
+          const q = parseQuery(o, new URLSearchParams(a.query ?? 'limit=20'));
+          if (Array.isArray(q))
+            return {
+              code: 1,
+              stdout: q.map((i) => `${i.target} ${i.code} ${i.message}`).join('\n'),
+              stderr: '',
+            };
+          const r = await svc.list(ctx, o.name, { limit: 20, ...q });
+          return ok(
+            [`${r.total} total`, ...r.rows.map((d) => recordText(model, o.name, d))].join('\n'),
+          );
+        }
+        case 'get': {
+          const d = await svc.get(ctx, o.name, a.id!);
+          return d ? one(d) : { code: 1, stdout: `${o.name} DA003 no record ${a.id}`, stderr: '' };
+        }
+        case 'insert':
+          return one(await svc.insert(ctx, o.name, a.values ?? {}));
+        case 'update':
+          return one(await svc.update(ctx, o.name, a.id!, { ...a.values, version: a.version! }));
+        case 'transition':
+          return one(await svc.transition(ctx, o.name, a.id!, a.name!, a.version!));
+      }
+    } catch (e) {
+      return errorText(e);
+    }
+  } finally {
+    await db.close();
+  }
+}
