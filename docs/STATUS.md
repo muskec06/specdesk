@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/02
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-8/03
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 7 phase end](reports/2026-12-13-faz-7-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
 
@@ -28,7 +28,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-file-storage](steps/faz-8/01-file-storage.md) | done | 9e4dd63 |
-| [02-attachment-ui](steps/faz-8/02-attachment-ui.md) | pending | |
+| [02-attachment-ui](steps/faz-8/02-attachment-ui.md) | done | cb7e64c |
 | [03-export](steps/faz-8/03-export.md) | pending | |
 | [04-import](steps/faz-8/04-import.md) | pending | |
 | [05-report-spec](steps/faz-8/05-report-spec.md) | pending | |
@@ -40,6 +40,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 02-attachment-ui — done (cb7e64c)
+- What's there: ui app/file-field.tsx (FileField, FileThumb, filesOf); form.tsx renders FileField for attachments (fileSaved); list CellView and board cards show FileThumb; format.ts 'name (size)'; studio settings accept|max_size|multiple; AppSource.uploadFile/removeFile/fileUrl (http + fake)
+- Next step uses: source.fileUrl for links; fake source keeps limits like the server (DA013)
+- Run: npx vitest run --project ui packages/ui/src/app/file-field.test.tsx
+- Decision: D-104 (immediate saves, status line instead of byte progress)
+- Open: list default columns still skip attachments (add the column in a view to see thumbnails); smoke step 11-attachment
 
 ### 01-file-storage — done (9e4dd63)
 - What's there: spec files.ts (parseSize, formatSize, validAccept, acceptsFile, isFileRef, DEFAULT_MAX_FILE_SIZE; FL001/FL002; field max_size in bytes); core files/ (FileStore, diskStore, memoryStore, createFileService: upload/download/remove/purge); server files.ts (fileRoutes); serve --files (fileStoreFor)
