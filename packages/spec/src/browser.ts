@@ -25,3 +25,4 @@ export {
   type ExprType,
   type Value,
 } from './expr.js';
+export { computePlan, computeRows, computeTop, hasComputed, placesOf } from './compute.js';

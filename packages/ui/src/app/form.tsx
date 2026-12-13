@@ -340,8 +340,62 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
     e.preventDefault();
     void save();
   };
+  /**
+   * Fetched values (D-067): when a link is picked and a field fetching from it is empty,
+   * copy the linked record's value (the server does the same on save).
+   */
+  const fetchFor = (
+    fields: readonly Field[],
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+    set: (name: string, v: unknown) => void,
+  ) => {
+    for (const f of fields) {
+      if (!f.fetch) continue;
+      const [linkName = '', from = ''] = f.fetch.split('.');
+      const id = after[linkName];
+      const empty = after[f.name] === null || after[f.name] === undefined || after[f.name] === '';
+      if (!empty || typeof id !== 'string' || !id || id === before[linkName]) continue;
+      const to = fields.find((x) => x.name === linkName)?.to;
+      if (!to) continue;
+      source.get(to, id).then(
+        (d) => {
+          const v = d?.[from];
+          if (v !== null && v !== undefined && v !== '') set(f.name, String(v));
+        },
+        () => undefined, // not readable here: the server fetches on save
+      );
+    }
+  };
+
   const change = (name: string) => (v: unknown) => {
     setSaved(false);
+    const fd = defOf(name);
+    const current = (n: string) =>
+      n in values ? values[n] : vm?.fields.find((x) => x.name === n)?.value;
+    if (fd.type === 'table' && Array.isArray(v)) {
+      const old = (Array.isArray(current(name)) ? current(name) : []) as Record<string, unknown>[];
+      const rows = v as Record<string, unknown>[];
+      rows.forEach((row, i) =>
+        fetchFor(fd.fields ?? [], old[i] ?? {}, row, (n, x) =>
+          setValues((prev) => {
+            const list = [...((prev[name] as Record<string, unknown>[] | undefined) ?? rows)];
+            const r = list[i];
+            if (!r || (r[n] !== null && r[n] !== undefined && r[n] !== '')) return prev;
+            list[i] = { ...r, [n]: x };
+            return { ...prev, [name]: list };
+          }),
+        ),
+      );
+    } else if (fd.type === 'link') {
+      const before = { [name]: current(name) };
+      const after: Record<string, unknown> = { [name]: v };
+      for (const f of def.fields)
+        if (f.fetch?.startsWith(`${name}.`)) after[f.name] = current(f.name);
+      fetchFor(def.fields, before, after, (n, x) =>
+        setValues((prev) => (prev[n] ? prev : { ...prev, [n]: x })),
+      );
+    }
     setValues((old) => ({ ...old, [name]: v }));
   };
 
@@ -349,7 +403,8 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
     const fdef = defOf(f.name);
     const wide = f.type === 'longtext' || f.type === 'table';
     const editable = !f.readonly && editableField(fdef);
-    const value = f.name in values ? values[f.name] : f.value;
+    // Tables show the view model's rows: they carry live computed cells (D-066).
+    const value = f.type === 'table' || !(f.name in values) ? f.value : values[f.name];
     return (
       <div key={f.name} className={cn('flex flex-col gap-1', wide && 'sm:col-span-full')}>
         {editable && f.type !== 'table' ? (

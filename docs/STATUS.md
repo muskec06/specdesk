@@ -31,6 +31,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-computed-fields-stored](steps/faz-5/02a-computed-fields-stored.md) | done | 3717ede |
 | [02b-fetch-and-link-filters](steps/faz-5/02b-fetch-and-link-filters.md) | done | a0f27ae |
 | [02c-computed-in-ui](steps/faz-5/02c-computed-in-ui.md) | pending | |
+| [02d-computed-backfill](steps/faz-5/02d-computed-backfill.md) | pending | |
 | [03-hook-api](steps/faz-5/03-hook-api.md) | pending | |
 | [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
 | [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | pending | |

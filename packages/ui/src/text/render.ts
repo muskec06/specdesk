@@ -103,6 +103,9 @@ function formField(lines: string[], f: FormField, canSave: boolean): void {
       }
       for (const [i, r] of f.table.rows.entries())
         for (const e of r.errors) lines.push(`  ! row ${i + 1} ${e}`);
+    } else if (f.computed) {
+      // Computed (D-066): `Label = value`, never editable.
+      lines.push(`${name} = ${f.text || '—'}`);
     } else {
       lines.push(`${name}: ${f.text || '—'}${ro}`);
     }

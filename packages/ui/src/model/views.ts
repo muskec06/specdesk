@@ -2,7 +2,10 @@
 import {
   access,
   can,
+  computeRows,
+  computeTop,
   defaultValue,
+  hasComputed,
   type Field,
   type FormSection,
   type ListViewDef,
@@ -142,6 +145,8 @@ export interface FormField {
   required: boolean;
   /** Not editable here: readonly, computed or no write permission. */
   readonly: boolean;
+  /** A computed field (D-066): shown, never sent. */
+  computed?: boolean;
   value: unknown;
   text: string;
   /** `CODE message` of the first issue at this field. */
@@ -497,10 +502,30 @@ export function formView(
           ? extra.prefill[f.name]
           : defaultValue(f, now);
 
+  // Live computed values (D-066) while creating or editing: the server stores the same.
+  const editing = !doc || (extra.values !== undefined && Object.keys(extra.values).length > 0);
+  let live: Record<string, unknown> | undefined;
+  if (editing && hasComputed(def)) {
+    live = {};
+    for (const f of def.fields) {
+      const v = valueOf(f);
+      live[f.name] =
+        f.type === 'table' && Array.isArray(v)
+          ? computeRows(
+              def,
+              f.name,
+              (v as Record<string, unknown>[]).map((r) => ({ ...r })),
+              now,
+            )
+          : v;
+    }
+    Object.assign(live, computeTop(def, { ...doc, ...live }, now));
+  }
+
   const fields: FormField[] = def.fields
     .filter((f) => !f.hidden)
     .map((f) => {
-      const value = valueOf(f);
+      const value = live ? live[f.name] : valueOf(f);
       const ff: FormField = {
         name: f.name,
         label: label(f.label, o.lang),
@@ -510,6 +535,7 @@ export function formView(
         value,
         text: formatValue(f, value, fmt),
       };
+      if (f.computed !== undefined) ff.computed = true;
       const err = issueAt(`${object}.${f.name}`);
       if (err) ff.error = err;
       if (f.options)

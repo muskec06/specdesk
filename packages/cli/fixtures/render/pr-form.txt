@@ -9,7 +9,7 @@ Items*: 3 row(s)
   | Fjord 1 |  182.971 |                 | Cedar 13 |
   | Alpha 4 |  865.409 |                 |          |
   | Alpha 5 |  795.214 |         €220.81 |          |
-Estimated total: €175,591.20 (read-only)
+Estimated total = €175,591.20
 Attachments: —
 actions: save
 >> Purchase Order (1) · by request · new

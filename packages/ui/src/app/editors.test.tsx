@@ -164,6 +164,42 @@ describe('child table editor', () => {
     });
   });
 
+  it('fetches prices on pick and shows live computed totals', async () => {
+    const source = setup('/purchase_order/po1');
+    source.records['item']![1]!['last_price'] = '0.4000';
+    await screen.findByRole('heading', { name: 'PO-2027-00001' });
+    await waitFor(() => expect(screen.getByLabelText('Subtotal').textContent).toBe('€2.50'));
+    await userEvent.click(screen.getByRole('button', { name: '+ Add row' }));
+    const item2 = screen.getByRole('combobox', { name: 'Item 2' });
+    await userEvent.click(item2);
+    await userEvent.type(item2, 'nut');
+    await waitFor(() => expect(options()).toEqual(['Nut M8i2']));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Unit price 2' })).toHaveProperty(
+        'value',
+        '0.4000',
+      ),
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Quantity 2' }), '3');
+    expect(screen.getByLabelText('Amount 2').textContent).toBe('€1.20');
+    expect(screen.getByLabelText('Subtotal').textContent).toBe('€3.70');
+    expect(screen.getByLabelText('Total').textContent).toBe('€4.44');
+    // An explicit price wins and the computed values are never sent.
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Unit price 2' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Unit price 2' }), '1');
+    expect(screen.getByLabelText('Subtotal').textContent).toBe('€5.50');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(source.writes).toHaveLength(1));
+    expect(JSON.parse(source.writes[0]!.replace('update purchase_order po1 ', ''))).toEqual({
+      version: 1,
+      lines: [
+        { id: 'l1', item: 'i1', qty: '1.000', price: '2.50', tax_rate: '20.00' },
+        { tax_rate: 20, item: 'i2', qty: '3', price: '1' },
+      ],
+    });
+  });
+
   it('shows row errors at their cells', async () => {
     const source = setup('/purchase_order/po1');
     await screen.findByRole('heading', { name: 'PO-2027-00001' });

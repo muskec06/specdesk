@@ -5,6 +5,6 @@ Needed by: —
 Status: Draft (read-only)
 Reason: —
 Items*: 0 row(s)
-Estimated total: — (read-only)
+Estimated total = €0.00
 Attachments: —
 actions: save

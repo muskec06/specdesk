@@ -12,9 +12,9 @@ Items*: 3 row(s)
   | Fjord 1 |  684.418 |    €375.70 |           20 | €257,135.84 |
   | Bravo 3 |  550.662 |    €686.18 |        49.69 | €377,853.25 |
 -- Totals --
-Subtotal: €846,591.75 (read-only)
-Tax: €281,502.98 (read-only)
-Total: €1,128,094.73 (read-only)
+Subtotal = €846,591.75
+Tax = €281,502.98
+Total = €1,128,094.73
 == Approval and notes ==
 Approved by: — (read-only)
 Notes: Alpha notes for record 5.
