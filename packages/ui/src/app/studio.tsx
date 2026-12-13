@@ -5,10 +5,10 @@ import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
-import { Input } from '../components/fields.js';
+import { Checkbox, Input } from '../components/fields.js';
 import { SourceError } from '../model/source.js';
 import { t } from '../i18n.js';
-import { studioModel, type StudioKind } from '../model/studio.js';
+import { studioModel, type StudioKind, type StudioPlan } from '../model/studio.js';
 import { useApp } from './context.js';
 import { ObjectEditor } from './object-editor.js';
 import { ViewEditor } from './view-editor.js';
@@ -86,6 +86,7 @@ export function StudioPage() {
         })}
       </aside>
       <div className="flex flex-1 flex-col gap-4">
+        {source.studioPlan ? <Migration /> : null}
         <section className="rounded-sd-md border border-border p-4">
           {vm.selected ? (
             <>
@@ -205,5 +206,92 @@ function NewObject() {
         </p>
       ) : null}
     </form>
+  );
+}
+
+/**
+ * "Spec changed, database not migrated" (D-097): the plan of the saved spec files and an
+ * Apply button; after an apply the app loads the new model.
+ */
+function Migration() {
+  const { source, lang, reloadModel } = useApp();
+  const client = useQueryClient();
+  const plan = useQuery({ queryKey: ['studio', 'plan'], queryFn: () => source.studioPlan!() });
+  const [result, setResult] = useState<StudioPlan | null>(null);
+  const [destructive, setDestructive] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const apply = async () => {
+    setBusy(true);
+    try {
+      const r = await source.studioApply!(destructive);
+      setResult(r);
+      setDestructive(false);
+      if (r.applied) await reloadModel();
+      else await client.invalidateQueries({ queryKey: ['studio', 'plan'] });
+    } catch (e) {
+      const lines =
+        e instanceof SourceError ? e.issues.map((i) => `${i.code} ${i.message}`) : [String(e)];
+      setResult({ ok: false, pending: true, applied: false, lines, summary: '' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const p = plan.data;
+  const show = p && (p.pending || !p.ok);
+  if (!show && !result) return null;
+  const refused = p ? !p.ok && p.pending : false;
+  return (
+    <section
+      aria-label={t('studio.database', lang)}
+      className={cn(
+        'flex flex-col gap-2 rounded-sd-md border p-3 text-sm',
+        show ? 'border-warning' : 'border-border',
+      )}
+    >
+      {show && p ? (
+        <>
+          <p className="font-semibold">
+            {p.pending ? t('studio.notMigrated', lang) : t('studio.cannotMigrate', lang)}{' '}
+            <span className="font-normal text-muted">{p.summary}</span>
+          </p>
+          {p.lines.length ? (
+            <pre aria-label={t('studio.plan', lang)} className="overflow-auto text-xs">
+              {p.lines.join('\n')}
+            </pre>
+          ) : null}
+          {p.pending ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {refused ? (
+                <label className="flex items-center gap-1">
+                  <Checkbox
+                    checked={destructive}
+                    onCheckedChange={(v) => setDestructive(v === true)}
+                  />
+                  {t('studio.allowDestructive', lang)}
+                </label>
+              ) : null}
+              <Button
+                size="sm"
+                loading={busy}
+                disabled={refused && !destructive}
+                onClick={() => void apply()}
+              >
+                {t('studio.apply', lang)}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      {result ? (
+        <div role={result.ok ? 'status' : 'alert'} className="flex flex-col gap-1">
+          <p className={result.ok ? 'text-success' : 'text-danger'}>
+            {result.ok ? t('studio.applied', lang) : t('studio.applyFailed', lang)} {result.summary}
+          </p>
+          {!result.ok && result.lines.length ? (
+            <pre className="overflow-auto text-xs">{result.lines.join('\n')}</pre>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }

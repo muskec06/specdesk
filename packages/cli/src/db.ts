@@ -26,12 +26,12 @@ const usage = (message: string): CliResult => ({
   stderr: `cli ${message}\n  hint: ${DB_USAGE.split('\n')[0]!.replace('usage: ', '')}`,
 });
 
-function planLines(plan: MigrationPlan, withSql: boolean): string[] {
+export function planLines(plan: MigrationPlan, withSql: boolean): string[] {
   const lines = withSql ? plan.ops.flatMap((o) => o.sql) : planText(plan);
   return [...lines, ...plan.refused.map(formatMigrationIssue)];
 }
 
-function countLine(plan: MigrationPlan, verb: string): string {
+export function countLine(plan: MigrationPlan, verb: string): string {
   const n = planText(plan).length;
   if (n === 0 && plan.refused.length === 0) return 'no changes';
   const refused = plan.refused.length ? `, ${plan.refused.length} refused` : '';

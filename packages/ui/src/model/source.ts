@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { PatchOp } from './object-editor.js';
-import type { StudioCheck, StudioFileText, StudioWriteResult } from './studio.js';
+import type { StudioCheck, StudioFileText, StudioPlan, StudioWriteResult } from './studio.js';
 import type { SpecModel } from '@specdesk/spec/browser';
 
 /** A record as the API returns it. */
@@ -152,6 +152,10 @@ export interface AppSource extends DataSource {
   spec(): Promise<SpecModel>;
   /** Studio check results (GET /_studio/check); only when `me.studio`. */
   studioCheck?(): Promise<StudioCheck>;
+  /** Migration plan of the spec files (GET /_studio/plan); 404 without a database. */
+  studioPlan?(): Promise<StudioPlan>;
+  /** Migrate the database to the spec files (POST /_studio/apply). */
+  studioApply?(allowDestructive: boolean): Promise<StudioPlan>;
   /** Spec files with their tags (GET /_studio/files). */
   studioFiles?(): Promise<{ path: string; tag: string }[]>;
   /** New object from the compact field form (POST /_studio/object). */
@@ -316,6 +320,16 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async studioCheck() {
       return (await call<{ data: StudioCheck }>('GET', '/_studio/check')).data;
+    },
+    async studioPlan() {
+      return (await call<{ data: StudioPlan }>('GET', '/_studio/plan')).data;
+    },
+    async studioApply(allowDestructive) {
+      return (
+        await call<{ data: StudioPlan }>('POST', '/_studio/apply', {
+          allow_destructive: allowDestructive,
+        })
+      ).data;
     },
     async studioFiles() {
       return (await call<{ data: { path: string; tag: string }[] }>('GET', '/_studio/files')).data;

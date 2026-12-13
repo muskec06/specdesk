@@ -144,6 +144,11 @@ function Root({ source }: { source: AppSource }) {
     setLang: (lang: Lang) => setPrefs((p) => ({ ...p, lang })),
     theme: prefs.theme,
     setTheme: (theme: Theme) => setPrefs((p) => ({ ...p, theme })),
+    reloadModel: async () => {
+      const model = await source.spec();
+      setStatus((s) => (s.kind === 'in' ? { ...s, model } : s));
+      await client.invalidateQueries();
+    },
     signOut: async () => {
       try {
         await source.logout();

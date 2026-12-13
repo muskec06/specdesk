@@ -17,7 +17,7 @@ import {
   toPhysical,
   type Db,
 } from '@specdesk/core';
-import { createServer } from '@specdesk/server';
+import { createAppHost, createServer } from '@specdesk/server';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 import { createStudioBackend } from './studio.js';
@@ -118,23 +118,40 @@ export async function serveCommand(
   }
 
   const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
-  const hooks = await loadHooks(dir, model);
   const studioRole = parsed.values['studio-role'] ?? 'admin';
-  const app = await createServer({
-    db,
-    model,
-    hooks,
-    ...(uiDir ? { uiDir } : {}),
-    ...(parsed.values.studio
-      ? { studio: { backend: createStudioBackend(dir), role: studioRole } }
-      : {}),
+  let hooks = await loadHooks(dir, model);
+  let served = model;
+  // The studio can migrate the database; the host then serves the new model (D-097).
+  const host = await createAppHost(async (h) => {
+    if (h.app) {
+      const loaded = await loadSpecDir(dir);
+      if (loaded.model) {
+        served = loaded.model;
+        hooks = await loadHooks(dir, served);
+      }
+    }
+    return createServer({
+      db,
+      model: served,
+      hooks,
+      ...(uiDir ? { uiDir } : {}),
+      ...(parsed.values.studio
+        ? {
+            studio: {
+              backend: createStudioBackend(dir, { db }),
+              role: studioRole,
+              onApplied: () => h.reload(),
+            },
+          }
+        : {}),
+    });
   });
   // Scheduled jobs (D-078): every serve process ticks; the lease lets one run a due job.
   const runner = createJobRunner({ db, model, jobs: await loadJobs(dir, model), hooks });
   if (model.app.jobs?.length) {
     runner.start();
   }
-  const address = await app.listen({ port, host: parsed.values.host ?? '127.0.0.1' });
+  const address = await host.listen(port, parsed.values.host ?? '127.0.0.1');
   const objects = model.objects.length;
   notes.unshift(`serving ${model.app.name} (${objects} objects) on ${address}/api/v1`);
   notes.push(
@@ -148,7 +165,7 @@ export async function serveCommand(
     result: { code: 0, stdout: notes.join('\n'), stderr: '' },
     close: async () => {
       runner.stop();
-      await app.close();
+      await host.close();
       await db.close();
     },
   };

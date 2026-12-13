@@ -15,6 +15,8 @@ export interface AppState {
   theme: Theme;
   setTheme: (theme: Theme) => void;
   signOut: () => Promise<void>;
+  /** Loads the spec again, e.g. after the studio migrated the database (D-097). */
+  reloadModel: () => Promise<void>;
 }
 
 export const AppContext = createContext<AppState | null>(null);

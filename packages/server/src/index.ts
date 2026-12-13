@@ -11,5 +11,7 @@ export {
   type StudioDiagnostic,
   type StudioFile,
   type StudioOptions,
+  type StudioPlan,
   type StudioWriteResult,
 } from './studio.js';
+export { createAppHost, type AppHost } from './host.js';

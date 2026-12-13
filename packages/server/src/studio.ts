@@ -79,12 +79,32 @@ export interface StudioBackend {
   preview(path: string, ops: PatchOp[], route: string): Promise<{ code: number; text: string }>;
   /** New object from the compact field form of `scaffold object` (`a:text!,b:link>x`). */
   createObject(name: string, fields: string): Promise<StudioWriteResult>;
+  /** Migration plan of the files on disk against the database; unset without a database. */
+  plan?(): Promise<StudioPlan>;
+  /** Applies the plan; destructive steps only with `allowDestructive` (D-097). */
+  apply?(opts: { allowDestructive: boolean }): Promise<StudioPlan>;
+}
+
+/** A migration plan (or its result) as the `db plan` / `db apply` lines. */
+export interface StudioPlan {
+  /** False when the spec does not load or a step is refused or fails. */
+  ok: boolean;
+  /** True when the database is behind the spec. */
+  pending: boolean;
+  /** True when this was an apply that changed the database. */
+  applied: boolean;
+  /** Plan steps, then refused steps and errors as `code message` lines. */
+  lines: string[];
+  /** e.g. `2 changes planned, 1 refused`. */
+  summary: string;
 }
 
 export interface StudioOptions {
   backend: StudioBackend;
   /** Role that may use the studio (default `admin`). */
   role?: string;
+  /** Called after an apply changed the database, e.g. to serve the new model (D-097). */
+  onApplied?: () => Promise<void>;
 }
 
 function body(req: FastifyRequest): Record<string, unknown> {
@@ -161,6 +181,18 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
       return {
         data: await b.preview(str(bd, 'path'), ops as PatchOp[], str(bd, 'route')).catch(asApi),
       };
+    });
+    const noDb = () => new ApiError('database', 'ST004', 'the studio has no database to migrate');
+    s.get('/_studio/plan', async () => {
+      if (!b.plan) throw noDb();
+      return { data: await b.plan() };
+    });
+    s.post('/_studio/apply', async (req) => {
+      if (!b.apply) throw noDb();
+      const bd = req.body === undefined || req.body === null ? {} : body(req);
+      const r = await b.apply({ allowDestructive: bd['allow_destructive'] === true });
+      if (r.applied) await opts.onApplied?.();
+      return { data: r };
     });
     s.post('/_studio/object', async (req) => {
       const bd = body(req);

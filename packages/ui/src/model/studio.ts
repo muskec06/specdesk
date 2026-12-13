@@ -21,6 +21,15 @@ export interface StudioCheck {
   diagnostics: StudioDiagnostic[];
 }
 
+/** Migration plan or apply result (GET /_studio/plan, POST /_studio/apply; D-097). */
+export interface StudioPlan {
+  ok: boolean;
+  pending: boolean;
+  applied: boolean;
+  lines: string[];
+  summary: string;
+}
+
 export interface StudioFileText {
   path: string;
   text: string;

@@ -8,11 +8,23 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
+  MigrationError,
+  applyMigration,
+  formatMigrationIssue,
+  planMigration,
+  planText,
+  toPhysical,
+  type Db,
+} from '@specdesk/core';
+import {
   StudioError,
   type StudioBackend,
   type StudioDiagnostic,
+  type StudioPlan,
   type StudioWriteResult,
 } from '@specdesk/server';
+import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
+import { countLine, planLines } from './db.js';
 import { checkDir } from './index.js';
 import { appFile, patchYaml, SPEC_PATH } from './mcp-write.js';
 import { renderCommand } from './render.js';
@@ -28,9 +40,69 @@ interface CheckJson {
   diagnostics: (StudioDiagnostic & { col: number })[];
 }
 
-export function createStudioBackend(appDir: string): StudioBackend {
+export interface StudioBackendOptions {
+  /** The served database: enables plan and apply (D-097). */
+  db?: Db;
+}
+
+export function createStudioBackend(
+  appDir: string,
+  opts: StudioBackendOptions = {},
+): StudioBackend {
   const dir = resolve(appDir);
   const prefix = `${dir}/`;
+  const rel = (line: string) => line.replaceAll(prefix, '');
+
+  /** The model on disk, or a plan result with its check lines. */
+  const loadModel = async () => {
+    const { model, diagnostics } = await loadSpecDir(dir);
+    if (model) return model;
+    const n = diagnostics.length;
+    return {
+      ok: false,
+      pending: false,
+      applied: false,
+      lines: diagnostics.map((d) => rel(formatDiagnostic(d))),
+      summary: `spec has ${n} error${n === 1 ? '' : 's'}; fix them before migrating`,
+    } satisfies StudioPlan;
+  };
+  const migration = (db: Db): Pick<StudioBackend, 'plan' | 'apply'> => ({
+    async plan() {
+      const model = await loadModel();
+      if ('ok' in model) return model;
+      const plan = await planMigration(db, toPhysical(model));
+      return {
+        ok: plan.refused.length === 0,
+        pending: plan.ops.length > 0 || plan.refused.length > 0,
+        applied: false,
+        lines: planLines(plan, false),
+        summary: countLine(plan, 'planned'),
+      };
+    },
+    async apply({ allowDestructive }) {
+      const model = await loadModel();
+      if ('ok' in model) return model;
+      try {
+        const plan = await applyMigration(db, toPhysical(model), { allowDestructive, model });
+        return {
+          ok: true,
+          pending: false,
+          applied: planText(plan).length > 0,
+          lines: planText(plan),
+          summary: countLine(plan, 'applied'),
+        };
+      } catch (e) {
+        if (!(e instanceof MigrationError)) throw e;
+        return {
+          ok: false,
+          pending: true,
+          applied: false,
+          lines: e.issues.map(formatMigrationIssue),
+          summary: 'nothing applied',
+        };
+      }
+    },
+  });
 
   const check = async (overrides?: Record<string, string>) => {
     const r = await checkDir(dir, { json: true, all: true, ...(overrides ? { overrides } : {}) });
@@ -135,6 +207,7 @@ export function createStudioBackend(appDir: string): StudioBackend {
       const r = await renderCommand(['--text', dir, route], {}, { [file]: next });
       return { code: r.code, text: (r.stdout || r.stderr).replaceAll(prefix, '') };
     },
+    ...(opts.db ? migration(opts.db) : {}),
     async createObject(name, fields) {
       const r = await scaffoldObject(dir, name, fields);
       if (r.code !== 0) {

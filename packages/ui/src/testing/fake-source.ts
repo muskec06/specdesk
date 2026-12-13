@@ -3,7 +3,12 @@
 import type { SpecModel } from '@specdesk/spec/browser';
 import { isSeq, parseDocument, type Scalar, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
-import type { StudioCheck, StudioDiagnostic, StudioWriteResult } from '../model/studio.js';
+import type {
+  StudioCheck,
+  StudioDiagnostic,
+  StudioPlan,
+  StudioWriteResult,
+} from '../model/studio.js';
 import {
   SourceError,
   type AppSource,
@@ -30,6 +35,10 @@ export interface FakeOptions {
   studioDiagnose?: (path: string, text: string) => StudioDiagnostic[];
   /** Preview text for a route with a patched file (default: the route and the new text). */
   studioRender?: (path: string, text: string, route: string) => string;
+  /** Migration plan the studio shows; apply turns it into the result and clears it. */
+  studioPlan?: StudioPlan;
+  /** Model served after an apply (default: the same model). */
+  appliedModel?: SpecModel;
 }
 
 export type FakeSource = AppSource & {
@@ -129,6 +138,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
     ...(o.studio ? { studio: true } : {}),
   });
   let seq = 0;
+  let plan = o.studioPlan;
+  let applied = false;
   const conflict = () =>
     new SourceError(409, [
       { target: 'version', code: 'DA004', message: 'the record was changed by someone else' },
@@ -144,7 +155,28 @@ export function fakeSource(o: FakeOptions): FakeSource {
     failures: new Map(),
     notes: [],
     me: () => (src.signedIn ? Promise.resolve(me()) : Promise.reject(unauthorized())),
-    spec: () => Promise.resolve(o.model),
+    spec: () => Promise.resolve(applied && o.appliedModel ? o.appliedModel : o.model),
+    ...(o.studioPlan
+      ? {
+          studioPlan: () => Promise.resolve(plan!),
+          studioApply: (allow: boolean) => {
+            const refused = !plan!.ok && plan!.pending && !allow;
+            if (refused)
+              return Promise.resolve({ ...plan!, ok: false, summary: 'nothing applied' });
+            const n = plan!.lines.length;
+            const r = {
+              ok: true,
+              pending: false,
+              applied: n > 0,
+              lines: plan!.lines,
+              summary: `${n} changes applied`,
+            };
+            applied = true;
+            plan = { ok: true, pending: false, applied: false, lines: [], summary: 'no changes' };
+            return Promise.resolve(r);
+          },
+        }
+      : {}),
     ...(o.studio ? { studioCheck: () => Promise.resolve(o.studio!) } : {}),
     ...(o.studioFiles ? studioFake(o.studioFiles, o.studioDiagnose, o.studioRender) : {}),
     login(email, password) {
