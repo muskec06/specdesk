@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The purchasing flow through the real UI, HTTP adapter and server (faz-3/08). */
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, inject, it } from 'vitest';
 import { App } from '../app/app.js';
 import { createHttpSource } from '../model/source.js';
 import { PASSWORD } from './users.js';
+
+// Real HTTP round trips: CI runners can be slow, so wait longer than the 1 s default.
+configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   localStorage.clear();
