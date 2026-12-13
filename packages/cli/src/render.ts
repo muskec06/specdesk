@@ -43,6 +43,9 @@ import {
   renderObjectFields,
   renderStudio,
   studioModel,
+  objectViews,
+  listSettings,
+  renderViews,
 } from '@specdesk/ui/node';
 import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
@@ -96,6 +99,8 @@ async function sampleDb(model: SpecModel): Promise<{ db: Db; ctx: Ctx }> {
 export async function renderCommand(
   args: readonly string[],
   env: Record<string, string | undefined> = process.env,
+  /** Unsaved file texts by absolute path (studio preview, D-095). */
+  overrides?: Record<string, string>,
 ): Promise<CliResult> {
   let parsed;
   try {
@@ -124,7 +129,7 @@ export async function renderCommand(
   const real = v.pglite !== undefined || !!url;
   if (real && !v.user) return usage('with a database, pass --user <email>');
 
-  const { model, diagnostics } = await loadSpecDir(dir);
+  const { model, diagnostics } = await loadSpecDir(dir, overrides);
   if (!model) {
     const lines = diagnostics.map(formatDiagnostic);
     lines.push(`spec has ${diagnostics.length} error(s); run specdesk check`);
@@ -148,6 +153,15 @@ export async function renderCommand(
       const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);
       const { rows, error } = objectFields(await readFile(file, 'utf8'), lang, own);
       out.push(error ?? renderObjectFields(rows));
+    }
+    const vfile = vm.selected?.kind === 'view' ? join(dir, vm.selected.file) : undefined;
+    if (vfile && existsSync(vfile)) {
+      const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);
+      const src = await readFile(vfile, 'utf8');
+      const { object, views, error } = objectViews(src, lang, own);
+      const first = views.find((x) => x.type === 'list');
+      const open = first ? { name: first.name, list: listSettings(src, first.name) } : undefined;
+      out.push(error ?? renderViews(object, views, open));
     }
     return { code: 0, stdout: out.join('\n'), stderr: '' };
   }

@@ -72,6 +72,11 @@ export interface StudioBackend {
     opts: { dryRun: boolean; base?: string },
   ): Promise<StudioWriteResult>;
   check(): Promise<{ ok: boolean; summary: string; diagnostics: StudioDiagnostic[] }>;
+  /**
+   * `render --text` of `route` with the patched file and sample data (D-095); `code` 1 with
+   * the check lines when the patched spec does not load.
+   */
+  preview(path: string, ops: PatchOp[], route: string): Promise<{ code: number; text: string }>;
   /** New object from the compact field form of `scaffold object` (`a:text!,b:link>x`). */
   createObject(name: string, fields: string): Promise<StudioWriteResult>;
 }
@@ -149,6 +154,14 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
       return { data: await b.write(str(bd, 'path'), str(bd, 'yaml'), writeOpts(bd)).catch(asApi) };
     });
     s.get('/_studio/check', async () => ({ data: await b.check() }));
+    s.post('/_studio/preview', async (req) => {
+      const bd = body(req);
+      const ops = bd['ops'] ?? [];
+      if (!Array.isArray(ops)) throw new ApiError('ops', 'AP001', "'ops' must be a list");
+      return {
+        data: await b.preview(str(bd, 'path'), ops as PatchOp[], str(bd, 'route')).catch(asApi),
+      };
+    });
     s.post('/_studio/object', async (req) => {
       const bd = body(req);
       return { data: await b.createObject(str(bd, 'name'), str(bd, 'fields')).catch(asApi) };

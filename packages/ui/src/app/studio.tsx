@@ -11,6 +11,7 @@ import { t } from '../i18n.js';
 import { studioModel, type StudioKind } from '../model/studio.js';
 import { useApp } from './context.js';
 import { ObjectEditor } from './object-editor.js';
+import { ViewEditor } from './view-editor.js';
 
 const KINDS: StudioKind[] = ['object', 'view', 'page'];
 
@@ -92,7 +93,14 @@ export function StudioPage() {
               <p className="text-sm text-muted">
                 {t('studio.file', lang)}: <code>{vm.selected.file}</code>
               </p>
-              {vm.selected.kind === 'object' && source.studioFile && source.studioPatch ? (
+              {vm.selected.kind === 'view' && source.studioFile && source.studioPatch ? (
+                <ViewEditor
+                  key={vm.selected.file}
+                  path={vm.selected.file}
+                  object={vm.selected.name}
+                  checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
+                />
+              ) : vm.selected.kind === 'object' && source.studioFile && source.studioPatch ? (
                 <ObjectEditor
                   key={vm.selected.file}
                   path={vm.selected.file}

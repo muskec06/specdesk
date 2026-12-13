@@ -247,6 +247,43 @@ describe('studio text dump', () => {
   });
 });
 
+describe('view editor preview', () => {
+  it('renders a screen with sample data from the unsaved ops', async () => {
+    const before = read('views/item.yaml');
+    const ops = [
+      { at: 'views.list.columns', set: ['item_code', 'description'] },
+      { at: 'views.cheap', set: { type: 'list', columns: ['item_name', 'last_price'] } },
+    ];
+    const list = await call('POST', '/preview', { path: 'views/item.yaml', ops, route: '/item' });
+    expect(list.status).toBe(200);
+    expect(list.data?.code).toBe(0);
+    expect(String(list.data?.text).split('\n')[1]).toMatch(/^\| Code +\| Description +\|$/);
+    expect(String(list.data?.text)).not.toContain(dir);
+    const cheap = await call('POST', '/preview', {
+      path: 'views/item.yaml',
+      ops,
+      route: '/item/views/cheap',
+    });
+    expect(cheap.data?.code).toBe(0);
+    expect(String(cheap.data?.text)).toMatch(/^\| Name +\| Last price +\|$/m);
+    expect(read('views/item.yaml')).toBe(before);
+    const bad = await call('POST', '/preview', { path: 'views/item.yaml', ops, route: '/studio' });
+    expect(bad.error?.code).toBe('ST001');
+  });
+
+  it('dumps the views of an object', async () => {
+    const r = await run(['render', '--text', dir, '/studio/view/item']);
+    expect(r.stdout).toContain(
+      [
+        'views of item:',
+        '  list: list',
+        '    columns: item_name, item_code, unit, default_supplier, last_price, active',
+        '    sort: item_code',
+      ].join('\n'),
+    );
+  });
+});
+
 describe('studio off', () => {
   it('has no studio routes without the option', async () => {
     const model = (await loadSpecDir(dir)).model!;

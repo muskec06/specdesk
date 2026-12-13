@@ -156,6 +156,12 @@ export interface AppSource extends DataSource {
   studioFiles?(): Promise<{ path: string; tag: string }[]>;
   /** New object from the compact field form (POST /_studio/object). */
   studioCreateObject?(name: string, fields: string): Promise<StudioWriteResult>;
+  /** `render --text` of a route with the patched file and sample data (POST /_studio/preview). */
+  studioPreview?(
+    path: string,
+    ops: PatchOp[],
+    route: string,
+  ): Promise<{ code: number; text: string }>;
   /** A spec file's text and tag (GET /_studio/file). */
   studioFile?(path: string): Promise<StudioFileText>;
   /** Patch a spec file (POST /_studio/patch); 409 when `base` is stale. */
@@ -317,6 +323,15 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async studioCreateObject(name, fields) {
       return (await call<{ data: StudioWriteResult }>('POST', '/_studio/object', { name, fields }))
         .data;
+    },
+    async studioPreview(path, ops, route) {
+      return (
+        await call<{ data: { code: number; text: string } }>('POST', '/_studio/preview', {
+          path,
+          ops,
+          route,
+        })
+      ).data;
     },
     async studioFile(path) {
       return (await call<{ data: StudioFileText }>('GET', `/_studio/file?path=${enc(path)}`)).data;

@@ -28,6 +28,8 @@ export interface FakeOptions {
   studioFiles?: Record<string, string>;
   /** Check messages a studio patch reports for the new text of a file. */
   studioDiagnose?: (path: string, text: string) => StudioDiagnostic[];
+  /** Preview text for a route with a patched file (default: the route and the new text). */
+  studioRender?: (path: string, text: string, route: string) => string;
 }
 
 export type FakeSource = AppSource & {
@@ -144,7 +146,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     me: () => (src.signedIn ? Promise.resolve(me()) : Promise.reject(unauthorized())),
     spec: () => Promise.resolve(o.model),
     ...(o.studio ? { studioCheck: () => Promise.resolve(o.studio!) } : {}),
-    ...(o.studioFiles ? studioFake(o.studioFiles, o.studioDiagnose) : {}),
+    ...(o.studioFiles ? studioFake(o.studioFiles, o.studioDiagnose, o.studioRender) : {}),
     login(email, password) {
       if (password !== 'secret') {
         return Promise.reject(
@@ -344,17 +346,26 @@ export function withoutViews(model: SpecModel): SpecModel {
 function studioFake(
   files: Record<string, string>,
   diagnose: (path: string, text: string) => StudioDiagnostic[] = () => [],
-): Pick<AppSource, 'studioFile' | 'studioPatch' | 'studioFiles' | 'studioCreateObject'> {
+  renderFn: (path: string, text: string, route: string) => string = (_p, text, route) =>
+    `${route}\n${text}`,
+): Pick<
+  AppSource,
+  'studioFile' | 'studioPatch' | 'studioFiles' | 'studioCreateObject' | 'studioPreview'
+> {
   const tags: Record<string, number> = {};
   const tag = (p: string) => `v${tags[p] ?? 1}`;
-  return {
+  const api = {
+    async studioPreview(path: string, ops: PatchOp[], route: string) {
+      const r = await api.studioPatch(path, ops, { dryRun: true });
+      return { code: 0, text: renderFn(path, r.text, route) };
+    },
     studioFiles: () =>
       Promise.resolve(
         Object.keys(files)
           .sort()
           .map((path) => ({ path, tag: tag(path) })),
       ),
-    studioCreateObject(name, fields) {
+    studioCreateObject(name: string, fields: string) {
       const path = `objects/${name}.yaml`;
       if (files[path] !== undefined)
         return Promise.reject(
@@ -377,13 +388,17 @@ function studioFake(
         diagnostics: [],
       });
     },
-    studioFile: (path) =>
+    studioFile: (path: string) =>
       files[path] === undefined
         ? Promise.reject(
             new SourceError(404, [{ target: path, code: 'ST004', message: 'no file' }]),
           )
         : Promise.resolve({ path, text: files[path]!, tag: tag(path) }),
-    studioPatch(path, ops: PatchOp[], opts): Promise<StudioWriteResult> {
+    studioPatch(
+      path: string,
+      ops: PatchOp[],
+      opts: { dryRun: boolean; base?: string },
+    ): Promise<StudioWriteResult> {
       if (opts.base !== undefined && opts.base !== tag(path))
         return Promise.reject(
           new SourceError(409, [{ target: path, code: 'ST002', message: 'file changed' }]),
@@ -434,4 +449,5 @@ function studioFake(
       });
     },
   };
+  return api;
 }

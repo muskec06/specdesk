@@ -15,6 +15,7 @@ import {
 } from '@specdesk/server';
 import { checkDir } from './index.js';
 import { appFile, patchYaml, SPEC_PATH } from './mcp-write.js';
+import { renderCommand } from './render.js';
 import { scaffoldObject } from './scaffold.js';
 
 /** Short content tag of a file text. */
@@ -123,6 +124,17 @@ export function createStudioBackend(appDir: string): StudioBackend {
       return save(file, yaml, opts.dryRun, []);
     },
     check: () => check(),
+    async preview(path, ops, route) {
+      const file = fileOf(path);
+      if (!route.startsWith('/') || route.startsWith('/studio'))
+        throw new StudioError('ST001', route, 'preview a screen route like /<object>');
+      const text = existsSync(file) ? await readFile(file, 'utf8') : '';
+      const next = ops.length ? patchYaml(text, ops) : text;
+      if (typeof next !== 'string')
+        throw new StudioError('ST001', path, next.stderr.replace(/^mcp /, '').split('\n')[0]!);
+      const r = await renderCommand(['--text', dir, route], {}, { [file]: next });
+      return { code: r.code, text: (r.stdout || r.stderr).replaceAll(prefix, '') };
+    },
     async createObject(name, fields) {
       const r = await scaffoldObject(dir, name, fields);
       if (r.code !== 0) {

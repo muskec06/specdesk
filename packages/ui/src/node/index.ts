@@ -100,3 +100,15 @@ export {
   type FieldRow,
   type PatchOp,
 } from '../model/object-editor.js';
+export {
+  addListViewOps,
+  listOps,
+  listSettings,
+  objectViews,
+  removeViewOps,
+  renderViews,
+  viewRoute,
+  type ListSettings,
+  type SortKey,
+  type ViewRow,
+} from '../model/view-editor.js';
