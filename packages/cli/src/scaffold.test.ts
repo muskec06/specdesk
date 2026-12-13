@@ -147,14 +147,14 @@ describe('specdesk scaffold', () => {
       { name: 'b', type: 'link', required: false, to: 'c' },
     ]);
     expect(addToMenu('# nav\nmenu:\n  - group: G\n    items: [a]\n', 'b')).toBe(
-      '# nav\nmenu:\n  - group: G\n    items: [ a, b ]\n',
+      '# nav\nmenu:\n  - group: G\n    items: [a, b]\n',
     );
     expect(addToMenu('pages: {}\n', 'b')).toBeUndefined();
     const two = '# nav\nmenu:\n  - group: G\n    items: [a, b]\n  - items: [c]\n';
     expect(removeFromMenu(two, 'b')).toBe(
-      '# nav\nmenu:\n  - group: G\n    items: [ a ]\n  - items: [ c ]\n',
+      '# nav\nmenu:\n  - group: G\n    items: [a]\n  - items: [c]\n',
     );
-    expect(removeFromMenu(two, 'c')).toBe('# nav\nmenu:\n  - group: G\n    items: [ a, b ]\n');
+    expect(removeFromMenu(two, 'c')).toBe('# nav\nmenu:\n  - group: G\n    items: [a, b]\n');
     expect(removeFromMenu('menu:\n  - items: [note]\n', 'note')).toBe('');
     expect(removeFromMenu(two, 'x')).toBeUndefined();
   });

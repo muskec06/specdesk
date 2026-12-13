@@ -3,6 +3,7 @@
  * `specdesk scaffold app|object` (faz-6/03a, D-085): minimal, valid starting files. Labels are
  * left out (they default from names) so generated files stay short for agents.
  */
+import { keepLines } from './yaml-style.js';
 import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
@@ -122,7 +123,7 @@ export function addToMenu(text: string, name: string): string | undefined {
   const items = last.get('items', true);
   if (isSeq(items)) items.add(name);
   else last.set('items', Object.assign(new YAMLSeq(), { items: [name], flow: true }));
-  return doc.toString();
+  return keepLines(text, doc.toString({ lineWidth: 0 }));
 }
 
 /**
@@ -144,7 +145,7 @@ export function removeFromMenu(text: string, name: string): string | undefined {
     if (kept.length === 0) menu.items.splice(menu.items.indexOf(group), 1);
   }
   if (!changed) return undefined;
-  return menu.items.length ? doc.toString() : '';
+  return menu.items.length ? keepLines(text, doc.toString({ lineWidth: 0 })) : '';
 }
 
 async function appRoles(dir: string): Promise<string[] | undefined> {

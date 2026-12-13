@@ -18,6 +18,10 @@ import {
   settingOps,
   type PatchOp,
   addBlockOps,
+  addGroupOps,
+  groupOps,
+  menuOf,
+  moveItemOps,
   addSectionOps,
   blockOps,
   pageOf,
@@ -418,6 +422,37 @@ describe('page block writes', () => {
     });
     const info = pageOf(bad.text, 'overview', 'en', bad.diagnostics)!;
     expect(info.blocks[0]!.problems.map((p) => p.code)).toEqual(['VW007']);
+    writeFileSync(join(dir, path), original);
+  }, 30_000);
+});
+
+describe('menu writes', () => {
+  it('edits groups and items in place (golden) and dumps the menu', async () => {
+    const path = 'views/_app.yaml';
+    const original = read(path);
+    writeFileSync(join(dir, path), readFileSync(join(APP, path), 'utf8'));
+    const be = createStudioBackend(dir);
+    const menu = menuOf(read(path), 'tr')!;
+    const ops = [
+      ...(groupOps(menu[1]!, { label: 'Alım' }, 'tr') as PatchOp[]),
+      ...(moveItemOps(menu, 'item', 2, 1) as PatchOp[]),
+      ...(addGroupOps(menu, 'Start', 'page:home') as PatchOp[]),
+    ];
+    const r = await be.patch(path, ops, { dryRun: false, base: tagOf(read(path)) });
+    expect(r.diagnostics).toEqual([]);
+    const file = join(GOLDEN, 'app-menu.yaml');
+    if (process.env['UPDATE_GOLDEN']) writeFileSync(file, read(path));
+    expect(read(path)).toBe(readFileSync(file, 'utf8'));
+    const dump = await run(['render', '--text', dir, '/studio/app/menu']);
+    expect(dump.stdout).toContain(
+      [
+        'menu:',
+        '  (no heading): page:overview',
+        '  "Buying": purchase_request, purchase_order, item',
+        '  "Master data": supplier',
+        '  "Start": page:home',
+      ].join('\n'),
+    );
     writeFileSync(join(dir, path), original);
   }, 30_000);
 });

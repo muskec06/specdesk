@@ -46,6 +46,7 @@ describe('studio model and text dump', () => {
         'objects: item, purchase_order, purchase_request, supplier',
         'views: item (1 error), purchase_order, purchase_request, supplier',
         'pages: home, overview',
+        'app: menu',
         'file: views/item.yaml',
         'check: 1 error in 1 file',
         "  views/item.yaml:4 VW002 unknown field 'nope'",

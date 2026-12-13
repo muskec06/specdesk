@@ -18,6 +18,7 @@ import {
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
+import { MenuButton } from './menu-editor.js';
 import { useStudioDraft } from './studio-draft.js';
 
 const CHOICES: Record<string, readonly string[]> = {
@@ -55,7 +56,10 @@ export function PageEditor({
 
   return (
     <section aria-label={t('studio.blocks', lang)} className="flex flex-col gap-3">
-      <h3 className="font-semibold">{t('studio.blocks', lang)}</h3>
+      <div className="flex items-center gap-2">
+        <h3 className="flex-1 font-semibold">{t('studio.blocks', lang)}</h3>
+        <MenuButton item={`page:${page}`} draft={d} />
+      </div>
       {d.bar}
       {!info ? (
         <p className="text-sm text-danger">{t('studio.noPage', lang, { name: page })}</p>

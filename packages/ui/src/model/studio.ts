@@ -46,7 +46,8 @@ export interface StudioWriteResult {
   diagnostics: StudioDiagnostic[];
 }
 
-export type StudioKind = 'object' | 'view' | 'page';
+/** `app` holds the app-wide parts of views/_app.yaml: the menu. */
+export type StudioKind = 'object' | 'view' | 'page' | 'app';
 
 export interface StudioItem {
   kind: StudioKind;
@@ -112,6 +113,8 @@ export function studioModel(
   for (const p of model.pages ?? []) items.push(item('page', p.name, label(p.label, lang)));
   for (const p of pages)
     if (!model.pages?.some((x) => x.name === p)) items.push(item('page', p, p));
+  if (model.menu || files.includes('views/_app.yaml'))
+    items.push(item('app', 'menu', lang === 'tr' ? 'Menü' : 'Menu'));
 
   const problemFiles = [...new Set(check.diagnostics.map((d) => d.file))].sort();
   const groups = problemFiles.map((file) => {
@@ -139,11 +142,11 @@ export function renderStudio(vm: StudioViewModel): string {
   const lines = [
     `[studio ${vm.app}]${vm.selected ? ` ${vm.selected.kind} ${vm.selected.name}` : ''}`,
   ];
-  for (const kind of ['object', 'view', 'page'] as const) {
+  for (const kind of ['object', 'view', 'page', 'app'] as const) {
     const of = vm.items.filter((i) => i.kind === kind);
     if (!of.length) continue;
     lines.push(
-      `${kind}s: ${of
+      `${kind === 'app' ? 'app' : `${kind}s`}: ${of
         .map(
           (i) => `${i.name}${i.errors ? ` (${i.errors} error${i.errors === 1 ? '' : 's'})` : ''}`,
         )

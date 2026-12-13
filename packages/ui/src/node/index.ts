@@ -160,3 +160,15 @@ export {
   type BlockRow,
   type PageInfo,
 } from '../model/page-editor.js';
+export {
+  addGroupOps,
+  groupOps,
+  menuChoices,
+  menuOf,
+  moveGroupOps,
+  moveItemOps,
+  putOnMenuOps,
+  removeGroupOps,
+  renderMenu,
+  type MenuGroupRow,
+} from '../model/menu-editor.js';

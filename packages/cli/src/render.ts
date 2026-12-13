@@ -43,6 +43,9 @@ import {
   renderObjectFields,
   renderStudio,
   studioModel,
+  menuChoices,
+  menuOf,
+  renderMenu,
   pageNames,
   pageOf,
   renderPage,
@@ -146,7 +149,7 @@ export async function renderCommand(
   }
 
   // The studio screen (D-091) needs the spec files and the check, not a database.
-  const studio = /^\/studio(?:\/(object|view|page)\/([a-z_][a-z0-9_]*))?\/?$/.exec(route);
+  const studio = /^\/studio(?:\/(object|view|page|app)\/([a-z_][a-z0-9_]*))?\/?$/.exec(route);
   if (studio) {
     const backend = createStudioBackend(dir);
     const check = await backend.check();
@@ -166,6 +169,14 @@ export async function renderCommand(
         out.push(
           renderAccess(permissionRows(src, model.app.roles, own), workflowOf(src, lang, own)),
         );
+    }
+    if (vm.selected?.kind === 'app') {
+      const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);
+      const choices = menuChoices(
+        model.objects.map((o) => o.name),
+        pageNames(appText),
+      );
+      out.push(renderMenu(menuOf(appText, lang, own), choices));
     }
     if (vm.selected?.kind === 'page') {
       const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);

@@ -23,6 +23,7 @@ import {
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
 import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
+import { MenuButton } from './menu-editor.js';
 import { useStudioDraft } from './studio-draft.js';
 
 /**
@@ -81,6 +82,7 @@ export function ObjectEditor({ path, checked }: { path: string; checked: StudioD
               ))}
             </NativeSelect>
           </label>
+          <MenuButton item={path.replace(/^objects\/|\.yaml$/g, '')} />
         </div>
         <table className="w-full text-sm">
           <thead>

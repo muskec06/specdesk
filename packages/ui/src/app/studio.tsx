@@ -11,11 +11,12 @@ import { t } from '../i18n.js';
 import { newPageOps, pageNames } from '../model/page-editor.js';
 import { studioModel, type StudioKind, type StudioPlan } from '../model/studio.js';
 import { useApp } from './context.js';
+import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor } from './object-editor.js';
 import { PageEditor } from './page-editor.js';
 import { ViewEditor } from './view-editor.js';
 
-const KINDS: StudioKind[] = ['object', 'view', 'page'];
+const KINDS: StudioKind[] = ['object', 'view', 'page', 'app'];
 
 /** Studio shell (D-091): objects, views and pages of the spec, and the check results. */
 export function StudioPage() {
@@ -103,7 +104,11 @@ export function StudioPage() {
               <p className="text-sm text-muted">
                 {t('studio.file', lang)}: <code>{vm.selected.file}</code>
               </p>
-              {vm.selected.kind === 'page' && source.studioFile && source.studioPatch ? (
+              {vm.selected.kind === 'app' && source.studioFile && source.studioPatch ? (
+                <MenuEditor
+                  checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
+                />
+              ) : vm.selected.kind === 'page' && source.studioFile && source.studioPatch ? (
                 <PageEditor
                   key={`${vm.selected.file}/${vm.selected.name}`}
                   path={vm.selected.file}
