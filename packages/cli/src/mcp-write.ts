@@ -91,7 +91,10 @@ function valueNode(doc: Document, parent: unknown, value: unknown, existing?: un
     return node;
   }
   // Short lists of plain values inside a new value are one-line when the file writes them so.
-  if (hasFlowList(doc) && (isMap(node) || isSeq(node))) flowScalarLists(node);
+  if (hasFlowList(doc) && (isMap(node) || isSeq(node))) {
+    if (scalarList(node)) node.flow = true;
+    flowScalarLists(node);
+  }
   const siblings = isMap(parent) || isSeq(parent) ? parent.items : [];
   const values = siblings.map((i) => (isPair(i) ? i.value : i));
   const flowSiblings =
@@ -133,7 +136,30 @@ const bare = (line: string) => line.replace(/([[{])\s+/g, '$1').replace(/\s+([\]
  * Lines a patch did not change keep their original text: yaml pads every flow collection
  * (`[ read ]`), while hand-written files often do not (`[read]`).
  */
+/** One-line form of a text, for matching a hand-wrapped entry with yaml's one-line output. */
+const oneLine = (text: string) => bare(text.replace(/\s+/g, ' ').trim());
+
+/** Hand-wrapped one-line collections (`key: { a: 1,\n b: 2 }`) by their one-line form. */
+function wrappedEntries(before: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const doc = parseDocument(before);
+  visit(doc, {
+    Pair(_, p) {
+      const v = p.value;
+      if (!(isMap(v) || isSeq(v)) || !v.flow || !isScalar(p.key)) return;
+      const start = p.key.range?.[0];
+      const end = v.range?.[1];
+      if (start === undefined || end === undefined) return;
+      const chunk = before.slice(before.lastIndexOf('\n', start - 1) + 1, end);
+      if (chunk.includes('\n')) out.set(oneLine(chunk), chunk);
+      return visit.SKIP;
+    },
+  });
+  return out;
+}
+
 function keepLines(before: string, after: string): string {
+  const wrapped = wrappedEntries(before);
   const original = new Map<string, string>();
   for (const line of before.split('\n'))
     if (!original.has(bare(line))) original.set(bare(line), line);
@@ -145,7 +171,7 @@ function keepLines(before: string, after: string): string {
   return after
     .split('\n')
     .map((line) => {
-      const kept = original.get(bare(line));
+      const kept = original.get(bare(line)) ?? wrapped.get(oneLine(line));
       if (kept !== undefined) return kept;
       let l = line;
       if (seq) l = l.replace(/\[\s+/g, '[').replace(/\s+\]/g, ']');

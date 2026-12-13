@@ -18,7 +18,13 @@ import {
   settingOps,
   type PatchOp,
   addSectionOps,
+  addTransitionOps,
+  finalOps,
   formLayout,
+  permissionOps,
+  permissionRows,
+  transitionOps,
+  workflowOf,
   kanbanOps,
   kanbanSettings,
   moveFieldOps,
@@ -327,6 +333,45 @@ describe('form and kanban editor writes', () => {
       route: '/item/@1',
     });
     expect(String(form.data?.text)).toMatch(/^-- Head --$/m);
+    writeFileSync(join(dir, path), original);
+  }, 30_000);
+});
+
+describe('permission and workflow writes', () => {
+  it('edits the matrix and transitions in place (golden) and dumps them', async () => {
+    const path = 'objects/purchase_request.yaml';
+    const original = read(path);
+    const be = createStudioBackend(dir);
+    const roles = ['requester', 'buyer', 'approver'];
+    const perms = permissionRows(original, roles);
+    const wf = workflowOf(original, 'tr')!;
+    const tr = (n: string) => wf.transitions.find((x) => x.name === n)!;
+    const ops = [
+      ...permissionOps(perms[1]!, ['read', 'create', 'update', 'delete'], ''),
+      ...permissionOps(perms[0]!, ['read', 'create'], 'own'),
+      ...(transitionOps(tr('reject'), { from: ['submitted', 'approved'] }) as PatchOp[]),
+      ...(transitionOps(tr('order'), { roles: [], label: 'Sipariş' }, 'tr') as PatchOp[]),
+      ...(addTransitionOps(wf, 'reopen', 'rejected', 'draft') as PatchOp[]),
+      ...finalOps(wf, ['ordered']),
+    ];
+    const r = await be.patch(path, ops, { dryRun: false, base: tagOf(original) });
+    expect(r.diagnostics).toEqual([]);
+    expect(r.ok).toBe(true);
+    const file = join(GOLDEN, 'purchase-request-access.yaml');
+    if (process.env['UPDATE_GOLDEN']) writeFileSync(file, read(path));
+    expect(read(path)).toBe(readFileSync(file, 'utf8'));
+    const dump = await run(['render', '--text', dir, '/studio/object/purchase_request']);
+    expect(dump.stdout).toContain(
+      [
+        'permissions:',
+        '  requester: read, create (only own)',
+        '  buyer: all',
+        '  approver: read, update',
+        'workflow on status (initial draft; final ordered):',
+      ].join('\n'),
+    );
+    expect(dump.stdout).toContain('  reject: submitted|approved -> rejected [approver]');
+    expect(dump.stdout).toContain('  reopen: rejected -> draft');
     writeFileSync(join(dir, path), original);
   }, 30_000);
 });

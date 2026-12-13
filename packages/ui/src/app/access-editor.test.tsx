@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  addTransitionOps,
+  finalOps,
+  finalStates,
+  initialOps,
+  newWorkflowOps,
+  permissionOps,
+  permissionRows,
+  removeTransitionOps,
+  renderAccess,
+  transitionOps,
+  workflowDiagram,
+  workflowOf,
+} from '../model/access-editor.js';
+import { fakeSource } from '../testing/fake-source.js';
+import { App } from './app.js';
+
+const APP = resolve(import.meta.dirname, '../../../../examples/purchasing');
+const prYaml = readFileSync(resolve(APP, 'objects/purchase_request.yaml'), 'utf8');
+const itemYaml = readFileSync(resolve(APP, 'objects/item.yaml'), 'utf8');
+const ROLES = ['requester', 'buyer', 'approver'];
+let model: SpecModel;
+
+beforeAll(async () => {
+  model = (await loadSpecDir(APP)).model!;
+});
+beforeEach(() => {
+  localStorage.clear();
+});
+
+describe('permission model', () => {
+  const rows = permissionRows(prYaml, ROLES);
+  const row = (r: string) => rows.find((x) => x.role === r)!;
+
+  it('reads list, map and all forms', () => {
+    expect(row('requester')).toMatchObject({
+      ops: ['read', 'create', 'update'],
+      only: 'own',
+      all: false,
+    });
+    expect(row('buyer')).toMatchObject({ ops: ['read', 'update'], only: '' });
+    expect(permissionRows(itemYaml, ROLES)[1]).toMatchObject({ role: 'buyer', all: true });
+    expect(row('buyer').line).toBeGreaterThan(30);
+    expect(permissionRows('object: x\n', ['a'])).toEqual([
+      { role: 'a', ops: [], only: '', all: false, line: 0, problems: [] },
+    ]);
+  });
+
+  it('writes the shortest form', () => {
+    expect(permissionOps(row('buyer'), ['update', 'read', 'delete'], '')).toEqual([
+      { at: 'permissions.buyer', set: ['read', 'update', 'delete'] },
+    ]);
+    expect(permissionOps(row('buyer'), ['read', 'create', 'update', 'delete'], '')).toEqual([
+      { at: 'permissions.buyer', set: 'all' },
+    ]);
+    expect(permissionOps(row('requester'), ['read'], 'own')).toEqual([
+      { at: 'permissions.requester', set: { ops: ['read'], only: 'own' } },
+    ]);
+    expect(permissionOps(row('approver'), [], '')).toEqual([
+      { at: 'permissions.approver', remove: true },
+    ]);
+    expect(permissionOps(row('buyer'), ['read', 'update'], '')).toEqual([]);
+  });
+});
+
+describe('workflow model', () => {
+  const wf = workflowOf(prYaml, 'tr')!;
+  const tr = (n: string) => wf.transitions.find((x) => x.name === n)!;
+
+  it('reads states, transitions and final states', () => {
+    expect(wf.field).toBe('status');
+    expect(wf.states).toEqual(['draft', 'submitted', 'approved', 'rejected', 'ordered']);
+    expect(tr('submit')).toMatchObject({
+      from: ['draft'],
+      to: 'submitted',
+      roles: ['requester'],
+      label: 'Gönder',
+      labelMap: true,
+      notify: [{ to: 'approver', title: '{record_name} {subject} needs approval' }],
+    });
+    expect(finalStates(wf)).toEqual(['rejected', 'ordered']);
+    expect(workflowOf(itemYaml)).toBeUndefined();
+  });
+
+  it('turns edits into ops', () => {
+    expect(
+      transitionOps(
+        tr('reject'),
+        { from: ['submitted', 'approved'], roles: ['approver', 'buyer'], label: 'Geri çevir' },
+        'tr',
+      ),
+    ).toEqual([
+      { at: 'workflow.transitions.reject.from', set: ['submitted', 'approved'] },
+      { at: 'workflow.transitions.reject.roles', set: ['approver', 'buyer'] },
+      { at: 'workflow.transitions.reject.label.tr', set: 'Geri çevir' },
+    ]);
+    expect(transitionOps(tr('order'), { roles: [], notify: [] })).toEqual([
+      { at: 'workflow.transitions.order.roles', remove: true },
+    ]);
+    expect(
+      transitionOps(tr('order'), { notify: [{ to: 'approver', title: '{subject} ordered' }] }),
+    ).toEqual([
+      {
+        at: 'workflow.transitions.order.notify',
+        set: [{ to: 'approver', title: '{subject} ordered' }],
+      },
+    ]);
+    expect(transitionOps(tr('order'), { from: [] })).toMatch(/from state/);
+    expect(addTransitionOps(wf, 'reopen', 'rejected', 'draft')).toEqual([
+      { at: 'workflow.transitions.reopen', set: { from: 'rejected', to: 'draft' } },
+    ]);
+    expect(addTransitionOps(wf, 'submit', 'draft', 'submitted')).toBe("'submit' already exists");
+    expect(addTransitionOps(wf, 'x', '', 'draft')).toMatch(/pick/);
+    expect(removeTransitionOps(wf, 'order')).toEqual([
+      { at: 'workflow.transitions.order', remove: true },
+    ]);
+    expect(removeTransitionOps({ ...wf, transitions: [tr('order')] }, 'order')).toMatch(
+      /remove the workflow/,
+    );
+    expect(newWorkflowOps('stage', ['new', 'done'])).toEqual([
+      {
+        at: 'workflow',
+        set: { field: 'stage', transitions: { to_done: { from: 'new', to: 'done' } } },
+      },
+    ]);
+    expect(newWorkflowOps('stage', ['new'])).toMatch(/two options/);
+    expect(finalOps(wf, ['ordered'])).toEqual([{ at: 'workflow.final', set: ['ordered'] }]);
+    expect(finalOps(wf, [])).toEqual([]);
+    expect(initialOps(wf, 'draft')).toEqual([{ at: 'workflow.initial', set: 'draft' }]);
+  });
+
+  it('lays out a diagram in columns from the initial state', () => {
+    const g = workflowDiagram(wf, 'draft');
+    expect(g.nodes.map((n) => `${n.state}@${n.x},${n.y}${n.final ? '!' : ''}`)).toEqual([
+      'draft@0,0',
+      'submitted@1,0',
+      'approved@2,0',
+      'rejected@2,1!',
+      'ordered@3,0!',
+    ]);
+    expect(g.edges).toHaveLength(4);
+    expect([g.width, g.height]).toEqual([4, 2]);
+  });
+
+  it('renders as text', () => {
+    expect(renderAccess(permissionRows(prYaml, ROLES), wf).split('\n')).toEqual([
+      'permissions:',
+      '  requester: read, create, update (only own)',
+      '  buyer: read, update',
+      '  approver: read, update',
+      'workflow on status (initial draft; final rejected, ordered):',
+      '  submit: draft -> submitted [requester] notify approver',
+      '  approve: submitted -> approved [approver] notify $creator',
+      '  reject: submitted -> rejected [approver] notify $creator',
+      '  order: approved -> ordered [buyer]',
+    ]);
+    expect(renderAccess([], undefined)).toBe('permissions:\nworkflow: none');
+  });
+});
+
+describe('permission and workflow screen', () => {
+  function setup(files: Record<string, string>, path: string) {
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      signedIn: true,
+      studio: { ok: true, summary: 'ok purchasing', diagnostics: [] },
+      studioFiles: files,
+    });
+    render(<App source={source} initialPath={`/studio/object/${path}`} />);
+  }
+  const save = async () => {
+    const fields = screen.getByRole('region', { name: 'Fields' });
+    await waitFor(() =>
+      expect(within(fields).getByRole('button', { name: 'Save' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    await userEvent.click(within(fields).getByRole('button', { name: 'Save' }));
+    expect(await within(fields).findByText('Saved.')).toBeTruthy();
+  };
+  const ready = (region: HTMLElement, name: string) =>
+    waitFor(() =>
+      expect(within(region).getByRole('checkbox', { name })).toHaveProperty('disabled', false),
+    );
+
+  it('edits the permission matrix and a transition, and draws the diagram', async () => {
+    const files = { 'objects/purchase_request.yaml': prYaml };
+    setup(files, 'purchase_request');
+    const perms = await screen.findByRole('region', { name: 'Permissions' });
+    await userEvent.click(within(perms).getByRole('checkbox', { name: 'buyer delete' }));
+    expect(await screen.findByText('1 unsaved change(s)')).toBeTruthy();
+    const wf = screen.getByRole('region', { name: 'Workflow' });
+    expect(within(wf).getByRole('img', { name: 'State diagram' })).toBeTruthy();
+    await ready(wf, 'order role approver');
+    await userEvent.click(within(wf).getByRole('checkbox', { name: 'order role approver' }));
+    expect(await screen.findByText('2 unsaved change(s)')).toBeTruthy();
+    await userEvent.type(within(wf).getByRole('textbox', { name: 'Transition name' }), 'reopen');
+    await userEvent.selectOptions(within(wf).getByRole('combobox', { name: 'From' }), 'rejected');
+    await userEvent.selectOptions(within(wf).getByRole('combobox', { name: 'To' }), 'draft');
+    await ready(wf, 'order role approver');
+    await userEvent.click(within(wf).getByRole('button', { name: 'Add transition' }));
+    expect(await within(wf).findByText('reopen', { selector: 'p' })).toBeTruthy();
+    await save();
+    const out = files['objects/purchase_request.yaml'];
+    expect(permissionRows(out, ROLES)[1]!.ops).toEqual(['read', 'update', 'delete']);
+    const after = workflowOf(out)!;
+    expect(after.transitions.find((t) => t.name === 'order')!.roles).toEqual(['buyer', 'approver']);
+    expect(after.transitions.at(-1)).toMatchObject({ name: 'reopen', from: ['rejected'] });
+  });
+
+  it('starts a workflow on a select field', async () => {
+    const files = { 'objects/item.yaml': itemYaml };
+    setup(files, 'item');
+    const wf = await screen.findByRole('region', { name: 'Workflow' });
+    expect(within(wf).getByText('No workflow.')).toBeTruthy();
+    await userEvent.click(within(wf).getByRole('button', { name: 'Add workflow on unit' }));
+    expect(await within(wf).findByRole('img', { name: 'State diagram' })).toBeTruthy();
+    await save();
+    expect(workflowOf(files['objects/item.yaml'])).toMatchObject({ field: 'unit' });
+  });
+});

@@ -43,6 +43,9 @@ import {
   renderObjectFields,
   renderStudio,
   studioModel,
+  renderAccess,
+  permissionRows,
+  workflowOf,
   objectViews,
   openView,
   renderViews,
@@ -151,8 +154,13 @@ export async function renderCommand(
     const file = vm.selected?.kind === 'object' ? join(dir, vm.selected.file) : undefined;
     if (file && existsSync(file)) {
       const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);
-      const { rows, error } = objectFields(await readFile(file, 'utf8'), lang, own);
+      const src = await readFile(file, 'utf8');
+      const { rows, error } = objectFields(src, lang, own);
       out.push(error ?? renderObjectFields(rows));
+      if (!error)
+        out.push(
+          renderAccess(permissionRows(src, model.app.roles, own), workflowOf(src, lang, own)),
+        );
     }
     const vfile = vm.selected?.kind === 'view' ? join(dir, vm.selected.file) : undefined;
     if (vfile && existsSync(vfile)) {

@@ -1,0 +1,325 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Studio permission and workflow editor (Phase 7/06): who may do what on an object and its
+ * status workflow, read from the object file text and written back as patch ops.
+ */
+import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
+import { label as i18nLabel, type Lang } from '../i18n.js';
+import type { PatchOp } from './object-editor.js';
+import type { StudioDiagnostic } from './studio.js';
+
+export const OPS = ['read', 'create', 'update', 'delete'] as const;
+
+export interface PermissionRow {
+  role: string;
+  ops: string[];
+  /** Row rule (`own`) or ''. */
+  only: string;
+  /** Written as `all`. */
+  all: boolean;
+  line: number;
+  problems: StudioDiagnostic[];
+}
+
+const text = (n: unknown): string =>
+  isScalar(n) && n.value !== null && n.value !== undefined ? String(n.value) : '';
+const list = (n: unknown): string[] =>
+  isSeq(n) ? n.items.map((i) => text(i)).filter(Boolean) : text(n) ? [text(n)] : [];
+const lineOf = (lc: LineCounter, n: unknown) =>
+  lc.linePos((n as Node | undefined)?.range?.[0] ?? 0).line;
+
+/** One row per app role (and per extra role in the file), in app role order. */
+export function permissionRows(
+  source: string,
+  roles: readonly string[],
+  diagnostics: StudioDiagnostic[] = [],
+): PermissionRow[] {
+  const lc = new LineCounter();
+  const doc = parseDocument(source, { lineCounter: lc });
+  const perms = doc.get('permissions', true);
+  const seen = isMap(perms) ? perms.items.map((p) => text(p.key)) : [];
+  const all = [...roles, ...seen.filter((r) => !roles.includes(r))];
+  return all.map((role) => {
+    const pair = isMap(perms) ? perms.items.find((p) => text(p.key) === role) : undefined;
+    const v = pair?.value;
+    const rule = isMap(v) ? v.get('ops', true) : v;
+    const isAll = text(rule) === 'all';
+    const line = pair ? lineOf(lc, pair.key) : 0;
+    return {
+      role,
+      ops: isAll ? [...OPS] : list(rule),
+      only: isMap(v) ? text(v.get('only', true)) : '',
+      all: isAll,
+      line,
+      problems: line ? diagnostics.filter((d) => d.line === line) : [],
+    };
+  });
+}
+
+/** Ops that give `row.role` exactly `ops` with row rule `only` (empty ops: no access). */
+export function permissionOps(row: PermissionRow, ops: string[], only: string): PatchOp[] {
+  const sorted = OPS.filter((o) => ops.includes(o));
+  if (sorted.join(',') === row.ops.join(',') && only === row.only) return [];
+  const at = `permissions.${row.role}`;
+  if (!sorted.length) return row.line ? [{ at, remove: true }] : [];
+  const value = sorted.length === OPS.length && !only ? 'all' : [...sorted];
+  return [{ at, set: only ? { ops: value, only } : value }];
+}
+
+export interface Transition {
+  name: string;
+  from: string[];
+  to: string;
+  roles: string[];
+  label: string;
+  labelMap: boolean;
+  notify: { to: string; title: string }[];
+  line: number;
+  problems: StudioDiagnostic[];
+}
+
+export interface Workflow {
+  field: string;
+  initial: string;
+  final: string[];
+  transitions: Transition[];
+  /** Options of the workflow field, in order. */
+  states: string[];
+}
+
+/** The object's workflow; undefined when it has none. */
+export function workflowOf(
+  source: string,
+  lang: Lang = 'en',
+  diagnostics: StudioDiagnostic[] = [],
+): Workflow | undefined {
+  const lc = new LineCounter();
+  const doc = parseDocument(source, { lineCounter: lc });
+  const wf = doc.get('workflow', true);
+  if (!isMap(wf)) return undefined;
+  const field = text(wf.get('field', true));
+  const opts = doc.getIn(['fields', field, 'options'], true);
+  const states = isSeq(opts)
+    ? opts.items.map((o) => (isMap(o) ? text(o.get('value', true)) : text(o))).filter(Boolean)
+    : [];
+  const tr = wf.get('transitions', true);
+  const transitions: Transition[] = [];
+  if (isMap(tr))
+    for (const p of tr.items) {
+      const v = p.value;
+      if (!isMap(v)) continue;
+      const lbl = v.get('label', true);
+      const notify = v.get('notify', true);
+      const start = (p.key as Node).range?.[0] ?? 0;
+      const end = (v as Node).range?.[1] ?? start;
+      const line = lc.linePos(start).line;
+      const endLine = Math.max(line, lc.linePos(Math.max(start, end - 1)).line);
+      const name = text(p.key);
+      transitions.push({
+        name,
+        from: list(v.get('from', true)),
+        to: text(v.get('to', true)),
+        roles: list(v.get('roles', true)),
+        label: isMap(lbl)
+          ? i18nLabel(lbl.toJSON() as Record<string, string>, lang)
+          : text(lbl) || name,
+        labelMap: isMap(lbl),
+        notify: isSeq(notify)
+          ? notify.items.map((n) => ({
+              to: isMap(n) ? text(n.get('to', true)) : '',
+              title: isMap(n) ? text(n.get('title', true)) : '',
+            }))
+          : [],
+        line,
+        problems: diagnostics.filter((d) => d.line >= line && d.line <= endLine),
+      });
+    }
+  return {
+    field,
+    initial: text(wf.get('initial', true)),
+    final: list(wf.get('final', true)),
+    transitions,
+    states,
+  };
+}
+
+const tat = (name: string, key?: string) => `workflow.transitions.${name}${key ? `.${key}` : ''}`;
+const oneOrMany = (xs: string[]) => (xs.length === 1 ? xs[0]! : xs);
+
+export interface TransitionEdit {
+  from?: string[];
+  to?: string;
+  roles?: string[];
+  label?: string;
+  notify?: { to: string; title: string }[];
+}
+
+/** Ops that make transition `cur` look like `next` (only what changed). */
+export function transitionOps(
+  cur: Transition,
+  next: TransitionEdit,
+  lang: Lang = 'en',
+): PatchOp[] | string {
+  const ops: PatchOp[] = [];
+  const n = cur.name;
+  if (next.from && next.from.join(',') !== cur.from.join(',')) {
+    if (!next.from.length) return `'${n}' needs a from state`;
+    ops.push({ at: tat(n, 'from'), set: oneOrMany(next.from) });
+  }
+  if (next.to !== undefined && next.to !== cur.to) {
+    if (!next.to) return `'${n}' needs a to state`;
+    ops.push({ at: tat(n, 'to'), set: next.to });
+  }
+  if (next.roles && next.roles.join(',') !== cur.roles.join(','))
+    ops.push(
+      next.roles.length
+        ? { at: tat(n, 'roles'), set: next.roles }
+        : { at: tat(n, 'roles'), remove: true },
+    );
+  if (next.label !== undefined && next.label.trim() !== cur.label) {
+    const l = next.label.trim();
+    if (!l) ops.push({ at: tat(n, 'label'), remove: true });
+    else ops.push({ at: tat(n, cur.labelMap ? `label.${lang}` : 'label'), set: l });
+  }
+  if (next.notify && JSON.stringify(next.notify) !== JSON.stringify(cur.notify)) {
+    const keep = next.notify.filter((x) => x.to.trim() && x.title.trim());
+    ops.push(
+      keep.length ? { at: tat(n, 'notify'), set: keep } : { at: tat(n, 'notify'), remove: true },
+    );
+  }
+  return ops;
+}
+
+const NAME_RE = /^[a-z][a-z0-9_]*$/;
+
+export function addTransitionOps(
+  wf: Workflow,
+  name: string,
+  from: string,
+  to: string,
+): PatchOp[] | string {
+  const n = name.trim();
+  if (!NAME_RE.test(n)) return 'use lower-case letters, digits and _ (start with a letter)';
+  if (wf.transitions.some((x) => x.name === n)) return `'${n}' already exists`;
+  if (!from || !to) return 'pick the from and to states';
+  return [{ at: tat(n), set: { from, to } }];
+}
+
+export const removeTransitionOps = (wf: Workflow, name: string): PatchOp[] | string =>
+  wf.transitions.length > 1
+    ? [{ at: tat(name), remove: true }]
+    : 'a workflow needs a transition: remove the workflow instead';
+
+/** Ops for a first workflow on select field `field`: its first two options, one transition. */
+export function newWorkflowOps(field: string, states: string[]): PatchOp[] | string {
+  if (states.length < 2) return `'${field}' needs two options for a workflow`;
+  return [
+    {
+      at: 'workflow',
+      set: { field, transitions: { [`to_${states[1]}`]: { from: states[0], to: states[1] } } },
+    },
+  ];
+}
+
+export function finalOps(wf: Workflow, final: string[]): PatchOp[] {
+  const sorted = wf.states.filter((s) => final.includes(s));
+  if (sorted.join(',') === wf.final.join(',')) return [];
+  return sorted.length
+    ? [{ at: 'workflow.final', set: sorted }]
+    : [{ at: 'workflow.final', remove: true }];
+}
+
+export function initialOps(wf: Workflow, initial: string): PatchOp[] {
+  if (initial === wf.initial) return [];
+  return initial
+    ? [{ at: 'workflow.initial', set: initial }]
+    : [{ at: 'workflow.initial', remove: true }];
+}
+
+/** States with no way out when `final` is not written. */
+export function finalStates(wf: Workflow): string[] {
+  if (wf.final.length) return wf.final;
+  const out = new Set(wf.transitions.flatMap((t) => t.from));
+  return wf.states.filter((s) => !out.has(s));
+}
+
+export interface DiagramNode {
+  state: string;
+  x: number;
+  y: number;
+  initial: boolean;
+  final: boolean;
+}
+
+export interface DiagramEdge {
+  name: string;
+  label: string;
+  from: string;
+  to: string;
+}
+
+/** Layered layout: columns by distance from the initial state, rows in option order. */
+export function workflowDiagram(
+  wf: Workflow,
+  defaultState = '',
+): { nodes: DiagramNode[]; edges: DiagramEdge[]; width: number; height: number } {
+  const initial = wf.initial || defaultState || wf.states[0] || '';
+  const rank = new Map<string, number>([[initial, 0]]);
+  const queue = [initial];
+  while (queue.length) {
+    const s = queue.shift()!;
+    for (const t of wf.transitions)
+      if (t.from.includes(s) && !rank.has(t.to)) {
+        rank.set(t.to, rank.get(s)! + 1);
+        queue.push(t.to);
+      }
+  }
+  const states = [
+    ...wf.states,
+    ...wf.transitions.flatMap((t) => [...t.from, t.to]).filter((s) => !wf.states.includes(s)),
+  ].filter((s, i, a) => a.indexOf(s) === i);
+  const maxRank = Math.max(0, ...rank.values());
+  const finals = new Set(finalStates(wf));
+  const rows = new Map<number, number>();
+  const nodes = states.map((state) => {
+    const r = rank.get(state) ?? maxRank + 1;
+    const row = rows.get(r) ?? 0;
+    rows.set(r, row + 1);
+    return { state, x: r, y: row, initial: state === initial, final: finals.has(state) };
+  });
+  const edges = wf.transitions.flatMap((t) =>
+    t.from.map((from) => ({ name: t.name, label: t.label, from, to: t.to })),
+  );
+  return {
+    nodes,
+    edges,
+    width: Math.max(...nodes.map((n) => n.x), 0) + 1,
+    height: Math.max(...[...rows.values()], 1),
+  };
+}
+
+/** Text form of the permissions and the workflow (D-044). */
+export function renderAccess(rows: PermissionRow[], wf: Workflow | undefined): string {
+  const lines = ['permissions:'];
+  for (const r of rows) {
+    const ops = r.all ? 'all' : r.ops.length ? r.ops.join(', ') : '—';
+    lines.push(`  ${r.role}: ${ops}${r.only ? ` (only ${r.only})` : ''}`);
+    for (const p of r.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
+  }
+  if (!wf) {
+    lines.push('workflow: none');
+    return lines.join('\n');
+  }
+  const head = [
+    `initial ${wf.initial || wf.states[0] || '?'}`,
+    `final ${finalStates(wf).join(', ')}`,
+  ];
+  lines.push(`workflow on ${wf.field} (${head.join('; ')}):`);
+  for (const t of wf.transitions) {
+    const who = t.roles.length ? ` [${t.roles.join(', ')}]` : '';
+    const notify = t.notify.length ? ` notify ${t.notify.map((n) => n.to).join(', ')}` : '';
+    lines.push(`  ${t.name}: ${t.from.join('|')} -> ${t.to}${who}${notify}`);
+    for (const p of t.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
+  }
+  return lines.join('\n');
+}

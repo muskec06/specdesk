@@ -22,6 +22,7 @@ import {
 } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
+import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
 import { useStudioDraft } from './studio-draft.js';
 
 /**
@@ -51,88 +52,92 @@ export function ObjectEditor({ path, checked }: { path: string; checked: StudioD
   };
 
   return (
-    <section aria-label={t('studio.fields', lang)} className="flex flex-col gap-3">
-      <h3 className="font-semibold">{t('studio.fields', lang)}</h3>
-      {d.bar}
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
-      <div className="flex flex-wrap items-end gap-3" key={`head/${d.version}`}>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('studio.objectLabel', lang)}
-          <Input
-            defaultValue={head.label}
-            onBlur={(e) => add(headOps(head, { label: e.target.value }, lang))}
-            className="w-56"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('studio.titleField', lang)}
-          <NativeSelect
-            value={head.titleField}
-            onChange={(e) => add(headOps(head, { titleField: e.target.value }, lang))}
-            className="w-48"
-          >
-            <option value="">—</option>
+    <div className="flex flex-col gap-6">
+      <section aria-label={t('studio.fields', lang)} className="flex flex-col gap-3">
+        <h3 className="font-semibold">{t('studio.fields', lang)}</h3>
+        {d.bar}
+        {error ? <p className="text-sm text-danger">{error}</p> : null}
+        <div className="flex flex-wrap items-end gap-3" key={`head/${d.version}`}>
+          <label className="flex flex-col gap-1 text-sm">
+            {t('studio.objectLabel', lang)}
+            <Input
+              defaultValue={head.label}
+              onBlur={(e) => add(headOps(head, { label: e.target.value }, lang))}
+              className="w-56"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {t('studio.titleField', lang)}
+            <NativeSelect
+              value={head.titleField}
+              onChange={(e) => add(headOps(head, { titleField: e.target.value }, lang))}
+              className="w-48"
+            >
+              <option value="">—</option>
+              {rows.map((r) => (
+                <option key={r.name} value={r.name}>
+                  {r.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+        </div>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-muted">
+              <th className="py-1 pr-2">{t('studio.name', lang)}</th>
+              <th className="py-1 pr-2">{t('studio.type', lang)}</th>
+              <th className="py-1 pr-2">{t('studio.label', lang)}</th>
+              <th className="py-1 pr-2">{t('studio.required', lang)}</th>
+              <th className="py-1 pr-2">{t('studio.unique', lang)}</th>
+              <th className="py-1 pr-2">{t('studio.default', lang)}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
             {rows.map((r) => (
-              <option key={r.name} value={r.name}>
-                {r.name}
+              <FieldLine
+                key={`${r.name}/${d.version}`}
+                row={r}
+                targets={targets}
+                onEdit={edit}
+                onOps={add}
+                onRename={rename}
+              />
+            ))}
+          </tbody>
+        </table>
+        <div className="flex flex-wrap items-end gap-2">
+          <Input
+            aria-label={t('studio.newName', lang)}
+            placeholder={t('studio.newName', lang)}
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') addField();
+            }}
+            className="w-48"
+          />
+          <NativeSelect
+            aria-label={t('studio.newType', lang)}
+            value={newType}
+            onChange={(e) => setNewType(e.target.value)}
+            className="w-36"
+          >
+            {FIELD_TYPES.map((x) => (
+              <option key={x} value={x}>
+                {x}
               </option>
             ))}
           </NativeSelect>
-        </label>
-      </div>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-muted">
-            <th className="py-1 pr-2">{t('studio.name', lang)}</th>
-            <th className="py-1 pr-2">{t('studio.type', lang)}</th>
-            <th className="py-1 pr-2">{t('studio.label', lang)}</th>
-            <th className="py-1 pr-2">{t('studio.required', lang)}</th>
-            <th className="py-1 pr-2">{t('studio.unique', lang)}</th>
-            <th className="py-1 pr-2">{t('studio.default', lang)}</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <FieldLine
-              key={`${r.name}/${d.version}`}
-              row={r}
-              targets={targets}
-              onEdit={edit}
-              onOps={add}
-              onRename={rename}
-            />
-          ))}
-        </tbody>
-      </table>
-      <div className="flex flex-wrap items-end gap-2">
-        <Input
-          aria-label={t('studio.newName', lang)}
-          placeholder={t('studio.newName', lang)}
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') addField();
-          }}
-          className="w-48"
-        />
-        <NativeSelect
-          aria-label={t('studio.newType', lang)}
-          value={newType}
-          onChange={(e) => setNewType(e.target.value)}
-          className="w-36"
-        >
-          {FIELD_TYPES.map((x) => (
-            <option key={x} value={x}>
-              {x}
-            </option>
-          ))}
-        </NativeSelect>
-        <Button variant="secondary" onClick={addField} disabled={!newName.trim()}>
-          {t('studio.addField', lang)}
-        </Button>
-      </div>
-    </section>
+          <Button variant="secondary" onClick={addField} disabled={!newName.trim()}>
+            {t('studio.addField', lang)}
+          </Button>
+        </div>
+      </section>
+      <PermissionsEditor d={d} />
+      <WorkflowEditor d={d} fields={rows} />
+    </div>
   );
 }
 

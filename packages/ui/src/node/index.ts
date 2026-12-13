@@ -125,3 +125,22 @@ export {
   type SortKey,
   type ViewRow,
 } from '../model/view-editor.js';
+export {
+  OPS,
+  addTransitionOps,
+  finalOps,
+  finalStates,
+  initialOps,
+  newWorkflowOps,
+  permissionOps,
+  permissionRows,
+  removeTransitionOps,
+  renderAccess,
+  transitionOps,
+  workflowDiagram,
+  workflowOf,
+  type PermissionRow,
+  type Transition,
+  type TransitionEdit,
+  type Workflow,
+} from '../model/access-editor.js';

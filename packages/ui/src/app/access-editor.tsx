@@ -1,0 +1,473 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useState } from 'react';
+import { Button } from '../components/button.js';
+import { Checkbox, Input, NativeSelect } from '../components/fields.js';
+import { t } from '../i18n.js';
+import {
+  OPS,
+  addTransitionOps,
+  finalOps,
+  finalStates,
+  initialOps,
+  newWorkflowOps,
+  permissionOps,
+  permissionRows,
+  removeTransitionOps,
+  transitionOps,
+  workflowDiagram,
+  workflowOf,
+  type Transition,
+  type Workflow,
+} from '../model/access-editor.js';
+import type { FieldRow } from '../model/object-editor.js';
+import { useApp } from './context.js';
+import type { StudioDraft } from './studio-draft.js';
+
+/** Roles × operations of one object, with the `own` row rule (Phase 7/06). */
+export function PermissionsEditor({ d }: { d: StudioDraft }) {
+  const { lang, model } = useApp();
+  const rows = permissionRows(d.text ?? '', model.app.roles, d.diagnostics);
+  return (
+    <section aria-label={t('studio.permissions', lang)} className="flex flex-col gap-2">
+      <h3 className="font-semibold">{t('studio.permissions', lang)}</h3>
+      <fieldset disabled={d.pendingCheck} className="contents">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-muted">
+              <th className="py-1 pr-2">{t('studio.role', lang)}</th>
+              {OPS.map((o) => (
+                <th key={o} className="py-1 pr-2">
+                  {o}
+                </th>
+              ))}
+              <th className="py-1 pr-2">{t('studio.rowRule', lang)}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.role}/${d.version}`} className="border-t border-border align-top">
+                <td className="py-1 pr-2 font-mono">
+                  {r.role}
+                  {r.problems.map((p, i) => (
+                    <p key={i} className="font-sans text-xs text-danger">
+                      {p.code} {p.message}
+                    </p>
+                  ))}
+                </td>
+                {OPS.map((o) => (
+                  <td key={o} className="py-1 pr-2">
+                    <Checkbox
+                      aria-label={`${r.role} ${o}`}
+                      checked={r.ops.includes(o)}
+                      onCheckedChange={(v) =>
+                        d.add(
+                          permissionOps(
+                            r,
+                            v === true ? [...r.ops, o] : r.ops.filter((x) => x !== o),
+                            r.only,
+                          ),
+                        )
+                      }
+                    />
+                  </td>
+                ))}
+                <td className="py-1 pr-2">
+                  <NativeSelect
+                    aria-label={`${r.role} ${t('studio.rowRule', lang)}`}
+                    value={r.only}
+                    disabled={!r.ops.length}
+                    onChange={(e) => d.add(permissionOps(r, r.ops, e.target.value))}
+                    className="w-40"
+                  >
+                    <option value="">{t('studio.allRows', lang)}</option>
+                    <option value="own">{t('studio.ownRows', lang)}</option>
+                  </NativeSelect>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </fieldset>
+    </section>
+  );
+}
+
+/** Status workflow of one object: transitions and a state diagram drawn from the spec. */
+export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow[] }) {
+  const { lang, model } = useApp();
+  const [name, setName] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const wf = workflowOf(d.text ?? '', lang, d.diagnostics);
+  const selects = fields.filter((f) => f.type === 'select');
+  const optionsOf = (f: FieldRow) => (f.settings['options'] ?? '').split('|').filter(Boolean);
+  return (
+    <section aria-label={t('studio.workflow', lang)} className="flex flex-col gap-2">
+      <h3 className="font-semibold">{t('studio.workflow', lang)}</h3>
+      <fieldset disabled={d.pendingCheck} className="contents">
+        {!wf ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">{t('studio.noWorkflow', lang)}</span>
+            {selects.map((f) => (
+              <Button
+                key={f.name}
+                variant="secondary"
+                size="sm"
+                onClick={() => d.add(newWorkflowOps(f.name, optionsOf(f)))}
+              >
+                {t('studio.addWorkflow', lang, { field: f.name })}
+              </Button>
+            ))}
+          </div>
+        ) : (
+          <div key={d.version} className="flex flex-col gap-3 text-sm">
+            <div className="flex flex-wrap items-end gap-3">
+              <span>
+                {t('studio.workflowField', lang)}: <code>{wf.field}</code>
+              </span>
+              <label className="flex flex-col gap-1">
+                {t('studio.initial', lang)}
+                <NativeSelect
+                  value={wf.initial}
+                  onChange={(e) => d.add(initialOps(wf, e.target.value))}
+                  className="w-40"
+                >
+                  <option value="">{t('studio.byDefault', lang)}</option>
+                  {wf.states.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+              <div
+                role="group"
+                aria-label={t('studio.final', lang)}
+                className="flex flex-col gap-1"
+              >
+                <span>
+                  {t('studio.final', lang)}
+                  {wf.final.length ? '' : ` (${t('studio.byDefault', lang)})`}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {wf.states.map((s) => (
+                    <label key={s} className="flex items-center gap-1">
+                      <Checkbox
+                        aria-label={`${s} ${t('studio.final', lang)}`}
+                        checked={finalStates(wf).includes(s)}
+                        onCheckedChange={(v) => {
+                          const cur = finalStates(wf);
+                          d.add(
+                            finalOps(wf, v === true ? [...cur, s] : cur.filter((x) => x !== s)),
+                          );
+                        }}
+                      />
+                      {s}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <Diagram
+              wf={wf}
+              defaultState={fields.find((f) => f.name === wf.field)?.default ?? ''}
+            />
+            <table className="w-full">
+              <thead>
+                <tr className="text-left text-muted">
+                  <th className="py-1 pr-2">{t('studio.transition', lang)}</th>
+                  <th className="py-1 pr-2">{t('studio.from', lang)}</th>
+                  <th className="py-1 pr-2">{t('studio.to', lang)}</th>
+                  <th className="py-1 pr-2">{t('studio.roles', lang)}</th>
+                  <th className="py-1 pr-2">{t('studio.notify', lang)}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {wf.transitions.map((tr) => (
+                  <TransitionLine
+                    key={tr.name}
+                    wf={wf}
+                    tr={tr}
+                    roles={model.app.roles}
+                    onOps={d.add}
+                  />
+                ))}
+              </tbody>
+            </table>
+            <div
+              role="group"
+              aria-label={t('studio.newTransition', lang)}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <Input
+                aria-label={t('studio.transitionName', lang)}
+                placeholder={t('studio.transitionName', lang)}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-40"
+              />
+              <StateSelect
+                label={t('studio.from', lang)}
+                states={wf.states}
+                value={from}
+                onChange={setFrom}
+              />
+              <StateSelect
+                label={t('studio.to', lang)}
+                states={wf.states}
+                value={to}
+                onChange={setTo}
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  const r = addTransitionOps(wf, name, from, to);
+                  d.add(r);
+                  if (typeof r !== 'string') setName('');
+                }}
+              >
+                {t('studio.addTransition', lang)}
+              </Button>
+            </div>
+          </div>
+        )}
+      </fieldset>
+    </section>
+  );
+}
+
+function StateSelect({
+  label,
+  states,
+  value,
+  onChange,
+}: {
+  label: string;
+  states: string[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <NativeSelect
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="w-36"
+    >
+      <option value="">{label}</option>
+      {states.map((s) => (
+        <option key={s} value={s}>
+          {s}
+        </option>
+      ))}
+    </NativeSelect>
+  );
+}
+
+function TransitionLine({
+  wf,
+  tr,
+  roles,
+  onOps,
+}: {
+  wf: Workflow;
+  tr: Transition;
+  roles: string[];
+  onOps: StudioDraft['add'];
+}) {
+  const { lang } = useApp();
+  const edit = (e: Parameters<typeof transitionOps>[1]) => onOps(transitionOps(tr, e, lang));
+  return (
+    <tr className="border-t border-border align-top">
+      <td className="py-1 pr-2">
+        <p className="font-mono">{tr.name}</p>
+        <Input
+          aria-label={`${tr.name} ${t('studio.label', lang)}`}
+          defaultValue={tr.label}
+          onBlur={(e) => edit({ label: e.target.value })}
+          className="w-36"
+        />
+        {tr.problems.map((p, i) => (
+          <p key={i} className="text-xs text-danger">
+            {p.code} {p.message}
+          </p>
+        ))}
+      </td>
+      <td className="py-1 pr-2">
+        <div className="flex flex-col">
+          {wf.states.map((s) => (
+            <label key={s} className="flex items-center gap-1">
+              <Checkbox
+                aria-label={`${tr.name} from ${s}`}
+                checked={tr.from.includes(s)}
+                onCheckedChange={(v) =>
+                  edit({
+                    from: wf.states.filter((x) => (x === s ? v === true : tr.from.includes(x))),
+                  })
+                }
+              />
+              {s}
+            </label>
+          ))}
+        </div>
+      </td>
+      <td className="py-1 pr-2">
+        <NativeSelect
+          aria-label={`${tr.name} ${t('studio.to', lang)}`}
+          value={tr.to}
+          onChange={(e) => edit({ to: e.target.value })}
+          className="w-32"
+        >
+          {wf.states.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </NativeSelect>
+      </td>
+      <td className="py-1 pr-2">
+        <div className="flex flex-col">
+          {roles.map((r) => (
+            <label key={r} className="flex items-center gap-1">
+              <Checkbox
+                aria-label={`${tr.name} role ${r}`}
+                checked={tr.roles.includes(r)}
+                onCheckedChange={(v) =>
+                  edit({
+                    roles: roles.filter((x) => (x === r ? v === true : tr.roles.includes(x))),
+                  })
+                }
+              />
+              {r}
+            </label>
+          ))}
+          {tr.roles.length ? null : (
+            <span className="text-xs text-muted">{t('studio.rolesDefault', lang)}</span>
+          )}
+        </div>
+      </td>
+      <td className="py-1 pr-2">
+        <Input
+          aria-label={`${tr.name} ${t('studio.notify', lang)}`}
+          defaultValue={tr.notify.map((n) => `${n.to}: ${n.title}`).join('; ')}
+          placeholder="approver: {record_name} needs approval"
+          onBlur={(e) =>
+            edit({
+              notify: e.target.value
+                .split(';')
+                .map((x) => x.trim())
+                .filter(Boolean)
+                .map((x) => {
+                  const i = x.indexOf(':');
+                  return i < 0
+                    ? { to: x, title: '' }
+                    : { to: x.slice(0, i).trim(), title: x.slice(i + 1).trim() };
+                }),
+            })
+          }
+          className="w-64"
+        />
+      </td>
+      <td className="py-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`${tr.name} ${t('studio.remove', lang)}`}
+          onClick={() => onOps(removeTransitionOps(wf, tr.name))}
+        >
+          ×
+        </Button>
+      </td>
+    </tr>
+  );
+}
+
+const W = 140;
+const H = 56;
+const BOX = { w: 104, h: 32 };
+
+/** State diagram laid out from the spec (no free drawing). */
+function Diagram({ wf, defaultState }: { wf: Workflow; defaultState: string }) {
+  const { lang } = useApp();
+  const g = workflowDiagram(wf, defaultState);
+  const at = new Map(g.nodes.map((n) => [n.state, n]));
+  const cx = (x: number) => x * W + 12 + BOX.w / 2;
+  const cy = (y: number) => y * H + 12 + BOX.h / 2;
+  return (
+    <svg
+      role="img"
+      aria-label={t('studio.diagram', lang)}
+      width={g.width * W + 24}
+      height={g.height * H + 24}
+      className="max-w-full rounded-sd-sm border border-border bg-surface-2 text-xs"
+    >
+      <defs>
+        <marker
+          id="sd-arrow"
+          viewBox="0 0 8 8"
+          refX="8"
+          refY="4"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto"
+        >
+          <path d="M0 0 L8 4 L0 8 z" className="fill-muted" />
+        </marker>
+      </defs>
+      {g.edges.map((e, i) => {
+        const a = at.get(e.from);
+        const b = at.get(e.to);
+        if (!a || !b) return null;
+        const [x1, y1, x2, y2] = [cx(a.x), cy(a.y), cx(b.x), cy(b.y)];
+        // Stop the line at the target box edge.
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const k = Math.min(
+          dx ? BOX.w / 2 / Math.abs(dx) : Infinity,
+          dy ? BOX.h / 2 / Math.abs(dy) : Infinity,
+          1,
+        );
+        return (
+          <g key={i}>
+            <title>{`${e.name}: ${e.from} → ${e.to}`}</title>
+            <line
+              x1={x1 + dx * k}
+              y1={y1 + dy * k}
+              x2={x2 - dx * k}
+              y2={y2 - dy * k}
+              strokeWidth={2}
+              className="stroke-muted"
+              markerEnd="url(#sd-arrow)"
+            />
+            <text
+              x={(x1 + x2) / 2}
+              y={(y1 + y2) / 2 - 4}
+              textAnchor="middle"
+              className="fill-current"
+            >
+              {e.label}
+            </text>
+          </g>
+        );
+      })}
+      {g.nodes.map((n) => (
+        <g key={n.state}>
+          <rect
+            x={n.x * W + 12}
+            y={n.y * H + 12}
+            width={BOX.w}
+            height={BOX.h}
+            rx={6}
+            strokeWidth={n.final ? 3 : 1}
+            className={n.initial ? 'fill-accent-soft stroke-accent' : 'fill-surface stroke-border'}
+          />
+          <text x={cx(n.x)} y={cy(n.y) + 4} textAnchor="middle" className="fill-current font-mono">
+            {n.state}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
