@@ -7,14 +7,14 @@ Delivery date: —
 Status: Draft (read-only)
 -- Items --
 Items*: 3 row(s)
-  | Item    | Quantity | Unit price | Tax rate (%) | Amount |
-  | Bravo 3 |  564.605 |    €374.78 |           20 |        |
-  | Fjord 1 |  684.418 |    €375.70 |           20 |        |
-  | Bravo 3 |  550.662 |    €686.18 |        49.69 |        |
+  | Item    | Quantity | Unit price | Tax rate (%) |      Amount |
+  | Bravo 3 |  564.605 |    €374.78 |           20 | €211,602.66 |
+  | Fjord 1 |  684.418 |    €375.70 |           20 | €257,135.84 |
+  | Bravo 3 |  550.662 |    €686.18 |        49.69 | €377,853.25 |
 -- Totals --
-Subtotal: — (read-only)
-Tax: — (read-only)
-Total: — (read-only)
+Subtotal: €846,591.75 (read-only)
+Tax: €281,502.98 (read-only)
+Total: €1,128,094.73 (read-only)
 == Approval and notes ==
 Approved by: — (read-only)
 Notes: Alpha notes for record 5.

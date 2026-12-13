@@ -10,6 +10,7 @@ import { recordName } from './naming.js';
 import { LIST_LIMIT, queryableFields, type Condition, type ListQuery } from './query.js';
 import { demand, type Access } from './permissions.js';
 import { isUuid, uuidv7 } from './uuid.js';
+import { computeRows, computeTop, hasComputed } from './compute.js';
 import { ValidationError, validateRecord, type Validated, type WriteOptions } from './validate.js';
 
 /** Who is acting. Every query is limited to `tenantId` (D-020). */
@@ -223,11 +224,29 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
     if (issues.length) throw new ValidationError(issues);
   }
 
+  /**
+   * Adds computed values to a write (D-066): rows being written get their row fields; parent
+   * fields come from the stored record (update) merged with the written values.
+   */
+  function withComputed(
+    def: ObjectDef,
+    values: Record<string, unknown>,
+    before: Doc | undefined,
+    now: Date,
+  ): void {
+    for (const f of def.fields)
+      if (f.type === 'table' && Array.isArray(values[f.name]))
+        computeRows(def, f.name, values[f.name] as Record<string, unknown>[], now);
+    Object.assign(values, computeTop(def, { ...before, ...values }, now));
+  }
+
   return {
     async insert(ctx, object, input, opts = {}) {
       const o = info(object);
       demand(o.def, ctx.roles, 'create');
       const checked = validateRecord(o.def, input, 'insert', opts);
+      if (hasComputed(o.def))
+        withComputed(o.def, checked.values, undefined, opts.now ?? new Date());
       const { cols, children } = split(object, o, checked.values);
       const id = uuidv7();
       const names = [
@@ -281,16 +300,18 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       checkId(object, id);
       const { version, ...rest } = patch;
       const checked = validateRecord(o.def, rest, 'update', opts);
-      const { cols, children } = split(object, o, checked.values);
-      const sets = [
-        ...cols.map(([k, v]) => sql`${ident(k)} = ${v}`),
-        sql`version = version + 1`,
-        sql`updated_at = now()`,
-        sql`updated_by = ${ctx.userId ?? null}`,
-      ];
       return db.transaction(async (tx) => {
         await checkLinks(tx, ctx, checked);
         const before = await read(tx, ctx, object, id, scope);
+        if (before && hasComputed(o.def))
+          withComputed(o.def, checked.values, before, opts.now ?? new Date());
+        const { cols, children } = split(object, o, checked.values);
+        const sets = [
+          ...cols.map(([k, v]) => sql`${ident(k)} = ${v}`),
+          sql`version = version + 1`,
+          sql`updated_at = now()`,
+          sql`updated_by = ${ctx.userId ?? null}`,
+        ];
         const done = await guard(o.table, object, () =>
           tx.query(sql`UPDATE ${ref(o.table)} SET ${join(sets)}
             WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND version = ${version}${scope}

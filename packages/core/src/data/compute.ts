@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Stored computed fields (D-063, D-066): per object a plan of parsed, typed expressions in
+ * dependency order — child-row fields first, then parent fields. Values are stored as
+ * plain text (decimals) rounded to the field's places.
+ */
+import {
+  checkExpr,
+  evaluate,
+  exprRefs,
+  exprTypeOf,
+  parseExpr,
+  plainValue,
+  type Expr,
+  type ExprScope,
+  type ExprType,
+  type Field,
+  type ObjectDef,
+} from '@specdesk/spec';
+
+interface Step {
+  field: Field;
+  expr: Expr;
+}
+
+interface Plan {
+  /** Parent computed fields in dependency order. */
+  top: Step[];
+  /** Child-row computed fields per table field, in dependency order. */
+  rows: Map<string, Step[]>;
+}
+
+const SYSTEM: [string, ExprType][] = [
+  ['id', 'string'],
+  ['record_name', 'string'],
+  ['created_by', 'string'],
+  ['updated_by', 'string'],
+  ['created_at', 'datetime'],
+  ['updated_at', 'datetime'],
+];
+
+const plans = new WeakMap<ObjectDef, Plan>();
+
+function typed(fields: readonly Field[]): Map<string, ExprType | 'table'> {
+  const out = new Map<string, ExprType | 'table'>();
+  for (const f of fields) {
+    const t = exprTypeOf(f.type);
+    if (t) out.set(f.name, t);
+  }
+  return out;
+}
+
+/** Orders steps so every computed field comes after the computed fields it reads. */
+function ordered(steps: Step[], key: (ref: string) => string): Step[] {
+  const by = new Map(steps.map((s) => [s.field.name, s]));
+  const out: Step[] = [];
+  const seen = new Set<string>();
+  const visit = (s: Step) => {
+    if (seen.has(s.field.name)) return;
+    seen.add(s.field.name);
+    for (const r of exprRefs(s.expr)) {
+      const dep = by.get(key(r));
+      if (dep) visit(dep);
+    }
+    out.push(s);
+  };
+  steps.forEach(visit);
+  return out;
+}
+
+/** The computed-field plan of an object (cached; the spec checker has already passed). */
+export function computePlan(def: ObjectDef): Plan {
+  const cached = plans.get(def);
+  if (cached) return cached;
+  const tables = new Map<string, Map<string, ExprType>>();
+  const rows = new Map<string, Step[]>();
+  for (const f of def.fields) {
+    if (f.type !== 'table') continue;
+    const children = f.fields ?? [];
+    tables.set(f.name, typed(children) as Map<string, ExprType>);
+    const scope: ExprScope = { fields: typed(children), tables: new Map() };
+    const steps = children
+      .filter((c) => c.computed !== undefined)
+      .map((c) => {
+        const expr = parseExpr(c.computed!);
+        checkExpr(expr, scope);
+        return { field: c, expr };
+      });
+    if (steps.length)
+      rows.set(
+        f.name,
+        ordered(steps, (r) => r),
+      );
+  }
+  const scope: ExprScope = { fields: new Map([...SYSTEM, ...typed(def.fields)]), tables };
+  const top = def.fields
+    .filter((f) => f.computed !== undefined)
+    .map((f) => {
+      const expr = parseExpr(f.computed!);
+      checkExpr(expr, scope);
+      return { field: f, expr };
+    });
+  const plan = { top: ordered(top, (r) => r), rows };
+  plans.set(def, plan);
+  return plan;
+}
+
+/** Places a computed value keeps: int 0, money 2 (minor unit, D-066), decimal its scale. */
+export function placesOf(f: Field): number | undefined {
+  if (f.type === 'int') return 0;
+  if (f.type === 'money') return 2;
+  if (f.type === 'decimal') return f.scale ?? 6;
+  return undefined;
+}
+
+function store(f: Field, v: ReturnType<typeof evaluate>): unknown {
+  const plain = plainValue(v, placesOf(f));
+  return f.type === 'int' && typeof plain === 'string' ? Number(plain) : plain;
+}
+
+/** Fills the computed fields of rows being written (mutates and returns them). */
+export function computeRows(
+  def: ObjectDef,
+  table: string,
+  rows: Record<string, unknown>[],
+  now: Date,
+): Record<string, unknown>[] {
+  const steps = computePlan(def).rows.get(table);
+  if (!steps) return rows;
+  for (const row of rows)
+    for (const s of steps)
+      row[s.field.name] = store(
+        s.field,
+        evaluate(s.expr, { get: (n) => row[n], rows: () => [], now }),
+      );
+  return rows;
+}
+
+/**
+ * Parent computed values for a whole record (child rows must already carry their
+ * computed fields). Returns only the computed fields.
+ */
+export function computeTop(
+  def: ObjectDef,
+  doc: Record<string, unknown>,
+  now: Date,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const get = (n: string) => (Object.hasOwn(out, n) ? out[n] : doc[n]);
+  for (const s of computePlan(def).top)
+    out[s.field.name] = store(
+      s.field,
+      evaluate(s.expr, {
+        get,
+        rows: (t) => (Array.isArray(doc[t]) ? (doc[t] as Record<string, unknown>[]) : []),
+        now,
+      }),
+    );
+  return out;
+}
+
+/** True when the object has any computed field (parent or child row). */
+export function hasComputed(def: ObjectDef): boolean {
+  const p = computePlan(def);
+  return p.top.length > 0 || p.rows.size > 0;
+}

@@ -286,8 +286,8 @@ describe('aggregate API', () => {
       'GET',
       '/purchase_request/_aggregate?group=status&count&sum=estimated_total',
     );
-    // Computed totals are not stored yet, so their sum is empty.
-    expect(groups.body['data']).toEqual([{ key: 'draft', values: [2, null] }]);
+    // Computed totals are stored (2 x 5.00 per request).
+    expect(groups.body['data']).toEqual([{ key: 'draft', values: [2, '20.0000'] }]);
     expect(
       (await call('other', 'GET', '/purchase_request/_aggregate?group=status')).body['data'],
     ).toEqual([]);

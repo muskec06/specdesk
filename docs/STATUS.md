@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/02-computed-fields
+**Next step:** faz-5/02a-computed-fields-stored
 **Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 4 phase end](reports/2026-12-13-faz-4-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4
@@ -28,7 +28,9 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-expression-language](steps/faz-5/01-expression-language.md) | done | b837317 |
-| [02-computed-fields](steps/faz-5/02-computed-fields.md) | pending | |
+| [02a-computed-fields-stored](steps/faz-5/02a-computed-fields-stored.md) | pending | |
+| [02b-fetch-and-link-filters](steps/faz-5/02b-fetch-and-link-filters.md) | pending | |
+| [02c-computed-in-ui](steps/faz-5/02c-computed-in-ui.md) | pending | |
 | [03-hook-api](steps/faz-5/03-hook-api.md) | pending | |
 | [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
 | [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | pending | |

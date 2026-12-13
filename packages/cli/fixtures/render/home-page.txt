@@ -9,10 +9,10 @@ links: New request /purchase_request/new · Urgent request /purchase_request/new
 ## Latest requests
 [list purchase_request] 5 of 5
 | Number        | Subject | Request date | Needed by    | Status | Estimated total |
-| PR-2027-00005 | Ember 5 | Dec 28, 2026 | Dec 31, 2026 | Draft  |                 |
-| PR-2027-00004 | Bravo 4 | Jan 17, 2027 |              | Draft  |                 |
-| PR-2027-00003 | Bravo 3 | Dec 25, 2026 | Dec 23, 2026 | Draft  |                 |
-| PR-2027-00002 | Cedar 2 | Jan 28, 2027 | Jan 3, 2027  | Draft  |                 |
-| PR-2027-00001 | Fjord 1 | Jan 30, 2027 |              | Draft  |                 |
+| PR-2027-00005 | Ember 5 | Dec 28, 2026 | Dec 31, 2026 | Draft  |     €175,591.20 |
+| PR-2027-00004 | Bravo 4 | Jan 17, 2027 |              | Draft  |     €195,970.74 |
+| PR-2027-00003 | Bravo 3 | Dec 25, 2026 | Dec 23, 2026 | Draft  |           €0.00 |
+| PR-2027-00002 | Cedar 2 | Jan 28, 2027 | Jan 3, 2027  | Draft  |     €858,090.63 |
+| PR-2027-00001 | Fjord 1 | Jan 30, 2027 |              | Draft  |      €36,682.57 |
 actions: new
 selection: set request_date|needed_by

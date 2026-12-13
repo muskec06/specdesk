@@ -19,5 +19,5 @@ Payment terms (days): 315
 Active: Yes
 actions: save
 >> Purchase Order (1) · by supplier · new
-  | Number        | Order date   | Status | Total |
-  | PO-2027-00003 | Jan 15, 2027 | Draft  |       |
+  | Number        | Order date   | Status |       Total |
+  | PO-2027-00003 | Jan 15, 2027 | Draft  | €851,635.31 |

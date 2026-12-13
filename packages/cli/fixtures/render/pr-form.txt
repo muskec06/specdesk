@@ -9,9 +9,9 @@ Items*: 3 row(s)
   | Fjord 1 |  182.971 |                 | Cedar 13 |
   | Alpha 4 |  865.409 |                 |          |
   | Alpha 5 |  795.214 |         €220.81 |          |
-Estimated total: — (read-only)
+Estimated total: €175,591.20 (read-only)
 Attachments: —
 actions: save
 >> Purchase Order (1) · by request · new
-  | Number        | Supplier | Status | Total |
-  | PO-2027-00003 | SUP-001  | Draft  |       |
+  | Number        | Supplier | Status |       Total |
+  | PO-2027-00003 | SUP-001  | Draft  | €851,635.31 |

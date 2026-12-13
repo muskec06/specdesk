@@ -105,7 +105,7 @@ describe('view models over the record source', () => {
       'Jan 15, 2027',
       '',
       'Draft',
-      '',
+      '€30.00',
     ]);
     expect(cells[1]!.href).toMatch(/^\/supplier\//);
     const requesterView = await loadListView(

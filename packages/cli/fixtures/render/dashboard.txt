@@ -1,6 +1,6 @@
 [page overview] Overview
 # Orders this month: 4 (this month; previous 0)
-# Order value: —
+# Order value: €2,383,770.25
 # Requests to approve: 0
 # Active suppliers: 4
 ## Orders by status (bar, Count)
