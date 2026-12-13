@@ -50,3 +50,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/core/src/hooks examples/purchasing/src/api.test.ts
 - Decision: D-071 (hook order, system writes in the same transaction, error mapping)
 - Open: e2e global-setup does not load hooks
+
+### 04-workflow-spec — done (9548554)
+- Has: spec/src/workflow.ts (checkWorkflow, canonicalWorkflow), schema.ts workflowSchema/transitionSchema, model.ts Workflow/Transition, codes WF001–WF007, summary.ts workflowSummary (`specdesk schema workflow`), expr `$user` variables
+- Next step uses: `ObjectDef.workflow` ({field, initial, final, transitions[{name, label, from[], to, roles[], if?, require?, set?, hook?}]}); evaluate set/if with env.get('$user')
+- Run: npx vitest run --project node packages/spec/src/load.test.ts
+- Decision: D-072
+- Open: examples/purchasing has PR and PO workflows; nothing runs them yet (05)
