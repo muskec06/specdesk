@@ -63,11 +63,11 @@ export function SourceEditor({ path, checked }: { path: string; checked: StudioD
         });
       else {
         setBase(r.tag);
+        await reloadModel();
         setNotice({
           ok: r.ok,
           text: r.ok ? t('studio.saved', lang) : t('studio.savedErrors', lang),
         });
-        await reloadModel();
       }
     } catch (e) {
       if (e instanceof SourceError && e.status === 409) setConflict(true);

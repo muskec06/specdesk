@@ -90,12 +90,13 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
         ...(tag ? { base: tag } : {}),
       });
       setOps([]);
+      // The server may serve the new views now (no migration due): load the model again
+      // before saying "saved", so the notice means the app shows the change.
+      await reloadModel();
       setNotice({
         tone: r.ok ? 'ok' : 'error',
         text: r.ok ? t('studio.saved', lang) : t('studio.savedErrors', lang),
       });
-      // The server may serve the new views now (no migration due): load the model again.
-      await reloadModel();
     } catch (e) {
       if (e instanceof SourceError && e.status === 409) setConflict(true);
       else setNotice({ tone: 'error', text: e instanceof Error ? e.message : String(e) });
