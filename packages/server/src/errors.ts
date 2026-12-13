@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   DataError,
+  HookError,
+  HookFailure,
   PlatformError,
   VALIDATION_CODES,
   ValidationError,
@@ -37,6 +39,11 @@ export const API_CODES = {
   },
   AP003: { status: 404, title: 'no such route', hint: 'see GET /api/v1/_spec for objects' },
   AP500: { status: 500, title: 'internal error', hint: 'the server log has details' },
+  AP501: {
+    status: 500,
+    title: 'hook failed',
+    hint: 'fix the hook named in the message; the write was rolled back',
+  },
 } as const;
 export type ApiCode = keyof typeof API_CODES;
 
@@ -81,6 +88,13 @@ export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
     };
   }
   if (e instanceof QueryError) return { status: 422, errors: e.issues };
+  if (e instanceof HookFailure)
+    return { status: 422, errors: [{ target: e.target, code: e.code, message: e.detail }] };
+  if (e instanceof HookError)
+    return {
+      status: 500,
+      errors: [{ target: e.object, code: 'AP501', message: e.message, hint: API_CODES.AP501.hint }],
+    };
   if (e instanceof DataError) {
     return {
       status: DATA_STATUS[e.code] ?? 422,

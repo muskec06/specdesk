@@ -9,6 +9,7 @@ import {
   createPgDb,
   createPgliteDb,
   formatMigrationIssue,
+  loadHooks,
   planMigration,
   planText,
   toPhysical,
@@ -112,7 +113,8 @@ export async function serveCommand(
   }
 
   const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
-  const app = await createServer({ db, model, ...(uiDir ? { uiDir } : {}) });
+  const hooks = await loadHooks(dir, model);
+  const app = await createServer({ db, model, hooks, ...(uiDir ? { uiDir } : {}) });
   const address = await app.listen({ port, host: parsed.values.host ?? '127.0.0.1' });
   const objects = model.objects.length;
   notes.unshift(`serving ${model.app.name} (${objects} objects) on ${address}/api/v1`);

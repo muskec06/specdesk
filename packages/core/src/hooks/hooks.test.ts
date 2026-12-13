@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { fileURLToPath } from 'node:url';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { testDb } from '../db/testing.js';
+import type { Db } from '../db/types.js';
+import { applyMigration } from '../migrate/store.js';
+import { toPhysical } from '../schema/physical.js';
+import { createRecordService, type Ctx } from '../data/records.js';
+import { uuidv7 } from '../data/uuid.js';
+import { loadHooks } from './load.js';
+import { HookError, HookFailure, type HookFn, type Hooks } from './types.js';
+
+const APP = fileURLToPath(new URL('../../../../examples/purchasing', import.meta.url));
+let db: Db;
+let model: SpecModel;
+
+beforeAll(async () => {
+  model = (await loadSpecDir(APP)).model!;
+  db = await testDb();
+  await applyMigration(db, toPhysical(model), { model });
+});
+afterAll(() => db.close());
+
+const ctx = (): Ctx => ({ tenantId: uuidv7(), userId: uuidv7(), roles: ['buyer'] });
+
+describe('hooks of the purchasing example', () => {
+  it('loads the named exports and runs them on save', async () => {
+    const hooks = await loadHooks(APP, model);
+    expect(Object.keys(hooks.get('purchase_order')!)).toEqual(['before_save', 'after_save']);
+    const svc = createRecordService(db, model, { hooks });
+    const c = ctx();
+    const s = await svc.insert(c, 'supplier', { supplier_name: 'Acme' });
+    const i = await svc.insert(c, 'item', { item_code: 'B', item_name: 'Bolt', unit: 'pcs' });
+    const bad = await svc
+      .insert(c, 'purchase_order', {
+        supplier: s.id,
+        order_date: '2027-02-01',
+        delivery_date: '2027-01-31',
+        lines: [{ item: i.id, qty: '1', price: '2.50' }],
+      })
+      .catch((e: unknown) => e);
+    expect(bad).toBeInstanceOf(HookFailure);
+    expect((bad as HookFailure).message).toBe(
+      'purchase_order.delivery_date PO001 delivery date 2027-01-31 is before the order date',
+    );
+    // The failed write left nothing behind.
+    expect((await svc.list(c, 'purchase_order')).total).toBe(0);
+
+    await svc.insert(c, 'purchase_order', {
+      supplier: s.id,
+      lines: [{ item: i.id, qty: '1', price: '2.50' }],
+    });
+    expect((await svc.get(c, 'item', i.id))!['last_price']).toBe('2.5000');
+  });
+});
+
+describe('hook events', () => {
+  const calls: string[] = [];
+  const hook =
+    (name: string, effect?: HookFn): HookFn =>
+    async (c, doc, prev) => {
+      calls.push(
+        `${name} ${c.event} ${String(doc['item_name'])}${prev ? ` (was ${String(prev['item_name'])})` : ''}`,
+      );
+      await effect?.(c, doc, prev);
+    };
+  const hooks = (
+    fns: Partial<Record<'before_save' | 'after_save' | 'before_delete' | 'after_delete', HookFn>>,
+  ): Hooks =>
+    new Map([
+      [
+        'item',
+        Object.fromEntries(Object.entries(fns).map(([e, fn]) => [e, [{ name: `h_${e}`, fn }]])),
+      ],
+    ]);
+
+  it('runs before/after save and delete with prev, and keeps before_save changes', async () => {
+    calls.length = 0;
+    const svc = createRecordService(db, model, {
+      hooks: hooks({
+        before_save: hook('a', (_c, doc) => {
+          doc['description'] = `checked ${String(doc['item_code'])}`;
+        }),
+        after_save: hook('b'),
+        before_delete: hook('c'),
+        after_delete: hook('d'),
+      }),
+    });
+    const c = ctx();
+    const i = await svc.insert(c, 'item', { item_code: 'X', item_name: 'One', unit: 'pcs' });
+    expect(i['description']).toBe('checked X');
+    const u = await svc.update(c, 'item', i.id, { version: i.version, item_name: 'Two' });
+    await svc.remove(c, 'item', u.id, u.version);
+    expect(calls).toEqual([
+      'a before_save One',
+      'b after_save One',
+      'a before_save Two (was One)',
+      'b after_save Two (was One)',
+      'c before_delete Two',
+      'd after_delete Two',
+    ]);
+  });
+
+  it('rolls back on any hook error and names the hook', async () => {
+    const svc = createRecordService(db, model, {
+      hooks: hooks({
+        after_save: () => {
+          throw new Error('disk full\nstack...');
+        },
+      }),
+    });
+    const c = ctx();
+    const e = await svc
+      .insert(c, 'item', { item_code: 'Y', item_name: 'Y', unit: 'pcs' })
+      .catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(HookError);
+    expect((e as Error).message).toBe('hook h_after_save (item after_save) failed: disk full');
+    expect((await svc.list(c, 'item')).total).toBe(0);
+  });
+
+  it('lets hooks write other records in the same transaction with full access', async () => {
+    const svc = createRecordService(db, model, {
+      hooks: hooks({
+        after_save: async (c, doc) => {
+          if (doc['item_code'] === 'P')
+            await c.records.insert('item', { item_code: 'P2', item_name: 'Spare', unit: 'pcs' });
+        },
+      }),
+    });
+    const c: Ctx = { ...ctx(), roles: ['buyer'] };
+    await svc.insert(c, 'item', { item_code: 'P', item_name: 'Part', unit: 'pcs' });
+    expect(
+      (await svc.list(c, 'item', { sort: { field: 'item_code' } })).rows.map((r) => r['item_code']),
+    ).toEqual(['P', 'P2']);
+  });
+});

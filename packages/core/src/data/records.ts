@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field, ObjectDef, SpecModel } from '@specdesk/spec';
+import type { Field, HookEvent, ObjectDef, SpecModel } from '@specdesk/spec';
+import {
+  HookError,
+  HookFailure,
+  type HookContext,
+  type HookDoc,
+  type HookRecords,
+  type Hooks,
+} from '../hooks/types.js';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
@@ -70,6 +78,14 @@ export interface RecordService {
 
 const HIDDEN = new Set(['tenant_id', 'deleted_at', 'parent_id']);
 
+const physicals = new WeakMap<SpecModel, PhysicalSchema>();
+/** The physical schema of a model, built once (hooks create services per write). */
+function physicalOf(model: SpecModel): PhysicalSchema {
+  let p = physicals.get(model);
+  if (!p) physicals.set(model, (p = toPhysical(model)));
+  return p;
+}
+
 interface ObjectInfo {
   def: ObjectDef;
   table: Table;
@@ -80,8 +96,12 @@ interface ObjectInfo {
 }
 
 /** CRUD over the tables of an app, derived from its spec (D-018..D-020). */
-export function createRecordService(db: Db, model: SpecModel): RecordService {
-  const physical: PhysicalSchema = toPhysical(model);
+export function createRecordService(
+  db: Db,
+  model: SpecModel,
+  opts: { hooks?: Hooks } = {},
+): RecordService {
+  const physical: PhysicalSchema = physicalOf(model);
   const S = physical.schema;
   const app = model.app.name;
   const audit = (
@@ -367,6 +387,80 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
     Object.assign(values, computeTop(def, { ...before, ...values }, now));
   }
 
+  /** Runs an object's hooks for one event (D-064) inside the write transaction. */
+  async function runHooks(
+    tx: Db,
+    ctx: Ctx,
+    object: string,
+    event: HookEvent,
+    doc: HookDoc,
+    prev?: HookDoc,
+  ): Promise<void> {
+    const list = opts.hooks?.get(object)?.[event];
+    if (!list?.length) return;
+    const inner = createRecordService(tx, model, opts);
+    const sys: Ctx =
+      ctx.userId === undefined
+        ? { tenantId: ctx.tenantId }
+        : { tenantId: ctx.tenantId, userId: ctx.userId };
+    const records: HookRecords = {
+      get: (o, id) => inner.get(sys, o, id),
+      list: (o, q) => inner.list(sys, o, q),
+      insert: (o, input) => inner.insert(sys, o, input, { system: true }),
+      update: (o, id, patch) => inner.update(sys, o, id, patch, { system: true }),
+      remove: (o, id, v) => inner.remove(sys, o, id, v),
+    };
+    const hctx: HookContext = {
+      tenantId: ctx.tenantId,
+      now: new Date(),
+      object,
+      event,
+      records,
+      fail: (field, code, message) => {
+        throw new HookFailure(`${object}.${field}`, code, message);
+      },
+    };
+    if (ctx.userId !== undefined) hctx.userId = ctx.userId;
+    if (ctx.roles !== undefined) hctx.roles = ctx.roles;
+    for (const h of list) {
+      try {
+        await h.fn(hctx, doc, prev);
+      } catch (e) {
+        if (
+          e instanceof HookFailure ||
+          e instanceof HookError ||
+          e instanceof ValidationError ||
+          e instanceof DataError
+        )
+          throw e;
+        throw new HookError(h.name, object, event, e);
+      }
+    }
+  }
+
+  /**
+   * before_save (D-064): the hook sees the whole record about to be written; fields it
+   * changes are written too (platform write), and computed fields follow.
+   */
+  async function beforeSave(
+    tx: Db,
+    ctx: Ctx,
+    def: ObjectDef,
+    values: Record<string, unknown>,
+    before: Doc | undefined,
+    now: Date,
+  ): Promise<void> {
+    if (!opts.hooks?.get(def.name)?.before_save?.length) return;
+    const doc: HookDoc = structuredClone({ ...before, ...values });
+    const snapshot = JSON.stringify(doc);
+    await runHooks(tx, ctx, def.name, 'before_save', doc, before && structuredClone(before));
+    if (JSON.stringify(doc) === snapshot) return;
+    const was = JSON.parse(snapshot) as HookDoc;
+    for (const f of def.fields)
+      if (JSON.stringify(doc[f.name]) !== JSON.stringify(was[f.name])) values[f.name] = doc[f.name];
+    if (hasComputed(def)) withComputed(def, values, before, now);
+  }
+
   return {
     async insert(ctx, object, input, opts = {}) {
       const o = info(object);
@@ -376,8 +470,9 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       return db.transaction(async (tx) => {
         await checkLinks(tx, ctx, checked);
         await fillFetched(tx, ctx, o.def, checked.values, undefined);
-        if (hasComputed(o.def))
-          withComputed(o.def, checked.values, undefined, opts.now ?? new Date());
+        const now = opts.now ?? new Date();
+        if (hasComputed(o.def)) withComputed(o.def, checked.values, undefined, now);
+        await beforeSave(tx, ctx, o.def, checked.values, undefined, now);
         const { cols, children } = split(object, o, checked.values);
         const names = [
           'id',
@@ -411,6 +506,7 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
         for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
         const doc = (await read(tx, ctx, object, id))!;
         await audit(tx, ctx, object, id, 'insert', undefined, doc);
+        await runHooks(tx, ctx, object, 'after_save', structuredClone(doc));
         return doc;
       });
     },
@@ -431,9 +527,12 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       return db.transaction(async (tx) => {
         await checkLinks(tx, ctx, checked);
         const before = await read(tx, ctx, object, id, scope);
-        if (before) await fillFetched(tx, ctx, o.def, checked.values, before);
-        if (before && hasComputed(o.def))
-          withComputed(o.def, checked.values, before, opts.now ?? new Date());
+        const now = opts.now ?? new Date();
+        if (before) {
+          await fillFetched(tx, ctx, o.def, checked.values, before);
+          if (hasComputed(o.def)) withComputed(o.def, checked.values, before, now);
+          await beforeSave(tx, ctx, o.def, checked.values, before, now);
+        }
         const { cols, children } = split(object, o, checked.values);
         const sets = [
           ...cols.map(([k, v]) => sql`${ident(k)} = ${v}`),
@@ -451,6 +550,7 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
         for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
         const doc = (await read(tx, ctx, object, id))!;
         await audit(tx, ctx, object, id, 'update', before, doc);
+        await runHooks(tx, ctx, object, 'after_save', structuredClone(doc), before);
         return doc;
       });
     },
@@ -461,6 +561,12 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
       checkId(object, id);
       const versionCheck = version === undefined ? sql`` : sql` AND version = ${version}`;
       await db.transaction(async (tx) => {
+        const hooked = opts.hooks?.get(object);
+        const doc =
+          hooked?.before_delete || hooked?.after_delete
+            ? await read(tx, ctx, object, id, scope)
+            : undefined;
+        if (doc) await runHooks(tx, ctx, object, 'before_delete', structuredClone(doc));
         const done =
           await tx.query(sql`UPDATE ${ref(o.table)} SET deleted_at = now(), version = version + 1,
             updated_at = now(), updated_by = ${ctx.userId ?? null}
@@ -468,6 +574,7 @@ export function createRecordService(db: Db, model: SpecModel): RecordService {
         if (done.length === 0)
           await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
         await audit(tx, ctx, object, id, 'delete', undefined, undefined);
+        if (doc) await runHooks(tx, ctx, object, 'after_delete', structuredClone(doc));
       });
     },
 

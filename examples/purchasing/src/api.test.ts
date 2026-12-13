@@ -2,6 +2,7 @@
 import {
   applyMigration,
   createPgDb,
+  loadHooks,
   createPlatform,
   sql,
   testDb,
@@ -11,7 +12,7 @@ import {
 import { createServer } from '@specdesk/server';
 import type { SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadPurchasing } from './seed.js';
+import { APP_DIR, loadPurchasing } from './seed.js';
 
 /** Set to run against a real PostgreSQL (nightly CI); otherwise PGlite in process. */
 const PG_URL = process.env['SPECDESK_TEST_DATABASE_URL'];
@@ -65,7 +66,7 @@ beforeAll(async () => {
     const u = await pf.createUser({ email, password: `${email}-pw` });
     await pf.addMember(tenantId, u.id, [...roles]);
   }
-  app = await createServer({ db, model });
+  app = await createServer({ db, model, hooks: await loadHooks(APP_DIR, model) });
   for (const email of ['rita', 'ralf', 'bob', 'ada']) {
     const r = await app.inject({
       method: 'POST',
@@ -115,6 +116,20 @@ describe('purchasing over HTTP', () => {
       '403 PE001',
     );
     expect((await call('rita', 'GET', `/purchase_order/${order.id}`)).status).toBe(200);
+
+    // Hooks: before_save refuses a delivery before the order date; after_save
+    // remembers the ordered price on the item.
+    const late = await call('bob', 'POST', '/purchase_order', {
+      supplier: sup.id,
+      order_date: '2026-03-10',
+      delivery_date: '2026-03-01',
+      lines: [{ item: item.id, qty: 1, price: '0.30' }],
+    });
+    expect(code(late)).toBe('422 PO001');
+    expect(late.body.errors?.[0]).toMatchObject({ target: 'purchase_order.delivery_date' });
+    expect(data(await call('bob', 'GET', `/item/${item.id}`))).toMatchObject({
+      last_price: expect.stringMatching(/^0\.22/),
+    });
 
     // The approver may update orders but not delete them; status moves by workflow
     // (Phase 5), so a direct status change is refused as readonly.

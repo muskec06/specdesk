@@ -3,6 +3,7 @@ import {
   DataError,
   createPlatform,
   createRecordService,
+  type Hooks,
   createSavedFilters,
   parseAggregate,
   parseQuery,
@@ -29,6 +30,8 @@ export interface ServerOptions {
   limiter?: LoginLimiter;
   /** Built UI (packages/ui/dist-app) served at `/` with SPA fallback; off when unset. */
   uiDir?: string;
+  /** Resolved hooks of the app (loadHooks, D-064). */
+  hooks?: Hooks;
 }
 
 declare module 'fastify' {
@@ -72,7 +75,7 @@ function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
 export async function createServer(opts: ServerOptions): Promise<FastifyInstance> {
   const { db, model } = opts;
   const app = Fastify({ logger: opts.logger ?? false });
-  const records = createRecordService(db, model);
+  const records = createRecordService(db, model, opts.hooks ? { hooks: opts.hooks } : {});
   const platform = createPlatform(db);
   const filters = createSavedFilters(db, model);
   const objects = new Map(model.objects.map((o) => [o.name, o]));

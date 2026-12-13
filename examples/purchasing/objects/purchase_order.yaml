@@ -45,3 +45,4 @@ permissions:
   requester: [read]
 hooks:
   before_save: check_dates
+  after_save: remember_prices
