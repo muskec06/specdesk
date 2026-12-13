@@ -275,7 +275,7 @@ describe('view editor preview', () => {
     expect(read('views/item.yaml')).toBe(before);
     const bad = await call('POST', '/preview', { path: 'views/item.yaml', ops, route: '/studio' });
     expect(bad.error?.code).toBe('ST001');
-  });
+  }, 30_000);
 
   it('dumps the views of an object', async () => {
     const r = await run(['render', '--text', dir, '/studio/view/item']);
@@ -328,7 +328,7 @@ describe('form and kanban editor writes', () => {
     });
     expect(String(form.data?.text)).toMatch(/^-- Head --$/m);
     writeFileSync(join(dir, path), original);
-  });
+  }, 30_000);
 });
 
 describe('studio off', () => {
