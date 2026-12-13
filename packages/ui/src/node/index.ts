@@ -144,3 +144,19 @@ export {
   type TransitionEdit,
   type Workflow,
 } from '../model/access-editor.js';
+export {
+  BLOCK_KINDS,
+  BLOCK_SETTINGS,
+  addBlockOps,
+  blockOps,
+  moveBlockOps,
+  newBlock,
+  newPageOps,
+  pageNames,
+  pageOf,
+  removeBlockOps,
+  renderPage,
+  type BlockKind,
+  type BlockRow,
+  type PageInfo,
+} from '../model/page-editor.js';

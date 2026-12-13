@@ -43,6 +43,9 @@ import {
   renderObjectFields,
   renderStudio,
   studioModel,
+  pageNames,
+  pageOf,
+  renderPage,
   renderAccess,
   permissionRows,
   workflowOf,
@@ -149,7 +152,9 @@ export async function renderCommand(
     const check = await backend.check();
     const files = (await backend.files()).map((f) => f.path);
     const sel = studio[1] && studio[2] ? { kind: studio[1], name: studio[2] } : undefined;
-    const vm = studioModel(model, check, lang, sel, files);
+    const appYaml = join(dir, 'views', '_app.yaml');
+    const appText = existsSync(appYaml) ? await readFile(appYaml, 'utf8') : '';
+    const vm = studioModel(model, check, lang, sel, files, pageNames(appText));
     const out = [renderStudio(vm)];
     const file = vm.selected?.kind === 'object' ? join(dir, vm.selected.file) : undefined;
     if (file && existsSync(file)) {
@@ -161,6 +166,11 @@ export async function renderCommand(
         out.push(
           renderAccess(permissionRows(src, model.app.roles, own), workflowOf(src, lang, own)),
         );
+    }
+    if (vm.selected?.kind === 'page') {
+      const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);
+      const info = pageOf(appText, vm.selected.name, lang, own);
+      if (info) out.push(renderPage(info));
     }
     const vfile = vm.selected?.kind === 'view' ? join(dir, vm.selected.file) : undefined;
     if (vfile && existsSync(vfile)) {

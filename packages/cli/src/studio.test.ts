@@ -17,7 +17,10 @@ import {
   renameOps,
   settingOps,
   type PatchOp,
+  addBlockOps,
   addSectionOps,
+  blockOps,
+  pageOf,
   addTransitionOps,
   finalOps,
   formLayout,
@@ -372,6 +375,49 @@ describe('permission and workflow writes', () => {
     );
     expect(dump.stdout).toContain('  reject: submitted|approved -> rejected [approver]');
     expect(dump.stdout).toContain('  reopen: rejected -> draft');
+    writeFileSync(join(dir, path), original);
+  }, 30_000);
+});
+
+describe('page block writes', () => {
+  it('renders a KPI added in the studio on the page and writes it (golden)', async () => {
+    const path = 'views/_app.yaml';
+    const original = read(path);
+    writeFileSync(join(dir, path), readFileSync(join(APP, path), 'utf8'));
+    const be = createStudioBackend(dir);
+    const home = pageOf(read(path), 'home', 'tr')!;
+    const ops = [
+      ...(addBlockOps('overview', 'kpi', 'item') as PatchOp[]),
+      { at: 'pages.overview.blocks.8.kpi.label', set: 'Items' },
+      { at: 'pages.overview.blocks.8.kpi.filter', set: 'active=true' },
+      ...(blockOps('home', home.blocks[2]!, 'width', '2') as PatchOp[]),
+      ...(blockOps(
+        'home',
+        home.blocks[1]!,
+        'links',
+        'Talep | /purchase_request/new',
+        'tr',
+      ) as PatchOp[]),
+    ];
+    const preview = await call('POST', '/preview', { path, ops, route: '/p/overview' });
+    expect(preview.data?.code).toBe(0);
+    expect(String(preview.data?.text)).toMatch(/^# Items: 5$/m);
+    const r = await be.patch(path, ops, { dryRun: false, base: tagOf(read(path)) });
+    expect(r.diagnostics).toEqual([]);
+    const file = join(GOLDEN, 'app-pages.yaml');
+    if (process.env['UPDATE_GOLDEN']) writeFileSync(file, read(path));
+    expect(read(path)).toBe(readFileSync(file, 'utf8'));
+    const dump = await run(['render', '--text', dir, '/studio/page/overview']);
+    expect(dump.stdout).toContain(
+      '  9. kpi label=Items object=item measure=count filter=active=true',
+    );
+
+    // A block with an unknown kind: the check message lands on that block.
+    const bad = await be.patch(path, [{ at: 'pages.overview.blocks.0', set: { kpis: {} } }], {
+      dryRun: true,
+    });
+    const info = pageOf(bad.text, 'overview', 'en', bad.diagnostics)!;
+    expect(info.blocks[0]!.problems.map((p) => p.code)).toEqual(['VW007']);
     writeFileSync(join(dir, path), original);
   }, 30_000);
 });

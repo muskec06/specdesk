@@ -83,6 +83,8 @@ export function studioModel(
   selected?: { kind: string; name: string },
   /** Spec files on disk (GET /_studio/files): object files the loaded model lacks are listed too. */
   files: readonly string[] = [],
+  /** Page names in `views/_app.yaml` on disk: pages the loaded model lacks are listed too. */
+  pages: readonly string[] = [],
 ): StudioViewModel {
   const errorsIn = (file: string) => check.diagnostics.filter((d) => d.file === file).length;
   const item = (kind: StudioKind, name: string, text: string): StudioItem => {
@@ -108,6 +110,8 @@ export function studioModel(
     items.push(item('view', o, def ? label(def.label, lang) : o));
   }
   for (const p of model.pages ?? []) items.push(item('page', p.name, label(p.label, lang)));
+  for (const p of pages)
+    if (!model.pages?.some((x) => x.name === p)) items.push(item('page', p, p));
 
   const problemFiles = [...new Set(check.diagnostics.map((d) => d.file))].sort();
   const groups = problemFiles.map((file) => {

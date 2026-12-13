@@ -5,12 +5,14 @@ import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
-import { Checkbox, Input } from '../components/fields.js';
+import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { SourceError } from '../model/source.js';
 import { t } from '../i18n.js';
+import { newPageOps, pageNames } from '../model/page-editor.js';
 import { studioModel, type StudioKind, type StudioPlan } from '../model/studio.js';
 import { useApp } from './context.js';
 import { ObjectEditor } from './object-editor.js';
+import { PageEditor } from './page-editor.js';
 import { ViewEditor } from './view-editor.js';
 
 const KINDS: StudioKind[] = ['object', 'view', 'page'];
@@ -29,6 +31,12 @@ export function StudioPage() {
     queryFn: () => source.studioFiles!(),
     enabled: Boolean(me.studio && source.studioFiles),
   });
+  const app = useQuery({
+    queryKey: ['studio', 'file', 'views/_app.yaml'],
+    queryFn: () => source.studioFile!('views/_app.yaml'),
+    enabled: Boolean(me.studio && source.studioFile),
+    retry: false,
+  });
   if (!me.studio || !source.studioCheck) return <Navigate to="/" replace />;
   if (q.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (q.isError)
@@ -45,6 +53,7 @@ export function StudioPage() {
     lang,
     kind && name ? { kind, name } : undefined,
     files.data?.map((f) => f.path) ?? [],
+    pageNames(app.data?.text ?? ''),
   );
 
   return (
@@ -94,7 +103,14 @@ export function StudioPage() {
               <p className="text-sm text-muted">
                 {t('studio.file', lang)}: <code>{vm.selected.file}</code>
               </p>
-              {vm.selected.kind === 'view' && source.studioFile && source.studioPatch ? (
+              {vm.selected.kind === 'page' && source.studioFile && source.studioPatch ? (
+                <PageEditor
+                  key={`${vm.selected.file}/${vm.selected.name}`}
+                  path={vm.selected.file}
+                  page={vm.selected.name}
+                  checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
+                />
+              ) : vm.selected.kind === 'view' && source.studioFile && source.studioPatch ? (
                 <ViewEditor
                   key={vm.selected.file}
                   path={vm.selected.file}
@@ -115,6 +131,7 @@ export function StudioPage() {
             <>
               <p className="text-sm text-muted">{t('studio.pick', lang)}</p>
               {source.studioCreateObject ? <NewObject /> : null}
+              {app.data ? <NewPage text={app.data.text} tag={app.data.tag} /> : null}
             </>
           )}
         </section>
@@ -293,5 +310,61 @@ function Migration() {
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** New dashboard or page in `views/_app.yaml` with one text block (Phase 7/07a). */
+function NewPage({ text, tag }: { text: string; tag: string }) {
+  const { source, lang } = useApp();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [name, setName] = useState('');
+  const [type, setType] = useState<'dashboard' | 'page'>('dashboard');
+  const [error, setError] = useState('');
+  const create = async () => {
+    const ops = newPageOps(text, name, type, lang);
+    if (typeof ops === 'string') return setError(ops);
+    setError('');
+    try {
+      await source.studioPatch!('views/_app.yaml', ops, { dryRun: false, base: tag });
+      await client.invalidateQueries({ queryKey: ['studio'] });
+      void navigate(`/studio/page/${name.trim()}`);
+    } catch (e) {
+      setError(e instanceof SourceError ? (e.issues[0]?.message ?? e.message) : String(e));
+    }
+  };
+  return (
+    <form
+      aria-label={t('studio.newPage', lang)}
+      className="mt-4 flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void create();
+      }}
+    >
+      <label className="flex flex-col gap-1 text-sm">
+        {t('studio.pageName', lang)}
+        <Input value={name} onChange={(e) => setName(e.target.value)} className="w-40" />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        {t('studio.pageType', lang)}
+        <NativeSelect
+          value={type}
+          onChange={(e) => setType(e.target.value as 'dashboard' | 'page')}
+          className="w-36"
+        >
+          <option value="dashboard">dashboard</option>
+          <option value="page">page</option>
+        </NativeSelect>
+      </label>
+      <Button type="submit" variant="secondary" disabled={!name.trim()}>
+        {t('studio.create', lang)}
+      </Button>
+      {error ? (
+        <p role="alert" className="w-full text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </form>
   );
 }
