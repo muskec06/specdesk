@@ -8,3 +8,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/spec/src/expr.test.ts
 - Decision: D-065 (null, empty-table and division semantics)
 - Open: computed values are still not stored (02); no dependency-order helper yet (02 builds it from exprRefs)
+
+### 02a-computed-fields-stored — done (3717ede)
+- Has: core data/compute.ts (computePlan, computeRows, computeTop, hasComputed, placesOf); records.ts `withComputed` in insert and update (update now builds its SET inside the transaction after reading `before`)
+- Next step uses: fetch must fill values before `withComputed` runs (records.ts insert/update); `placesOf(field)` for UI preview rounding (02c)
+- Run: npx vitest run --project node packages/core/src/data/compute.test.ts
+- Decision: D-066 (stored, rounded per field: money 2 places)
+- Open: rows of other objects are not recomputed when an expression changes (02c backfill); goldens now show totals

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/02d-computed-backfill
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-5/03-hook-api
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 interim](reports/2026-12-13-faz-5-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
@@ -31,7 +31,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-computed-fields-stored](steps/faz-5/02a-computed-fields-stored.md) | done | 3717ede |
 | [02b-fetch-and-link-filters](steps/faz-5/02b-fetch-and-link-filters.md) | done | a0f27ae |
 | [02c-computed-in-ui](steps/faz-5/02c-computed-in-ui.md) | done | ae04340 |
-| [02d-computed-backfill](steps/faz-5/02d-computed-backfill.md) | pending | |
+| [02d-computed-backfill](steps/faz-5/02d-computed-backfill.md) | done | 9705676 |
 | [03-hook-api](steps/faz-5/03-hook-api.md) | pending | |
 | [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
 | [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | pending | |
@@ -42,6 +42,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 02d-computed-backfill — done (9705676)
+- Has: physical.ts Column.computed; migrate/diff.ts recompute ops (MigrationOp.recompute, summary `= recompute <object> (...)`), MG011; migrate/recompute.ts recomputeObject; applyMigration opts.model (passed by cli db/serve/render and ui e2e setup)
+- Next step uses: hooks run inside records.ts insert/update transactions — after fetch + compute, before the write (03)
+- Run: npx vitest run --project node packages/core/src/migrate/migrate.test.ts
+- Decision: D-069
+- Open: existing databases get a one-time recompute of all computed fields on the next apply (snapshots had no expressions)
 
 ### 02c-computed-in-ui — done (ae04340)
 - Has: spec/src/compute.ts (moved from core; core/data/compute.ts re-exports), ui model/views.ts formView live computed values (`FormField.computed`), app/form.tsx fetchFor + table rows from the view model; render `Label = value`
@@ -56,13 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/core/src/data/compute.test.ts
 - Decision: D-067
 - Open: no API-level test for DV013 (core covers it); schema summary has 17 bytes left
-
-### 02a-computed-fields-stored — done (3717ede)
-- Has: core data/compute.ts (computePlan, computeRows, computeTop, hasComputed, placesOf); records.ts `withComputed` in insert and update (update now builds its SET inside the transaction after reading `before`)
-- Next step uses: fetch must fill values before `withComputed` runs (records.ts insert/update); `placesOf(field)` for UI preview rounding (02c)
-- Run: npx vitest run --project node packages/core/src/data/compute.test.ts
-- Decision: D-066 (stored, rounded per field: money 2 places)
-- Open: rows of other objects are not recomputed when an expression changes (02c backfill); goldens now show totals
 
 ## Tried and dropped
 - (none)
