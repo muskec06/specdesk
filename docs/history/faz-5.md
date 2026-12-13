@@ -43,3 +43,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/spec/src/load.test.ts -t hooks
 - Decision: D-070
 - Open: hooks are not run yet (03b); schema summary nearly full — new lines must replace old text
+
+### 03b-hook-runtime — done (7954df3)
+- Has: core/src/hooks (types: HookContext, HookFailure, HookError; load: loadHooks), records.ts runHooks in insert/update/remove; server errors HookFailure→422, HookError→500 AP501; serve loads hooks
+- Next step uses: `createRecordService(db, model, { hooks })`, `ctx.records`, `ctx.fail(field, code, msg)`, `loadHooks(appDir, model)`
+- Run: npx vitest run --project node packages/core/src/hooks examples/purchasing/src/api.test.ts
+- Decision: D-071 (hook order, system writes in the same transaction, error mapping)
+- Open: e2e global-setup does not load hooks
