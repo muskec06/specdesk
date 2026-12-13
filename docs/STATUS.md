@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/02a-computed-fields-stored
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-5/02b-fetch-and-link-filters
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 4 phase end](reports/2026-12-13-faz-4-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
@@ -28,7 +28,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-expression-language](steps/faz-5/01-expression-language.md) | done | b837317 |
-| [02a-computed-fields-stored](steps/faz-5/02a-computed-fields-stored.md) | pending | |
+| [02a-computed-fields-stored](steps/faz-5/02a-computed-fields-stored.md) | done | 3717ede |
 | [02b-fetch-and-link-filters](steps/faz-5/02b-fetch-and-link-filters.md) | pending | |
 | [02c-computed-in-ui](steps/faz-5/02c-computed-in-ui.md) | pending | |
 | [03-hook-api](steps/faz-5/03-hook-api.md) | pending | |
@@ -41,6 +41,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 02a-computed-fields-stored — done (3717ede)
+- Has: core data/compute.ts (computePlan, computeRows, computeTop, hasComputed, placesOf); records.ts `withComputed` in insert and update (update now builds its SET inside the transaction after reading `before`)
+- Next step uses: fetch must fill values before `withComputed` runs (records.ts insert/update); `placesOf(field)` for UI preview rounding (02c)
+- Run: npx vitest run --project node packages/core/src/data/compute.test.ts
+- Decision: D-066 (stored, rounded per field: money 2 places)
+- Open: rows of other objects are not recomputed when an expression changes (02c backfill); goldens now show totals
 
 ### 01-expression-language — done (b837317)
 - Has: packages/spec/src/expr.ts (parseExpr, checkExpr, evaluate, exprRefs, exprTypeOf, toDec/decText/roundDec, plainValue, ExprError) exported from @specdesk/spec and /browser; load.ts checkComputed (EX001–EX006, cycles); schema summary line (2124 bytes, renamed_from moved to common keys)
@@ -55,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm -s specdesk check examples/purchasing
 - Decision: D-063, D-064; Node 22.23 imports `.ts` hooks without flags (checked)
 - Open: `schema` summary has 9 bytes left (2191/2200) — shorten before adding expression/workflow lines; DECISIONS.md is 70 lines but has no changed decisions to archive
-
-### 09-views-e2e — done (e2a21e2)
-- Has: examples views/item.yaml (list, form sections, `by_unit` board); ui-e2e "a buyer works with views" (board move, filter + saved filter, bulk set, dashboard); scripts/ui-smoke.mjs seeds items/orders via API, screenshots 4-board, 5-dashboard, 6-home-page; charts.tsx value labels
-- Next step uses: render --text sizes (bytes): / 173, /p/home 1048, /p/overview 492, PO list 601, PO form 641, PO board 467, PO calendar 331, supplier browse 698, item board 302
-- Run: npx vitest run --project ui-e2e; pnpm smoke:ui
-- Decision: D-062
-- Open: nightly smoke green on GitHub (dispatch); "Order value" KPI empty until computed fields are stored (Phase 5)
 
 ## Tried and dropped
 - (none)

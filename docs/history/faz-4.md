@@ -69,3 +69,10 @@
 - Run: npx vitest run --project ui packages/ui/src/app/page.test.tsx
 - Decision: D-061 (safe markdown subset, link visibility by screen permission, `home` page)
 - Open: markdown links in text blocks are not checked by `specdesk check`; TR text render shows "this ay" (English keywords + localized period)
+
+### 09-views-e2e — done (e2a21e2)
+- Has: examples views/item.yaml (list, form sections, `by_unit` board); ui-e2e "a buyer works with views" (board move, filter + saved filter, bulk set, dashboard); scripts/ui-smoke.mjs seeds items/orders via API, screenshots 4-board, 5-dashboard, 6-home-page; charts.tsx value labels
+- Next step uses: render --text sizes (bytes): / 173, /p/home 1048, /p/overview 492, PO list 601, PO form 641, PO board 467, PO calendar 331, supplier browse 698, item board 302
+- Run: npx vitest run --project ui-e2e; pnpm smoke:ui
+- Decision: D-062
+- Open: nightly smoke green on GitHub (dispatch); "Order value" KPI empty until computed fields are stored (Phase 5)
