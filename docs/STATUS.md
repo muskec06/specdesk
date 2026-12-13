@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-6/03a-scaffold-cli
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-13 Phase 5 phase end](reports/2026-12-13-faz-5-faz-sonu.md)
+**Next step:** faz-6/03b-scaffold-mcp
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-13 Phase 6 interim](reports/2026-12-13-faz-6-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5
 
 ## Phases
@@ -30,7 +30,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-mcp-read](steps/faz-6/01-mcp-read.md) | done | 9753e44 |
 | [02a-mcp-spec-write](steps/faz-6/02a-mcp-spec-write.md) | done | 0dcf478 |
 | [02b-mcp-data](steps/faz-6/02b-mcp-data.md) | done | c544066 |
-| [03a-scaffold-cli](steps/faz-6/03a-scaffold-cli.md) | pending | |
+| [03a-scaffold-cli](steps/faz-6/03a-scaffold-cli.md) | done | 85c0dc7 |
 | [03b-scaffold-mcp](steps/faz-6/03b-scaffold-mcp.md) | pending | |
 | [04-agent-guide](steps/faz-6/04-agent-guide.md) | pending | |
 | [05-eval-harness](steps/faz-6/05-eval-harness.md) | pending | |
@@ -39,6 +39,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [08-faz-7-plani](steps/faz-6/08-faz-7-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 03a-scaffold-cli — done (85c0dc7)
+- Has: packages/cli/src/scaffold.ts (scaffoldCommand, parseFields, objectYaml, viewsYaml, addToMenu, SCAFFOLD_USAGE); goldens packages/cli/fixtures/scaffold; code SC001
+- Next step uses: `parseFields`/`objectYaml` and yaml Document edits (like addToMenu) for hook/workflow scaffolds; MCP registration in mcp.ts
+- Run: npx vitest run --project node packages/cli/src/scaffold.test.ts (UPDATE_GOLDEN=1 to refresh)
+- Decision: D-085; interim report docs/reports/2026-12-13-faz-6-ara.md
+- Open: none
 
 ### 02b-mcp-data — done (c544066)
 - Has: packages/cli/src/mcp-data.ts (registerDataTools, DEV_USER, recordText); mcp flags --user optional, --allow-apply; core `loadHooks(dir, model, {fresh})` re-imports changed hook files
@@ -54,14 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Measured: tools/list 2875 bytes (budget 3000: 02b must shorten descriptions or raise it, D-081)
 - Run: npx vitest run --project node packages/cli/src/mcp
 - Decision: D-083
-- Open: none
-
-### 01-mcp-read — done (9753e44)
-- Has: packages/cli/src/mcp.ts (createMcpServer(opts, run, version), parseMcpArgs, objectsText, mcpCommand); `specdesk mcp <dir> [--pglite --user]`; dependency @modelcontextprotocol/sdk 1.32 (all deps MIT/ISC/BSD)
-- Next step uses: `server.registerTool(name, {description, inputSchema: {zod}}, cb)` in createMcpServer; `text(CliResult)` turns CLI results into tool results; tests via InMemoryTransport + Client (mcp.test.ts)
-- Measured: tools/list 1617 bytes
-- Run: npx vitest run --project node packages/cli/src/mcp.test.ts
-- Decision: D-082
 - Open: none
 
 ## Tried and dropped
