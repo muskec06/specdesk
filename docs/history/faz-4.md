@@ -62,3 +62,10 @@
 - Run: npx vitest run --project ui packages/ui/src/app/calendar.test.tsx
 - Decision: D-060
 - Open: datetime records are placed by their UTC day; no time grid in week mode
+
+### 08-custom-page — done (c8c2da2)
+- Has: ui/model/markdown.ts (parseMarkdown, markdownLines, safeHref), app/markdown.tsx (Markdown), model/dashboard.ts linkAllowed; `home` page is the `/` start screen; pages in palette
+- Next step uses: `render --text <dir> /p/home`, goldens home-page*, examples `_app.yaml` home page
+- Run: npx vitest run --project ui packages/ui/src/app/page.test.tsx
+- Decision: D-061 (safe markdown subset, link visibility by screen permission, `home` page)
+- Open: markdown links in text blocks are not checked by `specdesk check`; TR text render shows "this ay" (English keywords + localized period)

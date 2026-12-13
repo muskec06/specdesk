@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/01-expression-language
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-5/02-computed-fields
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 4 phase end](reports/2026-12-13-faz-4-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
@@ -27,7 +27,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-expression-language](steps/faz-5/01-expression-language.md) | pending | |
+| [01-expression-language](steps/faz-5/01-expression-language.md) | done | b837317 |
 | [02-computed-fields](steps/faz-5/02-computed-fields.md) | pending | |
 | [03-hook-api](steps/faz-5/03-hook-api.md) | pending | |
 | [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
@@ -39,6 +39,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-expression-language — done (b837317)
+- Has: packages/spec/src/expr.ts (parseExpr, checkExpr, evaluate, exprRefs, exprTypeOf, toDec/decText/roundDec, plainValue, ExprError) exported from @specdesk/spec and /browser; load.ts checkComputed (EX001–EX006, cycles); schema summary line (2124 bytes, renamed_from moved to common keys)
+- Next step uses: `checkExpr(parseExpr(text), scope)` must run before `evaluate(e, {get, rows, now})` (it types refs); `plainValue(v, field.scale)` for storage; deps via `exprRefs` (`table.field` for child refs)
+- Run: npx vitest run --project node packages/spec/src/expr.test.ts
+- Decision: D-065 (null, empty-table and division semantics)
+- Open: computed values are still not stored (02); no dependency-order helper yet (02 builds it from exprRefs)
 
 ### 10-faz-5-plani — done (217fcb5)
 - Has: docs/steps/faz-5/01..10; D-063 (expression language), D-064 (hook API); phase report docs/reports/2026-12-13-faz-4-faz-sonu.md; Phase 4 table + notes in docs/history/faz-4.md
@@ -53,13 +60,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui-e2e; pnpm smoke:ui
 - Decision: D-062
 - Open: nightly smoke green on GitHub (dispatch); "Order value" KPI empty until computed fields are stored (Phase 5)
-
-### 08-custom-page — done (c8c2da2)
-- Has: ui/model/markdown.ts (parseMarkdown, markdownLines, safeHref), app/markdown.tsx (Markdown), model/dashboard.ts linkAllowed; `home` page is the `/` start screen; pages in palette
-- Next step uses: `render --text <dir> /p/home`, goldens home-page*, examples `_app.yaml` home page
-- Run: npx vitest run --project ui packages/ui/src/app/page.test.tsx
-- Decision: D-061 (safe markdown subset, link visibility by screen permission, `home` page)
-- Open: markdown links in text blocks are not checked by `specdesk check`; TR text render shows "this ay" (English keywords + localized period)
 
 ## Tried and dropped
 - (none)
