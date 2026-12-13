@@ -26,6 +26,13 @@ export function useCommands(): Command[] {
         href: n.href,
       });
     }
+    for (const p of model.pages ?? []) {
+      out.push({
+        id: `page:${p.name}`,
+        title: t('palette.goto', lang, { object: label(p.label, lang) }),
+        href: `/p/${p.name}`,
+      });
+    }
     for (const d of model.objects) {
       if (!can(d, me.roles, 'create')) continue;
       const object = label(d.label, lang);

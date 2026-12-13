@@ -31,8 +31,11 @@ export interface AppProps {
   initialPath?: string;
 }
 
+/** Start screen: the app's `home` page when views/_app.yaml has one (D-061), else a greeting. */
 function Home() {
-  const { me, lang } = useApp();
+  const { me, lang, model } = useApp();
+  const home = model.pages?.find((p) => p.name === 'home');
+  if (home) return <DashboardPage key={home.name} page={home} />;
   return (
     <section className="flex flex-col gap-2">
       <h1 className="text-xl font-semibold">
@@ -43,7 +46,6 @@ function Home() {
   );
 }
 
-/** Object screens: list, or form for one record (`new` = create). */
 /** An app page from views/_app.yaml (`/p/<name>`). */
 function Page() {
   const { model } = useApp();
@@ -53,6 +55,7 @@ function Page() {
   return <DashboardPage key={def.name} page={def} />;
 }
 
+/** Object screens: list, or form for one record (`new` = create). */
 function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
   const { model } = useApp();
   const { object = '', id, view = 'list' } = useParams();

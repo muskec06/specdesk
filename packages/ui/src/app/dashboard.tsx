@@ -9,6 +9,7 @@ import { loadDashboard, type BlockModel } from '../model/dashboard.js';
 import { SourceError } from '../model/source.js';
 import { Chart } from './charts.js';
 import { useApp } from './context.js';
+import { Markdown } from './markdown.js';
 
 const SPAN = ['', 'md:col-span-1', 'md:col-span-2', 'md:col-span-3', 'md:col-span-4'];
 
@@ -17,7 +18,7 @@ function BlockView({ b }: { b: BlockModel }) {
   const card = 'rounded-sd border border-border bg-surface p-pad';
   switch (b.kind) {
     case 'text':
-      return <p className="text-sm">{b.text}</p>;
+      return <Markdown text={b.text} />;
     case 'kpi':
       return (
         <Link to={b.href} className={cn(card, 'flex flex-col gap-1 hover:border-accent')}>
@@ -95,7 +96,12 @@ function BlockView({ b }: { b: BlockModel }) {
             <Link
               key={l.href}
               to={l.href}
-              className="rounded-sd border border-border px-3 py-1.5 text-sm hover:border-accent"
+              className={cn(
+                'rounded-sd border px-3 py-1.5 text-sm',
+                /\/new(\?|$)/.test(l.href)
+                  ? 'border-accent bg-accent text-accent-text'
+                  : 'border-border hover:border-accent',
+              )}
             >
               {l.label}
             </Link>

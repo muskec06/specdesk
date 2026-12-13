@@ -250,6 +250,14 @@ async function chart(
   };
 }
 
+/** A link shows only when its target screen opens for these roles: read, or create for `/new`. */
+export function linkAllowed(model: SpecModel, to: string, roles: string[] | undefined): boolean {
+  if (to.startsWith('/p/')) return true;
+  const [object = '', id] = to.replace(/^\//, '').split('?')[0]!.split('/');
+  const def = model.objects.find((d) => d.name === object);
+  return !!def && can(def, roles, id === 'new' ? 'create' : 'read');
+}
+
 /** Loads every block of a dashboard page; a block that fails shows its error alone. */
 export async function loadDashboard(
   source: DataSource,
@@ -265,7 +273,9 @@ export async function loadDashboard(
         return {
           kind: 'links',
           width: b.width,
-          links: b.links.map((l) => ({ label: label(l.label, o.lang), href: l.to })),
+          links: b.links
+            .filter((l) => linkAllowed(model, l.to, o.roles))
+            .map((l) => ({ label: label(l.label, o.lang), href: l.to })),
         };
       if (!readable(b.object)) return undefined;
       const title = b.label

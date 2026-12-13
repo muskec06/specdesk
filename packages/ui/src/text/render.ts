@@ -2,6 +2,7 @@
 import type { BoardViewModel } from '../model/board.js';
 import type { CalendarViewModel } from '../model/calendar.js';
 import type { DashboardModel } from '../model/dashboard.js';
+import { markdownLines } from '../model/markdown.js';
 import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
 
 /** Visible width of text (code points; enough for Latin and Turkish text). */
@@ -145,7 +146,7 @@ export function renderDashboard(vm: DashboardModel): string {
   for (const b of vm.blocks) {
     switch (b.kind) {
       case 'text':
-        lines.push(b.text);
+        lines.push(...markdownLines(b.text));
         break;
       case 'kpi': {
         const prev =

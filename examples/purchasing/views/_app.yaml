@@ -1,10 +1,45 @@
 menu:
-  - items: [page:overview]
+  - items: [page:home, page:overview]
   - group: { en: Buying, tr: Satınalma }
     items: [purchase_request, purchase_order]
   - group: { en: Master data, tr: Ana veriler }
     items: [supplier, item]
 pages:
+  home:
+    type: page
+    label: { en: Home, tr: Ana sayfa }
+    blocks:
+      - text:
+          en: |
+            # Purchasing
+            Raise a **request**, get it approved, then turn it into an *order*.
+            - Requests waiting for you: [approvals](/purchase_request?status=submitted)
+            - Orders and their delivery dates: [schedule](/purchase_order/views/schedule)
+          tr: |
+            # Satınalma
+            Bir **talep** açın, onaylatın, ardından *siparişe* dönüştürün.
+            - Sizi bekleyen talepler: [onaylar](/purchase_request?status=submitted)
+            - Siparişler ve teslim tarihleri: [takvim](/purchase_order/views/schedule)
+      - links:
+          - { label: { en: New request, tr: Yeni talep }, to: /purchase_request/new }
+          - { label: { en: Urgent request, tr: Acil talep }, to: "/purchase_request/new?reason=Urgent" }
+          - { label: { en: Overview, tr: Genel bakış }, to: /p/overview }
+      - kpi:
+          object: purchase_request
+          measure: count
+          filter: status=submitted
+          label: { en: Requests to approve, tr: Onay bekleyen talepler }
+      - kpi:
+          object: purchase_order
+          measure: count
+          date: order_date
+          period: month
+          label: { en: Orders this month, tr: Bu ayki siparişler }
+      - list:
+          object: purchase_request
+          limit: 5
+          width: 4
+          label: { en: Latest requests, tr: Son talepler }
   overview:
     type: dashboard
     label: { en: Overview, tr: Genel bakış }

@@ -1,0 +1,18 @@
+[page home] Home
+== Purchasing
+Raise a request, get it approved, then turn it into an order.
+- Requests waiting for you: approvals (/purchase_request?status=submitted)
+- Orders and their delivery dates: schedule (/purchase_order/views/schedule)
+links: New request /purchase_request/new · Urgent request /purchase_request/new?reason=Urgent · Overview /p/overview
+# Requests to approve: 0
+# Orders this month: 4 (this month; previous 0)
+## Latest requests
+[list purchase_request] 5 of 5
+| Number        | Subject | Request date | Needed by    | Status | Estimated total |
+| PR-2027-00005 | Ember 5 | Dec 28, 2026 | Dec 31, 2026 | Draft  |                 |
+| PR-2027-00004 | Bravo 4 | Jan 17, 2027 |              | Draft  |                 |
+| PR-2027-00003 | Bravo 3 | Dec 25, 2026 | Dec 23, 2026 | Draft  |                 |
+| PR-2027-00002 | Cedar 2 | Jan 28, 2027 | Jan 3, 2027  | Draft  |                 |
+| PR-2027-00001 | Fjord 1 | Jan 30, 2027 |              | Draft  |                 |
+actions: new
+selection: set request_date|needed_by

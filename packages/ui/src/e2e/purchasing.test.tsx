@@ -33,7 +33,7 @@ async function signIn(email: string) {
   await userEvent.type(await screen.findByLabelText('Email'), email);
   await userEvent.type(screen.getByLabelText('Password'), PASSWORD);
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-  await screen.findByRole('heading', { name: /^Welcome/ });
+  await screen.findByRole('heading', { name: 'Home', level: 1 });
 }
 
 async function pick(box: HTMLElement, search: string, option: RegExp) {

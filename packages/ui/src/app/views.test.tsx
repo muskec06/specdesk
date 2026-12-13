@@ -75,7 +75,11 @@ describe('configured views', () => {
       'Buying',
       'Master data',
     ]);
-    expect(within(groups[0]!).getByRole('link').getAttribute('href')).toBe('/p/overview');
+    expect(
+      within(groups[0]!)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual(['/p/home', '/p/overview']);
     groups.shift();
     expect(
       within(groups[0]!)

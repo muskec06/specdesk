@@ -112,7 +112,7 @@ describe('dashboard', () => {
           o.name === 'purchase_request' ? { ...o, permissions: {} } : o,
         ),
       },
-      model.pages![0]!,
+      model.pages!.find((p) => p.name === 'overview')!,
       {
         lang: 'en',
         roles: ['buyer'],
