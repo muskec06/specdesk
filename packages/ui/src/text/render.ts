@@ -140,10 +140,17 @@ export function renderBoard(vm: BoardViewModel): string {
     if (!c.cards.length) lines.push('  (empty)');
     for (const card of c.cards) {
       const extra = card.fields.filter((f) => f.text).map((f) => f.text);
+      const moves = Object.keys(card.moves ?? {});
+      if (moves.length) extra.push(`-> ${moves.join(', ')}`);
       lines.push(`  - ${[card.title, ...extra].join(' · ')}`);
     }
   }
-  if (!vm.readonly) lines.push(`actions: move card (sets ${vm.field})`);
+  if (!vm.readonly)
+    lines.push(
+      vm.workflow
+        ? `actions: move card (runs the ${vm.field} transition to that column)`
+        : `actions: move card (sets ${vm.field})`,
+    );
   return lines.join('\n');
 }
 

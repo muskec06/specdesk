@@ -1,10 +1,10 @@
-[board purchase_order board] 5 cards · group status · read-only
+[board purchase_order board] 5 cards · group status
 -- Draft (5) --
-  - PO-2027-00001 · SUP-003 · Jan 15, 2027 · €344,951.35
-  - PO-2027-00002 · SUP-005 · Jan 1, 2027 · €38,335.38
-  - PO-2027-00003 · SUP-001 · Jan 15, 2027 · €851,635.31
-  - PO-2027-00004 · SUP-004 · Jan 15, 2027 · €20,753.48
-  - PO-2027-00005 · SUP-004 · Feb 9, 2027 · €1,128,094.73
+  - PO-2027-00001 · SUP-003 · Jan 15, 2027 · €344,951.35 · -> pending_approval, cancelled
+  - PO-2027-00002 · SUP-005 · Jan 1, 2027 · €38,335.38 · -> pending_approval, cancelled
+  - PO-2027-00003 · SUP-001 · Jan 15, 2027 · €851,635.31 · -> pending_approval, cancelled
+  - PO-2027-00004 · SUP-004 · Jan 15, 2027 · €20,753.48 · -> pending_approval, cancelled
+  - PO-2027-00005 · SUP-004 · Feb 9, 2027 · €1,128,094.73 · -> pending_approval, cancelled
 -- Pending approval (0) --
   (empty)
 -- Approved (0) --
@@ -15,3 +15,4 @@
   (empty)
 -- Cancelled (0) --
   (empty)
+actions: move card (runs the status transition to that column)

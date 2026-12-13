@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { can, type KanbanViewDef, type SpecModel } from '@specdesk/spec/browser';
+import { can, transitionsFrom, type KanbanViewDef, type SpecModel } from '@specdesk/spec/browser';
 import { label } from '../i18n.js';
 import { withDefaults } from './filters.js';
 import { recordTitle } from './format.js';
@@ -25,6 +25,8 @@ export interface BoardCard {
   title: string;
   /** The view's `card` fields, formatted. */
   fields: { field: string; label: string; text: string }[];
+  /** Workflow boards: target column → transition the user may run now (D-074). */
+  moves?: Record<string, string>;
 }
 
 export interface BoardColumn {
@@ -46,6 +48,8 @@ export interface BoardViewModel {
   fieldLabel: string;
   /** Cards cannot move: the field is readonly/computed or no role may update. */
   readonly: boolean;
+  /** The group field is the workflow field: a move runs a transition (D-074). */
+  workflow: boolean;
   columns: BoardColumn[];
   total: number;
   /** Filter parameters of the user, as written. */
@@ -82,17 +86,27 @@ export function boardView(
   const group = def.fields.find((f) => f.name === v.group_by)!;
   const fmt = fmtOf(model, o, titles);
   const cardFields = (v.card ?? []).map((n) => fieldOf(def, n, o.lang));
-  const card = (d: DocLike): BoardCard => ({
-    id: d.id,
-    version: d.version,
-    href: `/${object}/${d.id}`,
-    title: recordTitle(def, d),
-    fields: cardFields.map((f) => ({
-      field: f.name,
-      label: label(f.label, o.lang),
-      text: cell(f, d[f.name], fmt).text,
-    })),
-  });
+  const workflow = def.workflow?.field === group.name;
+  const now = o.now ?? new Date();
+  const card = (d: DocLike): BoardCard => {
+    const c: BoardCard = {
+      id: d.id,
+      version: d.version,
+      href: `/${object}/${d.id}`,
+      title: recordTitle(def, d),
+      fields: cardFields.map((f) => ({
+        field: f.name,
+        label: label(f.label, o.lang),
+        text: cell(f, d[f.name], fmt).text,
+      })),
+    };
+    if (workflow) {
+      c.moves = {};
+      for (const { transition: t, blockers } of transitionsFrom(def, d, o, now))
+        if (!blockers.length && !(t.to in c.moves)) c.moves[t.to] = t.name;
+    }
+    return c;
+  };
   const columns: BoardColumn[] = (group.options ?? []).map((opt) => {
     const c: BoardColumn = { value: opt.value, label: label(opt.label, o.lang), cards: [] };
     const limit = v.limits?.[opt.value];
@@ -121,7 +135,10 @@ export function boardView(
     title: label(v.label, o.lang),
     field: group.name,
     fieldLabel: label(group.label, o.lang),
-    readonly: !!group.readonly || group.computed !== undefined || !can(def, o.roles, 'update'),
+    readonly: workflow
+      ? !def.workflow!.transitions.some((t) => !o.roles || o.roles.some((r) => t.roles.includes(r)))
+      : !!group.readonly || group.computed !== undefined || !can(def, o.roles, 'update'),
+    workflow,
     columns,
     total: page.total,
     filters,
@@ -153,12 +170,20 @@ export async function loadBoardView(
   return boardView(model, object, view, query, page, o, titles);
 }
 
-/** Moves a card: a normal PATCH of the group field with the card's version. */
+/**
+ * Moves a card: on a workflow board the transition to that column (D-074), otherwise a
+ * normal PATCH of the group field with the card's version.
+ */
 export async function moveCard(
   source: DataSource,
   vm: BoardViewModel,
-  card: Pick<BoardCard, 'id' | 'version'>,
+  card: Pick<BoardCard, 'id' | 'version' | 'moves'>,
   to: string,
 ): Promise<DocLike> {
+  if (vm.workflow) {
+    const name = card.moves?.[to];
+    if (!name) throw new Error(`no transition to ${to}`);
+    return source.transition(vm.object, card.id, name, card.version);
+  }
   return source.update(vm.object, card.id, { [vm.field]: to || null, version: card.version });
 }

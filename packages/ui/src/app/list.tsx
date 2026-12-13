@@ -279,7 +279,8 @@ function CellView({
       </Link>
     );
   }
-  if (column.type === 'select' && cell.text) return <Badge>{cell.text}</Badge>;
+  if (column.type === 'select' && cell.text)
+    return cell.tone ? <Badge tone={cell.tone}>{cell.text}</Badge> : <Badge>{cell.text}</Badge>;
   return <>{cell.text}</>;
 }
 

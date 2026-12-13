@@ -56,7 +56,7 @@ function setup(path: string, roles = ['buyer']): FakeSource {
     signedIn: true,
     records: {
       item: items(),
-      purchase_order: orders,
+      purchase_order: orders.map((o) => ({ ...o })),
       supplier: [{ id: 's1', record_name: 'SUP-1', version: 1, supplier_name: 'Acme Tools' }],
     },
   });
@@ -155,14 +155,38 @@ describe('kanban board', () => {
     expect(cardsIn('Pieces')).toEqual(['Bolt', 'Nut']);
   });
 
-  it('is read-only when the group field is set by the system', async () => {
+  it('runs the transition to the column on a workflow board, and only there', async () => {
     const source = setup('/purchase_order/views/board');
     await screen.findByRole('region', { name: /^Draft/ });
-    expect(
-      screen.getByText(/Cards cannot be moved here: Status is set by the system/),
-    ).toBeTruthy();
     // The view filter hides cancelled orders.
     expect(cardsIn('Cancelled')).toEqual([]);
+    expect(card('PO-1').getAttribute('draggable')).toBe('true');
+    // No transition leads from draft to received: not a drop target.
+    fireEvent.dragStart(card('PO-1'));
+    expect(column('Received').getAttribute('aria-disabled')).toBe('true');
+    expect(column('Pending approval').getAttribute('aria-disabled')).toBeNull();
+    fireEvent.drop(column('Received'));
+    expect(source.writes).toEqual([]);
+    expect(screen.getByText('No transition from Draft to Received')).toBeTruthy();
+    // Keyboard: lift, move one column right, drop = transition 'submit'.
+    card('PO-1').focus();
+    await userEvent.keyboard(' {ArrowRight} ');
+    await waitFor(() => expect(source.writes).toEqual(['transition purchase_order p1 submit 1']));
+    await waitFor(() => expect(cardsIn('Pending approval')).toEqual(['PO-1']));
+    expect(
+      renderBoard(
+        await loadBoardView(source, model, 'purchase_order', 'board', '', {
+          lang: 'en',
+          roles: ['buyer'],
+        }),
+      ),
+    ).toContain('  - PO-2 · Acme Tools');
+  });
+
+  it('is read-only when no role of the user may run a transition', async () => {
+    const source = setup('/purchase_order/views/board', ['requester']);
+    await screen.findByRole('region', { name: /^Draft/ });
+    expect(screen.getByText(/Cards cannot be moved here/)).toBeTruthy();
     expect(card('PO-1').getAttribute('draggable')).toBe('false');
     card('PO-1').focus();
     await userEvent.keyboard(' {ArrowRight} ');

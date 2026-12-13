@@ -16,7 +16,7 @@ import {
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
-import { stateBadge, type StateBadge } from './workflow.js';
+import { stateBadge, type StateBadge, type StateTone } from './workflow.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
 import {
   SourceError,
@@ -68,6 +68,8 @@ export interface Cell {
   value: unknown;
   /** Target of a link value. */
   href?: string;
+  /** Workflow state cells: badge tone (D-074). */
+  tone?: StateTone;
 }
 
 export interface ListViewModel {
@@ -88,6 +90,8 @@ export interface ListViewModel {
   canDelete: boolean;
   /** Fields a selection may set together (select, bool, link, date; D-056). */
   bulk: string[];
+  /** Workflow transitions the user's roles may run (per row, the state decides; D-074). */
+  transitions: { name: string; label: string }[];
   /** Saved filters of the user and the shared ones; `active` = the current query. */
   saved: (SavedFilter & { active: boolean })[];
   /** Name of a configured list view other than the default `list`. */
@@ -106,7 +110,10 @@ export function savedKey(query: string): string {
 }
 
 /** What a bulk action does to each selected row. */
-export type BulkAction = { kind: 'delete' } | { kind: 'set'; field: string; value: unknown };
+export type BulkAction =
+  | { kind: 'delete' }
+  | { kind: 'set'; field: string; value: unknown }
+  | { kind: 'transition'; name: string };
 
 export interface BulkResult {
   done: number;
@@ -128,6 +135,8 @@ export async function runBulk(
   for (const r of rows) {
     try {
       if (action.kind === 'delete') await source.remove(object, r.id, r.version);
+      else if (action.kind === 'transition')
+        await source.transition(object, r.id, action.name, r.version);
       else await source.update(object, r.id, { [action.field]: action.value, version: r.version });
       out.done++;
     } catch (e) {
@@ -404,6 +413,16 @@ export async function loadTitles(
 }
 
 /** @internal Shared with the other view models. */
+/** A cell of an object's field; workflow state cells carry their badge tone. */
+function objectCell(def: ObjectDef, f: Field, v: unknown, fmt: FormatOptions): Cell {
+  const c = cell(f, v, fmt);
+  if (def.workflow?.field === f.name) {
+    const b = stateBadge(def, v, fmt.lang);
+    if (b) c.tone = b.tone;
+  }
+  return c;
+}
+
 export function cell(f: Field, v: unknown, fmt: FormatOptions): Cell {
   const c: Cell = { text: formatValue(f, v, fmt), value: v };
   if (f.type === 'link' && typeof v === 'string' && f.to && f.to !== 'user') {
@@ -461,7 +480,7 @@ export function listView(
       id: d.id,
       version: d.version,
       href: `/${object}/${d.id}`,
-      cells: fields.map((f) => cell(f, d[f.name], fmt)),
+      cells: fields.map((f) => objectCell(def, f, d[f.name], fmt)),
     })),
     total: page.total,
     limit: page.limit,
@@ -477,6 +496,9 @@ export function listView(
           )
           .map((f) => f.name)
       : [],
+    transitions: (def.workflow?.transitions ?? [])
+      .filter((tr) => !o.roles || o.roles.some((r) => tr.roles.includes(r)))
+      .map((tr) => ({ name: tr.name, label: label(tr.label, o.lang) })),
     saved: saved.map((f) => ({ ...f, active: savedKey(f.query) === savedKey(query) })),
     ...(view === 'list' ? {} : { view }),
   };
@@ -750,7 +772,7 @@ export async function loadRelated(
         id: d.id,
         version: d.version,
         href: `/${r.object}/${d.id}`,
-        cells: fields.map((f) => cell(f, d[f.name], fmt)),
+        cells: fields.map((f) => objectCell(def, f, d[f.name], fmt)),
       })),
       total: page.total,
       href: `/${r.object}?${by}`,

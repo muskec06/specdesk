@@ -87,10 +87,19 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
   const find = (id: string) => all.find((x) => x.c.id === id);
   const colLabel = (value: string) => vm.columns.find((c) => c.value === value)?.label ?? value;
 
+  /** Workflow boards: a card only lands where a transition it may run leads. */
+  const canLand = (id: string | undefined, to: string): boolean =>
+    !vm!.workflow || !!(id && find(id)?.c.moves?.[to]);
+
   async function commit(id: string, to: string) {
     const x = find(id);
     if (!x || x.from === to) {
       setMoved((m) => without(m, id));
+      return;
+    }
+    if (!canLand(id, to)) {
+      setMoved((m) => without(m, id));
+      setNotice(t('board.noTransition', lang, { from: colLabel(x.from), to: colLabel(to) }));
       return;
     }
     setMoved((m) => ({ ...m, [id]: to }));
@@ -219,8 +228,9 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
                 over === col.value && 'ring-2 ring-focus',
                 lifted?.to === col.value && lifted.from !== col.value && 'ring-2 ring-accent',
               )}
+              aria-disabled={(dragging && !canLand(dragging, col.value)) || undefined}
               onDragOver={(e) => {
-                if (!movable || !dragging) return;
+                if (!movable || !dragging || !canLand(dragging, col.value)) return;
                 e.preventDefault();
                 setOver(col.value);
               }}

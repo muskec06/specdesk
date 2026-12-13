@@ -185,4 +185,51 @@ describe('bulk actions', () => {
     expect(within(bar).queryByRole('button', { name: 'Delete selected' })).toBeNull();
     expect(within(bar).queryByRole('combobox', { name: 'Set field…' })).toBeNull();
   });
+
+  it('runs a workflow transition on the selected rows and shows state badges', async () => {
+    const po = (id: string, status: string): DocLike => ({
+      id,
+      record_name: id.toUpperCase(),
+      version: 1,
+      status,
+      order_date: '2026-01-05',
+    });
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      signedIn: true,
+      records: { purchase_order: [po('po1', 'draft'), po('po2', 'sent')], supplier: [] },
+    });
+    render(<App source={source} initialPath="/purchase_order" />);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    const draft = within(rows()[0]!).getByText('Draft');
+    expect(draft.className).toContain('text-muted');
+    expect(within(rows()[1]!).getByText('Sent to supplier').className).toContain('text-accent');
+    source.failures.set(
+      'po2',
+      new SourceError(422, [
+        {
+          target: 'purchase_order.status',
+          code: 'DV015',
+          message: "'submit' runs from draft, not sent",
+        },
+      ]),
+    );
+    await select('PO1');
+    await select('PO2');
+    const bar = screen.getByRole('toolbar', { name: 'Selected rows' });
+    await userEvent.selectOptions(within(bar).getByRole('combobox', { name: 'Run transition' }), [
+      'Submit for approval',
+    ]);
+    await userEvent.click(within(bar).getByRole('button', { name: 'Run' }));
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toContain('1 done, 1 failed');
+    expect(within(status).getByRole('listitem').textContent).toBe(
+      "PO2 DV015 'submit' runs from draft, not sent",
+    );
+    expect(source.writes).toEqual([
+      'transition purchase_order po1 submit 1',
+      'transition purchase_order po2 submit 1',
+    ]);
+  });
 });

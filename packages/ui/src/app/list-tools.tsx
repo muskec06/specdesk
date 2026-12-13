@@ -141,6 +141,7 @@ export function BulkBar({
   const client = useQueryClient();
   const [field, setField] = useState('');
   const [value, setValue] = useState<unknown>(null);
+  const [transition, setTransition] = useState('');
   const [title, setTitle] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -158,6 +159,7 @@ export function BulkBar({
     setResult(r);
     setField('');
     setValue(null);
+    setTransition('');
     onDone();
     await client.invalidateQueries({ queryKey: ['list', def.name] });
   }
@@ -233,6 +235,32 @@ export function BulkBar({
                   {t('bulk.apply', lang)}
                 </Button>
               </>
+            ) : null}
+          </>
+        ) : null}
+        {vm.transitions.length ? (
+          <>
+            <NativeSelect
+              aria-label={t('bulk.transition', lang)}
+              value={transition}
+              onChange={(e) => setTransition(e.target.value)}
+            >
+              <option value="">{t('bulk.transition', lang)}</option>
+              {vm.transitions.map((tr) => (
+                <option key={tr.name} value={tr.name}>
+                  {tr.label}
+                </option>
+              ))}
+            </NativeSelect>
+            {transition ? (
+              <Button
+                size="sm"
+                variant="primary"
+                loading={busy}
+                onClick={() => void run({ kind: 'transition', name: transition })}
+              >
+                {t('bulk.run', lang)}
+              </Button>
             ) : null}
           </>
         ) : null}
