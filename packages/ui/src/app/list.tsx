@@ -38,6 +38,7 @@ import {
   type ListViewModel,
 } from '../model/views.js';
 import { useApp } from './context.js';
+import { BulkBar, SavedFilters } from './list-tools.js';
 
 type Row = ListViewModel['rows'][number];
 
@@ -534,7 +535,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           </table>
         </div>
         <div className="flex items-center gap-2 text-sm text-muted">
-          <span>{selected ? t('list.selected', lang, { n: selected }) : t('list.keys', lang)}</span>
+          {selected ? null : <span>{t('list.keys', lang)}</span>}
           <nav
             className="ml-auto flex items-center gap-2"
             aria-label={t('list.range', lang, { from, to, total: vm.total })}
@@ -596,7 +597,15 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           ))}
         </nav>
       ) : null}
-      <FilterBar def={def} query={query} onChange={go} />
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="flex-1">
+          <FilterBar def={def} query={query} onChange={go} />
+        </div>
+        {vm ? <SavedFilters object={object} vm={vm} query={query} onApply={go} /> : null}
+      </div>
+      {vm ? (
+        <BulkBar def={def} vm={vm} ids={Object.keys(selection)} onDone={() => setSelection({})} />
+      ) : null}
       {body}
     </section>
   );

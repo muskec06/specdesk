@@ -6,3 +6,4 @@
 | Alpha 4 | ITE-004 | Pieces   |                  |            | Yes    |
 | Alpha 5 | ITE-005 | Pieces   |                  |            | Yes    |
 actions: new
+selection: delete, set unit|default_supplier|active

@@ -47,11 +47,18 @@ export interface IssueOptions {
   ttlSeconds?: number;
 }
 
+/**
+ * PL001 invalid email, PL002 duplicate, PL003 not a member, PL004 no such user,
+ * PL005 no such tenant, PL006 saved filter not found, PL007 may not share, PL008 invalid value.
+ */
+export type PlatformCode =
+  'PL001' | 'PL002' | 'PL003' | 'PL004' | 'PL005' | 'PL006' | 'PL007' | 'PL008';
+
 /** Thrown for invalid platform operations; message is `target PLxxx message`. */
 export class PlatformError extends Error {
   constructor(
     readonly target: string,
-    readonly code: 'PL001' | 'PL002' | 'PL003' | 'PL004' | 'PL005',
+    readonly code: PlatformCode,
     readonly detail: string,
   ) {
     super(`${target} ${code} ${detail}`);

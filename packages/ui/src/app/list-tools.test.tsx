@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { resolve } from 'node:path';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { SourceError, type DocLike } from '../model/source.js';
+import { loadListView } from '../model/views.js';
+import { fakeSource, withoutViews, type FakeSource } from '../testing/fake-source.js';
+import { renderList } from '../text/render.js';
+import { App } from './app.js';
+
+let model: SpecModel;
+
+beforeAll(async () => {
+  model = withoutViews(
+    (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing'))).model!,
+  );
+});
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+const items = (): DocLike[] =>
+  ['Bolt', 'Nut', 'Washer'].map((n, k) => ({
+    id: `i${k + 1}`,
+    record_name: `ITM-0000${k + 1}`,
+    version: 1,
+    item_code: n.toUpperCase(),
+    item_name: n,
+    unit: 'pcs',
+    active: true,
+  }));
+
+function setup(path: string, roles = ['buyer']): FakeSource {
+  const source = fakeSource({ model, roles, signedIn: true, records: { item: items() } });
+  render(<App source={source} initialPath={path} />);
+  return source;
+}
+
+const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);
+const select = (name: string) =>
+  userEvent.click(screen.getByRole('checkbox', { name: `Select ${name}` }));
+
+describe('saved filters', () => {
+  it('saves the current query, applies it and deletes it', async () => {
+    const source = setup('/item?unit=kg&offset=0');
+    await screen.findByText(/No rows match/);
+    expect(screen.queryByRole('combobox', { name: 'Saved filters' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save filter' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Filter name' }), 'Bulk goods');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Share with everyone' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const picker = await screen.findByRole('combobox', { name: 'Saved filters' });
+    expect(source.saved).toEqual([
+      expect.objectContaining({ name: 'Bulk goods', query: 'unit=kg', shared: true }),
+    ]);
+    // Active filter: no save button, the picker shows it.
+    expect((picker as HTMLSelectElement).selectedOptions[0]!.textContent).toBe(
+      'Bulk goods · shared',
+    );
+    expect(screen.queryByRole('button', { name: 'Save filter' })).toBeNull();
+
+    await userEvent.selectOptions(picker, '');
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Saved filters' }), [
+      'Bulk goods · shared',
+    ]);
+    await waitFor(() => expect(source.calls.at(-1)).toBe('item?unit=kg'));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete saved filter Bulk goods' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('combobox', { name: 'Saved filters' })).toBeNull(),
+    );
+    expect(source.saved).toEqual([]);
+  });
+
+  it('lists saved filters in the text render and applies shared ones', async () => {
+    const source = setup('/item?active=true');
+    source.saved.push(
+      { id: 'a', object: 'item', name: 'Active', query: 'active=true', shared: false, mine: true },
+      { id: 'b', object: 'item', name: 'Team', query: 'unit=h', shared: true, mine: false },
+    );
+    await screen.findByRole('table');
+    const vm = await loadListView(source, model, 'item', 'active=true', {
+      lang: 'en',
+      roles: ['buyer'],
+    });
+    expect(renderList(vm).split('\n')[0]).toBe(
+      '[list item] 3 of 3 · filter active=true · saved Active (active), Team (shared)',
+    );
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Saved filters' }), [
+      'Team · shared',
+    ]);
+    await waitFor(() => expect(source.calls.at(-1)).toBe('item?unit=h'));
+    expect(screen.queryByRole('button', { name: 'Save filter' })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: /Remove filter/ }));
+    await waitFor(() => expect(source.calls.at(-1)).toBe('item?'));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Saved filters' }), [
+      'Active',
+    ]);
+    await waitFor(() => expect(source.calls.at(-1)).toBe('item?active=true'));
+    expect(screen.getByRole('button', { name: 'Delete saved filter Active' })).toBeTruthy();
+  });
+
+  it('refuses a taken name', async () => {
+    const source = setup('/item?active=true&unit=pcs');
+    source.saved.push({
+      id: 'a',
+      object: 'item',
+      name: 'Active',
+      query: 'active=true',
+      shared: false,
+      mine: true,
+    });
+    await screen.findByRole('table');
+    await userEvent.click(await screen.findByRole('button', { name: 'Save filter' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Filter name' }), 'Active');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      "filter.name PL002 a filter named 'Active' exists",
+    );
+  });
+
+  it('does not offer sharing without create permission', async () => {
+    setup('/item?unit=kg', ['approver']);
+    await screen.findByText(/No rows match/);
+    await userEvent.click(screen.getByRole('button', { name: 'Save filter' }));
+    expect(screen.queryByRole('checkbox', { name: 'Share with everyone' })).toBeNull();
+  });
+});
+
+describe('bulk actions', () => {
+  it('sets a field on the selected rows and reports failed rows', async () => {
+    const source = setup('/item');
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    source.failures.set(
+      'i2',
+      new SourceError(409, [
+        { target: 'version', code: 'DA004', message: 'the record was changed by someone else' },
+      ]),
+    );
+    await select('Bolt');
+    await select('Nut');
+    const bar = screen.getByRole('toolbar', { name: 'Selected rows' });
+    expect(within(bar).getByText('2 selected')).toBeTruthy();
+    await userEvent.selectOptions(within(bar).getByRole('combobox', { name: 'Set field…' }), [
+      'Unit',
+    ]);
+    await userEvent.selectOptions(within(bar).getByRole('combobox', { name: 'New value' }), [
+      'Kilogram',
+    ]);
+    await userEvent.click(within(bar).getByRole('button', { name: 'Apply' }));
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toContain('1 done, 1 failed');
+    expect(within(status).getByRole('listitem').textContent).toBe(
+      'Nut DA004 the record was changed by someone else',
+    );
+    expect(source.writes.filter((w) => w.startsWith('update'))).toEqual([
+      'update item i1 {"unit":"kg","version":1}',
+      'update item i2 {"unit":"kg","version":1}',
+    ]);
+    expect(source.records['item']!.find((r) => r.id === 'i1')!['unit']).toBe('kg');
+    expect(screen.queryByRole('toolbar')).toBeNull();
+  });
+
+  it('deletes the selected rows after confirming', async () => {
+    const source = setup('/item');
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    await select('Bolt');
+    await select('Washer');
+    await userEvent.click(screen.getByRole('button', { name: 'Delete selected' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete 2 records?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect((await screen.findByRole('status')).textContent).toContain('2 done, 0 failed');
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(source.writes).toEqual(['remove item i1 1', 'remove item i3 1']);
+  });
+
+  it('offers only what the roles allow', async () => {
+    setup('/item', ['approver']);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    await select('Bolt');
+    const bar = screen.getByRole('toolbar', { name: 'Selected rows' });
+    expect(within(bar).queryByRole('button', { name: 'Delete selected' })).toBeNull();
+    expect(within(bar).queryByRole('combobox', { name: 'Set field…' })).toBeNull();
+  });
+});

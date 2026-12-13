@@ -216,3 +216,56 @@ describe('serving the UI', () => {
     }
   });
 });
+
+describe('saved filters API', () => {
+  it('keeps filters per user, shares within the tenant and checks sharing', async () => {
+    const own = await call('buyer', 'POST', '/_views/filters', {
+      object: 'purchase_order',
+      name: 'Drafts',
+      query: 'status=draft',
+    });
+    expect(own.status).toBe(201);
+    const shared = await call('buyer', 'POST', '/_views/filters', {
+      object: 'purchase_order',
+      name: 'Sent',
+      query: 'status=sent&sort=-order_date',
+      shared: true,
+    });
+    expect(shared.body['data']).toMatchObject({ shared: true, mine: true });
+    const names = async (as: string) =>
+      (
+        (await call(as, 'GET', '/_views/filters?object=purchase_order')).body['data'] as {
+          name: string;
+        }[]
+      ).map((f) => f.name);
+    expect(await names('buyer')).toEqual(['Drafts', 'Sent']);
+    expect(await names('requester')).toEqual(['Sent']);
+    expect(await names('other')).toEqual([]);
+
+    expect(
+      firstError(
+        await call('requester', 'POST', '/_views/filters', {
+          object: 'purchase_order',
+          name: 'Mine',
+          query: '',
+          shared: true,
+        }),
+      ),
+    ).toBe('403 filter.shared PL007 sharing needs a role that may create purchase_order');
+    expect(
+      firstError(
+        await call('buyer', 'POST', '/_views/filters', {
+          object: 'purchase_order',
+          name: 'drafts',
+          query: '',
+        }),
+      ),
+    ).toBe("409 filter.name PL002 a filter named 'drafts' exists");
+    const id = (shared.body['data'] as { id: string }).id;
+    expect((await call('requester', 'DELETE', `/_views/filters/${id}`)).status).toBe(404);
+    const renamed = await call('buyer', 'PATCH', `/_views/filters/${id}`, { name: 'Sent POs' });
+    expect(renamed.body['data']).toMatchObject({ name: 'Sent POs', shared: true });
+    expect((await call('buyer', 'DELETE', `/_views/filters/${id}`)).status).toBe(204);
+    expect(await names('requester')).toEqual([]);
+  });
+});

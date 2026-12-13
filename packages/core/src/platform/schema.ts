@@ -48,7 +48,21 @@ CREATE TABLE IF NOT EXISTS sd_core.audit (
   changes jsonb NOT NULL DEFAULT '{}',
   at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
-CREATE INDEX IF NOT EXISTS audit_record_idx ON sd_core.audit (tenant_id, app, object, record_id, at);`;
+CREATE INDEX IF NOT EXISTS audit_record_idx ON sd_core.audit (tenant_id, app, object, record_id, at);
+CREATE TABLE IF NOT EXISTS sd_core.saved_filters (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  name text NOT NULL,
+  query text NOT NULL,
+  shared boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS saved_filters_name_uq
+  ON sd_core.saved_filters (tenant_id, user_id, app, object, lower(name));`;
 
 export async function ensurePlatformSchema(db: Db): Promise<void> {
   await db.exec(PLATFORM_DDL);

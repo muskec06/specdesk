@@ -7,6 +7,7 @@ import {
   type AuditEntry,
   type DocLike,
   type Me,
+  type SavedFilter,
   type Session,
 } from '../model/source.js';
 
@@ -29,6 +30,10 @@ export type FakeSource = AppSource & {
   calls: string[];
   signedIn: boolean;
   listError: SourceError | undefined;
+  /** Saved filters of all users; `mine` is as the fake user sees them. */
+  saved: SavedFilter[];
+  /** Record ids whose update or remove fails with this error (bulk action tests). */
+  failures: Map<string, SourceError>;
 };
 
 export const fakeUser = { id: 'u1', email: 'rita@acme.test', full_name: 'Rita Requester' };
@@ -63,6 +68,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
     calls: [],
     signedIn: o.signedIn ?? false,
     listError: o.listError,
+    saved: [],
+    failures: new Map(),
     me: () => (src.signedIn ? Promise.resolve(me()) : Promise.reject(unauthorized())),
     spec: () => Promise.resolve(o.model),
     login(email, password) {
@@ -126,6 +133,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
     },
     update(object, id, patch) {
       src.writes.push(`update ${object} ${id} ${JSON.stringify(patch)}`);
+      const fail = src.failures.get(id);
+      if (fail) return Promise.reject(fail);
       const list = records[object] ?? [];
       const i = list.findIndex((r) => r.id === id);
       if (i < 0) return Promise.reject(new SourceError(404, []));
@@ -136,6 +145,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
     },
     remove(object, id, version) {
       src.writes.push(`remove ${object} ${id} ${version}`);
+      const fail = src.failures.get(id);
+      if (fail) return Promise.reject(fail);
       const list = records[object] ?? [];
       const i = list.findIndex((r) => r.id === id);
       if (i >= 0 && version !== undefined && list[i]!.version !== version) {
@@ -148,6 +159,40 @@ export function fakeSource(o: FakeOptions): FakeSource {
     lookup: (object, ids) =>
       Promise.resolve((records[object] ?? []).filter((r) => ids.includes(r.id))),
     members: () => Promise.resolve([fakeUser]),
+    filters: (object) =>
+      Promise.resolve(
+        src.saved
+          .filter((f) => f.object === object && (f.mine || f.shared))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      ),
+    saveFilter(input) {
+      src.writes.push(`saveFilter ${JSON.stringify(input)}`);
+      if (src.saved.some((f) => f.mine && f.object === input.object && f.name === input.name)) {
+        return Promise.reject(
+          new SourceError(409, [
+            {
+              target: 'filter.name',
+              code: 'PL002',
+              message: `a filter named '${input.name}' exists`,
+            },
+          ]),
+        );
+      }
+      const f: SavedFilter = { shared: false, ...input, id: `sf${++seq}`, mine: true };
+      src.saved.push(f);
+      return Promise.resolve(f);
+    },
+    updateFilter(id, patch) {
+      const f = src.saved.find((x) => x.id === id && x.mine);
+      if (!f) return Promise.reject(new SourceError(404, []));
+      Object.assign(f, patch);
+      return Promise.resolve(f);
+    },
+    deleteFilter(id) {
+      src.writes.push(`deleteFilter ${id}`);
+      src.saved = src.saved.filter((x) => !(x.id === id && x.mine));
+      return Promise.resolve();
+    },
   };
   return src;
 }

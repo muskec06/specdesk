@@ -13,7 +13,14 @@ import {
 import { label, t, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
-import type { ApiIssue, DataSource, DocLike, ListPage } from './source.js';
+import {
+  SourceError,
+  type ApiIssue,
+  type DataSource,
+  type DocLike,
+  type ListPage,
+  type SavedFilter,
+} from './source.js';
 
 export interface ViewOptions {
   lang: Lang;
@@ -63,7 +70,7 @@ export interface ListViewModel {
   object: string;
   title: string;
   columns: Column[];
-  rows: { id: string; href: string; cells: Cell[] }[];
+  rows: { id: string; version: number; href: string; cells: Cell[] }[];
   total: number;
   limit: number;
   offset: number;
@@ -72,8 +79,60 @@ export interface ListViewModel {
   /** Filter parameters as written, e.g. `status=draft`. */
   filters: string[];
   canCreate: boolean;
+  /** Some selected rows may be deleted (row access is checked per row by the API). */
+  canDelete: boolean;
+  /** Fields a selection may set together (select, bool, link, date; D-056). */
+  bulk: string[];
+  /** Saved filters of the user and the shared ones; `active` = the current query. */
+  saved: (SavedFilter & { active: boolean })[];
   /** Name of a configured list view other than the default `list`. */
   view?: string;
+}
+
+const BULK_TYPES = new Set<Field['type']>(['select', 'bool', 'link', 'date']);
+
+/** A list query reduced for comparing with saved filters: no paging, keys in order. */
+export function savedKey(query: string): string {
+  const p = new URLSearchParams(query.replace(/^\?/, ''));
+  p.delete('offset');
+  p.delete('limit');
+  p.sort();
+  return p.toString();
+}
+
+/** What a bulk action does to each selected row. */
+export type BulkAction = { kind: 'delete' } | { kind: 'set'; field: string; value: unknown };
+
+export interface BulkResult {
+  done: number;
+  /** `<record> CODE message` per failed row. */
+  failed: string[];
+}
+
+/**
+ * Runs a bulk action one row at a time through the normal record API, so every row gets
+ * its own permission, validation and version check; failures do not stop the rest.
+ */
+export async function runBulk(
+  source: DataSource,
+  object: string,
+  rows: { id: string; version: number; name: string }[],
+  action: BulkAction,
+): Promise<BulkResult> {
+  const out: BulkResult = { done: 0, failed: [] };
+  for (const r of rows) {
+    try {
+      if (action.kind === 'delete') await source.remove(object, r.id, r.version);
+      else await source.update(object, r.id, { [action.field]: action.value, version: r.version });
+      out.done++;
+    } catch (e) {
+      const i = e instanceof SourceError ? e.issues[0] : undefined;
+      out.failed.push(
+        `${r.name} ${i ? `${i.code} ${i.message}` : e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  }
+  return out;
 }
 
 export interface FormField {
@@ -313,6 +372,7 @@ export function listView(
   o: ViewOptions,
   titles: Map<string, string> = new Map(),
   view = 'list',
+  saved: SavedFilter[] = [],
 ): ListViewModel {
   const def = objectDef(model, object);
   const fmt = fmtOf(model, o, titles);
@@ -336,6 +396,7 @@ export function listView(
     })),
     rows: page.rows.map((d) => ({
       id: d.id,
+      version: d.version,
       href: `/${object}/${d.id}`,
       cells: fields.map((f) => cell(f, d[f.name], fmt)),
     })),
@@ -345,6 +406,15 @@ export function listView(
     sort: (params.get('sort') ?? '').split(',').filter(Boolean),
     filters,
     canCreate: can(def, o.roles, 'create'),
+    canDelete: can(def, o.roles, 'delete'),
+    bulk: can(def, o.roles, 'update')
+      ? def.fields
+          .filter(
+            (f) => BULK_TYPES.has(f.type) && !f.hidden && !f.readonly && f.computed === undefined,
+          )
+          .map((f) => f.name)
+      : [],
+    saved: saved.map((f) => ({ ...f, active: savedKey(f.query) === savedKey(query) })),
     ...(view === 'list' ? {} : { view }),
   };
 }
@@ -495,7 +565,11 @@ export async function loadListView(
   view = 'list',
 ): Promise<ListViewModel> {
   const def = objectDef(model, object);
-  const page = await source.list(object, listQuery(model, object, query, view));
+  const [page, saved] = await Promise.all([
+    source.list(object, listQuery(model, object, query, view)),
+    // Saved filters are an extra: a list still shows when they cannot be read.
+    source.filters(object).catch(() => []),
+  ]);
   const cols = new Set(listDef(model, object, view)?.columns ?? defaultColumns(def));
   const titles = await loadTitles(
     source,
@@ -506,7 +580,7 @@ export async function loadListView(
       def.fields.filter((f) => cols.has(f.name)),
     ),
   );
-  return listView(model, object, query, page, o, titles, view);
+  return listView(model, object, query, page, o, titles, view, saved);
 }
 
 /** Loads a record (or none, for create) with link titles, then builds the view model. */

@@ -450,6 +450,86 @@ const AUTH_PATHS: Json = {
   },
 };
 
+const SAVED_FILTER: Json = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', format: 'uuid' },
+    object: { type: 'string' },
+    name: { type: 'string', maxLength: 80 },
+    query: { type: 'string', description: 'list query without paging, e.g. status=draft' },
+    shared: { type: 'boolean' },
+    mine: { type: 'boolean', readOnly: true },
+  },
+};
+
+const filterBody = (required: string[]): Json => ({
+  required: true,
+  content: {
+    'application/json': {
+      schema: {
+        type: 'object',
+        required,
+        properties: {
+          object: { type: 'string' },
+          name: { type: 'string' },
+          query: { type: 'string' },
+          shared: { type: 'boolean', description: 'needs a role that may create the object' },
+        },
+      },
+    },
+  },
+});
+
+/** Saved list filters (D-053): yours plus the shared ones of the tenant. */
+const VIEW_PATHS: Json = {
+  '/_views/filters': {
+    get: {
+      operationId: 'list_saved_filters',
+      tags: ['views'],
+      summary: 'Your saved filters and the shared ones of an object',
+      parameters: [{ name: 'object', in: 'query', required: true, schema: { type: 'string' } }],
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: { data: { type: 'array', items: SAVED_FILTER } },
+        }),
+        ...ERRORS,
+      },
+    },
+    post: {
+      operationId: 'create_saved_filter',
+      tags: ['views'],
+      summary: 'Save a list filter',
+      requestBody: filterBody(['object', 'name', 'query']),
+      responses: {
+        '201': json({ type: 'object', properties: { data: SAVED_FILTER } }, 'Created'),
+        '409': errorResponse('Conflict'),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_views/filters/{id}': {
+    parameters: [ID_PARAM],
+    patch: {
+      operationId: 'update_saved_filter',
+      tags: ['views'],
+      summary: 'Rename, change or share one of your saved filters',
+      requestBody: filterBody([]),
+      responses: {
+        '200': json({ type: 'object', properties: { data: SAVED_FILTER } }),
+        '409': errorResponse('Conflict'),
+        ...ERRORS,
+      },
+    },
+    delete: {
+      operationId: 'delete_saved_filter',
+      tags: ['views'],
+      summary: 'Delete one of your saved filters',
+      responses: { '204': { description: 'Deleted' }, '401': ERRORS['401'], '404': ERRORS['404'] },
+    },
+  },
+};
+
 /** OpenAPI 3.1 description of the REST API for an app (deterministic). */
 export function toOpenApi(model: SpecModel): Json {
   const objects = [...model.objects].sort((a, b) => a.name.localeCompare(b.name));
@@ -515,7 +595,7 @@ export function toOpenApi(model: SpecModel): Json {
       },
     },
   };
-  Object.assign(paths, AUTH_PATHS);
+  Object.assign(paths, AUTH_PATHS, VIEW_PATHS);
   for (const o of objects) for (const [k, v] of objectPaths(o)) paths[k] = v;
   return {
     openapi: '3.1.0',

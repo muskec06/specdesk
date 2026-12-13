@@ -70,6 +70,8 @@ const DATA_STATUS: Record<string, number> = {
   PE001: 403,
 };
 
+const PLATFORM_STATUS: Record<string, number> = { PL002: 409, PL006: 404, PL007: 403 };
+
 /** HTTP status and body for any error thrown while handling a request. */
 export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
   if (e instanceof ValidationError) {
@@ -87,7 +89,7 @@ export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
   }
   if (e instanceof PlatformError) {
     return {
-      status: e.code === 'PL002' ? 409 : 422,
+      status: PLATFORM_STATUS[e.code] ?? 422,
       errors: [{ target: e.target, code: e.code, message: e.detail }],
     };
   }

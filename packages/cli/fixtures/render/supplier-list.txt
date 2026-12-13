@@ -6,3 +6,4 @@
 | SUP-00002 | SUP-002 | TAX-002 |                     | +90 555 000 1001 |                                |                   30 |
 | SUP-00001 | SUP-001 |         | ember1@example.com  |                  | https://example.com/supplier/1 |                  315 |
 actions: new
+selection: set active

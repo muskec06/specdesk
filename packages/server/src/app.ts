@@ -3,6 +3,7 @@ import {
   DataError,
   createPlatform,
   createRecordService,
+  createSavedFilters,
   parseQuery,
   LIST_LIMIT,
   type Ctx,
@@ -72,6 +73,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const app = Fastify({ logger: opts.logger ?? false });
   const records = createRecordService(db, model);
   const platform = createPlatform(db);
+  const filters = createSavedFilters(db, model);
   const objects = new Map(model.objects.map((o) => [o.name, o]));
   const object = (name: string) => {
     const o = objects.get(name);
@@ -121,6 +123,33 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       const openapi = toOpenApi(model);
       api.get('/_spec', async () => model);
       api.get('/openapi.json', async () => openapi);
+
+      // Saved list filters (D-053): the caller's own and the shared ones of an object.
+      api.get<{ Querystring: { object?: string } }>('/_views/filters', async (req) => ({
+        data: await filters.list(req.ctx, String(req.query.object ?? '')),
+      }));
+      api.post('/_views/filters', async (req, reply) => {
+        const b = bodyObject(req);
+        const f = await filters.create(req.ctx, {
+          object: String(b['object'] ?? ''),
+          name: String(b['name'] ?? ''),
+          query: String(b['query'] ?? ''),
+          ...(b['shared'] === undefined ? {} : { shared: b['shared'] as boolean }),
+        });
+        return reply.code(201).send({ data: f });
+      });
+      api.patch<{ Params: { id: string } }>('/_views/filters/:id', async (req) => {
+        const b = bodyObject(req);
+        const patch: { name?: string; query?: string; shared?: boolean } = {};
+        if (b['name'] !== undefined) patch.name = String(b['name']);
+        if (b['query'] !== undefined) patch.query = String(b['query']);
+        if (b['shared'] !== undefined) patch.shared = b['shared'] as boolean;
+        return { data: await filters.update(req.ctx, req.params.id, patch) };
+      });
+      api.delete<{ Params: { id: string } }>('/_views/filters/:id', async (req, reply) => {
+        await filters.remove(req.ctx, req.params.id);
+        return reply.code(204).send();
+      });
 
       api.get<{ Params: { object: string } }>('/:object', async (req) => {
         const def = object(req.params.object);

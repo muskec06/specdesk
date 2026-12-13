@@ -23,6 +23,12 @@ export {
   type Scalar,
   type SortKey,
 } from './query.js';
+export {
+  createSavedFilters,
+  type SavedFilter,
+  type SavedFilterInput,
+  type SavedFilters,
+} from './saved-filters.js';
 export { isUuid, uuidv7 } from './uuid.js';
 export { defaultValue } from '@specdesk/spec';
 export {

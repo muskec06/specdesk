@@ -28,6 +28,12 @@ export function renderList(vm: ListViewModel): string {
   if (vm.view) head.push(`view ${vm.view}`);
   if (vm.sort.length) head.push(`sort ${vm.sort.join(',')}`);
   if (vm.filters.length) head.push(`filter ${vm.filters.join('&')}`);
+  if (vm.saved.length)
+    head.push(
+      `saved ${vm.saved
+        .map((f) => `${f.name}${f.active ? ' (active)' : f.shared && !f.mine ? ' (shared)' : ''}`)
+        .join(', ')}`,
+    );
   const lines = [head.join(' · ')];
   if (vm.rows.length === 0) lines.push('(no rows)');
   else
@@ -41,6 +47,9 @@ export function renderList(vm: ListViewModel): string {
   if (vm.offset + vm.rows.length < vm.total) actions.push('next page');
   if (vm.offset > 0) actions.push('previous page');
   if (actions.length) lines.push(`actions: ${actions.join(', ')}`);
+  const bulk = vm.canDelete ? ['delete'] : [];
+  if (vm.bulk.length) bulk.push(`set ${vm.bulk.join('|')}`);
+  if (vm.rows.length && bulk.length) lines.push(`selection: ${bulk.join(', ')}`);
   return lines.join('\n');
 }
 

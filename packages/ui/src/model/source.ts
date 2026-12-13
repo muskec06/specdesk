@@ -85,6 +85,30 @@ export interface DataSource {
   lookup(object: string, ids: string[]): Promise<DocLike[]>;
   members(): Promise<Member[]>;
   me(): Promise<Me>;
+  /** The caller's saved filters of an object and the shared ones (D-053). */
+  filters(object: string): Promise<SavedFilter[]>;
+  saveFilter(input: SavedFilterInput): Promise<SavedFilter>;
+  updateFilter(id: string, patch: Partial<Omit<SavedFilterInput, 'object'>>): Promise<SavedFilter>;
+  deleteFilter(id: string): Promise<void>;
+}
+
+/** A saved list filter (GET /_views/filters). */
+export interface SavedFilter {
+  id: string;
+  object: string;
+  name: string;
+  /** List query without paging. */
+  query: string;
+  shared: boolean;
+  /** Saved by the caller: only those can be changed or deleted. */
+  mine: boolean;
+}
+
+export interface SavedFilterInput {
+  object: string;
+  name: string;
+  query: string;
+  shared?: boolean;
 }
 
 /** What the app needs beyond data: sign in and out, and the app spec. */
@@ -183,6 +207,19 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async me() {
       return (await call<{ data: Me }>('GET', '/_auth/me')).data;
+    },
+    async filters(object) {
+      return (await call<{ data: SavedFilter[] }>('GET', `/_views/filters?object=${enc(object)}`))
+        .data;
+    },
+    async saveFilter(input) {
+      return (await call<{ data: SavedFilter }>('POST', '/_views/filters', input)).data;
+    },
+    async updateFilter(id, patch) {
+      return (await call<{ data: SavedFilter }>('PATCH', `/_views/filters/${enc(id)}`, patch)).data;
+    },
+    async deleteFilter(id) {
+      await call('DELETE', `/_views/filters/${enc(id)}`);
     },
     async login(email, password, tenant) {
       const body = tenant ? { email, password, tenant } : { email, password };

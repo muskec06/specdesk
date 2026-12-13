@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { createPlatform, createRecordService, parseQuery, type Ctx, type Db } from '@specdesk/core';
+import {
+  createPlatform,
+  createRecordService,
+  createSavedFilters,
+  parseQuery,
+  type Ctx,
+  type Db,
+} from '@specdesk/core';
 import { QueryError, toHttp } from '@specdesk/server';
 import type { SpecModel } from '@specdesk/spec';
 import { SourceError, type DataSource, type DocLike } from '../model/source.js';
@@ -11,6 +18,7 @@ import { SourceError, type DataSource, type DocLike } from '../model/source.js';
 export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSource {
   const records = createRecordService(db, model);
   const platform = createPlatform(db);
+  const saved = createSavedFilters(db, model);
   const def = (object: string) => {
     const d = model.objects.find((o) => o.name === object);
     if (!d)
@@ -60,6 +68,11 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
         });
         return r.rows as DocLike[];
       }),
+    // Without a user (e.g. `specdesk render` on sample data) there are no saved filters.
+    filters: (object) => wrap(async () => (ctx.userId ? saved.list(ctx, object) : [])),
+    saveFilter: (input) => wrap(() => saved.create(ctx, input)),
+    updateFilter: (id, patch) => wrap(() => saved.update(ctx, id, patch)),
+    deleteFilter: (id) => wrap(() => saved.remove(ctx, id)),
     members: () =>
       wrap(async () =>
         (await platform.membersOf(ctx.tenantId)).map((u) => ({

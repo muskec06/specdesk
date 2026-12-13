@@ -50,6 +50,8 @@ export {
   type ListPage,
   type Me,
   type Member,
+  type SavedFilter,
+  type SavedFilterInput,
   type Session,
 } from './model/source.js';
 export {
@@ -66,6 +68,10 @@ export {
   listQuery,
   listViews,
   navGroups,
+  runBulk,
+  savedKey,
+  type BulkAction,
+  type BulkResult,
   navigation,
   type Cell,
   type Column,

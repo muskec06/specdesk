@@ -8,6 +8,7 @@ export {
   type IssueOptions,
   type IssuedToken,
   type KeyInfo,
+  type PlatformCode,
   type Platform,
   type Tenant,
   type TokenKind,
