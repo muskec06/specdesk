@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/09-logic-e2e
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-5/10-faz-6-plani
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 interim 3](reports/2026-12-13-faz-5-ara-3.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
@@ -46,6 +46,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 ## Latest handoff notes
 
+### faz-5/09-logic-e2e — done (e672b10)
+- Has: ui-e2e `purchasing logic over HTTP` (request submit with fetched price → approver bell + approve → buyer order with computed totals → board approve/send); e2e server now loads hooks and seeds item H-1 with a last price; api.test `keeps hooks and transitions fast`; ui-smoke steps 7–9 (transition, bell, approval)
+- Measured: `render --text` po-form 727 B, pr-form 648 B (with transitions line); PGlite avg save with 2 hooks 8.6 ms, transition with notify 7.8 ms
+- Next step uses: Phase 5 is feature-complete; plan Phase 6 from PROJECT.md
+- Run: pnpm -s exec vitest run --project ui-e2e; node scripts/ui-smoke.mjs (after build + build:app)
+- Decision: D-079 (logic e2e in the flow file, 500 ms budgets)
+- Open: no email sender; missed job runs not replayed; no job run UI; calendar color_by ignores badge tones
+
 ### 08-scheduled-jobs — done (336c6a0)
 - Has: spec/src/cron.ts (parseCron, nextRun), AppDef.jobs (JB001/JB002), core/src/jobs (createJobRunner tick/run/start/stop, loadJobs, JobContext), sd_core.jobs + job_runs, cli jobs.ts (list/run), serve starts the runner; examples hooks/_jobs.ts flag_overdue
 - Next step uses: `createJobRunner({db, model, jobs, clock})`, `records.transition`, inbox API for the end-to-end logic scenario
@@ -59,13 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/bell.test.tsx
 - Decision: D-077
 - Open: none
-
-### 07a-notifications-core — done (e74e0a8)
-- Has: core/src/notify (createNotifier, inAppChannel, emailOutboxChannel, membersWithRole, fillTitle; createInbox list/unread/markRead/markAllRead), sd_core.notifications + outbox, Transition.notify (WF008/WF009), HookContext.notify, server /_notifications routes + OpenAPI, ServerOptions.emailOutbox
-- Next step uses: GET /_notifications[?unread=true&limit], GET /_notifications/count → {unread}, POST /_notifications/:id/read (204), POST /_notifications/read-all
-- Run: npx vitest run --project node packages/core/src/notify examples/purchasing/src/api.test.ts
-- Decision: D-076
-- Open: no email sender (user decision); step 07 split into 07a/07b
 
 ## Tried and dropped
 - (none)

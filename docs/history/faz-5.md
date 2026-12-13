@@ -78,3 +78,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/board.test.tsx packages/ui/src/app/list-tools.test.tsx
 - Decision: D-075
 - Open: calendar color_by status does not use badge tones yet
+
+### 07a-notifications-core — done (e74e0a8)
+- Has: core/src/notify (createNotifier, inAppChannel, emailOutboxChannel, membersWithRole, fillTitle; createInbox list/unread/markRead/markAllRead), sd_core.notifications + outbox, Transition.notify (WF008/WF009), HookContext.notify, server /_notifications routes + OpenAPI, ServerOptions.emailOutbox
+- Next step uses: GET /_notifications[?unread=true&limit], GET /_notifications/count → {unread}, POST /_notifications/:id/read (204), POST /_notifications/read-all
+- Run: npx vitest run --project node packages/core/src/notify examples/purchasing/src/api.test.ts
+- Decision: D-076
+- Open: no email sender (user decision); step 07 split into 07a/07b
