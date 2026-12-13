@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/02c-computed-in-ui
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-13 Phase 4 phase end](reports/2026-12-13-faz-4-faz-sonu.md)
+**Next step:** faz-5/02d-computed-backfill
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-13 Phase 5 interim](reports/2026-12-13-faz-5-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
 ## Phases
@@ -30,7 +30,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-expression-language](steps/faz-5/01-expression-language.md) | done | b837317 |
 | [02a-computed-fields-stored](steps/faz-5/02a-computed-fields-stored.md) | done | 3717ede |
 | [02b-fetch-and-link-filters](steps/faz-5/02b-fetch-and-link-filters.md) | done | a0f27ae |
-| [02c-computed-in-ui](steps/faz-5/02c-computed-in-ui.md) | pending | |
+| [02c-computed-in-ui](steps/faz-5/02c-computed-in-ui.md) | done | ae04340 |
 | [02d-computed-backfill](steps/faz-5/02d-computed-backfill.md) | pending | |
 | [03-hook-api](steps/faz-5/03-hook-api.md) | pending | |
 | [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
@@ -42,6 +42,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 02c-computed-in-ui — done (ae04340)
+- Has: spec/src/compute.ts (moved from core; core/data/compute.ts re-exports), ui model/views.ts formView live computed values (`FormField.computed`), app/form.tsx fetchFor + table rows from the view model; render `Label = value`
+- Next step uses: `computePlan(def)` / `computeRows` / `computeTop` for backfill in batches (02d); physical schema in core/schema/physical.ts
+- Run: npx vitest run --project ui packages/ui/src/app/editors.test.tsx
+- Decision: D-068
+- Open: no top-level fetch in the example (only child rows); a failed fetch read in the UI is silent
 
 ### 02b-fetch-and-link-filters — done (a0f27ae)
 - Has: spec `fetch` key (schema, model, load.ts checkFetch, SD045, summary 2183 bytes); core records.ts fillFetched + link filter check in checkLinks (DV013); validate.ts LinkRef.filter, required skipped for fetch fields; examples: PO line price and PR line estimated_price fetch item.last_price
@@ -56,13 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/core/src/data/compute.test.ts
 - Decision: D-066 (stored, rounded per field: money 2 places)
 - Open: rows of other objects are not recomputed when an expression changes (02c backfill); goldens now show totals
-
-### 01-expression-language — done (b837317)
-- Has: packages/spec/src/expr.ts (parseExpr, checkExpr, evaluate, exprRefs, exprTypeOf, toDec/decText/roundDec, plainValue, ExprError) exported from @specdesk/spec and /browser; load.ts checkComputed (EX001–EX006, cycles); schema summary line (2124 bytes, renamed_from moved to common keys)
-- Next step uses: `checkExpr(parseExpr(text), scope)` must run before `evaluate(e, {get, rows, now})` (it types refs); `plainValue(v, field.scale)` for storage; deps via `exprRefs` (`table.field` for child refs)
-- Run: npx vitest run --project node packages/spec/src/expr.test.ts
-- Decision: D-065 (null, empty-table and division semantics)
-- Open: computed values are still not stored (02); no dependency-order helper yet (02 builds it from exprRefs)
 
 ## Tried and dropped
 - (none)
