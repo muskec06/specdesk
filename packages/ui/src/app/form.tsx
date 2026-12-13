@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
-import { ErrorState } from '../components/feedback.js';
+import { Badge, ErrorState } from '../components/feedback.js';
 import { Dialog } from '../components/overlays.js';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue } from '../model/format.js';
@@ -18,6 +18,7 @@ import {
   type FormField,
   type FormSectionModel,
   type FormViewModel,
+  type TransitionModel,
 } from '../model/views.js';
 import { useApp } from './context.js';
 import { TableEditor } from './table-editor.js';
@@ -200,6 +201,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
   const [saved, setSaved] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmTr, setConfirmTr] = useState<TransitionModel | undefined>(undefined);
   const [tab, setTab] = useState(0);
   const dirty = Object.keys(values).length > 0;
   const dirtyRef = useRef(dirty);
@@ -294,6 +296,33 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  /** Runs a workflow transition (D-073) on the saved record; errors land at fields. */
+  const runTransition = async (tr: TransitionModel) => {
+    if (!vm?.id || busy || dirty) return;
+    setBusy(true);
+    setSaved(false);
+    try {
+      const updated = await source.transition(object, vm.id, tr.name, vm.version!);
+      setConfirmTr(undefined);
+      client.setQueryData(['form', object, id ?? ''], {
+        doc: updated,
+        titles: data.data!.titles,
+      });
+      void client.invalidateQueries({ queryKey: ['list', object] });
+      void client.invalidateQueries({ queryKey: ['history', object, vm.id] });
+      setIssues([]);
+    } catch (e) {
+      setConfirmTr(undefined);
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const startTransition = (tr: TransitionModel) => {
+    if (tr.sets.length) setConfirmTr(tr);
+    else void runTransition(tr);
+  };
 
   const reload = async () => {
     setConflict(false);
@@ -472,10 +501,28 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
           <h1 id="form-title" className="text-xl font-semibold">
             {vm.title}
           </h1>
+          {vm.state ? <Badge tone={vm.state.tone}>{vm.state.label}</Badge> : null}
           <span className="text-sm text-muted" role="status">
             {dirty ? t('form.unsaved', lang) : saved ? t('form.saved', lang) : ''}
           </span>
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex flex-wrap gap-2">
+            {(vm.transitions ?? []).map((tr) => {
+              const first = vm.transitions!.find((x) => x.allowed) === tr;
+              const why = dirty ? t('form.saveFirst', lang) : tr.reason;
+              return (
+                <span key={tr.name} title={why} className="inline-flex">
+                  <Button
+                    variant={first && !dirty ? 'primary' : 'secondary'}
+                    disabled={!tr.allowed || dirty || busy}
+                    aria-description={why}
+                    data-transition={tr.name}
+                    onClick={() => startTransition(tr)}
+                  >
+                    {tr.label}
+                  </Button>
+                </span>
+              );
+            })}
             {vm.canDelete ? (
               <Button variant="danger" onClick={() => setConfirmDelete(true)}>
                 {t('action.delete', lang)}
@@ -521,6 +568,26 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
             <Button onClick={() => setConfirmDelete(false)}>{t('action.cancel', lang)}</Button>
             <Button variant="danger" loading={busy} onClick={() => void remove()}>
               {t('action.delete', lang)}
+            </Button>
+          </>
+        }
+      />
+      <Dialog
+        open={confirmTr !== undefined}
+        onOpenChange={(o) => {
+          if (!o) setConfirmTr(undefined);
+        }}
+        title={t('form.transitionTitle', lang, { name: confirmTr?.label ?? '' })}
+        description={t('form.transitionText', lang, { fields: confirmTr?.sets.join(', ') ?? '' })}
+        footer={
+          <>
+            <Button onClick={() => setConfirmTr(undefined)}>{t('action.cancel', lang)}</Button>
+            <Button
+              variant="primary"
+              loading={busy}
+              onClick={() => confirmTr && void runTransition(confirmTr)}
+            >
+              {confirmTr?.label}
             </Button>
           </>
         }

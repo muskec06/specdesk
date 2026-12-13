@@ -82,6 +82,8 @@ export interface DataSource {
     patch: Record<string, unknown> & { version: number },
   ): Promise<DocLike>;
   remove(object: string, id: string, version?: number): Promise<void>;
+  /** Runs a workflow transition (D-073); returns the saved record. */
+  transition(object: string, id: string, name: string, version: number): Promise<DocLike>;
   history(object: string, id: string): Promise<AuditEntry[]>;
   /** Records by id, for link titles (missing or hidden ids are left out). */
   lookup(object: string, ids: string[]): Promise<DocLike[]>;
@@ -203,6 +205,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async remove(object, id, version) {
       const ifMatch = version === undefined ? {} : { 'if-match': `"${version}"` };
       await call('DELETE', `/${enc(object)}/${enc(id)}`, undefined, ifMatch);
+    },
+    async transition(object, id, name, version) {
+      const url = `/${enc(object)}/${enc(id)}/_transition/${enc(name)}`;
+      return (await call<{ data: DocLike }>('POST', url, { version })).data;
     },
     async history(object, id) {
       return (await call<{ data: AuditEntry[] }>('GET', `/${enc(object)}/${enc(id)}/history`)).data;

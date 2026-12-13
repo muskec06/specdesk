@@ -245,6 +245,20 @@ export function fakeSource(o: FakeOptions): FakeSource {
       if (i >= 0) list.splice(i, 1);
       return Promise.resolve();
     },
+    transition(object, id, name, version) {
+      src.writes.push(`transition ${object} ${id} ${name} ${version}`);
+      const fail = src.failures.get(id);
+      if (fail) return Promise.reject(fail);
+      const def = o.model.objects.find((x) => x.name === object);
+      const t = def?.workflow?.transitions.find((x) => x.name === name);
+      const list = records[object] ?? [];
+      const i = list.findIndex((r) => r.id === id);
+      if (!t || i < 0) return Promise.reject(new SourceError(404, []));
+      if (list[i]!.version !== version) return Promise.reject(conflict());
+      const doc: DocLike = { ...list[i]!, [def!.workflow!.field]: t.to, version: version + 1 };
+      list[i] = doc;
+      return Promise.resolve(doc);
+    },
     history: () => Promise.resolve(src.audit),
     lookup: (object, ids) =>
       Promise.resolve((records[object] ?? []).filter((r) => ids.includes(r.id))),

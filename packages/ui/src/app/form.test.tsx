@@ -187,3 +187,69 @@ describe('delete and leave', () => {
     expect(within(panel).getAllByText(/Rita Requester/)).toHaveLength(2);
   });
 });
+
+describe('workflow', () => {
+  const order = (over: Partial<DocLike> = {}): DocLike => ({
+    id: 'po1',
+    record_name: 'PO-1',
+    version: 1,
+    created_by: fakeUser.id,
+    supplier: null,
+    order_date: '2026-01-05',
+    status: 'pending_approval',
+    lines: [],
+    grand_total: '12.00',
+    ...over,
+  });
+  function wfSetup(roles: string[], doc: DocLike) {
+    const source = fakeSource({
+      model,
+      roles,
+      signedIn: true,
+      records: { purchase_order: [doc], supplier: [], item: [bolt()] },
+    });
+    render(<App source={source} initialPath="/purchase_order/po1" />);
+    return source;
+  }
+
+  it('shows the state badge and runs an allowed transition after confirming what it sets', async () => {
+    const source = wfSetup(['approver'], order());
+    await screen.findByRole('heading', { name: 'PO-1' });
+    expect(screen.getByText('Pending approval', { selector: 'span' })).toBeTruthy();
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    expect(approve.className).toContain('bg-accent');
+    await userEvent.click(approve);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('This also sets: Approved by, Approved at.')).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(source.writes).toEqual(['transition purchase_order po1 approve 1']));
+    expect(await screen.findByText('Approved', { selector: 'span' })).toBeTruthy();
+  });
+
+  it('disables blocked transitions with their reason and runs plain ones at once', async () => {
+    const source = wfSetup(['buyer'], order());
+    await screen.findByRole('heading', { name: 'PO-1' });
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    expect((approve as HTMLButtonElement).disabled).toBe(true);
+    expect(approve.parentElement!.title).toBe("'approve' needs role approver");
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(source.writes).toEqual(['transition purchase_order po1 cancel 1']));
+  });
+
+  it('shows transition errors at their fields', async () => {
+    const source = wfSetup(['buyer'], order({ status: 'approved', delivery_date: '2026-01-01' }));
+    await screen.findByRole('heading', { name: 'PO-1' });
+    source.transition = () =>
+      Promise.reject(
+        new SourceError(422, [
+          {
+            target: 'purchase_order.delivery_date',
+            code: 'PO001',
+            message: 'delivery date 2026-01-01 is before the order date',
+          },
+        ]),
+      );
+    await userEvent.click(screen.getByRole('button', { name: 'Send to supplier' }));
+    expect(await screen.findByText(/PO001 delivery date 2026-01-01 is before/)).toBeTruthy();
+  });
+});

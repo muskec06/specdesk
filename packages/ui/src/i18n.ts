@@ -116,6 +116,9 @@ const en = {
   'form.conflict':
     'Someone else changed this record. Reload to see their version; your edits here will be lost.',
   'form.reload': 'Reload',
+  'form.saveFirst': 'Save or discard your changes first',
+  'form.transitionTitle': '{name}?',
+  'form.transitionText': 'This also sets: {fields}.',
   'form.deleteTitle': 'Delete {name}?',
   'form.deleteText': 'The record is removed for everyone. This cannot be undone.',
   'form.leaveTitle': 'Discard unsaved changes?',
@@ -269,6 +272,9 @@ const tr: Record<MessageKey, string> = {
   'form.conflict':
     'Bu kaydı başka biri değiştirdi. Onun sürümünü görmek için yeniden yükleyin; buradaki değişiklikleriniz kaybolur.',
   'form.reload': 'Yeniden yükle',
+  'form.saveFirst': 'Önce değişiklikleri kaydedin ya da vazgeçin',
+  'form.transitionTitle': '{name}?',
+  'form.transitionText': 'Bu işlem şunları da ayarlar: {fields}.',
   'form.deleteTitle': '{name} silinsin mi?',
   'form.deleteText': 'Kayıt herkes için kaldırılır. Bu işlem geri alınamaz.',
   'form.leaveTitle': 'Kaydedilmemiş değişiklikler atılsın mı?',

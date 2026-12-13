@@ -16,6 +16,7 @@ import {
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
+import { stateBadge, type StateBadge } from './workflow.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
 import {
   SourceError,
@@ -185,6 +186,8 @@ export interface FormViewModel {
   canDelete: boolean;
   /** Workflow transitions from the record's current state (edit mode, D-073). */
   transitions?: TransitionModel[];
+  /** The record's workflow state as a badge (edit mode, D-074). */
+  state?: StateBadge;
   /** Records linking to this one (form view `related`, edit mode; filled by loadFormView). */
   related?: RelatedListModel[];
 }
@@ -196,6 +199,8 @@ export interface TransitionModel {
   to: string;
   allowed: boolean;
   reason?: string;
+  /** Fields the transition sets (the form asks before running it). */
+  sets: string[];
 }
 
 /** A list of the records of another object that link to the form's record. */
@@ -635,6 +640,8 @@ export function formView(
     vm.id = doc.id;
     vm.version = doc.version;
     if (def.workflow) {
+      const badge = stateBadge(def, doc[def.workflow.field], o.lang);
+      if (badge) vm.state = badge;
       const actor = { userId: o.userId, roles: o.roles };
       vm.transitions = transitionsFrom(def, doc, actor, now).map(({ transition: t, blockers }) => {
         const m: TransitionModel = {
@@ -642,6 +649,9 @@ export function formView(
           label: label(t.label, o.lang),
           to: t.to,
           allowed: blockers.length === 0,
+          sets: Object.keys(t.set ?? {}).map((n) =>
+            label(def.fields.find((f) => f.name === n)?.label ?? { en: n }, o.lang),
+          ),
         };
         if (blockers.length) m.reason = blockers.map((b) => b.message).join('; ');
         return m;
