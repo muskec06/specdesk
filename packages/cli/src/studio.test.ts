@@ -17,6 +17,12 @@ import {
   renameOps,
   settingOps,
   type PatchOp,
+  addSectionOps,
+  formLayout,
+  kanbanOps,
+  kanbanSettings,
+  moveFieldOps,
+  sectionOps,
 } from '@specdesk/ui/node';
 import { run } from './index.js';
 import { createStudioBackend, tagOf } from './studio.js';
@@ -281,6 +287,47 @@ describe('view editor preview', () => {
         '    sort: item_code',
       ].join('\n'),
     );
+  });
+});
+
+describe('form and kanban editor writes', () => {
+  it('edits sections, tabs and the board in place (golden)', async () => {
+    const path = 'views/item.yaml';
+    const original = read(path);
+    const be = createStudioBackend(dir);
+    const layout = formLayout(original, 'form', 'tr')!;
+    const board = kanbanSettings(original, 'by_unit');
+    const ops = [
+      ...(sectionOps('form', 0, layout[0]!, { label: 'Kart', columns: '3' }, 'tr') as PatchOp[]),
+      ...(sectionOps('form', 2, layout[2]!, { kind: 'section' }) as PatchOp[]),
+      ...(moveFieldOps('form', layout, 'active', 0, 1) as PatchOp[]),
+      ...(addSectionOps('form', layout, 'tab', 'Notes', 'description') as PatchOp[]),
+      ...kanbanOps('by_unit', board, { card: ['item_name', 'last_price'], filter: '' }),
+    ];
+    const r = await be.patch(path, ops, { dryRun: false, base: tagOf(original) });
+    expect(r.ok).toBe(true);
+    expect(r.changes).toEqual([
+      'replaced views.form.layout.0.section.tr',
+      'added views.form.layout.0.columns',
+      'renamed views.form.layout.2.tab to section',
+      'replaced views.form.layout.0.fields',
+      'replaced views.form.layout.1.fields',
+      'replaced views.form.layout.2.fields',
+      'added views.form.layout.3',
+      'replaced views.by_unit.card',
+      'removed views.by_unit.filter',
+    ]);
+    const file = join(GOLDEN, 'item-views.yaml');
+    if (process.env['UPDATE_GOLDEN']) writeFileSync(file, read(path));
+    expect(read(path)).toBe(readFileSync(file, 'utf8'));
+
+    const form = await call('POST', '/preview', {
+      path,
+      ops: [{ at: 'views.form.layout.0.section', set: 'Head' }],
+      route: '/item/@1',
+    });
+    expect(String(form.data?.text)).toMatch(/^-- Head --$/m);
+    writeFileSync(join(dir, path), original);
   });
 });
 

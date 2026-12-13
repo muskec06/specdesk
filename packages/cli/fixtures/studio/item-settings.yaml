@@ -17,7 +17,7 @@ fields:
   last_price: { type: money, label: { en: Last price, tr: Son fiyat }, min: 0, readonly: true }
   active: { type: bool, label: { en: Active, tr: Aktif }, default: true }
   description: { type: longtext, label: { en: Description, tr: Açıklama } }
-  photo: { type: attachment, label: { en: Image, tr: Görsel }, accept: [ image/png, image/jpeg ], renamed_from: image }
+  photo: { type: attachment, label: { en: Image, tr: Görsel }, accept: [image/png, image/jpeg], renamed_from: image }
 permissions:
   buyer: all
   approver: [read]

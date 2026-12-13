@@ -44,7 +44,7 @@ import {
   renderStudio,
   studioModel,
   objectViews,
-  listSettings,
+  openView,
   renderViews,
 } from '@specdesk/ui/node';
 import { createStudioBackend } from './studio.js';
@@ -159,8 +159,7 @@ export async function renderCommand(
       const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);
       const src = await readFile(vfile, 'utf8');
       const { object, views, error } = objectViews(src, lang, own);
-      const first = views.find((x) => x.type === 'list');
-      const open = first ? { name: first.name, list: listSettings(src, first.name) } : undefined;
+      const open = views.map((x) => openView(src, x.name, x.type, lang));
       out.push(error ?? renderViews(object, views, open));
     }
     return { code: 0, stdout: out.join('\n'), stderr: '' };

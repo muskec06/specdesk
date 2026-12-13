@@ -92,9 +92,15 @@ export function listSettings(source: string, name: string): ListSettings {
   };
 }
 
-/** Screen route of a view, for the preview. */
-export const viewRoute = (object: string, view: string): string =>
-  view === 'list' ? `/${object}` : `/${object}/views/${view}`;
+/**
+ * Screen route of a view, for the preview: the `list` view is the object's list, the `form`
+ * view its first record; other form views have no screen of their own (undefined).
+ */
+export function viewRoute(object: string, view: string, type = 'list'): string | undefined {
+  if (view === 'list' && type === 'list') return `/${object}`;
+  if (type === 'form') return view === 'form' ? `/${object}/@1` : undefined;
+  return `/${object}/views/${view}`;
+}
 
 const at = (view: string, key: string) => `views.${view}.${key}`;
 
@@ -144,16 +150,210 @@ export function addListViewOps(
 
 export const removeViewOps = (name: string): PatchOp[] => [{ at: `views.${name}`, remove: true }];
 
+export interface FormSection {
+  kind: 'section' | 'tab';
+  /** Label in the language ('' when none). */
+  label: string;
+  /** The label is a language map, so an edit sets only this language. */
+  labelMap: boolean;
+  /** Columns as text; '' when the default (2) applies. */
+  columns: string;
+  fields: string[];
+}
+
+/** Sections and tabs of a form view; undefined when the view has no layout. */
+export function formLayout(
+  source: string,
+  view: string,
+  lang: Lang = 'en',
+): FormSection[] | undefined {
+  const doc = parseDocument(source);
+  const layout = doc.getIn(['views', view, 'layout'], true);
+  if (!isSeq(layout)) return undefined;
+  return layout.items.map((item) => {
+    const m = isMap(item) ? item : undefined;
+    const kind = m?.has('tab') ? 'tab' : 'section';
+    const lbl = m?.get(kind, true);
+    const fields = m?.get('fields', true);
+    return {
+      kind,
+      label: isMap(lbl) ? i18nLabel(lbl.toJSON() as Record<string, string>, lang) : text(lbl),
+      labelMap: isMap(lbl),
+      columns: text(m?.get('columns', true)),
+      fields: isSeq(fields) ? fields.items.map((f) => text(f)).filter(Boolean) : [],
+    };
+  });
+}
+
+const sec = (view: string, i: number, key?: string) =>
+  `views.${view}.layout.${i}${key ? `.${key}` : ''}`;
+
+/** Ops that make section `i` look like `next` (only what changed). */
+export function sectionOps(
+  view: string,
+  i: number,
+  cur: FormSection,
+  next: Partial<FormSection>,
+  lang: Lang = 'en',
+): PatchOp[] | string {
+  const ops: PatchOp[] = [];
+  const kind = next.kind ?? cur.kind;
+  if (kind !== cur.kind) {
+    if (cur.label || cur.labelMap) ops.push({ at: sec(view, i, cur.kind), rename: kind });
+    else {
+      // No label key to rename: the new key carries the new label.
+      ops.push({ at: sec(view, i, kind), set: next.label?.trim() || 'Tab' });
+      next = { ...next };
+      delete next.label;
+    }
+  }
+  if (next.label !== undefined && next.label.trim() !== cur.label) {
+    const l = next.label.trim();
+    if (cur.labelMap && l) ops.push({ at: sec(view, i, `${kind}.${lang}`), set: l });
+    else if (l) ops.push({ at: sec(view, i, kind), set: l });
+    else if (kind === 'tab') return 'a tab needs a label';
+    else if (cur.label || cur.labelMap) ops.push({ at: sec(view, i, kind), remove: true });
+  }
+  if (next.columns !== undefined && next.columns !== cur.columns)
+    ops.push(
+      next.columns
+        ? { at: sec(view, i, 'columns'), set: Number(next.columns) }
+        : { at: sec(view, i, 'columns'), remove: true },
+    );
+  if (next.fields && next.fields.join(',') !== cur.fields.join(',')) {
+    if (!next.fields.length) return 'a section needs a field: remove the section instead';
+    ops.push({ at: sec(view, i, 'fields'), set: next.fields });
+  }
+  return ops;
+}
+
+/** Ops that move `field` from section `from` to the end of section `to`. */
+export function moveFieldOps(
+  view: string,
+  layout: FormSection[],
+  field: string,
+  from: number,
+  to: number,
+): PatchOp[] | string {
+  if (from === to) return [];
+  const rest = layout[from]!.fields.filter((f) => f !== field);
+  if (!rest.length)
+    return `'${field}' is the last field of its section: remove the section instead`;
+  return [
+    { at: sec(view, from, 'fields'), set: rest },
+    { at: sec(view, to, 'fields'), set: [...layout[to]!.fields, field] },
+  ];
+}
+
+/** Ops for a new section (or tab) holding `field`, taken from its section when placed. */
+export function addSectionOps(
+  view: string,
+  layout: FormSection[],
+  kind: 'section' | 'tab',
+  label: string,
+  field: string,
+): PatchOp[] | string {
+  const l = label.trim();
+  if (!field) return 'pick a field for the new section';
+  if (kind === 'tab' && !l) return 'a tab needs a label';
+  const from = layout.findIndex((s) => s.fields.includes(field));
+  const ops: PatchOp[] = [];
+  if (from >= 0) {
+    const rest = layout[from]!.fields.filter((f) => f !== field);
+    if (!rest.length)
+      return `'${field}' is the last field of its section: remove the section instead`;
+    ops.push({ at: sec(view, from, 'fields'), set: rest });
+  }
+  ops.push({
+    at: `views.${view}.layout.-`,
+    set: { ...(l || kind === 'tab' ? { [kind]: l } : {}), fields: [field] },
+  });
+  return ops;
+}
+
+/** Ops that remove section `i`; the last one removes the layout (all fields, default order). */
+export const removeSectionOps = (view: string, layout: FormSection[], i: number): PatchOp[] =>
+  layout.length > 1
+    ? [{ at: sec(view, i), remove: true }]
+    : [{ at: `views.${view}.layout`, remove: true }];
+
+export const moveSectionOps = (view: string, i: number, by: number): PatchOp[] => [
+  { at: sec(view, i), move: by },
+];
+
+/** Ops for a first layout: one section with every field in file order. */
+export const newLayoutOps = (view: string, fields: string[]): PatchOp[] => [
+  { at: `views.${view}.layout`, set: [{ fields }] },
+];
+
+export interface KanbanSettings {
+  groupBy: string;
+  card: string[];
+  filter: string;
+}
+
+export function kanbanSettings(source: string, view: string): KanbanSettings {
+  const v = parseDocument(source).getIn(['views', view], true);
+  if (!isMap(v)) return { groupBy: '', card: [], filter: '' };
+  const card = v.get('card', true);
+  return {
+    groupBy: text(v.get('group_by', true)),
+    card: isSeq(card) ? card.items.map((c) => text(c)).filter(Boolean) : [],
+    filter: text(v.get('filter', true)),
+  };
+}
+
+export function kanbanOps(
+  view: string,
+  cur: KanbanSettings,
+  next: Partial<KanbanSettings>,
+): PatchOp[] {
+  const ops: PatchOp[] = [];
+  if (next.groupBy && next.groupBy !== cur.groupBy)
+    ops.push({ at: at(view, 'group_by'), set: next.groupBy });
+  if (next.card && next.card.join(',') !== cur.card.join(','))
+    ops.push(
+      next.card.length
+        ? { at: at(view, 'card'), set: next.card }
+        : { at: at(view, 'card'), remove: true },
+    );
+  if (next.filter !== undefined && next.filter.trim() !== cur.filter)
+    ops.push(
+      next.filter.trim()
+        ? { at: at(view, 'filter'), set: next.filter.trim() }
+        : { at: at(view, 'filter'), remove: true },
+    );
+  return ops;
+}
+
+/** The open view's settings in the text form. */
+export interface OpenView {
+  name: string;
+  list?: ListSettings;
+  form?: FormSection[];
+  kanban?: KanbanSettings;
+}
+
+/** Settings of view `name` by its type, for the text form. */
+export function openView(source: string, name: string, type: string, lang: Lang = 'en'): OpenView {
+  if (type === 'list') return { name, list: listSettings(source, name) };
+  if (type === 'form') return { name, form: formLayout(source, name, lang) ?? [] };
+  if (type === 'kanban') return { name, kanban: kanbanSettings(source, name) };
+  return { name };
+}
+
 /** Text form of a views file in the editor (D-044). */
 export function renderViews(
   object: string,
   views: ViewRow[],
-  open?: { name: string; list: ListSettings },
+  opened: OpenView | OpenView[] = [],
 ): string {
+  const all = Array.isArray(opened) ? opened : [opened];
   const lines = [`views of ${object}:`];
   for (const v of views) {
+    const open = all.find((o) => o.name === v.name);
     lines.push(`  ${v.name}: ${v.type}${v.label !== v.name ? ` "${v.label}"` : ''}`);
-    if (open?.name === v.name && v.type === 'list') {
+    if (open?.list) {
       const l = open.list;
       if (l.columns.length) lines.push(`    columns: ${l.columns.join(', ')}`);
       if (l.sort.length)
@@ -162,6 +362,20 @@ export function renderViews(
         );
       if (l.filter) lines.push(`    filter: ${l.filter}`);
       if (l.pageSize) lines.push(`    page size: ${l.pageSize}`);
+    }
+    if (open?.form) {
+      if (!open.form.length) lines.push('    layout: default (all fields)');
+      for (const s of open.form) {
+        const cols = s.columns || '2';
+        const name = s.label ? ` "${s.label}"` : '';
+        lines.push(`    ${s.kind}${name} (${cols} col): ${s.fields.join(', ')}`);
+      }
+    }
+    if (open?.kanban) {
+      const k = open.kanban;
+      lines.push(`    group by: ${k.groupBy}`);
+      if (k.card.length) lines.push(`    card: ${k.card.join(', ')}`);
+      if (k.filter) lines.push(`    filter: ${k.filter}`);
     }
     for (const p of v.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
   }

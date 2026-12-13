@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** An in-memory AppSource for UI tests: canned records, simple eq filters, sort and paging. */
 import type { SpecModel } from '@specdesk/spec/browser';
-import { parseDocument, type Scalar, type YAMLMap } from 'yaml';
+import { isSeq, parseDocument, type Scalar, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
 import type { StudioCheck, StudioDiagnostic, StudioWriteResult } from '../model/studio.js';
 import {
@@ -407,19 +407,29 @@ function studioFake(
       const changes: string[] = [];
       for (const op of ops) {
         const at = op.at.split('.').map((x) => (/^\d+$/.test(x) ? Number(x) : x));
+        if (at.at(-1) === '-') {
+          const list = doc.getIn(at.slice(0, -1), true);
+          at[at.length - 1] = isSeq(list) ? list.items.length : 0;
+        }
         if (op.rename !== undefined || op.move !== undefined) {
-          const parent = doc.getIn(at.slice(0, -1), true) as YAMLMap | undefined;
-          const i = parent?.items.findIndex((p) => (p.key as Scalar).value === at.at(-1)) ?? -1;
+          const parent = doc.getIn(at.slice(0, -1), true) as YAMLMap | YAMLSeq | undefined;
+          const key = at.at(-1);
+          const i = isSeq(parent)
+            ? typeof key === 'number' && key < parent.items.length
+              ? key
+              : -1
+            : (parent?.items.findIndex((p) => (p.key as Scalar).value === key) ?? -1);
           if (!parent || i < 0)
             return Promise.reject(
               new SourceError(400, [{ target: op.at, code: 'ST001', message: 'nothing there' }]),
             );
           if (op.rename !== undefined) {
-            parent.items[i]!.key = doc.createNode(op.rename);
+            (parent as YAMLMap).items[i]!.key = doc.createNode(op.rename);
             changes.push(`renamed ${op.at} to ${op.rename}`);
           } else {
-            const [item] = parent.items.splice(i, 1);
-            parent.items.splice(Math.max(0, Math.min(parent.items.length, i + op.move!)), 0, item!);
+            const items = parent.items as unknown[];
+            const [item] = items.splice(i, 1);
+            items.splice(Math.max(0, Math.min(items.length, i + op.move!)), 0, item);
             changes.push(`moved ${op.at}`);
           }
         } else if (op.remove) {

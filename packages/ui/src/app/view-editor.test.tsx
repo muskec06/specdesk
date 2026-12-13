@@ -7,6 +7,16 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addListViewOps,
+  addSectionOps,
+  formLayout,
+  kanbanOps,
+  kanbanSettings,
+  moveFieldOps,
+  moveSectionOps,
+  newLayoutOps,
+  openView,
+  removeSectionOps,
+  sectionOps,
   listOps,
   listSettings,
   objectViews,
@@ -49,6 +59,9 @@ describe('view editor model', () => {
     expect(objectViews('views: [', 'en').error).toBeTruthy();
     expect(viewRoute('item', 'list')).toBe('/item');
     expect(viewRoute('item', 'cheap')).toBe('/item/views/cheap');
+    expect(viewRoute('item', 'form', 'form')).toBe('/item/@1');
+    expect(viewRoute('item', 'short', 'form')).toBeUndefined();
+    expect(viewRoute('item', 'by_unit', 'kanban')).toBe('/item/views/by_unit');
   });
 
   it('turns list edits into minimal ops', () => {
@@ -106,6 +119,100 @@ async function ready(views: HTMLElement) {
     ),
   );
 }
+
+describe('form and kanban editor model', () => {
+  const layout = formLayout(viewsYaml, 'form', 'tr')!;
+
+  it('reads sections and tabs', () => {
+    expect(layout).toEqual([
+      {
+        kind: 'section',
+        label: 'Malzeme',
+        labelMap: true,
+        columns: '',
+        fields: ['item_code', 'item_name', 'unit', 'active'],
+      },
+      {
+        kind: 'section',
+        label: 'Satınalma',
+        labelMap: true,
+        columns: '',
+        fields: ['default_supplier', 'last_price'],
+      },
+      {
+        kind: 'tab',
+        label: 'Ayrıntılar',
+        labelMap: true,
+        columns: '1',
+        fields: ['description', 'image'],
+      },
+    ]);
+    expect(formLayout('views: { form: { type: form } }', 'form')).toBeUndefined();
+    expect(kanbanSettings(viewsYaml, 'by_unit')).toEqual({
+      groupBy: 'unit',
+      card: ['item_code', 'default_supplier'],
+      filter: 'active=true',
+    });
+  });
+
+  it('turns section edits into minimal ops', () => {
+    const s0 = layout[0]!;
+    expect(sectionOps('form', 0, s0, { label: 'Kart', columns: '1' }, 'tr')).toEqual([
+      { at: 'views.form.layout.0.section.tr', set: 'Kart' },
+      { at: 'views.form.layout.0.columns', set: 1 },
+    ]);
+    expect(sectionOps('form', 2, layout[2]!, { kind: 'section', columns: '' })).toEqual([
+      { at: 'views.form.layout.2.tab', rename: 'section' },
+      { at: 'views.form.layout.2.columns', remove: true },
+    ]);
+    const plain = { ...s0, label: '', labelMap: false };
+    expect(sectionOps('form', 0, plain, { kind: 'tab', label: 'Main' })).toEqual([
+      { at: 'views.form.layout.0.tab', set: 'Main' },
+    ]);
+    expect(sectionOps('form', 2, layout[2]!, { label: '' })).toBe('a tab needs a label');
+    expect(sectionOps('form', 0, s0, { fields: [] })).toMatch(/remove the section/);
+    expect(moveFieldOps('form', layout, 'active', 0, 1)).toEqual([
+      { at: 'views.form.layout.0.fields', set: ['item_code', 'item_name', 'unit'] },
+      { at: 'views.form.layout.1.fields', set: ['default_supplier', 'last_price', 'active'] },
+    ]);
+    const one = [{ ...s0, fields: ['x'] }, layout[1]!];
+    expect(moveFieldOps('form', one, 'x', 0, 1)).toMatch(/last field/);
+    expect(addSectionOps('form', layout, 'section', '', 'image')).toEqual([
+      { at: 'views.form.layout.2.fields', set: ['description'] },
+      { at: 'views.form.layout.-', set: { fields: ['image'] } },
+    ]);
+    expect(addSectionOps('form', layout, 'tab', '', 'image')).toBe('a tab needs a label');
+    expect(addSectionOps('form', layout, 'section', 'X', '')).toMatch(/pick a field/);
+    expect(removeSectionOps('form', layout, 1)).toEqual([
+      { at: 'views.form.layout.1', remove: true },
+    ]);
+    expect(removeSectionOps('form', [s0], 0)).toEqual([{ at: 'views.form.layout', remove: true }]);
+    expect(moveSectionOps('form', 2, -1)).toEqual([{ at: 'views.form.layout.2', move: -1 }]);
+    expect(newLayoutOps('form', ['a', 'b'])).toEqual([
+      { at: 'views.form.layout', set: [{ fields: ['a', 'b'] }] },
+    ]);
+  });
+
+  it('turns board edits into ops and renders every view', () => {
+    const k = kanbanSettings(viewsYaml, 'by_unit');
+    expect(kanbanOps('by_unit', k, { groupBy: 'unit', card: ['item_name'], filter: '' })).toEqual([
+      { at: 'views.by_unit.card', set: ['item_name'] },
+      { at: 'views.by_unit.filter', remove: true },
+    ]);
+    const { object, views } = objectViews(viewsYaml);
+    const open = views.map((v) => openView(viewsYaml, v.name, v.type));
+    expect(renderViews(object, views, open).split('\n').slice(4)).toEqual([
+      '  form: form',
+      '    section "Item" (2 col): item_code, item_name, unit, active',
+      '    section "Buying" (2 col): default_supplier, last_price',
+      '    tab "Details" (1 col): description, image',
+      '  by_unit: kanban "By unit"',
+      '    group by: unit',
+      '    card: item_code, default_supplier',
+      '    filter: active=true',
+    ]);
+  });
+});
 
 describe('view editor screen', () => {
   function setup(files: Record<string, string>) {
@@ -189,5 +296,61 @@ describe('view editor screen', () => {
     await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
     expect(await within(views).findByText('Saved.')).toBeTruthy();
     expect(files['views/item.yaml']).toMatch(/cheap:\s+type: list[\s\S]*sort: -last_price/);
+  });
+
+  it('moves a field to another section, sets columns and saves the form', async () => {
+    const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.click(within(views).getByRole('tab', { name: /^form/ }));
+    const s1 = await within(views).findByRole('group', { name: 'Section 1' });
+    await userEvent.selectOptions(
+      within(s1).getByRole('combobox', { name: 'active Move to…' }),
+      'Buying',
+    );
+    expect(await within(views).findByText('2 unsaved change(s)')).toBeTruthy();
+    await waitFor(() =>
+      expect(within(views).getByLabelText('Preview').textContent).toMatch(/^\/item\/@1/),
+    );
+    await waitFor(() =>
+      expect(within(views).getByRole('combobox', { name: 'Section 2 columns' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    await userEvent.selectOptions(
+      within(views).getByRole('combobox', { name: 'Section 2 columns' }),
+      '1',
+    );
+    expect(await within(views).findByText('3 unsaved change(s)')).toBeTruthy();
+    await waitFor(() =>
+      expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    expect(formLayout(files['views/item.yaml'], 'form')!.slice(0, 2)).toMatchObject([
+      { fields: ['item_code', 'item_name', 'unit'] },
+      { columns: '1', fields: ['default_supplier', 'last_price', 'active'] },
+    ]);
+  });
+
+  it('changes the card fields of a board', async () => {
+    const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.click(within(views).getByRole('tab', { name: /^by_unit/ }));
+    const card = await within(views).findByRole('group', { name: 'Card fields' });
+    expect(within(views).getByRole('combobox', { name: 'Group by' })).toHaveProperty(
+      'value',
+      'unit',
+    );
+    await userEvent.click(within(card).getByRole('button', { name: 'default_supplier Remove' }));
+    await waitFor(() =>
+      expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
+    );
+    expect(within(views).getByLabelText('Preview').textContent).toMatch(/^\/item\/views\/by_unit/);
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    expect(kanbanSettings(files['views/item.yaml'], 'by_unit').card).toEqual(['item_code']);
   });
 });

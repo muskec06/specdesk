@@ -15,9 +15,12 @@ import {
   isScalar,
   isSeq,
   parseDocument,
+  visit,
   type Document,
   type Pair,
   type Scalar,
+  type YAMLMap,
+  type YAMLSeq,
 } from 'yaml';
 import { z } from 'zod';
 import { checkDir, type CliResult } from './index.js';
@@ -87,6 +90,8 @@ function valueNode(doc: Document, parent: unknown, value: unknown, existing?: un
     node.flow = existing.flow ?? false;
     return node;
   }
+  // Short lists of plain values inside a new value are one-line when the file writes them so.
+  if (hasFlowList(doc) && (isMap(node) || isSeq(node))) flowScalarLists(node);
   const siblings = isMap(parent) || isSeq(parent) ? parent.items : [];
   const values = siblings.map((i) => (isPair(i) ? i.value : i));
   const flowSiblings =
@@ -94,6 +99,31 @@ function valueNode(doc: Document, parent: unknown, value: unknown, existing?: un
   const small = JSON.stringify(value).length <= 80;
   if (flowSiblings && small && (isMap(node) || isSeq(node))) node.flow = true;
   return node;
+}
+
+const scalarList = (n: unknown): n is YAMLSeq =>
+  isSeq(n) && n.items.every((i) => isScalar(i)) && JSON.stringify(n.toJSON()).length <= 80;
+
+/** Whether the document already has a one-line list of plain values. */
+function hasFlowList(doc: Document): boolean {
+  let found = false;
+  visit(doc, {
+    Seq(_, n) {
+      if (n.flow && scalarList(n)) {
+        found = true;
+        return visit.BREAK;
+      }
+    },
+  });
+  return found;
+}
+
+function flowScalarLists(node: YAMLMap | YAMLSeq): void {
+  for (const i of node.items) {
+    const v: unknown = isPair(i) ? i.value : i;
+    if (scalarList(v)) v.flow = true;
+    else if (isMap(v) || isSeq(v)) flowScalarLists(v);
+  }
 }
 
 /** A line without the spacing inside flow brackets, which yaml writes its own way. */
@@ -107,9 +137,21 @@ function keepLines(before: string, after: string): string {
   const original = new Map<string, string>();
   for (const line of before.split('\n'))
     if (!original.has(bare(line))) original.set(bare(line), line);
+  // New lines follow the file's spacing inside brackets, per bracket kind.
+  const tight = (open: string, close: string) =>
+    new RegExp(`\\${open}[^\\s\\${close}]`).test(before) && !new RegExp(`\\${open} `).test(before);
+  const seq = tight('[', ']');
+  const map = tight('{', '}');
   return after
     .split('\n')
-    .map((line) => original.get(bare(line)) ?? line)
+    .map((line) => {
+      const kept = original.get(bare(line));
+      if (kept !== undefined) return kept;
+      let l = line;
+      if (seq) l = l.replace(/\[\s+/g, '[').replace(/\s+\]/g, ']');
+      if (map) l = l.replace(/\{\s+/g, '{').replace(/\s+\}/g, '}');
+      return l;
+    })
     .join('\n');
 }
 

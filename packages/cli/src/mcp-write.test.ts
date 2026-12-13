@@ -148,7 +148,7 @@ describe('specdesk mcp (write tools)', () => {
     expect(appFile('/a', 'objects/x.yaml', /^objects\/x\.yaml$/, 'x')).toBe('/a/objects/x.yaml');
     expect(patchYaml('a: [1\n', [{ at: 'a', set: 1 }])).toMatchObject({ code: 1 });
     expect(patchYaml('a: { b: 1 }\n', [{ at: 'a.b.c', set: 1 }])).toMatchObject({ code: 1 });
-    expect(patchYaml('a: [x, y]\n', [{ at: 'a.1', set: 'z' }])).toBe('a: [ x, z ]\n');
+    expect(patchYaml('a: [x, y]\n', [{ at: 'a.1', set: 'z' }])).toBe('a: [x, z]\n');
     const log: string[] = [];
     expect(
       patchYaml(
@@ -159,7 +159,7 @@ describe('specdesk mcp (write tools)', () => {
         ],
         log,
       ),
-    ).toBe('a: [ w, y ]\n');
+    ).toBe('a: [w, y]\n');
     expect(log).toEqual(['added a.1', 'replaced a.0']);
     expect(patchYaml('a: { b: 1 }\n', [{ at: 'a.-', set: 1 }])).toMatchObject({ code: 1 });
     expect(hookSyntax('h.ts', 'export const a = 1;')).toEqual([]);
