@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-7/07a-page-blocks
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-7/07b-menu-editor
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 7 interim (2)](reports/2026-12-13-faz-7-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
 
@@ -35,13 +35,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04b-form-kanban-editor](steps/faz-7/04b-form-kanban-editor.md) | done | 5cb99bb |
 | [05-apply-changes](steps/faz-7/05-apply-changes.md) | done | 4b96b4e |
 | [06-roles-and-workflow](steps/faz-7/06-roles-and-workflow.md) | done | 673bb03 |
-| [07a-page-blocks](steps/faz-7/07a-page-blocks.md) | pending | |
+| [07a-page-blocks](steps/faz-7/07a-page-blocks.md) | done | 7c3cfe0 |
 | [07b-menu-editor](steps/faz-7/07b-menu-editor.md) | pending | |
 | [08-yaml-source-and-sync](steps/faz-7/08-yaml-source-and-sync.md) | pending | |
 | [09-studio-e2e](steps/faz-7/09-studio-e2e.md) | pending | |
 | [10-faz-8-plani](steps/faz-7/10-faz-8-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 07a-page-blocks — done (7c3cfe0)
+- Has: ui model/page-editor.ts (pageOf, pageNames, blockOps, addBlockOps, moveBlockOps, removeBlockOps, newPageOps, renderPage), app/page-editor.tsx (PageEditor, BlockCard), studio NewPage form; studioModel(…, pages)
+- Preview: /p/<page> via studioPreview; golden fixtures/studio/app-pages.yaml
+- Next step uses: views/_app.yaml draft (useStudioDraft), pageNames, the studio file query ['studio','file','views/_app.yaml']
+- Run: pnpm specdesk render --text examples/purchasing /studio/page/overview
+- Decision: D-099
+- Open: scaffold's menu write pads lists ([ a, b ]) — fix with the menu editor in 07b
 
 ### 06-roles-and-workflow — done (673bb03)
 - Has: ui model/access-editor.ts (permissionRows, permissionOps, workflowOf, transitionOps, add/removeTransitionOps, newWorkflowOps, finalOps, initialOps, workflowDiagram, renderAccess), app/access-editor.tsx (PermissionsEditor, WorkflowEditor, Diagram) inside ObjectEditor (one draft per file)
@@ -57,13 +65,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm vitest run packages/cli/src/studio-apply.test.ts
 - Decision: D-097
 - Open: jobs runner and hook modules keep the startup model (ESM import cache) until restart
-
-### 04b-form-kanban-editor — done (5cb99bb)
-- Has: ui model/view-editor.ts (formLayout, sectionOps, moveFieldOps, addSectionOps, removeSectionOps, moveSectionOps, newLayoutOps, kanbanSettings, kanbanOps, openView), app/view-editor.tsx (LayoutForm, KanbanForm, shared FieldList)
-- patchYaml: new lines follow the file's bracket spacing; short plain lists in new values are one-line (D-096); golden fixtures/studio/item-views.yaml
-- Next step uses: useStudioDraft, the studio check panel; viewRoute(object, view, type)
-- Run: pnpm specdesk render --text examples/purchasing /studio/view/item
-- Open: field rename does not update views (VW002); calendar/master-detail edited as YAML in 08
 
 ## Tried and dropped
 - (none)

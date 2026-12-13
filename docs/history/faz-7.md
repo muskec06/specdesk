@@ -37,3 +37,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk render --text examples/purchasing /studio/view/item
 - Decision: D-095 (text preview server-side, edits locked during dry run)
 - Open: field rename in object editor does not update views (VW002 remains)
+
+### 04b-form-kanban-editor — done (5cb99bb)
+- Has: ui model/view-editor.ts (formLayout, sectionOps, moveFieldOps, addSectionOps, removeSectionOps, moveSectionOps, newLayoutOps, kanbanSettings, kanbanOps, openView), app/view-editor.tsx (LayoutForm, KanbanForm, shared FieldList)
+- patchYaml: new lines follow the file's bracket spacing; short plain lists in new values are one-line (D-096); golden fixtures/studio/item-views.yaml
+- Next step uses: useStudioDraft, the studio check panel; viewRoute(object, view, type)
+- Run: pnpm specdesk render --text examples/purchasing /studio/view/item
+- Open: field rename does not update views (VW002); calendar/master-detail edited as YAML in 08
