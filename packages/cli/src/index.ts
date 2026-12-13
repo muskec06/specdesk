@@ -10,7 +10,6 @@ import {
   schemaSummary,
   viewsSummary,
   workflowSummary,
-  type Code,
   type Diagnostic,
 } from '@specdesk/spec';
 import { adminCommand } from './admin.js';
@@ -18,7 +17,14 @@ import { dbCommand } from './db.js';
 import { renderCommand } from './render.js';
 import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
 import { serveCommand } from './serve.js';
-import { toOpenApi } from '@specdesk/server';
+import { API_CODES, toOpenApi } from '@specdesk/server';
+import {
+  DATA_CODES,
+  MIGRATION_CODES,
+  PLATFORM_CODES,
+  QUERY_CODES,
+  VALIDATION_CODES,
+} from '@specdesk/core';
 
 export interface CliResult {
   code: number;
@@ -33,6 +39,7 @@ const USAGE = [
   'usage: specdesk <command>',
   '  check <dir> [--json] [--all]   validate the app spec in <dir>',
   '  explain [<code>]               explain a diagnostic code (no code: list all)',
+  '  guide                          the agent guide (llms.txt): layout, loop, tools, codes',
   '  schema [views|workflow]        print the spec (views, workflow) language summary',
   '  scaffold app <dir> | object <dir> <name> --fields "code:text!,qty:decimal"',
   '                                 start an app or an object (run for the field syntax)',
@@ -53,6 +60,7 @@ const USAGE = [
 const COMMANDS = [
   'check',
   'explain',
+  'guide',
   'schema',
   'scaffold',
   'db',
@@ -71,6 +79,11 @@ const usageError = (message: string, hint = "run 'specdesk --help'"): CliResult 
   stdout: '',
   stderr: `cli ${message}\n  hint: ${hint}`,
 });
+
+/** The agent guide shipped with the CLI (packages/cli/llms.txt, copied to docs/llms.txt). */
+export function guide(): string {
+  return readFileSync(new URL('../llms.txt', import.meta.url), 'utf8').trimEnd();
+}
 
 /** Reads the CLI version from this package's package.json. */
 export function version(): string {
@@ -94,6 +107,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return check(rest);
     case 'explain':
       return explain(rest);
+    case 'guide':
+      return rest.length ? usageError("'guide' takes no arguments") : ok(guide());
     case 'db':
       return dbCommand(rest);
     case 'scaffold':
@@ -190,22 +205,46 @@ function jsonDiagnostic(d: Diagnostic): Diagnostic & { hint: string } {
   return { ...d, hint: d.hint ?? CODES[d.code].hint };
 }
 
+interface CodeInfo {
+  title: string;
+  hint: string;
+  explain?: string;
+}
+
+/** Codes the web UI reports itself (not from the server). */
+const UI_CODES = {
+  UI001: {
+    title: 'unexpected error in the browser',
+    hint: 'reload the page; if it happens again, report the message',
+  },
+};
+
+/** Every code the platform reports: spec check codes and runtime codes (D-087). */
+export function allCodes(): Map<string, CodeInfo> {
+  const tables: Record<string, CodeInfo>[] = [
+    CODES,
+    VALIDATION_CODES,
+    DATA_CODES,
+    QUERY_CODES,
+    MIGRATION_CODES,
+    PLATFORM_CODES,
+    API_CODES,
+    UI_CODES,
+  ];
+  return new Map(tables.flatMap((t) => Object.entries(t)).sort(([a], [b]) => a.localeCompare(b)));
+}
+
 function explain(args: readonly string[]): CliResult {
-  if (args.length === 0) {
-    return ok(
-      Object.entries(CODES)
-        .map(([code, c]) => `${code} ${c.title}`)
-        .join('\n'),
-    );
-  }
+  const codes = allCodes();
+  if (args.length === 0) return ok([...codes].map(([code, c]) => `${code} ${c.title}`).join('\n'));
   if (args.length > 1) return usageError('explain takes one code');
   const code = args[0]!.toUpperCase();
-  if (!(code in CODES)) {
+  const c = codes.get(code);
+  if (!c) {
     return usageError(
       `unknown code '${args[0]!}'`,
-      didYouMean(code, Object.keys(CODES)) ?? "run 'specdesk explain' to list codes",
+      didYouMean(code, [...codes.keys()]) ?? "run 'specdesk explain' to list codes",
     );
   }
-  const c = CODES[code as Code];
-  return ok(`${code} ${c.title}\n${c.explain}\nfix: ${c.hint}`);
+  return ok([`${code} ${c.title}`, ...(c.explain ? [c.explain] : []), `fix: ${c.hint}`].join('\n'));
 }

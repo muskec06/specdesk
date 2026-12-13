@@ -47,12 +47,24 @@ export interface IssueOptions {
   ttlSeconds?: number;
 }
 
-/**
- * PL001 invalid email, PL002 duplicate, PL003 not a member, PL004 no such user,
- * PL005 no such tenant, PL006 saved filter not found, PL007 may not share, PL008 invalid value.
- */
-export type PlatformCode =
-  'PL001' | 'PL002' | 'PL003' | 'PL004' | 'PL005' | 'PL006' | 'PL007' | 'PL008';
+/** Codes of platform errors (users, tenants, members, saved filters). */
+export const PLATFORM_CODES = {
+  PL001: { title: 'invalid email', hint: 'give an address like name@example.com' },
+  PL002: { title: 'email already registered', hint: 'use the existing user or another email' },
+  PL003: {
+    title: 'not a member of the tenant',
+    hint: 'add the user with specdesk admin add-member',
+  },
+  PL004: { title: 'no such user', hint: 'create it with specdesk admin create-user' },
+  PL005: { title: 'no such tenant', hint: 'list tenants or create one with specdesk admin' },
+  PL006: { title: 'saved filter not found', hint: 'list the saved filters of the object' },
+  PL007: {
+    title: 'may not share',
+    hint: 'sharing a saved filter needs a role that may create the object',
+  },
+  PL008: { title: 'invalid value', hint: 'give a value of the expected form' },
+} as const;
+export type PlatformCode = keyof typeof PLATFORM_CODES;
 
 /** Thrown for invalid platform operations; message is `target PLxxx message`. */
 export class PlatformError extends Error {

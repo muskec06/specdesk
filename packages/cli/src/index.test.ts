@@ -5,7 +5,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CODES, FIELD_TYPES } from '@specdesk/spec';
-import { DEFAULT_LIMIT, run } from './index.js';
+import { allCodes, DEFAULT_LIMIT, run } from './index.js';
 
 // Relative to the working directory, as a user would type it (keeps paths short).
 const FIXTURES = relative(
@@ -104,7 +104,8 @@ describe('specdesk check', () => {
 describe('specdesk explain', () => {
   it('lists every code with no argument', async () => {
     const r = await run(['explain']);
-    expect(r.stdout.split('\n')).toHaveLength(Object.keys(CODES).length);
+    expect(r.stdout.split('\n')).toHaveLength(allCodes().size);
+    expect(allCodes().size).toBeGreaterThan(Object.keys(CODES).length);
   });
 
   it('explains one code, case-insensitive', async () => {

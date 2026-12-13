@@ -1,0 +1,52 @@
+# specdesk — agent guide
+
+specdesk builds business apps from spec files: YAML for objects, fields, permissions, views and
+workflows; small TypeScript hooks for logic. The platform derives the database, REST API and UI.
+The spec is the only source: never hand-write tables, routes or screens.
+
+## App layout
+- app.yaml: `app: <name>`, `roles: [..]`, optional `jobs:` (cron + hook)
+- objects/<object>.yaml: `object`, `fields`, `permissions` (role: all | [read, create, ...]),
+  optional `hooks`, `workflow`, `naming`, `title_field`
+- views/<object>.yaml: list, form, kanban, calendar, master_detail views; views/_app.yaml: menu, pages
+- hooks/<object>.ts: exported functions named in the spec; hooks/_jobs.ts, hooks/_shared.ts
+
+## Loop
+1. scaffold (app, object, hook, workflow) or read: schema, objects
+2. edit: spec_patch for small changes, spec_write for whole files, hook_write for hooks
+3. every write answers with check; fix `file:line CODE message` lines first
+4. db_plan / db_apply, then data (insert, update, transition) and render to see the result
+5. explain <CODE> when a message is unclear
+
+## MCP tools (specdesk mcp <dir> [--pglite <path>] [--user <email>])
+- read: schema [views|workflow], check, objects [object], render <route>, explain [code]
+- write: scaffold, spec_write, spec_patch, hook_write (the last three accept dry_run)
+- database: db_plan, db_apply, data (list|get|insert|update|transition)
+Without --user, db_apply on PGlite creates agent@example.com with every role.
+
+## CLI (same functions)
+specdesk check <dir> | schema [views|workflow] | explain [code]
+specdesk scaffold app <dir> | object <dir> <name> --fields "..." | hook <dir> <object> <event> <name>
+specdesk scaffold workflow <dir> <object> --states a,b,c
+specdesk db plan|apply <dir> --pglite <path> | render --text <dir> <route> | serve <dir> | mcp <dir>
+
+## Compact fields (scaffold object)
+`name:type` then `>target` (link), `=a|b|c` (select), `!` (required), comma separated.
+Types: text longtext int decimal money bool date datetime select link attachment; tables in YAML.
+
+## Expressions and logic
+- computed: "qty * price", "sum(lines.amount)", "subtotal + tax_total" (stored, rounded)
+- fetch: item.last_price copies a value from a linked record when empty
+- hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops the write;
+  ctx.records reads and writes in the same transaction; ctx.notify({role}|{user}, title)
+- workflow: field (readonly select), transitions {from, to, roles, if, require, set, notify, hook}
+  The state field changes only through transitions.
+
+## Code families
+SD spec, EX expressions, VW views, WF workflows, HK hooks, JB jobs, SC scaffold,
+DV validation, DA data, PE permissions, QL list queries, MG migrations, PL platform, AU/AP API,
+UI browser.
+
+## Routes for render
+/ (navigation), /<object>, /<object>/new, /<object>/@1 (first record), /<object>/views/<view>,
+/p/<page>, /_inbox. Sample data unless the server has a database.

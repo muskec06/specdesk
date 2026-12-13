@@ -14,7 +14,7 @@ import {
   type SpecModel,
 } from '@specdesk/spec';
 import { z } from 'zod';
-import type { CliResult } from './index.js';
+import { guide, type CliResult } from './index.js';
 import { DEV_USER, registerDataTools } from './mcp-data.js';
 import { registerWriteTools } from './mcp-write.js';
 
@@ -94,7 +94,7 @@ const text = (r: CliResult) => ({
 
 /** Builds the MCP server; `run` is the CLI entry (passed in to avoid an import cycle). */
 export function createMcpServer(opts: McpOptions, run: Run, version: string): McpServer {
-  const server = new McpServer({ name: 'specdesk', version });
+  const server = new McpServer({ name: 'specdesk', version }, { instructions: guide() });
   const { dir } = opts;
 
   server.registerTool(
@@ -190,6 +190,9 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
         ),
       ),
   );
+  server.registerPrompt('guide', { description: 'How to build an app with specdesk.' }, () => ({
+    messages: [{ role: 'user', content: { type: 'text', text: guide() } }],
+  }));
   registerWriteTools(server, dir);
   registerDataTools(server, opts, run);
   return server;
