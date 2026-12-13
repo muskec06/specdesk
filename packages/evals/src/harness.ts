@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Eval harness (D-080): gives an agent adapter the specdesk MCP tools on a fresh copy of the
+ * task's app, enforces limits, then scores the result with the task's acceptance checks.
+ * A run passes only through the agent's own tool calls: the harness never fixes anything.
+ */
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createMcpServer, guide, run } from '@specdesk/cli';
+import type { Check, Task } from './task.js';
+
+export interface ToolInfo {
+  name: string;
+  description?: string | undefined;
+  inputSchema: unknown;
+}
+export interface CallResult {
+  text: string;
+  error: boolean;
+}
+
+/** What an agent sees: its instructions, the tools and a way to call them. */
+export interface Session {
+  guide: string;
+  brief: string;
+  tools: ToolInfo[];
+  call(name: string, args: Record<string, unknown>): Promise<CallResult>;
+}
+
+/** Usage an adapter reports; missing token counts are estimated from text (chars / 4). */
+export interface AgentUsage {
+  tokensIn?: number;
+  tokensOut?: number;
+  turns?: number;
+}
+
+export interface AgentAdapter {
+  name: string;
+  run(session: Session, task: Task): Promise<AgentUsage>;
+}
+
+export class LimitReached extends Error {
+  constructor(readonly limit: 'calls' | 'seconds' | 'tokens') {
+    super(`limit reached: ${limit}`);
+  }
+}
+
+export interface CheckResult {
+  check: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface TaskResult {
+  task: string;
+  adapter: string;
+  passed: boolean;
+  checks: CheckResult[];
+  calls: number;
+  toolErrors: number;
+  /** Bytes of tool output the agent read. */
+  outputBytes: number;
+  tokensIn: number;
+  tokensOut: number;
+  tokensEstimated: boolean;
+  turns: number;
+  seconds: number;
+  /** Why the run stopped early (a limit or an adapter error). */
+  stopped?: string;
+}
+
+const estimate = (chars: number) => Math.ceil(chars / 4);
+
+type Call = (name: string, args: Record<string, unknown>) => Promise<CallResult>;
+
+function checkName(c: Check): string {
+  if ('check' in c) return 'check ok';
+  if ('db_apply' in c) return 'db_apply ok';
+  if ('data' in c) return `data ${c.data.op} ${c.data.object} -> ${c.expect}`;
+  if ('render' in c) return `render ${c.render}`;
+  return `file ${c.file}`;
+}
+
+async function runCheck(c: Check, call: Call, dir: string): Promise<CheckResult> {
+  const name = checkName(c);
+  const first = (t: string) => t.split('\n').slice(0, 3).join(' | ');
+  if ('check' in c || 'db_apply' in c) {
+    const r = await call('check' in c ? 'check' : 'db_apply', {});
+    return { check: name, passed: !r.error, detail: first(r.text) };
+  }
+  if ('data' in c) {
+    const r = await call('data', { ...c.data });
+    const okState = c.expect === 'error' ? r.error : !r.error;
+    const okMatch = c.match === undefined || new RegExp(c.match, 'm').test(r.text);
+    return { check: name, passed: okState && okMatch, detail: first(r.text) };
+  }
+  const text =
+    'render' in c
+      ? (await call('render', { route: c.render })).text
+      : await readFile(join(dir, c.file), 'utf8').catch(() => '');
+  const missing = c.contains.filter((s) => !text.includes(s));
+  return {
+    check: name,
+    passed: missing.length === 0,
+    detail: missing.length ? `missing: ${missing.join(', ')}` : 'all found',
+  };
+}
+
+/** Runs one task with one adapter in a temp dir and scores it. */
+export async function runTask(
+  task: Task,
+  adapter: AgentAdapter,
+  opts: { repoRoot: string },
+): Promise<TaskResult> {
+  const tmp = mkdtempSync(join(tmpdir(), `specdesk-eval-${task.task}-`));
+  const dir = join(tmp, 'app');
+  const started = Date.now();
+  try {
+    if (task.start === 'empty') {
+      const r = await run(['scaffold', 'app', dir]);
+      if (r.code) throw new Error(`scaffold failed: ${r.stderr}`);
+    } else {
+      for (const p of ['app.yaml', 'objects', 'views', 'hooks'])
+        cpSync(join(opts.repoRoot, task.start, p), join(dir, p), {
+          recursive: true,
+          filter: (f) => !f.endsWith('tsconfig.json'),
+        });
+    }
+    const server = createMcpServer({ dir, pglite: join(tmp, 'db') }, run, '0.0.0');
+    const client = new Client({ name: 'specdesk-evals', version: '0.0.0' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const raw: Call = async (name, args) => {
+      const r = (await client.callTool({ name, arguments: args })) as {
+        content: { text?: string }[];
+        isError?: boolean;
+      };
+      return { text: r.content.map((x) => x.text ?? '').join('\n'), error: r.isError === true };
+    };
+    const tools = (await client.listTools()).tools.map((t) => ({
+      name: t.name,
+      description: t.description,
+      inputSchema: t.inputSchema,
+    }));
+
+    let calls = 0;
+    let toolErrors = 0;
+    let outputBytes = 0;
+    let argChars = 0;
+    const session: Session = {
+      guide: guide(),
+      brief: task.brief,
+      tools,
+      async call(name, args) {
+        if (calls >= task.limits.calls) throw new LimitReached('calls');
+        if ((Date.now() - started) / 1000 > task.limits.seconds) throw new LimitReached('seconds');
+        calls++;
+        argChars += JSON.stringify(args).length + name.length;
+        const r = await raw(name, args);
+        if (r.error) toolErrors++;
+        outputBytes += Buffer.byteLength(r.text);
+        return r;
+      },
+    };
+
+    let usage: AgentUsage = {};
+    let stopped: string | undefined;
+    try {
+      usage = await adapter.run(session, task);
+    } catch (e) {
+      stopped =
+        e instanceof LimitReached ? e.limit : `error: ${(e as Error).message.split('\n')[0]}`;
+    }
+    const estimated = usage.tokensIn === undefined || usage.tokensOut === undefined;
+    const context = guide().length + task.brief.length + JSON.stringify(tools).length;
+    const tokensIn = usage.tokensIn ?? estimate(context + outputBytes);
+    const tokensOut = usage.tokensOut ?? estimate(argChars);
+    if (!stopped && tokensIn + tokensOut > task.limits.tokens) stopped = 'tokens';
+
+    const checks: CheckResult[] = [];
+    for (const c of task.accept) checks.push(await runCheck(c, raw, dir));
+    await client.close();
+    return {
+      task: task.task,
+      adapter: adapter.name,
+      passed: !stopped && checks.every((c) => c.passed),
+      checks,
+      calls,
+      toolErrors,
+      outputBytes,
+      tokensIn,
+      tokensOut,
+      tokensEstimated: estimated,
+      turns: usage.turns ?? calls,
+      seconds: Math.round((Date.now() - started) / 100) / 10,
+      ...(stopped ? { stopped } : {}),
+    };
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** One line per result plus a total: what a person or an agent reads after a run. */
+export function formatResults(results: readonly TaskResult[]): string {
+  const lines = results.map((r) => {
+    const ok = r.checks.filter((c) => c.passed).length;
+    const tokens = `${r.tokensEstimated ? '~' : ''}${r.tokensIn + r.tokensOut}`;
+    const why = r.passed
+      ? ''
+      : `  ${r.stopped ? `stopped: ${r.stopped}` : (r.checks.find((c) => !c.passed)?.check ?? '')}`;
+    return `${r.passed ? 'PASS' : 'FAIL'} ${r.task} [${r.adapter}] checks ${ok}/${r.checks.length} calls ${r.calls} tokens ${tokens} ${r.seconds}s${why}`;
+  });
+  const passed = results.filter((r) => r.passed).length;
+  lines.push(`${passed}/${results.length} passed`);
+  return lines.join('\n');
+}

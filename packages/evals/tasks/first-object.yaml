@@ -1,0 +1,13 @@
+task: first-object
+brief: |
+  Start a small library app: books have a required title and a number of pages.
+start: empty
+limits: { calls: 10 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: book, values: { title: Dune, pages: 412 } }
+    match: 'title=Dune pages=412'
+  - data: { op: insert, object: book, values: { pages: 10 } }
+    expect: error
+    match: 'book.title DV001'

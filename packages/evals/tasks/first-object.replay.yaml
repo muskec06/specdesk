@@ -1,0 +1,3 @@
+- tool: scaffold
+  args: { kind: object, object: book, fields: 'title:text!,pages:int' }
+- tool: db_apply

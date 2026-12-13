@@ -94,6 +94,24 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/evals:
+    dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(zod@4.6.7)
+      '@specdesk/cli':
+        specifier: workspace:*
+        version: link:../cli
+      '@specdesk/spec':
+        specifier: workspace:*
+        version: link:../spec
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   packages/server:
     dependencies:
       '@fastify/static':

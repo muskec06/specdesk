@@ -1,0 +1,16 @@
+task: add-field
+brief: |
+  In the purchasing app, items need a weight in kilograms. Add a "weight" decimal field to
+  item that cannot be negative, and show it in the item list.
+start: examples/purchasing
+limits: { calls: 15 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: item, values: { item_code: W-1, item_name: Crate, weight: -1 } }
+    expect: error
+    match: 'item.weight DV004'
+  - data: { op: insert, object: item, values: { item_code: W-2, item_name: Box, weight: 2.5 } }
+    match: 'weight=2.5'
+  - render: /item
+    contains: [Weight]

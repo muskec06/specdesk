@@ -11,3 +11,4 @@ coverage/
 .DS_Store
 .data/
 smoke-out/
+packages/evals/out/

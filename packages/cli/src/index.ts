@@ -26,6 +26,8 @@ import {
   VALIDATION_CODES,
 } from '@specdesk/core';
 
+export { createMcpServer, type McpOptions } from './mcp.js';
+
 export interface CliResult {
   code: number;
   stdout: string;

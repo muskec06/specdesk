@@ -1,0 +1,11 @@
+- tool: objects
+  args: { object: item }
+- tool: spec_patch
+  args:
+    path: objects/item.yaml
+    ops: [{ at: fields.weight, set: { type: decimal, min: 0 } }]
+- tool: spec_patch
+  args:
+    path: views/item.yaml
+    ops: [{ at: views.list.columns, set: [item_code, item_name, unit, last_price, active, weight] }]
+- tool: db_apply

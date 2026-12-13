@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Eval tasks are data (D-080): `tasks/<name>.yaml`, a replay solution in `<name>.replay.yaml`. */
+import { readFile, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { parse } from 'yaml';
+import { z } from 'zod';
+
+const check = z.union([
+  z.strictObject({ check: z.literal('ok') }),
+  z.strictObject({ db_apply: z.literal('ok') }),
+  z.strictObject({
+    data: z.strictObject({
+      op: z.enum(['list', 'insert']),
+      object: z.string(),
+      values: z.record(z.string(), z.unknown()).optional(),
+      query: z.string().optional(),
+    }),
+    expect: z.enum(['ok', 'error']).default('ok'),
+    match: z.string().optional(),
+  }),
+  z.strictObject({ render: z.string(), contains: z.array(z.string()).min(1) }),
+  z.strictObject({ file: z.string(), contains: z.array(z.string()).min(1) }),
+]);
+export type Check = z.infer<typeof check>;
+
+const taskSchema = z.strictObject({
+  task: z.string().regex(/^[a-z0-9-]+$/),
+  /** What the agent is asked to do, in the user's words. */
+  brief: z.string().min(1),
+  /** `empty` (scaffolded app) or an app dir relative to the repo root. */
+  start: z.string().default('empty'),
+  limits: z
+    .strictObject({
+      calls: z.number().int().positive().default(40),
+      tokens: z.number().int().positive().default(200_000),
+      seconds: z.number().positive().default(300),
+    })
+    .prefault({}),
+  accept: z.array(check).min(1),
+});
+export type Task = z.infer<typeof taskSchema>;
+
+const replaySchema = z.array(
+  z.strictObject({ tool: z.string(), args: z.record(z.string(), z.unknown()).default({}) }),
+);
+export type ReplayStep = z.infer<typeof replaySchema>[number];
+
+/** Parses one task file; throws with the file name and the first problem. */
+export function parseTask(text: string, file = 'task.yaml'): Task {
+  const r = taskSchema.safeParse(parse(text));
+  if (!r.success) {
+    const i = r.error.issues[0]!;
+    throw new Error(`${file} EV001 ${i.path.join('.') || '(root)'}: ${i.message}`);
+  }
+  return r.data;
+}
+
+export function parseReplay(text: string, file = 'replay.yaml'): ReplayStep[] {
+  const r = replaySchema.safeParse(parse(text));
+  if (!r.success) throw new Error(`${file} EV002 ${r.error.issues[0]!.message}`);
+  return r.data;
+}
+
+/** Tasks of a directory in name order, each with its replay steps when present. */
+export async function loadTasks(dir: string): Promise<{ task: Task; replay?: ReplayStep[] }[]> {
+  const names = (await readdir(dir)).filter(
+    (n) => n.endsWith('.yaml') && !n.endsWith('.replay.yaml'),
+  );
+  return Promise.all(
+    names.sort().map(async (n) => {
+      const task = parseTask(await readFile(join(dir, n), 'utf8'), n);
+      const rp = join(dir, n.replace(/\.yaml$/, '.replay.yaml'));
+      return existsSync(rp)
+        ? { task, replay: parseReplay(await readFile(rp, 'utf8'), rp) }
+        : { task };
+    }),
+  );
+}
