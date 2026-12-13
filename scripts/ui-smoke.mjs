@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * UI smoke test in a real browser (nightly CI, D-011): a temp PGlite database with the
- * purchasing example, `specdesk serve` with the built UI, then sign in, open a list and a form.
+ * purchasing example, `specdesk serve` with the built UI, then sign in, open a list and a form,
+ * a board and the dashboard.
  * Screenshots go to smoke-out/. Needs `pnpm -s build` and the UI build (build:app) first.
  * Usage: node scripts/ui-smoke.mjs [port]
  */
@@ -58,7 +59,7 @@ try {
   await page.getByLabel('Email').fill('bob@example.com');
   await page.getByLabel('Password').fill('smoke-password');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('heading', { name: 'Welcome, Bob Buyer' }).waitFor();
+  await page.getByRole('heading', { name: 'Home', level: 1 }).waitFor();
   await page.screenshot({ path: `${out}/1-home.png` });
   step('signed in');
 
@@ -78,6 +79,59 @@ try {
   await page.getByRole('table', { name: 'Supplier' }).getByText('Smoke Supplies').waitFor();
   await page.screenshot({ path: `${out}/3-list.png` });
   step('list after reload (SPA fallback)');
+
+  // Sample rows through the API with the browser's session.
+  const api = (object, data) =>
+    page.request.post(`${base}/api/v1/${object}`, { data }).then(async (r) => {
+      if (!r.ok()) throw new Error(`create ${object}: ${r.status()} ${await r.text()}`);
+      return (await r.json()).data;
+    });
+  const items = [];
+  for (const [code, name, unit] of [
+    ['B-10', 'Bolt M10', 'pcs'],
+    ['N-8', 'Nut M8', 'kg'],
+    ['C-1', 'Cable 3x1.5', 'm'],
+    ['O-5', 'Oil 5W30', 'l'],
+  ])
+    items.push(await api('item', { item_code: code, item_name: name, unit }));
+  const supplier = await api('supplier', { supplier_name: 'Chart Supplies' });
+  const today = new Date();
+  const monthsAgo = (n) =>
+    new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - n, 5))
+      .toISOString()
+      .slice(0, 10);
+  for (const [n, qty] of [
+    [0, 3],
+    [0, 1],
+    [1, 2],
+    [2, 5],
+  ])
+    await api('purchase_order', {
+      supplier: supplier.id,
+      order_date: monthsAgo(n),
+      lines: [{ item: items[n].id, qty: String(qty), price: '10.00' }],
+    });
+  await page.goto(`${base}/item/views/by_unit`);
+  await page.getByRole('region', { name: /^Pieces/ }).waitFor();
+  await page.getByRole('button', { name: /^Bolt M10/ }).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  await page
+    .getByRole('region', { name: /^Kilogram/ })
+    .getByText('Bolt M10')
+    .waitFor();
+  await page.screenshot({ path: `${out}/4-board.png` });
+  step('moved a card on the board');
+
+  await page.goto(`${base}/p/overview`);
+  await page.getByRole('heading', { name: 'Overview', level: 1 }).waitFor();
+  await page.getByRole('link', { name: /^Active suppliers/ }).waitFor();
+  await page.screenshot({ path: `${out}/5-dashboard.png`, fullPage: true });
+  await page.goto(`${base}/`);
+  await page.getByRole('heading', { name: 'Purchasing' }).waitFor();
+  await page.screenshot({ path: `${out}/6-home-page.png`, fullPage: true });
+  step('dashboard and home page');
 
   if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
   console.log('smoke: ok');

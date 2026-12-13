@@ -1,5 +1,4 @@
 [app purchasing]
-- Home /p/home
 - Overview /p/overview
 Buying:
   - Purchase Request /purchase_request

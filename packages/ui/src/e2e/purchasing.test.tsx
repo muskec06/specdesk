@@ -135,4 +135,56 @@ describe('purchasing flow over HTTP', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.getByLabelText('Code').textContent).toBe('B-10');
   });
+
+  it('a buyer works with views: board, saved filter, bulk update, dashboard', async () => {
+    await signIn('bob@example.com');
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Item' }));
+    const tabs = () => screen.getByRole('navigation', { name: 'Views' });
+    await screen.findByRole('table', { name: 'Item' });
+    await userEvent.click(within(tabs()).getByRole('link', { name: 'By unit' }));
+    await screen.findByRole('region', { name: /^Pieces/ });
+    screen.getByRole('button', { name: /^Bolt M10/ }).focus();
+    await userEvent.keyboard(' {ArrowRight} ');
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('region', { name: /^Kilogram/ })).getAllByRole('button', {
+          name: /^(Bolt M10|Nut M8)/,
+        }),
+      ).toHaveLength(2),
+    );
+
+    await userEvent.click(within(tabs()).getByRole('link', { name: 'List' }));
+    await screen.findByRole('table', { name: 'Item' });
+    await userEvent.click(await screen.findByRole('button', { name: '+ Add filter' }));
+    const form = screen.getByRole('form', { name: 'Add filter' });
+    await userEvent.selectOptions(within(form).getByLabelText('Field'), 'unit');
+    await userEvent.selectOptions(within(form).getByLabelText('Value'), 'kg');
+    await userEvent.click(within(form).getByRole('button', { name: 'Apply' }));
+    await screen.findByRole('button', { name: 'Remove filter Unit is Kilogram' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Save filter' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Filter name' }), 'Bulk goods');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('combobox', { name: 'Saved filters' });
+
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Bolt M10' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Nut M8' }));
+    const bar = screen.getByRole('toolbar', { name: 'Selected rows' });
+    await userEvent.selectOptions(within(bar).getByRole('combobox', { name: 'Set field…' }), [
+      'Unit',
+    ]);
+    await userEvent.selectOptions(within(bar).getByRole('combobox', { name: 'New value' }), [
+      'Metre',
+    ]);
+    await userEvent.click(within(bar).getByRole('button', { name: 'Apply' }));
+    expect((await screen.findByRole('status')).textContent).toContain('2 done');
+    await waitFor(() =>
+      expect(screen.queryByRole('checkbox', { name: 'Select Bolt M10' })).toBeNull(),
+    );
+
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Overview' }));
+    await screen.findByRole('heading', { name: 'Overview', level: 1 });
+    expect((await screen.findByRole('link', { name: /^Active suppliers/ })).textContent).toBe(
+      'Active suppliers2',
+    );
+  });
 });

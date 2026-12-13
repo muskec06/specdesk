@@ -1,5 +1,5 @@
 menu:
-  - items: [page:home, page:overview]
+  - items: [page:overview]
   - group: { en: Buying, tr: Satınalma }
     items: [purchase_request, purchase_order]
   - group: { en: Master data, tr: Ana veriler }

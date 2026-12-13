@@ -19,7 +19,8 @@ beforeAll(async () => {
   model = {
     ...m,
     views: [
-      ...(m.views ?? []),
+      // The example's own item views are left out: this suite defines its board.
+      ...(m.views ?? []).filter((v) => v.object !== 'item'),
       {
         object: 'item',
         name: 'units',

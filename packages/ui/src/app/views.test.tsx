@@ -79,7 +79,7 @@ describe('configured views', () => {
       within(groups[0]!)
         .getAllByRole('link')
         .map((a) => a.getAttribute('href')),
-    ).toEqual(['/p/home', '/p/overview']);
+    ).toEqual(['/p/overview']);
     groups.shift();
     expect(
       within(groups[0]!)

@@ -1,0 +1,22 @@
+object: item
+views:
+  list:
+    type: list
+    columns: [item_name, item_code, unit, default_supplier, last_price, active]
+    sort: item_code
+  form:
+    type: form
+    layout:
+      - section: { en: Item, tr: Malzeme }
+        fields: [item_code, item_name, unit, active]
+      - section: { en: Buying, tr: Satınalma }
+        fields: [default_supplier, last_price]
+      - tab: { en: Details, tr: Ayrıntılar }
+        columns: 1
+        fields: [description, image]
+  by_unit:
+    type: kanban
+    label: { en: By unit, tr: Birime göre }
+    group_by: unit
+    card: [item_code, default_supplier]
+    filter: active=true

@@ -9,7 +9,7 @@ const color = (i: number) => `var(--sd-chart-${(i % SERIES) + 1})`;
 
 const W = 320;
 const H = 160;
-const PAD = { top: 8, right: 8, bottom: 28, left: 8 };
+const PAD = { top: 18, right: 8, bottom: 28, left: 8 };
 
 /** The chart's numbers as a table: always available, so nothing depends on color or hover. */
 function DataTable({ c, lang }: { c: ChartModel; lang: Lang }) {
@@ -36,7 +36,7 @@ function DataTable({ c, lang }: { c: ChartModel; lang: Lang }) {
   );
 }
 
-/** Bars from a shared baseline, one hue (one series); value on hover and in the table. */
+/** Bars from a shared baseline, one hue (one series); values above up to 8 bars, on hover and in the table. */
 function Bars({ c }: { c: ChartModel }) {
   const max = Math.max(...c.points.map((p) => p.value), 0) || 1;
   const n = c.points.length;
@@ -59,6 +59,16 @@ function Bars({ c }: { c: ChartModel }) {
               fill={color(0)}
               className="transition-opacity hover:opacity-80"
             />
+            {n <= 8 && h > 0 ? (
+              <text
+                x={x + bw / 2}
+                y={base - h - 4}
+                textAnchor="middle"
+                className="fill-text text-[10px] tabular-nums"
+              >
+                {p.text}
+              </text>
+            ) : null}
             {n <= 8 ? (
               <text
                 x={x + bw / 2}
@@ -85,7 +95,7 @@ function roundTop(x: number, y: number, w: number, h: number): string {
 
 const short = (s: string) => (s.length > 10 ? `${s.slice(0, 9)}…` : s);
 
-/** One 2px line with markers; first and last values labelled. */
+/** One 2px line with markers; first and last points labelled (D-059). */
 function Line({ c }: { c: ChartModel }) {
   const max = Math.max(...c.points.map((p) => p.value), 0) || 1;
   const n = c.points.length;
@@ -111,9 +121,24 @@ function Line({ c }: { c: ChartModel }) {
             strokeWidth={2}
           />
           {i === 0 || i === n - 1 ? (
-            <text x={x(i)} y={H - 10} textAnchor="middle" className="fill-muted text-[10px]">
-              {short(p.label)}
-            </text>
+            <>
+              <text
+                x={x(i)}
+                y={H - 10}
+                textAnchor={n === 1 ? 'middle' : i === 0 ? 'start' : 'end'}
+                className="fill-muted text-[10px]"
+              >
+                {short(p.label)}
+              </text>
+              <text
+                x={x(i)}
+                y={y(p.value) - 8}
+                textAnchor={n === 1 ? 'middle' : i === 0 ? 'start' : 'end'}
+                className="fill-text text-[10px] tabular-nums"
+              >
+                {p.text}
+              </text>
+            </>
           ) : null}
         </g>
       ))}

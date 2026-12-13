@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +33,7 @@ describe('specdesk db', () => {
     cpSync(EXAMPLE, app, { recursive: true });
     const data = join(app, '..', 'pg');
     await run(['db', 'apply', app, '--pglite', data]);
+    rmSync(join(app, 'views', 'item.yaml'));
     writeFileSync(
       join(app, 'objects', 'item.yaml'),
       'object: item\ntitle_field: item_name\nfields:\n  item_code: text\n  item_name: text\n',
