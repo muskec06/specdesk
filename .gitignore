@@ -12,5 +12,5 @@ coverage/
 .data/
 smoke-out/
 packages/evals/out/
-files/
+/files/
 *.files/

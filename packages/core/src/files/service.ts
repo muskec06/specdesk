@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  acceptsFile,
+  DEFAULT_MAX_FILE_SIZE,
+  formatSize,
+  isFileRef,
+  type Field,
+  type FileRef,
+  type SpecModel,
+} from '@specdesk/spec';
+import { DataError } from '../data/errors.js';
+import type { Ctx, Doc, RecordService } from '../data/records.js';
+import { uuidv7 } from '../data/uuid.js';
+import type { FileStore } from './store.js';
+
+/** A file as uploaded: its name, MIME type and bytes. */
+export interface Upload {
+  name: string;
+  type: string;
+  data: Uint8Array;
+}
+
+export interface FileService {
+  /** Stores the file and writes it into the field (replaces a single file, appends to `multiple`). */
+  upload(ctx: Ctx, object: string, id: string, field: string, file: Upload): Promise<Doc>;
+  /** The file of a record the caller can read; `fileId` picks one of a `multiple` field. */
+  download(
+    ctx: Ctx,
+    object: string,
+    id: string,
+    field: string,
+    fileId?: string,
+  ): Promise<{ ref: FileRef; data: Uint8Array }>;
+  /** Takes the file out of the field and deletes it. */
+  remove(ctx: Ctx, object: string, id: string, field: string, fileId?: string): Promise<Doc>;
+  /** Deletes the stored files of a record that was removed (`doc` as read before). */
+  purge(ctx: Ctx, object: string, doc: Doc): Promise<void>;
+}
+
+/** Key of a stored file; only built here, from the caller's tenant. */
+export function fileKey(ctx: Ctx, object: string, fileId: string): string {
+  return `${ctx.tenantId}/${object}/${fileId}`;
+}
+
+/** The files an attachment value holds. */
+export function filesOf(v: unknown): FileRef[] {
+  if (Array.isArray(v)) return v.filter(isFileRef);
+  return isFileRef(v) ? [v] : [];
+}
+
+// eslint-disable-next-line no-control-regex -- control characters are what it removes
+const SAFE_NAME = /[\\/\u0000-\u001f"]/g;
+
+/** Attachment upload, download and removal on top of the record service (D-103). */
+export function createFileService(
+  model: SpecModel,
+  records: RecordService,
+  store: FileStore,
+): FileService {
+  function attachment(object: string, field: string): Field {
+    const o = model.objects.find((x) => x.name === object);
+    if (!o) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
+    const f = o.fields.find((x) => x.name === field);
+    if (!f || f.type !== 'attachment')
+      throw new DataError(`${object}.${field}`, 'DA002', `'${field}' is not an attachment field`, {
+        hint: `attachment fields: ${
+          o.fields
+            .filter((x) => x.type === 'attachment')
+            .map((x) => x.name)
+            .join(', ') || 'none'
+        }`,
+      });
+    return f;
+  }
+
+  async function read(ctx: Ctx, object: string, id: string): Promise<Doc> {
+    const doc = await records.get(ctx, object, id);
+    if (!doc) throw new DataError(object, 'DA003', `record ${id} not found`);
+    return doc;
+  }
+
+  function pick(f: Field, object: string, doc: Doc, fileId?: string): FileRef {
+    const files = filesOf(doc[f.name]);
+    const ref = fileId === undefined && !f.multiple ? files[0] : files.find((x) => x.id === fileId);
+    if (!ref)
+      throw new DataError(
+        `${object}.${f.name}`,
+        'DA003',
+        fileId === undefined ? 'no file' : `file ${fileId} not found`,
+        f.multiple && fileId === undefined ? { hint: 'name the file id in the path' } : {},
+      );
+    return ref;
+  }
+
+  return {
+    async upload(ctx, object, id, field, file) {
+      const f = attachment(object, field);
+      const target = `${object}.${field}`;
+      const max = f.max_size ?? DEFAULT_MAX_FILE_SIZE;
+      if (file.data.byteLength > max)
+        throw new DataError(
+          target,
+          'DA013',
+          `file is ${formatSize(file.data.byteLength)}, the limit is ${formatSize(max)}`,
+          { hint: 'upload a smaller file' },
+        );
+      if (!acceptsFile(f.accept ?? [], file.name, file.type))
+        throw new DataError(target, 'DA013', `'${file.name}' (${file.type}) is not accepted`, {
+          hint: `accepted: ${(f.accept ?? []).join(', ')}`,
+        });
+      const doc = await read(ctx, object, id);
+      const ref: FileRef = {
+        id: uuidv7(),
+        name: file.name.replace(SAFE_NAME, '_').slice(0, 255) || 'file',
+        size: file.data.byteLength,
+        type: file.type || 'application/octet-stream',
+      };
+      const old = filesOf(doc[f.name]);
+      const value = f.multiple ? [...old, ref] : ref;
+      const key = fileKey(ctx, object, ref.id);
+      await store.put(key, file.data);
+      let saved: Doc;
+      try {
+        saved = await records.update(
+          ctx,
+          object,
+          id,
+          { [f.name]: value, version: doc.version },
+          { files: true },
+        );
+      } catch (e) {
+        await store.delete(key);
+        throw e;
+      }
+      if (!f.multiple) for (const r of old) await store.delete(fileKey(ctx, object, r.id));
+      return saved;
+    },
+
+    async download(ctx, object, id, field, fileId) {
+      const f = attachment(object, field);
+      const ref = pick(f, object, await read(ctx, object, id), fileId);
+      const data = await store.get(fileKey(ctx, object, ref.id));
+      if (!data)
+        throw new DataError(`${object}.${field}`, 'DA003', `file ${ref.id} is missing in storage`);
+      return { ref, data };
+    },
+
+    async remove(ctx, object, id, field, fileId) {
+      const f = attachment(object, field);
+      const doc = await read(ctx, object, id);
+      const ref = pick(f, object, doc, fileId);
+      const rest = filesOf(doc[f.name]).filter((x) => x.id !== ref.id);
+      const saved = await records.update(
+        ctx,
+        object,
+        id,
+        { [f.name]: f.multiple ? rest : null, version: doc.version },
+        { files: true },
+      );
+      await store.delete(fileKey(ctx, object, ref.id));
+      return saved;
+    },
+
+    async purge(ctx, object, doc) {
+      const o = model.objects.find((x) => x.name === object);
+      for (const f of o?.fields ?? [])
+        if (f.type === 'attachment')
+          for (const r of filesOf(doc[f.name])) await store.delete(fileKey(ctx, object, r.id));
+    },
+  };
+}
