@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-4/08-custom-page
-**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-13 Phase 4 interim](reports/2026-12-13-faz-4-ara.md)
+**Next step:** 09-views-e2e
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-13 Phase 4 interim 2](reports/2026-12-13-faz-4-ara-2.md)
 **Completed phases:** 0, 1, 2, 3
 
 ## Phases
@@ -34,11 +34,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-master-detail](steps/faz-4/05-master-detail.md) | done | 81153ff |
 | [06-dashboard](steps/faz-4/06-dashboard.md) | done | 3b22a43 |
 | [07-calendar](steps/faz-4/07-calendar.md) | done | b84a865 |
-| [08-custom-page](steps/faz-4/08-custom-page.md) | pending | |
+| [08-custom-page](steps/faz-4/08-custom-page.md) | done | c8c2da2 |
 | [09-views-e2e](steps/faz-4/09-views-e2e.md) | pending | |
 | [10-faz-5-plani](steps/faz-4/10-faz-5-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 08-custom-page — done (c8c2da2)
+- Has: ui/model/markdown.ts (parseMarkdown, markdownLines, safeHref), app/markdown.tsx (Markdown), model/dashboard.ts linkAllowed; `home` page is the `/` start screen; pages in palette
+- Next step uses: `render --text <dir> /p/home`, goldens home-page*, examples `_app.yaml` home page
+- Run: npx vitest run --project ui packages/ui/src/app/page.test.tsx
+- Decision: D-061 (safe markdown subset, link visibility by screen permission, `home` page)
+- Open: markdown links in text blocks are not checked by `specdesk check`; TR text render shows "this ay" (English keywords + localized period)
 
 ### 07-calendar — done (b84a865)
 - Has: ui model/calendar.ts (calendarRange, calendarState, calendarQueries, calendarView, loadCalendarView, reschedule, addDays), app/calendar.tsx (CalendarPage), renderCalendar; CLI `/<object>/views/<calendar>?_at=&_mode=`; examples purchase_order `schedule` view; filters.ts treats `_`-keys as page state
@@ -53,13 +60,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/dashboard.test.tsx
 - Decision: D-059
 - Open: computed fields are not stored yet (Phase 5), so money KPIs over grand_total are empty in sample data; charts not yet looked at in a real browser (09-views-e2e)
-
-### 05-master-detail — done (81153ff)
-- Has: ui model/views.ts (loadRelated, prefillOf, RelatedListModel, formView `prefill`, loadFormView fills `related`), app/master-detail.tsx (MasterDetailPage, listbox + FormPage), form.tsx RelatedLists; spec link `filter` (SD044) used by LinkPicker/pickQuery; CLI `/<object>/views/<name>/<id|@n>`; examples views/supplier.yaml (browse, related POs), views/purchase_request.yaml
-- Next step uses: `objectDef/fieldOf/cell/fmtOf`, `ViewTabs`, `TAB_TYPES` in views.ts (add calendar there)
-- Run: npx vitest run --project ui packages/ui/src/app/master-detail.test.tsx
-- Decision: D-058 (link filter in picker only; related create via URL pre-fill)
-- Open: link filters are not checked by the server on save; no `$field` references in link filters
 
 ## Tried and dropped
 - (none)

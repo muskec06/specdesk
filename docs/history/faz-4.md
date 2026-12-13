@@ -28,3 +28,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/board.test.tsx
 - Decision: D-057 (one page of 500 cards, versioned PATCH, read-only for system fields)
 - Open: interim report docs/reports/2026-12-13-faz-4-ara.md
+
+### 05-master-detail — done (81153ff)
+- Has: ui model/views.ts (loadRelated, prefillOf, RelatedListModel, formView `prefill`, loadFormView fills `related`), app/master-detail.tsx (MasterDetailPage, listbox + FormPage), form.tsx RelatedLists; spec link `filter` (SD044) used by LinkPicker/pickQuery; CLI `/<object>/views/<name>/<id|@n>`; examples views/supplier.yaml (browse, related POs), views/purchase_request.yaml
+- Next step uses: `objectDef/fieldOf/cell/fmtOf`, `ViewTabs`, `TAB_TYPES` in views.ts (add calendar there)
+- Run: npx vitest run --project ui packages/ui/src/app/master-detail.test.tsx
+- Decision: D-058 (link filter in picker only; related create via URL pre-fill)
+- Open: link filters are not checked by the server on save; no `$field` references in link filters
