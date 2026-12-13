@@ -162,6 +162,12 @@ export const CODES = {
     explain:
       "Hooks are TypeScript functions named in the object spec per event (before_save, after_save, before_delete, after_delete). The server loads hooks/<object>.ts and hooks/_shared.ts and calls the export with this name: (ctx, doc, prev?) => void | Promise<void>. ctx: tenantId, userId, roles, now, records (same transaction, full access), fail(field, code, message).\nExample: hooks: { before_save: check_dates } + 'export function check_dates(ctx, doc) {...}'",
   },
+  HK002: {
+    title: 'hook file does not parse',
+    hint: 'fix the syntax; use only erasable TypeScript (no enum, namespace or parameter properties)',
+    explain:
+      "Hook files are loaded by Node with its type stripping: plain TypeScript whose types can simply be erased. Syntax errors and syntax that needs compiling (enum, namespace, constructor parameter properties) stop the server from loading the file.\nExample: 'enum Level { Low, High }' -> 'const Level = { Low: 0, High: 1 } as const'",
+  },
   WF001: {
     title: 'unknown workflow state',
     hint: 'use an option of the workflow field',

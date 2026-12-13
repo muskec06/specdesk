@@ -9,6 +9,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { loadSpecDir, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { z } from 'zod';
 import type { CliResult } from './index.js';
+import { registerWriteTools } from './mcp-write.js';
 
 export const MCP_USAGE = 'usage: specdesk mcp <dir> [--pglite <path> --user <email>]';
 
@@ -155,6 +156,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
     },
     async ({ code }) => text(await run(['explain', ...(code ? [code] : [])])),
   );
+  registerWriteTools(server, dir);
   return server;
 }
 

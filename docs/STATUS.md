@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-6/02-mcp-write
+**Next step:** faz-6/02a-mcp-spec-write
 **Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 phase end](reports/2026-12-13-faz-5-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5
@@ -28,7 +28,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-mcp-read](steps/faz-6/01-mcp-read.md) | done | 9753e44 |
-| [02-mcp-write](steps/faz-6/02-mcp-write.md) | pending | |
+| [02a-mcp-spec-write](steps/faz-6/02a-mcp-spec-write.md) | pending | |
+| [02b-mcp-data](steps/faz-6/02b-mcp-data.md) | pending | |
 | [03-scaffold](steps/faz-6/03-scaffold.md) | pending | |
 | [04-agent-guide](steps/faz-6/04-agent-guide.md) | pending | |
 | [05-eval-harness](steps/faz-6/05-eval-harness.md) | pending | |

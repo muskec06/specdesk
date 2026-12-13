@@ -144,19 +144,26 @@ async function check(args: readonly string[]): Promise<CliResult> {
     }
   }
   if (dirs.length !== 1) return usageError('check needs exactly one app directory');
-  const dir = dirs[0]!;
-  const { model, diagnostics } = await loadSpecDir(dir);
+  return checkDir(dirs[0]!, { json: flags.has('--json'), all: flags.has('--all') });
+}
+
+/** `check` output for an app dir; `overrides` checks proposed file texts (see loadSpecDir). */
+export async function checkDir(
+  dir: string,
+  opts: { json?: boolean; all?: boolean; overrides?: Record<string, string> } = {},
+): Promise<CliResult> {
+  const { model, diagnostics } = await loadSpecDir(dir, opts.overrides);
   const files = new Set(diagnostics.map((d) => d.file)).size;
   const summary = model
     ? `ok ${model.app.name}: ${model.objects.length} objects, ${countFields(model.objects)} fields${model.views?.length ? `, ${model.views.length} views` : ''}${model.pages?.length ? `, ${model.pages.length} page${model.pages.length === 1 ? '' : 's'}` : ''}`
     : `${diagnostics.length} error${diagnostics.length === 1 ? '' : 's'} in ${files} file${files === 1 ? '' : 's'}`;
   const code = model ? 0 : 1;
 
-  if (flags.has('--json')) {
+  if (opts.json) {
     const out = { ok: code === 0, summary, diagnostics: diagnostics.map(jsonDiagnostic) };
     return { code, stdout: JSON.stringify(out), stderr: '' };
   }
-  const limit = flags.has('--all') ? Infinity : DEFAULT_LIMIT;
+  const limit = opts.all ? Infinity : DEFAULT_LIMIT;
   const lines = diagnostics.slice(0, limit).map(formatDiagnostic);
   if (diagnostics.length > limit) {
     lines.push(`... ${diagnostics.length - limit} more (use --all)`);

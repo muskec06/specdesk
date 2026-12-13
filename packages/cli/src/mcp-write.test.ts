@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { run } from './index.js';
+import { createMcpServer } from './mcp.js';
+import { appFile, hookSyntax, patchYaml } from './mcp-write.js';
+
+const EXAMPLE = resolve(import.meta.dirname, '../../../examples/purchasing');
+let dir: string;
+let client: Client;
+
+type Out = { content: { text: string }[]; isError?: boolean };
+const call = async (name: string, args: Record<string, unknown>) => {
+  const r = (await client.callTool({ name, arguments: args })) as Out;
+  return { text: r.content.map((c) => c.text).join('\n'), error: r.isError === true };
+};
+const read = (p: string) => readFileSync(join(dir, p), 'utf8');
+
+beforeAll(async () => {
+  dir = join(mkdtempSync(join(tmpdir(), 'specdesk-mcp-')), 'app');
+  for (const p of ['app.yaml', 'objects', 'views', 'hooks'])
+    cpSync(join(EXAMPLE, p), join(dir, p), { recursive: true });
+  const server = createMcpServer({ dir }, run, '0.0.0');
+  client = new Client({ name: 'test', version: '0.0.0' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+});
+afterAll(async () => {
+  await client.close();
+  rmSync(join(dir, '..'), { recursive: true, force: true });
+});
+
+const TAG = `object: tag
+label: { en: Tag, tr: Etiket }
+fields:
+  tag_name: { type: text, label: { en: Name, tr: Ad }, required: true }
+permissions:
+  buyer: [read, create]
+`;
+
+describe('specdesk mcp (write tools)', () => {
+  it('spec_write writes and returns check; dry_run writes nothing', async () => {
+    const dry = await call('spec_write', { path: 'objects/tag.yaml', yaml: TAG, dry_run: true });
+    expect(dry).toEqual({
+      text: expect.stringMatching(/^dry run, nothing written\nok purchasing: 5 objects/),
+      error: false,
+    });
+    expect(() => read('objects/tag.yaml')).toThrow();
+    const r = await call('spec_write', { path: 'objects/tag.yaml', yaml: TAG });
+    expect(r.text).toMatch(/^wrote objects\/tag.yaml\nok purchasing: 5 objects/);
+    expect(read('objects/tag.yaml')).toBe(TAG);
+  });
+
+  it('a failing check still writes and reports the lines', async () => {
+    const r = await call('spec_write', {
+      path: 'objects/tag.yaml',
+      yaml: TAG.replace('type: text', 'type: txt'),
+    });
+    expect(r.error).toBe(true);
+    expect(r.text).toMatch(/objects\/tag.yaml:4 SD\d{3} /);
+    expect(read('objects/tag.yaml')).toContain('type: txt');
+  });
+
+  it('spec_patch sets and removes keys, keeping comments', async () => {
+    await call('spec_write', { path: 'objects/tag.yaml', yaml: `# tags for items\n${TAG}` });
+    const r = await call('spec_patch', {
+      path: 'objects/tag.yaml',
+      ops: [
+        { at: 'fields.tag_name.max_length', set: 40 },
+        { at: 'permissions.buyer', set: ['read', 'create', 'update'] },
+        { at: 'label.tr', remove: true },
+      ],
+    });
+    expect(r.text).toMatch(/^wrote objects\/tag.yaml\nok /);
+    const out = read('objects/tag.yaml');
+    expect(out).toMatch(/^# tags for items\n/);
+    expect(out).toContain('max_length: 40');
+    expect(out).toContain('update');
+    expect(out).not.toContain('Etiket');
+    const bad = await call('spec_patch', {
+      path: 'objects/tag.yaml',
+      ops: [{ at: 'nope.x', remove: true }],
+    });
+    expect(bad).toEqual({ text: expect.stringContaining("nothing at 'nope.x'"), error: true });
+    const missing = await call('spec_patch', {
+      path: 'objects/x.yaml',
+      ops: [{ at: 'a', set: 1 }],
+    });
+    expect(missing.text).toContain('create it with spec_write');
+  });
+
+  it('hook_write refuses syntax errors with lines, then checks exports', async () => {
+    const bad = await call('hook_write', {
+      path: 'hooks/tag.ts',
+      code: 'export function x(a: number) {\n  return a +;\n}\n',
+    });
+    expect(bad).toEqual({
+      text: 'hooks/tag.ts:2 HK002 Expression expected.\nnothing written',
+      error: true,
+    });
+    const en = await call('hook_write', { path: 'hooks/tag.ts', code: 'enum A { x }\n' });
+    expect(en.text).toMatch(/^hooks\/tag.ts:1 HK002 .*enum/);
+    await call('spec_patch', {
+      path: 'objects/tag.yaml',
+      ops: [{ at: 'hooks', set: { before_save: 'tidy' } }],
+    });
+    const ok = await call('hook_write', {
+      path: 'hooks/tag.ts',
+      code: "export function tidy(_ctx: unknown, doc: Record<string, unknown>): void {\n  doc['tag_name'] = String(doc['tag_name']).trim();\n}\n",
+    });
+    expect(ok).toEqual({ text: expect.stringMatching(/^wrote hooks\/tag.ts\nok /), error: false });
+  });
+
+  it('refuses paths outside the app and other file kinds', async () => {
+    for (const path of ['../evil.yaml', 'objects/../../x.yaml', 'package.json', 'hooks/a.ts']) {
+      const r = await call('spec_write', { path, yaml: 'x: 1' });
+      expect(r.error).toBe(true);
+      expect(r.text).toMatch(/is not app.yaml, objects/);
+    }
+    expect((await call('hook_write', { path: 'objects/a.yaml', code: '' })).error).toBe(true);
+  });
+
+  it('helpers', () => {
+    expect(appFile('/a', 'objects/x.yaml', /^objects\/x\.yaml$/, 'x')).toBe('/a/objects/x.yaml');
+    expect(patchYaml('a: [1\n', [{ at: 'a', set: 1 }])).toMatchObject({ code: 1 });
+    expect(patchYaml('a: { b: 1 }\n', [{ at: 'a.b.c', set: 1 }])).toMatchObject({ code: 1 });
+    expect(patchYaml('a: [x, y]\n', [{ at: 'a.1', set: 'z' }])).toBe('a: [ x, z ]\n');
+    expect(hookSyntax('h.ts', 'export const a = 1;')).toEqual([]);
+  });
+});

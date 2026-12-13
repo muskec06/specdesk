@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * MCP write tools (faz-6/02a, D-083): spec_write, spec_patch, hook_write. Every write answers
+ * with the `check` text, so the agent sees the effect of its change in the same call.
+ */
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import ts from 'typescript';
+import { isMap, isSeq, parseDocument } from 'yaml';
+import { z } from 'zod';
+import { checkDir, type CliResult } from './index.js';
+
+const SPEC_PATH = /^(app\.ya?ml|objects\/[a-z][a-z0-9_]*\.ya?ml|views\/[a-z_][a-z0-9_]*\.ya?ml)$/;
+const HOOK_PATH = /^hooks\/[A-Za-z0-9_]+\.ts$/;
+
+const fail = (message: string, hint: string): CliResult => ({
+  code: 1,
+  stdout: '',
+  stderr: `mcp ${message}\n  hint: ${hint}`,
+});
+
+/** The file `path` names inside `dir`, or an error when it escapes or is the wrong kind. */
+export function appFile(dir: string, path: string, kind: RegExp, what: string): string | CliResult {
+  const abs = resolve(dir, path);
+  const rel = relative(resolve(dir), abs).split(sep).join('/');
+  if (rel.startsWith('..') || !kind.test(rel))
+    return fail(`'${path}' is not ${what}`, `paths are relative to the app: ${what}`);
+  return join(dir, rel);
+}
+
+/** Writes (unless dry) and returns the `check` text of the app with that file's new text. */
+async function writeAndCheck(dir: string, file: string, text: string, dry: boolean) {
+  if (dry) {
+    const r = await checkDir(dir, { overrides: { [file]: text } });
+    return { ...r, stdout: `dry run, nothing written\n${r.stdout}` };
+  }
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, text);
+  const r = await checkDir(dir);
+  return { ...r, stdout: `wrote ${relative(dir, file)}\n${r.stdout}` };
+}
+
+type PatchOp = { at: string; set?: unknown; remove?: boolean };
+
+/** Applies patch operations to YAML text, keeping comments; returns text or an error line. */
+export function patchYaml(text: string, ops: readonly PatchOp[]): string | CliResult {
+  const doc = parseDocument(text);
+  if (doc.errors.length)
+    return fail(`file does not parse: ${doc.errors[0]!.message.split('\n')[0]}`, 'use spec_write');
+  for (const op of ops) {
+    const path = op.at.split('.').map((p) => (/^\d+$/.test(p) ? Number(p) : p));
+    if (path.some((p) => p === ''))
+      return fail(`bad path '${op.at}'`, 'write it like fields.qty.min');
+    const parent = path.length > 1 ? doc.getIn(path.slice(0, -1), true) : doc.contents;
+    if (op.remove) {
+      if (!doc.hasIn(path)) return fail(`nothing at '${op.at}'`, 'check the path with objects');
+      doc.deleteIn(path);
+    } else if (op.set === undefined) {
+      return fail(`'${op.at}' needs set or remove`, '{at, set: <value>} or {at, remove: true}');
+    } else {
+      if (parent !== undefined && parent !== null && !isMap(parent) && !isSeq(parent))
+        return fail(`'${op.at}' is inside a plain value`, 'set the parent instead');
+      doc.setIn(path, op.set);
+    }
+  }
+  return doc.toString();
+}
+
+/** Syntax problems of a hook file as `file:line HK002 message` lines (empty when fine). */
+export function hookSyntax(file: string, text: string): string[] {
+  const out = ts.transpileModule(text, {
+    fileName: file,
+    reportDiagnostics: true,
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  });
+  const lines = (out.diagnostics ?? []).map((d) => {
+    const line =
+      d.file && d.start !== undefined ? d.file.getLineAndCharacterOfPosition(d.start).line + 1 : 1;
+    return `${file}:${line} HK002 ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
+  });
+  if (lines.length) return lines;
+  try {
+    stripTypeScriptTypes(text);
+  } catch (e) {
+    return [`${file}:1 HK002 ${(e as Error).message.split('\n')[0]}`];
+  }
+  return [];
+}
+
+const text = (r: CliResult) => ({
+  content: [{ type: 'text' as const, text: [r.stdout, r.stderr].filter(Boolean).join('\n') }],
+  ...(r.code ? { isError: true } : {}),
+});
+
+export function registerWriteTools(server: McpServer, dir: string): void {
+  const specKinds = 'app.yaml, objects/<name>.yaml or views/<name>.yaml';
+  server.registerTool(
+    'spec_write',
+    {
+      description:
+        'Write a whole spec file (app.yaml, objects/*.yaml, views/*.yaml); returns check.',
+      inputSchema: { path: z.string(), yaml: z.string(), dry_run: z.boolean().optional() },
+    },
+    async ({ path, yaml, dry_run }) => {
+      const file = appFile(dir, path, SPEC_PATH, specKinds);
+      if (typeof file !== 'string') return text(file);
+      return text(await writeAndCheck(dir, file, yaml, dry_run ?? false));
+    },
+  );
+  server.registerTool(
+    'spec_patch',
+    {
+      description:
+        'Change keys of a spec file, comments kept: ops [{at: "fields.qty.min", set: 0} | {at, remove: true}]; returns check.',
+      inputSchema: {
+        path: z.string(),
+        ops: z
+          .array(
+            z.object({
+              at: z.string(),
+              set: z.unknown().optional(),
+              remove: z.boolean().optional(),
+            }),
+          )
+          .min(1),
+        dry_run: z.boolean().optional(),
+      },
+    },
+    async ({ path, ops, dry_run }) => {
+      const file = appFile(dir, path, SPEC_PATH, specKinds);
+      if (typeof file !== 'string') return text(file);
+      if (!existsSync(file))
+        return text(fail(`'${path}' does not exist`, 'create it with spec_write'));
+      const next = patchYaml(await readFile(file, 'utf8'), ops as PatchOp[]);
+      if (typeof next !== 'string') return text(next);
+      return text(await writeAndCheck(dir, file, next, dry_run ?? false));
+    },
+  );
+  server.registerTool(
+    'hook_write',
+    {
+      description:
+        'Write hooks/<object|_shared|_jobs>.ts; returns syntax errors (HK002) and check.',
+      inputSchema: { path: z.string(), code: z.string(), dry_run: z.boolean().optional() },
+    },
+    async ({ path, code, dry_run }) => {
+      const file = appFile(dir, path, HOOK_PATH, 'hooks/<name>.ts');
+      if (typeof file !== 'string') return text(file);
+      const bad = hookSyntax(relative(dir, file).split(sep).join('/'), code);
+      if (bad.length)
+        return text({
+          code: 1,
+          stdout: `${bad.join('\n')}\nnothing written`,
+          stderr: '',
+        });
+      return text(await writeAndCheck(dir, file, code, dry_run ?? false));
+    },
+  );
+}

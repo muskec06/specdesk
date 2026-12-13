@@ -27,9 +27,18 @@ beforeAll(async () => {
 afterAll(() => client.close());
 
 describe('specdesk mcp (read tools)', () => {
-  it('lists five small tools', async () => {
+  it('lists small tools', async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(['schema', 'check', 'objects', 'render', 'explain']);
+    expect(tools.map((t) => t.name)).toEqual([
+      'schema',
+      'check',
+      'objects',
+      'render',
+      'explain',
+      'spec_write',
+      'spec_patch',
+      'hook_write',
+    ]);
     const bytes = JSON.stringify(tools).length;
     console.log(`[size] MCP tools/list: ${bytes} bytes`);
     expect(bytes).toBeLessThan(3000);
