@@ -16,6 +16,7 @@ import { t, type Lang } from '../i18n.js';
 import { SourceError, type AppSource, type Me } from '../model/source.js';
 import { findView } from '../model/views.js';
 import { BoardPage } from './board.js';
+import { CalendarPage } from './calendar.js';
 import { DashboardPage } from './dashboard.js';
 import { AppContext, loadPrefs, savePrefs, useApp, type AppState, type Theme } from './context.js';
 import { FormPage } from './form.js';
@@ -61,6 +62,8 @@ function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
     const v = findView(model, object, view);
     if (v?.type === 'master_detail')
       return <MasterDetailPage key={`${def.name}/${view}`} def={def} view={view} id={id} />;
+    if (v?.type === 'calendar')
+      return <CalendarPage key={`${def.name}/${view}`} def={def} view={view} />;
     if (v?.type === 'kanban')
       return <BoardPage key={`${def.name}/${view}`} def={def} view={view} />;
     if (view !== 'list' && v?.type !== 'list') return <Navigate to={`/${object}`} replace />;

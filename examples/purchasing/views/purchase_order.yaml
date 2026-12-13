@@ -25,3 +25,8 @@ views:
     group_by: status
     card: [supplier, order_date, grand_total]
     filter: "status[ne]=cancelled"
+  schedule:
+    type: calendar
+    label: { en: Calendar, tr: Takvim }
+    date_field: order_date
+    color_by: status

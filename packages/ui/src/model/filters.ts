@@ -15,7 +15,9 @@ export interface Filter {
   value: string;
 }
 
-const RESERVED = new Set(['sort', 'limit', 'offset']);
+const RESERVED_KEYS = new Set(['sort', 'limit', 'offset']);
+/** Not filters: paging, sort and view state of the page (`_at`, `_mode`, ...). */
+const RESERVED = { has: (k: string) => RESERVED_KEYS.has(k) || k.startsWith('_') };
 const ORDERED: FilterOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'null'];
 
 /** Operators the filter bar offers for a field type (the API accepts the same ones). */

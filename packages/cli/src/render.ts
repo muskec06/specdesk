@@ -19,12 +19,14 @@ import {
   createRecordSource,
   loadFormView,
   loadBoardView,
+  loadCalendarView,
   loadDashboard,
   loadListView,
   findView,
   navGroups,
   renderForm,
   renderBoard,
+  renderCalendar,
   renderDashboard,
   renderList,
   renderNav,
@@ -166,6 +168,10 @@ export async function renderCommand(
     if (viewName) {
       const view = findView(model, object, viewName);
       if (!view) return usage(`unknown view '${viewName}' of ${object}`);
+      if (view.type === 'calendar') {
+        const vm = await loadCalendarView(source, model, object, viewName, query, o);
+        return { code: 0, stdout: renderCalendar(vm, lang), stderr: '' };
+      }
       if (view.type === 'kanban') {
         const vm = await loadBoardView(source, model, object, viewName, query, o);
         return { code: 0, stdout: renderBoard(vm), stderr: '' };

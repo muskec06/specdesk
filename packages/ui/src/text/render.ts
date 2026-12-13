@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { BoardViewModel } from '../model/board.js';
+import type { CalendarViewModel } from '../model/calendar.js';
 import type { DashboardModel } from '../model/dashboard.js';
 import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
 
@@ -179,5 +180,40 @@ export function renderDashboard(vm: DashboardModel): string {
         break;
     }
   }
+  return lines.join('\n');
+}
+
+/** Text form of a calendar (D-060): the days that have records, one line per record. */
+export function renderCalendar(vm: CalendarViewModel, lang: 'en' | 'tr' = 'en'): string {
+  const head = [
+    `[calendar ${vm.object} ${vm.view}] ${vm.label}`,
+    vm.mode,
+    `${vm.total} records`,
+    `date ${vm.field}${vm.endField ? `..${vm.endField}` : ''}`,
+  ];
+  if (vm.readonly) head.push('read-only');
+  const lines = [head.join(' · ')];
+  const fmt = new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  for (const d of vm.days) {
+    if (!d.events.length) continue;
+    lines.push(`${fmt.format(new Date(`${d.date}T00:00:00Z`))}${d.today ? ' (today)' : ''}`);
+    for (const e of d.events)
+      lines.push(
+        `  - ${[e.time, e.title, e.colorLabel, e.end !== e.start ? `${e.start}..${e.end}` : '']
+          .filter(Boolean)
+          .join(' · ')}`,
+      );
+  }
+  if (!vm.total) lines.push('(no records)');
+  const actions = [`previous ${vm.prev}`, `next ${vm.next}`];
+  if (!vm.readonly) actions.push(`move record (sets ${vm.field})`);
+  if (vm.newHref) actions.push('new on a day');
+  lines.push(`actions: ${actions.join(', ')}`);
   return lines.join('\n');
 }

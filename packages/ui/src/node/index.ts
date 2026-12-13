@@ -13,7 +13,22 @@ export {
   type KpiModel,
 } from '../model/dashboard.js';
 export {
+  CALENDAR_LIMIT,
+  addDays,
+  calendarQueries,
+  calendarRange,
+  calendarState,
+  calendarView,
+  loadCalendarView,
+  reschedule,
+  type CalendarDay,
+  type CalendarEvent,
+  type CalendarMode,
+  type CalendarViewModel,
+} from '../model/calendar.js';
+export {
   renderBoard,
+  renderCalendar,
   renderDashboard,
   renderForm,
   renderList,
