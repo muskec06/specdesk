@@ -39,3 +39,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/cli/src/scaffold.test.ts packages/cli/src/mcp
 - Decision: D-086
 - Open: tools/list is at the 4.5 KB budget; a new tool needs shorter descriptions or a new budget
+
+### 04-agent-guide — done (b61053f)
+- Has: packages/cli/llms.txt (2.9 KB; docs/llms.txt copy), cli `guide()` + `specdesk guide`, MCP instructions + prompt `guide`; cli `allCodes()` (112 codes from spec, core, server tables + UI001); core PLATFORM_CODES; guide.test.ts (size, names, code coverage)
+- Next step uses: `createMcpServer({dir, pglite}, run, version)` + InMemoryTransport for the eval harness's tool surface; `guide()` as the agent's starting context
+- Run: npx vitest run --project node packages/cli/src/guide.test.ts
+- Decision: D-087
+- Open: edit packages/cli/llms.txt, then copy it to docs/llms.txt (test fails otherwise)

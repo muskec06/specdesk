@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-6/07-eval-baseline — blocked: needs the user's model provider and budget decision
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-6/08-faz-7-plani
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 6 interim 2](reports/2026-12-13-faz-6-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5
 
@@ -35,10 +35,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04-agent-guide](steps/faz-6/04-agent-guide.md) | done | b61053f |
 | [05-eval-harness](steps/faz-6/05-eval-harness.md) | done | 16d7d1f |
 | [06-eval-tasks](steps/faz-6/06-eval-tasks.md) | done | 46df5a7 |
-| [07-eval-baseline](steps/faz-6/07-eval-baseline.md) | blocked (user decision: model provider + budget) | |
+| [07-eval-baseline](steps/faz-6/07-eval-baseline.md) | done | 387cd60 |
 | [08-faz-7-plani](steps/faz-6/08-faz-7-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 07-eval-baseline — done (387cd60)
+- Has: packages/evals/src/agent-cli.ts (prepare/tools/call/score shell bridge); packages/evals/results/ (JSONL + README table)
+- Baseline (Sonnet subagents): round 1 7/8, 90 calls, 36 tool errors; after fixes 8/8, 67 calls, 12 errors, median 7.3k tokens
+- Fixes: spec_patch `list.-` append + change log; object delete drops view/menu; sample links meet filters; VW007 multi-key message
+- Next step uses: packages/evals/results/README.md numbers for the phase report
+- Run: node packages/evals/dist/agent-cli.js prepare <task> <wd>, then call/score
+- Decision: D-090 (internal Sonnet now, OpenRouter via modelAdapter later)
+- Open: 1 run per task (not 3); DECISIONS.md is over 60 lines (archive in 08)
 
 ### 06-eval-tasks — done (46df5a7)
 - Has: packages/evals/tasks (8 tasks + replays: add-field, filter-view, dashboard-kpi, hook-rule, first-object, computed-total, workflow-notify, workshop-app); TaskResult.byTool/errors; cli toolText (relative paths), spec_write delete, render sample fallback, scaffold app currency
@@ -55,13 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm -s evals (or npx vitest run --project node packages/evals)
 - Decision: D-088
 - Open: replay token numbers are a lower bound (no re-reading per turn); real numbers need faz-6/07
-
-### 04-agent-guide — done (b61053f)
-- Has: packages/cli/llms.txt (2.9 KB; docs/llms.txt copy), cli `guide()` + `specdesk guide`, MCP instructions + prompt `guide`; cli `allCodes()` (112 codes from spec, core, server tables + UI001); core PLATFORM_CODES; guide.test.ts (size, names, code coverage)
-- Next step uses: `createMcpServer({dir, pglite}, run, version)` + InMemoryTransport for the eval harness's tool surface; `guide()` as the agent's starting context
-- Run: npx vitest run --project node packages/cli/src/guide.test.ts
-- Decision: D-087
-- Open: edit packages/cli/llms.txt, then copy it to docs/llms.txt (test fails otherwise)
 
 ## Tried and dropped
 - (none)
