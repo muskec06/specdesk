@@ -45,7 +45,7 @@ Types: text longtext int decimal money bool date datetime select link attachment
   The state field changes only through transitions.
 
 ## Code families
-SD spec, EX expressions, VW views, WF workflows, HK hooks, JB jobs, SC scaffold,
+SD spec, EX expressions, VW views, WF workflows, HK hooks, JB jobs, SC scaffold, FL files,
 DV validation, DA data, PE permissions, QL list queries, MG migrations, PL platform, AU/AP API,
 ST studio, UI browser.
 

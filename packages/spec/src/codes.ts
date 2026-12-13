@@ -240,6 +240,18 @@ export const CODES = {
     explain:
       "A job runs a hook exported by hooks/_jobs.ts (or hooks/_shared.ts): (ctx) => void | Promise<void>, once per tenant. ctx: tenantId, now, job, records (full access), notify(to, title, record?).\nExample: jobs: { overdue: { cron: '0 6 * * *', hook: flag_overdue } } + 'export async function flag_overdue(ctx) {...}'",
   },
+  FL001: {
+    title: 'bad file type in accept',
+    hint: "use a MIME type ('image/png'), a family ('image/*') or an extension ('.pdf')",
+    explain:
+      "An attachment field's accept list limits which files can be uploaded. Each entry is a MIME type, a MIME family ending in /* or a file extension starting with a dot.\nExample: 'accept: [png, pdf]' -> 'accept: [image/png, .pdf]'",
+  },
+  FL002: {
+    title: 'bad max_size',
+    hint: "write a size like '5MB', '200KB' or a number of bytes",
+    explain:
+      "max_size is the largest file an attachment field accepts: a positive number of bytes or a number with B, KB, MB or GB (1 KB = 1024 B). Without it the limit is 25 MB.\nExample: 'max_size: 5 megabytes' -> 'max_size: 5MB'",
+  },
   EX001: {
     title: 'expression syntax error',
     hint: 'fix the expression at the given column',

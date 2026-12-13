@@ -1,0 +1,4 @@
+objects/scan.yaml:3 FL001 'pdf' is not a file type
+  hint: use a MIME type ('image/png'), a family ('image/*') or an extension ('.pdf')
+objects/scan.yaml:3 FL002 '5 megabytes' is not a size
+  hint: write a size like '5MB', '200KB' or a number of bytes

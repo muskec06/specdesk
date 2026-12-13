@@ -37,6 +37,8 @@ export interface Field {
   filter?: string;
   fields?: Field[];
   accept?: string[];
+  /** Attachment fields: largest file in bytes (spec `max_size`, e.g. `5MB`). */
+  max_size?: number;
   multiple?: boolean;
 }
 

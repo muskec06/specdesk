@@ -1,0 +1,4 @@
+object: scan
+fields:
+  file: { type: attachment, accept: [image/png, pdf, .PDF, "image/*"], max_size: 5 megabytes }
+  ok: { type: attachment, max_size: 1048576 }

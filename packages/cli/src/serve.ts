@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   MigrationError,
@@ -10,6 +10,9 @@ import {
   createPgliteDb,
   formatMigrationIssue,
   createJobRunner,
+  diskStore,
+  memoryStore,
+  type FileStore,
   loadHooks,
   loadJobs,
   planMigration,
@@ -23,7 +26,7 @@ import type { CliResult } from './index.js';
 import { createStudioBackend } from './studio.js';
 
 export const SERVE_USAGE =
-  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--studio [--studio-role <role>]]';
+  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--files <dir>] [--studio [--studio-role <role>]]';
 
 /** The built UI next to the installed @specdesk/ui package, if it was built. */
 export function builtUiDir(): string | undefined {
@@ -34,6 +37,18 @@ export function builtUiDir(): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Attachment storage (D-103): `--files <dir>`, else next to a PGlite data dir
+ * (`<path>.files`), in memory for `memory://`, else `./files`.
+ */
+export function fileStoreFor(files: string | undefined, pglite: string | undefined): FileStore {
+  if (files !== undefined) return diskStore(resolve(files));
+  if (pglite?.startsWith('memory://')) return memoryStore();
+  return diskStore(
+    resolve(pglite !== undefined ? `${pglite.replace(/[/\\]+$/, '')}.files` : 'files'),
+  );
 }
 
 const usage = (message: string): CliResult => ({
@@ -60,6 +75,7 @@ export async function serveCommand(
       allowPositionals: true,
       options: {
         pglite: { type: 'string' },
+        files: { type: 'string' },
         port: { type: 'string' },
         host: { type: 'string' },
         migrate: { type: 'boolean' },
@@ -118,6 +134,7 @@ export async function serveCommand(
   }
 
   const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
+  const files = fileStoreFor(parsed.values.files, parsed.values.pglite);
   const studioRole = parsed.values['studio-role'] ?? 'admin';
   let hooks = await loadHooks(dir, model);
   let served = model;
@@ -135,6 +152,7 @@ export async function serveCommand(
       db,
       model: served,
       hooks,
+      files,
       ...(uiDir ? { uiDir } : {}),
       ...(parsed.values.studio
         ? {

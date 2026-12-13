@@ -5,6 +5,8 @@ import {
   createRecordService,
   type Hooks,
   createSavedFilters,
+  createFileService,
+  type FileStore,
   createInbox,
   createNotifier,
   emailOutboxChannel,
@@ -24,6 +26,7 @@ import { LoginLimiter, PUBLIC_ROUTES, authRoutes } from './auth.js';
 import { API_PREFIX, SESSION_COOKIE } from './constants.js';
 import { ApiError, QueryError, toHttp } from './errors.js';
 import { toOpenApi } from './openapi.js';
+import { fileRoutes } from './files.js';
 import { studioRoutes, type StudioOptions } from './studio.js';
 
 export interface ServerOptions {
@@ -41,6 +44,8 @@ export interface ServerOptions {
   hooks?: Hooks;
   /** Spec editing for the studio (`serve --studio`, D-091); off when unset. */
   studio?: StudioOptions;
+  /** Where attachment files are stored (D-103); the file routes are off when unset. */
+  files?: FileStore;
 }
 
 declare module 'fastify' {
@@ -95,6 +100,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const inbox = createInbox(db);
   const platform = createPlatform(db);
   const filters = createSavedFilters(db, model);
+  const files = opts.files ? createFileService(model, records, opts.files) : undefined;
   const objects = new Map(model.objects.map((o) => [o.name, o]));
   const object = (name: string) => {
     const o = objects.get(name);
@@ -249,9 +255,13 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
 
       api.delete<{ Params: { object: string; id: string } }>('/:object/:id', async (req, reply) => {
         const def = object(req.params.object);
+        const before = files ? await records.get(req.ctx, def.name, req.params.id) : undefined;
         await records.remove(req.ctx, def.name, req.params.id, versionOf(req, {}));
+        if (files && before) await files.purge(req.ctx, def.name, before);
         return reply.code(204).send();
       });
+
+      if (files) api.register(fileRoutes(model, files, object));
 
       api.get<{ Params: { object: string; id: string } }>(
         '/:object/:id/_transitions',

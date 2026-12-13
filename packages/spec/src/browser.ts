@@ -33,3 +33,4 @@ export {
   type Actor,
   type Blocker,
 } from './transitions.js';
+export * from './files.js';

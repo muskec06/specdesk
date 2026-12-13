@@ -143,6 +143,7 @@ export const FIELD_SCHEMAS = {
     type: z.literal('attachment'),
     ...base,
     accept: z.array(z.string().min(1)).optional(),
+    max_size: z.union([z.string().min(1), z.number().int().positive()]).optional(),
     multiple: z.boolean().optional(),
   }),
 } satisfies Record<FieldType, z.ZodObject>;

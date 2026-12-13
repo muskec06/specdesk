@@ -34,6 +34,7 @@ import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
+import { parseSize, validAccept } from './files.js';
 
 export interface SpecSource {
   /** Path used in diagnostics, e.g. "examples/purchasing/objects/supplier.yaml". */
@@ -214,6 +215,16 @@ function parseFields(
 }
 
 function checkFieldValues(src: SourceFile, path: PathSeg[], def: FieldInput): void {
+  if (def.type === 'attachment') {
+    (def.accept ?? []).forEach((a, i) => {
+      if (!validAccept(a))
+        src.diag('FL001', [...path, 'accept', i], `'${a}' is not a file type`, {
+          hint: "use a MIME type ('image/png'), a family ('image/*') or an extension ('.pdf')",
+        });
+    });
+    if (def.max_size !== undefined && parseSize(def.max_size) === undefined)
+      src.diag('FL002', [...path, 'max_size'], `'${def.max_size}' is not a size`);
+  }
   if ('min' in def && def.min !== undefined && def.max !== undefined && def.min > def.max) {
     src.diag('SD039', [...path, 'min'], `min ${def.min} is greater than max ${def.max}`);
   }
@@ -655,6 +666,8 @@ function canonicalField(f: ParsedField): Field {
   }
   if (d.type === 'attachment') {
     out.accept = d.accept ?? [];
+    const max = d.max_size === undefined ? undefined : parseSize(d.max_size);
+    if (max !== undefined) out.max_size = max;
     out.multiple = d.multiple ?? false;
   }
   if (d.type === 'table') out.fields = f.children.map(canonicalField);

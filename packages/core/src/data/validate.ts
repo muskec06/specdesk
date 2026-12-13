@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { defaultValue, type Field, type ObjectDef } from '@specdesk/spec';
+import { defaultValue, isFileRef, type Field, type ObjectDef } from '@specdesk/spec';
 import { isUuid } from './uuid.js';
 
 export const VALIDATION_CODES = {
@@ -46,6 +46,10 @@ export const VALIDATION_CODES = {
   DV017: {
     title: 'field required for transition',
     hint: 'fill the field, then run the transition again',
+  },
+  DV018: {
+    title: 'files are uploaded, not written',
+    hint: 'upload with POST /api/v1/<object>/<id>/files/<field>',
   },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;
@@ -95,6 +99,8 @@ export interface WriteOptions {
   now?: Date;
   /** Set by the workflow runtime: the only writer of the workflow field (D-073). */
   transition?: boolean;
+  /** Set by the file service: the only writer of attachment fields besides `system` (D-103). */
+  files?: boolean;
 }
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -199,7 +205,9 @@ function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?
     case 'link':
       return isUuid(v) ? [v] : typeErr('a record id');
     case 'attachment':
-      return typeof v === 'object' ? [v] : typeErr('attachment metadata');
+      return (f.multiple ? Array.isArray(v) && v.every(isFileRef) : isFileRef(v))
+        ? [v]
+        : typeErr(f.multiple ? 'a list of files' : 'a file');
     case 'table':
       return [v];
   }
@@ -224,6 +232,14 @@ function checkFields(
         target,
         code: 'DV009',
         message: `'${f.name}' is ${f.computed !== undefined ? 'computed' : 'readonly'}`,
+      });
+      continue;
+    }
+    if (given && f.type === 'attachment' && !opts.files && !opts.system) {
+      out.issues.push({
+        target,
+        code: 'DV018',
+        message: `'${f.name}' is an attachment; upload files instead of writing the value`,
       });
       continue;
     }
