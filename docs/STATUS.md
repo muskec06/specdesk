@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-6/06-eval-tasks
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-13 Phase 6 interim](reports/2026-12-13-faz-6-ara.md)
+**Next step:** faz-6/07-eval-baseline — blocked: needs the user's model provider and budget decision
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-13 Phase 6 interim 2](reports/2026-12-13-faz-6-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5
 
 ## Phases
@@ -34,11 +34,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03b-scaffold-mcp](steps/faz-6/03b-scaffold-mcp.md) | done | 95b2953 |
 | [04-agent-guide](steps/faz-6/04-agent-guide.md) | done | b61053f |
 | [05-eval-harness](steps/faz-6/05-eval-harness.md) | done | 16d7d1f |
-| [06-eval-tasks](steps/faz-6/06-eval-tasks.md) | pending | |
-| [07-eval-baseline](steps/faz-6/07-eval-baseline.md) | pending (needs user decision: model provider + budget) | |
+| [06-eval-tasks](steps/faz-6/06-eval-tasks.md) | done | 46df5a7 |
+| [07-eval-baseline](steps/faz-6/07-eval-baseline.md) | blocked (user decision: model provider + budget) | |
 | [08-faz-7-plani](steps/faz-6/08-faz-7-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 06-eval-tasks — done (46df5a7)
+- Has: packages/evals/tasks (8 tasks + replays: add-field, filter-view, dashboard-kpi, hook-rule, first-object, computed-total, workflow-notify, workshop-app); TaskResult.byTool/errors; cli toolText (relative paths), spec_write delete, render sample fallback, scaffold app currency
+- Measured (replay, one-pass estimate): 1.8k–2.3k tokens per task, 2–10 calls; tool output 0.2–1.3 KB per task; fixed context guide 3.1 KB + tools/list 4.5 KB
+- Next step uses: `modelAdapter(client: ModelClient)` + `runTask(task, adapter, {repoRoot})`; needs a provider (user decision)
+- Run: pnpm -s evals
+- Decision: D-089
+- Open: faz-6/07 blocked on the user's model provider/budget decision
 
 ### 05-eval-harness — done (16d7d1f)
 - Has: packages/evals (task.ts parseTask/loadTasks, harness.ts runTask/formatResults/LimitReached, replay.ts replayAdapter, model.ts modelAdapter/ModelClient, main.ts); tasks add-field, first-object (+ .replay.yaml); `pnpm evals`
@@ -54,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/cli/src/guide.test.ts
 - Decision: D-087
 - Open: edit packages/cli/llms.txt, then copy it to docs/llms.txt (test fails otherwise)
-
-### 03b-scaffold-mcp — done (95b2953)
-- Has: scaffold.ts `scaffold hook|workflow` (hookStub, scaffoldHook, scaffoldWorkflow); MCP tool `scaffold` (12 tools, tools/list 4481 bytes of 4.5 KB); goldens objects/order-after-logic.yaml, hooks/order.ts.txt
-- Next step uses: the full command/tool list (USAGE in cli/src/index.ts, tool names in mcp.test.ts) for llms.txt; CODES in spec/src/codes.ts for explain coverage
-- Run: npx vitest run --project node packages/cli/src/scaffold.test.ts packages/cli/src/mcp
-- Decision: D-086
-- Open: tools/list is at the 4.5 KB budget; a new tool needs shorter descriptions or a new budget
 
 ## Tried and dropped
 - (none)

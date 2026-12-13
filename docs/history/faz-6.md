@@ -32,3 +32,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/cli/src/scaffold.test.ts (UPDATE_GOLDEN=1 to refresh)
 - Decision: D-085; interim report docs/reports/2026-12-13-faz-6-ara.md
 - Open: none
+
+### 03b-scaffold-mcp — done (95b2953)
+- Has: scaffold.ts `scaffold hook|workflow` (hookStub, scaffoldHook, scaffoldWorkflow); MCP tool `scaffold` (12 tools, tools/list 4481 bytes of 4.5 KB); goldens objects/order-after-logic.yaml, hooks/order.ts.txt
+- Next step uses: the full command/tool list (USAGE in cli/src/index.ts, tool names in mcp.test.ts) for llms.txt; CODES in spec/src/codes.ts for explain coverage
+- Run: npx vitest run --project node packages/cli/src/scaffold.test.ts packages/cli/src/mcp
+- Decision: D-086
+- Open: tools/list is at the 4.5 KB budget; a new tool needs shorter descriptions or a new budget
