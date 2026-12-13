@@ -34,7 +34,18 @@ cli('admin', 'add-member', tenant, 'ada@example.com', 'approver');
 
 const server = spawn(
   'node',
-  ['packages/cli/bin/specdesk.js', 'serve', app, '--pglite', db, '--port', String(port)],
+  [
+    'packages/cli/bin/specdesk.js',
+    'serve',
+    app,
+    '--pglite',
+    db,
+    '--port',
+    String(port),
+    '--studio',
+    '--studio-role',
+    'buyer',
+  ],
   {
     stdio: ['ignore', 'pipe', 'inherit'],
   },
@@ -171,6 +182,16 @@ try {
     .waitFor();
   await approver.screenshot({ path: `${out}/9-approved.png` });
   step('notification bell and approval');
+
+  await page.goto(`${base}/studio`);
+  await page.getByRole('heading', { name: 'Studio' }).waitFor();
+  await page
+    .getByRole('group', { name: 'Objects' })
+    .getByRole('link', { name: 'Item', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Save' }).first().waitFor();
+  await page.screenshot({ path: `${out}/10-studio.png`, fullPage: true });
+  step('studio object editor');
 
   if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
   console.log('smoke: ok');

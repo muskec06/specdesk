@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
@@ -14,8 +14,7 @@ import { useDiskTag } from './studio-draft.js';
  * with located messages, and save with the file tag; writes by others are noticed (D-101).
  */
 export function SourceEditor({ path, checked }: { path: string; checked: StudioDiagnostic[] }) {
-  const { source, lang } = useApp();
-  const client = useQueryClient();
+  const { source, lang, reloadModel } = useApp();
   const area = useRef<HTMLTextAreaElement>(null);
   const file = useQuery({
     queryKey: ['studio', 'file', path],
@@ -68,7 +67,7 @@ export function SourceEditor({ path, checked }: { path: string; checked: StudioD
           ok: r.ok,
           text: r.ok ? t('studio.saved', lang) : t('studio.savedErrors', lang),
         });
-        await client.invalidateQueries({ queryKey: ['studio'] });
+        await reloadModel();
       }
     } catch (e) {
       if (e instanceof SourceError && e.status === 409) setConflict(true);

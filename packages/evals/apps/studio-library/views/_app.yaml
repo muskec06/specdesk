@@ -1,0 +1,8 @@
+menu:
+  - items: [book, page:overview]
+pages:
+  overview:
+    type: page
+    label: Overview
+    blocks:
+      - kpi: { object: book, measure: count, label: Books }

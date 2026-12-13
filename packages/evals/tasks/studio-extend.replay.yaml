@@ -1,0 +1,13 @@
+- tool: objects
+  args: { object: book }
+- tool: spec_patch
+  args:
+    path: objects/book.yaml
+    ops: [{ at: fields.author, set: { type: text, required: true } }]
+- tool: spec_patch
+  args:
+    path: views/book.yaml
+    ops: [{ at: views.list.columns, set: [title, author, pages, isbn] }]
+- tool: scaffold
+  args: { kind: object, object: loan, fields: 'book:link>book!,due:date' }
+- tool: db_apply

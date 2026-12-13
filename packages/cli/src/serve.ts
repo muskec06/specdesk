@@ -121,6 +121,7 @@ export async function serveCommand(
   const studioRole = parsed.values['studio-role'] ?? 'admin';
   let hooks = await loadHooks(dir, model);
   let served = model;
+  const backend = createStudioBackend(dir, { db });
   // The studio can migrate the database; the host then serves the new model (D-097).
   const host = await createAppHost(async (h) => {
     if (h.app) {
@@ -138,9 +139,13 @@ export async function serveCommand(
       ...(parsed.values.studio
         ? {
             studio: {
-              backend: createStudioBackend(dir, { db }),
+              backend,
               role: studioRole,
               onApplied: () => h.reload(),
+              // Views, pages and the menu go live at once when the database needs no change.
+              onWritten: async () => {
+                if (!(await backend.plan!()).pending) await h.reload();
+              },
             },
           }
         : {}),

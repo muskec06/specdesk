@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * The studio flow through the real UI, HTTP adapter and `serve --studio` (faz-7/09): create an
+ * object, add a field, apply, edit the list view, insert a record and add a KPI.
+ */
+import { configure, render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeEach, describe, expect, inject, it } from 'vitest';
+import { App } from '../app/app.js';
+import { createHttpSource } from '../model/source.js';
+import { PASSWORD } from './users.js';
+
+configure({ asyncUtilTimeout: 10000 });
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+/** The HTTP source with its own cookie jar (Node's fetch keeps no cookies). */
+function browser() {
+  const jar = new Map<string, string>();
+  const doFetch: typeof fetch = async (url, init = {}) => {
+    const headers = new Headers(init.headers);
+    if (jar.size) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
+    const res = await fetch(url, { ...init, headers });
+    for (const c of res.headers.getSetCookie()) {
+      const [k = '', v = ''] = (c.split(';')[0] ?? '').split('=');
+      if (/max-age=0/i.test(c)) jar.delete(k);
+      else jar.set(k, v);
+    }
+    return res;
+  };
+  return createHttpSource({ baseUrl: `${inject('studioUrl')}/api/v1`, fetch: doFetch });
+}
+
+const nav = () => screen.getByRole('navigation', { name: 'Main navigation' });
+const studioLink = (group: string, name: string) =>
+  within(screen.getByRole('group', { name: group })).getByRole('link', { name });
+
+async function save(region: HTMLElement) {
+  await waitFor(() =>
+    expect(within(region).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
+  );
+  await userEvent.click(within(region).getByRole('button', { name: 'Save' }));
+  expect(await within(region).findByText('Saved.')).toBeTruthy();
+}
+
+describe('studio flow over HTTP', () => {
+  it('builds a book object, migrates, edits its list, adds a record and a KPI', async () => {
+    render(<App source={browser()} initialPath="/" />);
+    await userEvent.type(await screen.findByLabelText('Email'), 'sam@example.com');
+    await userEvent.type(screen.getByLabelText('Password'), PASSWORD);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByRole('heading', { name: 'Home', level: 1 });
+
+    // 1. A new object from the compact field form.
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Studio' }));
+    const form = await screen.findByRole('form', { name: 'New object' });
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Object name' }), 'book');
+    await userEvent.type(
+      within(form).getByRole('textbox', { name: 'Fields (name:type, ! = required)' }),
+      'title:text!,pages:int',
+    );
+    await userEvent.click(within(form).getByRole('button', { name: 'Create' }));
+
+    // 2. One more field, saved.
+    const fields = await screen.findByRole('region', { name: 'Fields' });
+    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field name' }), 'isbn');
+    await userEvent.click(within(fields).getByRole('button', { name: 'Add field' }));
+    await save(fields);
+
+    // 3. The database is behind the spec: apply from the banner.
+    const db = await screen.findByRole('region', { name: 'Database' });
+    await userEvent.click(await within(db).findByRole('button', { name: 'Apply' }));
+    expect((await within(db).findByRole('status')).textContent).toMatch(/^Applied:/);
+    expect(await within(nav()).findByRole('link', { name: 'Book' })).toBeTruthy();
+
+    // 4. The list view shows the new field (live: no migration needed).
+    await userEvent.click(studioLink('Views', 'Book'));
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.selectOptions(
+      await within(views).findByRole('combobox', { name: 'Add column…' }),
+      'isbn',
+    );
+    await save(views);
+
+    // 5. A record through the app.
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Book' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New Book' }));
+    await userEvent.type(await screen.findByLabelText(/^Title/), 'Dune');
+    await userEvent.type(screen.getByLabelText(/^Isbn/), '978-0441013593');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    // Saved: the form now offers Delete (a new object has no title field, so the heading is Book).
+    expect(await screen.findByRole('button', { name: 'Delete' })).toBeTruthy();
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Book' }));
+    expect(await screen.findByRole('columnheader', { name: /Isbn/ })).toBeTruthy();
+    expect(await screen.findByText('978-0441013593')).toBeTruthy();
+
+    // 6. A KPI on the overview dashboard.
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Studio' }));
+    await screen.findByRole('group', { name: 'Pages' });
+    await userEvent.click(studioLink('Pages', 'Overview'));
+    const blocks = await screen.findByRole('region', { name: 'Blocks' });
+    await userEvent.selectOptions(
+      within(blocks).getByRole('combobox', { name: 'Object…' }),
+      'book',
+    );
+    await userEvent.click(within(blocks).getByRole('button', { name: 'Add block' }));
+    const kpi = await within(blocks).findByRole('group', { name: 'Block 9 (kpi)' });
+    await waitFor(() =>
+      expect(within(kpi).getByRole('textbox', { name: 'Block 9 (kpi) label' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    const label = within(kpi).getByRole('textbox', { name: 'Block 9 (kpi) label' });
+    await userEvent.clear(label);
+    await userEvent.type(label, 'Books');
+    await userEvent.tab();
+    await waitFor(() =>
+      expect(within(blocks).getByLabelText('Preview').textContent).toMatch(/^# Books: \d+$/m),
+    );
+    await save(blocks);
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Overview' }));
+    const card = await screen.findByRole('link', { name: /^Books/ });
+    expect(card.textContent).toBe('Books1');
+  }, 120_000);
+});

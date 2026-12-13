@@ -1,0 +1,5 @@
+object: book
+views:
+  list:
+    type: list
+    columns: [title, pages, isbn]

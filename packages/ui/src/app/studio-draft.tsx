@@ -46,7 +46,7 @@ export function useDiskTag(path: string): string | undefined {
 }
 
 export function useStudioDraft(path: string, checked: StudioDiagnostic[]): StudioDraft {
-  const { source, lang } = useApp();
+  const { source, lang, reloadModel } = useApp();
   const client = useQueryClient();
   const [ops, setOps] = useState<PatchOp[]>([]);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -94,7 +94,8 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
         tone: r.ok ? 'ok' : 'error',
         text: r.ok ? t('studio.saved', lang) : t('studio.savedErrors', lang),
       });
-      await client.invalidateQueries({ queryKey: ['studio'] });
+      // The server may serve the new views now (no migration due): load the model again.
+      await reloadModel();
     } catch (e) {
       if (e instanceof SourceError && e.status === 409) setConflict(true);
       else setNotice({ tone: 'error', text: e instanceof Error ? e.message : String(e) });

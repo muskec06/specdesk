@@ -105,6 +105,8 @@ export interface StudioOptions {
   role?: string;
   /** Called after an apply changed the database, e.g. to serve the new model (D-097). */
   onApplied?: () => Promise<void>;
+  /** Called after a write that checks clean, e.g. to serve new views when no migration is due. */
+  onWritten?: () => Promise<void>;
 }
 
 function body(req: FastifyRequest): Record<string, unknown> {
@@ -136,6 +138,10 @@ function asApi(e: unknown): never {
 export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
   const role = opts.role ?? 'admin';
   const b = opts.backend;
+  const written = async (r: StudioWriteResult) => {
+    if (r.written && r.ok) await opts.onWritten?.();
+    return r;
+  };
   api.register(async (s) => {
     s.addHook('onRequest', async (req) => {
       if (!req.ctx.roles?.includes(role))
@@ -166,12 +172,18 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
             'each op needs at: "<path>" and set, remove, rename or move',
           );
       return {
-        data: await b.patch(str(bd, 'path'), ops as PatchOp[], writeOpts(bd)).catch(asApi),
+        data: await written(
+          await b.patch(str(bd, 'path'), ops as PatchOp[], writeOpts(bd)).catch(asApi),
+        ),
       };
     });
     s.put('/_studio/file', async (req) => {
       const bd = body(req);
-      return { data: await b.write(str(bd, 'path'), str(bd, 'yaml'), writeOpts(bd)).catch(asApi) };
+      return {
+        data: await written(
+          await b.write(str(bd, 'path'), str(bd, 'yaml'), writeOpts(bd)).catch(asApi),
+        ),
+      };
     });
     s.get('/_studio/check', async () => ({ data: await b.check() }));
     s.post('/_studio/preview', async (req) => {
@@ -196,7 +208,9 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
     });
     s.post('/_studio/object', async (req) => {
       const bd = body(req);
-      return { data: await b.createObject(str(bd, 'name'), str(bd, 'fields')).catch(asApi) };
+      return {
+        data: await written(await b.createObject(str(bd, 'name'), str(bd, 'fields')).catch(asApi)),
+      };
     });
   });
 }

@@ -1,0 +1,17 @@
+task: studio-extend
+brief: |
+  This library app was built in the studio. Extend it: a book gets a required `author`
+  (text) shown in the book list, and a new `loan` records which book is lent (link to
+  book, required) and its `due` date. Put loans on the menu and apply the database.
+start: packages/evals/apps/studio-library
+limits: { calls: 12 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: book, values: { title: Dune, author: Frank Herbert } }
+    match: 'author=Frank Herbert'
+  - data: { op: insert, object: book, values: { title: Emma } }
+    expect: error
+    match: 'book.author DV001'
+  - render: /book
+    contains: ['Author']

@@ -1,0 +1,8 @@
+object: book
+fields:
+  title: { type: text, required: true }
+  pages: { type: int }
+  isbn: { type: text }
+permissions:
+  admin: all
+  user: all

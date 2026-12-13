@@ -4,7 +4,7 @@
  * task's app, enforces limits, then scores the result with the task's acceptance checks.
  * A run passes only through the agent's own tool calls: the harness never fixes anything.
  */
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -121,10 +121,11 @@ export async function prepareApp(task: Task, dir: string, repoRoot: string): Pro
     return;
   }
   for (const p of ['app.yaml', 'objects', 'views', 'hooks'])
-    cpSync(join(repoRoot, task.start, p), join(dir, p), {
-      recursive: true,
-      filter: (f) => !f.endsWith('tsconfig.json'),
-    });
+    if (existsSync(join(repoRoot, task.start, p)))
+      cpSync(join(repoRoot, task.start, p), join(dir, p), {
+        recursive: true,
+        filter: (f) => !f.endsWith('tsconfig.json'),
+      });
 }
 
 /** The specdesk MCP tools on an app dir and PGlite path, through an in-process client. */

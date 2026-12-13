@@ -185,6 +185,7 @@ function FieldLine({
         <td className="py-1 pr-2">
           <NativeSelect
             aria-label={name('type')}
+            className="min-w-28"
             value={row.type}
             onChange={(e) => onEdit(row, { type: e.target.value })}
           >
@@ -198,6 +199,7 @@ function FieldLine({
         <td className="py-1 pr-2">
           <Input
             aria-label={name('label')}
+            className="min-w-32"
             defaultValue={row.label}
             onBlur={(e) => onEdit(row, { label: e.target.value })}
           />
@@ -221,7 +223,7 @@ function FieldLine({
             aria-label={name('default')}
             defaultValue={row.default}
             onBlur={(e) => onEdit(row, { default: e.target.value })}
-            className="w-28"
+            className="w-28 min-w-24"
           />
         </td>
         <td className="flex gap-1 py-1">
