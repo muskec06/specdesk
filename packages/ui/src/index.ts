@@ -84,7 +84,17 @@ export {
   type ViewOptions,
   type ViewTab,
 } from './model/views.js';
-export { renderForm, renderList, renderNav, table } from './text/render.js';
+export { renderBoard, renderForm, renderList, renderNav, table } from './text/render.js';
+export {
+  BOARD_LIMIT,
+  boardQuery,
+  boardView,
+  loadBoardView,
+  moveCard,
+  type BoardCard,
+  type BoardColumn,
+  type BoardViewModel,
+} from './model/board.js';
 export { App, type AppProps } from './app/app.js';
 export { useApp, type AppState, type Theme } from './app/context.js';
 export {

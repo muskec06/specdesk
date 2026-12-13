@@ -1,0 +1,17 @@
+[board purchase_order board] 5 cards · group status · read-only
+-- Draft (5) --
+  - PO-2027-00001 · SUP-003 · Jan 15, 2027
+  - PO-2027-00002 · SUP-005 · Jan 1, 2027
+  - PO-2027-00003 · SUP-001 · Jan 15, 2027
+  - PO-2027-00004 · SUP-004 · Jan 15, 2027
+  - PO-2027-00005 · SUP-004 · Feb 9, 2027
+-- Pending approval (0) --
+  (empty)
+-- Approved (0) --
+  (empty)
+-- Sent to supplier (0) --
+  (empty)
+-- Received (0) --
+  (empty)
+-- Cancelled (0) --
+  (empty)

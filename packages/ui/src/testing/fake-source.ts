@@ -100,14 +100,17 @@ export function fakeSource(o: FakeOptions): FakeSource {
       let rows = [...(records[object] ?? [])];
       for (const [k, v] of p) {
         if (['sort', 'limit', 'offset'].includes(k)) continue;
-        const like = /^(\w+)\[like\]$/.exec(k);
-        rows = like
-          ? rows.filter((r) =>
-              String(r[like[1]!] ?? '')
-                .toLowerCase()
-                .includes(v.toLowerCase()),
-            )
-          : rows.filter((r) => String(r[k]) === v);
+        const [, field = k, op = 'eq'] = /^(\w+)\[(\w+)\]$/.exec(k) ?? [];
+        const text = (r: DocLike) => String(r[field] ?? '');
+        rows = rows.filter((r) =>
+          op === 'like'
+            ? text(r).toLowerCase().includes(v.toLowerCase())
+            : op === 'ne'
+              ? text(r) !== v
+              : op === 'in'
+                ? v.split(',').includes(text(r))
+                : String(r[field]) === v,
+        );
       }
       const sort = p.get('sort');
       if (sort) {

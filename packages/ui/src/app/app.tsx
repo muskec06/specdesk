@@ -15,6 +15,7 @@ import { Spinner } from '../components/feedback.js';
 import { t, type Lang } from '../i18n.js';
 import { SourceError, type AppSource, type Me } from '../model/source.js';
 import { findView } from '../model/views.js';
+import { BoardPage } from './board.js';
 import { AppContext, loadPrefs, savePrefs, useApp, type AppState, type Theme } from './context.js';
 import { FormPage } from './form.js';
 import { ListPage } from './list.js';
@@ -47,6 +48,8 @@ function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
   if (!def) return <Navigate to="/" replace />;
   if (mode === 'list') {
     const v = findView(model, object, view);
+    if (v?.type === 'kanban')
+      return <BoardPage key={`${def.name}/${view}`} def={def} view={view} />;
     if (view !== 'list' && v?.type !== 'list') return <Navigate to={`/${object}`} replace />;
     return <ListPage key={`${def.name}/${view}`} def={def} view={view} />;
   }

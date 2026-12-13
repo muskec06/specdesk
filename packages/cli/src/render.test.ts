@@ -17,6 +17,7 @@ const CASES: [string, string[]][] = [
   ['nav', ['/']],
   ['po-list', ['/purchase_order']],
   ['po-form', ['/purchase_order/@1']],
+  ['po-board', ['/purchase_order/views/board']],
   [
     'pr-list-requester-tr',
     ['/purchase_request?sort=-request_date&limit=3', '--as', 'requester', '--lang', 'tr'],

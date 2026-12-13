@@ -182,7 +182,8 @@ export interface FormViewModel {
 const LIST_SKIP = new Set(['longtext', 'attachment', 'table']);
 export const MAX_DEFAULT_COLUMNS = 6;
 
-function objectDef(model: SpecModel, object: string): ObjectDef {
+/** @internal Shared with the other view models. */
+export function objectDef(model: SpecModel, object: string): ObjectDef {
   const def = model.objects.find((o) => o.name === object);
   if (!def) throw new Error(`object '${object}' is not in the spec`);
   return def;
@@ -248,7 +249,8 @@ const SYSTEM_FIELDS: Record<string, [Field['type'], string, string, string?]> = 
   updated_by: ['link', 'Updated by', 'Güncelleyen', 'user'],
 };
 
-function fieldOf(def: ObjectDef, name: string, lang: Lang): Field {
+/** @internal Shared with the other view models. */
+export function fieldOf(def: ObjectDef, name: string, lang: Lang): Field {
   const own = def.fields.find((f) => f.name === name);
   if (own) return own;
   const sys = SYSTEM_FIELDS[name];
@@ -269,9 +271,12 @@ function listDef(model: SpecModel, object: string, name: string): ListViewDef | 
 }
 
 /** List-type views of an object for the view tabs, the default list first. */
+/** View types that open from the object page tabs. */
+const TAB_TYPES = new Set<ViewDef['type']>(['list', 'kanban']);
+
 export function listViews(model: SpecModel, object: string, lang: Lang): ViewTab[] {
   const tabs = (model.views ?? [])
-    .filter((v) => v.object === object && v.type === 'list' && v.name !== 'list')
+    .filter((v) => v.object === object && TAB_TYPES.has(v.type) && v.name !== 'list')
     .map((v) => ({
       name: v.name,
       label: label(v.label, lang),
@@ -346,7 +351,8 @@ export async function loadTitles(
   return titles;
 }
 
-function cell(f: Field, v: unknown, fmt: FormatOptions): Cell {
+/** @internal Shared with the other view models. */
+export function cell(f: Field, v: unknown, fmt: FormatOptions): Cell {
   const c: Cell = { text: formatValue(f, v, fmt), value: v };
   if (f.type === 'link' && typeof v === 'string' && f.to && f.to !== 'user') {
     c.href = `/${f.to}/${v}`;
@@ -354,7 +360,12 @@ function cell(f: Field, v: unknown, fmt: FormatOptions): Cell {
   return c;
 }
 
-function fmtOf(model: SpecModel, o: ViewOptions, titles: Map<string, string>): FormatOptions {
+/** @internal Shared with the other view models. */
+export function fmtOf(
+  model: SpecModel,
+  o: ViewOptions,
+  titles: Map<string, string>,
+): FormatOptions {
   return {
     lang: o.lang,
     titles,

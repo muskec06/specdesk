@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { BoardViewModel } from '../model/board.js';
 import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
 
 /** Visible width of text (code points; enough for Latin and Turkish text). */
@@ -102,5 +103,25 @@ export function renderNav(app: string, groups: NavGroup[]): string {
     if (g.label) lines.push(`${g.label}:`);
     for (const i of g.items) lines.push(`${g.label ? '  ' : ''}- ${i.label} ${i.href}`);
   }
+  return lines.join('\n');
+}
+
+/** Text form of a board (D-057): one section per column, one line per card. */
+export function renderBoard(vm: BoardViewModel): string {
+  const head = [`[board ${vm.object} ${vm.view}] ${vm.total} cards`, `group ${vm.field}`];
+  if (vm.filters.length) head.push(`filter ${vm.filters.join('&')}`);
+  if (vm.readonly) head.push('read-only');
+  const lines = [head.join(' · ')];
+  for (const c of vm.columns) {
+    const n = c.limit === undefined ? String(c.cards.length) : `${c.cards.length}/${c.limit}`;
+    const over = c.limit !== undefined && c.cards.length > c.limit ? ' over limit' : '';
+    lines.push(`-- ${c.label} (${n})${over} --`);
+    if (!c.cards.length) lines.push('  (empty)');
+    for (const card of c.cards) {
+      const extra = card.fields.filter((f) => f.text).map((f) => f.text);
+      lines.push(`  - ${[card.title, ...extra].join(' · ')}`);
+    }
+  }
+  if (!vm.readonly) lines.push(`actions: move card (sets ${vm.field})`);
   return lines.join('\n');
 }

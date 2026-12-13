@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { can, type KanbanViewDef, type SpecModel } from '@specdesk/spec/browser';
+import { label } from '../i18n.js';
+import { withDefaults } from './filters.js';
+import { recordTitle } from './format.js';
+import type { DataSource, DocLike, ListPage } from './source.js';
+import {
+  cell,
+  fieldOf,
+  findView,
+  fmtOf,
+  linkTargets,
+  loadTitles,
+  objectDef,
+  type ViewOptions,
+} from './views.js';
+
+/** Cards a board loads at most (the API maximum page). */
+export const BOARD_LIMIT = 500;
+
+export interface BoardCard {
+  id: string;
+  version: number;
+  href: string;
+  title: string;
+  /** The view's `card` fields, formatted. */
+  fields: { field: string; label: string; text: string }[];
+}
+
+export interface BoardColumn {
+  /** Option value of the group field ('' = no value). */
+  value: string;
+  label: string;
+  /** WIP limit of the column, if any. */
+  limit?: number;
+  cards: BoardCard[];
+}
+
+export interface BoardViewModel {
+  kind: 'board';
+  object: string;
+  view: string;
+  title: string;
+  /** The select field the columns come from. */
+  field: string;
+  fieldLabel: string;
+  /** Cards cannot move: the field is readonly/computed or no role may update. */
+  readonly: boolean;
+  columns: BoardColumn[];
+  total: number;
+  /** Filter parameters of the user, as written. */
+  filters: string[];
+}
+
+function boardDef(model: SpecModel, object: string, view: string): KanbanViewDef {
+  const v = findView(model, object, view);
+  if (v?.type !== 'kanban') throw new Error(`${object}.${view} is not a kanban view`);
+  return v;
+}
+
+/** What a board asks the API for: its base filter, the user's filters, all cards in one page. */
+export function boardQuery(model: SpecModel, object: string, query: string, view: string): string {
+  const v = boardDef(model, object, view);
+  const p = new URLSearchParams(withDefaults(query, { sort: 'record_name' }));
+  p.delete('offset');
+  p.set('limit', String(BOARD_LIMIT));
+  return [v.filter, p.toString()].filter(Boolean).join('&');
+}
+
+/** Board screen data: one column per option of `group_by`, in option order (D-057). */
+export function boardView(
+  model: SpecModel,
+  object: string,
+  view: string,
+  query: string,
+  page: ListPage,
+  o: ViewOptions,
+  titles: Map<string, string> = new Map(),
+): BoardViewModel {
+  const def = objectDef(model, object);
+  const v = boardDef(model, object, view);
+  const group = def.fields.find((f) => f.name === v.group_by)!;
+  const fmt = fmtOf(model, o, titles);
+  const cardFields = (v.card ?? []).map((n) => fieldOf(def, n, o.lang));
+  const card = (d: DocLike): BoardCard => ({
+    id: d.id,
+    version: d.version,
+    href: `/${object}/${d.id}`,
+    title: recordTitle(def, d),
+    fields: cardFields.map((f) => ({
+      field: f.name,
+      label: label(f.label, o.lang),
+      text: cell(f, d[f.name], fmt).text,
+    })),
+  });
+  const columns: BoardColumn[] = (group.options ?? []).map((opt) => {
+    const c: BoardColumn = { value: opt.value, label: label(opt.label, o.lang), cards: [] };
+    const limit = v.limits?.[opt.value];
+    if (limit !== undefined) c.limit = limit;
+    return c;
+  });
+  const byValue = new Map(columns.map((c) => [c.value, c]));
+  for (const d of page.rows) {
+    const value = typeof d[group.name] === 'string' ? (d[group.name] as string) : '';
+    let col = byValue.get(value);
+    if (!col) {
+      // Values outside the options (or empty) get their own column at the end.
+      col = { value, label: value || '—', cards: [] };
+      byValue.set(value, col);
+      columns.push(col);
+    }
+    col.cards.push(card(d));
+  }
+  const filters: string[] = [];
+  for (const [k, val] of new URLSearchParams(query.replace(/^\?/, '')))
+    if (!['sort', 'limit', 'offset'].includes(k)) filters.push(`${k}=${val}`);
+  return {
+    kind: 'board',
+    object,
+    view,
+    title: label(v.label, o.lang),
+    field: group.name,
+    fieldLabel: label(group.label, o.lang),
+    readonly: !!group.readonly || group.computed !== undefined || !can(def, o.roles, 'update'),
+    columns,
+    total: page.total,
+    filters,
+  };
+}
+
+/** Loads the cards of a board and the titles of their link fields. */
+export async function loadBoardView(
+  source: DataSource,
+  model: SpecModel,
+  object: string,
+  view: string,
+  query: string,
+  o: ViewOptions,
+): Promise<BoardViewModel> {
+  const def = objectDef(model, object);
+  const v = boardDef(model, object, view);
+  const page = await source.list(object, boardQuery(model, object, query, view));
+  const shown = new Set(v.card ?? []);
+  const titles = await loadTitles(
+    source,
+    model,
+    linkTargets(
+      def,
+      page.rows,
+      def.fields.filter((f) => shown.has(f.name)),
+    ),
+  );
+  return boardView(model, object, view, query, page, o, titles);
+}
+
+/** Moves a card: a normal PATCH of the group field with the card's version. */
+export async function moveCard(
+  source: DataSource,
+  vm: BoardViewModel,
+  card: Pick<BoardCard, 'id' | 'version'>,
+  to: string,
+): Promise<DocLike> {
+  return source.update(vm.object, card.id, { [vm.field]: to || null, version: card.version });
+}

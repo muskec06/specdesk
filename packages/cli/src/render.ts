@@ -18,10 +18,12 @@ import {
   SourceError,
   createRecordSource,
   loadFormView,
+  loadBoardView,
   loadListView,
   findView,
   navGroups,
   renderForm,
+  renderBoard,
   renderList,
   renderNav,
   type ViewOptions,
@@ -137,6 +139,10 @@ export async function renderCommand(
     if (viewName) {
       const view = findView(model, object, viewName);
       if (!view) return usage(`unknown view '${viewName}' of ${object}`);
+      if (view.type === 'kanban') {
+        const vm = await loadBoardView(source, model, object, viewName, query, o);
+        return { code: 0, stdout: renderBoard(vm), stderr: '' };
+      }
       if (view.type !== 'list') return usage(`${view.type} views are not rendered yet`);
       const vm = await loadListView(source, model, object, query, o, viewName);
       return { code: 0, stdout: renderList(vm), stderr: '' };

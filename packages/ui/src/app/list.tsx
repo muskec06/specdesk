@@ -36,6 +36,7 @@ import {
   type Cell,
   type Column,
   type ListViewModel,
+  type ViewTab,
 } from '../model/views.js';
 import { useApp } from './context.js';
 import { BulkBar, SavedFilters } from './list-tools.js';
@@ -65,7 +66,7 @@ function valueText(field: Field | undefined, f: Filter, lang: Lang): string {
   return f.value;
 }
 
-function FilterBar({
+export function FilterBar({
   def,
   query,
   onChange,
@@ -290,6 +291,33 @@ function Skeleton() {
         <div key={i} className="h-row animate-pulse rounded-sd-sm bg-surface-2" />
       ))}
     </div>
+  );
+}
+
+/** Links between the list-like views of an object (shown when there is more than one). */
+export function ViewTabs({ tabs }: { tabs: ViewTab[] }) {
+  const { lang } = useApp();
+  if (tabs.length < 2) return null;
+  return (
+    <nav aria-label={t('view.tabs', lang)} className="flex gap-1 border-b border-border">
+      {tabs.map((tab) => (
+        <NavLink
+          key={tab.name}
+          to={tab.href}
+          end
+          className={({ isActive }) =>
+            cn(
+              '-mb-px border-b-2 px-3 py-1.5 text-sm',
+              isActive
+                ? 'border-accent text-accent'
+                : 'border-transparent text-muted hover:text-text',
+            )
+          }
+        >
+          {tab.label}
+        </NavLink>
+      ))}
+    </nav>
   );
 }
 
@@ -576,27 +604,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           </Button>
         ) : null}
       </header>
-      {tabs.length > 1 ? (
-        <nav aria-label={t('view.tabs', lang)} className="flex gap-1 border-b border-border">
-          {tabs.map((tab) => (
-            <NavLink
-              key={tab.name}
-              to={tab.href}
-              end
-              className={({ isActive }) =>
-                cn(
-                  '-mb-px border-b-2 px-3 py-1.5 text-sm',
-                  isActive
-                    ? 'border-accent text-accent'
-                    : 'border-transparent text-muted hover:text-text',
-                )
-              }
-            >
-              {tab.label}
-            </NavLink>
-          ))}
-        </nav>
-      ) : null}
+      <ViewTabs tabs={tabs} />
       <div className="flex flex-wrap items-start gap-2">
         <div className="flex-1">
           <FilterBar def={def} query={query} onChange={go} />
