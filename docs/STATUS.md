@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-4/04-kanban
-**Report counter:** 3/4 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-12 Phase 3 end](reports/2026-12-12-faz-3-faz-sonu.md)
+**Next step:** faz-4/05-master-detail
+**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-13 Phase 4 interim](reports/2026-12-13-faz-4-ara.md)
 **Completed phases:** 0, 1, 2, 3
 
 ## Phases
@@ -30,7 +30,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-view-spec](steps/faz-4/01-view-spec.md) | done | b632bee |
 | [02-list-and-form-views](steps/faz-4/02-list-and-form-views.md) | done | 3519ba6 |
 | [03-saved-filters-and-bulk-actions](steps/faz-4/03-saved-filters-and-bulk-actions.md) | done | 9a07a8f |
-| [04-kanban](steps/faz-4/04-kanban.md) | pending | |
+| [04-kanban](steps/faz-4/04-kanban.md) | done | 902be30 |
 | [05-master-detail](steps/faz-4/05-master-detail.md) | pending | |
 | [06-dashboard](steps/faz-4/06-dashboard.md) | pending | |
 | [07-calendar](steps/faz-4/07-calendar.md) | pending | |
@@ -40,25 +40,26 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 ## Latest handoff notes
 
-### faz-4/03-saved-filters-and-bulk-actions — done (9a07a8f)
+### 04-kanban — done (902be30)
+- Has: ui model/board.ts (boardQuery, boardView, loadBoardView, moveCard, BOARD_LIMIT), app/board.tsx (BoardPage: drag, keyboard lift/move/drop, rollback alert), text renderBoard; route `/<object>/views/<kanban>`; ViewTabs/FilterBar exported from list.tsx; tabs list list+kanban views
+- Next step uses: `objectDef/fieldOf/cell/fmtOf` (internal exports of views.ts), `ViewTabs`, fake source ops eq/ne/in/like
+- Run: npx vitest run --project ui packages/ui/src/app/board.test.tsx
+- Decision: D-057 (one page of 500 cards, versioned PATCH, read-only for system fields)
+- Open: interim report docs/reports/2026-12-13-faz-4-ara.md
+
+### 03-saved-filters-and-bulk-actions — done (9a07a8f)
 - Has: core data/saved-filters.ts (createSavedFilters list/create/update/remove), table sd_core.saved_filters; server `/_views/filters` CRUD + OpenAPI; ui DataSource.filters/saveFilter/updateFilter/deleteFilter; app/list-tools.tsx (SavedFilters, BulkBar); model runBulk, savedKey; ListViewModel.saved/canDelete/bulk/rows[].version
 - Next step uses: `ListPage` toolbar slots (view tabs, SavedFilters, BulkBar), `runBulk(source, object, rows, action)`
 - Run: npx vitest run --project ui packages/ui/src/app/list-tools.test.tsx
 - Decision: D-056 (sharing needs create permission; bulk = one request per row)
 - Open: text render prints `saved ...` in the header and a `selection:` line; saved filters are not shown in the e2e flow yet
 
-### faz-4/02-list-and-form-views — done (3519ba6)
+### 02-list-and-form-views — done (3519ba6)
 - Has: ui model/views.ts (listViews, listQuery, navGroups, formView sections+rules), filters.ts (withDefaults, matches); app/list.tsx view tabs, app/form.tsx Sections (labelled sections, 1–3 column grid, tablist); route `/<object>/views/<name>`; text render sections/tabs/nav groups
 - Next step uses: `listQuery(model, object, query, view)`, `findView`, `ListPage({def, view})`, `withoutViews(model)` (testing) for D-043-default tests
 - Run: npx vitest run --project ui packages/ui/src/app/views.test.tsx
 - Decision: D-055 (base filter, view defaults, client-side rules, "Other" section)
 - Open: menu icons not in the view spec yet (no icon set chosen); non-list views on `/views/` redirect to the list until 04–07
-
-### 01-view-spec — done (b632bee)
-- Has: packages/spec/src/views.ts (`parseViews`, `objectFields`, VIEW_SCHEMAS, BLOCK_SCHEMAS, VIEW_TYPES); model.ts ViewDef (list/form/kanban/calendar/master_detail), MenuGroup, PageDef, Block; SpecModel.views/menu/pages (optional); codes VW001–VW007; `specdesk schema views` (`viewsSummary`); fixtures spec/fixtures/views, views-errors; examples/purchasing/views (purchase_order list/form/board, _app.yaml menu)
-- Next step uses: `model.views` (find by object+name), FormViewDef.layout/rules, ListViewDef.columns/sort/filter/page_size, `model.menu`; views.ts in ui (`navigation`, `listView`, `formView`)
-- Run: pnpm specdesk check examples/purchasing
-- Decision: D-054; D-008 moved to docs/history/decisions-archive.md (60-line rule)
 
 ## Tried and dropped
 - (none)
