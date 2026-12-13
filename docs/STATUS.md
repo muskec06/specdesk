@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/01
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-8/02
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 7 phase end](reports/2026-12-13-faz-7-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
 
@@ -27,7 +27,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-file-storage](steps/faz-8/01-file-storage.md) | pending | |
+| [01-file-storage](steps/faz-8/01-file-storage.md) | done | 9e4dd63 |
 | [02-attachment-ui](steps/faz-8/02-attachment-ui.md) | pending | |
 | [03-export](steps/faz-8/03-export.md) | pending | |
 | [04-import](steps/faz-8/04-import.md) | pending | |
@@ -40,6 +40,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-file-storage — done (9e4dd63)
+- What's there: spec files.ts (parseSize, formatSize, validAccept, acceptsFile, isFileRef, DEFAULT_MAX_FILE_SIZE; FL001/FL002; field max_size in bytes); core files/ (FileStore, diskStore, memoryStore, createFileService: upload/download/remove/purge); server files.ts (fileRoutes); serve --files (fileStoreFor)
+- Next step uses: POST /api/v1/<object>/<id>/files/<field>?name= (raw body, content-type) → {data: doc}; GET/DELETE …/files/<field>[/<fileId>]; value {id,name,size,type} or a list when multiple
+- Run: npx vitest run --project node packages/server/src/files.test.ts
+- Decision: D-103 (raw-body uploads, server-built keys, DV018)
+- Open: purchasing item.image now has max_size 2MB; record delete purges files (soft delete has no restore)
 
 ### 10-faz-8-plani — done (6b3696c)
 - What's there: docs/steps/faz-8/01..11 (files, attachment UI, export, import, report spec/UI, print, PDF, app i18n, e2e, Phase 9 plan); Phase 7 table and notes in docs/history/faz-7.md; report docs/reports/2026-12-13-faz-7-faz-sonu.md
