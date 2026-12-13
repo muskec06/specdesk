@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-6/05-eval-harness
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-6/06-eval-tasks
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 6 interim](reports/2026-12-13-faz-6-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5
 
@@ -33,12 +33,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-scaffold-cli](steps/faz-6/03a-scaffold-cli.md) | done | 85c0dc7 |
 | [03b-scaffold-mcp](steps/faz-6/03b-scaffold-mcp.md) | done | 95b2953 |
 | [04-agent-guide](steps/faz-6/04-agent-guide.md) | done | b61053f |
-| [05-eval-harness](steps/faz-6/05-eval-harness.md) | pending | |
+| [05-eval-harness](steps/faz-6/05-eval-harness.md) | done | 16d7d1f |
 | [06-eval-tasks](steps/faz-6/06-eval-tasks.md) | pending | |
 | [07-eval-baseline](steps/faz-6/07-eval-baseline.md) | pending (needs user decision: model provider + budget) | |
 | [08-faz-7-plani](steps/faz-6/08-faz-7-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-eval-harness — done (16d7d1f)
+- Has: packages/evals (task.ts parseTask/loadTasks, harness.ts runTask/formatResults/LimitReached, replay.ts replayAdapter, model.ts modelAdapter/ModelClient, main.ts); tasks add-field, first-object (+ .replay.yaml); `pnpm evals`
+- Next step uses: add tasks as packages/evals/tasks/<name>.yaml + .replay.yaml; harness.test.ts runs every task with its replay in CI; TaskResult.outputBytes for noisy outputs
+- Measured: add-field ~1974 tokens / 4 calls, first-object ~1780 tokens / 2 calls (replay, one-pass estimate)
+- Run: pnpm -s evals (or npx vitest run --project node packages/evals)
+- Decision: D-088
+- Open: replay token numbers are a lower bound (no re-reading per turn); real numbers need faz-6/07
 
 ### 04-agent-guide — done (b61053f)
 - Has: packages/cli/llms.txt (2.9 KB; docs/llms.txt copy), cli `guide()` + `specdesk guide`, MCP instructions + prompt `guide`; cli `allCodes()` (112 codes from spec, core, server tables + UI001); core PLATFORM_CODES; guide.test.ts (size, names, code coverage)
@@ -53,13 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/cli/src/scaffold.test.ts packages/cli/src/mcp
 - Decision: D-086
 - Open: tools/list is at the 4.5 KB budget; a new tool needs shorter descriptions or a new budget
-
-### 03a-scaffold-cli — done (85c0dc7)
-- Has: packages/cli/src/scaffold.ts (scaffoldCommand, parseFields, objectYaml, viewsYaml, addToMenu, SCAFFOLD_USAGE); goldens packages/cli/fixtures/scaffold; code SC001
-- Next step uses: `parseFields`/`objectYaml` and yaml Document edits (like addToMenu) for hook/workflow scaffolds; MCP registration in mcp.ts
-- Run: npx vitest run --project node packages/cli/src/scaffold.test.ts (UPDATE_GOLDEN=1 to refresh)
-- Decision: D-085; interim report docs/reports/2026-12-13-faz-6-ara.md
-- Open: none
 
 ## Tried and dropped
 - (none)

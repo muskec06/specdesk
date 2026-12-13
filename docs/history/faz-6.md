@@ -25,3 +25,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/cli/src/mcp
 - Decision: D-084 (dev user, budget 4.5 KB; D-081 budget changed)
 - Open: tests copying the example must skip hooks/tsconfig.json (extends a repo path; Vite fails on it)
+
+### 03a-scaffold-cli — done (85c0dc7)
+- Has: packages/cli/src/scaffold.ts (scaffoldCommand, parseFields, objectYaml, viewsYaml, addToMenu, SCAFFOLD_USAGE); goldens packages/cli/fixtures/scaffold; code SC001
+- Next step uses: `parseFields`/`objectYaml` and yaml Document edits (like addToMenu) for hook/workflow scaffolds; MCP registration in mcp.ts
+- Run: npx vitest run --project node packages/cli/src/scaffold.test.ts (UPDATE_GOLDEN=1 to refresh)
+- Decision: D-085; interim report docs/reports/2026-12-13-faz-6-ara.md
+- Open: none
