@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-7/03b-object-settings
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-7/04-view-editor
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 7 interim](reports/2026-12-13-faz-7-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
 
@@ -30,7 +30,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-studio-api](steps/faz-7/01-studio-api.md) | done | c77c94b |
 | [02-studio-shell](steps/faz-7/02-studio-shell.md) | done | 81003c8 |
 | [03a-object-fields](steps/faz-7/03a-object-fields.md) | done | c41e750 |
-| [03b-object-settings](steps/faz-7/03b-object-settings.md) | pending | |
+| [03b-object-settings](steps/faz-7/03b-object-settings.md) | done | 564a392 |
 | [04-view-editor](steps/faz-7/04-view-editor.md) | pending | |
 | [05-apply-changes](steps/faz-7/05-apply-changes.md) | pending | |
 | [06-roles-and-workflow](steps/faz-7/06-roles-and-workflow.md) | pending | |
@@ -40,6 +40,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-8-plani](steps/faz-7/10-faz-8-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 03b-object-settings — done (564a392)
+- Has: ui model/object-editor.ts (settingsOf, settingOps, renameOps, moveOps, objectHead, headOps); ObjectEditor settings row, ↑/↓, rename, head; StudioPage NewObject form; studioModel(…, files); AppSource.studioFiles/studioCreateObject; server POST /_studio/object; patchYaml rename/move ops
+- Next step uses: the same dry-run + patch flow for views/<object>.yaml; FieldRow/objectFields pattern for view rows; studio golden fixtures in packages/cli/fixtures/studio
+- Run: npx vitest run --project ui packages/ui/src/app/object-editor.test.tsx
+- Decision: D-094 (studio-only rename/move ops; renamed_from on rename; collection style kept)
+- Open: rename does not update views (check shows VW002); interim report docs/reports/2026-12-13-faz-7-ara.md
 
 ### 03a-object-fields — done (c41e750)
 - Has: ui model/object-editor.ts (objectFields, editOps, addFieldOps, removeFieldOps, renderObjectFields, FIELD_TYPES); app/object-editor.tsx (ObjectEditor in StudioPage for kind object); AppSource.studioFile/studioPatch; fakeSource({studioFiles, studioDiagnose}); render --text /studio/object/<name> adds the field table
@@ -54,13 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/studio.test.tsx
 - Decision: studio items are objects, views (one per object views file) and pages (views/_app.yaml); check groups link to their item
 - Open: UI model is the server's loaded model (old until 05); invalid spec on disk shows only in the check panel
-
-### 01-studio-api — done (c77c94b)
-- Has: packages/server/src/studio.ts (studioRoutes, StudioBackend, StudioError, ST001–ST004); packages/cli/src/studio.ts (createStudioBackend, tagOf); serve --studio [--studio-role]
-- Next step uses: GET /api/v1/_studio/files|file?path=|check, POST patch {path, ops, dry_run, base}, PUT file {path, yaml, dry_run, base} → {ok, written, tag, changes, diagnostics[{file,line,code,message,hint}]}
-- Run: npx vitest run --project node packages/cli/src/studio.test.ts
-- Decision: D-092 (backend injected into the server; content tags; role flag)
-- Open: model reload after writes moved to 05; deleting files not in the studio API yet
 
 ## Tried and dropped
 - (none)
