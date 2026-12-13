@@ -179,3 +179,50 @@ describe('isWidening', () => {
     expect(isWidening(a, b)).toBe(expected);
   });
 });
+
+describe('recomputing stored computed values', () => {
+  const spec = (extra: string) => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: shop\ncurrency: EUR\n' },
+      {
+        path: 'objects/item.yaml',
+        text: `${ITEM}  price: money\n  lines:\n    type: table\n    fields:\n      n: int\n${extra}`,
+      },
+    ]);
+    if (!r.model) throw new Error(r.diagnostics.map((d) => d.message).join('\n'));
+    return { model: r.model, physical: toPhysical(r.model) };
+  };
+
+  it('adds a recompute step for new and changed expressions and fills stored values', async () => {
+    const v1 = spec('');
+    await applyMigration(db, v1.physical, { model: v1.model });
+    await insertItem(1, { qty: '2', price: '1.50' });
+    await insertItem(2, { qty: null, price: '3' });
+    await db.query(
+      sql`INSERT INTO ${ident('app_shop', 'item__lines')} (id, tenant_id, parent_id, idx, n) VALUES (${uuid(10)}, ${TENANT}, ${uuid(1)}, 0, 4), (${uuid(11)}, ${TENANT}, ${uuid(1)}, 1, 5)`,
+    );
+
+    const v2 = spec(
+      '      twice: { type: int, computed: "n * 2" }\n  total: { type: money, computed: "qty * price" }\n  rows: { type: int, computed: "count(lines)" }\n  sum2: { type: int, computed: "sum(lines.twice)" }\n',
+    );
+    expect(planText(await planMigration(db, v2.physical))).toEqual([
+      '+ column item.total numeric(18,4)',
+      '+ column item.rows int8',
+      '+ column item.sum2 int8',
+      '+ column item__lines.twice int8',
+      '= recompute item (total, rows, sum2, lines.twice)',
+    ]);
+    await expect(applyMigration(db, v2.physical)).rejects.toThrow(MigrationError);
+    await applyMigration(db, v2.physical, { model: v2.model });
+    expect(await items('total')).toEqual([{ v: '3.0000' }, { v: null }]);
+    expect(await items('sum2')).toEqual([{ v: 0 }, { v: 18 }]);
+    expect(planText(await planMigration(db, v2.physical))).toEqual([]);
+
+    const v3 = spec(
+      '      twice: { type: int, computed: "n * 2" }\n  total: { type: money, computed: "coalesce(qty, 1) * price" }\n  rows: { type: int, computed: "count(lines)" }\n  sum2: { type: int, computed: "sum(lines.twice)" }\n',
+    );
+    expect(planText(await planMigration(db, v3.physical))).toEqual(['= recompute item (total)']);
+    await applyMigration(db, v3.physical, { model: v3.model });
+    expect(await items('total')).toEqual([{ v: '3.0000' }, { v: '3.0000' }]);
+  });
+});

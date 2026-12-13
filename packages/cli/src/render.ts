@@ -50,7 +50,7 @@ const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
 async function sampleDb(model: SpecModel): Promise<{ db: Db; ctx: Ctx }> {
   const db = await createPgliteDb();
-  await applyMigration(db, toPhysical(model));
+  await applyMigration(db, toPhysical(model), { model });
   const pf = createPlatform(db);
   const tenant = await pf.createTenant('Sample');
   const user = await pf.createUser({ email: 'sample@example.com', full_name: 'Sample User' });

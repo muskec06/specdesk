@@ -3,6 +3,8 @@ import { sql } from '../db/sql.js';
 import { ensurePlatformSchema } from '../platform/schema.js';
 import type { Db } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
+import type { SpecModel } from '@specdesk/spec';
+import { recomputeObject } from './recompute.js';
 import {
   diffSchemas,
   formatMigrationIssue,
@@ -68,7 +70,10 @@ export async function planMigration(
 export async function applyMigration(
   db: Db,
   next: PhysicalSchema,
-  opts: DiffOptions = {},
+  opts: DiffOptions & {
+    /** Needed when the plan recomputes stored computed values (D-069). */
+    model?: SpecModel;
+  } = {},
 ): Promise<MigrationPlan> {
   return db.transaction(async (tx) => {
     await tx.exec(META_DDL);
@@ -91,6 +96,14 @@ export async function applyMigration(
           ]);
         }
       }
+    }
+    for (const op of plan.ops) {
+      if (op.recompute === undefined) continue;
+      if (!opts.model)
+        throw new MigrationError([
+          { target: op.summary!, code: 'MG011', message: 'recomputing needs the spec model' },
+        ]);
+      await recomputeObject(tx, opts.model, next, op.recompute);
     }
     await tx.query(sql`
       INSERT INTO sd_meta.schema_snapshot (schema_name, snapshot) VALUES (${next.schema}, ${snapshotOf(next)})

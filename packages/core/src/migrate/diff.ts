@@ -14,6 +14,8 @@ export interface MigrationOp {
   summary?: string;
   sql: string[];
   destructive: boolean;
+  /** Object whose stored computed values are recomputed after the SQL (D-069). */
+  recompute?: string;
 }
 
 export const MIGRATION_CODES = {
@@ -36,6 +38,10 @@ export const MIGRATION_CODES = {
   MG010: {
     title: 'migration statement failed',
     hint: 'fix the data or the spec, then plan again; nothing was changed',
+  },
+  MG011: {
+    title: 'recompute needs the spec',
+    hint: 'apply with the spec model (specdesk db apply does); nothing was changed',
   },
 } as const;
 export type MigrationCode = keyof typeof MIGRATION_CODES;
@@ -229,6 +235,25 @@ export function diffSchemas(
     diffIndexes(S, o, t, phases);
   }
 
+  // Stored computed values of existing tables: a new or changed expression recomputes the object.
+  const recompute = new Map<string, string[]>();
+  for (const [o, t] of tables.pairs) {
+    const olds = new Map(o.columns.map((c) => [c.name, c]));
+    for (const c of t.columns) {
+      if (c.computed === undefined) continue;
+      const before = olds.get(c.name) ?? (c.renamedFrom ? olds.get(c.renamedFrom) : undefined);
+      if (before?.computed === c.computed) continue;
+      const name = t.parent ? `${t.parent.field}.${c.name}` : c.name;
+      recompute.set(t.object, [...(recompute.get(t.object) ?? []), name]);
+    }
+  }
+  const recomputeOps = [...recompute].map(([object, fields]): MigrationOp => ({
+    summary: `= recompute ${object} (${fields.join(', ')})`,
+    sql: [],
+    destructive: false,
+    recompute: object,
+  }));
+
   return {
     ops: [
       ...phases.pre,
@@ -238,6 +263,7 @@ export function diffSchemas(
       ...phases.drop,
       ...phases.fks,
       ...phases.indexes,
+      ...recomputeOps,
     ],
     refused,
   };

@@ -86,7 +86,7 @@ export async function dbCommand(
       const lines = [...planLines(plan, parsed.values.sql === true), countLine(plan, 'planned')];
       return { code: plan.refused.length ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
     }
-    const plan = await applyMigration(db, physical, opts);
+    const plan = await applyMigration(db, physical, { ...opts, model });
     return {
       code: 0,
       stdout: [...planText(plan), countLine(plan, 'applied')].join('\n'),

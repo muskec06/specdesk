@@ -26,7 +26,7 @@ export default async function setup(project: TestProject) {
   const model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
     .model!;
   const db = await testDb();
-  await applyMigration(db, toPhysical(model));
+  await applyMigration(db, toPhysical(model), { model });
   const pf = createPlatform(db);
   const tenant = await pf.createTenant('Example Co');
   for (const [email, full_name, role] of USERS) {

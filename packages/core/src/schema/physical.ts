@@ -32,6 +32,8 @@ export interface Column {
    * (from the spec default; not a DB default, D-023).
    */
   fill?: string;
+  /** Computed field expression (D-066); a change makes the migration recompute stored values. */
+  computed?: string;
 }
 
 export interface Index {
@@ -142,6 +144,7 @@ function fieldColumn(table: string, f: Field): Column {
     system: false,
   };
   if (f.renamed_from !== undefined) col.renamedFrom = f.renamed_from;
+  if (f.computed !== undefined) col.computed = f.computed;
   const fill = fillValue(f);
   if (fill !== undefined && !col.nullable) col.fill = fill;
   const expr = checkExpr(f);

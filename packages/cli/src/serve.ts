@@ -95,7 +95,7 @@ export async function serveCommand(
   const notes: string[] = [];
   try {
     if (parsed.values.migrate) {
-      const n = planText(await applyMigration(db, physical)).length;
+      const n = planText(await applyMigration(db, physical, { model })).length;
       if (n) notes.push(`${n} change(s) applied`);
     } else {
       const plan = await planMigration(db, physical);
