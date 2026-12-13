@@ -3,3 +3,8 @@ label: { en: Purchasing, tr: Satınalma }
 description: Reference app - purchase requests, purchase orders and their approval.
 roles: [requester, buyer, approver]
 currency: EUR
+jobs:
+  overdue_orders:
+    cron: "0 6 * * *"
+    hook: flag_overdue
+    label: { en: Overdue orders, tr: Geciken siparişler }

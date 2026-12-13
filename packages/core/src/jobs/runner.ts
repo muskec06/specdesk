@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Scheduled jobs (D-078): each job has a row in sd_core.jobs with its next run; a process
+ * runs a due job only after taking its lease, so several servers never run it twice. A run
+ * calls the hook once per tenant, each in its own transaction, retried once on failure, and
+ * logs one sd_core.job_runs row per tenant.
+ */
+import { nextRun, parseCron, type JobDef, type SpecModel } from '@specdesk/spec';
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import { createRecordService, type Ctx } from '../data/records.js';
+import { uuidv7 } from '../data/uuid.js';
+import type { HookRecords, Hooks } from '../hooks/types.js';
+import { createNotifier, membersWithRole, type Notifier } from '../notify/notify.js';
+
+export interface JobContext {
+  tenantId: string;
+  /** The scheduled time of this run (UTC). */
+  now: Date;
+  job: string;
+  /** Full access, in the run's transaction. */
+  records: HookRecords;
+  /** Notifies a user or every member with a role (D-076). */
+  notify(
+    to: { user: string } | { role: string },
+    title: string,
+    record?: { object: string; id: string },
+  ): Promise<void>;
+}
+
+export type JobFn = (ctx: JobContext) => void | Promise<void>;
+export type Jobs = Map<string, JobFn>;
+
+export interface JobRun {
+  job: string;
+  tenantId: string;
+  status: 'ok' | 'failed';
+  attempts: number;
+  error?: string;
+}
+
+export interface JobRunner {
+  /** Runs every job that is due at `clock()` and whose lease this process gets. */
+  tick(): Promise<JobRun[]>;
+  /** Runs one job now for every tenant (manual run; schedule unchanged). */
+  run(name: string): Promise<JobRun[]>;
+  /** Calls tick every `intervalMs` until stop(). */
+  start(intervalMs?: number): void;
+  stop(): void;
+}
+
+export interface JobRunnerOptions {
+  db: Db;
+  model: SpecModel;
+  jobs: Jobs;
+  hooks?: Hooks;
+  notifier?: Notifier;
+  /** Time source (tests pass a fake clock). */
+  clock?: () => Date;
+  /** Lease holder name; unique per process. */
+  owner?: string;
+  /** How long a lease is held at most. */
+  leaseMs?: number;
+}
+
+const firstLine = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!;
+
+export function createJobRunner(o: JobRunnerOptions): JobRunner {
+  const clock = o.clock ?? (() => new Date());
+  const owner = o.owner ?? uuidv7();
+  const leaseMs = o.leaseMs ?? 10 * 60_000;
+  const app = o.model.app.name;
+  const notifier = o.notifier ?? createNotifier();
+  const defs = new Map((o.model.app.jobs ?? []).map((j) => [j.name, j]));
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let running = false;
+
+  async function once(def: JobDef, tenantId: string, now: Date): Promise<void> {
+    const fn = o.jobs.get(def.name);
+    if (!fn) throw new Error(`job hook '${def.hook}' is not loaded`);
+    await o.db.transaction(async (tx) => {
+      const svc = createRecordService(tx, o.model, {
+        ...(o.hooks ? { hooks: o.hooks } : {}),
+        notifier,
+      });
+      const ctx: Ctx = { tenantId };
+      const records: HookRecords = {
+        get: (ob, id) => svc.get(ctx, ob, id),
+        list: (ob, q) => svc.list(ctx, ob, q),
+        insert: (ob, input) => svc.insert(ctx, ob, input, { system: true }),
+        update: (ob, id, patch) => svc.update(ctx, ob, id, patch, { system: true }),
+        remove: (ob, id, v) => svc.remove(ctx, ob, id, v),
+      };
+      await fn({
+        tenantId,
+        now,
+        job: def.name,
+        records,
+        notify: async (to, title, record) => {
+          const userIds = 'role' in to ? await membersWithRole(tx, tenantId, to.role) : [to.user];
+          await notifier.notify(tx, {
+            tenantId,
+            userIds,
+            app,
+            object: record?.object ?? '_job',
+            title,
+            ...(record ? { recordId: record.id, link: `/${record.object}/${record.id}` } : {}),
+          });
+        },
+      });
+    });
+  }
+
+  async function runFor(def: JobDef, now: Date): Promise<JobRun[]> {
+    const tenants = await o.db.query<{ id: string }>(
+      sql`SELECT id FROM sd_core.tenants ORDER BY created_at, id`,
+    );
+    const out: JobRun[] = [];
+    for (const { id: tenantId } of tenants) {
+      const started = Date.now();
+      let error: string | undefined;
+      let attempts = 0;
+      for (; attempts < 2;) {
+        attempts++;
+        try {
+          await once(def, tenantId, now);
+          error = undefined;
+          break;
+        } catch (e) {
+          error = firstLine(e);
+        }
+      }
+      const run: JobRun = {
+        job: def.name,
+        tenantId,
+        status: error === undefined ? 'ok' : 'failed',
+        attempts,
+      };
+      if (error !== undefined) run.error = error;
+      await o.db.query(sql`INSERT INTO sd_core.job_runs
+        (id, app, name, tenant_id, started_at, duration_ms, status, attempts, error)
+        VALUES (${uuidv7()}, ${app}, ${def.name}, ${tenantId}, ${now.toISOString()},
+          ${Date.now() - started}, ${run.status}, ${attempts}, ${error ?? null})`);
+      out.push(run);
+    }
+    return out;
+  }
+
+  async function tick(): Promise<JobRun[]> {
+    const now = clock();
+    const out: JobRun[] = [];
+    for (const def of defs.values()) {
+      const cron = parseCron(def.cron);
+      // A new or rescheduled job starts from its next run after now.
+      await o.db.query(sql`INSERT INTO sd_core.jobs (app, name, cron, next_run_at)
+        VALUES (${app}, ${def.name}, ${def.cron}, ${nextRun(cron, now).toISOString()})
+        ON CONFLICT (app, name) DO UPDATE SET cron = excluded.cron,
+          next_run_at = CASE WHEN sd_core.jobs.cron = excluded.cron
+            THEN sd_core.jobs.next_run_at ELSE excluded.next_run_at END`);
+      const until = new Date(now.getTime() + leaseMs).toISOString();
+      const got = await o.db.query(sql`UPDATE sd_core.jobs SET lease_owner = ${owner},
+          lease_until = ${until}
+        WHERE app = ${app} AND name = ${def.name} AND next_run_at <= ${now.toISOString()}
+          AND (lease_until IS NULL OR lease_until < ${now.toISOString()})
+        RETURNING next_run_at`);
+      if (!got.length) continue;
+      try {
+        out.push(...(await runFor(def, now)));
+      } finally {
+        await o.db
+          .query(sql`UPDATE sd_core.jobs SET next_run_at = ${nextRun(cron, now).toISOString()},
+            last_run_at = ${now.toISOString()}, lease_owner = NULL, lease_until = NULL
+          WHERE app = ${app} AND name = ${def.name} AND lease_owner = ${owner}`);
+      }
+    }
+    return out;
+  }
+
+  return {
+    tick,
+    async run(name) {
+      const def = defs.get(name);
+      if (!def)
+        throw new Error(`no job '${name}'; jobs: ${[...defs.keys()].join(', ') || '(none)'}`);
+      return runFor(def, clock());
+    },
+    start(intervalMs = 30_000) {
+      if (timer || !defs.size) return;
+      timer = setInterval(() => {
+        if (running) return;
+        running = true;
+        tick()
+          .catch(() => undefined)
+          .finally(() => {
+            running = false;
+          });
+      }, intervalMs);
+      timer.unref?.();
+    },
+    stop() {
+      if (timer) clearInterval(timer);
+      timer = undefined;
+    },
+  };
+}

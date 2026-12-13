@@ -9,7 +9,9 @@ import {
   createPgDb,
   createPgliteDb,
   formatMigrationIssue,
+  createJobRunner,
   loadHooks,
+  loadJobs,
   planMigration,
   planText,
   toPhysical,
@@ -115,15 +117,23 @@ export async function serveCommand(
   const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
   const hooks = await loadHooks(dir, model);
   const app = await createServer({ db, model, hooks, ...(uiDir ? { uiDir } : {}) });
+  // Scheduled jobs (D-078): every serve process ticks; the lease lets one run a due job.
+  const runner = createJobRunner({ db, model, jobs: await loadJobs(dir, model), hooks });
+  if (model.app.jobs?.length) {
+    runner.start();
+  }
   const address = await app.listen({ port, host: parsed.values.host ?? '127.0.0.1' });
   const objects = model.objects.length;
   notes.unshift(`serving ${model.app.name} (${objects} objects) on ${address}/api/v1`);
   notes.push(
     uiDir ? `UI on ${address}/` : 'no UI (build it: pnpm --filter @specdesk/ui build:app)',
   );
+  if (model.app.jobs?.length)
+    notes.push(`jobs: ${model.app.jobs.map((j) => `${j.name} (${j.cron} UTC)`).join(', ')}`);
   return {
     result: { code: 0, stdout: notes.join('\n'), stderr: '' },
     close: async () => {
+      runner.stop();
       await app.close();
       await db.close();
     },

@@ -94,6 +94,28 @@ CREATE TABLE IF NOT EXISTS sd_core.outbox (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   sent_at timestamptz
 );
+CREATE TABLE IF NOT EXISTS sd_core.jobs (
+  app text NOT NULL,
+  name text NOT NULL,
+  cron text NOT NULL,
+  next_run_at timestamptz NOT NULL,
+  lease_owner text,
+  lease_until timestamptz,
+  last_run_at timestamptz,
+  PRIMARY KEY (app, name)
+);
+CREATE TABLE IF NOT EXISTS sd_core.job_runs (
+  id uuid PRIMARY KEY,
+  app text NOT NULL,
+  name text NOT NULL,
+  tenant_id uuid,
+  started_at timestamptz NOT NULL,
+  duration_ms integer NOT NULL,
+  status text NOT NULL CHECK (status IN ('ok', 'failed')),
+  attempts integer NOT NULL,
+  error text
+);
+CREATE INDEX IF NOT EXISTS job_runs_idx ON sd_core.job_runs (app, name, started_at);
 CREATE UNIQUE INDEX IF NOT EXISTS saved_filters_name_uq
   ON sd_core.saved_filters (tenant_id, user_id, app, object, lower(name));`;
 

@@ -103,6 +103,7 @@ export function workflowSummary(): string {
     '  notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped',
     '  hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition',
     'run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers',
+    'app.yaml jobs: {<name>: {cron: "m h dom mon dow" (UTC), hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant',
     'example: approve: {from: pending, to: approved, roles: [approver], if: total > 0, set: {approved_by: $user, approved_at: now()}}',
   ].join('\n');
 }

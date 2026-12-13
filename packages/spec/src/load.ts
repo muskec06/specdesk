@@ -32,6 +32,7 @@ import {
 import { SourceFile, type PathSeg } from './source.js';
 import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkWorkflow } from './workflow.js';
+import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 
 export interface SpecSource {
@@ -115,6 +116,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   }
   checkObjects(objects, app?.def);
   checkHooks(objects, hookExports);
+  if (app) checkJobs(app, hookExports);
   if (app) checkDbNames(app, objects);
   const views = parseViews(viewFiles, appViewFiles, objectFields(objects.map(fieldsOf)));
 
@@ -492,6 +494,36 @@ function checkHooks(objects: ParsedObject[], exportsByFile: Map<string, Set<stri
   }
 }
 
+/** Jobs (D-078): a valid cron and a hook exported by hooks/_jobs.ts or hooks/_shared.ts. */
+function checkJobs(
+  app: { src: SourceFile; def: AppInput },
+  exportsByFile: Map<string, Set<string>>,
+): void {
+  const known = new Set([
+    ...(exportsByFile.get('_jobs') ?? []),
+    ...(exportsByFile.get('_shared') ?? []),
+  ]);
+  for (const [n, j] of Object.entries(app.def.jobs ?? {})) {
+    try {
+      parseCron(j.cron);
+    } catch (e) {
+      if (!(e instanceof CronError)) throw e;
+      app.src.diag('JB001', ['jobs', n, 'cron'], e.message);
+    }
+    if (!known.has(j.hook))
+      app.src.diag(
+        'JB002',
+        ['jobs', n, 'hook'],
+        `hook '${j.hook}' is not exported by hooks/_jobs.ts or hooks/_shared.ts`,
+        {
+          hint:
+            didYouMean(j.hook, known) ??
+            `add 'export async function ${j.hook}(ctx) {...}' to hooks/_jobs.ts`,
+        },
+      );
+  }
+}
+
 /** Each role's permission: `all`, a list of operations, or `{ ops, only }`. */
 function parsePermissions(
   src: SourceFile,
@@ -665,6 +697,14 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
   const appDef: AppDef = { name: app.app, label: i18n(app.label, app.app), roles };
   if (app.description !== undefined) appDef.description = app.description;
   if (app.currency !== undefined) appDef.currency = app.currency;
+  if (app.jobs)
+    appDef.jobs = Object.entries(app.jobs).map(([n, j]) => ({
+      name: n,
+      label: i18n(j.label, n),
+      cron: j.cron,
+      hook: j.hook,
+      tenant: j.tenant ?? 'each',
+    }));
   return { specVersion: 0, app: appDef, objects: objs };
 }
 

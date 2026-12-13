@@ -243,6 +243,19 @@ export const appSchema = z.strictObject({
     .string()
     .regex(/^[A-Z]{3}$/)
     .optional(),
+  /** Scheduled hooks (D-078): exports of hooks/_jobs.ts or hooks/_shared.ts. */
+  jobs: z
+    .record(
+      name,
+      z.strictObject({
+        cron: z.string().min(1),
+        hook: hookName,
+        label: label.optional(),
+        /** Runs once per tenant (the only mode for now). */
+        tenant: z.enum(['each']).optional(),
+      }),
+    )
+    .optional(),
 });
 export type AppInput = z.infer<typeof appSchema>;
 

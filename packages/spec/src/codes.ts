@@ -216,6 +216,18 @@ export const CODES = {
     explain:
       "A notification title is text; {name} is replaced with the record's value of that field (formatted as text), {record_name} with its name.\nExample: 'title: \"{recordname} needs approval\"' -> '{record_name}'",
   },
+  JB001: {
+    title: 'invalid cron schedule',
+    hint: "use 5 fields: minute hour day month weekday, e.g. '0 6 * * *'",
+    explain:
+      "A job's cron has five fields in UTC: minute (0-59), hour (0-23), day of month (1-31), month (1-12), day of week (0-6, 0 = Sunday). Each is *, a number, a range a-b, a list a,b or a step */n.\nExample: 'cron: daily' -> 'cron: \"0 6 * * *\"' (06:00 UTC every day)",
+  },
+  JB002: {
+    title: 'job hook not found',
+    hint: 'export a function with this name from hooks/_jobs.ts',
+    explain:
+      "A job runs a hook exported by hooks/_jobs.ts (or hooks/_shared.ts): (ctx) => void | Promise<void>, once per tenant. ctx: tenantId, now, job, records (full access), notify(to, title, record?).\nExample: jobs: { overdue: { cron: '0 6 * * *', hook: flag_overdue } } + 'export async function flag_overdue(ctx) {...}'",
+  },
   EX001: {
     title: 'expression syntax error',
     hint: 'fix the expression at the given column',

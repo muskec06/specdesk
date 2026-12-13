@@ -97,6 +97,17 @@ export interface AppDef {
   description?: string;
   roles: string[];
   currency?: string;
+  /** Scheduled hooks in spec order (D-078). */
+  jobs?: JobDef[];
+}
+
+/** A hook run on a cron schedule (UTC), once per tenant. */
+export interface JobDef {
+  name: string;
+  label: I18nText;
+  cron: string;
+  hook: string;
+  tenant: 'each';
 }
 
 export interface SpecModel {

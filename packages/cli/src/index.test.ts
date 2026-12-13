@@ -145,6 +145,6 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const k of ['transitions*', 'from*', 'to*', 'roles', 'require', 'set', '$user', 'now()'])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(1000);
+    expect(r.stdout.length).toBeLessThan(1200);
   });
 });

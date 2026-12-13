@@ -87,7 +87,7 @@ describe('diagnostic format', () => {
   it('is file:line CODE message with a hint line', () => {
     const r = loadSpec([{ path: 'app.yaml', text: 'app: x\nfoo: 1\n' }]);
     expect(r.diagnostics.map(formatDiagnostic)).toEqual([
-      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, currency",
+      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, currency, jobs",
     ]);
   });
 });
@@ -426,6 +426,46 @@ describe('workflow', () => {
     expect(ok.model!.objects[0]!.workflow!.transitions[0]!.notify).toEqual([
       { to: 'boss', title: '{record_name} {total} open' },
       { to: 'owner', title: 'x' },
+    ]);
+  });
+});
+
+describe('jobs', () => {
+  const load = (jobs: string, files: Record<string, string> = {}) =>
+    loadSpec([
+      { path: 'app.yaml', text: `app: x\njobs:\n${jobs}` },
+      ...Object.entries(files).map(([n, text]) => ({ path: `hooks/${n}.ts`, text })),
+    ]);
+
+  it('keeps jobs in spec order with defaults', () => {
+    const r = load(
+      '  nightly: { cron: "0 2 * * *", hook: tidy }\n  hourly: { cron: "0 * * * *", hook: ping, label: Ping }\n',
+      {
+        _jobs: 'export async function tidy(ctx) {}\n',
+        _shared: 'export const ping = () => {};\n',
+      },
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.app.jobs).toEqual([
+      {
+        name: 'nightly',
+        label: { en: 'Nightly' },
+        cron: '0 2 * * *',
+        hook: 'tidy',
+        tenant: 'each',
+      },
+      { name: 'hourly', label: { en: 'Ping' }, cron: '0 * * * *', hook: 'ping', tenant: 'each' },
+    ]);
+  });
+
+  it('JB001 cron syntax, JB002 missing hook', () => {
+    const r = load('  a: { cron: "0 25 * * *", hook: tidy }\n  b: { cron: daily, hook: tdy }\n', {
+      _jobs: 'export function tidy() {}\n',
+    });
+    expect(r.diagnostics.map(formatDiagnostic)).toEqual([
+      "app.yaml:3 JB001 hour '25' is outside 0-23\n  hint: use 5 fields: minute hour day month weekday, e.g. '0 6 * * *'",
+      "app.yaml:4 JB001 cron needs 5 fields (minute hour day month weekday), got 1\n  hint: use 5 fields: minute hour day month weekday, e.g. '0 6 * * *'",
+      "app.yaml:4 JB002 hook 'tdy' is not exported by hooks/_jobs.ts or hooks/_shared.ts\n  hint: did you mean 'tidy'?",
     ]);
   });
 });

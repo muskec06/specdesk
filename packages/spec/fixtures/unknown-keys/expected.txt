@@ -1,5 +1,5 @@
 app.yaml:2 SD010 unknown key 'colour'
-  hint: allowed: app, label, description, roles, currency
+  hint: allowed: app, label, description, roles, currency, jobs
 objects/item.yaml:2 SD010 unknown key 'lable'
   hint: did you mean 'label'?
 objects/item.yaml:4 SD010 unknown key 'requird'

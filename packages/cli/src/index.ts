@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { jobsCommand } from './jobs.js';
 import { readFileSync } from 'node:fs';
 import {
   CODES,
@@ -36,6 +37,7 @@ const USAGE = [
   '  admin <command>                tenants, users, members, API keys (run for usage)',
   '  render --text <dir> [<route>] [--as <role>] [--lang tr]',
   '                                 print a screen as text (sample data unless --pglite --user)',
+  '  jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now',
   '  openapi <dir>                  print the OpenAPI 3.1 document of the REST API',
   '  serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate]',
   '                                 serve the REST API at /api/v1 (or DATABASE_URL)',
@@ -49,6 +51,7 @@ const COMMANDS = [
   'db',
   'admin',
   'openapi',
+  'jobs',
   'serve',
   '--version',
   '--help',
@@ -87,6 +90,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return dbCommand(rest);
     case 'openapi':
       return openapi(rest);
+    case 'jobs':
+      return jobsCommand(rest);
     case 'admin':
       return adminCommand(rest);
     case 'render':
