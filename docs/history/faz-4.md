@@ -21,3 +21,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/list-tools.test.tsx
 - Decision: D-056 (sharing needs create permission; bulk = one request per row)
 - Open: text render prints `saved ...` in the header and a `selection:` line; saved filters are not shown in the e2e flow yet
+
+### 04-kanban — done (902be30)
+- Has: ui model/board.ts (boardQuery, boardView, loadBoardView, moveCard, BOARD_LIMIT), app/board.tsx (BoardPage: drag, keyboard lift/move/drop, rollback alert), text renderBoard; route `/<object>/views/<kanban>`; ViewTabs/FilterBar exported from list.tsx; tabs list list+kanban views
+- Next step uses: `objectDef/fieldOf/cell/fmtOf` (internal exports of views.ts), `ViewTabs`, fake source ops eq/ne/in/like
+- Run: npx vitest run --project ui packages/ui/src/app/board.test.tsx
+- Decision: D-057 (one page of 500 cards, versioned PATCH, read-only for system fields)
+- Open: interim report docs/reports/2026-12-13-faz-4-ara.md
