@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-7/08-yaml-source-and-sync
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-7/09-studio-e2e
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 7 interim (2)](reports/2026-12-13-faz-7-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
 
@@ -37,11 +37,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-roles-and-workflow](steps/faz-7/06-roles-and-workflow.md) | done | 673bb03 |
 | [07a-page-blocks](steps/faz-7/07a-page-blocks.md) | done | 7c3cfe0 |
 | [07b-menu-editor](steps/faz-7/07b-menu-editor.md) | done | 8e6be2b |
-| [08-yaml-source-and-sync](steps/faz-7/08-yaml-source-and-sync.md) | pending | |
+| [08-yaml-source-and-sync](steps/faz-7/08-yaml-source-and-sync.md) | done | 9956fdc |
 | [09-studio-e2e](steps/faz-7/09-studio-e2e.md) | pending | |
 | [10-faz-8-plani](steps/faz-7/10-faz-8-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 08-yaml-source-and-sync — done (9956fdc)
+- Has: ui app/source-editor.tsx (SourceEditor), studio-draft.tsx (useDiskTag, studioWatch.ms, keep/take choice), Editor/Source tabs in StudioPage; AppSource.studioWrite (PUT /_studio/file); fake studioWrite + studioExternalWrite
+- Next step uses: studioWatch.ms (set low in tests), the studio routes for the e2e scenario (09)
+- Run: pnpm vitest run packages/ui/src/app/studio-sync.test.tsx
+- Decision: D-101
+- Open: field rename still does not update views (VW002) — the source tab is the manual fix
 
 ### 07b-menu-editor — done (8e6be2b)
 - Has: ui model/menu-editor.ts (menuOf, groupOps, moveItemOps, addGroupOps, removeGroupOps, moveGroupOps, putOnMenuOps, menuChoices, renderMenu), app/menu-editor.tsx (MenuEditor, MenuButton); studio kind `app` (/studio/app/menu)
@@ -57,13 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm specdesk render --text examples/purchasing /studio/page/overview
 - Decision: D-099
 - Open: scaffold's menu write pads lists ([ a, b ]) — fix with the menu editor in 07b
-
-### 06-roles-and-workflow — done (673bb03)
-- Has: ui model/access-editor.ts (permissionRows, permissionOps, workflowOf, transitionOps, add/removeTransitionOps, newWorkflowOps, finalOps, initialOps, workflowDiagram, renderAccess), app/access-editor.tsx (PermissionsEditor, WorkflowEditor, Diagram) inside ObjectEditor (one draft per file)
-- patchYaml keeps unchanged hand-wrapped flow entries (wrappedEntries); golden fixtures/studio/purchase-request-access.yaml
-- Next step uses: useStudioDraft, studio item kinds (page), renderViews pattern for the text dump
-- Run: pnpm specdesk render --text examples/purchasing /studio/object/purchase_request
-- Decision: D-098; interim report docs/reports/2026-12-13-faz-7-ara-2.md
 
 ## Tried and dropped
 - (none)

@@ -52,3 +52,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm vitest run packages/cli/src/studio-apply.test.ts
 - Decision: D-097
 - Open: jobs runner and hook modules keep the startup model (ESM import cache) until restart
+
+### 06-roles-and-workflow — done (673bb03)
+- Has: ui model/access-editor.ts (permissionRows, permissionOps, workflowOf, transitionOps, add/removeTransitionOps, newWorkflowOps, finalOps, initialOps, workflowDiagram, renderAccess), app/access-editor.tsx (PermissionsEditor, WorkflowEditor, Diagram) inside ObjectEditor (one draft per file)
+- patchYaml keeps unchanged hand-wrapped flow entries (wrappedEntries); golden fixtures/studio/purchase-request-access.yaml
+- Next step uses: useStudioDraft, studio item kinds (page), renderViews pattern for the text dump
+- Run: pnpm specdesk render --text examples/purchasing /studio/object/purchase_request
+- Decision: D-098; interim report docs/reports/2026-12-13-faz-7-ara-2.md
