@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/07b-notifications-ui
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-5/08-scheduled-jobs
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 interim 3](reports/2026-12-13-faz-5-ara-3.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
@@ -39,12 +39,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06a-workflow-form](steps/faz-5/06a-workflow-form.md) | done | 56480d1 |
 | [06b-workflow-board-bulk](steps/faz-5/06b-workflow-board-bulk.md) | done | a09ae1b |
 | [07a-notifications-core](steps/faz-5/07a-notifications-core.md) | done | e74e0a8 |
-| [07b-notifications-ui](steps/faz-5/07b-notifications-ui.md) | pending | |
+| [07b-notifications-ui](steps/faz-5/07b-notifications-ui.md) | done | 1c51567 |
 | [08-scheduled-jobs](steps/faz-5/08-scheduled-jobs.md) | pending | |
 | [09-logic-e2e](steps/faz-5/09-logic-e2e.md) | pending | |
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 07b-notifications-ui — done (1c51567)
+- Has: ui/app/bell.tsx (Bell, INBOX_POLL_MS), ui/model/inbox.ts (inboxView, loadInbox), DataSource notifications/unreadCount/markRead/markAllRead (HTTP, node, fake), text renderInbox, cli route /_inbox (+ sample notifications)
+- Next step uses: `createNotifier`/`inAppChannel` from core for job results; records service for job writes
+- Run: npx vitest run --project ui packages/ui/src/app/bell.test.tsx
+- Decision: D-077
+- Open: none
 
 ### 07a-notifications-core — done (e74e0a8)
 - Has: core/src/notify (createNotifier, inAppChannel, emailOutboxChannel, membersWithRole, fillTitle; createInbox list/unread/markRead/markAllRead), sd_core.notifications + outbox, Transition.notify (WF008/WF009), HookContext.notify, server /_notifications routes + OpenAPI, ServerOptions.emailOutbox
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/board.test.tsx packages/ui/src/app/list-tools.test.tsx
 - Decision: D-075
 - Open: calendar color_by status does not use badge tones yet
-
-### 06a-workflow-form — done (56480d1)
-- Has: DataSource.transition (HTTP, node, fake), ui/model/workflow.ts (stateBadge, StateTone), FormViewModel.state + TransitionModel.sets, form.tsx transition buttons + confirm dialog
-- Next step uses: `stateBadge(def, value, lang)` for list/board badges, `source.transition(object, id, name, version)`, `transitionsFrom` for drop targets
-- Run: npx vitest run --project ui packages/ui/src/app/form.test.tsx
-- Decision: D-074
-- Open: step 06 split into 06a/06b
 
 ## Tried and dropped
 - (none)

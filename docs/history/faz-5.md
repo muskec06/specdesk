@@ -64,3 +64,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/core/src/data/transitions.test.ts examples/purchasing/src/api.test.ts
 - Decision: D-073
 - Open: UI buttons (06); hooks via ctx.records cannot run transitions yet
+
+### 06a-workflow-form — done (56480d1)
+- Has: DataSource.transition (HTTP, node, fake), ui/model/workflow.ts (stateBadge, StateTone), FormViewModel.state + TransitionModel.sets, form.tsx transition buttons + confirm dialog
+- Next step uses: `stateBadge(def, value, lang)` for list/board badges, `source.transition(object, id, name, version)`, `transitionsFrom` for drop targets
+- Run: npx vitest run --project ui packages/ui/src/app/form.test.tsx
+- Decision: D-074
+- Open: step 06 split into 06a/06b
