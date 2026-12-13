@@ -86,3 +86,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm -s evals (or npx vitest run --project node packages/evals)
 - Decision: D-088
 - Open: replay token numbers are a lower bound (no re-reading per turn); real numbers need faz-6/07
+
+### 08-faz-7-plani — done (97c793d)
+- Has: docs/steps/faz-7/01..10; Phase 6 table and notes in docs/history/faz-6.md; report docs/reports/2026-12-13-faz-6-faz-sonu.md
+- Next step uses: cli `patchYaml`, `appFile`, `checkDir` (packages/cli/src/mcp-write.ts, index.ts) for the studio API; server app in packages/server/src/app.ts
+- Run: pnpm -s test
+- Decision: studio is opt-in (`serve --studio`, admin only) and writes through the same YAML patcher as MCP
+- Open: OpenRouter baseline (user decides when, which models, what budget)

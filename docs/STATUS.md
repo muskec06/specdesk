@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-7/03a-object-fields
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-7/03b-object-settings
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 6 phase end](reports/2026-12-13-faz-6-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
 
@@ -29,7 +29,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-studio-api](steps/faz-7/01-studio-api.md) | done | c77c94b |
 | [02-studio-shell](steps/faz-7/02-studio-shell.md) | done | 81003c8 |
-| [03a-object-fields](steps/faz-7/03a-object-fields.md) | pending | |
+| [03a-object-fields](steps/faz-7/03a-object-fields.md) | done | c41e750 |
 | [03b-object-settings](steps/faz-7/03b-object-settings.md) | pending | |
 | [04-view-editor](steps/faz-7/04-view-editor.md) | pending | |
 | [05-apply-changes](steps/faz-7/05-apply-changes.md) | pending | |
@@ -40,6 +40,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-8-plani](steps/faz-7/10-faz-8-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 03a-object-fields — done (c41e750)
+- Has: ui model/object-editor.ts (objectFields, editOps, addFieldOps, removeFieldOps, renderObjectFields, FIELD_TYPES); app/object-editor.tsx (ObjectEditor in StudioPage for kind object); AppSource.studioFile/studioPatch; fakeSource({studioFiles, studioDiagnose}); render --text /studio/object/<name> adds the field table
+- Next step uses: FieldRow + editOps pattern for type settings; PatchOp {at,set|remove}; golden packages/cli/fixtures/studio/supplier-edited.yaml
+- Run: npx vitest run --project ui packages/ui/src/app/object-editor.test.tsx
+- Decision: D-093 (dry run returns text; patchYaml node values, no folding, unchanged lines kept)
+- Open: yaml is now in the UI bundle (could lazy-load the studio route later)
 
 ### 02-studio-shell — done (81003c8)
 - Has: packages/ui/src/model/studio.ts (studioModel, renderStudio, studioFile, StudioCheck); app/studio.tsx (StudioPage at /studio and /studio/:kind/:name); nav link when me.studio; AppSource.studioCheck?; fakeSource({studio}); server me.studio (authRoutes studioRole); render --text /studio[/<kind>/<name>]
@@ -54,13 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/cli/src/studio.test.ts
 - Decision: D-092 (backend injected into the server; content tags; role flag)
 - Open: model reload after writes moved to 05; deleting files not in the studio API yet
-
-### 08-faz-7-plani — done (97c793d)
-- Has: docs/steps/faz-7/01..10; Phase 6 table and notes in docs/history/faz-6.md; report docs/reports/2026-12-13-faz-6-faz-sonu.md
-- Next step uses: cli `patchYaml`, `appFile`, `checkDir` (packages/cli/src/mcp-write.ts, index.ts) for the studio API; server app in packages/server/src/app.ts
-- Run: pnpm -s test
-- Decision: studio is opt-in (`serve --studio`, admin only) and writes through the same YAML patcher as MCP
-- Open: OpenRouter baseline (user decides when, which models, what budget)
 
 ## Tried and dropped
 - (none)
