@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-7/02-studio-shell
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-7/03-object-editor
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 6 phase end](reports/2026-12-13-faz-6-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
 
@@ -28,7 +28,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-studio-api](steps/faz-7/01-studio-api.md) | done | c77c94b |
-| [02-studio-shell](steps/faz-7/02-studio-shell.md) | pending | |
+| [02-studio-shell](steps/faz-7/02-studio-shell.md) | done | 81003c8 |
 | [03-object-editor](steps/faz-7/03-object-editor.md) | pending | |
 | [04-view-editor](steps/faz-7/04-view-editor.md) | pending | |
 | [05-apply-changes](steps/faz-7/05-apply-changes.md) | pending | |
@@ -39,6 +39,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-8-plani](steps/faz-7/10-faz-8-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 02-studio-shell — done (81003c8)
+- Has: packages/ui/src/model/studio.ts (studioModel, renderStudio, studioFile, StudioCheck); app/studio.tsx (StudioPage at /studio and /studio/:kind/:name); nav link when me.studio; AppSource.studioCheck?; fakeSource({studio}); server me.studio (authRoutes studioRole); render --text /studio[/<kind>/<name>]
+- Next step uses: StudioPage's selected item (kind object → objects/<name>.yaml) as the editor slot; source needs studioFile/patch methods (HTTP: GET file, POST patch)
+- Run: npx vitest run --project ui packages/ui/src/app/studio.test.tsx
+- Decision: studio items are objects, views (one per object views file) and pages (views/_app.yaml); check groups link to their item
+- Open: UI model is the server's loaded model (old until 05); invalid spec on disk shows only in the check panel
 
 ### 01-studio-api — done (c77c94b)
 - Has: packages/server/src/studio.ts (studioRoutes, StudioBackend, StudioError, ST001–ST004); packages/cli/src/studio.ts (createStudioBackend, tagOf); serve --studio [--studio-role]
