@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-6/03b-scaffold-mcp
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-6/04-agent-guide
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 6 interim](reports/2026-12-13-faz-6-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5
 
@@ -31,7 +31,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-mcp-spec-write](steps/faz-6/02a-mcp-spec-write.md) | done | 0dcf478 |
 | [02b-mcp-data](steps/faz-6/02b-mcp-data.md) | done | c544066 |
 | [03a-scaffold-cli](steps/faz-6/03a-scaffold-cli.md) | done | 85c0dc7 |
-| [03b-scaffold-mcp](steps/faz-6/03b-scaffold-mcp.md) | pending | |
+| [03b-scaffold-mcp](steps/faz-6/03b-scaffold-mcp.md) | done | 95b2953 |
 | [04-agent-guide](steps/faz-6/04-agent-guide.md) | pending | |
 | [05-eval-harness](steps/faz-6/05-eval-harness.md) | pending | |
 | [06-eval-tasks](steps/faz-6/06-eval-tasks.md) | pending | |
@@ -39,6 +39,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [08-faz-7-plani](steps/faz-6/08-faz-7-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 03b-scaffold-mcp — done (95b2953)
+- Has: scaffold.ts `scaffold hook|workflow` (hookStub, scaffoldHook, scaffoldWorkflow); MCP tool `scaffold` (12 tools, tools/list 4481 bytes of 4.5 KB); goldens objects/order-after-logic.yaml, hooks/order.ts.txt
+- Next step uses: the full command/tool list (USAGE in cli/src/index.ts, tool names in mcp.test.ts) for llms.txt; CODES in spec/src/codes.ts for explain coverage
+- Run: npx vitest run --project node packages/cli/src/scaffold.test.ts packages/cli/src/mcp
+- Decision: D-086
+- Open: tools/list is at the 4.5 KB budget; a new tool needs shorter descriptions or a new budget
 
 ### 03a-scaffold-cli — done (85c0dc7)
 - Has: packages/cli/src/scaffold.ts (scaffoldCommand, parseFields, objectYaml, viewsYaml, addToMenu, SCAFFOLD_USAGE); goldens packages/cli/fixtures/scaffold; code SC001
@@ -54,14 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/cli/src/mcp
 - Decision: D-084 (dev user, budget 4.5 KB; D-081 budget changed)
 - Open: tests copying the example must skip hooks/tsconfig.json (extends a repo path; Vite fails on it)
-
-### 02a-mcp-spec-write — done (0dcf478)
-- Has: packages/cli/src/mcp-write.ts (registerWriteTools, appFile, patchYaml, hookSyntax); index.ts `checkDir(dir, {json, all, overrides})`; spec `loadSpecDir(dir, overrides)`; code HK002; cli deps typescript + yaml
-- Next step uses: register more tools in createMcpServer (mcp.ts) next to registerWriteTools; `checkDir` for check text; tests copy examples/purchasing to a temp dir (mcp-write.test.ts)
-- Measured: tools/list 2875 bytes (budget 3000: 02b must shorten descriptions or raise it, D-081)
-- Run: npx vitest run --project node packages/cli/src/mcp
-- Decision: D-083
-- Open: none
 
 ## Tried and dropped
 - (none)
