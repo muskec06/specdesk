@@ -1,6 +1,19 @@
-# Phase 4 — history
+# Phase 4 — handoff notes (archived)
 
-Old handoff notes moved out of STATUS.md.
+## Phase 4 — View language
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-view-spec](../steps/faz-4/01-view-spec.md) | done | b632bee |
+| [02-list-and-form-views](../steps/faz-4/02-list-and-form-views.md) | done | 3519ba6 |
+| [03-saved-filters-and-bulk-actions](../steps/faz-4/03-saved-filters-and-bulk-actions.md) | done | 9a07a8f |
+| [04-kanban](../steps/faz-4/04-kanban.md) | done | 902be30 |
+| [05-master-detail](../steps/faz-4/05-master-detail.md) | done | 81153ff |
+| [06-dashboard](../steps/faz-4/06-dashboard.md) | done | 3b22a43 |
+| [07-calendar](../steps/faz-4/07-calendar.md) | done | b84a865 |
+| [08-custom-page](../steps/faz-4/08-custom-page.md) | done | c8c2da2 |
+| [09-views-e2e](../steps/faz-4/09-views-e2e.md) | done | e2a21e2 |
+| [10-faz-5-plani](../steps/faz-4/10-faz-5-plani.md) | done | 217fcb5 |
 
 ### 01-view-spec — done (b632bee)
 - Has: packages/spec/src/views.ts (`parseViews`, `objectFields`, VIEW_SCHEMAS, BLOCK_SCHEMAS, VIEW_TYPES); model.ts ViewDef (list/form/kanban/calendar/master_detail), MenuGroup, PageDef, Block; SpecModel.views/menu/pages (optional); codes VW001–VW007; `specdesk schema views` (`viewsSummary`); fixtures spec/fixtures/views, views-errors; examples/purchasing/views (purchase_order list/form/board, _app.yaml menu)
@@ -42,3 +55,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/dashboard.test.tsx
 - Decision: D-059
 - Open: computed fields are not stored yet (Phase 5), so money KPIs over grand_total are empty in sample data; charts not yet looked at in a real browser (09-views-e2e)
+
+### 07-calendar — done (b84a865)
+- Has: ui model/calendar.ts (calendarRange, calendarState, calendarQueries, calendarView, loadCalendarView, reschedule, addDays), app/calendar.tsx (CalendarPage), renderCalendar; CLI `/<object>/views/<calendar>?_at=&_mode=`; examples purchase_order `schedule` view; filters.ts treats `_`-keys as page state
+- Next step uses: view pages share `ViewTabs`/`FilterBar` (list.tsx); `TAB_TYPES` (views.ts); `page` blocks in model/dashboard.ts
+- Run: npx vitest run --project ui packages/ui/src/app/calendar.test.tsx
+- Decision: D-060
+- Open: datetime records are placed by their UTC day; no time grid in week mode

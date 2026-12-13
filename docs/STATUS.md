@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 10-faz-5-plani
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-13 Phase 4 interim 2](reports/2026-12-13-faz-4-ara-2.md)
-**Completed phases:** 0, 1, 2, 3
+**Next step:** faz-5/01-expression-language
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-13 Phase 4 phase end](reports/2026-12-13-faz-4-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4
 
 ## Phases
 
@@ -16,36 +16,43 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 1 | Data layer (spec → schema, CRUD) | done |
 | 2 | API and authorization | done |
 | 3 | UI core (shell, list, form) | done |
-| 4 | View language (kanban, master-detail, dashboard, custom page) | active |
-| 5 | Business logic (hooks, workflow, computed fields) | pending |
+| 4 | View language (kanban, master-detail, dashboard, custom page) | done |
+| 5 | Business logic (hooks, workflow, computed fields) | active |
 | 6 | Agent tooling (MCP, scaffold, eval) | pending |
 | 7 | Low-code studio | pending |
 | 8 | Reports, print, files, i18n | pending |
 | 9 | Productization (Docker, docs, demo) | pending |
 
-## Phase 4 — View language
+## Phase 5 — Business logic
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-view-spec](steps/faz-4/01-view-spec.md) | done | b632bee |
-| [02-list-and-form-views](steps/faz-4/02-list-and-form-views.md) | done | 3519ba6 |
-| [03-saved-filters-and-bulk-actions](steps/faz-4/03-saved-filters-and-bulk-actions.md) | done | 9a07a8f |
-| [04-kanban](steps/faz-4/04-kanban.md) | done | 902be30 |
-| [05-master-detail](steps/faz-4/05-master-detail.md) | done | 81153ff |
-| [06-dashboard](steps/faz-4/06-dashboard.md) | done | 3b22a43 |
-| [07-calendar](steps/faz-4/07-calendar.md) | done | b84a865 |
-| [08-custom-page](steps/faz-4/08-custom-page.md) | done | c8c2da2 |
-| [09-views-e2e](steps/faz-4/09-views-e2e.md) | done | e2a21e2 |
-| [10-faz-5-plani](steps/faz-4/10-faz-5-plani.md) | pending | |
+| [01-expression-language](steps/faz-5/01-expression-language.md) | pending | |
+| [02-computed-fields](steps/faz-5/02-computed-fields.md) | pending | |
+| [03-hook-api](steps/faz-5/03-hook-api.md) | pending | |
+| [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
+| [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | pending | |
+| [06-workflow-ui](steps/faz-5/06-workflow-ui.md) | pending | |
+| [07-notifications](steps/faz-5/07-notifications.md) | pending | |
+| [08-scheduled-jobs](steps/faz-5/08-scheduled-jobs.md) | pending | |
+| [09-logic-e2e](steps/faz-5/09-logic-e2e.md) | pending | |
+| [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 10-faz-5-plani — done (217fcb5)
+- Has: docs/steps/faz-5/01..10; D-063 (expression language), D-064 (hook API); phase report docs/reports/2026-12-13-faz-4-faz-sonu.md; Phase 4 table + notes in docs/history/faz-4.md
+- Next step uses: computed exprs in examples/purchasing objects (`sum(lines.qty * lines.estimated_price)`, `qty * price`, `subtotal + tax_total`); `computed` is still unchecked text in packages/spec model
+- Run: pnpm -s specdesk check examples/purchasing
+- Decision: D-063, D-064; Node 22.23 imports `.ts` hooks without flags (checked)
+- Open: `schema` summary has 9 bytes left (2191/2200) — shorten before adding expression/workflow lines; DECISIONS.md is 70 lines but has no changed decisions to archive
 
 ### 09-views-e2e — done (e2a21e2)
 - Has: examples views/item.yaml (list, form sections, `by_unit` board); ui-e2e "a buyer works with views" (board move, filter + saved filter, bulk set, dashboard); scripts/ui-smoke.mjs seeds items/orders via API, screenshots 4-board, 5-dashboard, 6-home-page; charts.tsx value labels
 - Next step uses: render --text sizes (bytes): / 173, /p/home 1048, /p/overview 492, PO list 601, PO form 641, PO board 467, PO calendar 331, supplier browse 698, item board 302
 - Run: npx vitest run --project ui-e2e; pnpm smoke:ui
 - Decision: D-062
-- Open: nightly smoke on GitHub runs after this push (dispatch); "Order value" KPI empty until computed fields are stored (Phase 5)
+- Open: nightly smoke green on GitHub (dispatch); "Order value" KPI empty until computed fields are stored (Phase 5)
 
 ### 08-custom-page — done (c8c2da2)
 - Has: ui/model/markdown.ts (parseMarkdown, markdownLines, safeHref), app/markdown.tsx (Markdown), model/dashboard.ts linkAllowed; `home` page is the `/` start screen; pages in palette
@@ -53,13 +60,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/page.test.tsx
 - Decision: D-061 (safe markdown subset, link visibility by screen permission, `home` page)
 - Open: markdown links in text blocks are not checked by `specdesk check`; TR text render shows "this ay" (English keywords + localized period)
-
-### 07-calendar — done (b84a865)
-- Has: ui model/calendar.ts (calendarRange, calendarState, calendarQueries, calendarView, loadCalendarView, reschedule, addDays), app/calendar.tsx (CalendarPage), renderCalendar; CLI `/<object>/views/<calendar>?_at=&_mode=`; examples purchase_order `schedule` view; filters.ts treats `_`-keys as page state
-- Next step uses: view pages share `ViewTabs`/`FilterBar` (list.tsx); `TAB_TYPES` (views.ts); `page` blocks in model/dashboard.ts
-- Run: npx vitest run --project ui packages/ui/src/app/calendar.test.tsx
-- Decision: D-060
-- Open: datetime records are placed by their UTC day; no time grid in week mode
 
 ## Tried and dropped
 - (none)

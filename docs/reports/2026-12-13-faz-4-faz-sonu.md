@@ -12,7 +12,7 @@ opens the board, dashboard and home page (first real-browser look at the charts:
 | Step | Commit | One sentence |
 | --- | --- | --- |
 | 09-views-e2e | e2a21e2 | Item views; buyer scenario over HTTP (board, saved filter, bulk, dashboard); smoke screenshots. |
-| 10-faz-5-plani | (this push) | Phase 5 steps; expression language (D-063) and hook API (D-064) decided. |
+| 10-faz-5-plani | 217fcb5 | Phase 5 steps; expression language (D-063) and hook API (D-064) decided. |
 
 ## Metrics
 | Metric | Value | Previous | Target |
