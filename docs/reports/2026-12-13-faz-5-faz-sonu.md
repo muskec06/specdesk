@@ -14,7 +14,7 @@ The purchasing example runs the full chain over HTTP and in a real browser: requ
 | 07b-notifications-ui | 1c51567 | Header bell with unread count, inbox panel, `render --text /_inbox`. |
 | 08-scheduled-jobs | 336c6a0 | `jobs:` in app.yaml, own cron parser, leased runner in serve, `specdesk jobs`. |
 | 09-logic-e2e | e672b10 | UI scenario over HTTP, hook/transition timings, smoke runs a transition and the bell. |
-| 10-faz-6-plani | (this commit) | Phase 6 steps; eval harness (D-080) and MCP (D-081) decided. |
+| 10-faz-6-plani | 3807e2a | Phase 6 steps; eval harness (D-080) and MCP (D-081) decided. |
 
 ## Metrics
 | Metric | Value | Previous | Target |
