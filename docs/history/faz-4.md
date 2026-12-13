@@ -7,3 +7,10 @@ Old handoff notes moved out of STATUS.md.
 - Next step uses: `model.views` (find by object+name), FormViewDef.layout/rules, ListViewDef.columns/sort/filter/page_size, `model.menu`; views.ts in ui (`navigation`, `listView`, `formView`)
 - Run: pnpm specdesk check examples/purchasing
 - Decision: D-054; D-008 moved to docs/history/decisions-archive.md (60-line rule)
+
+### 02-list-and-form-views — done (3519ba6)
+- Has: ui model/views.ts (listViews, listQuery, navGroups, formView sections+rules), filters.ts (withDefaults, matches); app/list.tsx view tabs, app/form.tsx Sections (labelled sections, 1–3 column grid, tablist); route `/<object>/views/<name>`; text render sections/tabs/nav groups
+- Next step uses: `listQuery(model, object, query, view)`, `findView`, `ListPage({def, view})`, `withoutViews(model)` (testing) for D-043-default tests
+- Run: npx vitest run --project ui packages/ui/src/app/views.test.tsx
+- Decision: D-055 (base filter, view defaults, client-side rules, "Other" section)
+- Open: menu icons not in the view spec yet (no icon set chosen); non-list views on `/views/` redirect to the list until 04–07

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-4/05-master-detail
-**Report counter:** 0/4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-4/06-dashboard
+**Report counter:** 1/4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 4 interim](reports/2026-12-13-faz-4-ara.md)
 **Completed phases:** 0, 1, 2, 3
 
@@ -31,7 +31,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-list-and-form-views](steps/faz-4/02-list-and-form-views.md) | done | 3519ba6 |
 | [03-saved-filters-and-bulk-actions](steps/faz-4/03-saved-filters-and-bulk-actions.md) | done | 9a07a8f |
 | [04-kanban](steps/faz-4/04-kanban.md) | done | 902be30 |
-| [05-master-detail](steps/faz-4/05-master-detail.md) | pending | |
+| [05-master-detail](steps/faz-4/05-master-detail.md) | done | 81153ff |
 | [06-dashboard](steps/faz-4/06-dashboard.md) | pending | |
 | [07-calendar](steps/faz-4/07-calendar.md) | pending | |
 | [08-custom-page](steps/faz-4/08-custom-page.md) | pending | |
@@ -39,6 +39,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-5-plani](steps/faz-4/10-faz-5-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-master-detail — done (81153ff)
+- Has: ui model/views.ts (loadRelated, prefillOf, RelatedListModel, formView `prefill`, loadFormView fills `related`), app/master-detail.tsx (MasterDetailPage, listbox + FormPage), form.tsx RelatedLists; spec link `filter` (SD044) used by LinkPicker/pickQuery; CLI `/<object>/views/<name>/<id|@n>`; examples views/supplier.yaml (browse, related POs), views/purchase_request.yaml
+- Next step uses: `objectDef/fieldOf/cell/fmtOf`, `ViewTabs`, `TAB_TYPES` in views.ts (add calendar there)
+- Run: npx vitest run --project ui packages/ui/src/app/master-detail.test.tsx
+- Decision: D-058 (link filter in picker only; related create via URL pre-fill)
+- Open: link filters are not checked by the server on save; no `$field` references in link filters
 
 ### 04-kanban — done (902be30)
 - Has: ui model/board.ts (boardQuery, boardView, loadBoardView, moveCard, BOARD_LIMIT), app/board.tsx (BoardPage: drag, keyboard lift/move/drop, rollback alert), text renderBoard; route `/<object>/views/<kanban>`; ViewTabs/FilterBar exported from list.tsx; tabs list list+kanban views
@@ -53,13 +60,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/list-tools.test.tsx
 - Decision: D-056 (sharing needs create permission; bulk = one request per row)
 - Open: text render prints `saved ...` in the header and a `selection:` line; saved filters are not shown in the e2e flow yet
-
-### 02-list-and-form-views — done (3519ba6)
-- Has: ui model/views.ts (listViews, listQuery, navGroups, formView sections+rules), filters.ts (withDefaults, matches); app/list.tsx view tabs, app/form.tsx Sections (labelled sections, 1–3 column grid, tablist); route `/<object>/views/<name>`; text render sections/tabs/nav groups
-- Next step uses: `listQuery(model, object, query, view)`, `findView`, `ListPage({def, view})`, `withoutViews(model)` (testing) for D-043-default tests
-- Run: npx vitest run --project ui packages/ui/src/app/views.test.tsx
-- Decision: D-055 (base filter, view defaults, client-side rules, "Other" section)
-- Open: menu icons not in the view spec yet (no icon set chosen); non-list views on `/views/` redirect to the list until 04–07
 
 ## Tried and dropped
 - (none)
