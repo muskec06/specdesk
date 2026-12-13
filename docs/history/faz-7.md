@@ -106,3 +106,9 @@ Old handoff notes moved out of STATUS.md.
 - Next step uses: every studio editor writes through useStudioDraft → patch ops; YAML source view (08) can reuse PUT /_studio/file
 - Run: pnpm specdesk render --text examples/purchasing /studio/app/menu
 - Decision: D-100
+
+### 10-faz-8-plani — done (6b3696c)
+- What's there: docs/steps/faz-8/01..11 (files, attachment UI, export, import, report spec/UI, print, PDF, app i18n, e2e, Phase 9 plan); Phase 7 table and notes in docs/history/faz-7.md; report docs/reports/2026-12-13-faz-7-faz-sonu.md
+- Next step uses: `attachment` field type (spec, validate.ts metadata only today), Fastify app in packages/server/src/app.ts
+- Run: python3 scripts/progress.py
+- Open: PDF approach is decided in faz-8/08 (license, image size); field rename vs views (VW002)
