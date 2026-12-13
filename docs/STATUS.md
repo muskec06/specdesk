@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/03b-hook-runtime
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-5/04-workflow-spec
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 interim](reports/2026-12-13-faz-5-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
@@ -33,7 +33,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02c-computed-in-ui](steps/faz-5/02c-computed-in-ui.md) | done | ae04340 |
 | [02d-computed-backfill](steps/faz-5/02d-computed-backfill.md) | done | 9705676 |
 | [03a-hook-spec](steps/faz-5/03a-hook-spec.md) | done | 1e42edf |
-| [03b-hook-runtime](steps/faz-5/03b-hook-runtime.md) | pending | |
+| [03b-hook-runtime](steps/faz-5/03b-hook-runtime.md) | done | 7954df3 |
 | [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
 | [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | pending | |
 | [06-workflow-ui](steps/faz-5/06-workflow-ui.md) | pending | |
@@ -43,6 +43,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 03b-hook-runtime — done (7954df3)
+- Has: core/src/hooks (types: HookContext, HookFailure, HookError; load: loadHooks), records.ts runHooks in insert/update/remove; server errors HookFailure→422, HookError→500 AP501; serve loads hooks
+- Next step uses: `createRecordService(db, model, { hooks })`, `ctx.records`, `ctx.fail(field, code, msg)`, `loadHooks(appDir, model)`
+- Run: npx vitest run --project node packages/core/src/hooks examples/purchasing/src/api.test.ts
+- Decision: D-071 (hook order, system writes in the same transaction, error mapping)
+- Open: e2e global-setup does not load hooks
 
 ### 03a-hook-spec — done (1e42edf)
 - Has: spec schema HOOK_EVENTS/HookEvent + object `hooks`; model ObjectDef.hooks (arrays); load.ts exportsOf/checkHooks (HK001), fs.ts reads hooks/*.ts; summary hooks line (2181 bytes, 19 left); examples hooks/purchase_order.ts (check_dates) + hooks/tsconfig.json in the root build
@@ -57,13 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/core/src/migrate/migrate.test.ts
 - Decision: D-069
 - Open: existing databases get a one-time recompute of all computed fields on the next apply (snapshots had no expressions)
-
-### 02c-computed-in-ui — done (ae04340)
-- Has: spec/src/compute.ts (moved from core; core/data/compute.ts re-exports), ui model/views.ts formView live computed values (`FormField.computed`), app/form.tsx fetchFor + table rows from the view model; render `Label = value`
-- Next step uses: `computePlan(def)` / `computeRows` / `computeTop` for backfill in batches (02d); physical schema in core/schema/physical.ts
-- Run: npx vitest run --project ui packages/ui/src/app/editors.test.tsx
-- Decision: D-068
-- Open: no top-level fetch in the example (only child rows); a failed fetch read in the UI is silent
 
 ## Tried and dropped
 - (none)

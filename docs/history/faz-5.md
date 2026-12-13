@@ -22,3 +22,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/core/src/data/compute.test.ts
 - Decision: D-067
 - Open: no API-level test for DV013 (core covers it); schema summary has 17 bytes left
+
+### 02c-computed-in-ui — done (ae04340)
+- Has: spec/src/compute.ts (moved from core; core/data/compute.ts re-exports), ui model/views.ts formView live computed values (`FormField.computed`), app/form.tsx fetchFor + table rows from the view model; render `Label = value`
+- Next step uses: `computePlan(def)` / `computeRows` / `computeTop` for backfill in batches (02d); physical schema in core/schema/physical.ts
+- Run: npx vitest run --project ui packages/ui/src/app/editors.test.tsx
+- Decision: D-068
+- Open: no top-level fetch in the example (only child rows); a failed fetch read in the UI is silent
