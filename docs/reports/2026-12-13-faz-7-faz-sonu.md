@@ -7,7 +7,7 @@ Phase 7 is finished. The low-code studio in the browser edits the whole app: obj
 | Step | Commit | One sentence |
 | --- | --- | --- |
 | 09-studio-e2e | 3d76662 | Browser e2e of the full studio flow, an eval that extends a studio-made app via MCP, /studio in the smoke run |
-| 10-faz-8-plani | (this push) | Phase 8 step files (11 steps), Phase 7 history, this report |
+| 10-faz-8-plani | 6b3696c | Phase 8 step files (11 steps), Phase 7 history, this report |
 
 Phase 7 overall: 13 steps (01, 02, 03a/b, 04a/b, 05, 06, 07a/b, 08, 09, 10); interim reports ara, ara-2, ara-3.
 
