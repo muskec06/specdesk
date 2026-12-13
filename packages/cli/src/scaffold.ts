@@ -7,7 +7,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { FIELD_TYPES, RESERVED_FIELD_NAMES } from '@specdesk/spec';
+import { FIELD_TYPES, HOOK_EVENTS, RESERVED_FIELD_NAMES } from '@specdesk/spec';
 import { isMap, isSeq, parseDocument, YAMLSeq } from 'yaml';
 import { checkDir, type CliResult } from './index.js';
 
@@ -16,6 +16,8 @@ export const SCAFFOLD_USAGE = [
   '       specdesk scaffold object <dir> <name> --fields "<f>,<f>,..."',
   '  field: name:type  then  >target (link)  =a|b|c (select)  ! (required)',
   '  e.g. "code:text!,qty:decimal,supplier:link>supplier!,status:select=draft|done"',
+  '       specdesk scaffold hook <dir> <object> <event> <name>',
+  '       specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]',
 ].join('\n');
 
 const NAME = /^[a-z][a-z0-9_]{0,62}$/;
@@ -24,10 +26,7 @@ const COMPACT_TYPES = FIELD_TYPES.filter((t) => t !== 'table');
 const usage = (message: string): CliResult => ({
   code: 2,
   stdout: '',
-  stderr: `cli ${message}\n  hint: ${SCAFFOLD_USAGE.split('\n')
-    .slice(0, 2)
-    .map((l) => l.replace(/^\s*(usage: )?/, ''))
-    .join(' | ')}`,
+  stderr: `cli ${message}\n  hint: run 'specdesk scaffold' for the syntax`,
 });
 
 export interface CompactField {
@@ -189,13 +188,119 @@ async function scaffoldObject(dir: string, name: string, fieldSpec: string): Pro
   return { ...r, stdout: `wrote ${wrote.join(', ')}\n${r.stdout}` };
 }
 
+/** The object spec file and its parsed document, or a usage error. */
+async function objectDoc(dir: string, object: string) {
+  const file = join(dir, 'objects', `${object}.yaml`);
+  if (!NAME.test(object) || !existsSync(file))
+    return usage(`no object '${object}' (objects/${object}.yaml)`);
+  return { file, doc: parseDocument(await readFile(file, 'utf8')) };
+}
+
+const HOOK_HEADER = "import type { HookContext, HookDoc } from '@specdesk/core';\n";
+
+/** A typed stub for one hook event (D-086). */
+export function hookStub(event: string, name: string): string {
+  const body = event.startsWith('before')
+    ? "  // ctx.fail('field', 'XX001', 'message') stops the write with a field error\n"
+    : '  // ctx.records reads and writes other records in the same transaction\n';
+  const sync = event.startsWith('before') ? 'void' : 'Promise<void>';
+  const kw = event.startsWith('before') ? 'function' : 'async function';
+  return `\n/** ${event}: describe what it does. */\nexport ${kw} ${name}(ctx: HookContext, doc: HookDoc): ${sync} {\n${body}}\n`;
+}
+
+async function scaffoldHook(dir: string, object: string, event: string, name: string) {
+  if (!(HOOK_EVENTS as readonly string[]).includes(event))
+    return usage(`unknown event '${event}'; events: ${HOOK_EVENTS.join(', ')}`);
+  if (!/^[a-z_][a-z0-9_]*$/i.test(name)) return usage(`bad hook name '${name}'`);
+  const o = await objectDoc(dir, object);
+  if ('code' in o) return o;
+  const hookFile = join(dir, 'hooks', `${object}.ts`);
+  const old = existsSync(hookFile) ? await readFile(hookFile, 'utf8') : HOOK_HEADER;
+  if (new RegExp(`^export\\s+(async\\s+)?function\\s+${name}\\b`, 'm').test(old))
+    return usage(`hooks/${object}.ts already exports '${name}'`);
+  const cur: unknown = o.doc.getIn(['hooks', event]);
+  const names =
+    cur === undefined
+      ? []
+      : Array.isArray(cur)
+        ? cur
+        : isSeq(cur)
+          ? (cur.toJSON() as unknown[])
+          : [cur];
+  if (!o.doc.has('hooks')) o.doc.set('hooks', o.doc.createNode({}));
+  const value = names.length ? o.doc.createNode([...names.map(String), name]) : name;
+  if (typeof value !== 'string') value.flow = true;
+  o.doc.setIn(['hooks', event], value);
+  await mkdir(join(dir, 'hooks'), { recursive: true });
+  await writeFile(hookFile, old + hookStub(event, name));
+  await writeFile(o.file, o.doc.toString({ lineWidth: 120 }));
+  const r = await checkDir(dir);
+  return {
+    ...r,
+    stdout: `wrote objects/${object}.yaml (hooks.${event}), hooks/${object}.ts\n${r.stdout}`,
+  };
+}
+
+async function scaffoldWorkflow(dir: string, object: string, states: string[], field: string) {
+  if (
+    states.length < 2 ||
+    !states.every((x) => NAME.test(x)) ||
+    new Set(states).size < states.length
+  )
+    return usage('--states needs two or more different lower_snake_case states');
+  if (!NAME.test(field)) return usage(`bad field name '${field}'`);
+  const o = await objectDoc(dir, object);
+  if ('code' in o) return o;
+  if (o.doc.has('workflow'))
+    return usage(`${object} already has a workflow; edit objects/${object}.yaml`);
+  const f: unknown = o.doc.getIn(['fields', field]);
+  if (f === undefined) {
+    const node = o.doc.createNode({
+      type: 'select',
+      options: states,
+      default: states[0],
+      readonly: true,
+    });
+    node.flow = true;
+    o.doc.setIn(['fields', field], node);
+  } else {
+    const def = (isMap(f) ? f.toJSON() : f) as Record<string, unknown>;
+    const opts = Array.isArray(def['options'])
+      ? def['options'].map((x) =>
+          typeof x === 'object' && x ? String((x as { value: unknown }).value) : String(x),
+        )
+      : [];
+    if (def['type'] !== 'select' || states.some((x) => !opts.includes(x)))
+      return usage(`'${field}' must be a select with options ${states.join(', ')}`);
+    o.doc.setIn(['fields', field, 'readonly'], true);
+  }
+  const transitions = Object.fromEntries(
+    states.slice(1).map((to, i) => [to, { from: states[i]!, to }]),
+  );
+  const wf = o.doc.createNode({ field, final: [states[states.length - 1]], transitions });
+  for (const t of Object.keys(transitions)) {
+    const n = wf.getIn(['transitions', t], true) as { flow?: boolean };
+    n.flow = true;
+  }
+  (wf.get('final', true) as { flow?: boolean }).flow = true;
+  o.doc.set('workflow', wf);
+  await writeFile(o.file, o.doc.toString({ lineWidth: 120 }));
+  const r = await checkDir(dir);
+  return { ...r, stdout: `wrote objects/${object}.yaml (workflow on ${field})\n${r.stdout}` };
+}
+
 export async function scaffoldCommand(args: readonly string[]): Promise<CliResult> {
   let parsed;
   try {
     parsed = parseArgs({
       args: [...args],
       allowPositionals: true,
-      options: { roles: { type: 'string' }, fields: { type: 'string' } },
+      options: {
+        roles: { type: 'string' },
+        fields: { type: 'string' },
+        states: { type: 'string' },
+        field: { type: 'string' },
+      },
     });
   } catch (e) {
     return usage((e as Error).message.split('\n')[0]!);
@@ -210,5 +315,13 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
     if (!v.fields) return usage('object needs --fields');
     return scaffoldObject(p[1]!, p[2]!, v.fields);
   }
-  return usage(p[0] ? `bad scaffold command '${p.join(' ')}'` : 'scaffold needs app or object');
+  if (p[0] === 'hook' && p.length === 5) return scaffoldHook(p[1]!, p[2]!, p[3]!, p[4]!);
+  if (p[0] === 'workflow' && p.length === 3) {
+    if (!v.states) return usage('workflow needs --states a,b,c');
+    const states = v.states.split(',').map((x) => x.trim());
+    return scaffoldWorkflow(p[1]!, p[2]!, states, v.field ?? 'status');
+  }
+  return usage(
+    p[0] ? `bad scaffold command '${p.join(' ')}'` : 'scaffold needs app, object, hook or workflow',
+  );
 }

@@ -160,7 +160,7 @@ export function registerDataTools(
     'data',
     {
       description:
-        'Records as the app user: op list (query "status=draft&sort=-x&limit=5"), get, insert, update (version), transition (name, version).',
+        'Records as the app user: list (query "status=draft&sort=-x"), get, insert, update/transition (+version).',
       inputSchema: {
         op: z.enum(['list', 'get', 'insert', 'update', 'transition']),
         object: z.string(),

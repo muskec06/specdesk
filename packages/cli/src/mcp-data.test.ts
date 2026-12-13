@@ -122,6 +122,50 @@ describe('specdesk mcp (database and data tools)', () => {
     expect(r.text).toContain('Name*: urgent');
   }, 60_000);
 
+  it('scaffolds an object with a workflow and a hook, then runs it', async () => {
+    const call = await connect({ pglite });
+    const o = await call('scaffold', {
+      kind: 'object',
+      object: 'job',
+      fields: 'title:text!,hours:int',
+    });
+    expect(o.text).toMatch(
+      /^wrote objects\/job.yaml, views\/job.yaml, views\/_app.yaml \(menu\)\nok /,
+    );
+    expect(
+      (await call('scaffold', { kind: 'workflow', object: 'job', states: 'open,done' })).error,
+    ).toBe(false);
+    expect(
+      (await call('scaffold', { kind: 'hook', object: 'job', event: 'before_save', name: 'limit' }))
+        .error,
+    ).toBe(false);
+    await call('hook_write', {
+      path: 'hooks/job.ts',
+      code: "import type { HookContext, HookDoc } from '@specdesk/core';\nexport function limit(ctx: HookContext, doc: HookDoc): void {\n  if (Number(doc['hours']) > 8) ctx.fail('hours', 'JOB01', 'at most 8 hours');\n}\n",
+    });
+    expect((await call('db_apply')).error).toBe(false);
+    expect(
+      (await call('data', { op: 'insert', object: 'job', values: { title: 'x', hours: 9 } })).text,
+    ).toBe('job.hours JOB01 at most 8 hours');
+    const job = await call('data', {
+      op: 'insert',
+      object: 'job',
+      values: { title: 'Fix', hours: 2 },
+    });
+    expect(job.text).toMatch(/ v1 title=Fix hours=2 status=open$/);
+    const done = await call('data', {
+      op: 'transition',
+      object: 'job',
+      id: job.text.split(' ')[0],
+      name: 'done',
+      version: 1,
+    });
+    expect(done.text).toMatch(/ v2 .*status=done$/);
+    expect(
+      (await call('scaffold', { kind: 'object', object: 'x', fields: 'a:nope' })).text,
+    ).toContain('SC001');
+  }, 60_000);
+
   it('acts as the given user: permissions apply', async () => {
     const db = await createPgliteDb(pglite);
     const pf = createPlatform(db);

@@ -35,6 +35,7 @@ describe('specdesk mcp (read tools)', () => {
       'objects',
       'render',
       'explain',
+      'scaffold',
       'spec_write',
       'spec_patch',
       'hook_write',

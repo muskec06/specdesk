@@ -6,7 +6,13 @@
 import { parseArgs } from 'node:util';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { loadSpecDir, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  HOOK_EVENTS,
+  loadSpecDir,
+  type Field,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { z } from 'zod';
 import type { CliResult } from './index.js';
 import { DEV_USER, registerDataTools } from './mcp-data.js';
@@ -103,7 +109,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'check',
     {
-      description: 'Validate the app spec: `file:line code message` lines.',
+      description: 'Check the spec: `file:line code message` lines.',
       inputSchema: { all: z.boolean().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -112,8 +118,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'objects',
     {
-      description:
-        'Objects of the app; with `object`, its fields, permissions, hooks, transitions, views.',
+      description: 'Objects; with `object`: fields, permissions, hooks, transitions, views.',
       inputSchema: { object: z.string().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -131,7 +136,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'render',
     {
-      description: 'A screen as text, e.g. route /purchase_order/@1 (route / lists all routes).',
+      description: 'A screen as text, e.g. /order/@1 or /order/new.',
       inputSchema: {
         route: z.string(),
         as: z.string().optional(),
@@ -155,11 +160,35 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'explain',
     {
-      description: 'Explain a diagnostic code and its fix (no code: list all).',
+      description: 'Explain a code and its fix (no code: list all).',
       inputSchema: { code: z.string().optional() },
       annotations: { readOnlyHint: true },
     },
     async ({ code }) => text(await run(['explain', ...(code ? [code] : [])])),
+  );
+  server.registerTool(
+    'scaffold',
+    {
+      description: 'Add an object (fields "a:text!,b:link>x,c:select=p|q"), hook stub or workflow.',
+      inputSchema: {
+        kind: z.enum(['object', 'hook', 'workflow']),
+        object: z.string(),
+        fields: z.string().optional(),
+        event: z.enum(HOOK_EVENTS).optional(),
+        name: z.string().optional(),
+        states: z.string().optional(),
+      },
+    },
+    async ({ kind, object, fields, event, name, states }) =>
+      text(
+        await run(
+          kind === 'object'
+            ? ['scaffold', 'object', dir, object, '--fields', fields ?? '']
+            : kind === 'hook'
+              ? ['scaffold', 'hook', dir, object, event ?? '', name ?? '']
+              : ['scaffold', 'workflow', dir, object, '--states', states ?? ''],
+        ),
+      ),
   );
   registerWriteTools(server, dir);
   registerDataTools(server, opts, run);

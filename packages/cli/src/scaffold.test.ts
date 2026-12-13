@@ -67,6 +67,58 @@ describe('specdesk scaffold', () => {
     expect(screen.stdout).toContain('Status: Draft');
   }, 60_000);
 
+  it('adds a workflow and hook stubs', async () => {
+    const wf = await run(['scaffold', 'workflow', app, 'order', '--states', 'draft,sent']);
+    expect(wf.stdout).toBe(
+      'wrote objects/order.yaml (workflow on status)\nok shop: 3 objects, 8 fields, 2 views',
+    );
+    await run(['scaffold', 'hook', app, 'order', 'before_save', 'check_qty']);
+    await run(['scaffold', 'hook', app, 'order', 'before_save', 'check_more']);
+    const h = await run(['scaffold', 'hook', app, 'order', 'after_save', 'log_it']);
+    expect(h.stdout).toMatch(
+      /^wrote objects\/order.yaml \(hooks.after_save\), hooks\/order.ts\nok /,
+    );
+    golden('objects/order.yaml', 'objects/order-after-logic.yaml');
+    golden('hooks/order.ts', 'hooks/order.ts.txt');
+    const cnew = await run([
+      'scaffold',
+      'object',
+      app,
+      'ticket',
+      '--fields',
+      'state:select=open|closed',
+    ]);
+    expect(cnew.code).toBe(0);
+    expect(
+      (
+        await run([
+          'scaffold',
+          'workflow',
+          app,
+          'ticket',
+          '--states',
+          'open,closed',
+          '--field',
+          'state',
+        ])
+      ).code,
+    ).toBe(0);
+    const bad = [
+      ['workflow', app, 'order', '--states', 'a,b'],
+      ['workflow', app, 'order', '--states', 'a'],
+      ['hook', app, 'order', 'before_save', 'check_qty'],
+      ['hook', app, 'nope', 'before_save', 'x'],
+      ['hook', app, 'order', 'on_save', 'x'],
+    ].map(async (a) => (await run(['scaffold', ...a])).stderr.split('\n')[0]);
+    expect(await Promise.all(bad)).toEqual([
+      'cli order already has a workflow; edit objects/order.yaml',
+      'cli --states needs two or more different lower_snake_case states',
+      "cli hooks/order.ts already exports 'check_qty'",
+      "cli no object 'nope' (objects/nope.yaml)",
+      "cli unknown event 'on_save'; events: before_save, after_save, before_delete, after_delete",
+    ]);
+  });
+
   it('reports bad field specs with positions', async () => {
     const r = await run([
       'scaffold',

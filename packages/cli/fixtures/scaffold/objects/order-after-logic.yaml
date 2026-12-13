@@ -1,0 +1,17 @@
+object: order
+fields:
+  supplier: { type: link, to: supplier, required: true }
+  qty: { type: decimal }
+  status: { type: select, options: [ draft, sent ], default: draft, readonly: true }
+  notes: { type: longtext }
+permissions:
+  clerk: all
+  manager: all
+workflow:
+  field: status
+  final: [ sent ]
+  transitions:
+    sent: { from: draft, to: sent }
+hooks:
+  before_save: [ check_qty, check_more ]
+  after_save: log_it

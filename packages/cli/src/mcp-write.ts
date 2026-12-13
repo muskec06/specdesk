@@ -100,8 +100,7 @@ export function registerWriteTools(server: McpServer, dir: string): void {
   server.registerTool(
     'spec_write',
     {
-      description:
-        'Write a whole spec file (app.yaml, objects/*.yaml, views/*.yaml); returns check.',
+      description: 'Write app.yaml, objects/*.yaml or views/*.yaml; returns check.',
       inputSchema: { path: z.string(), yaml: z.string(), dry_run: z.boolean().optional() },
     },
     async ({ path, yaml, dry_run }) => {
@@ -113,8 +112,7 @@ export function registerWriteTools(server: McpServer, dir: string): void {
   server.registerTool(
     'spec_patch',
     {
-      description:
-        'Change keys of a spec file, comments kept: ops [{at: "fields.qty.min", set: 0} | {at, remove: true}]; returns check.',
+      description: 'Patch a spec file: ops [{at: "fields.qty.min", set: 0} | {at, remove: true}].',
       inputSchema: {
         path: z.string(),
         ops: z
@@ -142,8 +140,7 @@ export function registerWriteTools(server: McpServer, dir: string): void {
   server.registerTool(
     'hook_write',
     {
-      description:
-        'Write hooks/<object|_shared|_jobs>.ts; returns syntax errors (HK002) and check.',
+      description: 'Write hooks/<object|_shared|_jobs>.ts; returns HK002 or check.',
       inputSchema: { path: z.string(), code: z.string(), dry_run: z.boolean().optional() },
     },
     async ({ path, code, dry_run }) => {

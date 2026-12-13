@@ -1,0 +1,16 @@
+import type { HookContext, HookDoc } from '@specdesk/core';
+
+/** before_save: describe what it does. */
+export function check_qty(ctx: HookContext, doc: HookDoc): void {
+  // ctx.fail('field', 'XX001', 'message') stops the write with a field error
+}
+
+/** before_save: describe what it does. */
+export function check_more(ctx: HookContext, doc: HookDoc): void {
+  // ctx.fail('field', 'XX001', 'message') stops the write with a field error
+}
+
+/** after_save: describe what it does. */
+export async function log_it(ctx: HookContext, doc: HookDoc): Promise<void> {
+  // ctx.records reads and writes other records in the same transaction
+}
