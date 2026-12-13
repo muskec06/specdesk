@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/03-hook-api
+**Next step:** faz-5/03a-hook-spec
 **Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 interim](reports/2026-12-13-faz-5-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4
@@ -32,7 +32,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-fetch-and-link-filters](steps/faz-5/02b-fetch-and-link-filters.md) | done | a0f27ae |
 | [02c-computed-in-ui](steps/faz-5/02c-computed-in-ui.md) | done | ae04340 |
 | [02d-computed-backfill](steps/faz-5/02d-computed-backfill.md) | done | 9705676 |
-| [03-hook-api](steps/faz-5/03-hook-api.md) | pending | |
+| [03a-hook-spec](steps/faz-5/03a-hook-spec.md) | pending | |
+| [03b-hook-runtime](steps/faz-5/03b-hook-runtime.md) | pending | |
 | [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
 | [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | pending | |
 | [06-workflow-ui](steps/faz-5/06-workflow-ui.md) | pending | |

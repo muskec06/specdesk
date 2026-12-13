@@ -156,6 +156,12 @@ export const CODES = {
     explain:
       'A field with fetch copies a value from the record its link points to, when the field is empty on save. The link is a field of the same object (or the same child row).\nExample: price: { type: money, fetch: item.last_price }',
   },
+  HK001: {
+    title: 'hook not found',
+    hint: 'export a function with this name from hooks/<object>.ts or hooks/_shared.ts',
+    explain:
+      "Hooks are TypeScript functions named in the object spec per event (before_save, after_save, before_delete, after_delete). The server loads hooks/<object>.ts and hooks/_shared.ts and calls the export with this name: (ctx, doc, prev?) => void | Promise<void>. ctx: tenantId, userId, roles, now, records (same transaction, full access), fail(field, code, message).\nExample: hooks: { before_save: check_dates } + 'export function check_dates(ctx, doc) {...}'",
+  },
   EX001: {
     title: 'expression syntax error',
     hint: 'fix the expression at the given column',

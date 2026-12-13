@@ -43,3 +43,5 @@ permissions:
   buyer: [read, create, update, delete]
   approver: [read, update]
   requester: [read]
+hooks:
+  before_save: check_dates

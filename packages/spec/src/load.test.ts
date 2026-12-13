@@ -247,3 +247,40 @@ describe('fetch', () => {
     ]);
   });
 });
+
+describe('hooks', () => {
+  const load = (hooks: string, files: Record<string, string>) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      { path: 'objects/doc.yaml', text: `object: doc\nfields:\n  a: text\nhooks:\n${hooks}` },
+      ...Object.entries(files).map(([name, text]) => ({ path: `hooks/${name}.ts`, text })),
+    ]);
+
+  it('resolves names to exports of the object file or _shared and keeps arrays', () => {
+    const r = load('  before_save: [check, audit_it]\n  after_delete: cleanup\n', {
+      doc: 'export function check(ctx, doc) {}\nexport async function cleanup() {}\n',
+      _shared: 'export const audit_it = () => {};\n',
+    });
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.objects[0]!.hooks).toEqual({
+      before_save: ['check', 'audit_it'],
+      after_delete: ['cleanup'],
+    });
+  });
+
+  it('reports names that are not exported, at their position', () => {
+    const r = load('  before_save: [check, chek_it]\n  after_save: missing\n', {
+      doc: 'export function check_it() {}\nfunction check() {}\n',
+    });
+    expect(r.diagnostics.map(formatDiagnostic)).toEqual([
+      "objects/doc.yaml:5 HK001 hook 'check' is not exported by hooks/doc.ts or hooks/_shared.ts\n  hint: add 'export function check(ctx, doc, prev) {...}' to hooks/doc.ts",
+      "objects/doc.yaml:5 HK001 hook 'chek_it' is not exported by hooks/doc.ts or hooks/_shared.ts\n  hint: did you mean 'check_it'?",
+      "objects/doc.yaml:6 HK001 hook 'missing' is not exported by hooks/doc.ts or hooks/_shared.ts\n  hint: add 'export function missing(ctx, doc, prev) {...}' to hooks/doc.ts",
+    ]);
+  });
+
+  it('refuses unknown events', () => {
+    const r = load('  on_save: check\n', { doc: 'export function check() {}\n' });
+    expect(r.diagnostics.map((d) => d.code)).toEqual(['SD010']);
+  });
+});

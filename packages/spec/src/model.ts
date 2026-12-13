@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { FieldType, Operation } from './schema.js';
+import type { FieldType, HookEvent, Operation } from './schema.js';
 
 /** Canonical (normalized) spec model: what the rest of the platform consumes. */
 export type I18nText = Record<string, string>;
@@ -49,6 +49,8 @@ export interface ObjectDef {
   renamed_from?: string;
   fields: Field[];
   permissions: Record<string, Permission>;
+  /** Hook names per event (D-064), resolved to TypeScript exports by the server. */
+  hooks?: Partial<Record<HookEvent, string[]>>;
 }
 
 /** Operations a role may do; `only: own` limits read/update/delete to rows it created. */

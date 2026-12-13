@@ -15,6 +15,7 @@ import type { AppDef, Field, I18nText, ObjectDef, Permission, SpecModel } from '
 import {
   FIELD_SCHEMAS,
   FIELD_TYPES,
+  HOOK_EVENTS,
   OPERATIONS,
   RESERVED_FIELD_NAMES,
   RESERVED_OBJECT_PREFIX,
@@ -63,7 +64,11 @@ const DATE_TOKENS = new Set(['YYYY', 'YY', 'MM', 'DD']);
 
 /** Loads, validates and normalizes a set of spec files. Pure: no file system access. */
 export function loadSpec(sources: readonly SpecSource[], opts: { root?: string } = {}): LoadResult {
-  const files = sources.map((s) => new SourceFile(s.path, s.text));
+  const isHook = (p: string) => HOOK_FILE.test(p);
+  const files = sources.filter((s) => !isHook(s.path)).map((s) => new SourceFile(s.path, s.text));
+  const hookExports = new Map<string, Set<string>>();
+  for (const s of sources.filter((x) => isHook(x.path)))
+    hookExports.set(HOOK_FILE.exec(s.path)![1]!, exportsOf(s.text));
   const apps: { src: SourceFile; def: AppInput }[] = [];
   const objects: ParsedObject[] = [];
   const viewFiles: { src: SourceFile; data: Record<string, unknown> }[] = [];
@@ -108,6 +113,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     extra.push({ file, line: 1, col: 1, code: 'SD040', message: 'app.yaml not found' });
   }
   checkObjects(objects, app?.def);
+  checkHooks(objects, hookExports);
   if (app) checkDbNames(app, objects);
   const views = parseViews(viewFiles, appViewFiles, objectFields(objects.map(fieldsOf)));
 
@@ -435,6 +441,45 @@ function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
   scan(o.fields);
 }
 
+const HOOK_FILE = /(?:^|[\\/])hooks[\\/]([A-Za-z0-9_]+)\.ts$/;
+
+/** Names a hook file exports (`export [async] function name` / `export const name`). */
+function exportsOf(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(
+    /^export\s+(?:async\s+)?(?:function\s*\*?|const|let)\s+([A-Za-z_][A-Za-z0-9_]*)/gm,
+  ))
+    out.add(m[1]!);
+  return out;
+}
+
+/** Every hook name must be an export of hooks/<object>.ts or hooks/_shared.ts (D-064). */
+function checkHooks(objects: ParsedObject[], exportsByFile: Map<string, Set<string>>): void {
+  const shared = exportsByFile.get('_shared') ?? new Set<string>();
+  for (const o of objects) {
+    const own = exportsByFile.get(o.def.object) ?? new Set<string>();
+    for (const e of HOOK_EVENTS) {
+      const v = o.def.hooks?.[e];
+      if (v === undefined) continue;
+      const names = [v].flat();
+      names.forEach((n, i) => {
+        if (own.has(n) || shared.has(n)) return;
+        const path = Array.isArray(v) ? ['hooks', e, i] : ['hooks', e];
+        o.src.diag(
+          'HK001',
+          path,
+          `hook '${n}' is not exported by hooks/${o.def.object}.ts or hooks/_shared.ts`,
+          {
+            hint:
+              didYouMean(n, [...own, ...shared]) ??
+              `add 'export function ${n}(ctx, doc, prev) {...}' to hooks/${o.def.object}.ts`,
+          },
+        );
+      });
+    }
+  }
+}
+
 /** Each role's permission: `all`, a list of operations, or `{ ops, only }`. */
 function parsePermissions(
   src: SourceFile,
@@ -589,6 +634,14 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
         permissions,
       };
       if (o.def.description !== undefined) def.description = o.def.description;
+      if (o.def.hooks) {
+        const hooks: NonNullable<ObjectDef['hooks']> = {};
+        for (const e of HOOK_EVENTS) {
+          const v = o.def.hooks[e];
+          if (v !== undefined) hooks[e] = [v].flat();
+        }
+        def.hooks = hooks;
+      }
       if (o.def.naming !== undefined) def.naming = o.def.naming;
       if (o.def.title_field !== undefined) def.title_field = o.def.title_field;
       if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;

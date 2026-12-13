@@ -9,11 +9,13 @@ export { loadSpec, toCanonicalJson, type LoadResult, type SpecSource } from './l
 export type * from './model.js';
 export {
   FIELD_TYPES,
+  HOOK_EVENTS,
   OPERATIONS,
   RESERVED_FIELD_NAMES,
   RESERVED_OBJECT_PREFIX,
   BUILTIN_OBJECTS,
   type FieldType,
+  type HookEvent,
   type Operation,
 } from './schema.js';
 export { access, can, type Access } from './permissions.js';

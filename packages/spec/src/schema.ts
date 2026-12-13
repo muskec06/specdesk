@@ -164,6 +164,10 @@ export const permissionRuleSchema = z.strictObject({
   only: z.enum(PERMISSION_ONLY).optional(),
 });
 
+export const HOOK_EVENTS = ['before_save', 'after_save', 'before_delete', 'after_delete'] as const;
+export type HookEvent = (typeof HOOK_EVENTS)[number];
+const hookName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
+
 export const objectSchema = z.strictObject({
   object: name,
   label: label.optional(),
@@ -174,6 +178,17 @@ export const objectSchema = z.strictObject({
   fields: z.record(z.string(), z.unknown()),
   /** role → `all` | [ops] | { ops, only }; checked per role in load (keeps positions). */
   permissions: z.record(z.string(), z.unknown()).optional(),
+  /** event → hook name(s): exports of hooks/<object>.ts or hooks/_shared.ts (D-064). */
+  hooks: z
+    .strictObject(
+      Object.fromEntries(
+        HOOK_EVENTS.map((e) => [e, z.union([hookName, z.array(hookName).min(1)]).optional()]),
+      ) as Record<
+        HookEvent,
+        z.ZodOptional<z.ZodUnion<[typeof hookName, z.ZodArray<typeof hookName>]>>
+      >,
+    )
+    .optional(),
 });
 export type ObjectInput = z.infer<typeof objectSchema>;
 

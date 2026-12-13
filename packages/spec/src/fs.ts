@@ -22,6 +22,11 @@ export async function loadSpecDir(dir: string): Promise<LoadResult> {
     const names = (await readdir(viewsDir)).filter((n) => YAML_RE.test(n)).sort();
     paths.push(...names.map((n) => join(viewsDir, n)));
   }
+  const hooksDir = join(dir, 'hooks');
+  if (existsSync(hooksDir)) {
+    const names = (await readdir(hooksDir)).filter((n) => n.endsWith('.ts')).sort();
+    paths.push(...names.map((n) => join(hooksDir, n)));
+  }
   const sources: SpecSource[] = await Promise.all(
     paths.map(async (path) => ({ path, text: await readFile(path, 'utf8') })),
   );
