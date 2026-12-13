@@ -185,6 +185,16 @@ export const transitionSchema = z.strictObject({
   /** field → expression, written when it runs ($user, now() allowed). */
   set: z.record(z.string(), z.string().min(1)).optional(),
   hook: hookName.optional(),
+  /** Who hears about it (D-076): a role, a link-to-user field or $creator. */
+  notify: z
+    .array(
+      z.strictObject({
+        to: z.string().min(1),
+        /** Text with {field} placeholders. */
+        title: z.string().min(1),
+      }),
+    )
+    .optional(),
 });
 export type TransitionInput = z.infer<typeof transitionSchema>;
 

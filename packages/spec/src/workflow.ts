@@ -7,6 +7,8 @@ import type { PathSeg } from './source.js';
 import { didYouMean, humanize, isPlainObject } from './util.js';
 
 const WF = ['workflow'];
+/** System fields a notification title may name. */
+const TITLE_SYSTEM = ['record_name', 'id'];
 
 /** Options of the workflow field, or undefined when the field is unusable (WF007). */
 function statesOf(o: ParsedObject): string[] | undefined {
@@ -137,6 +139,33 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
         hint: 'list roles: [..] on the transition',
       });
     if (t.if !== undefined) expr(t.if, [...tp, 'if'], 'bool', "'if'");
+    t.notify?.forEach((n, i) => {
+      const np = [...tp, 'notify', i];
+      const f = byName.get(n.to);
+      const userLink = f?.def.type === 'link' && f.def.to === 'user';
+      if (n.to !== '$creator' && !roles.has(n.to) && !userLink)
+        o.src.diag(
+          'WF008',
+          [...np, 'to'],
+          `'${n.to}' is not a role, a user link field or $creator`,
+          {
+            hint: didYouMean(n.to, [
+              ...roles,
+              ...o.fields
+                .filter((x) => x.def.type === 'link' && x.def.to === 'user')
+                .map((x) => x.name),
+              '$creator',
+            ]),
+          },
+        );
+      for (const m of n.title.matchAll(/\{([^}]*)\}/g)) {
+        const name = m[1]!;
+        if (!byName.has(name) && !TITLE_SYSTEM.includes(name))
+          o.src.diag('WF009', [...np, 'title'], `'{${name}}' is not a field of ${o.def.object}`, {
+            hint: didYouMean(name, [...byName.keys(), ...TITLE_SYSTEM]),
+          });
+      }
+    });
     t.require?.forEach((n, i) => field(n, [...tp, 'require', i], false));
     for (const [n, text] of Object.entries(t.set ?? {})) {
       const f = field(n, [...tp, 'set', n], true);
@@ -195,6 +224,7 @@ export function canonicalWorkflow(o: ParsedObject): Workflow | undefined {
     if (t.require) out.require = t.require;
     if (t.set) out.set = t.set;
     if (t.hook !== undefined) out.hook = t.hook;
+    if (t.notify) out.notify = t.notify.map((n) => ({ to: n.to, title: n.title }));
     return out;
   });
   return { field: wf.field, initial: initialOf(o, states), final: finalOf(o, states), transitions };

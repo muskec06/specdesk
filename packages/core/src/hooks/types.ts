@@ -27,6 +27,8 @@ export interface HookContext {
   records: HookRecords;
   /** Stops the write with a field error: 422 `<object>.<field> <code> <message>`. */
   fail(field: string, code: string, message: string): never;
+  /** Notifies a user or every member with a role about this record (D-076); never the actor. */
+  notify(to: { user: string } | { role: string }, title: string): Promise<void>;
 }
 
 /**

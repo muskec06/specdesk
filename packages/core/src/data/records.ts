@@ -18,6 +18,7 @@ import {
   type Hooks,
 } from '../hooks/types.js';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
+import { createNotifier, fillTitle, membersWithRole, type Notifier } from '../notify/notify.js';
 import type { Db, Row } from '../db/types.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
 import { AGGREGATE_GROUPS, type AggregateQuery, type AggregateRow } from './aggregate.js';
@@ -143,8 +144,9 @@ interface ObjectInfo {
 export function createRecordService(
   db: Db,
   model: SpecModel,
-  opts: { hooks?: Hooks } = {},
+  opts: { hooks?: Hooks; notifier?: Notifier } = {},
 ): RecordService {
+  const notifier = opts.notifier ?? createNotifier();
   const physical: PhysicalSchema = physicalOf(model);
   const S = physical.schema;
   const app = model.app.name;
@@ -466,6 +468,22 @@ export function createRecordService(
       fail: (field, code, message) => {
         throw new HookFailure(`${object}.${field}`, code, message);
       },
+      notify: async (to, title) => {
+        const userIds = 'role' in to ? await membersWithRole(tx, ctx.tenantId, to.role) : [to.user];
+        const id = typeof doc['id'] === 'string' ? doc['id'] : undefined;
+        await notifier.notify(
+          tx,
+          {
+            tenantId: ctx.tenantId,
+            userIds,
+            app,
+            object,
+            title,
+            ...(id ? { recordId: id, link: `/${object}/${id}` } : {}),
+          },
+          ctx.userId,
+        );
+      },
     };
     if (ctx.userId !== undefined) hctx.userId = ctx.userId;
     if (ctx.roles !== undefined) hctx.roles = ctx.roles;
@@ -678,7 +696,41 @@ export function createRecordService(
           now,
         });
         await checkLinks(tx, ctx, checked);
-        return save(tx, ctx, o, object, id, checked.values, before, version, sql``, now, t.name);
+        const doc = await save(
+          tx,
+          ctx,
+          o,
+          object,
+          id,
+          checked.values,
+          before,
+          version,
+          sql``,
+          now,
+          t.name,
+        );
+        for (const rule of t.notify ?? []) {
+          const userIds =
+            rule.to === '$creator'
+              ? [String(doc['created_by'] ?? '')]
+              : o.def.fields.some((f) => f.name === rule.to)
+                ? [String(doc[rule.to] ?? '')]
+                : await membersWithRole(tx, ctx.tenantId, rule.to);
+          await notifier.notify(
+            tx,
+            {
+              tenantId: ctx.tenantId,
+              userIds,
+              app,
+              object,
+              recordId: id,
+              title: fillTitle(rule.title, doc, o.def),
+              link: `/${object}/${id}`,
+            },
+            ctx.userId,
+          );
+        }
+        return doc;
       });
     },
 

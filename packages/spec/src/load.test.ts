@@ -410,4 +410,22 @@ describe('workflow', () => {
     ]);
     expect(rw.diagnostics.map((d) => `${d.line} ${d.code}`)).toEqual(['3 WF006']);
   });
+
+  it('WF008 notification target, WF009 title placeholder; notify is kept', () => {
+    const wf =
+      '  field: status\n  transitions:\n' +
+      '    open: { from: draft, to: open, notify: [{ to: boss, title: "{record_name} {total} open" }, { to: owner, title: x }] }\n' +
+      '    close: { from: open, to: done, notify: [{ to: $creator, title: done }] }\n' +
+      '    lose: { from: [draft, open], to: lost, notify: [{ to: bos, title: "{totl} lost" }] }\n';
+    expect(diags(wf).map((l) => l.split('\n')[0])).toEqual([
+      "objects/doc.yaml:16 WF008 'bos' is not a role, a user link field or $creator",
+      "objects/doc.yaml:16 WF009 '{totl}' is not a field of doc",
+    ]);
+    const ok = load(wf.replace('{ to: bos, title: "{totl} lost" }', '{ to: owner, title: lost }'));
+    expect(ok.diagnostics).toEqual([]);
+    expect(ok.model!.objects[0]!.workflow!.transitions[0]!.notify).toEqual([
+      { to: 'boss', title: '{record_name} {total} open' },
+      { to: 'owner', title: 'x' },
+    ]);
+  });
 });

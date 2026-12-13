@@ -40,7 +40,13 @@ permissions:
 workflow:
   field: status
   transitions:
-    submit: { from: draft, to: submitted, roles: [requester], label: { en: Submit, tr: Gönder }, require: [needed_by] }
-    approve: { from: submitted, to: approved, roles: [approver], label: { en: Approve, tr: Onayla } }
-    reject: { from: submitted, to: rejected, roles: [approver], label: { en: Reject, tr: Reddet } }
+    submit:
+      { from: draft, to: submitted, roles: [requester], label: { en: Submit, tr: Gönder }, require: [needed_by],
+        notify: [{ to: approver, title: "{record_name} {subject} needs approval" }] }
+    approve:
+      { from: submitted, to: approved, roles: [approver], label: { en: Approve, tr: Onayla },
+        notify: [{ to: $creator, title: "{record_name} {subject} was approved" }] }
+    reject:
+      { from: submitted, to: rejected, roles: [approver], label: { en: Reject, tr: Reddet },
+        notify: [{ to: $creator, title: "{record_name} {subject} was rejected" }] }
     order: { from: approved, to: ordered, roles: [buyer], label: { en: Mark ordered, tr: Siparişe dönüştü } }

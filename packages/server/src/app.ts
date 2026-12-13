@@ -5,6 +5,10 @@ import {
   createRecordService,
   type Hooks,
   createSavedFilters,
+  createInbox,
+  createNotifier,
+  emailOutboxChannel,
+  inAppChannel,
   parseAggregate,
   parseQuery,
   LIST_LIMIT,
@@ -24,6 +28,8 @@ import { toOpenApi } from './openapi.js';
 export interface ServerOptions {
   db: Db;
   model: SpecModel;
+  /** Also queue notifications as emails in sd_core.outbox (no sender is wired; D-076). */
+  emailOutbox?: boolean;
   /** Fastify logger; off by default (tests, CLI prints its own line). */
   logger?: boolean;
   /** Login failure limiter; one per server by default. */
@@ -75,7 +81,15 @@ function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
 export async function createServer(opts: ServerOptions): Promise<FastifyInstance> {
   const { db, model } = opts;
   const app = Fastify({ logger: opts.logger ?? false });
-  const records = createRecordService(db, model, opts.hooks ? { hooks: opts.hooks } : {});
+  const notifier = createNotifier(
+    opts.emailOutbox ? [inAppChannel, emailOutboxChannel] : [inAppChannel],
+  );
+  const records = createRecordService(
+    db,
+    model,
+    opts.hooks ? { hooks: opts.hooks, notifier } : { notifier },
+  );
+  const inbox = createInbox(db);
   const platform = createPlatform(db);
   const filters = createSavedFilters(db, model);
   const objects = new Map(model.objects.map((o) => [o.name, o]));
@@ -129,6 +143,29 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       api.get('/openapi.json', async () => openapi);
 
       // Saved list filters (D-053): the caller's own and the shared ones of an object.
+      api.get<{ Querystring: { limit?: string; unread?: string } }>(
+        '/_notifications',
+        async (req) => {
+          const limit = Number(req.query.limit);
+          return {
+            data: await inbox.list(req.ctx, {
+              ...(Number.isFinite(limit) && req.query.limit !== undefined ? { limit } : {}),
+              unread: req.query.unread === 'true',
+            }),
+          };
+        },
+      );
+      api.get('/_notifications/count', async (req) => ({
+        data: { unread: await inbox.unread(req.ctx) },
+      }));
+      api.post('/_notifications/read-all', async (req) => ({
+        data: { read: await inbox.markAllRead(req.ctx) },
+      }));
+      api.post<{ Params: { id: string } }>('/_notifications/:id/read', async (req, reply) => {
+        await inbox.markRead(req.ctx, req.params.id);
+        return reply.code(204).send();
+      });
+
       api.get<{ Querystring: { object?: string } }>('/_views/filters', async (req) => ({
         data: await filters.list(req.ctx, String(req.query.object ?? '')),
       }));

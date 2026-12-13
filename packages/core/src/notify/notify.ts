@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Notifications (D-076): channels deliver a notice to users inside the writing
+ * transaction. In-app writes sd_core.notifications; email only queues sd_core.outbox
+ * rows (no mail service is wired).
+ */
+import { decText, placesOf, toDec, type ObjectDef } from '@specdesk/spec';
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import { isUuid, uuidv7 } from '../data/uuid.js';
+
+export interface Notice {
+  tenantId: string;
+  /** Recipients (user ids); non-members and the actor are dropped by `notify`. */
+  userIds: string[];
+  app: string;
+  object: string;
+  recordId?: string;
+  title: string;
+  /** App route of the record, e.g. /purchase_order/<id>. */
+  link?: string;
+}
+
+export interface Channel {
+  name: string;
+  deliver(tx: Db, n: Notice): Promise<void>;
+}
+
+/** In the app: one notification row per recipient. */
+export const inAppChannel: Channel = {
+  name: 'in_app',
+  async deliver(tx, n) {
+    for (const u of n.userIds)
+      await tx.query(sql`INSERT INTO sd_core.notifications
+        (id, tenant_id, user_id, app, object, record_id, title, link)
+        VALUES (${uuidv7()}, ${n.tenantId}, ${u}, ${n.app}, ${n.object}, ${n.recordId ?? null},
+          ${n.title}, ${n.link ?? null})`);
+  },
+};
+
+/** Email: queued in sd_core.outbox for a sender that is not part of the platform yet. */
+export const emailOutboxChannel: Channel = {
+  name: 'email',
+  async deliver(tx, n) {
+    if (!n.userIds.length) return;
+    const users = await tx.query<{ email: string }>(
+      sql`SELECT email FROM sd_core.users WHERE id = ANY(${n.userIds}::uuid[]) AND active ORDER BY email`,
+    );
+    for (const u of users)
+      await tx.query(sql`INSERT INTO sd_core.outbox (id, tenant_id, channel, recipient, subject, body)
+        VALUES (${uuidv7()}, ${n.tenantId}, 'email', ${u.email}, ${n.title}, ${n.link ?? ''})`);
+  },
+};
+
+export interface Notifier {
+  /** Delivers to the tenant members among `userIds`, except `actor`. */
+  notify(tx: Db, n: Notice, actor?: string): Promise<void>;
+}
+
+export function createNotifier(channels: Channel[] = [inAppChannel]): Notifier {
+  return {
+    async notify(tx, n, actor) {
+      const wanted = [...new Set(n.userIds)].filter((u) => isUuid(u) && u !== actor);
+      if (!wanted.length) return;
+      const rows = await tx.query<{ user_id: string }>(sql`SELECT user_id FROM sd_core.memberships
+        WHERE tenant_id = ${n.tenantId} AND user_id = ANY(${wanted}::uuid[]) ORDER BY user_id`);
+      const userIds = rows.map((r) => r.user_id);
+      if (!userIds.length) return;
+      for (const c of channels) await c.deliver(tx, { ...n, userIds });
+    },
+  };
+}
+
+/** Members of a tenant with a role. */
+export async function membersWithRole(tx: Db, tenantId: string, role: string): Promise<string[]> {
+  const rows = await tx.query<{ user_id: string }>(sql`SELECT user_id FROM sd_core.memberships
+    WHERE tenant_id = ${tenantId} AND ${role} = ANY(roles) ORDER BY user_id`);
+  return rows.map((r) => r.user_id);
+}
+
+/** `{field}` placeholders filled with the record's values as text (numbers at their places). */
+export function fillTitle(title: string, doc: Record<string, unknown>, def?: ObjectDef): string {
+  return title.replace(/\{([^}]*)\}/g, (_, name: string) => {
+    const v = doc[name];
+    if (v === null || v === undefined) return '';
+    const f = def?.fields.find((x) => x.name === name);
+    const places = f ? placesOf(f) : undefined;
+    const d = places === undefined ? undefined : toDec(v);
+    return d ? decText(d, places) : String(v);
+  });
+}

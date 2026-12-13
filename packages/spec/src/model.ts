@@ -75,6 +75,14 @@ export interface Transition {
   /** field → expression; `$user` is the acting user, `now()` the time it runs. */
   set?: Record<string, string>;
   hook?: string;
+  /** Notifications sent when it runs (D-076). */
+  notify?: NotifyRule[];
+}
+
+/** `to`: a role, a link-to-user field of the object, or `$creator`; `title`: text with {field}. */
+export interface NotifyRule {
+  to: string;
+  title: string;
 }
 
 /** Operations a role may do; `only: own` limits read/update/delete to rows it created. */

@@ -70,6 +70,30 @@ CREATE TABLE IF NOT EXISTS sd_core.saved_filters (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS sd_core.notifications (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  record_id uuid,
+  title text NOT NULL,
+  link text,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  read_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS notifications_user_idx
+  ON sd_core.notifications (tenant_id, user_id, created_at);
+CREATE TABLE IF NOT EXISTS sd_core.outbox (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  channel text NOT NULL,
+  recipient text NOT NULL,
+  subject text NOT NULL,
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  sent_at timestamptz
+);
 CREATE UNIQUE INDEX IF NOT EXISTS saved_filters_name_uq
   ON sd_core.saved_filters (tenant_id, user_id, app, object, lower(name));`;
 

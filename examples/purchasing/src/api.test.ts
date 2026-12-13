@@ -173,6 +173,20 @@ describe('purchasing over HTTP', () => {
       approved_by: expect.any(String),
     });
     expect(code(await tr('bob', 'send', 4))).toBe('422 DV017');
+
+    // Notifications (D-076): approvers heard about the submit, the creator about the approval.
+    const adaInbox = data<{ id: string; title: string; link: string }[]>(
+      await call('ada', 'GET', '/_notifications'),
+    );
+    expect(adaInbox.map((n) => n.title)).toEqual([expect.stringMatching(/^PO-.* needs approval$/)]);
+    expect(adaInbox[0]!.link).toBe(`/purchase_order/${order.id}`);
+    expect(data(await call('bob', 'GET', '/_notifications/count'))).toEqual({ unread: 1 });
+    expect((await call('ada', 'POST', `/_notifications/${adaInbox[0]!.id}/read`)).status).toBe(204);
+    expect(code(await call('bob', 'POST', `/_notifications/${adaInbox[0]!.id}/read`))).toBe(
+      '404 DA003',
+    );
+    expect(data(await call('ada', 'GET', '/_notifications/count'))).toEqual({ unread: 0 });
+    expect(data(await call('bob', 'POST', '/_notifications/read-all'))).toEqual({ read: 1 });
     expect(code(await call('ada', 'DELETE', `/purchase_order/${order.id}`))).toBe('403 PE001');
 
     const h = await call('bob', 'GET', `/purchase_order/${order.id}/history`);

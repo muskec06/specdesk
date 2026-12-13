@@ -204,6 +204,18 @@ export const CODES = {
     explain:
       "workflow.field names the select field that holds the state; its options are the states.\nExample: 'field: state' -> 'field: status'",
   },
+  WF008: {
+    title: 'unknown notification target',
+    hint: 'use a role, a link-to-user field or $creator',
+    explain:
+      "notify.to names who hears about a transition: a role with a permission on the object (every member with that role), a link field to user (that user) or $creator (who created the record). The user who runs the transition is never notified.\nExample: 'to: aprover' -> 'to: approver'",
+  },
+  WF009: {
+    title: 'unknown placeholder in notification title',
+    hint: 'use {field} with a field of this object or {record_name}',
+    explain:
+      "A notification title is text; {name} is replaced with the record's value of that field (formatted as text), {record_name} with its name.\nExample: 'title: \"{recordname} needs approval\"' -> '{record_name}'",
+  },
   EX001: {
     title: 'expression syntax error',
     hint: 'fix the expression at the given column',

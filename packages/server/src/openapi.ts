@@ -575,6 +575,79 @@ const filterBody = (required: string[]): Json => ({
   },
 });
 
+const NOTIFICATION: Json = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', format: 'uuid' },
+    app: { type: 'string' },
+    object: { type: 'string' },
+    record_id: { type: ['string', 'null'], format: 'uuid' },
+    title: { type: 'string' },
+    link: { type: ['string', 'null'], description: 'app route of the record' },
+    created_at: { type: 'string', format: 'date-time' },
+    read_at: { type: ['string', 'null'], format: 'date-time' },
+  },
+};
+
+/** The caller's notifications (D-076). */
+const NOTIFICATION_PATHS: Json = {
+  '/_notifications': {
+    get: {
+      operationId: 'list_notifications',
+      tags: ['notifications'],
+      summary: 'Your notifications, unread first, newest first',
+      parameters: [
+        { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100 } },
+        { name: 'unread', in: 'query', schema: { type: 'boolean' } },
+      ],
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: { data: { type: 'array', items: NOTIFICATION } },
+        }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_notifications/count': {
+    get: {
+      operationId: 'count_notifications',
+      tags: ['notifications'],
+      summary: 'Number of your unread notifications',
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: { data: { type: 'object', properties: { unread: { type: 'integer' } } } },
+        }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_notifications/read-all': {
+    post: {
+      operationId: 'read_all_notifications',
+      tags: ['notifications'],
+      summary: 'Mark all your notifications read',
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: { data: { type: 'object', properties: { read: { type: 'integer' } } } },
+        }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_notifications/{id}/read': {
+    parameters: [ID_PARAM],
+    post: {
+      operationId: 'read_notification',
+      tags: ['notifications'],
+      summary: 'Mark one of your notifications read',
+      responses: { '204': { description: 'Marked read' }, ...ERRORS },
+    },
+  },
+};
+
 /** Saved list filters (D-053): yours plus the shared ones of the tenant. */
 const VIEW_PATHS: Json = {
   '/_views/filters': {
@@ -713,7 +786,7 @@ export function toOpenApi(model: SpecModel): Json {
       },
     },
   };
-  Object.assign(paths, AUTH_PATHS, VIEW_PATHS);
+  Object.assign(paths, AUTH_PATHS, VIEW_PATHS, NOTIFICATION_PATHS);
   for (const o of objects) for (const [k, v] of objectPaths(o)) paths[k] = v;
   return {
     openapi: '3.1.0',

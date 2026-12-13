@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/07-notifications
+**Next step:** faz-5/07a-notifications-core
 **Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 interim 2](reports/2026-12-13-faz-5-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4
@@ -38,7 +38,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | done | 31f2e1a |
 | [06a-workflow-form](steps/faz-5/06a-workflow-form.md) | done | 56480d1 |
 | [06b-workflow-board-bulk](steps/faz-5/06b-workflow-board-bulk.md) | done | a09ae1b |
-| [07-notifications](steps/faz-5/07-notifications.md) | pending | |
+| [07a-notifications-core](steps/faz-5/07a-notifications-core.md) | pending | |
+| [07b-notifications-ui](steps/faz-5/07b-notifications-ui.md) | pending | |
 | [08-scheduled-jobs](steps/faz-5/08-scheduled-jobs.md) | pending | |
 | [09-logic-e2e](steps/faz-5/09-logic-e2e.md) | pending | |
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
