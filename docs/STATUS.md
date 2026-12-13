@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-6/01-mcp-read
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-6/02-mcp-write
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 phase end](reports/2026-12-13-faz-5-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5
 
@@ -27,7 +27,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-mcp-read](steps/faz-6/01-mcp-read.md) | pending | |
+| [01-mcp-read](steps/faz-6/01-mcp-read.md) | done | 9753e44 |
 | [02-mcp-write](steps/faz-6/02-mcp-write.md) | pending | |
 | [03-scaffold](steps/faz-6/03-scaffold.md) | pending | |
 | [04-agent-guide](steps/faz-6/04-agent-guide.md) | pending | |
@@ -37,6 +37,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [08-faz-7-plani](steps/faz-6/08-faz-7-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-mcp-read — done (9753e44)
+- Has: packages/cli/src/mcp.ts (createMcpServer(opts, run, version), parseMcpArgs, objectsText, mcpCommand); `specdesk mcp <dir> [--pglite --user]`; dependency @modelcontextprotocol/sdk 1.32 (all deps MIT/ISC/BSD)
+- Next step uses: `server.registerTool(name, {description, inputSchema: {zod}}, cb)` in createMcpServer; `text(CliResult)` turns CLI results into tool results; tests via InMemoryTransport + Client (mcp.test.ts)
+- Measured: tools/list 1617 bytes
+- Run: npx vitest run --project node packages/cli/src/mcp.test.ts
+- Decision: D-082
+- Open: none
 
 ### 10-faz-6-plani — done (3807e2a)
 - Has: docs/steps/faz-6/01..08; D-080 (eval harness), D-081 (MCP over stdio); phase report docs/reports/2026-12-13-faz-5-faz-sonu.md; Phase 5 table + notes in docs/history/faz-5.md
