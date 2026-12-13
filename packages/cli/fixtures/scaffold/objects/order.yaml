@@ -1,0 +1,9 @@
+object: order
+fields:
+  supplier: { type: link, to: supplier, required: true }
+  qty: { type: decimal }
+  status: { type: select, options: [draft, sent], default: draft }
+  notes: { type: longtext }
+permissions:
+  clerk: all
+  manager: all

@@ -1,0 +1,5 @@
+object: order
+views:
+  list:
+    type: list
+    columns: [supplier, qty, status]

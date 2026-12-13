@@ -16,6 +16,7 @@ import {
 import { adminCommand } from './admin.js';
 import { dbCommand } from './db.js';
 import { renderCommand } from './render.js';
+import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
 import { serveCommand } from './serve.js';
 import { toOpenApi } from '@specdesk/server';
 
@@ -33,6 +34,8 @@ const USAGE = [
   '  check <dir> [--json] [--all]   validate the app spec in <dir>',
   '  explain [<code>]               explain a diagnostic code (no code: list all)',
   '  schema [views|workflow]        print the spec (views, workflow) language summary',
+  '  scaffold app <dir> | object <dir> <name> --fields "code:text!,qty:decimal"',
+  '                                 start an app or an object (run for the field syntax)',
   '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '                                 migrate a database to the spec (or DATABASE_URL)',
   '  admin <command>                tenants, users, members, API keys (run for usage)',
@@ -51,6 +54,7 @@ const COMMANDS = [
   'check',
   'explain',
   'schema',
+  'scaffold',
   'db',
   'admin',
   'openapi',
@@ -92,6 +96,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return explain(rest);
     case 'db':
       return dbCommand(rest);
+    case 'scaffold':
+      return rest.length ? scaffoldCommand(rest) : ok(SCAFFOLD_USAGE);
     case 'openapi':
       return openapi(rest);
     case 'jobs':

@@ -1,0 +1,7 @@
+object: note
+fields:
+  title: { type: text, required: true }
+  body: { type: longtext }
+permissions:
+  clerk: all
+  manager: all

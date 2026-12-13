@@ -168,6 +168,12 @@ export const CODES = {
     explain:
       "Hook files are loaded by Node with its type stripping: plain TypeScript whose types can simply be erased. Syntax errors and syntax that needs compiling (enum, namespace, constructor parameter properties) stop the server from loading the file.\nExample: 'enum Level { Low, High }' -> 'const Level = { Low: 0, High: 1 } as const'",
   },
+  SC001: {
+    title: 'bad compact field',
+    hint: 'write name:type, then >target for links, =a|b for selects, ! for required',
+    explain:
+      'specdesk scaffold object takes fields as a comma list of name:type entries. Links name their target with >, selects list options with = separated by |, and ! makes the field required. Tables are not part of the compact syntax: add them to the YAML.\nExample: --fields "code:text!,qty:decimal,supplier:link>supplier!,status:select=draft|done"',
+  },
   WF001: {
     title: 'unknown workflow state',
     hint: 'use an option of the workflow field',
