@@ -128,3 +128,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm -s exec vitest run --project ui-e2e; node scripts/ui-smoke.mjs (after build + build:app)
 - Decision: D-079 (logic e2e in the flow file, 500 ms budgets)
 - Open: no email sender; missed job runs not replayed; no job run UI; calendar color_by ignores badge tones
+
+### 10-faz-6-plani — done (3807e2a)
+- Has: docs/steps/faz-6/01..08; D-080 (eval harness), D-081 (MCP over stdio); phase report docs/reports/2026-12-13-faz-5-faz-sonu.md; Phase 5 table + notes in docs/history/faz-5.md
+- Next step uses: CLI functions behind `schema`, `check`, `render --text` (packages/cli/src) to wrap as MCP tools
+- Run: pnpm -s specdesk check examples/purchasing
+- Decision: D-080, D-081; faz-6/07 (model baseline) is blocked until the user picks a model provider and budget
+- Open: email sender, missed job runs, job run UI (later phases)

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-6/02b-mcp-data
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-6/03-scaffold
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 phase end](reports/2026-12-13-faz-5-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5
 
@@ -29,7 +29,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-mcp-read](steps/faz-6/01-mcp-read.md) | done | 9753e44 |
 | [02a-mcp-spec-write](steps/faz-6/02a-mcp-spec-write.md) | done | 0dcf478 |
-| [02b-mcp-data](steps/faz-6/02b-mcp-data.md) | pending | |
+| [02b-mcp-data](steps/faz-6/02b-mcp-data.md) | done | c544066 |
 | [03-scaffold](steps/faz-6/03-scaffold.md) | pending | |
 | [04-agent-guide](steps/faz-6/04-agent-guide.md) | pending | |
 | [05-eval-harness](steps/faz-6/05-eval-harness.md) | pending | |
@@ -38,6 +38,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [08-faz-7-plani](steps/faz-6/08-faz-7-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 02b-mcp-data — done (c544066)
+- Has: packages/cli/src/mcp-data.ts (registerDataTools, DEV_USER, recordText); mcp flags --user optional, --allow-apply; core `loadHooks(dir, model, {fresh})` re-imports changed hook files
+- Next step uses: MCP tools spec_write/spec_patch/hook_write/db_apply/data for scaffold tools; createMcpServer(opts, run, version) to register `scaffold_*`
+- Measured: tools/list 4098 bytes for 11 tools
+- Run: npx vitest run --project node packages/cli/src/mcp
+- Decision: D-084 (dev user, budget 4.5 KB; D-081 budget changed)
+- Open: tests copying the example must skip hooks/tsconfig.json (extends a repo path; Vite fails on it)
 
 ### 02a-mcp-spec-write — done (0dcf478)
 - Has: packages/cli/src/mcp-write.ts (registerWriteTools, appFile, patchYaml, hookSyntax); index.ts `checkDir(dir, {json, all, overrides})`; spec `loadSpecDir(dir, overrides)`; code HK002; cli deps typescript + yaml
@@ -54,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/cli/src/mcp.test.ts
 - Decision: D-082
 - Open: none
-
-### 10-faz-6-plani — done (3807e2a)
-- Has: docs/steps/faz-6/01..08; D-080 (eval harness), D-081 (MCP over stdio); phase report docs/reports/2026-12-13-faz-5-faz-sonu.md; Phase 5 table + notes in docs/history/faz-5.md
-- Next step uses: CLI functions behind `schema`, `check`, `render --text` (packages/cli/src) to wrap as MCP tools
-- Run: pnpm -s specdesk check examples/purchasing
-- Decision: D-080, D-081; faz-6/07 (model baseline) is blocked until the user picks a model provider and budget
-- Open: email sender, missed job runs, job run UI (later phases)
 
 ## Tried and dropped
 - (none)
