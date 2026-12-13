@@ -63,3 +63,10 @@ export {
   type Changes,
 } from './audit.js';
 export { SAMPLE_NOW, creationOrder, sampleData, type SampleOptions } from './sample.js';
+export {
+  EXPORT_FORMATS,
+  exportFields,
+  exportRows,
+  type ExportFormat,
+  type ExportOptions,
+} from './export.js';

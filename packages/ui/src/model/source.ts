@@ -156,6 +156,12 @@ export interface AppSource extends DataSource {
   ): Promise<DocLike>;
   /** Takes a file out of an attachment field; `fileId` for `multiple` fields. */
   removeFile?(object: string, id: string, field: string, fileId?: string): Promise<DocLike>;
+  /** Download address of every row a list query matches (GET /<object>?format=, D-105). */
+  exportUrl?(
+    object: string,
+    query: string,
+    opts: { format: 'csv' | 'json'; columns?: string[]; lang?: string },
+  ): string;
   /** Address of a stored file (download link, image source). */
   fileUrl?(object: string, id: string, field: string, fileId?: string): string;
   login(email: string, password: string, tenant?: string): Promise<Session>;
@@ -291,6 +297,14 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async removeFile(object, id, field, fileId) {
       const path = `/${enc(object)}/${enc(id)}/files/${enc(field)}${fileId ? `/${enc(fileId)}` : ''}`;
       return (await call<{ data: DocLike }>('DELETE', path)).data;
+    },
+    exportUrl(object, query, o) {
+      const q = new URLSearchParams(query.replace(/^\?/, ''));
+      for (const k of ['limit', 'offset']) q.delete(k);
+      q.set('format', o.format);
+      if (o.columns?.length) q.set('columns', o.columns.join(','));
+      if (o.lang) q.set('lang', o.lang);
+      return `${base}/${enc(object)}?${q.toString()}`;
     },
     fileUrl(object, id, field, fileId) {
       return `${base}/${enc(object)}/${enc(id)}/files/${enc(field)}${fileId ? `/${enc(fileId)}` : ''}`;

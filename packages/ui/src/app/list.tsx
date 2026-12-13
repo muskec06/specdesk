@@ -31,6 +31,7 @@ import {
 import { SourceError } from '../model/source.js';
 import {
   findView,
+  listQuery,
   listViews,
   loadListView,
   type Cell,
@@ -630,6 +631,22 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           <FilterBar def={def} query={query} onChange={go} />
         </div>
         {vm ? <SavedFilters object={object} vm={vm} query={query} onApply={go} /> : null}
+        {vm && source.exportUrl ? (
+          <Button asChild size="sm" variant="secondary">
+            <a
+              href={source.exportUrl(object, listQuery(model, object, query, view), {
+                format: 'csv',
+                columns: vm.columns
+                  .map((c) => c.field)
+                  .filter((n) => def.fields.some((f) => f.name === n && f.type !== 'table')),
+                lang,
+              })}
+              download
+            >
+              {t('list.export', lang)}
+            </a>
+          </Button>
+        ) : null}
       </div>
       {vm ? (
         <BulkBar def={def} vm={vm} ids={Object.keys(selection)} onDone={() => setSelection({})} />

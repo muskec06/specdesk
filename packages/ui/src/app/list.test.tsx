@@ -113,6 +113,17 @@ describe('list view', () => {
     expect(header().getAttribute('aria-sort')).toBeNull();
   });
 
+  it('exports the filtered list with its visible columns', async () => {
+    setup('/supplier?active=true&sort=supplier_name&offset=50');
+    const link = await screen.findByRole('link', { name: 'Export CSV' });
+    const href = link.getAttribute('href')!;
+    expect(href).toMatch(/^\/export\/supplier\?/);
+    expect(href).toContain('active=true');
+    expect(href).toContain('sort=supplier_name');
+    expect(href).toMatch(/format=csv&columns=supplier_name,[a-z_,]+&lang=en$/);
+    expect(link.hasAttribute('download')).toBe(true);
+  });
+
   it('filters with the filter bar and removes the filter', async () => {
     const source = setup('/purchase_order');
     await waitFor(() => expect(dataRows()).toHaveLength(50));

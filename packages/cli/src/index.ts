@@ -16,6 +16,7 @@ import { adminCommand } from './admin.js';
 import { dbCommand } from './db.js';
 import { renderCommand } from './render.js';
 import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
+import { dataCommand } from './data.js';
 import { serveCommand } from './serve.js';
 import { API_CODES, toOpenApi } from '@specdesk/server';
 import {
@@ -51,6 +52,8 @@ const USAGE = [
   '  render --text <dir> [<route>] [--as <role>] [--lang tr]',
   '                                 print a screen as text (sample data unless --pglite --user)',
   '  jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now',
+  '  data export <dir> <object> --user <email> [--filter <q>] [--format csv|json]',
+  '                                 write the rows a user may read (run for options)',
   '  openapi <dir>                  print the OpenAPI 3.1 document of the REST API',
   '  mcp <dir> [--pglite <path> --user <email>]',
   '                                 serve the app as MCP tools over stdio (for agents)',
@@ -69,6 +72,7 @@ const COMMANDS = [
   'admin',
   'openapi',
   'jobs',
+  'data',
   'mcp',
   'serve',
   '--version',
@@ -119,6 +123,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return openapi(rest);
     case 'jobs':
       return jobsCommand(rest);
+    case 'data':
+      return dataCommand(rest);
     case 'admin':
       return adminCommand(rest);
     case 'render':

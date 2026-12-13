@@ -13,13 +13,17 @@ import {
   inAppChannel,
   parseAggregate,
   parseQuery,
+  exportRows,
+  EXPORT_FORMATS,
+  type ExportFormat,
   LIST_LIMIT,
   type Ctx,
   type Db,
   type Doc,
   type TokenKind,
 } from '@specdesk/core';
-import type { SpecModel } from '@specdesk/spec';
+import type { ObjectDef, SpecModel } from '@specdesk/spec';
+import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { LoginLimiter, PUBLIC_ROUTES, authRoutes } from './auth.js';
@@ -214,9 +218,11 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         return { data: await records.aggregate(req.ctx, def.name, q) };
       });
 
-      api.get<{ Params: { object: string } }>('/:object', async (req) => {
+      api.get<{ Params: { object: string } }>('/:object', async (req, reply) => {
         const def = object(req.params.object);
         const qs = new URLSearchParams(req.url.split('?')[1] ?? '');
+        const format = qs.get('format');
+        if (format !== null) return sendExport(req, reply, def, qs);
         const q = parseQuery(def, qs);
         if (Array.isArray(q)) throw new QueryError(q);
         const r = await records.list(req.ctx, def.name, q);
@@ -227,6 +233,52 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           offset: q.offset ?? 0,
         };
       });
+
+      /** `GET /<object>?format=csv|json` (D-105): every matching row, streamed. */
+      const sendExport = async (
+        req: FastifyRequest,
+        reply: FastifyReply,
+        def: ObjectDef,
+        qs: URLSearchParams,
+      ) => {
+        const format = qs.get('format')!;
+        if (!(EXPORT_FORMATS as readonly string[]).includes(format))
+          throw new ApiError(
+            'format',
+            'AP001',
+            `unknown export format '${format}' (use ${EXPORT_FORMATS.join(' or ')})`,
+          );
+        const headers = qs.get('headers') === 'names' ? 'names' : 'labels';
+        const lang = qs.get('lang') ?? 'en';
+        const columns = qs.get('columns')?.split(',').filter(Boolean);
+        for (const k of ['format', 'headers', 'lang', 'columns', 'limit', 'offset']) qs.delete(k);
+        const q = parseQuery(def, qs);
+        if (Array.isArray(q)) throw new QueryError(q);
+        const rows = exportRows(records, model, req.ctx, def.name, q, {
+          format: format as ExportFormat,
+          headers,
+          lang,
+          ...(columns?.length ? { columns } : {}),
+        });
+        // The first chunk runs the permission check and the first query, so errors still
+        // answer with a status and a body instead of a cut-off download.
+        const head = await rows.next();
+        const stream = Readable.from(
+          (async function* () {
+            if (!head.done) yield head.value;
+            yield* rows;
+          })(),
+        );
+        const stamp = new Date().toISOString().slice(0, 10);
+        return reply
+          .header(
+            'content-type',
+            format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8',
+          )
+          .header('content-disposition', `attachment; filename="${def.name}-${stamp}.${format}"`)
+          .header('cache-control', 'no-store')
+          .send(stream);
+      };
 
       api.post<{ Params: { object: string } }>('/:object', async (req, reply) => {
         const def = object(req.params.object);

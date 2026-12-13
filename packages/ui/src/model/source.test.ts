@@ -68,6 +68,19 @@ describe('createHttpSource', () => {
     await expect(s.me()).rejects.toThrow('status 500');
   });
 
+  it('builds export and file addresses', () => {
+    const s = createHttpSource({ baseUrl: '/api/v1' });
+    expect(
+      s.exportUrl!('item', 'unit=kg&limit=50&offset=100', {
+        format: 'csv',
+        columns: ['item_code', 'unit'],
+        lang: 'tr',
+      }),
+    ).toBe('/api/v1/item?unit=kg&format=csv&columns=item_code%2Cunit&lang=tr');
+    expect(s.fileUrl!('item', 'i1', 'image')).toBe('/api/v1/item/i1/files/image');
+    expect(s.fileUrl!('pr', 'r1', 'attachments', 'f1')).toBe('/api/v1/pr/r1/files/attachments/f1');
+  });
+
   it('looks up records by id with the in operator', async () => {
     const { fetch, seen } = fakeFetch([[200, { data: [], total: 0, limit: 500, offset: 0 }]]);
     const s = createHttpSource({ fetch });

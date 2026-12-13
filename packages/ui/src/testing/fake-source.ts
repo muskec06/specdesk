@@ -330,6 +330,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
       list[i] = doc;
       return doc;
     },
+    exportUrl: (object, query, x) =>
+      `/export/${object}?${[query, `format=${x.format}`, x.columns ? `columns=${x.columns.join(',')}` : '', x.lang ? `lang=${x.lang}` : ''].filter(Boolean).join('&')}`,
     fileUrl: (object, id, field, fileId) =>
       `/files/${object}/${id}/${field}${fileId ? `/${fileId}` : ''}`,
     remove(object, id, version) {
