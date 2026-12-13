@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/08-scheduled-jobs
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-5/09-logic-e2e
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 interim 3](reports/2026-12-13-faz-5-ara-3.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
@@ -40,11 +40,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06b-workflow-board-bulk](steps/faz-5/06b-workflow-board-bulk.md) | done | a09ae1b |
 | [07a-notifications-core](steps/faz-5/07a-notifications-core.md) | done | e74e0a8 |
 | [07b-notifications-ui](steps/faz-5/07b-notifications-ui.md) | done | 1c51567 |
-| [08-scheduled-jobs](steps/faz-5/08-scheduled-jobs.md) | pending | |
+| [08-scheduled-jobs](steps/faz-5/08-scheduled-jobs.md) | done | 336c6a0 |
 | [09-logic-e2e](steps/faz-5/09-logic-e2e.md) | pending | |
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 08-scheduled-jobs — done (336c6a0)
+- Has: spec/src/cron.ts (parseCron, nextRun), AppDef.jobs (JB001/JB002), core/src/jobs (createJobRunner tick/run/start/stop, loadJobs, JobContext), sd_core.jobs + job_runs, cli jobs.ts (list/run), serve starts the runner; examples hooks/_jobs.ts flag_overdue
+- Next step uses: `createJobRunner({db, model, jobs, clock})`, `records.transition`, inbox API for the end-to-end logic scenario
+- Run: npx vitest run --project node packages/core/src/jobs packages/cli/src/jobs.test.ts
+- Decision: D-078
+- Open: missed runs are not replayed; job runs have no API/UI yet
 
 ### 07b-notifications-ui — done (1c51567)
 - Has: ui/app/bell.tsx (Bell, INBOX_POLL_MS), ui/model/inbox.ts (inboxView, loadInbox), DataSource notifications/unreadCount/markRead/markAllRead (HTTP, node, fake), text renderInbox, cli route /_inbox (+ sample notifications)
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/core/src/notify examples/purchasing/src/api.test.ts
 - Decision: D-076
 - Open: no email sender (user decision); step 07 split into 07a/07b
-
-### 06b-workflow-board-bulk — done (a09ae1b)
-- Has: ui/model/board.ts (BoardCard.moves, BoardViewModel.workflow, moveCard → transition), board.tsx canLand, BulkAction 'transition' + ListViewModel.transitions, Cell.tone, text board `-> states` per card
-- Next step uses: transition audit entries (action 'transition', name) for notifications; `records.transition`
-- Run: npx vitest run --project ui packages/ui/src/app/board.test.tsx packages/ui/src/app/list-tools.test.tsx
-- Decision: D-075
-- Open: calendar color_by status does not use badge tones yet
 
 ## Tried and dropped
 - (none)

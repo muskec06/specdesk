@@ -71,3 +71,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/form.test.tsx
 - Decision: D-074
 - Open: step 06 split into 06a/06b
+
+### 06b-workflow-board-bulk — done (a09ae1b)
+- Has: ui/model/board.ts (BoardCard.moves, BoardViewModel.workflow, moveCard → transition), board.tsx canLand, BulkAction 'transition' + ListViewModel.transitions, Cell.tone, text board `-> states` per card
+- Next step uses: transition audit entries (action 'transition', name) for notifications; `records.transition`
+- Run: npx vitest run --project ui packages/ui/src/app/board.test.tsx packages/ui/src/app/list-tools.test.tsx
+- Decision: D-075
+- Open: calendar color_by status does not use badge tones yet
