@@ -22,3 +22,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/object-editor.test.tsx
 - Decision: D-093 (dry run returns text; patchYaml node values, no folding, unchanged lines kept)
 - Open: yaml is now in the UI bundle (could lazy-load the studio route later)
+
+### 03b-object-settings — done (564a392)
+- Has: ui model/object-editor.ts (settingsOf, settingOps, renameOps, moveOps, objectHead, headOps); ObjectEditor settings row, ↑/↓, rename, head; StudioPage NewObject form; studioModel(…, files); AppSource.studioFiles/studioCreateObject; server POST /_studio/object; patchYaml rename/move ops
+- Next step uses: the same dry-run + patch flow for views/<object>.yaml; FieldRow/objectFields pattern for view rows; studio golden fixtures in packages/cli/fixtures/studio
+- Run: npx vitest run --project ui packages/ui/src/app/object-editor.test.tsx
+- Decision: D-094 (studio-only rename/move ops; renamed_from on rename; collection style kept)
+- Open: rename does not update views (check shows VW002); interim report docs/reports/2026-12-13-faz-7-ara.md

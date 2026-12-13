@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-7/05-apply-changes
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-7/06-roles-and-workflow
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 7 interim](reports/2026-12-13-faz-7-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
 
@@ -33,7 +33,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03b-object-settings](steps/faz-7/03b-object-settings.md) | done | 564a392 |
 | [04a-list-view-editor](steps/faz-7/04a-list-view-editor.md) | done | 34a02f8 |
 | [04b-form-kanban-editor](steps/faz-7/04b-form-kanban-editor.md) | done | 5cb99bb |
-| [05-apply-changes](steps/faz-7/05-apply-changes.md) | pending | |
+| [05-apply-changes](steps/faz-7/05-apply-changes.md) | done | 4b96b4e |
 | [06-roles-and-workflow](steps/faz-7/06-roles-and-workflow.md) | pending | |
 | [07-pages-and-menu](steps/faz-7/07-pages-and-menu.md) | pending | |
 | [08-yaml-source-and-sync](steps/faz-7/08-yaml-source-and-sync.md) | pending | |
@@ -41,6 +41,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-8-plani](steps/faz-7/10-faz-8-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-apply-changes — done (4b96b4e)
+- Has: server host.ts (createAppHost: reload, listen, close), studio routes GET /_studio/plan, POST /_studio/apply (StudioPlan); cli createStudioBackend(dir, {db}) plan/apply; serve uses the host
+- UI: studio Migration banner (plan, Apply, destructive checkbox); AppState.reloadModel(); fake source studioPlan/appliedModel
+- Next step uses: StudioOptions.onApplied, useStudioDraft, reloadModel
+- Run: pnpm vitest run packages/cli/src/studio-apply.test.ts
+- Decision: D-097
+- Open: jobs runner and hook modules keep the startup model (ESM import cache) until restart
 
 ### 04b-form-kanban-editor — done (5cb99bb)
 - Has: ui model/view-editor.ts (formLayout, sectionOps, moveFieldOps, addSectionOps, removeSectionOps, moveSectionOps, newLayoutOps, kanbanSettings, kanbanOps, openView), app/view-editor.tsx (LayoutForm, KanbanForm, shared FieldList)
@@ -56,13 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm specdesk render --text examples/purchasing /studio/view/item
 - Decision: D-095 (text preview server-side, edits locked during dry run)
 - Open: field rename in object editor does not update views (VW002 remains)
-
-### 03b-object-settings — done (564a392)
-- Has: ui model/object-editor.ts (settingsOf, settingOps, renameOps, moveOps, objectHead, headOps); ObjectEditor settings row, ↑/↓, rename, head; StudioPage NewObject form; studioModel(…, files); AppSource.studioFiles/studioCreateObject; server POST /_studio/object; patchYaml rename/move ops
-- Next step uses: the same dry-run + patch flow for views/<object>.yaml; FieldRow/objectFields pattern for view rows; studio golden fixtures in packages/cli/fixtures/studio
-- Run: npx vitest run --project ui packages/ui/src/app/object-editor.test.tsx
-- Decision: D-094 (studio-only rename/move ops; renamed_from on rename; collection style kept)
-- Open: rename does not update views (check shows VW002); interim report docs/reports/2026-12-13-faz-7-ara.md
 
 ## Tried and dropped
 - (none)
