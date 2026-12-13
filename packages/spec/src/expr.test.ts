@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import {
+  checkExpr,
+  decText,
+  evaluate,
+  exprRefs,
+  ExprError,
+  parseExpr,
+  plainValue,
+  toDec,
+  type ExprEnv,
+  type ExprScope,
+} from './expr.js';
+
+const scope: ExprScope = {
+  fields: new Map([
+    ['qty', 'number'],
+    ['price', 'number'],
+    ['name', 'string'],
+    ['due', 'date'],
+    ['active', 'bool'],
+    ['lines', 'table'],
+  ]),
+  tables: new Map([
+    [
+      'lines',
+      new Map([
+        ['amount', 'number'],
+        ['note', 'string'],
+      ]),
+    ],
+  ]),
+};
+
+const env = (doc: Record<string, unknown>): ExprEnv => ({
+  get: (n) => doc[n],
+  rows: (t) => (doc[t] as Record<string, unknown>[]) ?? [],
+  now: new Date('2027-03-04T10:00:00Z'),
+});
+
+const run = (src: string, doc: Record<string, unknown> = {}) => {
+  const e = parseExpr(src);
+  checkExpr(e, scope);
+  return plainValue(evaluate(e, env(doc)));
+};
+
+const fail = (src: string) => {
+  try {
+    checkExpr(parseExpr(src), scope);
+  } catch (e) {
+    if (e instanceof ExprError) return `${e.code} ${e.col} ${e.message}`;
+    throw e;
+  }
+  return 'ok';
+};
+
+describe('expression parser', () => {
+  it('follows precedence and keeps positions', () => {
+    const e = parseExpr('1 + 2 * 3 = 7 and not false');
+    expect(e).toMatchObject({ k: 'bin', op: 'and', l: { k: 'bin', op: '=' } });
+    expect(run('1 + 2 * 3 = 7 and not false')).toBe(true);
+    expect(run('-(1 + 2) * 2')).toBe('-6');
+    expect(exprRefs(parseExpr('sum(lines.amount) + qty'))).toEqual(['lines.amount', 'qty']);
+  });
+
+  it('reports syntax errors with a column', () => {
+    expect(fail('qty x price')).toBe("EX001 5 unexpected text, got 'x'");
+    expect(fail("name = 'a")).toBe('EX001 8 unclosed string');
+    expect(fail('qty == 1')).toBe("EX001 5 '==' is not an operator");
+    expect(fail('qty #')).toBe("EX001 5 unexpected '#'");
+    expect(fail('(qty')).toBe("EX001 5 expected ')' at the end");
+  });
+});
+
+describe('expression checker', () => {
+  it('types expressions and rejects mismatches', () => {
+    expect(checkExpr(parseExpr('if(active, due, today())'), scope)).toBe('date');
+    expect(checkExpr(parseExpr('max(lines.note)'), scope)).toBe('string');
+    expect(checkExpr(parseExpr('coalesce(price, 0)'), scope)).toBe('number');
+    expect(fail('name * 2')).toBe("EX004 1 '*' needs number, got string");
+    expect(fail('qty = name')).toBe('EX004 5 cannot compare number with string');
+    expect(fail('if(qty, 1, 2)')).toBe('EX004 4 if() condition needs bool, got number');
+    expect(fail('if(active, 1, name)')).toBe('EX004 15 if() branches differ: number and string');
+    expect(fail('round(qty, 1.5)')).toBe('EX004 12 round() places must be a whole number');
+  });
+
+  it('knows fields, tables and functions', () => {
+    expect(fail('prce')).toBe("EX002 1 unknown field 'prce'");
+    expect(fail('sum(items.amount)')).toBe("EX002 5 'items' is not a table field");
+    expect(fail('sum(lines.amout)')).toBe("EX002 5 'amout' is not a field of lines");
+    expect(fail('lines')).toBe("EX003 1 table 'lines' needs an aggregate");
+    expect(fail('sum(qty)')).toBe('EX003 5 sum() needs <table>.<field> values');
+    expect(fail('count(qty)')).toBe('EX003 7 count() takes a table field');
+    expect(fail('sum(sum(lines.amount))')).toBe('EX003 5 sum() inside another aggregate');
+    expect(fail('round(qty)')).toBe('EX006 1 round() takes 2 arguments, got 1');
+    expect(fail('coalesce(qty)')).toBe('EX006 1 coalesce() takes 2 or more arguments');
+    expect(fail('today(1)')).toBe('EX006 1 today() takes 0 arguments, got 1');
+    expect(fail('totl(qty)')).toBe("EX006 1 unknown function 'totl'");
+  });
+});
+
+describe('expression evaluator', () => {
+  it('computes exact decimals', () => {
+    expect(run('qty * price', { qty: '3.000', price: '0.10' })).toBe('0.3');
+    expect(run('0.1 + 0.2 = 0.3')).toBe(true);
+    expect(run('qty / 3', { qty: 10 })).toBe('3.333333333333333333');
+    expect(run('qty / 0', { qty: 1 })).toBe(null);
+    expect(run('round(qty * 1.005, 2)', { qty: 1 })).toBe('1.01');
+    expect(run('round(-2.5, 0)')).toBe('-3');
+    expect(decText(toDec('12.5')!, 2)).toBe('12.50');
+    expect(decText(toDec('-0.001')!, 2)).toBe('0.00');
+  });
+
+  it('propagates nulls and aggregates child rows', () => {
+    const doc = {
+      qty: null,
+      lines: [{ amount: '10.50' }, { amount: null }, { amount: '2' }],
+    };
+    expect(run('qty * 2', doc)).toBe(null);
+    expect(run('coalesce(qty, 7)', doc)).toBe('7');
+    expect(run('sum(lines.amount)', doc)).toBe('12.5');
+    expect(run('avg(lines.amount)', doc)).toBe('6.25');
+    expect(run('min(lines.amount)', doc)).toBe('2');
+    expect(run('max(lines.amount)', doc)).toBe('10.5');
+    expect(run('count(lines)', doc)).toBe('3');
+    expect(run('sum(lines.amount)', { lines: [] })).toBe('0');
+    expect(run('max(lines.amount)', { lines: [] })).toBe(null);
+    expect(run('qty = null and qty != 1', doc)).toBe(true);
+    expect(run('qty > 1', doc)).toBe(false);
+  });
+
+  it('reads parent fields inside aggregates and compares dates', () => {
+    expect(run('sum(lines.amount * qty)', { qty: '2', lines: [{ amount: '3' }] })).toBe('6');
+    expect(run("due < '2027-03-05' and due >= today()", { due: '2027-03-04' })).toBe(true);
+    expect(run('now()')).toBe('2027-03-04T10:00:00.000Z');
+    expect(run("if(active, 'yes', 'no')", { active: false })).toBe('no');
+  });
+});

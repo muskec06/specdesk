@@ -160,3 +160,55 @@ describe('link filters', () => {
     );
   });
 });
+
+describe('computed expressions', () => {
+  const diags = (fields: string) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\ncurrency: EUR\n' },
+      { path: 'objects/doc.yaml', text: `object: doc\nfields:\n${fields}` },
+    ]).diagnostics.map(formatDiagnostic);
+  const lines = [
+    '  lines:',
+    '    type: table',
+    '    fields:',
+    '      qty: decimal',
+    '      price: money',
+    '      amount: { type: money, computed: "qty * price" }',
+    '',
+  ].join('\n');
+
+  it('accepts valid expressions over fields and child tables', () => {
+    expect(
+      diags(
+        `${lines}  total: { type: money, computed: "sum(lines.amount)" }\n` +
+          '  big: { type: bool, computed: "total > 100 and count(lines) >= 2" }\n',
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports every EX code at the field', () => {
+    expect(
+      diags(
+        `${lines}  a: { type: money, computed: "sum(lines.amount" }\n` +
+          '  b: { type: money, computed: "totl + 1" }\n' +
+          '  c: { type: money, computed: "lines.amount" }\n' +
+          '  d: { type: money, computed: "big" }\n' +
+          '  big: { type: bool, computed: "b > 1" }\n' +
+          '  e: { type: int, computed: "f + 1" }\n' +
+          '  f: { type: int, computed: "e - 1" }\n' +
+          '  g: { type: money, computed: "total(lines.amount)" }\n',
+      ),
+    ).toEqual([
+      "objects/doc.yaml:9 EX001 expected ')' at the end (col 17)\n  hint: fix the expression at the given column",
+      "objects/doc.yaml:10 EX002 unknown field 'totl' (col 1)\n  hint: known: id, record_name, created_by, updated_by, created_at, updated_at, lines, a",
+      "objects/doc.yaml:11 EX003 'lines.amount' must be inside sum/min/max/avg of lines (col 1)\n  hint: wrap table values in sum/min/max/avg, count the rows with count(table)",
+      "objects/doc.yaml:12 EX004 gives bool, but 'd' is money (col 1)\n  hint: use values of the type the operator or field needs",
+      'objects/doc.yaml:14 EX005 cycle: e -> f -> e\n  hint: break the cycle: one of the fields must not read the other',
+      "objects/doc.yaml:16 EX006 unknown function 'total' (col 1)\n  hint: functions: sum min max avg count round coalesce if today now",
+    ]);
+  });
+
+  it('checks the purchasing example', () => {
+    expect(diags(`${lines}  n: { type: int, computed: "round(1.5, 0)" }\n`)).toEqual([]);
+  });
+});

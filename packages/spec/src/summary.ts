@@ -22,6 +22,7 @@ const COMMON = [
   'unique',
   'index',
   'computed',
+  'renamed_from',
 ];
 
 /** Keys of a strict object schema; required ones end with '*'. */
@@ -55,7 +56,8 @@ export function schemaSummary(): string {
     'type-specific keys:',
     ...types,
     'table: fields = map of child fields (no table inside table; no unique, index, computed); select options: [a, b] or [{value, label}]',
-    'defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ; computed: expression text',
+    'defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ',
+    'computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today()',
     `text format: ${TEXT_FORMATS.join('|')}; title_field: field shown for a record in links and titles`,
     'label: text | {en: Text, tr: Metin}; omitted -> humanized name',
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
@@ -63,7 +65,7 @@ export function schemaSummary(): string {
     'links: to: <object> or user (tenant users); filter: <query on target> limits the picker',
     'views: views/<object>.yaml {object, views: {<name>: {type, ...}}}; views/_app.yaml {menu, pages}; none = defaults; keys: specdesk schema views',
     QUERY_SYNTAX,
-    'names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> on an object or field renames data instead of drop + add',
+    'names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data instead of drop + add',
     `reserved field names: ${RESERVED_FIELD_NAMES.join(', ')}; object prefix: ${RESERVED_OBJECT_PREFIX}`,
   ].join('\n');
 }

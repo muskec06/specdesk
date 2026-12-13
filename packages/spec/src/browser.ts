@@ -7,3 +7,21 @@ export type * from './model.js';
 export type { FieldType, Operation } from './schema.js';
 export { access, can, type Access } from './permissions.js';
 export { defaultValue } from './defaults.js';
+export {
+  checkExpr,
+  decText,
+  evaluate,
+  exprRefs,
+  exprTypeOf,
+  ExprError,
+  parseExpr,
+  plainValue,
+  roundDec,
+  toDec,
+  type Dec,
+  type Expr,
+  type ExprEnv,
+  type ExprScope,
+  type ExprType,
+  type Value,
+} from './expr.js';

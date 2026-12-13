@@ -1,4 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  checkExpr,
+  exprRefs,
+  exprTypeOf,
+  ExprError,
+  parseExpr,
+  type ExprScope,
+  type ExprType,
+} from './expr.js';
 import { basename, extname, join } from 'node:path';
 import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
 import { parseWith } from './issues.js';
@@ -283,6 +292,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
       }
     };
     visit(o.fields);
+    checkComputed(o);
     if (o.def.naming !== undefined) checkNaming(o);
     const title = o.def.title_field;
     const titleRaw = title === undefined ? undefined : o.def.fields[title];
@@ -303,6 +313,76 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
       }
     }
   }
+}
+
+const SYSTEM_EXPR: [string, ExprType][] = [
+  ['id', 'string'],
+  ['record_name', 'string'],
+  ['created_by', 'string'],
+  ['updated_by', 'string'],
+  ['created_at', 'datetime'],
+  ['updated_at', 'datetime'],
+];
+
+/** Computed expressions (D-063): syntax, fields, types, and no cycles between fields. */
+function checkComputed(o: ParsedObject): void {
+  const typed = (fields: ParsedField[]) =>
+    new Map(
+      fields.flatMap((f) => {
+        const t = exprTypeOf(f.def.type);
+        return t ? [[f.name, t] as const] : [];
+      }),
+    );
+  const top: ExprScope = {
+    fields: new Map([...SYSTEM_EXPR, ...typed(o.fields)]),
+    tables: new Map(
+      o.fields
+        .filter((f) => f.def.type === 'table')
+        .map((f) => [f.name, typed(f.children) as Map<string, ExprType>]),
+    ),
+  };
+  const deps = new Map<string, { refs: string[]; f: ParsedField }>();
+  const one = (f: ParsedField, scope: ExprScope, prefix: string) => {
+    const text = (f.def as { computed?: string }).computed;
+    if (text === undefined) return;
+    const path = [...f.path, 'computed'];
+    try {
+      const e = parseExpr(text);
+      const got = checkExpr(e, scope);
+      const want = exprTypeOf(f.def.type);
+      if (want && want !== 'table' && got !== want && got !== 'null' && got !== 'any')
+        throw new ExprError('EX004', 1, `gives ${got}, but '${f.name}' is ${f.def.type}`);
+      deps.set(prefix + f.name, {
+        f,
+        refs: exprRefs(e).map((r) => (prefix && !r.includes('.') ? prefix + r : r)),
+      });
+    } catch (err) {
+      if (!(err instanceof ExprError)) throw err;
+      o.src.diag(err.code, path, `${err.message} (col ${err.col})`, { hint: err.hint });
+    }
+  };
+  for (const f of o.fields) {
+    one(f, top, '');
+    if (f.def.type === 'table') {
+      const row: ExprScope = { fields: typed(f.children), tables: new Map() };
+      for (const c of f.children) one(c, row, `${f.name}.`);
+    }
+  }
+  // Cycles: walk computed-to-computed edges.
+  const state = new Map<string, 'open' | 'done'>();
+  const walk = (key: string, trail: string[]): void => {
+    const node = deps.get(key);
+    if (!node || state.get(key) === 'done') return;
+    if (state.get(key) === 'open') {
+      const cycle = [...trail.slice(trail.indexOf(key)), key];
+      o.src.diag('EX005', [...node.f.path, 'computed'], `cycle: ${cycle.join(' -> ')}`);
+      return;
+    }
+    state.set(key, 'open');
+    for (const r of node.refs) walk(r, [...trail, key]);
+    state.set(key, 'done');
+  };
+  for (const key of deps.keys()) walk(key, []);
 }
 
 /** Each role's permission: `all`, a list of operations, or `{ ops, only }`. */

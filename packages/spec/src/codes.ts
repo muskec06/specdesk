@@ -150,6 +150,42 @@ export const CODES = {
     explain:
       "A link field's filter limits which target records the picker offers; it uses the list query language on the target object.\nExample: supplier: { type: link, to: supplier, filter: active=true }",
   },
+  EX001: {
+    title: 'expression syntax error',
+    hint: 'fix the expression at the given column',
+    explain:
+      "Expressions (computed, conditions) use a small language: numbers, 'text', true/false/null, field names, table.field inside aggregates, + - * /, = != < <= > >=, and/or/not, parentheses and functions.\nExample: 'qty x price' -> 'qty * price'",
+  },
+  EX002: {
+    title: 'unknown field in expression',
+    hint: 'use a field of this object (or of the table inside an aggregate)',
+    explain:
+      "An expression can read fields of its own object; a child-table field reads its own row. 'table.field' names a child-table field.\nExample: 'qty * prise' -> 'qty * price'",
+  },
+  EX003: {
+    title: 'table field outside an aggregate',
+    hint: 'wrap table values in sum/min/max/avg, count the rows with count(table)',
+    explain:
+      "A child table has many rows, so its values are only read through an aggregate.\nExample: 'lines.amount' -> 'sum(lines.amount)'; rows: 'count(lines)'",
+  },
+  EX004: {
+    title: 'type mismatch in expression',
+    hint: 'use values of the type the operator or field needs',
+    explain:
+      "Arithmetic needs numbers, and/or/not need true/false, comparisons need the same type; a computed field's expression must give the field's type.\nExample: 'subject * 2' -> 'qty * 2'",
+  },
+  EX005: {
+    title: 'computed fields depend on each other',
+    hint: 'break the cycle: one of the fields must not read the other',
+    explain:
+      "Computed fields are evaluated in dependency order, so they cannot read each other in a circle.\nExample: 'a: b + 1' and 'b: a - 1' -> make one of them a plain field",
+  },
+  EX006: {
+    title: 'unknown function or wrong arguments',
+    hint: 'functions: sum min max avg count round coalesce if today now',
+    explain:
+      "sum/min/max/avg(table.field expr), count(table), round(x, places), coalesce(a, b, ...), if(condition, a, b), today(), now().\nExample: 'total(lines.amount)' -> 'sum(lines.amount)'",
+  },
   VW001: {
     title: 'unknown object in a view',
     hint: 'use an object name from objects/',
