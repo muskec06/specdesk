@@ -20,9 +20,10 @@ import {
 import { createServer } from '@specdesk/server';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import type { CliResult } from './index.js';
+import { createStudioBackend } from './studio.js';
 
 export const SERVE_USAGE =
-  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only]';
+  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--studio [--studio-role <role>]]';
 
 /** The built UI next to the installed @specdesk/ui package, if it was built. */
 export function builtUiDir(): string | undefined {
@@ -63,6 +64,8 @@ export async function serveCommand(
         host: { type: 'string' },
         migrate: { type: 'boolean' },
         'api-only': { type: 'boolean' },
+        studio: { type: 'boolean' },
+        'studio-role': { type: 'string' },
       },
     });
   } catch (e) {
@@ -116,7 +119,16 @@ export async function serveCommand(
 
   const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
   const hooks = await loadHooks(dir, model);
-  const app = await createServer({ db, model, hooks, ...(uiDir ? { uiDir } : {}) });
+  const studioRole = parsed.values['studio-role'] ?? 'admin';
+  const app = await createServer({
+    db,
+    model,
+    hooks,
+    ...(uiDir ? { uiDir } : {}),
+    ...(parsed.values.studio
+      ? { studio: { backend: createStudioBackend(dir), role: studioRole } }
+      : {}),
+  });
   // Scheduled jobs (D-078): every serve process ticks; the lease lets one run a due job.
   const runner = createJobRunner({ db, model, jobs: await loadJobs(dir, model), hooks });
   if (model.app.jobs?.length) {
@@ -128,6 +140,8 @@ export async function serveCommand(
   notes.push(
     uiDir ? `UI on ${address}/` : 'no UI (build it: pnpm --filter @specdesk/ui build:app)',
   );
+  if (parsed.values.studio)
+    notes.push(`studio API on ${address}/api/v1/_studio (role ${studioRole})`);
   if (model.app.jobs?.length)
     notes.push(`jobs: ${model.app.jobs.map((j) => `${j.name} (${j.cron} UTC)`).join(', ')}`);
   return {

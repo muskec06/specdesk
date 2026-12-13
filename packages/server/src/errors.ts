@@ -38,6 +38,22 @@ export const API_CODES = {
     hint: 'send the record version in the body or an If-Match header',
   },
   AP003: { status: 404, title: 'no such route', hint: 'see GET /api/v1/_spec for objects' },
+  ST001: {
+    status: 400,
+    title: 'not a studio file',
+    hint: 'app.yaml, objects/<name>.yaml or views/<name>.yaml',
+  },
+  ST002: {
+    status: 409,
+    title: 'file changed since it was read',
+    hint: 'read the file again (its tag changed) and redo the edit',
+  },
+  ST003: {
+    status: 403,
+    title: 'studio role required',
+    hint: 'sign in as a user with the studio role',
+  },
+  ST004: { status: 404, title: 'no such spec file', hint: 'GET /api/v1/_studio/files lists them' },
   AP500: { status: 500, title: 'internal error', hint: 'the server log has details' },
   AP501: {
     status: 500,

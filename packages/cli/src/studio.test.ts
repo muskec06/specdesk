@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@specdesk/core';
+import { createServer } from '@specdesk/server';
+import { loadSpecDir } from '@specdesk/spec';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createStudioBackend, tagOf } from './studio.js';
+
+const root = mkdtempSync(join(tmpdir(), 'specdesk-studio-'));
+const dir = join(root, 'app');
+let db: Db;
+let app: Awaited<ReturnType<typeof createServer>>;
+const tokens: Record<string, string> = {};
+
+beforeAll(async () => {
+  cpSync(resolve(import.meta.dirname, '../../../examples/purchasing'), dir, {
+    recursive: true,
+    filter: (src) => !/node_modules|tsconfig\.json$/.test(src),
+  });
+  const model = (await loadSpecDir(dir)).model!;
+  db = await testDb();
+  await applyMigration(db, toPhysical(model));
+  const pf = createPlatform(db);
+  const t = await pf.createTenant('Acme');
+  for (const role of ['designer', 'buyer']) {
+    const u = await pf.createUser({ email: `${role}@acme.test` });
+    await pf.addMember(t.id, u.id, [role]);
+    tokens[role] = (await pf.issueToken(t.id, u.id, { kind: 'api_key' })).token;
+  }
+  app = await createServer({
+    db,
+    model,
+    studio: { backend: createStudioBackend(dir), role: 'designer' },
+  });
+});
+afterAll(async () => {
+  await app.close();
+  await db.close();
+  rmSync(root, { recursive: true, force: true });
+});
+
+async function call(method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown, as = 'designer') {
+  const r = await app.inject({
+    method,
+    url: `/api/v1/_studio${url}`,
+    headers: { authorization: `Bearer ${tokens[as]}` },
+    ...(body === undefined ? {} : { payload: body as Record<string, unknown> }),
+  });
+  const json = r.json() as {
+    data?: Record<string, unknown>;
+    errors?: { code: string; message: string }[];
+  };
+  return { status: r.statusCode, data: json.data, error: json.errors?.[0] };
+}
+
+const read = (p: string) => readFileSync(join(dir, p), 'utf8');
+
+describe('studio API', () => {
+  it('lists and reads spec files with tags', async () => {
+    const files = await call('GET', '/files');
+    expect(files.status).toBe(200);
+    const list = files.data as unknown as { path: string; tag: string }[];
+    expect(list.map((f) => f.path)).toEqual(
+      expect.arrayContaining(['app.yaml', 'objects/item.yaml', 'views/_app.yaml']),
+    );
+    expect(list.find((f) => f.path === 'objects/item.yaml')!.tag).toBe(
+      tagOf(read('objects/item.yaml')),
+    );
+    const file = await call('GET', '/file?path=objects/item.yaml');
+    expect(file.data).toEqual({
+      path: 'objects/item.yaml',
+      text: read('objects/item.yaml'),
+      tag: tagOf(read('objects/item.yaml')),
+    });
+    expect((await call('GET', '/file?path=objects/nope.yaml')).status).toBe(404);
+  });
+
+  it('patches with dry run, base tag and check results', async () => {
+    const before = read('objects/item.yaml');
+    const op = { at: 'fields.weight', set: { type: 'decimal', min: 0 } };
+    const dry = await call('POST', '/patch', {
+      path: 'objects/item.yaml',
+      ops: [op],
+      dry_run: true,
+    });
+    expect(dry.status).toBe(200);
+    expect(dry.data).toMatchObject({ ok: true, written: false, changes: ['added fields.weight'] });
+    expect(read('objects/item.yaml')).toBe(before);
+
+    const done = await call('POST', '/patch', {
+      path: 'objects/item.yaml',
+      ops: [op],
+      base: tagOf(before),
+    });
+    expect(done.data).toMatchObject({ ok: true, written: true, diagnostics: [] });
+    expect(done.data!['tag']).toBe(tagOf(read('objects/item.yaml')));
+    expect(read('objects/item.yaml')).toMatch(/weight:/);
+
+    // The editor still holds the old tag: someone else wrote in between.
+    const stale = await call('POST', '/patch', {
+      path: 'objects/item.yaml',
+      ops: [{ at: 'fields.weight.min', set: 1 }],
+      base: tagOf(before),
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.error!.code).toBe('ST002');
+  });
+
+  it('writes whole files and reports located check messages', async () => {
+    const bad = await call('PUT', '/file', {
+      path: 'views/item.yaml',
+      yaml: 'object: item\nviews:\n  list: { type: list, columns: [nope] }\n',
+      dry_run: true,
+    });
+    expect(bad.status).toBe(200);
+    expect(bad.data).toMatchObject({ ok: false, written: false });
+    expect((bad.data!['diagnostics'] as { file: string; code: string }[])[0]).toMatchObject({
+      file: 'views/item.yaml',
+      code: 'VW002',
+    });
+    const check = await call('GET', '/check');
+    expect(check.data).toMatchObject({ ok: true, diagnostics: [] });
+  });
+
+  it('refuses other roles, bad paths and bad bodies', async () => {
+    expect((await call('GET', '/files', undefined, 'buyer')).error!.code).toBe('ST003');
+    const escape = await call('PUT', '/file', { path: '../evil.yaml', yaml: 'a: 1' });
+    expect([escape.status, escape.error!.code]).toEqual([400, 'ST001']);
+    expect(existsSync(join(root, 'evil.yaml'))).toBe(false);
+    const hook = await call('PUT', '/file', { path: 'hooks/item.ts', yaml: 'x' });
+    expect(hook.error!.code).toBe('ST001');
+    expect((await call('POST', '/patch', { path: 'objects/item.yaml', ops: [] })).status).toBe(400);
+  });
+});
+
+describe('studio off', () => {
+  it('has no studio routes without the option', async () => {
+    const model = (await loadSpecDir(dir)).model!;
+    const plain = await createServer({ db, model });
+    const r = await plain.inject({
+      method: 'GET',
+      url: '/api/v1/_studio/files',
+      headers: { authorization: `Bearer ${tokens['designer']}` },
+    });
+    expect(r.statusCode).toBe(404);
+    await plain.close();
+  });
+});

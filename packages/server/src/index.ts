@@ -4,3 +4,12 @@ export { API_PREFIX, SESSION_COOKIE } from './constants.js';
 export { toOpenApi } from './openapi.js';
 export { API_CODES, ApiError, QueryError, toHttp, type ApiCode, type ApiIssue } from './errors.js';
 export { LOGIN_LIMIT, LoginLimiter } from './auth.js';
+export {
+  StudioError,
+  type PatchOp,
+  type StudioBackend,
+  type StudioDiagnostic,
+  type StudioFile,
+  type StudioOptions,
+  type StudioWriteResult,
+} from './studio.js';

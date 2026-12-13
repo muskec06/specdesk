@@ -14,7 +14,8 @@ import { z } from 'zod';
 import { checkDir, type CliResult } from './index.js';
 import { removeFromMenu } from './scaffold.js';
 
-const SPEC_PATH = /^(app\.ya?ml|objects\/[a-z][a-z0-9_]*\.ya?ml|views\/[a-z_][a-z0-9_]*\.ya?ml)$/;
+export const SPEC_PATH =
+  /^(app\.ya?ml|objects\/[a-z][a-z0-9_]*\.ya?ml|views\/[a-z_][a-z0-9_]*\.ya?ml)$/;
 const HOOK_PATH = /^hooks\/[A-Za-z0-9_]+\.ts$/;
 
 const fail = (message: string, hint: string): CliResult => ({

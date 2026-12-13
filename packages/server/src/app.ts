@@ -24,6 +24,7 @@ import { LoginLimiter, PUBLIC_ROUTES, authRoutes } from './auth.js';
 import { API_PREFIX, SESSION_COOKIE } from './constants.js';
 import { ApiError, QueryError, toHttp } from './errors.js';
 import { toOpenApi } from './openapi.js';
+import { studioRoutes, type StudioOptions } from './studio.js';
 
 export interface ServerOptions {
   db: Db;
@@ -38,6 +39,8 @@ export interface ServerOptions {
   uiDir?: string;
   /** Resolved hooks of the app (loadHooks, D-064). */
   hooks?: Hooks;
+  /** Spec editing for the studio (`serve --studio`, D-091); off when unset. */
+  studio?: StudioOptions;
 }
 
 declare module 'fastify' {
@@ -137,6 +140,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         req.auth = { tokenId: ctx.tokenId, kind: ctx.kind };
       });
       authRoutes(api, platform, opts.limiter ?? new LoginLimiter());
+      if (opts.studio) studioRoutes(api, opts.studio);
 
       const openapi = toOpenApi(model);
       api.get('/_spec', async () => model);

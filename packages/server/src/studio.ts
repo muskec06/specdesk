@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Studio API (Phase 7, D-091): reads and writes the app's spec files for the browser editor.
+ * The server only routes and guards; the file work is a `StudioBackend` the CLI provides, so
+ * the studio and the MCP tools share one YAML writer and one check.
+ */
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { ApiError } from './errors.js';
+
+/** One check message, with the file relative to the app directory. */
+export interface StudioDiagnostic {
+  file: string;
+  line: number;
+  code: string;
+  message: string;
+  hint: string;
+}
+
+export interface StudioFile {
+  path: string;
+  /** Content tag: changes whenever the file text changes. */
+  tag: string;
+}
+
+export interface StudioWriteResult {
+  /** True when the app checks clean with the new text. */
+  ok: boolean;
+  /** False for a dry run. */
+  written: boolean;
+  /** Tag of the new text (the file's tag after a real write). */
+  tag: string;
+  /** What a patch changed, e.g. `added fields.qty.min`. */
+  changes: string[];
+  diagnostics: StudioDiagnostic[];
+}
+
+export interface PatchOp {
+  at: string;
+  set?: unknown;
+  remove?: boolean;
+}
+
+/** Thrown by a backend for a request it refuses; mapped to ST001 (400), ST002 (409), ST004 (404). */
+export class StudioError extends Error {
+  constructor(
+    readonly code: 'ST001' | 'ST002' | 'ST004',
+    readonly target: string,
+    readonly detail: string,
+  ) {
+    super(`${target} ${code} ${detail}`);
+    this.name = 'StudioError';
+  }
+}
+
+export interface StudioBackend {
+  files(): Promise<StudioFile[]>;
+  read(path: string): Promise<StudioFile & { text: string }>;
+  patch(
+    path: string,
+    ops: PatchOp[],
+    opts: { dryRun: boolean; base?: string },
+  ): Promise<StudioWriteResult>;
+  write(
+    path: string,
+    yaml: string,
+    opts: { dryRun: boolean; base?: string },
+  ): Promise<StudioWriteResult>;
+  check(): Promise<{ ok: boolean; summary: string; diagnostics: StudioDiagnostic[] }>;
+}
+
+export interface StudioOptions {
+  backend: StudioBackend;
+  /** Role that may use the studio (default `admin`). */
+  role?: string;
+}
+
+function body(req: FastifyRequest): Record<string, unknown> {
+  const b = req.body;
+  if (b === null || typeof b !== 'object' || Array.isArray(b))
+    throw new ApiError('body', 'AP001', 'body must be a JSON object');
+  return b as Record<string, unknown>;
+}
+
+function str(b: Record<string, unknown>, key: string): string {
+  const v = b[key];
+  if (typeof v !== 'string') throw new ApiError(key, 'AP001', `'${key}' must be a string`);
+  return v;
+}
+
+function writeOpts(b: Record<string, unknown>): { dryRun: boolean; base?: string } {
+  const base = b['base'];
+  if (base !== undefined && typeof base !== 'string')
+    throw new ApiError('base', 'AP001', "'base' must be the file tag string");
+  return { dryRun: b['dry_run'] === true, ...(base !== undefined ? { base } : {}) };
+}
+
+function asApi(e: unknown): never {
+  if (e instanceof StudioError) throw new ApiError(e.target, e.code, e.detail);
+  throw e;
+}
+
+/** Registers `/_studio/*` on the authenticated API scope. */
+export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
+  const role = opts.role ?? 'admin';
+  const b = opts.backend;
+  api.register(async (s) => {
+    s.addHook('onRequest', async (req) => {
+      if (!req.ctx.roles?.includes(role))
+        throw new ApiError('studio', 'ST003', `the studio needs role '${role}'`);
+    });
+    s.get('/_studio/files', async () => ({ data: await b.files() }));
+    s.get<{ Querystring: { path?: string } }>('/_studio/file', async (req) => {
+      const path = req.query.path;
+      if (!path) throw new ApiError('path', 'AP001', 'pass ?path=<file>');
+      return { data: await b.read(path).catch(asApi) };
+    });
+    s.post('/_studio/patch', async (req) => {
+      const bd = body(req);
+      const ops = bd['ops'];
+      if (!Array.isArray(ops) || ops.length === 0)
+        throw new ApiError('ops', 'AP001', "'ops' must be a non-empty list");
+      for (const op of ops)
+        if (op === null || typeof op !== 'object' || typeof (op as PatchOp).at !== 'string')
+          throw new ApiError('ops', 'AP001', 'each op needs at: "<path>" and set or remove');
+      return {
+        data: await b.patch(str(bd, 'path'), ops as PatchOp[], writeOpts(bd)).catch(asApi),
+      };
+    });
+    s.put('/_studio/file', async (req) => {
+      const bd = body(req);
+      return { data: await b.write(str(bd, 'path'), str(bd, 'yaml'), writeOpts(bd)).catch(asApi) };
+    });
+    s.get('/_studio/check', async () => ({ data: await b.check() }));
+  });
+}
