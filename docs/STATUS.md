@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/04-workflow-spec
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-13 Phase 5 interim](reports/2026-12-13-faz-5-ara.md)
+**Next step:** faz-5/05-workflow-runtime
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-13 Phase 5 interim 2](reports/2026-12-13-faz-5-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
 ## Phases
@@ -34,7 +34,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02d-computed-backfill](steps/faz-5/02d-computed-backfill.md) | done | 9705676 |
 | [03a-hook-spec](steps/faz-5/03a-hook-spec.md) | done | 1e42edf |
 | [03b-hook-runtime](steps/faz-5/03b-hook-runtime.md) | done | 7954df3 |
-| [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
+| [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | done | 9548554 |
 | [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | pending | |
 | [06-workflow-ui](steps/faz-5/06-workflow-ui.md) | pending | |
 | [07-notifications](steps/faz-5/07-notifications.md) | pending | |
@@ -43,6 +43,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 04-workflow-spec — done (9548554)
+- Has: spec/src/workflow.ts (checkWorkflow, canonicalWorkflow), schema.ts workflowSchema/transitionSchema, model.ts Workflow/Transition, codes WF001–WF007, summary.ts workflowSummary (`specdesk schema workflow`), expr `$user` variables
+- Next step uses: `ObjectDef.workflow` ({field, initial, final, transitions[{name, label, from[], to, roles[], if?, require?, set?, hook?}]}); evaluate set/if with env.get('$user')
+- Run: npx vitest run --project node packages/spec/src/load.test.ts
+- Decision: D-072
+- Open: examples/purchasing has PR and PO workflows; nothing runs them yet (05)
 
 ### 03b-hook-runtime — done (7954df3)
 - Has: core/src/hooks (types: HookContext, HookFailure, HookError; load: loadHooks), records.ts runHooks in insert/update/remove; server errors HookFailure→422, HookError→500 AP501; serve loads hooks
@@ -57,13 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/spec/src/load.test.ts -t hooks
 - Decision: D-070
 - Open: hooks are not run yet (03b); schema summary nearly full — new lines must replace old text
-
-### 02d-computed-backfill — done (9705676)
-- Has: physical.ts Column.computed; migrate/diff.ts recompute ops (MigrationOp.recompute, summary `= recompute <object> (...)`), MG011; migrate/recompute.ts recomputeObject; applyMigration opts.model (passed by cli db/serve/render and ui e2e setup)
-- Next step uses: hooks run inside records.ts insert/update transactions — after fetch + compute, before the write (03)
-- Run: npx vitest run --project node packages/core/src/migrate/migrate.test.ts
-- Decision: D-069
-- Open: existing databases get a one-time recompute of all computed fields on the next apply (snapshots had no expressions)
 
 ## Tried and dropped
 - (none)

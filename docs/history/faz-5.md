@@ -29,3 +29,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/editors.test.tsx
 - Decision: D-068
 - Open: no top-level fetch in the example (only child rows); a failed fetch read in the UI is silent
+
+### 02d-computed-backfill — done (9705676)
+- Has: physical.ts Column.computed; migrate/diff.ts recompute ops (MigrationOp.recompute, summary `= recompute <object> (...)`), MG011; migrate/recompute.ts recomputeObject; applyMigration opts.model (passed by cli db/serve/render and ui e2e setup)
+- Next step uses: hooks run inside records.ts insert/update transactions — after fetch + compute, before the write (03)
+- Run: npx vitest run --project node packages/core/src/migrate/migrate.test.ts
+- Decision: D-069
+- Open: existing databases get a one-time recompute of all computed fields on the next apply (snapshots had no expressions)
