@@ -15,3 +15,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/core/src/data/compute.test.ts
 - Decision: D-066 (stored, rounded per field: money 2 places)
 - Open: rows of other objects are not recomputed when an expression changes (02c backfill); goldens now show totals
+
+### 02b-fetch-and-link-filters — done (a0f27ae)
+- Has: spec `fetch` key (schema, model, load.ts checkFetch, SD045, summary 2183 bytes); core records.ts fillFetched + link filter check in checkLinks (DV013); validate.ts LinkRef.filter, required skipped for fetch fields; examples: PO line price and PR line estimated_price fetch item.last_price
+- Next step uses: `Field.fetch` for fetch-on-pick in the UI form (02c); compute plan in core/data/compute.ts for the live preview
+- Run: npx vitest run --project node packages/core/src/data/compute.test.ts
+- Decision: D-067
+- Open: no API-level test for DV013 (core covers it); schema summary has 17 bytes left

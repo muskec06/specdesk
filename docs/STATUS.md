@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/03a-hook-spec
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-5/03b-hook-runtime
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 5 interim](reports/2026-12-13-faz-5-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
@@ -32,7 +32,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-fetch-and-link-filters](steps/faz-5/02b-fetch-and-link-filters.md) | done | a0f27ae |
 | [02c-computed-in-ui](steps/faz-5/02c-computed-in-ui.md) | done | ae04340 |
 | [02d-computed-backfill](steps/faz-5/02d-computed-backfill.md) | done | 9705676 |
-| [03a-hook-spec](steps/faz-5/03a-hook-spec.md) | pending | |
+| [03a-hook-spec](steps/faz-5/03a-hook-spec.md) | done | 1e42edf |
 | [03b-hook-runtime](steps/faz-5/03b-hook-runtime.md) | pending | |
 | [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
 | [05-workflow-runtime](steps/faz-5/05-workflow-runtime.md) | pending | |
@@ -43,6 +43,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 03a-hook-spec — done (1e42edf)
+- Has: spec schema HOOK_EVENTS/HookEvent + object `hooks`; model ObjectDef.hooks (arrays); load.ts exportsOf/checkHooks (HK001), fs.ts reads hooks/*.ts; summary hooks line (2181 bytes, 19 left); examples hooks/purchase_order.ts (check_dates) + hooks/tsconfig.json in the root build
+- Next step uses: `ObjectDef.hooks[event]` names; hook file path `<app>/hooks/<object>.ts` or `_shared.ts`; the example's local `Ctx` type gets replaced by core's HookContext in 03b
+- Run: npx vitest run --project node packages/spec/src/load.test.ts -t hooks
+- Decision: D-070
+- Open: hooks are not run yet (03b); schema summary nearly full — new lines must replace old text
 
 ### 02d-computed-backfill — done (9705676)
 - Has: physical.ts Column.computed; migrate/diff.ts recompute ops (MigrationOp.recompute, summary `= recompute <object> (...)`), MG011; migrate/recompute.ts recomputeObject; applyMigration opts.model (passed by cli db/serve/render and ui e2e setup)
@@ -57,13 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/editors.test.tsx
 - Decision: D-068
 - Open: no top-level fetch in the example (only child rows); a failed fetch read in the UI is silent
-
-### 02b-fetch-and-link-filters — done (a0f27ae)
-- Has: spec `fetch` key (schema, model, load.ts checkFetch, SD045, summary 2183 bytes); core records.ts fillFetched + link filter check in checkLinks (DV013); validate.ts LinkRef.filter, required skipped for fetch fields; examples: PO line price and PR line estimated_price fetch item.last_price
-- Next step uses: `Field.fetch` for fetch-on-pick in the UI form (02c); compute plan in core/data/compute.ts for the live preview
-- Run: npx vitest run --project node packages/core/src/data/compute.test.ts
-- Decision: D-067
-- Open: no API-level test for DV013 (core covers it); schema summary has 17 bytes left
 
 ## Tried and dropped
 - (none)
