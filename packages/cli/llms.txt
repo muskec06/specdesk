@@ -14,7 +14,8 @@ The spec is the only source: never hand-write tables, routes or screens.
 ## Loop
 1. scaffold (app, object, hook, workflow) or read: schema, objects
 2. edit: spec_patch for small changes, spec_write for whole files (empty yaml deletes one),
-   hook_write for hooks. A new app has a sample `note` object: change or delete it
+   hook_write for hooks. A new app has a sample `note` object: change it, or delete
+   objects/note.yaml (its view and menu entry go with it)
 3. every write answers with check; fix `file:line CODE message` lines first
 4. db_plan / db_apply, then data (insert, update, transition) and render to see the result
 5. explain <CODE> when a message is unclear

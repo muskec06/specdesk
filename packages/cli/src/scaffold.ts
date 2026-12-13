@@ -8,7 +8,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { FIELD_TYPES, HOOK_EVENTS, RESERVED_FIELD_NAMES } from '@specdesk/spec';
-import { isMap, isSeq, parseDocument, YAMLSeq } from 'yaml';
+import { isMap, isScalar, isSeq, parseDocument, YAMLSeq } from 'yaml';
 import { checkDir, type CliResult } from './index.js';
 
 export const SCAFFOLD_USAGE = [
@@ -123,6 +123,28 @@ export function addToMenu(text: string, name: string): string | undefined {
   if (isSeq(items)) items.add(name);
   else last.set('items', Object.assign(new YAMLSeq(), { items: [name], flow: true }));
   return doc.toString();
+}
+
+/**
+ * Removes `name` from every menu group of views/_app.yaml (comments kept), dropping groups
+ * left empty. Returns the new text, '' when no group is left, or undefined when unchanged.
+ */
+export function removeFromMenu(text: string, name: string): string | undefined {
+  const doc = parseDocument(text);
+  const menu = doc.get('menu', true);
+  if (!isSeq(menu)) return undefined;
+  let changed = false;
+  for (const group of [...menu.items]) {
+    const items = isMap(group) ? group.get('items', true) : undefined;
+    if (!isSeq(items)) continue;
+    const kept = items.items.filter((i) => String(isScalar(i) ? i.value : i) !== name);
+    if (kept.length === items.items.length) continue;
+    changed = true;
+    items.items = kept;
+    if (kept.length === 0) menu.items.splice(menu.items.indexOf(group), 1);
+  }
+  if (!changed) return undefined;
+  return menu.items.length ? doc.toString() : '';
 }
 
 async function appRoles(dir: string): Promise<string[] | undefined> {

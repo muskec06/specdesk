@@ -12,6 +12,7 @@ import ts from 'typescript';
 import { isMap, isSeq, parseDocument } from 'yaml';
 import { z } from 'zod';
 import { checkDir, type CliResult } from './index.js';
+import { removeFromMenu } from './scaffold.js';
 
 const SPEC_PATH = /^(app\.ya?ml|objects\/[a-z][a-z0-9_]*\.ya?ml|views\/[a-z_][a-z0-9_]*\.ya?ml)$/;
 const HOOK_PATH = /^hooks\/[A-Za-z0-9_]+\.ts$/;
@@ -46,23 +47,37 @@ async function writeAndCheck(dir: string, file: string, text: string, dry: boole
 type PatchOp = { at: string; set?: unknown; remove?: boolean };
 
 /** Applies patch operations to YAML text, keeping comments; returns text or an error line. */
-export function patchYaml(text: string, ops: readonly PatchOp[]): string | CliResult {
+export function patchYaml(
+  text: string,
+  ops: readonly PatchOp[],
+  log: string[] = [],
+): string | CliResult {
   const doc = parseDocument(text);
   if (doc.errors.length)
     return fail(`file does not parse: ${doc.errors[0]!.message.split('\n')[0]}`, 'use spec_write');
   for (const op of ops) {
-    const path = op.at.split('.').map((p) => (/^\d+$/.test(p) ? Number(p) : p));
+    const path: (string | number)[] = op.at
+      .split('.')
+      .map((p) => (/^\d+$/.test(p) ? Number(p) : p));
     if (path.some((p) => p === ''))
       return fail(`bad path '${op.at}'`, 'write it like fields.qty.min');
     const parent = path.length > 1 ? doc.getIn(path.slice(0, -1), true) : doc.contents;
+    // `list.-` appends to a list (JSON Pointer style), since agents reach for it first.
+    if (path.at(-1) === '-') {
+      if (!isSeq(parent) || op.remove)
+        return fail(`'${op.at}' appends only to a list`, 'point at a list, e.g. blocks.-');
+      path[path.length - 1] = parent.items.length;
+    }
     if (op.remove) {
       if (!doc.hasIn(path)) return fail(`nothing at '${op.at}'`, 'check the path with objects');
       doc.deleteIn(path);
+      log.push(`removed ${path.join('.')}`);
     } else if (op.set === undefined) {
       return fail(`'${op.at}' needs set or remove`, '{at, set: <value>} or {at, remove: true}');
     } else {
       if (parent !== undefined && parent !== null && !isMap(parent) && !isSeq(parent))
         return fail(`'${op.at}' is inside a plain value`, 'set the parent instead');
+      log.push(`${doc.hasIn(path) ? 'replaced' : 'added'} ${path.join('.')}`);
       doc.setIn(path, op.set);
     }
   }
@@ -103,6 +118,31 @@ export function toolText(r: CliResult, dir: string) {
   };
 }
 
+/**
+ * When an object file is deleted, also deletes its view file and its menu entries, so one
+ * call removes an object cleanly (agents delete the sample `note` first; D-090).
+ */
+async function dropObjectRefs(dir: string, file: string): Promise<string[]> {
+  const m = /^objects\/([a-z][a-z0-9_]*)\.yaml$/.exec(relative(dir, file).split(sep).join('/'));
+  if (!m) return [];
+  const gone: string[] = [];
+  const view = join(dir, 'views', `${m[1]}.yaml`);
+  if (existsSync(view)) {
+    await rm(view);
+    gone.push(`views/${m[1]}.yaml`);
+  }
+  const app = join(dir, 'views', '_app.yaml');
+  const menu = existsSync(app) ? removeFromMenu(await readFile(app, 'utf8'), m[1]!) : undefined;
+  if (menu === '') {
+    await rm(app);
+    gone.push('views/_app.yaml (menu now empty)');
+  } else if (menu !== undefined) {
+    await writeFile(app, menu);
+    gone.push(`menu item ${m[1]}`);
+  }
+  return gone;
+}
+
 export function registerWriteTools(server: McpServer, dir: string): void {
   const text = (r: CliResult) => toolText(r, dir);
   const specKinds = 'app.yaml, objects/<name>.yaml or views/<name>.yaml';
@@ -119,9 +159,10 @@ export function registerWriteTools(server: McpServer, dir: string): void {
       if (yaml.trim() === '') {
         if (!existsSync(file)) return text(fail(`'${path}' does not exist`, 'nothing to delete'));
         if (dry_run) return text({ code: 0, stdout: `dry run: would delete ${path}`, stderr: '' });
+        const gone = [relative(dir, file), ...(await dropObjectRefs(dir, file))];
         await rm(file);
         const r = await checkDir(dir);
-        return text({ ...r, stdout: `deleted ${path}\n${r.stdout}` });
+        return text({ ...r, stdout: `deleted ${gone.join(', ')}\n${r.stdout}` });
       }
       return text(await writeAndCheck(dir, file, yaml, dry_run ?? false));
     },
@@ -129,7 +170,8 @@ export function registerWriteTools(server: McpServer, dir: string): void {
   server.registerTool(
     'spec_patch',
     {
-      description: 'Patch a spec file: ops [{at: "fields.qty.min", set: 0} | {at, remove: true}].',
+      description:
+        'Patch a spec file: ops [{at: "fields.qty.min", set: 0}|{at, remove: true}]; "x.-" adds.',
       inputSchema: {
         path: z.string(),
         ops: z
@@ -149,9 +191,11 @@ export function registerWriteTools(server: McpServer, dir: string): void {
       if (typeof file !== 'string') return text(file);
       if (!existsSync(file))
         return text(fail(`'${path}' does not exist`, 'create it with spec_write'));
-      const next = patchYaml(await readFile(file, 'utf8'), ops as PatchOp[]);
+      const log: string[] = [];
+      const next = patchYaml(await readFile(file, 'utf8'), ops as PatchOp[], log);
       if (typeof next !== 'string') return text(next);
-      return text(await writeAndCheck(dir, file, next, dry_run ?? false));
+      const r = await writeAndCheck(dir, file, next, dry_run ?? false);
+      return text({ ...r, stdout: `${log.join('\n')}\n${r.stdout}` });
     },
   );
   server.registerTool(

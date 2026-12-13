@@ -1,8 +1,8 @@
 task: workflow-notify
 brief: |
-  Build a leave request app for roles employee and manager. A leave request has a reason
-  (required) and a number of days. It goes draft -> submitted -> approved. Employees submit,
-  managers approve, and managers are notified when a request is submitted.
+  Build a leave request app for roles employee and manager. A `leave_request` has a `reason`
+  (required) and a number of `days`. Its `status` goes draft -> submitted -> approved. Employees
+  submit, managers approve, and managers are notified when a request is submitted.
 start: empty
 limits: { calls: 15 }
 accept:

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { run } from './index.js';
-import { addToMenu, parseFields } from './scaffold.js';
+import { addToMenu, parseFields, removeFromMenu } from './scaffold.js';
 
 const UPDATE = process.env['UPDATE_GOLDEN'] === '1';
 const GOLDEN = resolve(import.meta.dirname, '../fixtures/scaffold');
@@ -150,5 +150,12 @@ describe('specdesk scaffold', () => {
       '# nav\nmenu:\n  - group: G\n    items: [ a, b ]\n',
     );
     expect(addToMenu('pages: {}\n', 'b')).toBeUndefined();
+    const two = '# nav\nmenu:\n  - group: G\n    items: [a, b]\n  - items: [c]\n';
+    expect(removeFromMenu(two, 'b')).toBe(
+      '# nav\nmenu:\n  - group: G\n    items: [ a ]\n  - items: [ c ]\n',
+    );
+    expect(removeFromMenu(two, 'c')).toBe('# nav\nmenu:\n  - group: G\n    items: [ a, b ]\n');
+    expect(removeFromMenu('menu:\n  - items: [note]\n', 'note')).toBe('');
+    expect(removeFromMenu(two, 'x')).toBeUndefined();
   });
 });

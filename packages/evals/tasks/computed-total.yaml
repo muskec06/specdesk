@@ -1,7 +1,7 @@
 task: computed-total
 brief: |
-  Make an invoicing app. An invoice has a customer name (required), a quantity, a unit price
-  and a total that is always quantity times unit price.
+  Make an invoicing app. An `invoice` has `customer` (text, required), `quantity` (integer),
+  `unit_price` (money) and `total` (money), which is always quantity times unit price.
 start: empty
 limits: { calls: 12 }
 accept:

@@ -1,10 +1,11 @@
 task: workshop-app
 brief: |
-  Build a car workshop app for roles front_desk and mechanic. Customers (name required, phone)
-  own vehicles (plate required, model, customer required). Parts have a code (required), a name
-  and a price. A job is for a vehicle (required), has a description and moves
-  open -> in_progress -> done. Job parts record which part (required) and how many were used on
-  which job (required). Everyone may do everything for now.
+  Build a car workshop app for roles front_desk and mechanic. A `customer` (`name` required,
+  `phone`) owns vehicles: `vehicle` (`plate` required, `model`, `customer` required). A `part`
+  has a `code` (required), a `name` and a `price` (money). A `job` is for a `vehicle`
+  (required), has a `description` and a `status` moving open -> in_progress -> done. A
+  `job_part` records which `part` (required) and what `quantity` was used on which `job`
+  (required). Everyone may do everything for now.
 start: empty
 limits: { calls: 25 }
 accept:

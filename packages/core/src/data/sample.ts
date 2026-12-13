@@ -26,6 +26,18 @@ function rng(seed: number): () => number {
 const WORDS = ['Alpha', 'Bravo', 'Cedar', 'Delta', 'Ember', 'Fjord', 'Grove', 'Harbor', 'Iris'];
 export const SAMPLE_NOW = new Date('2027-01-15T09:00:00Z');
 
+/**
+ * Records that meet a link filter's plain `field=value` terms, so sample links pass DV013;
+ * other terms (operators) are not checked here.
+ */
+export function matching(pool: Doc[], filter: string | undefined): Doc[] {
+  if (filter === undefined) return pool;
+  const terms = [...new URLSearchParams(filter)].filter(([k]) => /^[a-z][a-z0-9_]*$/.test(k));
+  return pool.filter((d) =>
+    terms.every(([k, v]) => (v === '' ? d[k] == null : String(d[k]) === v)),
+  );
+}
+
 /** Objects ordered so required link targets come first (optional links may point back). */
 export function creationOrder(model: SpecModel): ObjectDef[] {
   const done = new Set<string>();
@@ -110,7 +122,7 @@ export async function sampleData(
         return f.options?.length ? f.options[i % f.options.length]!.value : undefined;
       case 'link': {
         if (f.to === 'user') return ctx.userId;
-        const pool = made.get(f.to ?? '') ?? [];
+        const pool = matching(made.get(f.to ?? '') ?? [], f.filter);
         return pool.length ? pick(pool).id : undefined;
       }
       default:

@@ -78,7 +78,9 @@ describe('specdesk mcp (write tools)', () => {
         { at: 'label.tr', remove: true },
       ],
     });
-    expect(r.text).toMatch(/^wrote objects\/tag.yaml\nok /);
+    expect(r.text).toMatch(
+      /^added fields.tag_name.max_length\nreplaced permissions.buyer\nremoved label.tr\nwrote objects\/tag.yaml\nok /,
+    );
     const out = read('objects/tag.yaml');
     expect(out).toMatch(/^# tags for items\n/);
     expect(out).toContain('max_length: 40');
@@ -120,6 +122,7 @@ describe('specdesk mcp (write tools)', () => {
 
   it('spec_write with empty yaml deletes a spec file', async () => {
     await call('spec_write', { path: 'objects/gone.yaml', yaml: TAG.replace('tag', 'gone') });
+    await call('spec_write', { path: 'views/gone.yaml', yaml: 'object: gone\n' });
     expect(
       await call('spec_write', { path: 'objects/gone.yaml', yaml: '', dry_run: true }),
     ).toEqual({
@@ -127,7 +130,7 @@ describe('specdesk mcp (write tools)', () => {
       error: false,
     });
     const r = await call('spec_write', { path: 'objects/gone.yaml', yaml: '' });
-    expect(r.text).toMatch(/^deleted objects\/gone.yaml\nok /);
+    expect(r.text).toMatch(/^deleted objects\/gone.yaml, views\/gone.yaml\nok /);
     expect(() => read('objects/gone.yaml')).toThrow();
     expect((await call('spec_write', { path: 'objects/gone.yaml', yaml: '' })).error).toBe(true);
   });
@@ -146,6 +149,19 @@ describe('specdesk mcp (write tools)', () => {
     expect(patchYaml('a: [1\n', [{ at: 'a', set: 1 }])).toMatchObject({ code: 1 });
     expect(patchYaml('a: { b: 1 }\n', [{ at: 'a.b.c', set: 1 }])).toMatchObject({ code: 1 });
     expect(patchYaml('a: [x, y]\n', [{ at: 'a.1', set: 'z' }])).toBe('a: [ x, z ]\n');
+    const log: string[] = [];
+    expect(
+      patchYaml(
+        'a: [x]\n',
+        [
+          { at: 'a.-', set: 'y' },
+          { at: 'a.0', set: 'w' },
+        ],
+        log,
+      ),
+    ).toBe('a: [ w, y ]\n');
+    expect(log).toEqual(['added a.1', 'replaced a.0']);
+    expect(patchYaml('a: { b: 1 }\n', [{ at: 'a.-', set: 1 }])).toMatchObject({ code: 1 });
     expect(hookSyntax('h.ts', 'export const a = 1;')).toEqual([]);
   });
 });

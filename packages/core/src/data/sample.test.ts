@@ -7,7 +7,7 @@ import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/store.js';
 import { toPhysical } from '../schema/physical.js';
 import { createRecordService, type Ctx } from './records.js';
-import { creationOrder, sampleData } from './sample.js';
+import { creationOrder, matching, sampleData } from './sample.js';
 import { uuidv7 } from './uuid.js';
 
 let db: Db;
@@ -48,5 +48,16 @@ describe('sampleData', () => {
     expect(made.get('purchase_order')![0]!['record_name']).toBe('PO-2027-00001');
     const lines = made.get('purchase_order')![0]!['lines'] as unknown[];
     expect(lines.length).toBeGreaterThan(0);
+  });
+});
+
+describe('matching', () => {
+  const doc = (id: string, rest: Record<string, unknown>) =>
+    ({ id, record_name: id, version: 1, ...rest }) as Parameters<typeof matching>[0][number];
+  const pool = [doc('a', { active: true }), doc('b', { active: false }), doc('c', {})];
+  it('keeps records that meet plain field=value terms of a link filter', () => {
+    expect(matching(pool, undefined)).toHaveLength(3);
+    expect(matching(pool, 'active=true').map((d) => d.id)).toEqual(['a']);
+    expect(matching(pool, 'active=').map((d) => d.id)).toEqual(['c']);
   });
 });

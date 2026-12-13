@@ -1,6 +1,6 @@
 task: first-object
 brief: |
-  Start a small library app: books have a required title and a number of pages.
+  Start a small library app: a `book` has a required `title` and a number of `pages` (integer).
 start: empty
 limits: { calls: 10 }
 accept:

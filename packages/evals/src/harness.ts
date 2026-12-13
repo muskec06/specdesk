@@ -78,7 +78,7 @@ export interface TaskResult {
 
 const estimate = (chars: number) => Math.ceil(chars / 4);
 
-type Call = (name: string, args: Record<string, unknown>) => Promise<CallResult>;
+export type Call = (name: string, args: Record<string, unknown>) => Promise<CallResult>;
 
 function checkName(c: Check): string {
   if ('check' in c) return 'check ok';
@@ -88,7 +88,7 @@ function checkName(c: Check): string {
   return `file ${c.file}`;
 }
 
-async function runCheck(c: Check, call: Call, dir: string): Promise<CheckResult> {
+export async function runCheck(c: Check, call: Call, dir: string): Promise<CheckResult> {
   const name = checkName(c);
   const first = (t: string) => t.split('\n').slice(0, 3).join(' | ');
   if ('check' in c || 'db_apply' in c) {
@@ -113,6 +113,41 @@ async function runCheck(c: Check, call: Call, dir: string): Promise<CheckResult>
   };
 }
 
+/** Fills `dir` with the task's starting app (scaffolded or copied from the repo). */
+export async function prepareApp(task: Task, dir: string, repoRoot: string): Promise<void> {
+  if (task.start === 'empty') {
+    const r = await run(['scaffold', 'app', dir]);
+    if (r.code) throw new Error(`scaffold failed: ${r.stderr}`);
+    return;
+  }
+  for (const p of ['app.yaml', 'objects', 'views', 'hooks'])
+    cpSync(join(repoRoot, task.start, p), join(dir, p), {
+      recursive: true,
+      filter: (f) => !f.endsWith('tsconfig.json'),
+    });
+}
+
+/** The specdesk MCP tools on an app dir and PGlite path, through an in-process client. */
+export async function connectTools(dir: string, pglite: string) {
+  const server = createMcpServer({ dir, pglite }, run, '0.0.0');
+  const client = new Client({ name: 'specdesk-evals', version: '0.0.0' });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const raw: Call = async (name, args) => {
+    const r = (await client.callTool({ name, arguments: args })) as {
+      content: { text?: string }[];
+      isError?: boolean;
+    };
+    return { text: r.content.map((x) => x.text ?? '').join('\n'), error: r.isError === true };
+  };
+  const tools: ToolInfo[] = (await client.listTools()).tools.map((t) => ({
+    name: t.name,
+    description: t.description,
+    inputSchema: t.inputSchema,
+  }));
+  return { raw, tools, close: () => client.close() };
+}
+
 /** Runs one task with one adapter in a temp dir and scores it. */
 export async function runTask(
   task: Task,
@@ -123,32 +158,8 @@ export async function runTask(
   const dir = join(tmp, 'app');
   const started = Date.now();
   try {
-    if (task.start === 'empty') {
-      const r = await run(['scaffold', 'app', dir]);
-      if (r.code) throw new Error(`scaffold failed: ${r.stderr}`);
-    } else {
-      for (const p of ['app.yaml', 'objects', 'views', 'hooks'])
-        cpSync(join(opts.repoRoot, task.start, p), join(dir, p), {
-          recursive: true,
-          filter: (f) => !f.endsWith('tsconfig.json'),
-        });
-    }
-    const server = createMcpServer({ dir, pglite: join(tmp, 'db') }, run, '0.0.0');
-    const client = new Client({ name: 'specdesk-evals', version: '0.0.0' });
-    const [a, b] = InMemoryTransport.createLinkedPair();
-    await Promise.all([server.connect(a), client.connect(b)]);
-    const raw: Call = async (name, args) => {
-      const r = (await client.callTool({ name, arguments: args })) as {
-        content: { text?: string }[];
-        isError?: boolean;
-      };
-      return { text: r.content.map((x) => x.text ?? '').join('\n'), error: r.isError === true };
-    };
-    const tools = (await client.listTools()).tools.map((t) => ({
-      name: t.name,
-      description: t.description,
-      inputSchema: t.inputSchema,
-    }));
+    await prepareApp(task, dir, opts.repoRoot);
+    const { raw, tools, close } = await connectTools(dir, join(tmp, 'db'));
 
     let calls = 0;
     let toolErrors = 0;
@@ -195,7 +206,7 @@ export async function runTask(
 
     const checks: CheckResult[] = [];
     for (const c of task.accept) checks.push(await runCheck(c, raw, dir));
-    await client.close();
+    await close();
     return {
       task: task.task,
       adapter: adapter.name,
