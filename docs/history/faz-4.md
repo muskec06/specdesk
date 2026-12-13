@@ -35,3 +35,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/master-detail.test.tsx
 - Decision: D-058 (link filter in picker only; related create via URL pre-fill)
 - Open: link filters are not checked by the server on save; no `$field` references in link filters
+
+### 06-dashboard — done (3b22a43)
+- Has: core data/aggregate.ts (parseAggregate, QL006) + records.aggregate; server `/:object/_aggregate` + OpenAPI; ui DataSource.aggregate; model/dashboard.ts (loadDashboard, periodStart/addPeriods/periodLabel); app/dashboard.tsx (DashboardPage, route `/p/:page`), app/charts.tsx (Chart); renderDashboard; CLI `/p/<page>`; nav `page:<name>` items; tokens `--sd-chart-1..8`
+- Next step uses: `periodStart/addPeriods` (calendar ranges), `DataSource.aggregate`, `TAB_TYPES` in views.ts
+- Run: npx vitest run --project ui packages/ui/src/app/dashboard.test.tsx
+- Decision: D-059
+- Open: computed fields are not stored yet (Phase 5), so money KPIs over grand_total are empty in sample data; charts not yet looked at in a real browser (09-views-e2e)

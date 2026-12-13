@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 09-views-e2e
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 10-faz-5-plani
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 4 interim 2](reports/2026-12-13-faz-4-ara-2.md)
 **Completed phases:** 0, 1, 2, 3
 
@@ -35,10 +35,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-dashboard](steps/faz-4/06-dashboard.md) | done | 3b22a43 |
 | [07-calendar](steps/faz-4/07-calendar.md) | done | b84a865 |
 | [08-custom-page](steps/faz-4/08-custom-page.md) | done | c8c2da2 |
-| [09-views-e2e](steps/faz-4/09-views-e2e.md) | pending | |
+| [09-views-e2e](steps/faz-4/09-views-e2e.md) | done | e2a21e2 |
 | [10-faz-5-plani](steps/faz-4/10-faz-5-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 09-views-e2e — done (e2a21e2)
+- Has: examples views/item.yaml (list, form sections, `by_unit` board); ui-e2e "a buyer works with views" (board move, filter + saved filter, bulk set, dashboard); scripts/ui-smoke.mjs seeds items/orders via API, screenshots 4-board, 5-dashboard, 6-home-page; charts.tsx value labels
+- Next step uses: render --text sizes (bytes): / 173, /p/home 1048, /p/overview 492, PO list 601, PO form 641, PO board 467, PO calendar 331, supplier browse 698, item board 302
+- Run: npx vitest run --project ui-e2e; pnpm smoke:ui
+- Decision: D-062
+- Open: nightly smoke on GitHub runs after this push (dispatch); "Order value" KPI empty until computed fields are stored (Phase 5)
 
 ### 08-custom-page — done (c8c2da2)
 - Has: ui/model/markdown.ts (parseMarkdown, markdownLines, safeHref), app/markdown.tsx (Markdown), model/dashboard.ts linkAllowed; `home` page is the `/` start screen; pages in palette
@@ -53,13 +60,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/calendar.test.tsx
 - Decision: D-060
 - Open: datetime records are placed by their UTC day; no time grid in week mode
-
-### 06-dashboard — done (3b22a43)
-- Has: core data/aggregate.ts (parseAggregate, QL006) + records.aggregate; server `/:object/_aggregate` + OpenAPI; ui DataSource.aggregate; model/dashboard.ts (loadDashboard, periodStart/addPeriods/periodLabel); app/dashboard.tsx (DashboardPage, route `/p/:page`), app/charts.tsx (Chart); renderDashboard; CLI `/p/<page>`; nav `page:<name>` items; tokens `--sd-chart-1..8`
-- Next step uses: `periodStart/addPeriods` (calendar ranges), `DataSource.aggregate`, `TAB_TYPES` in views.ts
-- Run: npx vitest run --project ui packages/ui/src/app/dashboard.test.tsx
-- Decision: D-059
-- Open: computed fields are not stored yet (Phase 5), so money KPIs over grand_total are empty in sample data; charts not yet looked at in a real browser (09-views-e2e)
 
 ## Tried and dropped
 - (none)
