@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-5/02b-fetch-and-link-filters
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-5/02c-computed-in-ui
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 4 phase end](reports/2026-12-13-faz-4-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4
 
@@ -29,7 +29,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-expression-language](steps/faz-5/01-expression-language.md) | done | b837317 |
 | [02a-computed-fields-stored](steps/faz-5/02a-computed-fields-stored.md) | done | 3717ede |
-| [02b-fetch-and-link-filters](steps/faz-5/02b-fetch-and-link-filters.md) | pending | |
+| [02b-fetch-and-link-filters](steps/faz-5/02b-fetch-and-link-filters.md) | done | a0f27ae |
 | [02c-computed-in-ui](steps/faz-5/02c-computed-in-ui.md) | pending | |
 | [03-hook-api](steps/faz-5/03-hook-api.md) | pending | |
 | [04-workflow-spec](steps/faz-5/04-workflow-spec.md) | pending | |
@@ -41,6 +41,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-6-plani](steps/faz-5/10-faz-6-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 02b-fetch-and-link-filters — done (a0f27ae)
+- Has: spec `fetch` key (schema, model, load.ts checkFetch, SD045, summary 2183 bytes); core records.ts fillFetched + link filter check in checkLinks (DV013); validate.ts LinkRef.filter, required skipped for fetch fields; examples: PO line price and PR line estimated_price fetch item.last_price
+- Next step uses: `Field.fetch` for fetch-on-pick in the UI form (02c); compute plan in core/data/compute.ts for the live preview
+- Run: npx vitest run --project node packages/core/src/data/compute.test.ts
+- Decision: D-067
+- Open: no API-level test for DV013 (core covers it); schema summary has 17 bytes left
 
 ### 02a-computed-fields-stored — done (3717ede)
 - Has: core data/compute.ts (computePlan, computeRows, computeTop, hasComputed, placesOf); records.ts `withComputed` in insert and update (update now builds its SET inside the transaction after reading `before`)
@@ -55,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/spec/src/expr.test.ts
 - Decision: D-065 (null, empty-table and division semantics)
 - Open: computed values are still not stored (02); no dependency-order helper yet (02 builds it from exprRefs)
-
-### 10-faz-5-plani — done (217fcb5)
-- Has: docs/steps/faz-5/01..10; D-063 (expression language), D-064 (hook API); phase report docs/reports/2026-12-13-faz-4-faz-sonu.md; Phase 4 table + notes in docs/history/faz-4.md
-- Next step uses: computed exprs in examples/purchasing objects (`sum(lines.qty * lines.estimated_price)`, `qty * price`, `subtotal + tax_total`); `computed` is still unchecked text in packages/spec model
-- Run: pnpm -s specdesk check examples/purchasing
-- Decision: D-063, D-064; Node 22.23 imports `.ts` hooks without flags (checked)
-- Open: `schema` summary has 9 bytes left (2191/2200) — shorten before adding expression/workflow lines; DECISIONS.md is 70 lines but has no changed decisions to archive
 
 ## Tried and dropped
 - (none)

@@ -76,3 +76,10 @@
 - Run: npx vitest run --project ui-e2e; pnpm smoke:ui
 - Decision: D-062
 - Open: nightly smoke green on GitHub (dispatch); "Order value" KPI empty until computed fields are stored (Phase 5)
+
+### 10-faz-5-plani — done (217fcb5)
+- Has: docs/steps/faz-5/01..10; D-063 (expression language), D-064 (hook API); phase report docs/reports/2026-12-13-faz-4-faz-sonu.md; Phase 4 table + notes in docs/history/faz-4.md
+- Next step uses: computed exprs in examples/purchasing objects (`sum(lines.qty * lines.estimated_price)`, `qty * price`, `subtotal + tax_total`); `computed` is still unchecked text in packages/spec model
+- Run: pnpm -s specdesk check examples/purchasing
+- Decision: D-063, D-064; Node 22.23 imports `.ts` hooks without flags (checked)
+- Open: `schema` summary has 9 bytes left (2191/2200) — shorten before adding expression/workflow lines; DECISIONS.md is 70 lines but has no changed decisions to archive
