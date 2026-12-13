@@ -15,3 +15,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/studio.test.tsx
 - Decision: studio items are objects, views (one per object views file) and pages (views/_app.yaml); check groups link to their item
 - Open: UI model is the server's loaded model (old until 05); invalid spec on disk shows only in the check panel
+
+### 03a-object-fields — done (c41e750)
+- Has: ui model/object-editor.ts (objectFields, editOps, addFieldOps, removeFieldOps, renderObjectFields, FIELD_TYPES); app/object-editor.tsx (ObjectEditor in StudioPage for kind object); AppSource.studioFile/studioPatch; fakeSource({studioFiles, studioDiagnose}); render --text /studio/object/<name> adds the field table
+- Next step uses: FieldRow + editOps pattern for type settings; PatchOp {at,set|remove}; golden packages/cli/fixtures/studio/supplier-edited.yaml
+- Run: npx vitest run --project ui packages/ui/src/app/object-editor.test.tsx
+- Decision: D-093 (dry run returns text; patchYaml node values, no folding, unchanged lines kept)
+- Open: yaml is now in the UI bundle (could lazy-load the studio route later)

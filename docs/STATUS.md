@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-7/04b-form-kanban-editor
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-7/05-apply-changes
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 7 interim](reports/2026-12-13-faz-7-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
 
@@ -32,7 +32,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-object-fields](steps/faz-7/03a-object-fields.md) | done | c41e750 |
 | [03b-object-settings](steps/faz-7/03b-object-settings.md) | done | 564a392 |
 | [04a-list-view-editor](steps/faz-7/04a-list-view-editor.md) | done | 34a02f8 |
-| [04b-form-kanban-editor](steps/faz-7/04b-form-kanban-editor.md) | pending | |
+| [04b-form-kanban-editor](steps/faz-7/04b-form-kanban-editor.md) | done | 5cb99bb |
 | [05-apply-changes](steps/faz-7/05-apply-changes.md) | pending | |
 | [06-roles-and-workflow](steps/faz-7/06-roles-and-workflow.md) | pending | |
 | [07-pages-and-menu](steps/faz-7/07-pages-and-menu.md) | pending | |
@@ -41,6 +41,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [10-faz-8-plani](steps/faz-7/10-faz-8-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 04b-form-kanban-editor — done (5cb99bb)
+- Has: ui model/view-editor.ts (formLayout, sectionOps, moveFieldOps, addSectionOps, removeSectionOps, moveSectionOps, newLayoutOps, kanbanSettings, kanbanOps, openView), app/view-editor.tsx (LayoutForm, KanbanForm, shared FieldList)
+- patchYaml: new lines follow the file's bracket spacing; short plain lists in new values are one-line (D-096); golden fixtures/studio/item-views.yaml
+- Next step uses: useStudioDraft, the studio check panel; viewRoute(object, view, type)
+- Run: pnpm specdesk render --text examples/purchasing /studio/view/item
+- Open: field rename does not update views (VW002); calendar/master-detail edited as YAML in 08
 
 ### 04a-list-view-editor — done (34a02f8)
 - Has: ui model/view-editor.ts (objectViews, listSettings, listOps, addListViewOps, removeViewOps, renderViews, viewRoute), app/view-editor.tsx (ViewEditor, ListForm), app/studio-draft.tsx (useStudioDraft shared by editors)
@@ -56,13 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/object-editor.test.tsx
 - Decision: D-094 (studio-only rename/move ops; renamed_from on rename; collection style kept)
 - Open: rename does not update views (check shows VW002); interim report docs/reports/2026-12-13-faz-7-ara.md
-
-### 03a-object-fields — done (c41e750)
-- Has: ui model/object-editor.ts (objectFields, editOps, addFieldOps, removeFieldOps, renderObjectFields, FIELD_TYPES); app/object-editor.tsx (ObjectEditor in StudioPage for kind object); AppSource.studioFile/studioPatch; fakeSource({studioFiles, studioDiagnose}); render --text /studio/object/<name> adds the field table
-- Next step uses: FieldRow + editOps pattern for type settings; PatchOp {at,set|remove}; golden packages/cli/fixtures/studio/supplier-edited.yaml
-- Run: npx vitest run --project ui packages/ui/src/app/object-editor.test.tsx
-- Decision: D-093 (dry run returns text; patchYaml node values, no folding, unchanged lines kept)
-- Open: yaml is now in the UI bundle (could lazy-load the studio route later)
 
 ## Tried and dropped
 - (none)
