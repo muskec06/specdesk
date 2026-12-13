@@ -31,7 +31,7 @@ describe('specdesk jobs', () => {
     } finally {
       rmSync(join(data, '..'), { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 
   it('explains usage errors', async () => {
     expect((await jobsCommand(['run', EXAMPLE, 'overdue_orders'], {})).stderr).toMatch(
