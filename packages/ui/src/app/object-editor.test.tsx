@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  addFieldOps,
+  editOps,
+  objectFields,
+  removeFieldOps,
+  renderObjectFields,
+} from '../model/object-editor.js';
+import type { StudioDiagnostic } from '../model/studio.js';
+import { fakeSource } from '../testing/fake-source.js';
+import { App } from './app.js';
+
+const APP = resolve(import.meta.dirname, '../../../../examples/purchasing');
+let model: SpecModel;
+const itemYaml = readFileSync(resolve(APP, 'objects/item.yaml'), 'utf8');
+
+beforeAll(async () => {
+  model = (await loadSpecDir(APP)).model!;
+});
+beforeEach(() => {
+  localStorage.clear();
+});
+
+describe('object editor model', () => {
+  const { rows } = objectFields(itemYaml, 'tr');
+  const row = (n: string) => rows.find((r) => r.name === n)!;
+
+  it('reads fields with labels in the language and their lines', () => {
+    expect(row('unit')).toMatchObject({
+      type: 'select',
+      label: 'Birim',
+      labelMap: true,
+      required: true,
+      default: 'pcs',
+    });
+    expect(rows.map((r) => r.name)).toEqual([
+      'item_code',
+      'item_name',
+      'unit',
+      'default_supplier',
+      'last_price',
+      'description',
+      'image',
+      'active',
+    ]);
+    expect(row('unit').endLine).toBeGreaterThan(row('unit').line);
+    expect(objectFields('fields: [', 'en').error).toBeTruthy();
+  });
+
+  it('turns edits into minimal patch ops', () => {
+    expect(editOps(row('unit'), { label: 'Ölçü', required: true }, 'tr')).toEqual([
+      { at: 'fields.unit.label.tr', set: 'Ölçü' },
+    ]);
+    expect(editOps(row('item_code'), { unique: false, default: 'X-1' })).toEqual([
+      { at: 'fields.item_code.unique', remove: true },
+      { at: 'fields.item_code.default', set: 'X-1' },
+    ]);
+    expect(editOps(row('active'), { default: 'false', type: 'bool' })).toEqual([
+      { at: 'fields.active.default', set: false },
+    ]);
+    expect(editOps(row('last_price'), { default: '2.5' })).toEqual([
+      { at: 'fields.last_price.default', set: 2.5 },
+    ]);
+    expect(removeFieldOps(row('image'))).toEqual([{ at: 'fields.image', remove: true }]);
+    expect(addFieldOps(rows, 'weight', 'decimal')).toEqual([
+      { at: 'fields.weight', set: { type: 'decimal' } },
+    ]);
+    expect(addFieldOps(rows, 'unit', 'text')).toBe("'unit' already exists");
+    expect(addFieldOps(rows, 'Bad Name', 'text')).toMatch(/lower-case/);
+  });
+
+  it('puts check messages on the field they point at', () => {
+    const d: StudioDiagnostic = {
+      file: 'objects/item.yaml',
+      line: row('unit').line + 2,
+      code: 'SD013',
+      message: 'bad option',
+      hint: 'h',
+    };
+    const out = objectFields(itemYaml, 'en', [d]).rows;
+    expect(out.find((r) => r.name === 'unit')!.problems).toEqual([d]);
+    expect(renderObjectFields(out).split('\n').slice(3, 5)).toEqual([
+      '  unit: select "Unit" required default=pcs',
+      `    ! ${d.line} SD013 bad option`,
+    ]);
+  });
+});
+
+describe('object editor screen', () => {
+  function setup(files: Record<string, string>) {
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      signedIn: true,
+      studio: { ok: true, summary: 'ok purchasing', diagnostics: [] },
+      studioFiles: files,
+      studioDiagnose: (path, text) =>
+        /odd:\s+type: date/.test(text)
+          ? [
+              {
+                file: path,
+                line: text.split('\n').findIndex((l) => l.includes('odd:')) + 1,
+                code: 'SD099',
+                message: 'odd dates are not allowed',
+                hint: 'pick another type',
+              },
+            ]
+          : [],
+    });
+    render(<App source={source} initialPath="/studio/object/item" />);
+    return source;
+  }
+
+  it('edits, checks with a dry run, saves and discards', async () => {
+    const files = { 'objects/item.yaml': itemYaml };
+    setup(files);
+    const fields = await screen.findByRole('region', { name: 'Fields' });
+    await userEvent.click(within(fields).getByRole('checkbox', { name: 'description Required' }));
+    expect(await within(fields).findByText('1 unsaved change(s)')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(fields)
+          .getByRole('checkbox', { name: 'description Required' })
+          .getAttribute('aria-checked'),
+      ).toBe('true'),
+    );
+    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field name' }), 'weight');
+    await userEvent.selectOptions(
+      within(fields).getByRole('combobox', { name: 'New field type' }),
+      'decimal',
+    );
+    await userEvent.click(within(fields).getByRole('button', { name: 'Add field' }));
+    expect(await within(fields).findByText('weight')).toBeTruthy();
+    expect(files['objects/item.yaml']).toBe(itemYaml);
+    await waitFor(() =>
+      expect(within(fields).getByRole('button', { name: 'Save' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    await userEvent.click(within(fields).getByRole('button', { name: 'Save' }));
+    expect(await within(fields).findByText('Saved.')).toBeTruthy();
+    expect(files['objects/item.yaml']).toMatch(/description: .*required: true/);
+    expect(files['objects/item.yaml']).toMatch(/weight:\s+type: decimal/);
+  });
+
+  it('shows check messages next to the field', async () => {
+    setup({ 'objects/item.yaml': itemYaml });
+    const fields = await screen.findByRole('region', { name: 'Fields' });
+    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field name' }), 'odd');
+    await userEvent.click(within(fields).getByRole('button', { name: 'Add field' }));
+    // The fake check refuses a date field named odd.
+    await userEvent.selectOptions(
+      await within(fields).findByRole('combobox', { name: 'odd Type' }),
+      'date',
+    );
+    expect(await within(fields).findByText('2 unsaved change(s)')).toBeTruthy();
+    expect(await within(fields).findByText('odd dates are not allowed')).toBeTruthy();
+    expect(within(fields).getByText('pick another type')).toBeTruthy();
+  });
+
+  it('reports a conflict when the file changed elsewhere', async () => {
+    const files = { 'objects/item.yaml': itemYaml };
+    const source = setup(files);
+    const fields = await screen.findByRole('region', { name: 'Fields' });
+    // Someone else writes the file after the editor read it.
+    await source.studioPatch!('objects/item.yaml', [{ at: 'title_field', set: 'item_code' }], {
+      dryRun: false,
+    });
+    await userEvent.click(within(fields).getByRole('checkbox', { name: 'active Required' }));
+    expect(await within(fields).findByRole('alert')).toBeTruthy();
+    await userEvent.click(within(fields).getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(within(fields).queryByRole('alert')).toBeNull());
+  });
+});

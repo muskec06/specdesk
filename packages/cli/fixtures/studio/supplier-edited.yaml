@@ -1,0 +1,19 @@
+# Suppliers we buy from
+object: supplier
+label: { en: Supplier, tr: Tedarikçi }
+naming: "SUP-{#####}"
+title_field: supplier_name
+fields:
+  supplier_name: { type: text, label: { en: Name, tr: Ad }, required: true, unique: true, max_length: 140 }
+  tax_id: { type: text, label: { en: Tax ID, tr: Vergi No }, unique: true, max_length: 20 }
+  # contact
+  email: { type: text, label: { en: E-mail, tr: E-posta }, format: email, required: true }
+  phone: { type: text, label: { en: Phone, tr: Telefon }, format: phone }
+  address: { type: longtext, label: { en: Address, tr: Adres } }
+  payment_terms_days: { type: int, label: { en: Payment terms (days), tr: Vade (gün) }, min: 0, max: 365, default: 45 }
+  active: { type: bool, label: { en: Active, tr: Aktif }, default: true }
+  rating: { type: int, min: 1 }
+permissions:
+  buyer: [read, create, update]
+  approver: [read]
+  requester: [read]

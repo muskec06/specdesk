@@ -84,3 +84,13 @@ export {
   type StudioKind,
   type StudioViewModel,
 } from '../model/studio.js';
+export {
+  addFieldOps,
+  editOps,
+  objectFields,
+  removeFieldOps,
+  renderObjectFields,
+  type FieldEdit,
+  type FieldRow,
+  type PatchOp,
+} from '../model/object-editor.js';

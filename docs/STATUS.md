@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-7/03-object-editor
+**Next step:** faz-7/03a-object-fields
 **Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-13 Phase 6 phase end](reports/2026-12-13-faz-6-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6
@@ -29,7 +29,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-studio-api](steps/faz-7/01-studio-api.md) | done | c77c94b |
 | [02-studio-shell](steps/faz-7/02-studio-shell.md) | done | 81003c8 |
-| [03-object-editor](steps/faz-7/03-object-editor.md) | pending | |
+| [03a-object-fields](steps/faz-7/03a-object-fields.md) | pending | |
+| [03b-object-settings](steps/faz-7/03b-object-settings.md) | pending | |
 | [04-view-editor](steps/faz-7/04-view-editor.md) | pending | |
 | [05-apply-changes](steps/faz-7/05-apply-changes.md) | pending | |
 | [06-roles-and-workflow](steps/faz-7/06-roles-and-workflow.md) | pending | |

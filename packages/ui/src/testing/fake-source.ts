@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** An in-memory AppSource for UI tests: canned records, simple eq filters, sort and paging. */
 import type { SpecModel } from '@specdesk/spec/browser';
-import type { StudioCheck } from '../model/studio.js';
+import { parseDocument } from 'yaml';
+import type { PatchOp } from '../model/object-editor.js';
+import type { StudioCheck, StudioDiagnostic, StudioWriteResult } from '../model/studio.js';
 import {
   SourceError,
   type AppSource,
@@ -22,6 +24,10 @@ export interface FakeOptions {
   listError?: SourceError;
   /** Turns the studio on (`me.studio`) with these check results. */
   studio?: StudioCheck;
+  /** Studio spec files by path; patches apply to them (yaml setIn/deleteIn). */
+  studioFiles?: Record<string, string>;
+  /** Check messages a studio patch reports for the new text of a file. */
+  studioDiagnose?: (path: string, text: string) => StudioDiagnostic[];
 }
 
 export type FakeSource = AppSource & {
@@ -138,6 +144,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     me: () => (src.signedIn ? Promise.resolve(me()) : Promise.reject(unauthorized())),
     spec: () => Promise.resolve(o.model),
     ...(o.studio ? { studioCheck: () => Promise.resolve(o.studio!) } : {}),
+    ...(o.studioFiles ? studioFake(o.studioFiles, o.studioDiagnose) : {}),
     login(email, password) {
       if (password !== 'secret') {
         return Promise.reject(
@@ -331,4 +338,56 @@ export function fakeSource(o: FakeOptions): FakeSource {
 /** The model without configured views: tests of the D-043 defaults. */
 export function withoutViews(model: SpecModel): SpecModel {
   return { specVersion: model.specVersion, app: model.app, objects: model.objects };
+}
+
+/** Studio file methods over an in-memory file map; tags count writes (`v1`, `v2`, ...). */
+function studioFake(
+  files: Record<string, string>,
+  diagnose: (path: string, text: string) => StudioDiagnostic[] = () => [],
+): Pick<AppSource, 'studioFile' | 'studioPatch'> {
+  const tags: Record<string, number> = {};
+  const tag = (p: string) => `v${tags[p] ?? 1}`;
+  return {
+    studioFile: (path) =>
+      files[path] === undefined
+        ? Promise.reject(
+            new SourceError(404, [{ target: path, code: 'ST004', message: 'no file' }]),
+          )
+        : Promise.resolve({ path, text: files[path]!, tag: tag(path) }),
+    studioPatch(path, ops: PatchOp[], opts): Promise<StudioWriteResult> {
+      if (opts.base !== undefined && opts.base !== tag(path))
+        return Promise.reject(
+          new SourceError(409, [{ target: path, code: 'ST002', message: 'file changed' }]),
+        );
+      const doc = parseDocument(files[path] ?? '');
+      const changes: string[] = [];
+      for (const op of ops) {
+        const at = op.at.split('.').map((x) => (/^\d+$/.test(x) ? Number(x) : x));
+        if (op.remove) {
+          doc.deleteIn(at);
+          changes.push(`removed ${op.at}`);
+        } else {
+          changes.push(`${doc.hasIn(at) ? 'replaced' : 'added'} ${op.at}`);
+          doc.setIn(
+            at,
+            op.set !== null && typeof op.set === 'object' ? doc.createNode(op.set) : op.set,
+          );
+        }
+      }
+      const text = doc.toString();
+      const diagnostics = diagnose(path, text);
+      if (!opts.dryRun) {
+        files[path] = text;
+        tags[path] = (tags[path] ?? 1) + 1;
+      }
+      return Promise.resolve({
+        ok: diagnostics.length === 0,
+        written: !opts.dryRun,
+        tag: tag(path),
+        text,
+        changes,
+        diagnostics,
+      });
+    },
+  };
 }

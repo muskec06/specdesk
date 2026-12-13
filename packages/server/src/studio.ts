@@ -29,6 +29,8 @@ export interface StudioWriteResult {
   written: boolean;
   /** Tag of the new text (the file's tag after a real write). */
   tag: string;
+  /** The new file text, so an editor can show the result of a dry run. */
+  text: string;
   /** What a patch changed, e.g. `added fields.qty.min`. */
   changes: string[];
   diagnostics: StudioDiagnostic[];

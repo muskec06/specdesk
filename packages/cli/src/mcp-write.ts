@@ -9,7 +9,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import ts from 'typescript';
-import { isMap, isSeq, parseDocument } from 'yaml';
+import { isMap, isPair, isSeq, parseDocument, type Document } from 'yaml';
 import { z } from 'zod';
 import { checkDir, type CliResult } from './index.js';
 import { removeFromMenu } from './scaffold.js';
@@ -47,6 +47,39 @@ async function writeAndCheck(dir: string, file: string, text: string, dry: boole
 
 type PatchOp = { at: string; set?: unknown; remove?: boolean };
 
+/**
+ * The YAML node for a patch value, so later ops can reach inside it. A small map or list joins
+ * a parent whose items are all one-line flow collections in the same flow style.
+ */
+function valueNode(doc: Document, parent: unknown, value: unknown): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  const node = doc.createNode(value);
+  const siblings = isMap(parent) || isSeq(parent) ? parent.items : [];
+  const values = siblings.map((i) => (isPair(i) ? i.value : i));
+  const flowSiblings =
+    values.length > 0 && values.every((v) => (isMap(v) || isSeq(v)) && v.flow === true);
+  const small = JSON.stringify(value).length <= 80;
+  if (flowSiblings && small && (isMap(node) || isSeq(node))) node.flow = true;
+  return node;
+}
+
+/** A line without the spacing inside flow brackets, which yaml writes its own way. */
+const bare = (line: string) => line.replace(/([[{])\s+/g, '$1').replace(/\s+([\]}])/g, '$1');
+
+/**
+ * Lines a patch did not change keep their original text: yaml pads every flow collection
+ * (`[ read ]`), while hand-written files often do not (`[read]`).
+ */
+function keepLines(before: string, after: string): string {
+  const original = new Map<string, string>();
+  for (const line of before.split('\n'))
+    if (!original.has(bare(line))) original.set(bare(line), line);
+  return after
+    .split('\n')
+    .map((line) => original.get(bare(line)) ?? line)
+    .join('\n');
+}
+
 /** Applies patch operations to YAML text, keeping comments; returns text or an error line. */
 export function patchYaml(
   text: string,
@@ -79,10 +112,11 @@ export function patchYaml(
       if (parent !== undefined && parent !== null && !isMap(parent) && !isSeq(parent))
         return fail(`'${op.at}' is inside a plain value`, 'set the parent instead');
       log.push(`${doc.hasIn(path) ? 'replaced' : 'added'} ${path.join('.')}`);
-      doc.setIn(path, op.set);
+      doc.setIn(path, valueNode(doc, parent, op.set));
     }
   }
-  return doc.toString();
+  // No folding: long one-line fields stay on one line, as people and agents wrote them.
+  return keepLines(text, doc.toString({ lineWidth: 0 }));
 }
 
 /** Syntax problems of a hook file as `file:line HK002 message` lines (empty when fine). */

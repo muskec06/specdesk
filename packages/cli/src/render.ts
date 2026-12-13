@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { parseArgs } from 'node:util';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   applyMigration,
   createPgDb,
@@ -36,6 +39,8 @@ import {
   renderNav,
   type FormViewModel,
   type ViewOptions,
+  objectFields,
+  renderObjectFields,
   renderStudio,
   studioModel,
 } from '@specdesk/ui/node';
@@ -134,7 +139,15 @@ export async function renderCommand(
   if (studio) {
     const check = await createStudioBackend(dir).check();
     const sel = studio[1] && studio[2] ? { kind: studio[1], name: studio[2] } : undefined;
-    return { code: 0, stdout: renderStudio(studioModel(model, check, lang, sel)), stderr: '' };
+    const vm = studioModel(model, check, lang, sel);
+    const out = [renderStudio(vm)];
+    const file = vm.selected?.kind === 'object' ? join(dir, vm.selected.file) : undefined;
+    if (file && existsSync(file)) {
+      const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);
+      const { rows, error } = objectFields(await readFile(file, 'utf8'), lang, own);
+      out.push(error ?? renderObjectFields(rows));
+    }
+    return { code: 0, stdout: out.join('\n'), stderr: '' };
   }
 
   let db: Db;

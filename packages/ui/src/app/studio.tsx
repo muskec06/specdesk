@@ -6,6 +6,7 @@ import { ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n.js';
 import { studioModel, type StudioKind } from '../model/studio.js';
 import { useApp } from './context.js';
+import { ObjectEditor } from './object-editor.js';
 
 const KINDS: StudioKind[] = ['object', 'view', 'page'];
 
@@ -76,7 +77,15 @@ export function StudioPage() {
               <p className="text-sm text-muted">
                 {t('studio.file', lang)}: <code>{vm.selected.file}</code>
               </p>
-              <p className="mt-2 text-sm">{t('studio.soon', lang)}</p>
+              {vm.selected.kind === 'object' && source.studioFile && source.studioPatch ? (
+                <ObjectEditor
+                  key={vm.selected.file}
+                  path={vm.selected.file}
+                  checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
+                />
+              ) : (
+                <p className="mt-2 text-sm">{t('studio.soon', lang)}</p>
+              )}
             </>
           ) : (
             <p className="text-sm text-muted">{t('studio.pick', lang)}</p>

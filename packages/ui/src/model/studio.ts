@@ -21,6 +21,22 @@ export interface StudioCheck {
   diagnostics: StudioDiagnostic[];
 }
 
+export interface StudioFileText {
+  path: string;
+  text: string;
+  tag: string;
+}
+
+/** Result of POST /_studio/patch (dry run or write). */
+export interface StudioWriteResult {
+  ok: boolean;
+  written: boolean;
+  tag: string;
+  text: string;
+  changes: string[];
+  diagnostics: StudioDiagnostic[];
+}
+
 export type StudioKind = 'object' | 'view' | 'page';
 
 export interface StudioItem {

@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@specdesk/core';
 import { createServer } from '@specdesk/server';
 import { loadSpecDir } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  addFieldOps,
+  editOps,
+  objectFields,
+  removeFieldOps,
+  type PatchOp,
+} from '@specdesk/ui/node';
 import { run } from './index.js';
 import { createStudioBackend, tagOf } from './studio.js';
 
+const GOLDEN = resolve(import.meta.dirname, '../fixtures/studio');
 const root = mkdtempSync(join(tmpdir(), 'specdesk-studio-'));
 const dir = join(root, 'app');
 let db: Db;
@@ -142,6 +150,31 @@ describe('studio API', () => {
     const hook = await call('PUT', '/file', { path: 'hooks/item.ts', yaml: 'x' });
     expect(hook.error!.code).toBe('ST001');
     expect((await call('POST', '/patch', { path: 'objects/item.yaml', ops: [] })).status).toBe(400);
+  });
+});
+
+describe('object editor writes', () => {
+  it('keeps comments and order (golden) and can edit inside a new field', async () => {
+    const path = 'objects/supplier.yaml';
+    writeFileSync(
+      join(dir, path),
+      `# Suppliers we buy from\n${read(path).replace('  email:', '  # contact\n  email:')}`,
+    );
+    const be = createStudioBackend(dir);
+    const { rows } = objectFields(read(path), 'en');
+    const row = (n: string) => rows.find((r) => r.name === n)!;
+    const ops = [
+      ...editOps(row('email'), { required: true, label: 'E-mail' }, 'en'),
+      ...editOps(row('payment_terms_days'), { default: '45' }),
+      ...removeFieldOps(row('website')),
+      ...(addFieldOps(rows, 'rating', 'int') as PatchOp[]),
+      { at: 'fields.rating.min', set: 1 },
+    ];
+    const r = await be.patch(path, ops, { dryRun: false, base: tagOf(read(path)) });
+    expect(r).toMatchObject({ ok: true, written: true });
+    const file = join(GOLDEN, 'supplier-edited.yaml');
+    if (process.env['UPDATE_GOLDEN']) writeFileSync(file, read(path));
+    expect(read(path)).toBe(readFileSync(file, 'utf8'));
   });
 });
 

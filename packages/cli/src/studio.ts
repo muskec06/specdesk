@@ -74,7 +74,14 @@ export function createStudioBackend(appDir: string): StudioBackend {
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, text);
     }
-    return { ok: c.ok, written: !dryRun, tag: tagOf(text), changes, diagnostics: c.diagnostics };
+    return {
+      ok: c.ok,
+      written: !dryRun,
+      tag: tagOf(text),
+      text,
+      changes,
+      diagnostics: c.diagnostics,
+    };
   };
 
   return {

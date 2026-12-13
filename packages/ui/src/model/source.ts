@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { StudioCheck } from './studio.js';
+import type { PatchOp } from './object-editor.js';
+import type { StudioCheck, StudioFileText, StudioWriteResult } from './studio.js';
 import type { SpecModel } from '@specdesk/spec/browser';
 
 /** A record as the API returns it. */
@@ -151,6 +152,14 @@ export interface AppSource extends DataSource {
   spec(): Promise<SpecModel>;
   /** Studio check results (GET /_studio/check); only when `me.studio`. */
   studioCheck?(): Promise<StudioCheck>;
+  /** A spec file's text and tag (GET /_studio/file). */
+  studioFile?(path: string): Promise<StudioFileText>;
+  /** Patch a spec file (POST /_studio/patch); 409 when `base` is stale. */
+  studioPatch?(
+    path: string,
+    ops: PatchOp[],
+    opts: { dryRun: boolean; base?: string },
+  ): Promise<StudioWriteResult>;
 }
 
 export interface HttpSourceOptions {
@@ -297,6 +306,13 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async studioCheck() {
       return (await call<{ data: StudioCheck }>('GET', '/_studio/check')).data;
+    },
+    async studioFile(path) {
+      return (await call<{ data: StudioFileText }>('GET', `/_studio/file?path=${enc(path)}`)).data;
+    },
+    async studioPatch(path, ops, o) {
+      const body = { path, ops, dry_run: o.dryRun, ...(o.base ? { base: o.base } : {}) };
+      return (await call<{ data: StudioWriteResult }>('POST', '/_studio/patch', body)).data;
     },
   };
 }
