@@ -66,20 +66,14 @@ describe('purchasing end to end', () => {
     });
     expect(pr).toMatchObject({ record_name: `PR-${year}-00001`, status: 'draft' });
 
-    // 2. Workflow (Phase 5) will move status; today a platform write does it.
-    const submitted = await svc.update(
-      requester,
-      'purchase_request',
-      pr.id,
-      { version: 1, status: 'submitted' },
-      { system: true },
-    );
-    const approved = await svc.update(
+    // 2. The workflow moves the status (D-073).
+    const submitted = await svc.transition(requester, 'purchase_request', pr.id, 'submit', 1);
+    const approved = await svc.transition(
       approver,
       'purchase_request',
       pr.id,
-      { version: submitted.version, status: 'approved' },
-      { system: true },
+      'approve',
+      submitted.version,
     );
     expect(approved).toMatchObject({ status: 'approved', version: 3, updated_by: approver.userId });
 
@@ -100,38 +94,20 @@ describe('purchasing end to end', () => {
       '20.00',
       '20.00',
     ]);
-    await svc.update(
-      buyer,
-      'purchase_request',
-      pr.id,
-      { version: 3, status: 'ordered' },
-      { system: true },
-    );
+    await svc.transition(buyer, 'purchase_request', pr.id, 'order', 3);
 
-    // 4. Approval and receipt.
-    const ok = await svc.update(
-      approver,
-      'purchase_order',
-      po.id,
-      {
-        version: 1,
-        status: 'approved',
-        approved_by: approver.userId,
-        approved_at: '2026-12-12T09:00:00Z',
-      },
-      { system: true },
-    );
-    const received = await svc.update(
-      buyer,
-      'purchase_order',
-      po.id,
-      { version: ok.version, status: 'received' },
-      { system: true },
-    );
+    // 4. Approval, sending and receipt.
+    await svc.transition(buyer, 'purchase_order', po.id, 'submit', 1);
+    const ok = await svc.transition(approver, 'purchase_order', po.id, 'approve', 2, {
+      now: new Date('2026-12-12T09:00:00Z'),
+    });
+    const sent = await svc.transition(buyer, 'purchase_order', po.id, 'send', ok.version);
+    const received = await svc.transition(buyer, 'purchase_order', po.id, 'receive', sent.version);
     expect(received).toMatchObject({
       status: 'received',
+      approved_by: approver.userId,
       approved_at: '2026-12-12T09:00:00.000Z',
-      version: 3,
+      version: 5,
     });
 
     // 5. Lists show the state; a cancelled draft disappears after soft delete.

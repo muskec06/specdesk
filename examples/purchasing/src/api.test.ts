@@ -144,10 +144,41 @@ describe('purchasing over HTTP', () => {
     });
     expect(status.status).toBe(422);
     expect(status.body.errors?.[0]).toMatchObject({ target: 'purchase_order.status' });
+    expect(status.body.errors?.[0]?.code).toBe('DV014');
+
+    // Status moves by workflow transitions (D-073).
+    const offered = await call('ada', 'GET', `/purchase_order/${order.id}/_transitions`);
+    expect(data<{ name: string; allowed: boolean }[]>(offered)).toEqual([
+      expect.objectContaining({ name: 'submit', allowed: false }),
+      expect.objectContaining({ name: 'cancel', allowed: false }),
+    ]);
+    const tr = (who: string, name: string, version?: number) =>
+      call(
+        who,
+        'POST',
+        `/purchase_order/${order.id}/_transition/${name}`,
+        version === undefined ? {} : { version },
+      );
+    expect(code(await tr('bob', 'submit'))).toBe('428 AP002');
+    expect(code(await tr('ada', 'submit', 2))).toBe('403 PE001');
+    expect(code(await tr('ada', 'approve', 2))).toBe('422 DV015');
+    expect(code(await tr('bob', 'submit', 1))).toBe('409 DA004');
+    expect(code(await tr('bob', 'bogus', 2))).toBe('404 DA007');
+    expect(data(await tr('bob', 'submit', 2))).toMatchObject({
+      status: 'pending_approval',
+      version: 3,
+    });
+    expect(data(await tr('ada', 'approve', 3))).toMatchObject({
+      status: 'approved',
+      approved_by: expect.any(String),
+    });
+    expect(code(await tr('bob', 'send', 4))).toBe('422 DV017');
     expect(code(await call('ada', 'DELETE', `/purchase_order/${order.id}`))).toBe('403 PE001');
 
     const h = await call('bob', 'GET', `/purchase_order/${order.id}/history`);
-    expect(data<{ action: string }[]>(h).map((e) => e.action)).toEqual(['update', 'insert']);
+    expect(
+      data<{ action: string; transition?: string }[]>(h).map((e) => e.transition ?? e.action),
+    ).toEqual(['approve', 'submit', 'update', 'insert']);
   });
 
   it('lists 100k orders with filter and sort quickly', async () => {

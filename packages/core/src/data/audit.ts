@@ -4,7 +4,7 @@ import { sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { uuidv7 } from './uuid.js';
 
-export type AuditAction = 'insert' | 'update' | 'delete';
+export type AuditAction = 'insert' | 'update' | 'delete' | 'transition';
 
 /**
  * Field → [old, new]. Scalar fields carry their values; table fields carry row
@@ -17,6 +17,8 @@ export type AuditEntry = {
   at: string;
   user_id: string | null;
   action: AuditAction;
+  /** Workflow transition name (action 'transition' only, D-073). */
+  transition?: string;
   changes: Changes;
 };
 
@@ -66,13 +68,14 @@ export async function writeAudit(
     object: string;
     recordId: string;
     action: AuditAction;
+    transition?: string;
     changes: Changes;
   },
 ): Promise<void> {
   await tx.query(sql`INSERT INTO sd_core.audit
-    (id, tenant_id, user_id, app, object, record_id, action, changes)
+    (id, tenant_id, user_id, app, object, record_id, action, transition, changes)
     VALUES (${uuidv7()}, ${e.tenantId}, ${e.userId ?? null}, ${e.app}, ${e.object},
-      ${e.recordId}, ${e.action}, ${JSON.stringify(e.changes)}::jsonb)`);
+      ${e.recordId}, ${e.action}, ${e.transition ?? null}, ${JSON.stringify(e.changes)}::jsonb)`);
 }
 
 export async function readAudit(
@@ -83,8 +86,10 @@ export async function readAudit(
     Math.max(1, Math.trunc(q.limit ?? HISTORY_LIMIT.default)),
     HISTORY_LIMIT.max,
   );
-  return db.query<AuditEntry>(sql`SELECT id, at, user_id, action, changes FROM sd_core.audit
+  const rows = await db.query<AuditEntry & { transition: string | null }>(sql`SELECT id, at,
+      user_id, action, transition, changes FROM sd_core.audit
     WHERE tenant_id = ${q.tenantId} AND app = ${q.app} AND object = ${q.object}
       AND record_id = ${q.recordId}
     ORDER BY at DESC, id DESC LIMIT ${limit}`);
+  return rows.map(({ transition, ...e }) => (transition === null ? e : { ...e, transition }));
 }

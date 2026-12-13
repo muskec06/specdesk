@@ -101,6 +101,7 @@ export function workflowSummary(): string {
     '  if: boolean expression; require: [fields] (table: a row); set: {field: expression}',
     '  expressions: as computed, plus $user (acting user id) and now()',
     '  hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition',
+    'run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers',
     'example: approve: {from: pending, to: approved, roles: [approver], if: total > 0, set: {approved_by: $user, approved_at: now()}}',
   ].join('\n');
 }

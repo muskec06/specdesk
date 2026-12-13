@@ -48,7 +48,9 @@ export interface AuditEntry {
   id: string;
   at: string;
   user_id: string | null;
-  action: 'insert' | 'update' | 'delete';
+  action: 'insert' | 'update' | 'delete' | 'transition';
+  /** Workflow transition name (action 'transition'). */
+  transition?: string;
   changes: Record<string, [unknown, unknown]>;
 }
 

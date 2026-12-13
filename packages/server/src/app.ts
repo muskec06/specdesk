@@ -207,6 +207,40 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         return reply.code(204).send();
       });
 
+      api.get<{ Params: { object: string; id: string } }>(
+        '/:object/:id/_transitions',
+        async (req) => {
+          const def = object(req.params.object);
+          return { data: await records.transitions(req.ctx, def.name, req.params.id) };
+        },
+      );
+
+      api.post<{ Params: { object: string; id: string; name: string } }>(
+        '/:object/:id/_transition/:name',
+        async (req, reply) => {
+          const def = object(req.params.object);
+          const body =
+            req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+              ? (req.body as Record<string, unknown>)
+              : {};
+          const version = versionOf(req, body);
+          if (version === undefined)
+            throw new ApiError(
+              `${def.name}.version`,
+              'AP002',
+              'a transition needs the record version',
+            );
+          const doc = await records.transition(
+            req.ctx,
+            def.name,
+            req.params.id,
+            req.params.name,
+            version,
+          );
+          return sendDoc(reply, doc);
+        },
+      );
+
       api.get<{ Params: { object: string; id: string }; Querystring: { limit?: string } }>(
         '/:object/:id/history',
         async (req) => {

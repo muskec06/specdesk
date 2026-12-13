@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field, HookEvent, ObjectDef, SpecModel } from '@specdesk/spec';
+import {
+  transitionBlockers,
+  transitionsFrom,
+  transitionValues,
+  type Blocker,
+  type Field,
+  type HookEvent,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import {
   HookError,
   HookFailure,
@@ -12,7 +21,7 @@ import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
 import { AGGREGATE_GROUPS, type AggregateQuery, type AggregateRow } from './aggregate.js';
-import { diffRecords, readAudit, writeAudit, type AuditEntry } from './audit.js';
+import { diffRecords, readAudit, writeAudit, type AuditAction, type AuditEntry } from './audit.js';
 import { DataError } from './errors.js';
 import { recordName } from './naming.js';
 import {
@@ -72,8 +81,43 @@ export interface RecordService {
   list(ctx: Ctx, object: string, query?: ListQuery): Promise<ListResult>;
   /** Counts and sums over the rows the caller may read (D-059). */
   aggregate(ctx: Ctx, object: string, query: AggregateQuery): Promise<AggregateRow[]>;
+  /**
+   * Runs a workflow transition (D-073): state, role, `if` and `require` are checked, `set`
+   * and the hook applied, then the record is saved like an update (version check, audit
+   * action 'transition').
+   */
+  transition(
+    ctx: Ctx,
+    object: string,
+    id: string,
+    name: string,
+    version: number,
+    opts?: { now?: Date },
+  ): Promise<Doc>;
+  /** Transitions from the record's current state, each with what blocks it for `ctx`. */
+  transitions(ctx: Ctx, object: string, id: string): Promise<TransitionOption[]>;
   /** Audit entries of a record, newest first; deleted records keep their history. */
   history(ctx: Ctx, object: string, id: string, opts?: { limit?: number }): Promise<AuditEntry[]>;
+}
+
+/** A transition as offered to a user: allowed when nothing blocks it. */
+export interface TransitionOption {
+  name: string;
+  label: Record<string, string>;
+  to: string;
+  allowed: boolean;
+  /** Codes: DV015 state, PE001 role, DV016 condition, DV017 required field. */
+  blockers: { code: 'DV015' | 'DV016' | 'DV017' | 'PE001'; target: string; message: string }[];
+}
+
+const BLOCKER_CODES = { state: 'DV015', if: 'DV016', require: 'DV017', role: 'PE001' } as const;
+
+function blockerOut(object: string, b: Blocker): TransitionOption['blockers'][number] {
+  return {
+    code: BLOCKER_CODES[b.kind],
+    target: b.field === undefined ? object : `${object}.${b.field}`,
+    message: b.message,
+  };
 }
 
 const HIDDEN = new Set(['tenant_id', 'deleted_at', 'parent_id']);
@@ -109,9 +153,10 @@ export function createRecordService(
     ctx: Ctx,
     object: string,
     recordId: string,
-    action: 'insert' | 'update' | 'delete',
+    action: AuditAction,
     before: Row | undefined,
     after: Row | undefined,
+    transition?: string,
   ): Promise<void> =>
     writeAudit(tx, {
       tenantId: ctx.tenantId,
@@ -120,6 +165,7 @@ export function createRecordService(
       object,
       recordId,
       action,
+      ...(transition === undefined ? {} : { transition }),
       changes: diffRecords(info(object).def, before, after),
     });
   const objects = new Map<string, ObjectInfo>();
@@ -392,12 +438,13 @@ export function createRecordService(
     tx: Db,
     ctx: Ctx,
     object: string,
-    event: HookEvent,
+    event: HookEvent | `transition:${string}`,
     doc: HookDoc,
     prev?: HookDoc,
   ): Promise<void> {
-    const list = opts.hooks?.get(object)?.[event];
-    if (!list?.length) return;
+    const list = hooksFor(object, event);
+    if (!list.length) return;
+    const transition = event.startsWith('transition:') ? event.slice(11) : undefined;
     const inner = createRecordService(tx, model, opts);
     const sys: Ctx =
       ctx.userId === undefined
@@ -414,7 +461,7 @@ export function createRecordService(
       tenantId: ctx.tenantId,
       now: new Date(),
       object,
-      event,
+      event: transition === undefined ? (event as HookEvent) : 'transition',
       records,
       fail: (field, code, message) => {
         throw new HookFailure(`${object}.${field}`, code, message);
@@ -422,6 +469,7 @@ export function createRecordService(
     };
     if (ctx.userId !== undefined) hctx.userId = ctx.userId;
     if (ctx.roles !== undefined) hctx.roles = ctx.roles;
+    if (transition !== undefined) hctx.transition = transition;
     for (const h of list) {
       try {
         await h.fn(hctx, doc, prev);
@@ -433,9 +481,19 @@ export function createRecordService(
           e instanceof DataError
         )
           throw e;
-        throw new HookError(h.name, object, event, e);
+        throw new HookError(h.name, object, hctx.event, e);
       }
     }
+  }
+
+  function hooksFor(object: string, event: HookEvent | `transition:${string}`) {
+    const h = opts.hooks?.get(object);
+    if (!h) return [];
+    if (event.startsWith('transition:')) {
+      const t = h.transitions?.[event.slice(11)];
+      return t ? [t] : [];
+    }
+    return h[event as HookEvent] ?? [];
   }
 
   /**
@@ -449,11 +507,12 @@ export function createRecordService(
     values: Record<string, unknown>,
     before: Doc | undefined,
     now: Date,
+    event: 'before_save' | `transition:${string}` = 'before_save',
   ): Promise<void> {
-    if (!opts.hooks?.get(def.name)?.before_save?.length) return;
+    if (!hooksFor(def.name, event).length) return;
     const doc: HookDoc = structuredClone({ ...before, ...values });
     const snapshot = JSON.stringify(doc);
-    await runHooks(tx, ctx, def.name, 'before_save', doc, before && structuredClone(before));
+    await runHooks(tx, ctx, def.name, event, doc, before && structuredClone(before));
     if (JSON.stringify(doc) === snapshot) return;
     const was = JSON.parse(snapshot) as HookDoc;
     for (const f of def.fields)
@@ -461,11 +520,58 @@ export function createRecordService(
     if (hasComputed(def)) withComputed(def, values, before, now);
   }
 
+  /**
+   * The write half of an update (and of a transition): fetch, compute, hooks, UPDATE with
+   * the version check, child rows, audit, after_save.
+   */
+  async function save(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    object: string,
+    id: string,
+    values: Record<string, unknown>,
+    before: Doc | undefined,
+    version: number,
+    scope: Sql,
+    at: Date | undefined,
+    transition?: string,
+  ): Promise<Doc> {
+    const now = at ?? new Date();
+    if (before) {
+      await fillFetched(tx, ctx, o.def, values, before);
+      if (hasComputed(o.def)) withComputed(o.def, values, before, now);
+      if (transition !== undefined)
+        await beforeSave(tx, ctx, o.def, values, before, now, `transition:${transition}`);
+      await beforeSave(tx, ctx, o.def, values, before, now);
+    }
+    const { cols, children } = split(object, o, values);
+    const sets = [
+      ...cols.map(([k, v]) => sql`${ident(k)} = ${v}`),
+      sql`version = version + 1`,
+      sql`updated_at = now()`,
+      sql`updated_by = ${ctx.userId ?? null}`,
+    ];
+    const done = await guard(o.table, object, () =>
+      tx.query(sql`UPDATE ${ref(o.table)} SET ${join(sets)}
+            WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND version = ${version}${scope}
+            RETURNING id`),
+    );
+    if (done.length === 0)
+      await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
+    for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
+    const doc = (await read(tx, ctx, object, id))!;
+    await audit(tx, ctx, object, id, transition ? 'transition' : 'update', before, doc, transition);
+    await runHooks(tx, ctx, object, 'after_save', structuredClone(doc), before);
+    return doc;
+  }
+
   return {
     async insert(ctx, object, input, opts = {}) {
       const o = info(object);
       demand(o.def, ctx.roles, 'create');
       const checked = validateRecord(o.def, input, 'insert', opts);
+      if (o.def.workflow) checked.values[o.def.workflow.field] = o.def.workflow.initial;
       const id = uuidv7();
       return db.transaction(async (tx) => {
         await checkLinks(tx, ctx, checked);
@@ -527,32 +633,66 @@ export function createRecordService(
       return db.transaction(async (tx) => {
         await checkLinks(tx, ctx, checked);
         const before = await read(tx, ctx, object, id, scope);
-        const now = opts.now ?? new Date();
-        if (before) {
-          await fillFetched(tx, ctx, o.def, checked.values, before);
-          if (hasComputed(o.def)) withComputed(o.def, checked.values, before, now);
-          await beforeSave(tx, ctx, o.def, checked.values, before, now);
-        }
-        const { cols, children } = split(object, o, checked.values);
-        const sets = [
-          ...cols.map(([k, v]) => sql`${ident(k)} = ${v}`),
-          sql`version = version + 1`,
-          sql`updated_at = now()`,
-          sql`updated_by = ${ctx.userId ?? null}`,
-        ];
-        const done = await guard(o.table, object, () =>
-          tx.query(sql`UPDATE ${ref(o.table)} SET ${join(sets)}
-            WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND version = ${version}${scope}
-            RETURNING id`),
-        );
-        if (done.length === 0)
-          await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
-        for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
-        const doc = (await read(tx, ctx, object, id))!;
-        await audit(tx, ctx, object, id, 'update', before, doc);
-        await runHooks(tx, ctx, object, 'after_save', structuredClone(doc), before);
-        return doc;
+        return save(tx, ctx, o, object, id, checked.values, before, version, scope, opts.now);
       });
+    },
+
+    async transition(ctx, object, id, name, version, topts = {}) {
+      const o = info(object);
+      const t = o.def.workflow?.transitions.find((x) => x.name === name);
+      if (!t)
+        throw new DataError(object, 'DA007', `'${name}' is not a transition of ${object}`, {
+          hint: o.def.workflow
+            ? `transitions: ${o.def.workflow.transitions.map((x) => x.name).join(', ')}`
+            : `${object} has no workflow`,
+        });
+      const scope = rowScope(ctx, demand(o.def, ctx.roles, 'read'));
+      checkId(object, id);
+      const now = topts.now ?? new Date();
+      return db.transaction(async (tx) => {
+        const before = await read(tx, ctx, object, id, scope);
+        if (!before) throw new DataError(object, 'DA003', `record ${id} not found`);
+        if (before.version !== version)
+          throw new DataError(
+            object,
+            'DA004',
+            `record ${id} is at version ${before.version}, not ${version}`,
+          );
+        const blockers = transitionBlockers(o.def, t, before, ctx, now).map((b) =>
+          blockerOut(object, b),
+        );
+        const denied = blockers.find((b) => b.code === 'PE001');
+        if (denied) throw new DataError(object, 'PE001', denied.message);
+        if (blockers.length)
+          throw new ValidationError(
+            blockers.map((b) => ({
+              target: b.target,
+              code: b.code as 'DV015',
+              message: b.message,
+            })),
+          );
+        const values = transitionValues(o.def, t, before, ctx, now);
+        const checked = validateRecord(o.def, values, 'update', {
+          system: true,
+          transition: true,
+          now,
+        });
+        await checkLinks(tx, ctx, checked);
+        return save(tx, ctx, o, object, id, checked.values, before, version, sql``, now, t.name);
+      });
+    },
+
+    async transitions(ctx, object, id) {
+      const o = info(object);
+      const doc = await this.get(ctx, object, id);
+      if (!doc) throw new DataError(object, 'DA003', `record ${id} not found`);
+      return transitionsFrom(o.def, doc, ctx, new Date()).map(({ transition: t, blockers }) => ({
+        name: t.name,
+        label: t.label,
+        to: t.to,
+        allowed: blockers.length === 0,
+        blockers: blockers.map((b) => blockerOut(object, b)),
+      }));
     },
 
     async remove(ctx, object, id, version) {

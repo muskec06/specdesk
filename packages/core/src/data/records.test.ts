@@ -201,20 +201,25 @@ describe('record service', () => {
       status: 'draft',
     });
     expect((po['lines'] as Record<string, unknown>[])[0]).toMatchObject({ tax_rate: '20.00' });
-    // Readonly fields: refused from callers, allowed for platform writes.
+    // Readonly fields: refused from callers, allowed for platform writes; the workflow
+    // field only changes through transitions, even for platform writes.
+    const at = '2026-01-02T03:04:05.000Z';
     expect(
-      await failure(() =>
-        svc.update(A, 'purchase_order', po.id, { version: 1, status: 'approved' }),
-      ),
-    ).toMatch(/^purchase_order\.status DV009 'status' is readonly$/);
+      await failure(() => svc.update(A, 'purchase_order', po.id, { version: 1, approved_at: at })),
+    ).toMatch(/^purchase_order\.approved_at DV009 'approved_at' is readonly$/);
     const sys = await svc.update(
       A,
       'purchase_order',
       po.id,
-      { version: 1, status: 'approved' },
+      { version: 1, approved_at: at },
       { system: true },
     );
-    expect(sys['status']).toBe('approved');
+    expect(sys['approved_at']).toBe(at);
+    expect(
+      await failure(() =>
+        svc.update(A, 'purchase_order', po.id, { version: 2, status: 'sent' }, { system: true }),
+      ),
+    ).toMatch(/^purchase_order\.status DV014 'status' changes only through transitions \(submit, /);
   });
 
   it('still maps database-only errors to fields', async () => {

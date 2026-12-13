@@ -26,3 +26,10 @@ export {
   type Value,
 } from './expr.js';
 export { computePlan, computeRows, computeTop, hasComputed, placesOf } from './compute.js';
+export {
+  transitionBlockers,
+  transitionsFrom,
+  transitionValues,
+  type Actor,
+  type Blocker,
+} from './transitions.js';

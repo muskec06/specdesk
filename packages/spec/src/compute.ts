@@ -29,7 +29,7 @@ interface Plan {
   rows: Map<string, Step[]>;
 }
 
-const SYSTEM: [string, ExprType][] = [
+export const SYSTEM_EXPR: [string, ExprType][] = [
   ['id', 'string'],
   ['record_name', 'string'],
   ['created_by', 'string'],
@@ -40,7 +40,7 @@ const SYSTEM: [string, ExprType][] = [
 
 const plans = new WeakMap<ObjectDef, Plan>();
 
-function typed(fields: readonly Field[]): Map<string, ExprType | 'table'> {
+export function typed(fields: readonly Field[]): Map<string, ExprType | 'table'> {
   const out = new Map<string, ExprType | 'table'>();
   for (const f of fields) {
     const t = exprTypeOf(f.type);
@@ -91,7 +91,7 @@ export function computePlan(def: ObjectDef): Plan {
         ordered(steps, (r) => r),
       );
   }
-  const scope: ExprScope = { fields: new Map([...SYSTEM, ...typed(def.fields)]), tables };
+  const scope: ExprScope = { fields: new Map([...SYSTEM_EXPR, ...typed(def.fields)]), tables };
   const top = def.fields
     .filter((f) => f.computed !== undefined)
     .map((f) => {
@@ -112,7 +112,7 @@ export function placesOf(f: Field): number | undefined {
   return undefined;
 }
 
-function store(f: Field, v: ReturnType<typeof evaluate>): unknown {
+export function store(f: Field, v: ReturnType<typeof evaluate>): unknown {
   const plain = plainValue(v, placesOf(f));
   return f.type === 'int' && typeof plain === 'string' ? Number(plain) : plain;
 }

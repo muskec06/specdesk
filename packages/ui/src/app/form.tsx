@@ -142,6 +142,10 @@ function History({ def, id }: { def: ObjectDef; id: string }) {
     const f = def.fields.find((x) => x.name === name);
     return f ? label(f.label, lang) : name;
   };
+  const transitionLabel = (name: string) => {
+    const tr = def.workflow?.transitions.find((x) => x.name === name);
+    return tr ? label(tr.label, lang) : name;
+  };
   return (
     <details
       className="rounded-sd border border-border p-pad"
@@ -157,8 +161,9 @@ function History({ def, id }: { def: ObjectDef; id: string }) {
             <p>
               <span className="text-muted">{at(e.at)}</span> · {who(e.user_id)}{' '}
               {t(`history.${e.action}`, lang)}
+              {e.transition !== undefined ? ` ${transitionLabel(e.transition)}` : null}
             </p>
-            {e.action === 'update' ? (
+            {e.action === 'update' || e.action === 'transition' ? (
               <ul className="ml-4 list-disc text-xs">
                 {Object.entries(e.changes).map(([k, [a, b]]) => (
                   <li key={k}>

@@ -31,6 +31,22 @@ export const VALIDATION_CODES = {
     title: 'linked record not allowed',
     hint: "pick a record that matches the link field's filter",
   },
+  DV014: {
+    title: 'changes only through transitions',
+    hint: 'run a workflow transition: POST /<object>/<id>/_transition/<name>',
+  },
+  DV015: {
+    title: 'transition not from this state',
+    hint: 'list allowed ones with GET /<object>/<id>/_transitions',
+  },
+  DV016: {
+    title: 'transition condition not met',
+    hint: "change the record so the transition's if holds",
+  },
+  DV017: {
+    title: 'field required for transition',
+    hint: 'fill the field, then run the transition again',
+  },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;
 
@@ -77,6 +93,8 @@ export interface WriteOptions {
   system?: boolean;
   /** Clock for defaults (tests). */
   now?: Date;
+  /** Set by the workflow runtime: the only writer of the workflow field (D-073). */
+  transition?: boolean;
 }
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -278,6 +296,15 @@ export function validateRecord(
   opts: WriteOptions = {},
 ): Validated {
   const out: Validated = { values: {}, issues: [], links: [] };
+  const wf = object.workflow?.field;
+  if (wf !== undefined && Object.hasOwn(input, wf) && !opts.transition) {
+    out.issues.push({
+      target: `${object.name}.${wf}`,
+      code: 'DV014',
+      message: `'${wf}' changes only through transitions (${object.workflow!.transitions.map((t) => t.name).join(', ')})`,
+    });
+    input = Object.fromEntries(Object.entries(input).filter(([k]) => k !== wf));
+  }
   const known = new Set(object.fields.map((f) => f.name));
   for (const k of Object.keys(input)) if (!known.has(k)) out.values[k] = input[k];
   checkFields(object.fields, input, object.name, mode, opts, out, out.values);

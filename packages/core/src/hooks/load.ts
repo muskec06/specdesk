@@ -26,22 +26,27 @@ export async function loadHooks(appDir: string, model: SpecModel): Promise<Hooks
     return modules.get(stem)!;
   };
   for (const o of model.objects) {
-    if (!o.hooks) continue;
+    const withHook = o.workflow?.transitions.filter((t) => t.hook !== undefined) ?? [];
+    if (!o.hooks && withHook.length === 0) continue;
     const own = await load(o.name);
     const shared = await load('_shared');
+    const resolve = (name: string, where: string) => {
+      const fn = own[name] ?? shared[name];
+      if (typeof fn !== 'function')
+        throw new Error(
+          `hook '${name}' (${o.name} ${where}) is not exported by hooks/${o.name}.ts or hooks/_shared.ts`,
+        );
+      return { name, fn: fn as HookFn };
+    };
     const byEvent: NonNullable<ReturnType<Hooks['get']>> = {};
     for (const e of HOOK_EVENTS) {
-      const names = o.hooks[e];
-      if (!names) continue;
-      byEvent[e] = names.map((name) => {
-        const fn = own[name] ?? shared[name];
-        if (typeof fn !== 'function')
-          throw new Error(
-            `hook '${name}' (${o.name} ${e}) is not exported by hooks/${o.name}.ts or hooks/_shared.ts`,
-          );
-        return { name, fn: fn as HookFn };
-      });
+      const names = o.hooks?.[e];
+      if (names) byEvent[e] = names.map((name) => resolve(name, e));
     }
+    if (withHook.length)
+      byEvent.transitions = Object.fromEntries(
+        withHook.map((t) => [t.name, resolve(t.hook!, `transition ${t.name}`)]),
+      );
     hooks.set(o.name, byEvent);
   }
   return hooks;

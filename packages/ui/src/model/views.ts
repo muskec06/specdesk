@@ -6,6 +6,7 @@ import {
   computeTop,
   defaultValue,
   hasComputed,
+  transitionsFrom,
   type Field,
   type FormSection,
   type ListViewDef,
@@ -182,8 +183,19 @@ export interface FormViewModel {
   errors: string[];
   canSave: boolean;
   canDelete: boolean;
+  /** Workflow transitions from the record's current state (edit mode, D-073). */
+  transitions?: TransitionModel[];
   /** Records linking to this one (form view `related`, edit mode; filled by loadFormView). */
   related?: RelatedListModel[];
+}
+
+/** A transition button: runs when allowed; otherwise `reason` says why not. */
+export interface TransitionModel {
+  name: string;
+  label: string;
+  to: string;
+  allowed: boolean;
+  reason?: string;
 }
 
 /** A list of the records of another object that link to the form's record. */
@@ -622,6 +634,19 @@ export function formView(
   if (doc) {
     vm.id = doc.id;
     vm.version = doc.version;
+    if (def.workflow) {
+      const actor = { userId: o.userId, roles: o.roles };
+      vm.transitions = transitionsFrom(def, doc, actor, now).map(({ transition: t, blockers }) => {
+        const m: TransitionModel = {
+          name: t.name,
+          label: label(t.label, o.lang),
+          to: t.to,
+          allowed: blockers.length === 0,
+        };
+        if (blockers.length) m.reason = blockers.map((b) => b.message).join('; ');
+        return m;
+      });
+    }
   }
   return vm;
 }

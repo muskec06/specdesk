@@ -25,3 +25,4 @@ export * from './compute.js';
 export { BLOCK_KINDS, PAGE_TYPES, VIEW_TYPES } from './views.js';
 export { QUERY_SYNTAX, schemaSummary, viewsSummary, workflowSummary } from './summary.js';
 export { didYouMean } from './util.js';
+export * from './transitions.js';

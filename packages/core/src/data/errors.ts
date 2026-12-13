@@ -13,6 +13,7 @@ export const DATA_CODES = {
     hint: 'filter and sort on scalar fields or id, record_name, created_at, updated_at',
   },
   DA006: { title: 'invalid id', hint: 'ids are UUIDs' },
+  DA007: { title: 'unknown transition', hint: "use a transition name from the object's workflow" },
   DA011: { title: 'value required', hint: 'give a value for the field' },
   DA012: {
     title: 'linked record not found',

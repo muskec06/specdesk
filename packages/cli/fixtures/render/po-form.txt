@@ -19,3 +19,4 @@ Total = €1,128,094.73
 Approved by: — (read-only)
 Notes: Alpha notes for record 5.
 actions: save, delete
+transitions: submit -> pending_approval, cancel -> cancelled

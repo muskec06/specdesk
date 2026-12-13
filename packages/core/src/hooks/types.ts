@@ -21,7 +21,9 @@ export interface HookContext {
   roles?: string[];
   now: Date;
   object: string;
-  event: HookEvent;
+  /** 'transition' for a workflow transition hook (then `transition` names it). */
+  event: HookEvent | 'transition';
+  transition?: string;
   records: HookRecords;
   /** Stops the write with a field error: 422 `<object>.<field> <code> <message>`. */
   fail(field: string, code: string, message: string): never;
@@ -35,7 +37,13 @@ export interface HookContext {
 export type HookFn = (ctx: HookContext, doc: HookDoc, prev?: HookDoc) => void | Promise<void>;
 
 /** Resolved hooks: object → event → functions in spec order. */
-export type Hooks = Map<string, Partial<Record<HookEvent, { name: string; fn: HookFn }[]>>>;
+export type Hooks = Map<
+  string,
+  Partial<Record<HookEvent, { name: string; fn: HookFn }[]>> & {
+    /** Transition name → its hook (D-073). */
+    transitions?: Record<string, { name: string; fn: HookFn }>;
+  }
+>;
 
 /** Thrown by `ctx.fail`: a 422 at a field with the hook's own code. */
 export class HookFailure extends Error {
@@ -54,7 +62,7 @@ export class HookError extends Error {
   constructor(
     readonly hook: string,
     readonly object: string,
-    readonly event: HookEvent,
+    readonly event: HookEvent | 'transition',
     cause: unknown,
   ) {
     const first = (cause instanceof Error ? cause.message : String(cause)).split('\n')[0];

@@ -360,6 +360,67 @@ function objectPaths(o: ObjectDef): [string, Json][] {
         },
       },
     ],
+    ...workflowPaths(o, name, label, tag),
+  ];
+}
+
+/** Transition routes (D-073) for an object with a workflow. */
+function workflowPaths(o: ObjectDef, name: string, label: string, tag: string[]): [string, Json][] {
+  const wf = o.workflow;
+  if (!wf) return [];
+  return [
+    [
+      `/${o.name}/{id}/_transitions`,
+      {
+        parameters: [ID_PARAM],
+        get: {
+          operationId: `transitions_${o.name}`,
+          tags: tag,
+          summary: `Transitions of a ${label} record from its current ${wf.field}, with blockers`,
+          responses: {
+            '200': json({
+              type: 'object',
+              properties: { data: { type: 'array', items: ref('TransitionOption') } },
+            }),
+            ...ERRORS,
+          },
+        },
+      },
+    ],
+    [
+      `/${o.name}/{id}/_transition/{name}`,
+      {
+        parameters: [
+          ID_PARAM,
+          {
+            name: 'name',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', enum: wf.transitions.map((t) => t.name) },
+          },
+        ],
+        post: {
+          operationId: `transition_${o.name}`,
+          tags: tag,
+          summary: `Run a workflow transition on a ${label} record (needs its version)`,
+          parameters: [IF_MATCH],
+          requestBody: {
+            required: false,
+            content: {
+              'application/json': {
+                schema: { type: 'object', properties: { version: { type: 'integer' } } },
+              },
+            },
+          },
+          responses: {
+            '200': json(dataOf(name)),
+            ...ERRORS,
+            '409': errorResponse('Version conflict'),
+            '428': errorResponse('Version missing'),
+          },
+        },
+      },
+    ],
   ];
 }
 
@@ -597,13 +658,36 @@ export function toOpenApi(model: SpecModel): Json {
         roles: { type: 'array', items: { type: 'string' } },
       },
     },
+    TransitionOption: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        label: { type: 'object', additionalProperties: { type: 'string' } },
+        to: { type: 'string' },
+        allowed: { type: 'boolean' },
+        blockers: {
+          type: 'array',
+          description:
+            'why it cannot run now: DV015 state, PE001 role, DV016 condition, DV017 field',
+          items: {
+            type: 'object',
+            properties: {
+              code: { type: 'string' },
+              target: { type: 'string' },
+              message: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
     AuditEntry: {
       type: 'object',
       properties: {
         id: { type: 'string', format: 'uuid' },
         at: { type: 'string', format: 'date-time' },
         user_id: { type: ['string', 'null'], format: 'uuid' },
-        action: { type: 'string', enum: ['insert', 'update', 'delete'] },
+        action: { type: 'string', enum: ['insert', 'update', 'delete', 'transition'] },
+        transition: { type: 'string', description: "workflow transition (action 'transition')" },
         changes: {
           type: 'object',
           description: 'field → [old, new]; table fields → [old row count, new row count]',

@@ -44,10 +44,19 @@ CREATE TABLE IF NOT EXISTS sd_core.audit (
   app text NOT NULL,
   object text NOT NULL,
   record_id uuid NOT NULL,
-  action text NOT NULL CHECK (action IN ('insert', 'update', 'delete')),
+  action text NOT NULL,
   changes jsonb NOT NULL DEFAULT '{}',
   at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+ALTER TABLE sd_core.audit ADD COLUMN IF NOT EXISTS transition text;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'audit_action_check'
+      AND pg_get_constraintdef(oid) LIKE '%transition%') THEN
+    ALTER TABLE sd_core.audit DROP CONSTRAINT IF EXISTS audit_action_check;
+    ALTER TABLE sd_core.audit ADD CONSTRAINT audit_action_check
+      CHECK (action IN ('insert', 'update', 'delete', 'transition'));
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS audit_record_idx ON sd_core.audit (tenant_id, app, object, record_id, at);
 CREATE TABLE IF NOT EXISTS sd_core.saved_filters (
   id uuid PRIMARY KEY,

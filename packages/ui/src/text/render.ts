@@ -72,6 +72,10 @@ export function renderForm(vm: FormViewModel): string {
   for (const e of vm.errors) lines.push(`! ${e}`);
   const actions = [vm.canSave ? 'save' : '', vm.canDelete ? 'delete' : ''].filter(Boolean);
   lines.push(actions.length ? `actions: ${actions.join(', ')}` : 'actions: (read only)');
+  if (vm.transitions?.length)
+    lines.push(
+      `transitions: ${vm.transitions.map((t) => `${t.name} -> ${t.to}${t.allowed ? '' : ` (blocked: ${t.reason})`}`).join(', ')}`,
+    );
   for (const r of vm.related ?? []) {
     lines.push(`>> ${r.title} (${r.total}) · by ${r.linkField}${r.newHref ? ' · new' : ''}`);
     if (r.rows.length)
