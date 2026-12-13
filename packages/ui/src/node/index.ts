@@ -74,3 +74,13 @@ export {
   type InboxItem,
   type InboxViewModel,
 } from '../model/inbox.js';
+export {
+  renderStudio,
+  studioFile,
+  studioModel,
+  type StudioCheck,
+  type StudioDiagnostic,
+  type StudioItem,
+  type StudioKind,
+  type StudioViewModel,
+} from '../model/studio.js';

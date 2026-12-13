@@ -139,7 +139,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         req.ctx = { tenantId: ctx.tenantId, userId: ctx.userId, roles: ctx.roles };
         req.auth = { tokenId: ctx.tokenId, kind: ctx.kind };
       });
-      authRoutes(api, platform, opts.limiter ?? new LoginLimiter());
+      authRoutes(
+        api,
+        platform,
+        opts.limiter ?? new LoginLimiter(),
+        opts.studio ? (opts.studio.role ?? 'admin') : undefined,
+      );
       if (opts.studio) studioRoutes(api, opts.studio);
 
       const openapi = toOpenApi(model);

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { StudioCheck } from './studio.js';
 import type { SpecModel } from '@specdesk/spec/browser';
 
 /** A record as the API returns it. */
@@ -35,6 +36,8 @@ export interface Me {
   tenant_id: string;
   tenant?: { id: string; name: string } | null;
   roles: string[];
+  /** The server runs the studio and this user has its role (D-091). */
+  studio?: boolean;
 }
 
 /** A notification of the signed-in user (D-076). */
@@ -146,6 +149,8 @@ export interface AppSource extends DataSource {
   logout(): Promise<void>;
   /** The canonical model (GET /_spec). */
   spec(): Promise<SpecModel>;
+  /** Studio check results (GET /_studio/check); only when `me.studio`. */
+  studioCheck?(): Promise<StudioCheck>;
 }
 
 export interface HttpSourceOptions {
@@ -289,6 +294,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async spec() {
       return call<SpecModel>('GET', '/_spec');
+    },
+    async studioCheck() {
+      return (await call<{ data: StudioCheck }>('GET', '/_studio/check')).data;
     },
   };
 }

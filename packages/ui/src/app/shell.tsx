@@ -50,6 +50,20 @@ function Nav({ onPick }: { onPick?: () => void }) {
           ))}
         </div>
       ))}
+      {me.studio ? (
+        <NavLink
+          to="/studio"
+          onClick={onPick}
+          className={({ isActive }) =>
+            cn(
+              'mt-2 rounded-sd-sm px-2 py-1.5 text-sm',
+              isActive ? 'bg-accent-soft text-accent' : 'hover:bg-surface-2',
+            )
+          }
+        >
+          {t('nav.studio', lang)}
+        </NavLink>
+      ) : null}
     </nav>
   );
 }

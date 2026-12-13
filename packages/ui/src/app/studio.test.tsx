@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { resolve } from 'node:path';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { renderStudio, studioModel, type StudioCheck } from '../model/studio.js';
+import { fakeSource } from '../testing/fake-source.js';
+import { App } from './app.js';
+
+let model: SpecModel;
+
+beforeAll(async () => {
+  model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
+    .model!;
+});
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+const broken: StudioCheck = {
+  ok: false,
+  summary: '1 error in 1 file',
+  diagnostics: [
+    {
+      file: 'views/item.yaml',
+      line: 4,
+      code: 'VW002',
+      message: "unknown field 'nope'",
+      hint: 'fields: item_code, item_name',
+    },
+  ],
+};
+
+describe('studio model and text dump', () => {
+  it('lists items with their error counts and the check', () => {
+    const vm = studioModel(model, broken, 'en', { kind: 'view', name: 'item' });
+    expect(vm.items.filter((i) => i.errors)).toEqual([
+      expect.objectContaining({ kind: 'view', name: 'item', file: 'views/item.yaml', errors: 1 }),
+    ]);
+    expect(vm.groups[0]!.item?.route).toBe('/studio/view/item');
+    expect(renderStudio(vm)).toBe(
+      [
+        '[studio purchasing] view item',
+        'objects: item, purchase_order, purchase_request, supplier',
+        'views: item (1 error), purchase_order, purchase_request, supplier',
+        'pages: home, overview',
+        'file: views/item.yaml',
+        'check: 1 error in 1 file',
+        "  views/item.yaml:4 VW002 unknown field 'nope'",
+      ].join('\n'),
+    );
+  });
+});
+
+describe('studio screen', () => {
+  it('is reachable from the menu for the studio role and shows check results', async () => {
+    const source = fakeSource({ model, roles: ['buyer'], signedIn: true, studio: broken });
+    render(<App source={source} initialPath="/" />);
+    await userEvent.click(await screen.findByRole('link', { name: 'Studio' }));
+    expect(await screen.findByRole('heading', { name: 'Studio' })).toBeTruthy();
+    const check = screen.getByRole('region', { name: 'Check' });
+    expect(within(check).getByText("unknown field 'nope'")).toBeTruthy();
+    expect(within(check).getByText('fields: item_code, item_name')).toBeTruthy();
+    await userEvent.click(within(check).getByRole('link', { name: 'views/item.yaml' }));
+    expect(await screen.findByText('views/item.yaml', { selector: 'code' })).toBeTruthy();
+  });
+
+  it('shows no problems in Turkish', async () => {
+    localStorage.setItem('specdesk.prefs', JSON.stringify({ lang: 'tr' }));
+    const ok: StudioCheck = { ok: true, summary: 'ok purchasing', diagnostics: [] };
+    const source = fakeSource({ model, roles: ['buyer'], signedIn: true, studio: ok });
+    render(<App source={source} initialPath="/studio/object/item" />);
+    expect(await screen.findByText('Sorun yok')).toBeTruthy();
+    expect(screen.getByText('objects/item.yaml', { selector: 'code' })).toBeTruthy();
+  });
+
+  it('is hidden and redirects without the studio', async () => {
+    const source = fakeSource({ model, roles: ['buyer'], signedIn: true });
+    render(<App source={source} initialPath="/studio" />);
+    expect(await screen.findByRole('link', { name: 'Home' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Studio' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Studio' })).toBeNull();
+  });
+});

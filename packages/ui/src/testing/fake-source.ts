@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** An in-memory AppSource for UI tests: canned records, simple eq filters, sort and paging. */
 import type { SpecModel } from '@specdesk/spec/browser';
+import type { StudioCheck } from '../model/studio.js';
 import {
   SourceError,
   type AppSource,
@@ -19,6 +20,8 @@ export interface FakeOptions {
   records?: Record<string, DocLike[]>;
   /** Makes `list` fail with this error. */
   listError?: SourceError;
+  /** Turns the studio on (`me.studio`) with these check results. */
+  studio?: StudioCheck;
 }
 
 export type FakeSource = AppSource & {
@@ -115,6 +118,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     tenant_id: 't1',
     tenant: { id: 't1', name: 'Acme' },
     roles: o.roles,
+    ...(o.studio ? { studio: true } : {}),
   });
   let seq = 0;
   const conflict = () =>
@@ -133,6 +137,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     notes: [],
     me: () => (src.signedIn ? Promise.resolve(me()) : Promise.reject(unauthorized())),
     spec: () => Promise.resolve(o.model),
+    ...(o.studio ? { studioCheck: () => Promise.resolve(o.studio!) } : {}),
     login(email, password) {
       if (password !== 'secret') {
         return Promise.reject(

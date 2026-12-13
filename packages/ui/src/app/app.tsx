@@ -24,6 +24,7 @@ import { ListPage } from './list.js';
 import { LoginPage } from './login.js';
 import { MasterDetailPage } from './master-detail.js';
 import { Shell } from './shell.js';
+import { StudioPage } from './studio.js';
 
 export interface AppProps {
   source: AppSource;
@@ -160,6 +161,8 @@ function Root({ source }: { source: AppSource }) {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Navigate to="/" replace />} />
             <Route path="/p/:page" element={<Page />} />
+            <Route path="/studio" element={<StudioPage />} />
+            <Route path="/studio/:kind/:name" element={<StudioPage />} />
             <Route path="/:object" element={<ObjectPage mode="list" />} />
             <Route path="/:object/views/:view" element={<ObjectPage mode="list" />} />
             <Route path="/:object/views/:view/:id" element={<ObjectPage mode="list" />} />

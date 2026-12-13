@@ -59,7 +59,13 @@ function cookie(req: FastifyRequest, value: string, maxAge: number): string {
 export const PUBLIC_ROUTES = new Set(['/_auth/login']);
 
 /** /_auth routes: login, logout, me and API keys (D-039). */
-export function authRoutes(api: FastifyInstance, platform: Platform, limiter: LoginLimiter): void {
+export function authRoutes(
+  api: FastifyInstance,
+  platform: Platform,
+  limiter: LoginLimiter,
+  /** Role of the studio when the server runs it (D-091); `me.studio` tells the UI. */
+  studioRole?: string,
+): void {
   api.post('/_auth/login', async (req, reply: FastifyReply) => {
     const b = body(req);
     const email = str(b['email'])?.trim().toLowerCase() ?? '';
@@ -123,6 +129,9 @@ export function authRoutes(api: FastifyInstance, platform: Platform, limiter: Lo
         tenant: tenant ? { id: tenant.id, name: tenant.name } : null,
         roles: req.ctx.roles,
         token: { id: req.auth.tokenId, kind: req.auth.kind },
+        ...(studioRole !== undefined && req.ctx.roles?.includes(studioRole)
+          ? { studio: true }
+          : {}),
       },
     };
   });

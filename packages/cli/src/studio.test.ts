@@ -6,6 +6,7 @@ import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@sp
 import { createServer } from '@specdesk/server';
 import { loadSpecDir } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { run } from './index.js';
 import { createStudioBackend, tagOf } from './studio.js';
 
 const root = mkdtempSync(join(tmpdir(), 'specdesk-studio-'));
@@ -126,12 +127,32 @@ describe('studio API', () => {
 
   it('refuses other roles, bad paths and bad bodies', async () => {
     expect((await call('GET', '/files', undefined, 'buyer')).error!.code).toBe('ST003');
+    const me = async (as: string) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/_auth/me',
+          headers: { authorization: `Bearer ${tokens[as]}` },
+        })
+      ).json().data.studio;
+    expect([await me('designer'), await me('buyer')]).toEqual([true, undefined]);
     const escape = await call('PUT', '/file', { path: '../evil.yaml', yaml: 'a: 1' });
     expect([escape.status, escape.error!.code]).toEqual([400, 'ST001']);
     expect(existsSync(join(root, 'evil.yaml'))).toBe(false);
     const hook = await call('PUT', '/file', { path: 'hooks/item.ts', yaml: 'x' });
     expect(hook.error!.code).toBe('ST001');
     expect((await call('POST', '/patch', { path: 'objects/item.yaml', ops: [] })).status).toBe(400);
+  });
+});
+
+describe('studio text dump', () => {
+  it('renders /studio with the check of the files on disk', async () => {
+    const r = await run(['render', '--text', dir, '/studio/object/item']);
+    expect(r.code).toBe(0);
+    expect(r.stdout.split('\n')).toEqual(
+      expect.arrayContaining(['[studio purchasing] object item', 'file: objects/item.yaml']),
+    );
+    expect(r.stdout).toMatch(/^check: ok purchasing/m);
   });
 });
 

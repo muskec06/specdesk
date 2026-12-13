@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Studio (Phase 7, D-091): what the spec holds and what the check says, as one view model
+ * shared by the React screen and the text dump.
+ */
+import type { SpecModel } from '@specdesk/spec/browser';
+import { label, type Lang } from '../i18n.js';
+
+/** One check message from GET /_studio/check (file relative to the app). */
+export interface StudioDiagnostic {
+  file: string;
+  line: number;
+  code: string;
+  message: string;
+  hint: string;
+}
+
+export interface StudioCheck {
+  ok: boolean;
+  summary: string;
+  diagnostics: StudioDiagnostic[];
+}
+
+export type StudioKind = 'object' | 'view' | 'page';
+
+export interface StudioItem {
+  kind: StudioKind;
+  name: string;
+  label: string;
+  /** Spec file the item lives in. */
+  file: string;
+  /** Check messages in that file. */
+  errors: number;
+  route: string;
+}
+
+export interface StudioViewModel {
+  app: string;
+  items: StudioItem[];
+  selected?: StudioItem;
+  ok: boolean;
+  summary: string;
+  /** Check messages grouped by file, in file order. */
+  groups: { file: string; item?: StudioItem; diagnostics: StudioDiagnostic[] }[];
+}
+
+/** Spec file of a studio item. */
+export function studioFile(kind: StudioKind, name: string): string {
+  if (kind === 'object') return `objects/${name}.yaml`;
+  if (kind === 'view') return `views/${name}.yaml`;
+  return 'views/_app.yaml';
+}
+
+export function studioModel(
+  model: SpecModel,
+  check: StudioCheck,
+  lang: Lang = 'en',
+  selected?: { kind: string; name: string },
+): StudioViewModel {
+  const errorsIn = (file: string) => check.diagnostics.filter((d) => d.file === file).length;
+  const item = (kind: StudioKind, name: string, text: string): StudioItem => {
+    const file = studioFile(kind, name);
+    return {
+      kind,
+      name,
+      label: text,
+      file,
+      errors: errorsIn(file),
+      route: `/studio/${kind}/${name}`,
+    };
+  };
+  const items: StudioItem[] = [];
+  for (const o of model.objects) items.push(item('object', o.name, label(o.label, lang)));
+  const viewObjects = [...new Set((model.views ?? []).map((v) => v.object))];
+  for (const o of viewObjects) {
+    const def = model.objects.find((x) => x.name === o);
+    items.push(item('view', o, def ? label(def.label, lang) : o));
+  }
+  for (const p of model.pages ?? []) items.push(item('page', p.name, label(p.label, lang)));
+
+  const files = [...new Set(check.diagnostics.map((d) => d.file))].sort();
+  const groups = files.map((file) => {
+    const owner =
+      items.find((i) => i.file === file && i.kind !== 'page') ?? items.find((i) => i.file === file);
+    return {
+      file,
+      ...(owner ? { item: owner } : {}),
+      diagnostics: check.diagnostics.filter((d) => d.file === file).sort((a, b) => a.line - b.line),
+    };
+  });
+  const sel = selected && items.find((i) => i.kind === selected.kind && i.name === selected.name);
+  return {
+    app: model.app.name,
+    items,
+    ...(sel ? { selected: sel } : {}),
+    ok: check.ok,
+    summary: check.summary,
+    groups,
+  };
+}
+
+/** Text form of the studio screen (D-044). */
+export function renderStudio(vm: StudioViewModel): string {
+  const lines = [
+    `[studio ${vm.app}]${vm.selected ? ` ${vm.selected.kind} ${vm.selected.name}` : ''}`,
+  ];
+  for (const kind of ['object', 'view', 'page'] as const) {
+    const of = vm.items.filter((i) => i.kind === kind);
+    if (!of.length) continue;
+    lines.push(
+      `${kind}s: ${of
+        .map(
+          (i) => `${i.name}${i.errors ? ` (${i.errors} error${i.errors === 1 ? '' : 's'})` : ''}`,
+        )
+        .join(', ')}`,
+    );
+  }
+  if (vm.selected) lines.push(`file: ${vm.selected.file}`);
+  lines.push(`check: ${vm.summary}`);
+  for (const g of vm.groups)
+    for (const d of g.diagnostics) lines.push(`  ${d.file}:${d.line} ${d.code} ${d.message}`);
+  return lines.join('\n');
+}

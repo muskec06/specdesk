@@ -36,7 +36,10 @@ import {
   renderNav,
   type FormViewModel,
   type ViewOptions,
+  renderStudio,
+  studioModel,
 } from '@specdesk/ui/node';
+import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
 
 export const RENDER_USAGE =
@@ -49,7 +52,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /p/<page> /<object> /<object>/<id|@n|new> /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new> /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -124,6 +127,14 @@ export async function renderCommand(
   }
   if (v.as !== undefined && !model.app.roles.includes(v.as)) {
     return usage(`unknown role '${v.as}'; roles: ${model.app.roles.join(', ')}`);
+  }
+
+  // The studio screen (D-091) needs the spec files and the check, not a database.
+  const studio = /^\/studio(?:\/(object|view|page)\/([a-z_][a-z0-9_]*))?\/?$/.exec(route);
+  if (studio) {
+    const check = await createStudioBackend(dir).check();
+    const sel = studio[1] && studio[2] ? { kind: studio[1], name: studio[2] } : undefined;
+    return { code: 0, stdout: renderStudio(studioModel(model, check, lang, sel)), stderr: '' };
   }
 
   let db: Db;
