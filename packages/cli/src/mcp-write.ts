@@ -3,7 +3,7 @@
  * MCP write tools (faz-6/02a, D-083): spec_write, spec_patch, hook_write. Every write answers
  * with the `check` text, so the agent sees the effect of its change in the same call.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -90,22 +90,39 @@ export function hookSyntax(file: string, text: string): string[] {
   return [];
 }
 
-const text = (r: CliResult) => ({
-  content: [{ type: 'text' as const, text: [r.stdout, r.stderr].filter(Boolean).join('\n') }],
-  ...(r.code ? { isError: true } : {}),
-});
+/**
+ * A CLI result as an MCP tool result; paths are shown relative to the app dir (D-089), so
+ * agents read `objects/x.yaml:3 ...` instead of long temp paths.
+ */
+export function toolText(r: CliResult, dir: string) {
+  const prefix = join(dir, '/');
+  const body = [r.stdout, r.stderr].filter(Boolean).join('\n').replaceAll(prefix, '');
+  return {
+    content: [{ type: 'text' as const, text: body }],
+    ...(r.code ? { isError: true } : {}),
+  };
+}
 
 export function registerWriteTools(server: McpServer, dir: string): void {
+  const text = (r: CliResult) => toolText(r, dir);
   const specKinds = 'app.yaml, objects/<name>.yaml or views/<name>.yaml';
   server.registerTool(
     'spec_write',
     {
-      description: 'Write app.yaml, objects/*.yaml or views/*.yaml; returns check.',
+      description:
+        'Write app.yaml, objects/*.yaml or views/*.yaml (empty yaml deletes); returns check.',
       inputSchema: { path: z.string(), yaml: z.string(), dry_run: z.boolean().optional() },
     },
     async ({ path, yaml, dry_run }) => {
       const file = appFile(dir, path, SPEC_PATH, specKinds);
       if (typeof file !== 'string') return text(file);
+      if (yaml.trim() === '') {
+        if (!existsSync(file)) return text(fail(`'${path}' does not exist`, 'nothing to delete'));
+        if (dry_run) return text({ code: 0, stdout: `dry run: would delete ${path}`, stderr: '' });
+        await rm(file);
+        const r = await checkDir(dir);
+        return text({ ...r, stdout: `deleted ${path}\n${r.stdout}` });
+      }
       return text(await writeAndCheck(dir, file, yaml, dry_run ?? false));
     },
   );

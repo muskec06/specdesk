@@ -118,6 +118,20 @@ describe('specdesk mcp (write tools)', () => {
     expect(ok).toEqual({ text: expect.stringMatching(/^wrote hooks\/tag.ts\nok /), error: false });
   });
 
+  it('spec_write with empty yaml deletes a spec file', async () => {
+    await call('spec_write', { path: 'objects/gone.yaml', yaml: TAG.replace('tag', 'gone') });
+    expect(
+      await call('spec_write', { path: 'objects/gone.yaml', yaml: '', dry_run: true }),
+    ).toEqual({
+      text: 'dry run: would delete objects/gone.yaml',
+      error: false,
+    });
+    const r = await call('spec_write', { path: 'objects/gone.yaml', yaml: '' });
+    expect(r.text).toMatch(/^deleted objects\/gone.yaml\nok /);
+    expect(() => read('objects/gone.yaml')).toThrow();
+    expect((await call('spec_write', { path: 'objects/gone.yaml', yaml: '' })).error).toBe(true);
+  });
+
   it('refuses paths outside the app and other file kinds', async () => {
     for (const path of ['../evil.yaml', 'objects/../../x.yaml', 'package.json', 'hooks/a.ts']) {
       const r = await call('spec_write', { path, yaml: 'x: 1' });

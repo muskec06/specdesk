@@ -16,7 +16,7 @@ import {
 import { z } from 'zod';
 import { guide, type CliResult } from './index.js';
 import { DEV_USER, registerDataTools } from './mcp-data.js';
-import { registerWriteTools } from './mcp-write.js';
+import { registerWriteTools, toolText } from './mcp-write.js';
 
 export const MCP_USAGE =
   'usage: specdesk mcp <dir> [--pglite <path>] [--user <email>] [--allow-apply]';
@@ -87,20 +87,16 @@ export function objectsText(model: SpecModel, name?: string): CliResult {
   };
 }
 
-const text = (r: CliResult) => ({
-  content: [{ type: 'text' as const, text: [r.stdout, r.stderr].filter(Boolean).join('\n') }],
-  ...(r.code ? { isError: true } : {}),
-});
-
 /** Builds the MCP server; `run` is the CLI entry (passed in to avoid an import cycle). */
 export function createMcpServer(opts: McpOptions, run: Run, version: string): McpServer {
   const server = new McpServer({ name: 'specdesk', version }, { instructions: guide() });
   const { dir } = opts;
+  const text = (r: CliResult) => toolText(r, dir);
 
   server.registerTool(
     'schema',
     {
-      description: 'Spec language summary (topic: views, workflow).',
+      description: 'Spec language (topic: views, workflow).',
       inputSchema: { topic: z.enum(['views', 'workflow']).optional() },
       annotations: { readOnlyHint: true },
     },
@@ -118,7 +114,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'objects',
     {
-      description: 'Objects; with `object`: fields, permissions, hooks, transitions, views.',
+      description: 'Objects; with `object`: fields, permissions, hooks, transitions.',
       inputSchema: { object: z.string().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -144,18 +140,25 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ route, as, lang }) =>
-      text(
-        await run([
-          'render',
-          '--text',
-          dir,
-          route,
-          ...(opts.pglite ? ['--pglite', opts.pglite, '--user', opts.user ?? DEV_USER] : []),
-          ...(as ? ['--as', as] : []),
-          ...(lang ? ['--lang', lang] : []),
-        ]),
-      ),
+    async ({ route, as, lang }) => {
+      const args = [
+        'render',
+        '--text',
+        dir,
+        route,
+        ...(as ? ['--as', as] : []),
+        ...(lang ? ['--lang', lang] : []),
+      ];
+      if (!opts.pglite) return text(await run(args));
+      const live = await run([...args, '--pglite', opts.pglite, '--user', opts.user ?? DEV_USER]);
+      // Before the first db_apply there is no dev user yet: show sample data instead.
+      if (opts.user || !live.stderr.includes(`no user '${DEV_USER}'`)) return text(live);
+      const sample = await run(args);
+      return text({
+        ...sample,
+        stdout: `(sample data: call db_apply to see your records)\n${sample.stdout}`,
+      });
+    },
   );
   server.registerTool(
     'explain',

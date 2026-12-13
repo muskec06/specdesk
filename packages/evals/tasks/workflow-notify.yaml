@@ -1,0 +1,14 @@
+task: workflow-notify
+brief: |
+  Build a leave request app for roles employee and manager. A leave request has a reason
+  (required) and a number of days. It goes draft -> submitted -> approved. Employees submit,
+  managers approve, and managers are notified when a request is submitted.
+start: empty
+limits: { calls: 15 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: objects/leave_request.yaml
+    contains: ['notify:', 'manager', 'submitted']
+  - data: { op: insert, object: leave_request, values: { reason: Holiday, days: 3 } }
+    match: 'status=draft'

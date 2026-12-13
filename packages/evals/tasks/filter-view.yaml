@@ -1,0 +1,12 @@
+task: filter-view
+brief: |
+  Buyers want a list of only the active items, sorted by name. Add it as a view of item
+  called "active_items" next to the existing item list.
+start: examples/purchasing
+limits: { calls: 12 }
+accept:
+  - check: ok
+  - file: views/item.yaml
+    contains: ['active_items:', 'active=true']
+  - render: /item/views/active_items
+    contains: ['[list item]', 'view active_items']

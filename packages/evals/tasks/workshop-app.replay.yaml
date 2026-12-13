@@ -1,0 +1,19 @@
+- tool: spec_patch
+  args: { path: app.yaml, ops: [{ at: roles, set: [front_desk, mechanic] }] }
+- tool: spec_write
+  args: { path: objects/note.yaml, yaml: '' }
+- tool: spec_write
+  args: { path: views/_app.yaml, yaml: "menu:\n  - items: []\n" }
+- tool: scaffold
+  args: { kind: object, object: customer, fields: 'name:text!,phone:text' }
+- tool: scaffold
+  args: { kind: object, object: vehicle, fields: 'plate:text!,model:text,customer:link>customer!' }
+- tool: scaffold
+  args: { kind: object, object: part, fields: 'code:text!,name:text,price:money' }
+- tool: scaffold
+  args: { kind: object, object: job, fields: 'vehicle:link>vehicle!,description:longtext' }
+- tool: scaffold
+  args: { kind: workflow, object: job, states: 'open,in_progress,done' }
+- tool: scaffold
+  args: { kind: object, object: job_part, fields: 'job:link>job!,part:link>part!,quantity:decimal' }
+- tool: db_apply

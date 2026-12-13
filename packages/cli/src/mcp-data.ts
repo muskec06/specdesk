@@ -21,6 +21,7 @@ import {
 import { decText, loadSpecDir, placesOf, toDec, type Field, type SpecModel } from '@specdesk/spec';
 import { z } from 'zod';
 import type { CliResult } from './index.js';
+import { toolText } from './mcp-write.js';
 
 /** The user the tools act as when the server starts with --pglite and no --user. */
 export const DEV_USER = 'agent@example.com';
@@ -113,10 +114,7 @@ export function registerDataTools(
   run: Run,
   env: Record<string, string | undefined> = process.env,
 ): void {
-  const text = (r: CliResult) => ({
-    content: [{ type: 'text' as const, text: [r.stdout, r.stderr].filter(Boolean).join('\n') }],
-    ...(r.code ? { isError: true } : {}),
-  });
+  const text = (r: CliResult) => toolText(r, opts.dir);
   const migrate = async (sub: 'plan' | 'apply', destructive: boolean): Promise<CliResult> => {
     const where = dbArgs(opts, env);
     if (!Array.isArray(where)) return where;

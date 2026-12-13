@@ -1,0 +1,12 @@
+- tool: render
+  args: { route: /p/overview }
+- tool: spec_patch
+  args:
+    path: views/_app.yaml
+    ops:
+      - at: pages.overview.blocks.8
+        set:
+          {
+            kpi:
+              { object: purchase_order, measure: count, filter: status=draft, label: Draft orders },
+          }

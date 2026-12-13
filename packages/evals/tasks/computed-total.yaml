@@ -1,0 +1,12 @@
+task: computed-total
+brief: |
+  Make an invoicing app. An invoice has a customer name (required), a quantity, a unit price
+  and a total that is always quantity times unit price.
+start: empty
+limits: { calls: 12 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data:
+      { op: insert, object: invoice, values: { customer: Acme, quantity: 3, unit_price: '2.50' } }
+    match: 'total=7.50'

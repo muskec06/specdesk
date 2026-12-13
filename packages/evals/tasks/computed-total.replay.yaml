@@ -1,0 +1,13 @@
+- tool: scaffold
+  args:
+    {
+      kind: object,
+      object: invoice,
+      fields: 'customer:text!,quantity:int,unit_price:money,total:money',
+    }
+- tool: spec_patch
+  args:
+    path: objects/invoice.yaml
+    ops:
+      [{ at: fields.total, set: { type: money, computed: quantity * unit_price, readonly: true } }]
+- tool: db_apply

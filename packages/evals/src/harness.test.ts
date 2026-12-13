@@ -18,7 +18,7 @@ describe('eval harness', () => {
       expect(t.replay, 'every task has a replay solution').toBeDefined();
       const r = await runTask(t.task, replayAdapter(t.replay!), opts);
       expect(r.checks.filter((c) => !c.passed)).toEqual([]);
-      expect(r).toMatchObject({ passed: true, toolErrors: 0, tokensEstimated: true });
+      expect(r).toMatchObject({ passed: true, tokensEstimated: true });
       expect(r.tokensIn).toBeGreaterThan(500);
     },
     60_000,

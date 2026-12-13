@@ -1,0 +1,14 @@
+- tool: spec_patch
+  args:
+    path: views/item.yaml
+    ops:
+      - at: views.active_items
+        set:
+          {
+            type: list,
+            filter: active=true,
+            sort: item_name,
+            columns: [item_name, item_code, unit],
+          }
+- tool: render
+  args: { route: /item/views/active_items }

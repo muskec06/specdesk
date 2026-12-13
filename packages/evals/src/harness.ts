@@ -62,8 +62,11 @@ export interface TaskResult {
   checks: CheckResult[];
   calls: number;
   toolErrors: number;
-  /** Bytes of tool output the agent read. */
+  /** First line of each failed tool call: `tool: text`. */
+  errors: string[];
+  /** Bytes of tool output the agent read, in all and per tool. */
   outputBytes: number;
+  byTool: Record<string, { calls: number; bytes: number }>;
   tokensIn: number;
   tokensOut: number;
   tokensEstimated: boolean;
@@ -149,6 +152,8 @@ export async function runTask(
 
     let calls = 0;
     let toolErrors = 0;
+    const errors: string[] = [];
+    const byTool: TaskResult['byTool'] = {};
     let outputBytes = 0;
     let argChars = 0;
     const session: Session = {
@@ -161,8 +166,15 @@ export async function runTask(
         calls++;
         argChars += JSON.stringify(args).length + name.length;
         const r = await raw(name, args);
-        if (r.error) toolErrors++;
-        outputBytes += Buffer.byteLength(r.text);
+        if (r.error) {
+          toolErrors++;
+          errors.push(`${name}: ${r.text.split('\n')[0]}`);
+        }
+        const bytes = Buffer.byteLength(r.text);
+        outputBytes += bytes;
+        const t = (byTool[name] ??= { calls: 0, bytes: 0 });
+        t.calls++;
+        t.bytes += bytes;
         return r;
       },
     };
@@ -191,7 +203,9 @@ export async function runTask(
       checks,
       calls,
       toolErrors,
+      errors,
       outputBytes,
+      byTool,
       tokensIn,
       tokensOut,
       tokensEstimated: estimated,

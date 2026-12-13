@@ -1,0 +1,14 @@
+task: hook-rule
+brief: |
+  In the purchasing app, item codes must be written in capital letters. Reject a save with
+  a lowercase code with the error code ITM01 on the item_code field.
+start: examples/purchasing
+limits: { calls: 12 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: item, values: { item_code: abc-1, item_name: Lower } }
+    expect: error
+    match: 'item.item_code ITM01'
+  - data: { op: insert, object: item, values: { item_code: ABC-1, item_name: Upper } }
+    match: 'item_code=ABC-1'

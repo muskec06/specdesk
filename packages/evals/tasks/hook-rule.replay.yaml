@@ -1,0 +1,14 @@
+- tool: scaffold
+  args: { kind: hook, object: item, event: before_save, name: upper_code }
+- tool: hook_write
+  args:
+    path: hooks/item.ts
+    code: |
+      import type { HookContext, HookDoc } from '@specdesk/core';
+
+      /** before_save: item codes are upper case. */
+      export function upper_code(ctx: HookContext, doc: HookDoc): void {
+        const code = String(doc['item_code'] ?? '');
+        if (code !== code.toUpperCase()) ctx.fail('item_code', 'ITM01', 'item codes are upper case');
+      }
+- tool: db_apply

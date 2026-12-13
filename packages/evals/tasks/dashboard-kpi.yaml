@@ -1,0 +1,10 @@
+task: dashboard-kpi
+brief: |
+  On the purchasing overview dashboard, add a number showing how many purchase orders are
+  still drafts, labelled "Draft orders".
+start: examples/purchasing
+limits: { calls: 12 }
+accept:
+  - check: ok
+  - render: /p/overview
+    contains: ['Draft orders']

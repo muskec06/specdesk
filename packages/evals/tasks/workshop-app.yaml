@@ -1,0 +1,25 @@
+task: workshop-app
+brief: |
+  Build a car workshop app for roles front_desk and mechanic. Customers (name required, phone)
+  own vehicles (plate required, model, customer required). Parts have a code (required), a name
+  and a price. A job is for a vehicle (required), has a description and moves
+  open -> in_progress -> done. Job parts record which part (required) and how many were used on
+  which job (required). Everyone may do everything for now.
+start: empty
+limits: { calls: 25 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - render: /
+    contains: [Customer, Vehicle, Part, Job, Job Part]
+  - data: { op: insert, object: customer, values: { name: Ada, phone: '555-0101' } }
+    match: 'name=Ada'
+  - data: { op: insert, object: vehicle, values: { plate: 34 ABC 12 } }
+    expect: error
+    match: 'vehicle.customer DV001'
+  - data: { op: insert, object: part, values: { code: OIL-5, name: Oil, price: '12.00' } }
+    match: 'price=12.00'
+  - render: /job/new
+    contains: ['Vehicle*', 'Status: Open']
+  - file: objects/job.yaml
+    contains: ['workflow:', 'in_progress']

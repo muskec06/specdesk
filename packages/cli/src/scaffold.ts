@@ -142,7 +142,10 @@ async function scaffoldApp(dir: string, roles: string[]): Promise<CliResult> {
   await mkdir(join(dir, 'objects'), { recursive: true });
   await mkdir(join(dir, 'views'), { recursive: true });
   await mkdir(join(dir, 'hooks'), { recursive: true });
-  await writeFile(join(dir, 'app.yaml'), `app: ${name}\nroles: [${roles.join(', ')}]\n`);
+  await writeFile(
+    join(dir, 'app.yaml'),
+    `app: ${name}\nroles: [${roles.join(', ')}]\ncurrency: EUR\n`,
+  );
   await writeFile(join(dir, 'views', '_app.yaml'), 'menu:\n  - items: [note]\n');
   const note: CompactField[] = [
     { name: 'title', type: 'text', required: true },

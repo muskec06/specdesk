@@ -1,0 +1,25 @@
+- tool: spec_patch
+  args: { path: app.yaml, ops: [{ at: roles, set: [employee, manager] }] }
+- tool: spec_write
+  args: { path: objects/note.yaml, yaml: '' }
+- tool: spec_write
+  args: { path: views/_app.yaml, yaml: "menu:\n  - items: []\n" }
+- tool: scaffold
+  args: { kind: object, object: leave_request, fields: 'reason:text!,days:int' }
+- tool: scaffold
+  args: { kind: workflow, object: leave_request, states: 'draft,submitted,approved' }
+- tool: spec_patch
+  args:
+    path: objects/leave_request.yaml
+    ops:
+      - at: workflow.transitions.submitted
+        set:
+          {
+            from: draft,
+            to: submitted,
+            roles: [employee],
+            notify: [{ to: manager, title: 'Leave request {reason} needs approval' }],
+          }
+      - at: workflow.transitions.approved
+        set: { from: submitted, to: approved, roles: [manager] }
+- tool: db_apply
