@@ -50,3 +50,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm vitest run --project ui packages/ui/src/app/report.test.tsx
 - Decision: D-109 (browser subtotals; avg subtotal blank; CSV of the shown result)
 - Open: studio editing and ui-smoke screenshot (06b); subtotals only for the first level
+
+### 06b-report-studio — done (ae80416)
+- Has: ui/model/view-editor.ts (reportSettings, reportOps, measureLabel, addReportViewOps, renderViews report); app/view-editor.tsx ReportForm + "Add report"; cli golden fixtures/studio/purchase-order-reports.yaml; ui-smoke step 12-report (drill down)
+- Next step uses: the studio preview renders any route through renderCommand; report views as in D-108
+- Run: pnpm vitest run --project ui packages/ui/src/app/view-editor.test.tsx
+- Decision: D-110 (whole-list edits; label per language)
+- Open: sort after the 200-group limit; subtotals only for the first level
