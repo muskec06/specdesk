@@ -98,7 +98,9 @@ describe('specdesk render --text', () => {
 
   it('explains bad arguments and routes', async () => {
     const r = (...a: string[]) => run(['render', ...a]);
-    expect((await r(EXAMPLE, '/')).stderr).toMatch(/^cli only --text output exists so far/);
+    expect((await r(EXAMPLE, '/')).stderr).toMatch(
+      /^cli pass --text \(or --pdf <file> on a print route\)/,
+    );
     expect((await r('--text', EXAMPLE, '/nothing')).stderr).toMatch(
       /^cli unknown object 'nothing'/,
     );
@@ -114,5 +116,38 @@ describe('specdesk render --text', () => {
     const q = await r('--text', EXAMPLE, '/item?colour=red');
     expect(q).toMatchObject({ code: 1, stdout: "colour QL001 unknown field 'colour'" });
     expect((await r('--text', EXAMPLE, '/item/@99')).stdout).toBe('item DA003 no record @99');
+  }, 60_000);
+});
+
+describe('specdesk print', () => {
+  it('writes a record as a PDF file', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sd-print-'));
+    const out = join(dir, 'po.pdf');
+    const r = await run(['print', EXAMPLE, 'purchase_order', '@1', '--out', out, '--lang', 'tr']);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(
+      /^wrote .*po\.pdf: purchase_order PO-\d{4}-\d{5}, 1 page\(s\), \d+ KB$/,
+    );
+    expect(readFileSync(out).subarray(0, 5).toString()).toBe('%PDF-');
+    const letter = join(dir, 'sup.pdf');
+    const s = await run(['print', EXAMPLE, 'supplier', '@1', '--out', letter, '--paper', 'Letter']);
+    expect(s.code).toBe(0);
+    expect(readFileSync(letter).toString('latin1')).toContain('/MediaBox [0 0 612 792]');
+  }, 60_000);
+
+  it('refuses bad arguments', async () => {
+    const out = join(tmpdir(), 'never.pdf');
+    const p = (...a: string[]) => run(['print', ...a]);
+    expect((await p(EXAMPLE, 'purchase_order', '@1')).stderr).toMatch(/usage: specdesk print/);
+    expect(
+      (await p(EXAMPLE, 'purchase_order', '@1', '--out', out, '--view', 'spend')).stderr,
+    ).toMatch(/^cli unknown print view 'spend' of purchase_order/);
+    expect(
+      (await p(EXAMPLE, 'purchase_order', '@1', '--out', out, '--paper', 'A3')).stderr,
+    ).toMatch(/^cli unknown paper 'A3'/);
+    expect((await run(['render', EXAMPLE, '/item', '--pdf', out])).stderr).toMatch(
+      /^cli --pdf needs a print route/,
+    );
+    expect(existsSync(out)).toBe(false);
   }, 60_000);
 });

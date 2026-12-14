@@ -14,7 +14,7 @@ import {
 } from '@specdesk/spec';
 import { adminCommand } from './admin.js';
 import { dbCommand } from './db.js';
-import { renderCommand } from './render.js';
+import { printCommand, renderCommand } from './render.js';
 import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
 import { dataCommand } from './data.js';
 import { serveCommand } from './serve.js';
@@ -51,6 +51,8 @@ const USAGE = [
   '  admin <command>                tenants, users, members, API keys (run for usage)',
   '  render --text <dir> [<route>] [--as <role>] [--lang tr]',
   '                                 print a screen as text (sample data unless --pglite --user)',
+  '  print <dir> <object> <id|@n> --out <file.pdf> [--view <name>] [--lang tr] [--paper Letter]',
+  "                                 a record's print format as PDF (sample data unless --pglite --user)",
   '  jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now',
   '  data export|import <dir> <object> [<file.csv>] --user <email>',
   '                                 rows to CSV/JSON, or CSV into the app (run for options)',
@@ -71,6 +73,7 @@ const COMMANDS = [
   'db',
   'admin',
   'openapi',
+  'print',
   'jobs',
   'data',
   'mcp',
@@ -129,6 +132,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return adminCommand(rest);
     case 'render':
       return renderCommand(rest);
+    case 'print':
+      return printCommand(rest);
     case 'mcp':
       return mcpCommand(rest, run, version());
     case 'serve': {

@@ -15,6 +15,14 @@ export {
 export { loadReportView, type ReportViewModel } from '../model/report.js';
 export { defaultPrint, loadPrintView, printViews, type PrintViewModel } from '../model/print.js';
 export {
+  pdfPageCount,
+  printPdf,
+  readLogo,
+  type Paper,
+  type PdfLogo,
+  type PdfOptions,
+} from './pdf.js';
+export {
   CALENDAR_LIMIT,
   addDays,
   calendarQueries,

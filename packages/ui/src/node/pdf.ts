@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * PDF output of print formats (D-113): the same PrintViewModel as the print page, laid out with
+ * pdfkit and the DejaVu Sans font (Unicode, so Turkish prints). No browser needed.
+ */
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, extname, join, relative, resolve } from 'node:path';
+import PDFDocument from 'pdfkit';
+import SVGtoPDF from 'svg-to-pdfkit';
+import { t } from '../i18n.js';
+import type { PrintItem, PrintTable, PrintViewModel } from '../model/print.js';
+
+export type Paper = 'A4' | 'Letter';
+export interface PdfLogo {
+  data: Buffer;
+  type: 'png' | 'jpeg' | 'svg';
+}
+export interface PdfOptions {
+  paper?: Paper;
+  logo?: PdfLogo;
+  /** Creation date written into the file (tests pin it). */
+  now?: Date;
+}
+
+const require = createRequire(import.meta.url);
+const FONTS = join(dirname(require.resolve('dejavu-fonts-ttf/package.json')), 'ttf');
+const MARGIN = 42; // about 15 mm
+const INK = '#111111';
+const MUTED = '#555555';
+const RULE = '#bbbbbb';
+const PAD = 4; // vertical cell padding
+const HPAD = 6; // horizontal cell padding
+
+/** The company logo from the app's `assets/` folder; undefined for other types or a bad path. */
+export async function readLogo(
+  dir: string,
+  path: string | undefined,
+): Promise<PdfLogo | undefined> {
+  if (!path) return undefined;
+  const root = resolve(dir, 'assets');
+  const file = resolve(dir, path);
+  if (relative(root, file).startsWith('..')) return undefined;
+  const ext = extname(file).toLowerCase();
+  const type =
+    ext === '.png'
+      ? 'png'
+      : ext === '.jpg' || ext === '.jpeg'
+        ? 'jpeg'
+        : ext === '.svg'
+          ? 'svg'
+          : undefined;
+  if (!type) return undefined;
+  try {
+    return { data: await readFile(file), type };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Width and height of an SVG from its attributes or viewBox. */
+function svgSize(svg: string): [number, number] {
+  const num = (name: string) => Number(new RegExp(`\\s${name}="([\\d.]+)`).exec(svg)?.[1]);
+  const w = num('width');
+  const h = num('height');
+  if (w > 0 && h > 0) return [w, h];
+  const vb = /viewBox="[\d.-]+[\s,]+[\d.-]+[\s,]+([\d.]+)[\s,]+([\d.]+)"/.exec(svg);
+  return vb ? [Number(vb[1]), Number(vb[2])] : [100, 30];
+}
+
+/** The print document of `vm` as PDF bytes. */
+export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<Buffer> {
+  const doc = new PDFDocument({
+    size: o.paper ?? 'A4',
+    margin: MARGIN,
+    bufferPages: true,
+    info: {
+      Title: `${vm.title} ${vm.recordName}`,
+      Producer: 'specdesk',
+      Creator: 'specdesk',
+      CreationDate: o.now ?? new Date(),
+    },
+  });
+  const chunks: Buffer[] = [];
+  doc.on('data', (c: Buffer) => chunks.push(c));
+  const done = new Promise<Buffer>((ok, fail) => {
+    doc.on('end', () => ok(Buffer.concat(chunks)));
+    doc.on('error', fail);
+  });
+
+  doc.registerFont('body', join(FONTS, 'DejaVuSans.ttf'));
+  doc.registerFont('bold', join(FONTS, 'DejaVuSans-Bold.ttf'));
+  const left = MARGIN;
+  const right = doc.page.width - MARGIN;
+  const width = right - left;
+  const bottom = () => doc.page.height - MARGIN;
+  /** Starts a new page unless `h` more points fit on this one. */
+  const ensure = (h: number) => {
+    if (doc.y + h > bottom()) doc.addPage();
+  };
+  const rule = (y: number, color = RULE) =>
+    doc.moveTo(left, y).lineTo(right, y).lineWidth(0.6).strokeColor(color).stroke();
+  const font = (name: 'body' | 'bold', size: number, color = INK) =>
+    doc.font(name).fontSize(size).fillColor(color);
+
+  // Company block: name and address on the left, logo on the right.
+  if (vm.company) {
+    const top = doc.y;
+    font('bold', 12).text(vm.company.name, left, top, { width: width * 0.6 });
+    if (vm.company.address) font('body', 9, MUTED).text(vm.company.address, { width: width * 0.6 });
+    let logoBottom = top;
+    if (o.logo) {
+      const boxW = 160;
+      const boxH = 30;
+      if (o.logo.type === 'svg') {
+        const svg = o.logo.data.toString('utf8');
+        const [w, h] = svgSize(svg);
+        const scale = Math.min(boxW / w, boxH / h);
+        SVGtoPDF(doc, svg, right - w * scale, top, {
+          width: w * scale,
+          height: h * scale,
+          fontCallback: () => 'body',
+        });
+        logoBottom = top + h * scale;
+      } else {
+        doc.image(o.logo.data, right - boxW, top, { fit: [boxW, boxH], align: 'right' });
+        logoBottom = top + boxH;
+      }
+    }
+    doc.y = Math.max(doc.y, logoBottom) + 8;
+    rule(doc.y);
+    doc.y += 12;
+  }
+
+  // Title and subtitle.
+  font('bold', 16).text(`${vm.title} ${vm.recordName}`, left, doc.y, { width });
+  if (vm.subtitle) font('body', 10, MUTED).text(vm.subtitle, { width });
+  doc.y += 8;
+
+  // Header fields in one flowing line.
+  if (vm.header.length) {
+    doc.x = left;
+    vm.header.forEach((i, n) => {
+      font('body', 9.5, MUTED).text(`${i.label}: `, { continued: true });
+      font('body', 9.5).text(`${i.text || '—'}${n < vm.header.length - 1 ? '     ' : ''}`, {
+        continued: n < vm.header.length - 1,
+      });
+    });
+    doc.y += 10;
+  }
+
+  // Sections: label column and wrapping values.
+  const pairs = (items: PrintItem[]) => {
+    font('body', 9.5);
+    const lw = Math.min(
+      width * 0.4,
+      Math.max(0, ...items.map((i) => doc.widthOfString(i.label))) + 14,
+    );
+    for (const i of items) {
+      font('body', 9.5);
+      const h = Math.max(doc.heightOfString(i.text || '—', { width: width - lw }), 12);
+      ensure(h + 2);
+      const y = doc.y;
+      font('body', 9.5, MUTED).text(i.label, left, y, { width: lw - 6 });
+      font('body', 9.5).text(i.text || '—', left + lw, y, { width: width - lw });
+      doc.y = y + h + 2;
+    }
+  };
+  for (const s of vm.sections) {
+    if (s.label) {
+      ensure(30);
+      font('bold', 10.5).text(s.label, left, doc.y, { width });
+      doc.y += 2;
+    }
+    pairs(s.items);
+    doc.y += 8;
+  }
+
+  // Child tables: column widths from content, header repeated on every page.
+  const drawTable = (tb: PrintTable) => {
+    ensure(50);
+    font('bold', 10.5).text(tb.label, left, doc.y, { width });
+    doc.y += 2;
+    font('bold', 9);
+    const natural = tb.columns.map((c, ci) => {
+      let w = doc.widthOfString(c.label);
+      font('body', 9);
+      for (const r of tb.rows) w = Math.max(w, doc.widthOfString(r[ci] ?? ''));
+      font('bold', 9);
+      return Math.ceil(Math.min(w, 220)) + 2 * HPAD + 1;
+    });
+    const sum = natural.reduce((a, b) => a + b, 0);
+    let widths = natural;
+    if (sum > width) widths = natural.map((w) => (w * width) / sum);
+    else {
+      const grow = Math.max(
+        0,
+        tb.columns.findIndex((c) => c.align === 'left'),
+      );
+      widths = natural.map((w, i) => (i === grow ? w + width - sum : w));
+    }
+    const xs = widths.map((_, i) => left + widths.slice(0, i).reduce((a, b) => a + b, 0));
+    const row = (cells: string[], bold: boolean) => {
+      font(bold ? 'bold' : 'body', 9);
+      const h =
+        Math.max(
+          ...cells.map((c, i) => doc.heightOfString(c || ' ', { width: widths[i]! - 2 * HPAD })),
+        ) +
+        2 * PAD;
+      return {
+        h,
+        draw: (y: number) => {
+          cells.forEach((c, i) =>
+            font(bold ? 'bold' : 'body', 9).text(c, xs[i]! + HPAD, y + PAD, {
+              width: widths[i]! - 2 * HPAD,
+              align: tb.columns[i]!.align,
+              lineBreak: true,
+            }),
+          );
+          rule(y + h, bold ? '#777777' : '#dddddd');
+        },
+      };
+    };
+    const head = row(
+      tb.columns.map((c) => c.label),
+      true,
+    );
+    const header = () => {
+      const y = doc.y;
+      head.draw(y);
+      doc.y = y + head.h;
+    };
+    ensure(head.h * 2);
+    header();
+    for (const r of tb.rows) {
+      const line = row(r, false);
+      if (doc.y + line.h > bottom()) {
+        doc.addPage();
+        header();
+      }
+      const y = doc.y;
+      line.draw(y);
+      doc.y = y + line.h;
+    }
+    doc.x = left;
+    doc.y += 10;
+  };
+  vm.tables.forEach(drawTable);
+
+  // Totals: a right-aligned block kept on one page.
+  if (vm.totals.length) {
+    font('body', 10);
+    const lw = Math.max(...vm.totals.map((i) => doc.widthOfString(i.label))) + 16;
+    font('bold', 10);
+    const vw = Math.max(...vm.totals.map((i) => doc.widthOfString(i.text || '—'))) + 4;
+    ensure(vm.totals.length * 15 + 4);
+    for (const i of vm.totals) {
+      const y = doc.y;
+      font('body', 10, MUTED).text(i.label, right - vw - lw, y, { width: lw });
+      font('bold', 10).text(i.text || '—', right - vw, y, { width: vw, align: 'right' });
+      doc.y = y + 15;
+    }
+    doc.y += 8;
+  }
+
+  if (vm.footer) {
+    font('body', 9);
+    ensure(doc.heightOfString(vm.footer, { width }) + 14);
+    rule(doc.y);
+    doc.y += 8;
+    font('body', 9, MUTED).text(vm.footer, left, doc.y, { width });
+  }
+
+  // Page numbers and the record name in the bottom margin of every page.
+  const range = doc.bufferedPageRange();
+  for (let p = range.start; p < range.start + range.count; p++) {
+    doc.switchToPage(p);
+    doc.page.margins.bottom = 0;
+    const y = doc.page.height - MARGIN + 14;
+    font('body', 8, MUTED).text(vm.recordName, left, y, { width: width / 2, lineBreak: false });
+    font('body', 8, MUTED).text(
+      t('print.page', vm.lang, { n: p - range.start + 1, total: range.count }),
+      left + width / 2,
+      y,
+      { width: width / 2, align: 'right', lineBreak: false },
+    );
+  }
+  doc.end();
+  return done;
+}
+
+/** Number of pages in a PDF made by printPdf (tests, CLI summary). */
+export function pdfPageCount(pdf: Buffer): number {
+  return pdf.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 0;
+}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { parseArgs } from 'node:util';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   applyMigration,
@@ -59,6 +59,9 @@ import {
   objectViews,
   openView,
   renderViews,
+  pdfPageCount,
+  printPdf,
+  readLogo,
 } from '@specdesk/ui/node';
 import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
@@ -127,6 +130,8 @@ export async function renderCommand(
         tenant: { type: 'string' },
         as: { type: 'string' },
         lang: { type: 'string' },
+        pdf: { type: 'string' },
+        paper: { type: 'string' },
       },
     });
   } catch (e) {
@@ -134,7 +139,10 @@ export async function renderCommand(
   }
   const { values: v } = parsed;
   const [dir, route = '/', ...extra] = parsed.positionals;
-  if (!v.text) return usage('only --text output exists so far');
+  if (!v.text && v.pdf === undefined)
+    return usage('pass --text (or --pdf <file> on a print route)');
+  const paper = v.paper ?? 'A4';
+  if (paper !== 'A4' && paper !== 'Letter') return usage(`unknown paper '${paper}'; A4 or Letter`);
   if (dir === undefined || extra.length) return usage('render needs <dir> and one <route>');
   const lang = v.lang ?? 'en';
   if (lang !== 'en' && lang !== 'tr') return usage(`unknown language '${lang}'`);
@@ -234,6 +242,8 @@ export async function renderCommand(
     const detail = viewName ? more[1] : undefined;
     const print = !viewName && more[0] === 'print';
     if (more.length > (viewName ? 2 : print ? 2 : 0)) return usage(`unknown route '${route}'`);
+    if (v.pdf !== undefined && !print)
+      return usage('--pdf needs a print route /<object>/<id>/print');
     /** The form of `new`, `@n` (n-th record in default order) or a record id. */
     const formOf = async (ref: string): Promise<FormViewModel | CliResult> => {
       let recordId: string | undefined;
@@ -281,6 +291,14 @@ export async function renderCommand(
         return usage(`unknown print view '${pv}' of ${object}`);
       const vm = recordId ? await loadPrintView(source, model, object, recordId, pv, o) : undefined;
       if (!vm) return { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
+      if (v.pdf !== undefined) {
+        const logo = await readLogo(dir, vm.company?.logo);
+        const pdf = await printPdf(vm, { paper, ...(logo ? { logo } : {}), now });
+        await writeFile(v.pdf, pdf);
+        const kb = Math.ceil(pdf.length / 1024);
+        const out = `wrote ${v.pdf}: ${object} ${vm.recordName}, ${pdfPageCount(pdf)} page(s), ${kb} KB`;
+        return { code: 0, stdout: out, stderr: '' };
+      }
       return { code: 0, stdout: renderPrint(vm), stderr: '' };
     }
     if (viewName) {
@@ -326,4 +344,45 @@ export async function renderCommand(
   } finally {
     await db.close();
   }
+}
+
+const PRINT_USAGE =
+  'usage: specdesk print <dir> <object> <id|@n> --out <file.pdf> [--view <name>] [--lang tr] [--paper Letter] [--pglite <path> --user <email>]';
+
+/** `specdesk print`: a record's print format as a PDF file (D-113); `render --pdf` underneath. */
+export async function printCommand(
+  args: readonly string[],
+  env: Record<string, string | undefined> = process.env,
+): Promise<CliResult> {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: [...args],
+      allowPositionals: true,
+      options: {
+        out: { type: 'string' },
+        view: { type: 'string' },
+        pglite: { type: 'string' },
+        user: { type: 'string' },
+        tenant: { type: 'string' },
+        as: { type: 'string' },
+        lang: { type: 'string' },
+        paper: { type: 'string' },
+      },
+    });
+  } catch (e) {
+    return {
+      code: 2,
+      stdout: '',
+      stderr: `${(e as Error).message.split('\n')[0]!}\n${PRINT_USAGE}`,
+    };
+  }
+  const { values: v, positionals: p } = parsed;
+  if (p.length !== 3 || !v.out) return { code: 2, stdout: '', stderr: PRINT_USAGE };
+  const [dir, object, id] = p as [string, string, string];
+  const route = `/${object}/${id}/print${v.view ? `/${v.view}` : ''}`;
+  const pass: string[] = [];
+  for (const k of ['pglite', 'user', 'tenant', 'as', 'lang', 'paper'] as const)
+    if (v[k] !== undefined) pass.push(`--${k}`, v[k]);
+  return renderCommand([dir, route, '--pdf', v.out, ...pass], env);
 }
