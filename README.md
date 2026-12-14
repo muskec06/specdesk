@@ -67,3 +67,15 @@ pnpm specdesk db apply examples/purchasing --pglite .data/dev
 `examples/purchasing/src/seed.ts` fills a tenant with deterministic sample data
 (`seed(recordService, ctx, { seed: 42 })`); `scenario.test.ts` walks a request
 through to a received order.
+
+### Run in Docker
+
+```bash
+docker compose up -d --build     # PostgreSQL + the purchasing app on http://localhost:8080
+docker compose exec -e SPECDESK_PASSWORD=change-me specdesk node /opt/specdesk/bin/specdesk.js admin create-user you@example.com
+```
+
+The image serves the app directory at `/app` (mount it or copy it in a derived image),
+applies schema changes on start (`--migrate`), keeps attachments in `/data/files` and
+answers `GET /api/v1/_health`. Set `DATABASE_URL` for your own PostgreSQL.
+`scripts/docker-check.sh` is the CI check of the image.

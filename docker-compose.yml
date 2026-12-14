@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Local example: the purchasing app on PostgreSQL. Not for production (see docs).
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: specdesk
+      POSTGRES_PASSWORD: specdesk-local
+      POSTGRES_DB: specdesk
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'specdesk']
+      interval: 2s
+      retries: 30
+  specdesk:
+    build: .
+    image: specdesk:dev
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://specdesk:specdesk-local@db:5432/specdesk
+    volumes:
+      - ./examples/purchasing:/app:ro
+      - files:/data
+    ports:
+      - '8080:8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/api/v1/_health']
+      interval: 2s
+      retries: 30
+volumes:
+  db:
+  files:

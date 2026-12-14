@@ -56,7 +56,7 @@ function cookie(req: FastifyRequest, value: string, maxAge: number): string {
 }
 
 /** Routes that work without a token. */
-export const PUBLIC_ROUTES = new Set(['/_auth/login']);
+export const PUBLIC_ROUTES = new Set(['/_auth/login', '/_health']);
 
 /** /_auth routes: login, logout, me and API keys (D-039). */
 export function authRoutes(

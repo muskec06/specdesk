@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/dist-app
+**/*.tsbuildinfo
+.git
+.data
+data
+files
+smoke-out
+coverage
+packages/evals/out
+**/*.files
+.env
+.env.*
+**/*.log

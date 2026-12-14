@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# specdesk server image (D-118): serves the app directory mounted or copied to /app.
+FROM node:22-slim AS build
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
+RUN corepack enable
+WORKDIR /src
+COPY . .
+# Optional build secret `ca`: an extra CA bundle for builds behind a TLS proxy.
+RUN --mount=type=secret,id=ca,required=false \
+  export NODE_EXTRA_CA_CERTS=/run/secrets/ca \
+  && pnpm install --frozen-lockfile \
+  && pnpm -s build \
+  && pnpm -s --filter @specdesk/ui build:app \
+  && pnpm --filter @specdesk/cli deploy --legacy --prod /out \
+  && cd /out/node_modules/.pnpm \
+  && find . -path '*@specdesk*' \( -name '*.test.*' -o -name '*.map' \) -delete \
+  && find dejavu-fonts-ttf@*/node_modules/dejavu-fonts-ttf/ttf -type f \
+    ! -name DejaVuSans.ttf ! -name DejaVuSans-Bold.ttf -delete
+
+FROM node:22-alpine
+ENV NODE_ENV=production PORT=8080
+WORKDIR /opt/specdesk
+COPY --from=build /out ./
+RUN mkdir -p /app /data/files && chown -R node:node /data
+USER node
+VOLUME ["/data"]
+EXPOSE 8080
+ENTRYPOINT ["node", "/opt/specdesk/bin/specdesk.js"]
+CMD ["serve", "/app", "--host", "0.0.0.0", "--migrate", "--files", "/data/files"]

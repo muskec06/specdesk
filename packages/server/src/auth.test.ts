@@ -63,6 +63,12 @@ const login = (email: string, password: string, tenant?: string) =>
   call('POST', '/_auth/login', { body: { email, password, ...(tenant ? { tenant } : {}) } });
 
 describe('auth endpoints', () => {
+  it('answers the health check without a token', async () => {
+    const r = await call('GET', '/_health');
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ status: 'ok' });
+  });
+
   it('logs in with a session cookie and token, then logs out', async () => {
     const r = await login('ANN@x.test', 'correct horse');
     expect(r.status).toBe(200);

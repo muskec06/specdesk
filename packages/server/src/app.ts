@@ -191,6 +191,16 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       );
       if (opts.studio) studioRoutes(api, opts.studio);
 
+      // Liveness and readiness for containers (D-118): public, touches the database.
+      api.get('/_health', async (_req, reply) => {
+        try {
+          await db.query({ text: 'select 1', values: [] });
+          return { status: 'ok', app: model.app.name };
+        } catch {
+          return reply.code(503).send({ status: 'down', app: model.app.name });
+        }
+      });
+
       const openapi = toOpenApi(model);
       api.get('/_spec', async () => model);
       api.get('/openapi.json', async () => openapi);

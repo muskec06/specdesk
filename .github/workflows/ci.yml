@@ -15,3 +15,10 @@ jobs:
       - run: pnpm test
       - run: pnpm -s specdesk check examples/purchasing
       - run: pnpm -s --filter @specdesk/ui build:app
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -q -t specdesk:dev .
+      - run: docker image inspect specdesk:dev --format 'image size {{.Size}} bytes'
+      - run: scripts/docker-check.sh
