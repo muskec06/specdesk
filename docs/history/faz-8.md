@@ -36,3 +36,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm vitest run --project ui packages/ui/src/app/import-dialog.test.tsx
 - Decision: D-107 (dry run on file choice; server mapping shown; Import only after a clean dry run)
 - Open: no XLSX; dry run runs hooks (D-106); smoke has no import step
+
+### 05-report-spec — done (3920a2f)
+- Has: spec ReportViewDef + checkReport (views.ts, VW008); core data/report.ts (runReport, reportQuery, reportFilter), records.aggregate `groups`/`limit`/`keys`; server GET /_reports/<object>/<view>; ui model/report.ts (loadReportView), renderReport, DataSource.report?; example purchase_order.spend
+- Next step uses: `source.report(object, view, query) → ReportData`; `loadReportView(...) → ReportViewModel {columns, rows[{keys, cells, values}], totals, totalLabel, chart}`
+- Run: pnpm specdesk render --text examples/purchasing /purchase_order/views/spend
+- Decision: D-108 (route /_reports/<object>/<view>; runtime filter replaces the view filter on its field)
+- Open: fake source has no report(); report views are not list tabs and the app has no report route yet (06); sort after the 200-group limit
