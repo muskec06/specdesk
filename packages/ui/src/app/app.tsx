@@ -23,6 +23,7 @@ import { FormPage } from './form.js';
 import { ListPage } from './list.js';
 import { LoginPage } from './login.js';
 import { MasterDetailPage } from './master-detail.js';
+import { ReportPage } from './report.js';
 import { Shell } from './shell.js';
 import { StudioPage } from './studio.js';
 
@@ -68,6 +69,8 @@ function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
       return <MasterDetailPage key={`${def.name}/${view}`} def={def} view={view} id={id} />;
     if (v?.type === 'calendar')
       return <CalendarPage key={`${def.name}/${view}`} def={def} view={view} />;
+    if (v?.type === 'report')
+      return <ReportPage key={`${def.name}/${view}`} def={def} view={view} />;
     if (v?.type === 'kanban')
       return <BoardPage key={`${def.name}/${view}`} def={def} view={view} />;
     if (view !== 'list' && v?.type !== 'list') return <Navigate to={`/${object}`} replace />;

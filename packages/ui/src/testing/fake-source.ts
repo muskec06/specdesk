@@ -267,6 +267,61 @@ export function fakeSource(o: FakeOptions): FakeSource {
         }),
       );
     },
+    report(object, view, query) {
+      src.calls.push(`_reports/${object}/${view}?${query}`);
+      const v = o.model.views?.find((x) => x.object === object && x.name === view);
+      if (v?.type !== 'report') return Promise.reject(new SourceError(404, []));
+      const runtime = new URLSearchParams(query);
+      const names = new Set([...runtime.keys()].map((k) => k.replace(/\[.*$/, '')));
+      const p = new URLSearchParams();
+      for (const [k, x] of new URLSearchParams(v.filter ?? ''))
+        if (!names.has(k.replace(/\[.*$/, ''))) p.append(k, x);
+      for (const [k, x] of runtime) p.append(k, x);
+      const rows = filtered(records[object] ?? [], p);
+      const measure = (group: DocLike[]) =>
+        v.measures.map(({ measure: m }) => {
+          const [fn, f = ''] = m.split(':');
+          if (fn === 'count') return group.length;
+          const n = group
+            .filter((r) => r[f] !== null && r[f] !== undefined && r[f] !== '')
+            .map((r) => Number(r[f]));
+          if (!n.length) return null;
+          const x =
+            fn === 'sum' || fn === 'avg'
+              ? n.reduce((a, b) => a + b, 0) / (fn === 'avg' ? n.length : 1)
+              : fn === 'min'
+                ? Math.min(...n)
+                : Math.max(...n);
+          return x.toFixed(2);
+        });
+      const groups = new Map<string, { keys: (string | null)[]; rows: DocLike[] }>();
+      for (const r of rows) {
+        const keys = v.group_by.map((g) => {
+          const raw = r[g.field];
+          if (raw === null || raw === undefined || raw === '') return null;
+          return g.by ? dateKey(String(raw), g.by) : String(raw);
+        });
+        const id = JSON.stringify(keys);
+        groups.set(id, { keys, rows: [...(groups.get(id)?.rows ?? []), r] });
+      }
+      const out = [...groups.values()]
+        .sort((a, b) => {
+          for (let i = 0; i < a.keys.length; i++) {
+            const c = compare(a.keys[i], b.keys[i]);
+            if (c) return c;
+          }
+          return 0;
+        })
+        .map((g) => ({ keys: g.keys, values: measure(g.rows) }));
+      return Promise.resolve({
+        object,
+        view,
+        filter: decodeURIComponent(p.toString()),
+        rows: out,
+        ...(v.totals ? { totals: measure(rows) } : {}),
+        truncated: false,
+      });
+    },
     get: (object, id) => Promise.resolve(records[object]?.find((r) => r.id === id)),
     insert(object, input) {
       src.writes.push(`insert ${object} ${JSON.stringify(input)}`);

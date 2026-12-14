@@ -333,7 +333,13 @@ function listDef(
 
 /** List-type views of an object for the view tabs, the default list first. */
 /** View types that open from the object page tabs. */
-const TAB_TYPES = new Set<ViewDef['type']>(['list', 'kanban', 'calendar', 'master_detail']);
+const TAB_TYPES = new Set<ViewDef['type']>([
+  'list',
+  'kanban',
+  'calendar',
+  'master_detail',
+  'report',
+]);
 
 export function listViews(model: SpecModel, object: string, lang: Lang): ViewTab[] {
   const tabs = (model.views ?? [])

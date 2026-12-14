@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { resolve } from 'node:path';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { groupFilter, loadReportView, reportCsv } from '../model/report.js';
+import type { DocLike } from '../model/source.js';
+import { fakeSource, type FakeSource } from '../testing/fake-source.js';
+import { App } from './app.js';
+
+let model: SpecModel;
+
+beforeAll(async () => {
+  model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
+    .model!;
+});
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+const po = (n: number, supplier: string, date: string, total: string, status = 'draft') =>
+  ({
+    id: `p${n}`,
+    record_name: `PO-${n}`,
+    version: 1,
+    supplier,
+    order_date: date,
+    grand_total: total,
+    status,
+  }) as DocLike;
+
+const records = (): Record<string, DocLike[]> => ({
+  supplier: [
+    { id: 's1', record_name: 'SUP-1', version: 1, supplier_name: 'Acme' },
+    { id: 's2', record_name: 'SUP-2', version: 1, supplier_name: 'Bolt Co' },
+  ],
+  purchase_order: [
+    po(1, 's1', '2027-01-05', '100.00'),
+    po(2, 's1', '2027-01-20', '50.50'),
+    po(3, 's1', '2027-02-02', '10.00'),
+    po(4, 's2', '2027-01-09', '200.00'),
+    po(5, 's2', '2027-01-10', '999.00', 'cancelled'),
+  ],
+});
+
+function setup(path = '/purchase_order/views/spend', roles = ['buyer']): FakeSource {
+  const source = fakeSource({ model, roles, signedIn: true, records: records() });
+  render(<App source={source} initialPath={path} />);
+  return source;
+}
+
+const bodyRows = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map((r) => [...r.querySelectorAll('th,td')].map((c) => c.textContent).join('|'));
+
+describe('report model', () => {
+  it('filters a group: value, date range, no value', () => {
+    expect(groupFilter({ name: 'status', type: 'select' }, undefined, 'draft')).toBe(
+      'status=draft',
+    );
+    expect(groupFilter({ name: 'order_date', type: 'date' }, 'month', '2027-01-01')).toBe(
+      'order_date[gte]=2027-01-01&order_date[lt]=2027-02-01',
+    );
+    expect(groupFilter({ name: 'supplier', type: 'link' }, undefined, null)).toBe(
+      'supplier[null]=true',
+    );
+  });
+
+  it('builds subtotals, totals, the chart and the CSV', async () => {
+    const source = fakeSource({ model, roles: ['buyer'], signedIn: true, records: records() });
+    const vm = await loadReportView(source, model, 'purchase_order', 'spend', '', { lang: 'en' });
+    expect(vm.sections?.map((s) => [s.label, ...s.subtotal])).toEqual([
+      ['Acme', '3', '€160.50'],
+      ['Bolt Co', '1', '€200.00'],
+    ]);
+    expect(vm.totals).toEqual(['4', '€360.50']);
+    expect(vm.chartModel?.points.map((p) => `${p.label} ${p.text}`)).toEqual([
+      'Acme 3',
+      'Bolt Co 1',
+    ]);
+    expect(vm.rows[0]!.href).toBe(
+      '/purchase_order?status[ne]=cancelled&supplier=s1&order_date[gte]=2027-01-01&order_date[lt]=2027-02-01',
+    );
+    expect(reportCsv(vm).split('\r\n')).toEqual([
+      '﻿Supplier,Order date,Orders,Spend',
+      'Acme,Jan 2027,2,€150.50',
+      'Acme,Feb 2027,1,€10.00',
+      'Bolt Co,Jan 2027,1,€200.00',
+      'Total,,4,€360.50',
+      '',
+    ]);
+    vm.rows[0]!.cells[0] = '=HYPERLINK("x")';
+    expect(reportCsv(vm).split('\r\n')[1]).toBe(`"'=HYPERLINK(""x"")",Jan 2027,2,€150.50`);
+  });
+});
+
+describe('report screen', () => {
+  it('is a view tab and shows the grouped table with subtotals and a chart', async () => {
+    setup('/purchase_order');
+    await userEvent.click(await screen.findByRole('link', { name: 'Spend by supplier' }));
+    const table = await screen.findByRole('table', { name: 'Spend by supplier' });
+    expect(bodyRows(table)).toEqual([
+      '▾Acme||3|€160.50',
+      '|Jan 2027|2|€150.50',
+      '|Feb 2027|1|€10.00',
+      '▾Bolt Co||1|€200.00',
+      '|Jan 2027|1|€200.00',
+      'Total|4|€360.50',
+    ]);
+    expect(screen.getByRole('img', { name: /Acme 3, Bolt Co 1/ })).toBeTruthy();
+  });
+
+  it('collapses a group and links rows to their records', async () => {
+    setup();
+    const table = await screen.findByRole('table', { name: 'Spend by supplier' });
+    await userEvent.click(within(table).getByRole('button', { name: 'Collapse Acme' }));
+    expect(bodyRows(table)).toEqual([
+      '▸Acme||3|€160.50',
+      '▾Bolt Co||1|€200.00',
+      '|Jan 2027|1|€200.00',
+      'Total|4|€360.50',
+    ]);
+    const link = within(table).getByRole('link', { name: 'Records of Bolt Co · Jan 2027' });
+    expect(link.getAttribute('href')).toBe(
+      '/purchase_order?status[ne]=cancelled&supplier=s2&order_date[gte]=2027-01-01&order_date[lt]=2027-02-01',
+    );
+  });
+
+  it('applies runtime filters from the URL and exports the result', async () => {
+    const source = setup('/purchase_order/views/spend?status=cancelled');
+    const table = await screen.findByRole('table', { name: 'Spend by supplier' });
+    await waitFor(() =>
+      expect(bodyRows(table)).toEqual([
+        '▾Bolt Co||1|€999.00',
+        '|Jan 2027|1|€999.00',
+        'Total|1|€999.00',
+      ]),
+    );
+    expect(source.calls).toContain('_reports/purchase_order/spend?status=cancelled');
+    const csv = screen.getByRole('link', { name: 'Export CSV' });
+    expect(csv.getAttribute('download')).toBe('purchase_order-spend.csv');
+    expect(decodeURIComponent(csv.getAttribute('href')!)).toContain('Bolt Co,Jan 2027,1');
+  });
+
+  it('speaks Turkish', async () => {
+    localStorage.setItem('specdesk.prefs', JSON.stringify({ lang: 'tr' }));
+    setup();
+    const table = await screen.findByRole('table', { name: 'Tedarikçiye göre harcama' });
+    expect(within(table).getByRole('button', { name: 'Acme daralt' })).toBeTruthy();
+    expect(bodyRows(table).at(-1)).toBe('Toplam|4|€360,50');
+  });
+});

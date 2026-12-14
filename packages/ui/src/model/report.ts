@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Report views (D-108): the server groups and sums; this turns keys and values into text. */
-import type { ReportViewDef, SpecModel } from '@specdesk/spec/browser';
+import type { DateUnit, ReportViewDef, SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
 import { formatValue } from './format.js';
-import { COUNT_FIELD, measureOf, periodLabel } from './dashboard.js';
+import { addPeriods, COUNT_FIELD, measureOf, periodLabel, type ChartModel } from './dashboard.js';
 import type { DataSource } from './source.js';
 import {
   fieldOf,
@@ -25,12 +25,76 @@ export interface ReportViewModel {
   /** Group columns first, then one column per measure. */
   columns: Column[];
   groups: number;
-  rows: { keys: (string | null)[]; cells: string[]; values: (number | null)[] }[];
+  rows: ReportRowModel[];
+  /** With two or more groups: rows under each first-level group, with its subtotal. */
+  sections?: ReportSection[];
   totals?: string[];
+  /** The chart of the first measure over the first-level groups (`chart:` set). */
+  chartModel?: ChartModel;
   /** Label of the total row. */
   totalLabel: string;
   truncated: boolean;
   chart?: ReportViewDef['chart'];
+}
+
+export interface ReportRowModel {
+  keys: (string | null)[];
+  cells: string[];
+  values: (number | null)[];
+  /** The list of the records behind the row (drill down). */
+  href: string;
+}
+
+export interface ReportSection {
+  key: string | null;
+  label: string;
+  /** One text per measure; blank for averages (they do not add up). */
+  subtotal: string[];
+  href: string;
+  /** Indexes into `rows`. */
+  rows: number[];
+}
+
+/** List query of one group key: equality, a date range, or "no value". */
+export function groupFilter(
+  field: { name: string; type: string },
+  by: DateUnit | undefined,
+  key: string | null,
+): string {
+  if (key === null) return `${field.name}[null]=true`;
+  if (!by) return `${field.name}=${encodeURIComponent(key)}`;
+  const start = new Date(`${key}T00:00:00Z`);
+  const end = addPeriods(start, by, 1);
+  const iso = (d: Date) =>
+    field.type === 'datetime' ? d.toISOString() : d.toISOString().slice(0, 10);
+  return `${field.name}[gte]=${iso(start)}&${field.name}[lt]=${iso(end)}`;
+}
+
+/** The shown report as CSV for people: labels, formatted cells, the total row (UTF-8 BOM). */
+export function reportCsv(vm: ReportViewModel): string {
+  const cell = (raw: string) => {
+    // Text starting with = + @ would run as a formula in a spreadsheet (as in the export, D-105).
+    const s = /^[=+@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const line = (cells: string[]) => cells.map(cell).join(',');
+  const lines = [line(vm.columns.map((c) => c.label)), ...vm.rows.map((r) => line(r.cells))];
+  if (vm.totals)
+    lines.push(
+      line([
+        ...Array.from({ length: vm.groups }, (_, i) => (i === 0 ? vm.totalLabel : '')),
+        ...vm.totals,
+      ]),
+    );
+  return '\ufeff' + lines.join('\r\n') + '\r\n';
+}
+
+function combine(fn: string, xs: (number | null)[]): number | null {
+  const n = xs.filter((x): x is number => x !== null);
+  if (fn === 'avg' || !n.length) return null;
+  if (fn === 'min') return Math.min(...n);
+  if (fn === 'max') return Math.max(...n);
+  return n.reduce((a, b) => a + b, 0);
 }
 
 export async function loadReportView(
@@ -75,6 +139,17 @@ export async function loadReportView(
   };
   const valueText = (i: number, v: number | string | null): string =>
     v === null ? '—' : formatValue(measures[i]!.field, v, fmt) || '0';
+  const numberText = (i: number, x: number | null): string => {
+    if (x === null) return '';
+    const f = measures[i]!.field;
+    return valueText(i, f === COUNT_FIELD ? x : x.toFixed(f.scale ?? 2));
+  };
+  const fns = v.measures.map((m) => measureOf(m.measure).fn);
+  const base = data.filter;
+  const hrefOf = (keys: (string | null)[]) =>
+    `/${object}?${[base, ...keys.map((k, i) => groupFilter(groups[i]!.field, groups[i]!.by, k))]
+      .filter(Boolean)
+      .join('&')}`;
   const vm: ReportViewModel = {
     kind: 'report',
     object,
@@ -100,11 +175,65 @@ export async function loadReportView(
       keys: r.keys,
       cells: [...r.keys.map((k, i) => keyText(i, k)), ...r.values.map((x, i) => valueText(i, x))],
       values: r.values.map((x) => (x === null ? null : Number(x))),
+      href: hrefOf(r.keys),
     })),
     truncated: data.truncated,
     totalLabel: t('report.total', o.lang),
   };
   if (data.totals) vm.totals = data.totals.map((x, i) => valueText(i, x));
-  if (v.chart) vm.chart = v.chart;
+  if (groups.length > 1) {
+    const by = new Map<string | null, number[]>();
+    vm.rows.forEach((r, i) => by.set(r.keys[0]!, [...(by.get(r.keys[0]!) ?? []), i]));
+    vm.sections = [...by].map(([key, idx]) => ({
+      key,
+      label: keyText(0, key),
+      subtotal: fns.map((fn, m) =>
+        numberText(
+          m,
+          combine(
+            fn,
+            idx.map((i) => vm.rows[i]!.values[m]!),
+          ),
+        ),
+      ),
+      href: hrefOf([key]),
+      rows: idx,
+    }));
+  }
+  if (v.chart) {
+    vm.chart = v.chart;
+    // Averages do not add up: over first-level groups the chart takes the first other measure.
+    const m = vm.sections ? fns.findIndex((f) => f !== 'avg') : 0;
+    const secs = m >= 0 ? vm.sections : undefined;
+    const mi = Math.max(m, 0);
+    const points = secs
+      ? secs.map((sec) => ({
+          key: sec.key,
+          label: sec.label,
+          value: combine(
+            fns[mi]!,
+            sec.rows.map((i) => vm.rows[i]!.values[mi]!),
+          ),
+        }))
+      : vm.rows.map((r) => ({
+          key: r.keys[0] ?? null,
+          label: r.cells.slice(0, groups.length).join(' · '),
+          value: r.values[mi]!,
+        }));
+    vm.chartModel = {
+      kind: 'chart',
+      width: 4,
+      label: vm.title,
+      chart: v.chart,
+      groupLabel: vm.columns[0]?.label ?? '',
+      measureLabel: measures[mi]!.label,
+      points: points.map((p) => ({
+        key: p.key,
+        label: p.label,
+        value: p.value ?? 0,
+        text: p.value === null ? '—' : numberText(mi, p.value),
+      })),
+    };
+  }
   return vm;
 }
