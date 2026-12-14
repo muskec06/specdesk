@@ -7,6 +7,7 @@
  * Usage: node scripts/ui-smoke.mjs [port]
  */
 import { Buffer } from 'node:buffer';
+import { URL } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -168,6 +169,21 @@ try {
   await page.getByRole('heading', { name: 'Purchasing' }).waitFor();
   await page.screenshot({ path: `${out}/6-home-page.png`, fullPage: true });
   step('dashboard and home page');
+
+  await page.goto(`${base}/purchase_order/views/spend`);
+  const report = page.getByRole('table', { name: 'Spend by supplier' });
+  await report.waitFor();
+  await report.getByRole('button', { name: 'Collapse Chart Supplies' }).waitFor();
+  await page.getByRole('img', { name: /Chart Supplies/ }).waitFor();
+  await page.screenshot({ path: `${out}/12-report.png`, fullPage: true });
+  await report
+    .getByRole('link', { name: /^Records of Chart Supplies/ })
+    .first()
+    .click();
+  await page.getByRole('heading', { name: 'Purchase Order', level: 1 }).waitFor();
+  if (!new URL(page.url()).search.includes('order_date[gte]='))
+    throw new Error(`drill down lost the group filter: ${page.url()}`);
+  step('report and drill down');
 
   const po = orders[0];
   await page.goto(`${base}/purchase_order/${po.id}`);

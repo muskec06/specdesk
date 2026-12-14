@@ -34,6 +34,10 @@ import {
   workflowOf,
   kanbanOps,
   kanbanSettings,
+  addReportViewOps,
+  objectViews,
+  reportOps,
+  reportSettings,
   moveFieldOps,
   sectionOps,
 } from '@specdesk/ui/node';
@@ -340,6 +344,42 @@ describe('form and kanban editor writes', () => {
       route: '/item/@1',
     });
     expect(String(form.data?.text)).toMatch(/^-- Head --$/m);
+    writeFileSync(join(dir, path), original);
+  }, 30_000);
+});
+
+describe('report editor writes', () => {
+  it('edits a report and adds one in place (golden), with the server preview', async () => {
+    const path = 'views/purchase_order.yaml';
+    const original = read(path);
+    const be = createStudioBackend(dir);
+    const cur = reportSettings(original, 'spend');
+    const ops = [
+      ...reportOps('spend', cur, {
+        groupBy: [cur.groupBy[0]!, { field: 'order_date', by: 'quarter' }],
+        measures: [...cur.measures, { measure: 'avg:grand_total', label: 'Average' }],
+        sort: '-sum:grand_total',
+      }),
+      ...(addReportViewOps(objectViews(original).views, 'by_status', 'status') as PatchOp[]),
+    ];
+    const preview = await call('POST', '/preview', {
+      path,
+      ops,
+      route: '/purchase_order/views/spend',
+    });
+    expect(String(preview.data?.text).split('\n')[1]).toBe(
+      '| Supplier | Order date | Orders |         Spend |     Average |',
+    );
+    const r = await be.patch(path, ops, { dryRun: false, base: tagOf(original) });
+    expect(r.diagnostics).toEqual([]);
+    expect(r.ok).toBe(true);
+    const file = join(GOLDEN, 'purchase-order-reports.yaml');
+    if (process.env['UPDATE_GOLDEN']) writeFileSync(file, read(path));
+    expect(read(path)).toBe(readFileSync(file, 'utf8'));
+    const dump = await run(['render', '--text', dir, '/purchase_order/views/by_status']);
+    expect(dump.stdout.split('\n')[0]).toMatch(
+      /^\[report purchase_order\.by_status\] By Status · 1 group/,
+    );
     writeFileSync(join(dir, path), original);
   }, 30_000);
 });

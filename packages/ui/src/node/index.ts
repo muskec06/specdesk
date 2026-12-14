@@ -104,9 +104,14 @@ export {
 } from '../model/object-editor.js';
 export {
   addListViewOps,
+  addReportViewOps,
   addSectionOps,
   formLayout,
   kanbanOps,
+  measureLabel,
+  reportOps,
+  reportSettings,
+  type ReportSettings,
   kanbanSettings,
   listOps,
   moveFieldOps,

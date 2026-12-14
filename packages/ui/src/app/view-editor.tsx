@@ -4,28 +4,36 @@ import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t, type MessageKey } from '../i18n.js';
 import { objectFields } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import {
   addListViewOps,
+  addReportViewOps,
   addSectionOps,
   formLayout,
   kanbanOps,
   kanbanSettings,
   listOps,
   listSettings,
+  measureLabel,
   moveFieldOps,
   moveSectionOps,
   newLayoutOps,
   objectViews,
   removeSectionOps,
   removeViewOps,
+  REPORT_GROUPS_MAX,
+  reportOps,
+  reportSettings,
   sectionOps,
   viewRoute,
   type FormSection,
   type KanbanSettings,
   type ListSettings,
+  type ReportGroupSetting,
+  type ReportMeasureSetting,
+  type ReportSettings,
   type SortKey,
 } from '../model/view-editor.js';
 import type { PatchOp } from '../model/object-editor.js';
@@ -108,6 +116,22 @@ export function ViewEditor({
         >
           {t('studio.addView', lang)}
         </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!newView.trim()}
+          onClick={() => {
+            const group = rows.find((r) => r.type === 'select' || r.type === 'link')?.name ?? '';
+            const r = addReportViewOps(views, newView, group);
+            d.add(r);
+            if (typeof r !== 'string') {
+              setPicked(newView.trim());
+              setNewView('');
+            }
+          }}
+        >
+          {t('studio.addReport', lang)}
+        </Button>
       </div>
       {current ? (
         <div className="flex flex-col gap-3">
@@ -117,7 +141,7 @@ export function ViewEditor({
               <span className="text-muted">{p.hint}</span>
             </p>
           ))}
-          {['list', 'form', 'kanban'].includes(current.type) ? (
+          {['list', 'form', 'kanban', 'report'].includes(current.type) ? (
             // Edits wait for the dry run of the last one: settings are read from its text.
             <fieldset disabled={d.pendingCheck} className="contents">
               {current.type === 'list' ? (
@@ -134,6 +158,14 @@ export function ViewEditor({
                   view={current.name}
                   layout={formLayout(d.text ?? '', current.name, lang)}
                   fields={fields}
+                  onOps={d.add}
+                />
+              ) : current.type === 'report' ? (
+                <ReportForm
+                  key={formKey}
+                  view={current.name}
+                  settings={reportSettings(d.text ?? '', current.name)}
+                  rows={rows}
                   onOps={d.add}
                 />
               ) : (
@@ -563,6 +595,220 @@ function KanbanForm({
           onBlur={(e) => onOps(kanbanOps(view, settings, { filter: e.target.value }))}
           className="w-64"
         />
+      </label>
+    </div>
+  );
+}
+
+const GROUP_TYPES = ['text', 'select', 'bool', 'link', 'int', 'date', 'datetime'];
+const NUMBER_TYPES = ['int', 'decimal', 'money'];
+const UNITS = ['day', 'week', 'month', 'quarter', 'year'];
+const FNS = ['count', 'sum', 'avg', 'min', 'max'];
+
+/** Groups, measures, sort, filter, totals and chart of a report view (Phase 8/06b). */
+function ReportForm({
+  view,
+  settings,
+  rows,
+  onOps,
+}: {
+  view: string;
+  settings: ReportSettings;
+  rows: { name: string; type: string }[];
+  onOps: (ops: PatchOp[]) => void;
+}) {
+  const { lang } = useApp();
+  const typeOf = (f: string) => rows.find((r) => r.name === f)?.type ?? '';
+  const groupable = rows.filter((r) => GROUP_TYPES.includes(r.type)).map((r) => r.name);
+  const numbers = rows.filter((r) => NUMBER_TYPES.includes(r.type)).map((r) => r.name);
+  const groups = (next: ReportGroupSetting[]) =>
+    onOps(reportOps(view, settings, { groupBy: next }));
+  const measures = (next: ReportMeasureSetting[]) =>
+    onOps(reportOps(view, settings, { measures: next }));
+  const withCur = (list: string[], cur: string) =>
+    cur && !list.includes(cur) ? [cur, ...list] : list;
+  const g = settings.groupBy;
+  const m = settings.measures;
+  const labelText = (x: ReportMeasureSetting) =>
+    typeof x.label === 'object' ? (x.label[lang] ?? '') : (x.label ?? '');
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <fieldset className="flex flex-col gap-1">
+        <legend className="font-medium">{t('studio.groupBy', lang)}</legend>
+        {g.map((x, i) => {
+          const n = i + 1;
+          const date = ['date', 'datetime'].includes(typeOf(x.field));
+          return (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <NativeSelect
+                aria-label={t('studio.groupField', lang, { n })}
+                value={x.field}
+                onChange={(e) =>
+                  groups(g.map((y, j) => (j === i ? { field: e.target.value, by: '' } : y)))
+                }
+              >
+                {withCur(groupable, x.field).map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </NativeSelect>
+              {date ? (
+                <NativeSelect
+                  aria-label={t('studio.groupUnit', lang, { n })}
+                  value={x.by}
+                  onChange={(e) =>
+                    groups(g.map((y, j) => (j === i ? { ...y, by: e.target.value } : y)))
+                  }
+                >
+                  <option value="">{t('studio.noUnit', lang)}</option>
+                  {UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {t(`dash.period.${u}` as MessageKey, lang)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              ) : null}
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={t('studio.removeReportGroup', lang, { n })}
+                onClick={() => groups(g.filter((_, j) => j !== i))}
+              >
+                ×
+              </Button>
+            </div>
+          );
+        })}
+        <div>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={g.length >= REPORT_GROUPS_MAX || !groupable.length}
+            onClick={() => {
+              const f = groupable.find((x) => !g.some((y) => y.field === x)) ?? groupable[0]!;
+              groups([
+                ...g,
+                { field: f, by: ['date', 'datetime'].includes(typeOf(f)) ? 'month' : '' },
+              ]);
+            }}
+          >
+            {t('studio.addReportGroup', lang)}
+          </Button>
+        </div>
+      </fieldset>
+      <fieldset className="flex flex-col gap-1">
+        <legend className="font-medium">{t('studio.measures', lang)}</legend>
+        {m.map((x, i) => {
+          const n = i + 1;
+          const [fn = 'count', field = ''] = x.measure.split(':');
+          const set = (measure: string) =>
+            measures(m.map((y, j) => (j === i ? { ...y, measure } : y)));
+          return (
+            <div key={`${i}-${x.measure}`} className="flex flex-wrap items-center gap-2">
+              <NativeSelect
+                aria-label={t('studio.measureFn', lang, { n })}
+                value={fn}
+                onChange={(e) =>
+                  set(
+                    e.target.value === 'count'
+                      ? 'count'
+                      : `${e.target.value}:${field || numbers[0] || ''}`,
+                  )
+                }
+              >
+                {FNS.map((f) => (
+                  <option key={f} value={f} disabled={f !== 'count' && !numbers.length}>
+                    {f}
+                  </option>
+                ))}
+              </NativeSelect>
+              {fn !== 'count' ? (
+                <NativeSelect
+                  aria-label={t('studio.measureField', lang, { n })}
+                  value={field}
+                  onChange={(e) => set(`${fn}:${e.target.value}`)}
+                >
+                  {withCur(numbers, field).map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </NativeSelect>
+              ) : null}
+              <Input
+                aria-label={t('studio.measureLabel', lang, { n })}
+                defaultValue={labelText(x)}
+                placeholder={x.measure}
+                className="w-40"
+                onBlur={(e) =>
+                  e.target.value.trim() !== labelText(x) &&
+                  measures(m.map((y, j) => (j === i ? measureLabel(y, e.target.value, lang) : y)))
+                }
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={t('studio.removeMeasure', lang, { n })}
+                disabled={m.length < 2}
+                onClick={() => measures(m.filter((_, j) => j !== i))}
+              >
+                ×
+              </Button>
+            </div>
+          );
+        })}
+        <div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() =>
+              measures([...m, { measure: numbers[0] ? `sum:${numbers[0]}` : 'count' }])
+            }
+          >
+            {t('studio.addMeasure', lang)}
+          </Button>
+        </div>
+      </fieldset>
+      <label className="flex flex-col gap-1">
+        {t('studio.reportSort', lang)}
+        <Input
+          defaultValue={settings.sort}
+          placeholder={m[0] ? `-${m[0].measure}` : ''}
+          onBlur={(e) => onOps(reportOps(view, settings, { sort: e.target.value }))}
+          className="w-64"
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        {t('studio.filter', lang)}
+        <Input
+          defaultValue={settings.filter}
+          placeholder="status[ne]=cancelled"
+          onBlur={(e) => onOps(reportOps(view, settings, { filter: e.target.value }))}
+          className="w-64"
+        />
+      </label>
+      <label className="flex items-center gap-2">
+        <Checkbox
+          checked={settings.totals}
+          onCheckedChange={(v) => onOps(reportOps(view, settings, { totals: v === true }))}
+        />
+        {t('studio.totals', lang)}
+      </label>
+      <label className="flex flex-col gap-1">
+        {t('studio.chart', lang)}
+        <NativeSelect
+          value={settings.chart}
+          onChange={(e) => onOps(reportOps(view, settings, { chart: e.target.value }))}
+          className="w-40"
+        >
+          <option value="">{t('studio.noChart', lang)}</option>
+          {['bar', 'line', 'donut'].map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </NativeSelect>
       </label>
     </div>
   );

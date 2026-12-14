@@ -7,6 +7,7 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addListViewOps,
+  addReportViewOps,
   addSectionOps,
   formLayout,
   kanbanOps,
@@ -19,7 +20,10 @@ import {
   sectionOps,
   listOps,
   listSettings,
+  measureLabel,
   objectViews,
+  reportOps,
+  reportSettings,
   removeViewOps,
   renderViews,
   viewRoute,
@@ -111,9 +115,10 @@ describe('view editor model', () => {
 });
 
 /** Waits until the form takes edits again (the dry run of the last edit is back). */
-async function ready(views: HTMLElement) {
+/** Waits until the last edit is checked (the form fieldset is enabled again). */
+async function ready(views: HTMLElement, control = 'Sort by…') {
   await waitFor(() =>
-    expect(within(views).getByRole('combobox', { name: 'Sort by…' })).toHaveProperty(
+    expect(within(views).getByRole('combobox', { name: control })).toHaveProperty(
       'disabled',
       false,
     ),
@@ -210,6 +215,81 @@ describe('form and kanban editor model', () => {
       '    group by: unit',
       '    card: item_code, default_supplier',
       '    filter: active=true',
+    ]);
+  });
+});
+
+describe('report editor model', () => {
+  const poViews = readFileSync(resolve(APP, 'views/purchase_order.yaml'), 'utf8');
+
+  it('reads a report view and turns edits into minimal ops', () => {
+    const cur = reportSettings(poViews, 'spend');
+    expect(cur).toEqual({
+      groupBy: [
+        { field: 'supplier', by: '' },
+        { field: 'order_date', by: 'month' },
+      ],
+      measures: [
+        { measure: 'count', label: { en: 'Orders', tr: 'Sipariş' } },
+        { measure: 'sum:grand_total', label: { en: 'Spend', tr: 'Harcama' } },
+      ],
+      sort: '',
+      filter: 'status[ne]=cancelled',
+      totals: true,
+      chart: 'bar',
+    });
+    expect(reportOps('spend', cur, { ...cur })).toEqual([]);
+    expect(
+      reportOps('spend', cur, {
+        groupBy: [{ field: 'order_date', by: 'quarter' }],
+        measures: [cur.measures[1]!, { measure: 'avg:grand_total' }],
+        sort: '-sum:grand_total',
+        totals: false,
+        chart: '',
+      }),
+    ).toEqual([
+      { at: 'views.spend.group_by', set: ['order_date:quarter'] },
+      {
+        at: 'views.spend.measures',
+        set: [
+          { measure: 'sum:grand_total', label: { en: 'Spend', tr: 'Harcama' } },
+          'avg:grand_total',
+        ],
+      },
+      { at: 'views.spend.sort', set: '-sum:grand_total' },
+      { at: 'views.spend.chart', remove: true },
+      { at: 'views.spend.totals', remove: true },
+    ]);
+    expect(measureLabel({ measure: 'count' }, 'Orders', 'en')).toEqual({
+      measure: 'count',
+      label: 'Orders',
+    });
+    expect(measureLabel({ measure: 'count', label: 'Orders' }, 'Sipariş', 'tr')).toEqual({
+      measure: 'count',
+      label: { en: 'Orders', tr: 'Sipariş' },
+    });
+    expect(measureLabel({ measure: 'count', label: 'Orders' }, '', 'en')).toEqual({
+      measure: 'count',
+    });
+    const { views } = objectViews(poViews);
+    expect(addReportViewOps(views, 'by_status', 'status')).toEqual([
+      {
+        at: 'views.by_status',
+        set: { type: 'report', group_by: ['status'], measures: ['count'], totals: true },
+      },
+    ]);
+    expect(addReportViewOps(views, 'spend', '')).toBe("'spend' already exists");
+    expect(
+      renderViews('purchase_order', views, openView(poViews, 'spend', 'report'))
+        .split('\n')
+        .slice(-6),
+    ).toEqual([
+      '  spend: report "Spend by supplier"',
+      '    group by: supplier, order_date by month',
+      '    measures: count "Orders", sum:grand_total "Spend"',
+      '    filter: status[ne]=cancelled',
+      '    totals: yes',
+      '    chart: bar',
     ]);
   });
 });
@@ -352,5 +432,56 @@ describe('view editor screen', () => {
     await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
     expect(await within(views).findByText('Saved.')).toBeTruthy();
     expect(kanbanSettings(files['views/item.yaml'], 'by_unit').card).toEqual(['item_code']);
+  });
+
+  it('adds a report, a measure with a label and a chart, and saves it', async () => {
+    const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.type(
+      within(views).getByRole('textbox', { name: 'New list view name' }),
+      'prices',
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Add report' }));
+    expect(await within(views).findByRole('tab', { name: /prices \(report\)/ })).toBeTruthy();
+    await ready(views, 'Chart');
+    expect(within(views).getByRole('combobox', { name: 'Group 1' })).toHaveProperty(
+      'value',
+      'unit',
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Add measure' }));
+    await ready(views, 'Chart');
+    expect(within(views).getByRole('combobox', { name: 'Field of measure 2' })).toHaveProperty(
+      'value',
+      'last_price',
+    );
+    await userEvent.selectOptions(
+      within(views).getByRole('combobox', { name: 'Measure 2' }),
+      'avg',
+    );
+    await ready(views, 'Chart');
+    await userEvent.type(
+      within(views).getByRole('textbox', { name: 'Label of measure 2' }),
+      'Price',
+    );
+    await userEvent.tab();
+    await ready(views, 'Chart');
+    await userEvent.selectOptions(within(views).getByRole('combobox', { name: 'Chart' }), 'bar');
+    await waitFor(() =>
+      expect(within(views).getByLabelText('Preview').textContent).toMatch(/^\/item\/views\/prices/),
+    );
+    await waitFor(() =>
+      expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    expect(reportSettings(files['views/item.yaml'], 'prices')).toEqual({
+      groupBy: [{ field: 'unit', by: '' }],
+      measures: [{ measure: 'count' }, { measure: 'avg:last_price', label: 'Price' }],
+      sort: '',
+      filter: '',
+      totals: true,
+      chart: 'bar',
+    });
   });
 });

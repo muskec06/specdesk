@@ -50,7 +50,9 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
       <>
         {vm.chartModel ? (
           <div className="rounded-sd border border-border bg-surface p-4">
-            <Chart c={vm.chartModel} lang={lang} />
+            <div className="mx-auto max-w-2xl">
+              <Chart c={vm.chartModel} lang={lang} />
+            </div>
           </div>
         ) : null}
         <ReportTable vm={vm} />
@@ -89,7 +91,8 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
   const { lang } = useApp();
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const num = (i: number) => vm.columns[i]?.align === 'right';
-  const cellClass = (i: number) => cn('px-3 py-1.5', num(i) && 'text-right tabular-nums');
+  const cellClass = (i: number) =>
+    cn('px-3 py-1.5', num(i) ? 'text-right tabular-nums' : 'text-left');
   const measures = vm.columns.length - vm.groups;
   const row = (i: number, lead: number) => {
     const r = vm.rows[i]!;

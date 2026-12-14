@@ -326,12 +326,140 @@ export function kanbanOps(
   return ops;
 }
 
+export interface ReportGroupSetting {
+  field: string;
+  /** Date unit; '' for none. */
+  by: string;
+}
+
+export interface ReportMeasureSetting {
+  /** `count` or `sum|avg|min|max:<field>`. */
+  measure: string;
+  /** Plain text label or one per language; undefined: the default label. */
+  label?: string | Record<string, string>;
+}
+
+export interface ReportSettings {
+  groupBy: ReportGroupSetting[];
+  measures: ReportMeasureSetting[];
+  sort: string;
+  filter: string;
+  totals: boolean;
+  /** Chart type; '' for none. */
+  chart: string;
+}
+
+/** Group fields of a report at most (VW008). */
+export const REPORT_GROUPS_MAX = 3;
+
+export function reportSettings(source: string, view: string): ReportSettings {
+  const v = parseDocument(source).getIn(['views', view], true);
+  const out: ReportSettings = {
+    groupBy: [],
+    measures: [],
+    sort: '',
+    filter: '',
+    totals: false,
+    chart: '',
+  };
+  if (!isMap(v)) return out;
+  const g = v.get('group_by', true);
+  const groups = isSeq(g) ? g.items.map((x) => text(x)) : [text(g)];
+  out.groupBy = groups.filter(Boolean).map((x) => {
+    const [field = '', by = ''] = x.split(':');
+    return { field, by };
+  });
+  const m = v.get('measures', true);
+  out.measures = isSeq(m)
+    ? m.items.flatMap((x): ReportMeasureSetting[] => {
+        if (isScalar(x)) return text(x) ? [{ measure: text(x) }] : [];
+        if (!isMap(x)) return [];
+        const lbl = x.get('label', true);
+        const label = isMap(lbl) ? (lbl.toJSON() as Record<string, string>) : text(lbl);
+        return [{ measure: text(x.get('measure', true)), ...(label ? { label } : {}) }];
+      })
+    : [];
+  if (!out.measures.length) out.measures = [{ measure: 'count' }];
+  out.sort = text(v.get('sort', true));
+  out.filter = text(v.get('filter', true));
+  out.totals = text(v.get('totals', true)) === 'true';
+  out.chart = text(v.get('chart', true));
+  return out;
+}
+
+/** A measure's label set for one language (a plain label becomes that language's text). */
+export function measureLabel(
+  m: ReportMeasureSetting,
+  value: string,
+  lang: Lang,
+): ReportMeasureSetting {
+  const v = value.trim();
+  const old: Record<string, string> =
+    typeof m.label === 'object' ? m.label : m.label ? { en: m.label } : {};
+  const base = Object.fromEntries(Object.entries({ ...old, [lang]: v }).filter(([, x]) => x));
+  const keys = Object.keys(base);
+  const label = !keys.length
+    ? undefined
+    : keys.length === 1 && keys[0] === 'en'
+      ? base['en']
+      : base;
+  return { measure: m.measure, ...(label ? { label } : {}) };
+}
+
+const groupText = (g: ReportGroupSetting) => (g.by ? `${g.field}:${g.by}` : g.field);
+const measureValue = (m: ReportMeasureSetting) =>
+  m.label === undefined ? m.measure : { measure: m.measure, label: m.label };
+
+/** Ops that make the report view's settings `next` (only what changed). */
+export function reportOps(
+  view: string,
+  cur: ReportSettings,
+  next: Partial<ReportSettings>,
+): PatchOp[] {
+  const ops: PatchOp[] = [];
+  const set = (key: string, value: unknown, empty: boolean) =>
+    ops.push(empty ? { at: at(view, key), remove: true } : { at: at(view, key), set: value });
+  if (next.groupBy) {
+    const g = next.groupBy.filter((x) => x.field).map(groupText);
+    if (g.join(',') !== cur.groupBy.map(groupText).join(',')) set('group_by', g, !g.length);
+  }
+  if (next.measures) {
+    const m = next.measures.filter((x) => x.measure).map(measureValue);
+    if (JSON.stringify(m) !== JSON.stringify(cur.measures.map(measureValue)))
+      set('measures', m, !m.length);
+  }
+  for (const key of ['sort', 'filter', 'chart'] as const) {
+    const n = next[key]?.trim();
+    if (n !== undefined && n !== cur[key]) set(key, n, !n);
+  }
+  if (next.totals !== undefined && next.totals !== cur.totals) set('totals', true, !next.totals);
+  return ops;
+}
+
+/** Ops for a new report view counting records by `group`, or a one-line problem with the name. */
+export function addReportViewOps(
+  views: ViewRow[],
+  name: string,
+  group: string,
+): PatchOp[] | string {
+  const list = addListViewOps(views, name, []);
+  if (typeof list === 'string') return list;
+  const set = {
+    type: 'report',
+    ...(group ? { group_by: [group] } : {}),
+    measures: ['count'],
+    totals: true,
+  };
+  return [{ at: `views.${name.trim()}`, set }];
+}
+
 /** The open view's settings in the text form. */
 export interface OpenView {
   name: string;
   list?: ListSettings;
   form?: FormSection[];
   kanban?: KanbanSettings;
+  report?: ReportSettings;
 }
 
 /** Settings of view `name` by its type, for the text form. */
@@ -339,6 +467,7 @@ export function openView(source: string, name: string, type: string, lang: Lang 
   if (type === 'list') return { name, list: listSettings(source, name) };
   if (type === 'form') return { name, form: formLayout(source, name, lang) ?? [] };
   if (type === 'kanban') return { name, kanban: kanbanSettings(source, name) };
+  if (type === 'report') return { name, report: reportSettings(source, name) };
   return { name };
 }
 
@@ -376,6 +505,26 @@ export function renderViews(
       lines.push(`    group by: ${k.groupBy}`);
       if (k.card.length) lines.push(`    card: ${k.card.join(', ')}`);
       if (k.filter) lines.push(`    filter: ${k.filter}`);
+    }
+    if (open?.report) {
+      const r = open.report;
+      if (r.groupBy.length)
+        lines.push(
+          `    group by: ${r.groupBy.map((g) => `${g.field}${g.by ? ` by ${g.by}` : ''}`).join(', ')}`,
+        );
+      lines.push(
+        `    measures: ${r.measures
+          .map((m) => {
+            const l =
+              typeof m.label === 'object' ? (m.label['en'] ?? Object.values(m.label)[0]) : m.label;
+            return `${m.measure}${l ? ` "${l}"` : ''}`;
+          })
+          .join(', ')}`,
+      );
+      if (r.sort) lines.push(`    sort: ${r.sort}`);
+      if (r.filter) lines.push(`    filter: ${r.filter}`);
+      if (r.totals) lines.push('    totals: yes');
+      if (r.chart) lines.push(`    chart: ${r.chart}`);
     }
     for (const p of v.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
   }
