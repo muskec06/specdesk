@@ -40,6 +40,7 @@ import {
   type ViewTab,
 } from '../model/views.js';
 import { useApp } from './context.js';
+import { ImportDialog } from './import-dialog.js';
 import { FileThumb } from './file-field.js';
 import { BulkBar, SavedFilters } from './list-tools.js';
 
@@ -354,6 +355,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   const sorted = withDefaults(query, viewSort ? { sort: viewSort } : {});
   const tabs = listViews(model, object, lang);
   const canCreate = can(def, me.roles, 'create');
+  const [importing, setImporting] = useState(false);
   const create = () => void navigate(`/${object}/new`);
 
   const q = useQuery({
@@ -646,6 +648,14 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               {t('list.export', lang)}
             </a>
           </Button>
+        ) : null}
+        {canCreate && source.importCsv ? (
+          <>
+            <Button size="sm" variant="secondary" onClick={() => setImporting(true)}>
+              {t('import.open', lang)}
+            </Button>
+            <ImportDialog def={def} open={importing} onOpenChange={setImporting} />
+          </>
         ) : null}
       </div>
       {vm ? (

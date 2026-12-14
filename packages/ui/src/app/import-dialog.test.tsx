@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { resolve } from 'node:path';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { DocLike } from '../model/source.js';
+import { fakeSource, withoutViews, type FakeSource } from '../testing/fake-source.js';
+import { App } from './app.js';
+
+let model: SpecModel;
+
+beforeAll(async () => {
+  model = withoutViews(
+    (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing'))).model!,
+  );
+});
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+const items = (): DocLike[] => [
+  { id: 'i1', record_name: 'ITM-00001', version: 1, item_code: 'BOLT', item_name: 'Bolt' },
+];
+
+function setup(roles = ['buyer']): FakeSource {
+  const source = fakeSource({ model, roles, signedIn: true, records: { item: items() } });
+  render(<App source={source} initialPath="/item" />);
+  return source;
+}
+
+const csv = (text: string, name = 'items.csv') => new File([text], name, { type: 'text/csv' });
+
+async function open() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Import CSV' }));
+  return screen.getByRole('dialog', { name: 'Import into Item' });
+}
+
+describe('import dialog', () => {
+  it('is offered only to roles that can create', async () => {
+    setup(['requester']);
+    await screen.findByRole('table');
+    expect(screen.queryByRole('button', { name: 'Import CSV' })).toBeNull();
+  });
+
+  it('shows the column mapping and located problems; Import stays off', async () => {
+    const source = setup();
+    const dialog = await open();
+    await userEvent.upload(
+      within(dialog).getByLabelText('CSV file'),
+      csv('Code,Name,Colour,Last price\nNUT,Nut,red,3\n,Washer,blue,1\n'),
+    );
+    const map = await within(dialog).findByRole('table', { name: 'Field' });
+    const rows = within(map)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => r.textContent);
+    expect(rows).toEqual([
+      'CodeCode',
+      'NameName',
+      'Colournot in this object',
+      'Last priceLast priceskipped (not writable)',
+    ]);
+    const alert = within(dialog).getByRole('alert');
+    expect(alert.textContent).toContain('2 problem(s); nothing will be written');
+    expect(alert.textContent).toContain('Line 1 · Colour · IM001');
+    expect(alert.textContent).toContain('Line 3 · Code · DV001');
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Import' }).disabled).toBe(
+      true,
+    );
+    expect(source.writes).toEqual(['import item dry']);
+  });
+
+  it('imports after a clean dry run, upserting by a unique field, and reloads the list', async () => {
+    const source = setup();
+    const dialog = await open();
+    await userEvent.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'Existing records' }),
+      'item_code',
+    );
+    await userEvent.upload(
+      within(dialog).getByLabelText('CSV file'),
+      csv('item_code,item_name\nBOLT,Hex bolt\nNUT,Nut\n'),
+    );
+    expect((await within(dialog).findByRole('status')).textContent).toBe(
+      '2 row(s) ready: 1 to add, 1 to update',
+    );
+    const run = within(dialog).getByRole('button', { name: 'Import' });
+    expect((run as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.click(run);
+    await within(dialog).findByText('Imported: 1 added, 1 updated');
+    expect(source.writes).toEqual(['import item dry by item_code', 'import item by item_code']);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    const table = screen.getByRole('table');
+    await waitFor(() => expect(within(table).getByText('Hex bolt')).toBeTruthy());
+    expect(within(table).getByText('Nut')).toBeTruthy();
+  });
+
+  it('speaks Turkish', async () => {
+    localStorage.setItem('specdesk.prefs', JSON.stringify({ lang: 'tr' }));
+    setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'CSV içe aktar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Malzeme içine aktar' });
+    expect(within(dialog).getByRole('option', { name: 'Kod eşleşirse güncelle' })).toBeTruthy();
+  });
+});

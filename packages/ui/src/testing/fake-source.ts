@@ -14,6 +14,7 @@ import {
   type AppSource,
   type AuditEntry,
   type DocLike,
+  type ImportResult,
   type Me,
   type NotificationItem,
   type SavedFilter,
@@ -330,6 +331,12 @@ export function fakeSource(o: FakeOptions): FakeSource {
       list[i] = doc;
       return doc;
     },
+    importCsv(object, csv, x) {
+      src.writes.push(
+        `import ${object}${x.dryRun ? ' dry' : ''}${x.upsert ? ` by ${x.upsert}` : ''}`,
+      );
+      return Promise.resolve(fakeImport(o.model, records, object, csv, x, () => ++seq));
+    },
     exportUrl: (object, query, x) =>
       `/export/${object}?${[query, `format=${x.format}`, x.columns ? `columns=${x.columns.join(',')}` : '', x.lang ? `lang=${x.lang}` : ''].filter(Boolean).join('&')}`,
     fileUrl: (object, id, field, fileId) =>
@@ -421,6 +428,87 @@ export function fakeSource(o: FakeOptions): FakeSource {
 }
 
 /** The model without configured views: tests of the D-043 defaults. */
+/**
+ * A small stand-in for the core import (D-106): comma cells without quotes, columns by name or
+ * label, required fields and upsert keys checked; writes only when every row is clean.
+ */
+function fakeImport(
+  model: SpecModel,
+  records: Record<string, DocLike[]>,
+  object: string,
+  csv: string,
+  x: { dryRun: boolean; upsert?: string; file?: string },
+  next: () => number,
+): ImportResult {
+  const def = model.objects.find((d) => d.name === object)!;
+  const [head = [], ...rows] = csv
+    .replace(/^\ufeff/, '')
+    .split(/\r?\n/)
+    .filter((l) => l.trim())
+    .map((l) => l.split(',').map((c) => c.trim()));
+  const issues: ImportResult['issues'] = [];
+  const columns = head.map((h) => {
+    const k = h.toLowerCase();
+    const f =
+      k === 'record_name'
+        ? { name: k }
+        : def.fields.find(
+            (f) => f.name === k || Object.values(f.label).some((l) => l.toLowerCase() === k),
+          );
+    if (!f)
+      issues.push({ line: 1, target: h, code: 'IM001', message: `no field '${h}' in ${object}` });
+    const skip = f && 'type' in f && (f.readonly || f.type === 'attachment');
+    return { header: h, ...(f ? { field: f.name } : {}), ...(skip ? { skipped: true } : {}) };
+  });
+  const list = (records[object] ??= []);
+  let inserted = 0;
+  let updated = 0;
+  const writes: (() => void)[] = [];
+  rows.forEach((cells, i) => {
+    const line = i + 2;
+    const doc: DocLike = {} as DocLike;
+    columns.forEach((c, j) => {
+      if (c.field && !c.skipped && cells[j]) (doc as Record<string, unknown>)[c.field] = cells[j];
+    });
+    const old = x.upsert
+      ? list.find((r) => String(r[x.upsert!]) === String(doc[x.upsert!]))
+      : undefined;
+    if (!old)
+      for (const f of def.fields)
+        if (f.required && f.default === undefined && !f.computed && doc[f.name] === undefined)
+          issues.push({ line, target: f.name, code: 'DV001', message: 'is required' });
+    if (old) {
+      updated++;
+      writes.push(() => Object.assign(old, doc, { version: old.version + 1 }));
+    } else {
+      inserted++;
+      const n = next();
+      writes.push(() => list.push({ ...doc, id: `new${n}`, record_name: `NEW-${n}`, version: 1 }));
+    }
+  });
+  const ok = issues.length === 0;
+  if (ok && !x.dryRun) writes.forEach((w) => w());
+  const file = x.file ?? 'import.csv';
+  const text = ok
+    ? x.dryRun
+      ? `dry run ok: ${rows.length} row(s), ${inserted} to insert, ${updated} to update; nothing written`
+      : `ok: ${rows.length} row(s), ${inserted} inserted, ${updated} updated`
+    : [
+        ...issues.map((s) => `${file}:${s.line} ${s.target} ${s.code} ${s.message}`),
+        `${issues.length} problem(s) in ${rows.length} row(s); nothing written`,
+      ].join('\n');
+  return {
+    ok,
+    dryRun: x.dryRun,
+    rows: rows.length,
+    inserted: ok ? inserted : 0,
+    updated: ok ? updated : 0,
+    columns,
+    issues,
+    text,
+  };
+}
+
 export function withoutViews(model: SpecModel): SpecModel {
   return { specVersion: model.specVersion, app: model.app, objects: model.objects };
 }

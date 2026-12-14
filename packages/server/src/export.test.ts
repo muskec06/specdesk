@@ -127,7 +127,10 @@ describe('export', () => {
       app.inject({
         method: 'POST',
         url: `/api/v1/item/_import${q}`,
-        headers: { authorization: `Bearer ${tokens['buyer']}`, 'content-type': 'text/csv' },
+        headers: {
+          authorization: `Bearer ${tokens['buyer']}`,
+          'content-type': 'text/csv; charset=utf-8',
+        },
         payload: body,
       });
     const csv = 'Code,Name,Unit\nI-1,Imported,kg\n';

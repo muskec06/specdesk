@@ -88,4 +88,34 @@ describe('createHttpSource', () => {
     await s.lookup('supplier', ['a', 'b']);
     expect(seen.map((x) => x.url)).toEqual(['/api/v1/supplier?id[in]=a,b&limit=500']);
   });
+  it('posts CSV text to the import endpoint', async () => {
+    const result = {
+      ok: true,
+      dryRun: true,
+      rows: 1,
+      inserted: 1,
+      updated: 0,
+      columns: [],
+      issues: [],
+      text: 'x',
+    };
+    const { fetch, seen } = fakeFetch([
+      [200, { data: result }],
+      [
+        422,
+        { errors: [{ target: 'line 2', code: 'IM006', message: 'a quoted cell is not closed' }] },
+      ],
+    ]);
+    const s = createHttpSource({ fetch, token: 't' });
+    expect(
+      await s.importCsv!('item', 'a\n1', { dryRun: true, upsert: 'item_code', file: 'x.csv' }),
+    ).toEqual(result);
+    expect(seen[0]).toMatchObject({
+      url: '/api/v1/item/_import?dry_run=true&upsert=item_code&file=x.csv',
+      method: 'POST',
+      body: 'a\n1',
+      headers: { 'content-type': 'text/csv; charset=utf-8', authorization: 'Bearer t' },
+    });
+    await expect(s.importCsv!('item', '"', { dryRun: false })).rejects.toBeInstanceOf(SourceError);
+  });
 });

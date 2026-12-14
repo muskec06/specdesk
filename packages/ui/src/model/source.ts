@@ -144,8 +144,37 @@ export interface SavedFilterInput {
   shared?: boolean;
 }
 
+/** One problem of a CSV import (core `ImportIssue`). */
+export interface ImportIssue {
+  /** CSV line of the row (1 = header). */
+  line: number;
+  /** Field name, column header or `row`. */
+  target: string;
+  code: string;
+  message: string;
+}
+
+/** Result of POST /<object>/_import (core `ImportResult` plus its text, D-106). */
+export interface ImportResult {
+  ok: boolean;
+  dryRun: boolean;
+  rows: number;
+  inserted: number;
+  updated: number;
+  /** Column header → field name (none: not in the object; skipped: not writable). */
+  columns: { header: string; field?: string; skipped?: boolean }[];
+  issues: ImportIssue[];
+  text: string;
+}
+
 /** What the app needs beyond data: sign in and out, and the app spec. */
 export interface AppSource extends DataSource {
+  /** Imports CSV text into an object, all or nothing (POST /<object>/_import, D-106). */
+  importCsv?(
+    object: string,
+    csv: string,
+    opts: { dryRun: boolean; upsert?: string; file?: string },
+  ): Promise<ImportResult>;
   /** Stores a file in an attachment field (POST /<object>/<id>/files/<field>, D-103). */
   uploadFile?(
     object: string,
@@ -291,6 +320,35 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
           json.errors?.length
             ? json.errors
             : [{ target: field, code: 'HTTP', message: `status ${res.status}` }],
+        );
+      return json.data;
+    },
+    async importCsv(object, csv, o) {
+      const q = new URLSearchParams();
+      if (o.dryRun) q.set('dry_run', 'true');
+      if (o.upsert) q.set('upsert', o.upsert);
+      if (o.file) q.set('file', o.file);
+      const headers: Record<string, string> = {
+        accept: 'application/json',
+        'content-type': 'text/csv; charset=utf-8',
+      };
+      if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
+      const res = await doFetch(`${base}/${enc(object)}/_import?${q.toString()}`, {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: csv,
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        data?: ImportResult;
+        errors?: ApiIssue[];
+      };
+      if (!res.ok || !json.data)
+        throw new SourceError(
+          res.status,
+          json.errors?.length
+            ? json.errors
+            : [{ target: object, code: 'HTTP', message: `status ${res.status}` }],
         );
       return json.data;
     },
