@@ -229,3 +229,26 @@ describe('attachment files', () => {
     expect(store.keys().length).toBe(before + 2);
   });
 });
+
+describe('app assets', () => {
+  it('serves images of the app assets folder only', async () => {
+    const dir = fileURLToPath(new URL('../../../examples/purchasing/assets', import.meta.url));
+    const loaded = await loadSpecDir(
+      fileURLToPath(new URL('../../../examples/purchasing', import.meta.url)),
+    );
+    const db2 = await testDb();
+    const server = await createServer({ db: db2, model: loaded.model!, assetsDir: dir });
+    const logo = await server.inject({ method: 'GET', url: '/_app-assets/logo.svg' });
+    expect(logo.statusCode).toBe(200);
+    expect(logo.headers['content-type']).toMatch(/^image\/svg\+xml/);
+    expect(logo.headers['x-content-type-options']).toBe('nosniff');
+    expect(
+      (await server.inject({ method: 'GET', url: '/_app-assets/missing.png' })).statusCode,
+    ).toBe(404);
+    expect(
+      (await server.inject({ method: 'GET', url: '/_app-assets/../app.yaml' })).statusCode,
+    ).toBe(404);
+    await server.close();
+    await db2.close();
+  });
+});

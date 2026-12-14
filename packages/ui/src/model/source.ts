@@ -206,6 +206,8 @@ export interface AppSource extends DataSource {
   ): string;
   /** Address of a stored file (download link, image source). */
   fileUrl?(object: string, id: string, field: string, fileId?: string): string;
+  /** URL of a file in the app's `assets/` folder, e.g. the company logo (GET /_app-assets/..). */
+  assetUrl?(path: string): string;
   login(email: string, password: string, tenant?: string): Promise<Session>;
   logout(): Promise<void>;
   /** The canonical model (GET /_spec). */
@@ -376,6 +378,15 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       if (o.columns?.length) q.set('columns', o.columns.join(','));
       if (o.lang) q.set('lang', o.lang);
       return `${base}/${enc(object)}?${q.toString()}`;
+    },
+    assetUrl(path) {
+      // Assets are served beside the API, from the server root (D-112).
+      const root = base.replace(/\/api\/v\d+$/, '');
+      return `${root}/_app-assets/${path
+        .replace(/^assets\//, '')
+        .split('/')
+        .map(enc)
+        .join('/')}`;
     },
     fileUrl(object, id, field, fileId) {
       return `${base}/${enc(object)}/${enc(id)}/files/${enc(field)}${fileId ? `/${enc(fileId)}` : ''}`;

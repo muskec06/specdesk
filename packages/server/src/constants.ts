@@ -2,3 +2,5 @@
 /** Session cookie name (set by the login endpoint). */
 export const SESSION_COOKIE = 'sd_session';
 export const API_PREFIX = '/api/v1';
+/** URL prefix of the app's assets/ folder (D-111). */
+export const APP_ASSETS = '/_app-assets';

@@ -394,6 +394,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     },
     exportUrl: (object, query, x) =>
       `/export/${object}?${[query, `format=${x.format}`, x.columns ? `columns=${x.columns.join(',')}` : '', x.lang ? `lang=${x.lang}` : ''].filter(Boolean).join('&')}`,
+    assetUrl: (path) => `/_app-assets/${path.replace(/^assets\//, '')}`,
     fileUrl: (object, id, field, fileId) =>
       `/files/${object}/${id}/${field}${fileId ? `/${fileId}` : ''}`,
     remove(object, id, version) {

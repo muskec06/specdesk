@@ -154,6 +154,7 @@ export async function serveCommand(
       hooks,
       files,
       ...(uiDir ? { uiDir } : {}),
+      ...(existsSync(join(dir, 'assets')) ? { assetsDir: resolve(dir, 'assets') } : {}),
       ...(parsed.values.studio
         ? {
             studio: {

@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Print page (D-112): one record as a clean document, outside the app shell. The toolbar
+ * (format, paper, language, print) is hidden on paper; the page is always light.
+ */
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Button } from '../components/button.js';
+import { ErrorState, Spinner } from '../components/feedback.js';
+import { label, t, type Lang } from '../i18n.js';
+import { loadPrintView, printViews, type PrintItem, type PrintViewModel } from '../model/print.js';
+import { SourceError } from '../model/source.js';
+import { useApp } from './context.js';
+
+export type Paper = 'A4' | 'Letter';
+
+/** Print rules: paper size and margins, repeated table headers, rows kept whole. */
+export function printCss(paper: Paper): string {
+  return [
+    `@page { size: ${paper}; margin: 15mm; }`,
+    '@media print {',
+    '  .no-print { display: none !important; }',
+    '  .print-sheet { box-shadow: none !important; border: 0 !important; padding: 0 !important; max-width: none !important; }',
+    '  body { background: #fff !important; }',
+    '}',
+    '.print-sheet thead { display: table-header-group; }',
+    '.print-sheet tr, .print-sheet .print-keep { break-inside: avoid; }',
+  ].join('\n');
+}
+
+const SELECT =
+  'rounded-sd-sm border border-border bg-surface px-2 py-1 text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus';
+
+export function PrintPage() {
+  const { model, source, me, lang: appLang } = useApp();
+  const { object = '', id = '', view } = useParams();
+  const navigate = useNavigate();
+  const [lang, setLang] = useState<Lang>(appLang);
+  const [paper, setPaper] = useState<Paper>('A4');
+  const def = model.objects.find((o) => o.name === object);
+
+  // Paper is white: the print page ignores the dark theme while it is open.
+  useEffect(() => {
+    const el = document.documentElement;
+    const before = el.dataset['theme'];
+    el.dataset['theme'] = 'light';
+    return () => {
+      if (before === undefined) delete el.dataset['theme'];
+      else el.dataset['theme'] = before;
+    };
+  }, []);
+
+  const q = useQuery({
+    queryKey: ['print', object, id, view ?? '', lang, me.roles.join(',')],
+    queryFn: async () =>
+      (await loadPrintView(source, model, object, id, view, {
+        lang,
+        roles: me.roles,
+        userId: me.user.id,
+      })) ?? null,
+    enabled: !!def,
+  });
+  useEffect(() => {
+    if (q.data) document.title = `${q.data.title} ${q.data.recordName}`;
+  }, [q.data]);
+
+  if (!def) return <Navigate to="/" replace />;
+  const formats = printViews(model, object);
+  const back = `/${object}/${encodeURIComponent(id)}`;
+
+  let body;
+  if (q.isError)
+    body = (
+      <ErrorState
+        lang={lang}
+        lines={q.error instanceof SourceError ? q.error.lines() : [String(q.error)]}
+        onRetry={() => void q.refetch()}
+      />
+    );
+  else if (q.isPending) body = <Spinner label={t('state.loading', lang)} />;
+  else if (!q.data) body = <ErrorState lang={lang} lines={[t('form.notFound', lang)]} />;
+  else body = <PrintSheet vm={q.data} />;
+
+  return (
+    <div className="min-h-screen bg-surface-2 py-6 text-text print:bg-white print:py-0">
+      <style>{printCss(paper)}</style>
+      <div
+        role="toolbar"
+        aria-label={t('action.print', lang)}
+        className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center gap-3 px-2"
+      >
+        <Link to={back} className="text-sm text-muted hover:underline">
+          ← {t('print.back', lang)}
+        </Link>
+        {formats.length > 1 ? (
+          <label className="flex items-center gap-1 text-sm">
+            {t('print.format', lang)}
+            <select
+              className={SELECT}
+              value={view ?? formats[0]!.name}
+              onChange={(e) => void navigate(`${back}/print/${encodeURIComponent(e.target.value)}`)}
+            >
+              {formats.map((f) => (
+                <option key={f.name} value={f.name}>
+                  {f.label ? label(f.label, lang) : f.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label className="flex items-center gap-1 text-sm">
+          {t('print.paper', lang)}
+          <select
+            className={SELECT}
+            value={paper}
+            onChange={(e) => setPaper(e.target.value as Paper)}
+          >
+            <option value="A4">A4</option>
+            <option value="Letter">Letter</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-1 text-sm">
+          {t('print.language', lang)}
+          <select className={SELECT} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+            <option value="en">English</option>
+            <option value="tr">Türkçe</option>
+          </select>
+        </label>
+        <Button
+          size="sm"
+          variant="primary"
+          className="ml-auto"
+          disabled={!q.data}
+          onClick={() => window.print()}
+        >
+          {t('action.print', lang)}
+        </Button>
+      </div>
+      <article
+        lang={lang}
+        className="print-sheet mx-auto max-w-[210mm] rounded-sd border border-border bg-white p-[15mm] text-sm text-black shadow-sm"
+      >
+        {body}
+      </article>
+    </div>
+  );
+}
+
+function Pairs({ items }: { items: PrintItem[] }) {
+  return (
+    <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+      {items.map((i) => (
+        <div key={i.field} className="print-keep contents">
+          <dt className="text-neutral-600">{i.label}</dt>
+          <dd>{i.text || '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The document itself: company, title, header fields, sections, child tables, totals. */
+export function PrintSheet({ vm }: { vm: PrintViewModel }) {
+  const { source } = useApp();
+  const logo = vm.company?.logo && source.assetUrl ? source.assetUrl(vm.company.logo) : undefined;
+  return (
+    <div className="flex flex-col gap-5" data-print={vm.view ?? 'default'}>
+      {vm.company ? (
+        <header className="flex items-start justify-between gap-4 border-b border-neutral-300 pb-3">
+          <div>
+            <p className="text-base font-semibold">{vm.company.name}</p>
+            {vm.company.address ? <p className="text-neutral-600">{vm.company.address}</p> : null}
+          </div>
+          {logo ? (
+            <img
+              src={logo}
+              alt={vm.company.name}
+              className="h-10 w-auto max-w-[60mm] object-contain"
+            />
+          ) : null}
+        </header>
+      ) : null}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-xl font-semibold">
+          {vm.title} {vm.recordName}
+        </h1>
+        {vm.subtitle ? <p className="text-neutral-600">{vm.subtitle}</p> : null}
+      </div>
+      {vm.header.length ? (
+        <div className="flex flex-wrap gap-x-8 gap-y-1">
+          {vm.header.map((i) => (
+            <p key={i.field}>
+              <span className="text-neutral-600">{i.label}: </span>
+              {i.text || '—'}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      {vm.sections.map((s, n) => (
+        <section key={n} className="print-keep flex flex-col gap-1">
+          {s.label ? <h2 className="font-semibold">{s.label}</h2> : null}
+          <Pairs items={s.items} />
+        </section>
+      ))}
+      {vm.tables.map((tb) => (
+        <section key={tb.field} className="flex flex-col gap-1">
+          <h2 className="font-semibold">{tb.label}</h2>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="border-b border-neutral-400">
+                {tb.columns.map((c) => (
+                  <th
+                    key={c.field}
+                    scope="col"
+                    className={`px-1 py-1 font-semibold ${c.align === 'right' ? 'text-right' : 'text-left'}`}
+                  >
+                    {c.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {tb.rows.map((r, ri) => (
+                <tr key={ri} className="border-b border-neutral-200">
+                  {r.map((cell, ci) => (
+                    <td
+                      key={ci}
+                      className={`px-1 py-1 align-top ${tb.columns[ci]!.align === 'right' ? 'text-right tabular-nums' : ''}`}
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ))}
+      {vm.totals.length ? (
+        <dl className="print-keep ml-auto grid grid-cols-[max-content_max-content] gap-x-6 gap-y-1">
+          {vm.totals.map((i) => (
+            <div key={i.field} className="contents">
+              <dt className="text-neutral-600">{i.label}</dt>
+              <dd className="text-right font-semibold tabular-nums">{i.text || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {vm.footer ? (
+        <footer className="border-t border-neutral-300 pt-3 text-neutral-600">{vm.footer}</footer>
+      ) : null}
+    </div>
+  );
+}

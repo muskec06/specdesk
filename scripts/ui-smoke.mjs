@@ -196,6 +196,22 @@ try {
   await page.screenshot({ path: `${out}/7-submitted.png` });
   step('ran a transition');
 
+  await page.getByRole('link', { name: 'Print' }).click();
+  const sheet = page.locator('article.print-sheet');
+  await sheet
+    .getByRole('heading', { name: `Purchase Order ${po.record_name}`, level: 1 })
+    .waitFor();
+  await sheet.getByRole('img', { name: 'Acme Trading Ltd' }).waitFor();
+  if (!(await sheet.getByRole('img').evaluate((img) => img.naturalWidth > 0)))
+    throw new Error('print page: company logo did not load');
+  await page.screenshot({ path: `${out}/13-print.png`, fullPage: true });
+  await page.emulateMedia({ media: 'print' });
+  if (await page.getByRole('toolbar').isVisible()) throw new Error('print toolbar shows on paper');
+  await page.emulateMedia({ media: 'screen' });
+  await page.getByRole('link', { name: /Back to record/ }).click();
+  await page.getByRole('heading', { name: po.record_name }).waitFor();
+  step('print page');
+
   const approver = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   approver.on('pageerror', (e) => errors.push(e.message));
   await approver.goto(`${base}/`);

@@ -79,6 +79,10 @@ describe('createHttpSource', () => {
     ).toBe('/api/v1/item?unit=kg&format=csv&columns=item_code%2Cunit&lang=tr');
     expect(s.fileUrl!('item', 'i1', 'image')).toBe('/api/v1/item/i1/files/image');
     expect(s.fileUrl!('pr', 'r1', 'attachments', 'f1')).toBe('/api/v1/pr/r1/files/attachments/f1');
+    expect(s.assetUrl!('assets/logo.svg')).toBe('/_app-assets/logo.svg');
+    expect(createHttpSource({ baseUrl: 'http://h:1/api/v1/' }).assetUrl!('assets/a b.png')).toBe(
+      'http://h:1/_app-assets/a%20b.png',
+    );
   });
 
   it('looks up records by id with the in operator', async () => {

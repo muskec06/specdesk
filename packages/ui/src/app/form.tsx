@@ -6,9 +6,10 @@ import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Badge, ErrorState } from '../components/feedback.js';
-import { Dialog } from '../components/overlays.js';
+import { Dialog, DropdownMenu } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
 import { formatValue } from '../model/format.js';
+import { printViews } from '../model/print.js';
 import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
 import {
   formView,
@@ -538,6 +539,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
                 </span>
               );
             })}
+            {vm.id ? <PrintAction object={object} id={vm.id} /> : null}
             {vm.canDelete ? (
               <Button variant="danger" onClick={() => setConfirmDelete(true)}>
                 {t('action.delete', lang)}
@@ -737,5 +739,28 @@ function Sections({
         );
       })}
     </div>
+  );
+}
+
+/** "Print" in the form's actions: a link, or a menu when the object has several print views. */
+function PrintAction({ object, id }: { object: string; id: string }) {
+  const { model, lang } = useApp();
+  const navigate = useNavigate();
+  const base = `/${object}/${encodeURIComponent(id)}/print`;
+  const formats = printViews(model, object);
+  if (formats.length > 1)
+    return (
+      <DropdownMenu
+        trigger={<Button variant="secondary">{t('action.print', lang)} ▾</Button>}
+        items={formats.map((f) => ({
+          label: f.label ? label(f.label, lang) : f.name,
+          onSelect: () => void navigate(`${base}/${encodeURIComponent(f.name)}`),
+        }))}
+      />
+    );
+  return (
+    <Button asChild variant="secondary">
+      <Link to={base}>{t('action.print', lang)}</Link>
+    </Button>
   );
 }

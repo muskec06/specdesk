@@ -23,6 +23,7 @@ import { FormPage } from './form.js';
 import { ListPage } from './list.js';
 import { LoginPage } from './login.js';
 import { MasterDetailPage } from './master-detail.js';
+import { PrintPage } from './print.js';
 import { ReportPage } from './report.js';
 import { Shell } from './shell.js';
 import { StudioPage } from './studio.js';
@@ -164,23 +165,34 @@ function Root({ source }: { source: AppSource }) {
   return (
     <QueryClientProvider client={client}>
       <AppContext.Provider value={state}>
-        <Shell>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Navigate to="/" replace />} />
-            <Route path="/p/:page" element={<Page />} />
-            <Route path="/studio" element={<StudioPage />} />
-            <Route path="/studio/:kind/:name" element={<StudioPage />} />
-            <Route path="/:object" element={<ObjectPage mode="list" />} />
-            <Route path="/:object/views/:view" element={<ObjectPage mode="list" />} />
-            <Route path="/:object/views/:view/:id" element={<ObjectPage mode="list" />} />
-            <Route path="/:object/new" element={<ObjectPage mode="form" />} />
-            <Route path="/:object/:id" element={<ObjectPage mode="form" />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Shell>
+        <Routes>
+          <Route path="/:object/:id/print" element={<PrintPage />} />
+          <Route path="/:object/:id/print/:view" element={<PrintPage />} />
+          <Route path="*" element={<ShellRoutes />} />
+        </Routes>
       </AppContext.Provider>
     </QueryClientProvider>
+  );
+}
+
+/** Every screen inside the app shell; the print page stands alone (D-112). */
+function ShellRoutes() {
+  return (
+    <Shell>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Navigate to="/" replace />} />
+        <Route path="/p/:page" element={<Page />} />
+        <Route path="/studio" element={<StudioPage />} />
+        <Route path="/studio/:kind/:name" element={<StudioPage />} />
+        <Route path="/:object" element={<ObjectPage mode="list" />} />
+        <Route path="/:object/views/:view" element={<ObjectPage mode="list" />} />
+        <Route path="/:object/views/:view/:id" element={<ObjectPage mode="list" />} />
+        <Route path="/:object/new" element={<ObjectPage mode="form" />} />
+        <Route path="/:object/:id" element={<ObjectPage mode="form" />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Shell>
   );
 }
 

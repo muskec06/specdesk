@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { resolve } from 'node:path';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { DocLike } from '../model/source.js';
+import { fakeSource } from '../testing/fake-source.js';
+import { App } from './app.js';
+import { printCss } from './print.js';
+
+let model: SpecModel;
+
+beforeAll(async () => {
+  model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
+    .model!;
+});
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+const records = (): Record<string, DocLike[]> => ({
+  supplier: [{ id: 's1', record_name: 'SUP-1', version: 1, supplier_name: 'Acme' }],
+  purchase_order: [
+    {
+      id: 'p1',
+      record_name: 'PO-1',
+      version: 1,
+      supplier: 's1',
+      order_date: '2027-01-05',
+      status: 'draft',
+      lines: [
+        { item: 'Bolts', qty: '2', price: '10.00', tax_rate: '20', amount: '20.00' },
+        { item: 'Nuts', qty: '1', price: '5.00', tax_rate: '20', amount: '5.00' },
+      ],
+      subtotal: '25.00',
+      tax_total: '5.00',
+      grand_total: '30.00',
+    },
+  ],
+});
+
+function setup(path: string, m: SpecModel = model) {
+  const source = fakeSource({ model: m, roles: ['buyer'], signedIn: true, records: records() });
+  render(<App source={source} initialPath={path} />);
+  return source;
+}
+
+/** The example plus a second print view of purchase orders. */
+function twoFormats(): SpecModel {
+  return {
+    ...model,
+    views: [
+      ...(model.views ?? []),
+      {
+        object: 'purchase_order',
+        name: 'delivery_note',
+        label: { en: 'Delivery note', tr: 'İrsaliye' },
+        type: 'print',
+        header: ['delivery_date'],
+        sections: [],
+        tables: [{ field: 'lines', columns: ['item', 'qty'] }],
+        totals: [],
+      },
+    ],
+  } as SpecModel;
+}
+
+describe('print page', () => {
+  it('opens from the form and prints the record without the app shell', async () => {
+    setup('/purchase_order/p1');
+    const link = await screen.findByRole('link', { name: 'Print' });
+    await userEvent.click(link);
+    const sheet = await screen.findByRole('heading', { level: 1, name: 'Purchase Order PO-1' });
+    expect(screen.queryByRole('navigation', { name: /main/i })).toBeNull();
+    const doc = sheet.closest('article')!;
+    expect(within(doc).getByText('Acme Trading Ltd')).toBeTruthy();
+    expect(within(doc).getByRole('img', { name: 'Acme Trading Ltd' }).getAttribute('src')).toBe(
+      '/_app-assets/logo.svg',
+    );
+    const table = within(doc).getByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getByRole('columnheader', { name: 'Amount' })).toBeTruthy();
+    expect(within(doc).getByText('Please quote the order number on your invoice.')).toBeTruthy();
+    expect(document.querySelector('style')!.textContent).toContain('@page { size: A4;');
+    expect(document.documentElement.dataset['theme']).toBe('light');
+  });
+
+  it('switches paper and language, and links back to the record', async () => {
+    setup('/purchase_order/p1/print');
+    await screen.findByRole('heading', { level: 1, name: 'Purchase Order PO-1' });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Paper' }), 'Letter');
+    expect(document.querySelector('style')!.textContent).toContain('@page { size: Letter;');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'tr');
+    await screen.findByText('Lütfen faturanızda sipariş numarasını belirtin.');
+    await userEvent.click(screen.getByRole('link', { name: /Kayda dön/ }));
+    await screen.findByRole('navigation', { name: /.+/ });
+  });
+
+  it('prints the default format for an object without print views', async () => {
+    setup('/supplier/s1/print');
+    const h = await screen.findByRole('heading', { level: 1 });
+    expect(h.textContent).toContain('SUP-1');
+    expect(screen.getByText('Acme', { selector: 'dd' })).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: 'Format' })).toBeNull();
+  });
+
+  it('says so when the record is not there', async () => {
+    setup('/purchase_order/nope/print');
+    await screen.findByText(/Record not found/);
+    expect((screen.getByRole('button', { name: 'Print' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it('offers a menu and a format switch when several print views exist', async () => {
+    setup('/purchase_order/p1', twoFormats());
+    await userEvent.click(await screen.findByRole('button', { name: /Print/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delivery note' }));
+    await waitFor(() => expect(screen.getByRole('table')).toBeTruthy());
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
+      'Item',
+      'Quantity',
+    ]);
+    const format = screen.getByRole('combobox', { name: 'Format' });
+    await userEvent.selectOptions(format, 'order_print');
+    await screen.findByRole('columnheader', { name: 'Amount' });
+  });
+
+  it('has no print action while creating', async () => {
+    setup('/purchase_order/new');
+    await screen.findByRole('button', { name: 'Save' });
+    expect(screen.queryByRole('link', { name: 'Print' })).toBeNull();
+  });
+
+  it('repeats table headers and keeps rows whole on paper', () => {
+    const css = printCss('A4');
+    expect(css).toContain('thead { display: table-header-group; }');
+    expect(css).toContain('break-inside: avoid');
+    expect(css).toContain('.no-print { display: none !important; }');
+  });
+});

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { resolve } from 'node:path';
 import {
   DataError,
   createPlatform,
@@ -31,7 +32,7 @@ import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { LoginLimiter, PUBLIC_ROUTES, authRoutes } from './auth.js';
-import { API_PREFIX, SESSION_COOKIE } from './constants.js';
+import { API_PREFIX, APP_ASSETS, SESSION_COOKIE } from './constants.js';
 import { ApiError, QueryError, toHttp } from './errors.js';
 import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
@@ -54,6 +55,8 @@ export interface ServerOptions {
   studio?: StudioOptions;
   /** Where attachment files are stored (D-103); the file routes are off when unset. */
   files?: FileStore;
+  /** The app's `assets/` folder (company logo, D-111), served at /_app-assets/; off when unset. */
+  assetsDir?: string;
 }
 
 declare module 'fastify' {
@@ -131,9 +134,31 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       index: 'index.html',
     });
   }
+  if (opts.assetsDir) {
+    // App images only (logos on print formats); never scripts or pages.
+    await app.register(fastifyStatic, {
+      root: resolve(opts.assetsDir),
+      prefix: `${APP_ASSETS}/`,
+      decorateReply: false,
+      index: false,
+      dotfiles: 'deny',
+      allowedPath: (path) => /\.(png|jpe?g|svg|webp)$/i.test(path),
+      // @fastify/static 11 passes the Fastify reply here, not the raw response.
+      setHeaders: (res: unknown) => {
+        const reply = res as { header(name: string, value: string): unknown };
+        reply.header('x-content-type-options', 'nosniff');
+        reply.header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'");
+      },
+    });
+  }
   app.setNotFoundHandler((req, reply) => {
     // Client-side routes of the UI: any other GET outside the API gets the app page.
-    if (opts.uiDir && req.method === 'GET' && !req.url.startsWith(`${API_PREFIX}/`)) {
+    if (
+      opts.uiDir &&
+      req.method === 'GET' &&
+      !req.url.startsWith(`${API_PREFIX}/`) &&
+      !req.url.startsWith(`${APP_ASSETS}/`)
+    ) {
       return reply.type('text/html').sendFile('index.html');
     }
     const { status, errors } = toHttp(
