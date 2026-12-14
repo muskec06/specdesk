@@ -30,3 +30,13 @@ views:
     label: { en: Calendar, tr: Takvim }
     date_field: order_date
     color_by: status
+  spend:
+    type: report
+    label: { en: Spend by supplier, tr: Tedarikçiye göre harcama }
+    filter: "status[ne]=cancelled"
+    group_by: [supplier, order_date:month]
+    measures:
+      - { measure: count, label: { en: Orders, tr: Sipariş } }
+      - { measure: "sum:grand_total", label: { en: Spend, tr: Harcama } }
+    totals: true
+    chart: bar

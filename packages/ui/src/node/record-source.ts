@@ -6,6 +6,7 @@ import {
   createSavedFilters,
   parseAggregate,
   parseQuery,
+  runReport,
   type Ctx,
   type Db,
 } from '@specdesk/core';
@@ -78,6 +79,28 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
         const q = parseAggregate(def(object), new URLSearchParams(query.replace(/^\?/, '')));
         if (Array.isArray(q)) throw new QueryError(q);
         return records.aggregate(ctx, object, q);
+      }),
+    report: (object, view, query) =>
+      wrap(async () => {
+        const d = def(object);
+        const v = model.views?.find((x) => x.object === object && x.name === view);
+        if (v?.type !== 'report')
+          throw new SourceError(404, [
+            {
+              target: `${object}.${view}`,
+              code: 'AP003',
+              message: `no report '${view}' on ${object}`,
+            },
+          ]);
+        const r = await runReport(
+          records,
+          ctx,
+          d,
+          v,
+          new URLSearchParams(query.replace(/^\?/, '')),
+        );
+        if (Array.isArray(r)) throw new QueryError(r);
+        return r;
       }),
     // Without a user (e.g. `specdesk render` on sample data) there are no saved filters.
     filters: (object) => wrap(async () => (ctx.userId ? saved.list(ctx, object) : [])),

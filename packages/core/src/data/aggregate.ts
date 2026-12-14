@@ -20,12 +20,18 @@ export type Measure = { fn: 'count' } | { fn: Exclude<AggregateFn, 'count'>; fie
 export interface AggregateQuery {
   where?: Condition[];
   group?: { field: string; by?: DateUnit };
+  /** Several groups (reports, D-108); takes the place of `group`. */
+  groups?: { field: string; by?: DateUnit }[];
   measures: Measure[];
+  /** Most groups returned (default AGGREGATE_GROUPS). */
+  limit?: number;
 }
 
 export interface AggregateRow {
   /** Group value as text (date groups: first day, YYYY-MM-DD); null = no value / no group. */
   key: string | null;
+  /** With `groups`: one key per group. */
+  keys?: (string | null)[];
   /** One value per measure: count as a number, the others as decimal text (null when empty). */
   values: (number | string | null)[];
 }

@@ -61,6 +61,7 @@ describe('loadSpecDir', () => {
     expect(r.diagnostics).toEqual([]);
     expect(r.model?.views?.map((v) => `${v.object}.${v.name}:${v.type}`)).toEqual([
       'purchase_order.board:kanban',
+      'purchase_order.by_supplier:report',
       'purchase_order.form:form',
       'purchase_order.list:list',
       'purchase_order.plan:calendar',

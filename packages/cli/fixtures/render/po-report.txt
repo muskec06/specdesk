@@ -1,0 +1,8 @@
+[report purchase_order.spend] Spend by supplier · 5 group(s) · filter status[ne]=cancelled · chart bar
+| Supplier | Order date | Orders |         Spend |
+| SUP-001  | Jan 2027   |      1 |   €851,635.31 |
+| SUP-003  | Jan 2027   |      1 |   €344,951.35 |
+| SUP-004  | Jan 2027   |      1 |    €20,753.48 |
+| SUP-004  | Feb 2027   |      1 | €1,128,094.73 |
+| SUP-005  | Jan 2027   |      1 |    €38,335.38 |
+| Total    |            |      5 | €2,383,770.25 |

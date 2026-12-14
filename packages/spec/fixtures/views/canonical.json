@@ -287,6 +287,40 @@
     },
     {
       "object": "purchase_order",
+      "name": "by_supplier",
+      "label": {
+        "en": "Orders by supplier",
+        "tr": "Tedarikçiye göre siparişler"
+      },
+      "type": "report",
+      "group_by": [
+        {
+          "field": "supplier"
+        },
+        {
+          "field": "date",
+          "by": "month"
+        }
+      ],
+      "measures": [
+        {
+          "measure": "count"
+        },
+        {
+          "measure": "sum:total",
+          "label": {
+            "en": "Total",
+            "tr": "Toplam"
+          }
+        }
+      ],
+      "totals": true,
+      "filter": "status[ne]=draft",
+      "sort": "-sum:total",
+      "chart": "bar"
+    },
+    {
+      "object": "purchase_order",
       "name": "form",
       "label": {
         "en": "Form"

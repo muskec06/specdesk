@@ -12,6 +12,13 @@ export {
   type Measure,
 } from './aggregate.js';
 export {
+  reportFilter,
+  reportQuery,
+  runReport,
+  type ReportResult,
+  type ReportRow,
+} from './report.js';
+export {
   createRecordService,
   type Ctx,
   type Doc,

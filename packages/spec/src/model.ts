@@ -191,8 +191,33 @@ export interface MasterDetailViewDef extends ViewBase {
   filter?: string;
 }
 
+/** A report group: a field, dates truncated to a unit. */
+export interface ReportGroup {
+  field: string;
+  by?: DateUnit;
+}
+
+/** A report measure: `count` or `sum|avg|min|max:<field>`, with an optional label. */
+export interface ReportMeasure {
+  measure: Measure;
+  label?: I18nText;
+}
+
+/** Grouped counts and sums computed in the database (D-108). */
+export interface ReportViewDef extends ViewBase {
+  type: 'report';
+  filter?: string;
+  group_by: ReportGroup[];
+  measures: ReportMeasure[];
+  /** A group field or a measure (`sum:grand_total`), `-` for descending; default: groups. */
+  sort?: string;
+  /** Adds a total row (the measures over every row of the report). */
+  totals: boolean;
+  chart?: 'bar' | 'line' | 'donut';
+}
+
 export type ViewDef =
-  ListViewDef | FormViewDef | KanbanViewDef | CalendarViewDef | MasterDetailViewDef;
+  ListViewDef | FormViewDef | KanbanViewDef | CalendarViewDef | MasterDetailViewDef | ReportViewDef;
 export type ViewType = ViewDef['type'];
 
 /** A menu group; items are object names or `page:<name>`. */

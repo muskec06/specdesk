@@ -858,25 +858,33 @@ export function createRecordService(
             : sql`${fn}(${ident(m.field)})`;
         return sql`(${expr})::text AS ${ident(`v${i}`)}`;
       });
-      const g = query.group;
-      if (g && !queryable.has(g.field))
-        throw new DataError(`${object}.${g.field}`, 'DA005', `cannot group by '${g.field}'`);
-      const key = !g
-        ? sql`NULL::text`
-        : g.by
+      const groups = query.groups ?? (query.group ? [query.group] : []);
+      const keys = groups.map((g) => {
+        if (!queryable.has(g.field))
+          throw new DataError(`${object}.${g.field}`, 'DA005', `cannot group by '${g.field}'`);
+        return g.by
           ? sql`to_char(date_trunc(${g.by}, ${
               colType(g.field).startsWith('timestamp')
                 ? sql`${ident(g.field)} AT TIME ZONE 'UTC'`
                 : sql`${ident(g.field)}::timestamp`
             }), 'YYYY-MM-DD')`
           : sql`${ident(g.field)}::text`;
+      });
+      const keyCols = keys.length
+        ? join(keys.map((k, i) => sql`${k} AS ${ident(`sd_k${i}`)}`))
+        : sql`NULL::text AS sd_k0`;
+      const positions = join(keys.map((_, i) => unsafeRaw(String(i + 1))));
+      const order = join(keys.map((_, i) => sql`${unsafeRaw(String(i + 1))} NULLS LAST`));
       const rows = await guard(o.table, object, () =>
-        db.query(sql`SELECT ${key} AS sd_key, ${join(values)} FROM ${ref(o.table)}
+        db.query(sql`SELECT ${keyCols}, ${join(values)} FROM ${ref(o.table)}
           WHERE ${join(where, ' AND ')}
-          ${g ? sql`GROUP BY 1 ORDER BY 1 NULLS LAST LIMIT ${AGGREGATE_GROUPS}` : sql``}`),
+          ${keys.length ? sql`GROUP BY ${positions} ORDER BY ${order} LIMIT ${query.limit ?? AGGREGATE_GROUPS}` : sql``}`),
       );
       return rows.map((r) => ({
-        key: (r['sd_key'] as string | null) ?? null,
+        key: (r['sd_k0'] as string | null) ?? null,
+        ...(query.groups
+          ? { keys: query.groups.map((_, i) => (r[`sd_k${i}`] as string | null) ?? null) }
+          : {}),
         values: query.measures.map((m, i) => {
           const v = r[`v${i}`];
           if (v === null || v === undefined) return m.fn === 'count' ? 0 : null;

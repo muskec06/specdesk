@@ -1,0 +1,15 @@
+object: purchase_order
+views:
+  wide:
+    type: report
+    group_by: [supplier, status, date:month, received_at:year]
+  bad:
+    type: report
+    group_by: [suplier, status:month, total, date:fortnight, lines]
+    measures: [count, "sum:status", "avg:total", "median:total"]
+    sort: -sum:total
+    chart: pie
+  nogroup:
+    type: report
+    measures: ["sum:total"]
+    chart: bar

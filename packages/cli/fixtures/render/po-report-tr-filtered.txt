@@ -1,0 +1,7 @@
+[report purchase_order.spend] Tedarikçiye göre harcama · 4 group(s) · filter status[ne]=cancelled&order_date[gte]=2027-01-10 · chart bar
+| Tedarikçi | Sipariş tarihi | Sipariş |       Harcama |
+| SUP-001   | Oca 2027       |       1 |   €851.635,31 |
+| SUP-003   | Oca 2027       |       1 |   €344.951,35 |
+| SUP-004   | Oca 2027       |       1 |    €20.753,48 |
+| SUP-004   | Şub 2027       |       1 | €1.128.094,73 |
+| Toplam    |                |       4 | €2.345.434,87 |

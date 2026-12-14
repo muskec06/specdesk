@@ -12,6 +12,9 @@ import type {
   MenuGroup,
   PageDef,
   RelatedList,
+  DateUnit,
+  ReportGroup,
+  ReportMeasure,
   ViewDef,
   ViewType,
 } from './model.js';
@@ -30,7 +33,14 @@ const label = z.union([
 const fieldList = z.array(z.string()).min(1);
 const query = z.string();
 
-export const VIEW_TYPES = ['list', 'form', 'kanban', 'calendar', 'master_detail'] as const;
+export const VIEW_TYPES = [
+  'list',
+  'form',
+  'kanban',
+  'calendar',
+  'master_detail',
+  'report',
+] as const;
 export const PAGE_TYPES = ['dashboard', 'page'] as const;
 export const BLOCK_KINDS = ['text', 'kpi', 'chart', 'list', 'links'] as const;
 export const CHARTS = ['bar', 'line', 'donut'] as const;
@@ -89,6 +99,20 @@ export const VIEW_SCHEMAS = {
     columns: fieldList.optional(),
     sort: query.optional(),
     filter: query.optional(),
+  }),
+  report: z.strictObject({
+    ...common,
+    filter: query.optional(),
+    group_by: z.union([z.string(), fieldList]).optional(),
+    measures: z
+      .array(
+        z.union([z.string(), z.strictObject({ measure: z.string(), label: label.optional() })]),
+      )
+      .min(1)
+      .optional(),
+    sort: query.optional(),
+    totals: z.boolean().optional(),
+    chart: z.enum(CHARTS).optional(),
   }),
 } as const;
 
@@ -161,6 +185,10 @@ const SYSTEM_TYPES: Record<string, FieldType | 'system'> = {
 };
 const FILTER_OPS = new Set(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'null']);
 const NUMERIC = new Set<string>(['int', 'decimal', 'money']);
+/** Field types a report (and the aggregate API) can group by. */
+const GROUPABLE = ['text', 'select', 'bool', 'link', 'int', 'date', 'datetime'];
+/** At most this many group_by fields in a report. */
+export const REPORT_MAX_GROUPS = 3;
 
 export interface ParsedViews {
   views: ViewDef[];
@@ -477,7 +505,89 @@ function checkView(
         ...copy(['date_field', 'end_field', 'color_by', 'filter']),
       } as ViewDef;
     }
+    case 'report':
+      return checkReport(src, at, base, v, fields);
   }
+}
+
+function checkReport(
+  src: SourceFile,
+  at: PathSeg[],
+  base: { object: string; name: string; label: I18nText },
+  v: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+): ViewDef {
+  const raw = v['group_by'];
+  const list = raw === undefined ? [] : Array.isArray(raw) ? (raw as string[]) : [raw as string];
+  const groups: ReportGroup[] = [];
+  const path = (i: number): PathSeg[] =>
+    Array.isArray(raw) ? [...at, 'group_by', i] : [...at, 'group_by'];
+  if (list.length > REPORT_MAX_GROUPS)
+    src.diag('VW008', [...at, 'group_by'], `${list.length} group_by fields`, {
+      hint: `at most ${REPORT_MAX_GROUPS}; use a filter or a second report`,
+    });
+  const seen = new Set<string>();
+  list.forEach((g, i) => {
+    const [field = '', by] = g.split(':');
+    if (seen.has(field)) src.diag('VW005', path(i), `'${field}' is listed twice`);
+    seen.add(field);
+    if (by !== undefined && !(DATE_UNITS as readonly string[]).includes(by)) {
+      src.diag('VW004', path(i), `unknown date unit '${by}'`, {
+        hint: `units: ${DATE_UNITS.join(', ')}`,
+      });
+      return;
+    }
+    fieldRef(
+      src,
+      path(i),
+      field,
+      fields,
+      by
+        ? { types: ['date', 'datetime'], what: `':${by}' needs a date field` }
+        : { types: GROUPABLE, what: `reports group by ${GROUPABLE.join('/')} fields` },
+    );
+    groups.push(by ? { field, by: by as DateUnit } : { field });
+  });
+  const measures = (
+    (v['measures'] as (string | { measure: string; label?: string })[]) ?? ['count']
+  ).map((m, i): ReportMeasure => {
+    const one = typeof m === 'string' ? { measure: m } : m;
+    checkMeasure(
+      src,
+      typeof m === 'string' ? [...at, 'measures', i] : [...at, 'measures', i, 'measure'],
+      one.measure,
+      fields,
+    );
+    return {
+      measure: one.measure,
+      ...(one.label !== undefined ? { label: i18n(one.label, one.measure) } : {}),
+    };
+  });
+  checkQuery(src, [...at, 'filter'], v['filter'] as string | undefined, 'filter', fields);
+  const sort = v['sort'] as string | undefined;
+  for (const key of sort?.split(',') ?? []) {
+    const k = key.replace(/^-/, '');
+    const ok = groups.some((g) => g.field === k) || measures.some((m) => m.measure === k);
+    if (!ok)
+      src.diag('VW004', [...at, 'sort'], `'${k}' is not a group or measure of the report`, {
+        hint: `sort by ${[...groups.map((g) => g.field), ...measures.map((m) => m.measure)].join(', ')}`,
+      });
+  }
+  if (v['chart'] !== undefined && !groups.length)
+    src.diag('VW004', [...at, 'chart'], 'a chart needs group_by', {
+      hint: 'add group_by: [<field>] or drop chart',
+    });
+  const out: ViewDef = {
+    ...base,
+    type: 'report',
+    group_by: groups,
+    measures,
+    totals: !!v['totals'],
+  };
+  if (v['filter'] !== undefined) out.filter = v['filter'] as string;
+  if (sort !== undefined) out.sort = sort;
+  if (v['chart'] !== undefined) out.chart = v['chart'] as 'bar';
+  return out;
 }
 
 function checkMeasure(

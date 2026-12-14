@@ -112,11 +112,24 @@ export interface DataSource {
   me(): Promise<Me>;
   /** Counts and sums (GET /<object>/_aggregate, D-059); `query` as the API takes it. */
   aggregate(object: string, query: string): Promise<AggregateRow[]>;
+  /** A report view computed by the server (GET /_reports/<object>/<view>, D-108); `query`: filters. */
+  report?(object: string, view: string, query: string): Promise<ReportData>;
   /** The caller's saved filters of an object and the shared ones (D-053). */
   filters(object: string): Promise<SavedFilter[]>;
   saveFilter(input: SavedFilterInput): Promise<SavedFilter>;
   updateFilter(id: string, patch: Partial<Omit<SavedFilterInput, 'object'>>): Promise<SavedFilter>;
   deleteFilter(id: string): Promise<void>;
+}
+
+/** A computed report (core `ReportResult`): rows of group keys and measure values. */
+export interface ReportData {
+  object: string;
+  view: string;
+  /** The filter applied (view filter with runtime filters on top). */
+  filter: string;
+  rows: { keys: (string | null)[]; values: (number | string | null)[] }[];
+  totals?: (number | string | null)[];
+  truncated: boolean;
 }
 
 /** One group of an aggregate: count as a number, sums and averages as decimal text. */
@@ -406,6 +419,15 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async me() {
       return (await call<{ data: Me }>('GET', '/_auth/me')).data;
+    },
+    async report(object, view, query) {
+      const q = query.replace(/^\?/, '');
+      return (
+        await call<{ data: ReportData }>(
+          'GET',
+          `/_reports/${enc(object)}/${enc(view)}${q ? `?${q}` : ''}`,
+        )
+      ).data;
     },
     async aggregate(object, query) {
       return (

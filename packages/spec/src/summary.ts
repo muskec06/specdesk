@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { z } from 'zod';
-import { CHARTS, DATE_UNITS, VIEW_SCHEMAS, VIEW_TYPES } from './views.js';
+import { CHARTS, DATE_UNITS, REPORT_MAX_GROUPS, VIEW_SCHEMAS, VIEW_TYPES } from './views.js';
 import {
   FIELD_SCHEMAS,
   FIELD_TYPES,
@@ -83,6 +83,7 @@ export function viewsSummary(): string {
     '  form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}',
     '  form related: [{object, link_field (link to this object), columns, sort}]',
     '  kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime',
+    `  report group_by: [<field> | <date field>:<unit>] (max ${REPORT_MAX_GROUPS}); measures: [<measure> | {measure, label}]; sort: group or measure, -desc; totals: true adds a total row; GET /api/v1/_reports/<object>/<view>?<filters>`,
     'views/_app.yaml: menu: [{group?: label, items: [<object> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>',
     `  blocks (one key each): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: ${CHARTS.join('|')}, group, by, measure} | list: {object, view, filter, limit} | links: [{label, to}]; width: 1..4`,
     `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query language`,

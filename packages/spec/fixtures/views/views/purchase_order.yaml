@@ -28,3 +28,12 @@ views:
     type: calendar
     date_field: date
     color_by: status
+  by_supplier:
+    type: report
+    label: { en: Orders by supplier, tr: Tedarikçiye göre siparişler }
+    filter: "status[ne]=draft"
+    group_by: [supplier, date:month]
+    measures: [count, { measure: "sum:total", label: { en: Total, tr: Toplam } }]
+    sort: -sum:total
+    totals: true
+    chart: bar

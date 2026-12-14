@@ -29,4 +29,4 @@ views/purchase_order.yaml:11 SD010 unknown key 'colour'
 views/purchase_order.yaml:14 VW003 'status' is select; calendars need a date or datetime field
   hint: use a field of type date/datetime
 views/purchase_order.yaml:16 VW007 unknown view type 'board'
-  hint: types: list, form, kanban, calendar, master_detail
+  hint: types: list, form, kanban, calendar, master_detail, report

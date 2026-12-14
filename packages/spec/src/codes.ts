@@ -328,7 +328,13 @@ export const CODES = {
     title: 'unknown view or block type',
     hint: 'use one of the listed types',
     explain:
-      "Object views have type list, form, kanban, calendar or master_detail. Page blocks are single-key maps: text, kpi, chart, list or links.\nExample: 'type: board' -> 'type: kanban'",
+      "Object views have type list, form, kanban, calendar, master_detail or report. Page blocks are single-key maps: text, kpi, chart, list or links.\nExample: 'type: board' -> 'type: kanban'",
+  },
+  VW008: {
+    title: 'report has too many groups',
+    hint: 'group a report by at most 3 fields',
+    explain:
+      "A report groups by up to 3 fields (dates by day, week, month, quarter or year); more makes a table nobody reads and a slow query.\nExample: 'group_by: [supplier, status, unit, order_date:month]' -> 'group_by: [supplier, order_date:month]'",
   },
 } as const;
 

@@ -12,6 +12,7 @@ export {
   type DashboardModel,
   type KpiModel,
 } from '../model/dashboard.js';
+export { loadReportView, type ReportViewModel } from '../model/report.js';
 export {
   CALENDAR_LIMIT,
   addDays,
@@ -29,6 +30,7 @@ export {
 export {
   renderBoard,
   renderCalendar,
+  renderReport,
   renderDashboard,
   renderInbox,
   renderForm,

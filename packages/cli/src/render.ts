@@ -25,6 +25,7 @@ import {
   loadFormView,
   loadBoardView,
   loadCalendarView,
+  loadReportView,
   loadDashboard,
   loadInbox,
   loadListView,
@@ -33,6 +34,7 @@ import {
   renderForm,
   renderBoard,
   renderCalendar,
+  renderReport,
   renderDashboard,
   renderInbox,
   renderList,
@@ -267,6 +269,11 @@ export async function renderCommand(
       if (view.type === 'calendar') {
         const vm = await loadCalendarView(source, model, object, viewName, query, o);
         return { code: 0, stdout: renderCalendar(vm, lang), stderr: '' };
+      }
+      if (view.type === 'report') {
+        if (detail) return usage(`unknown route '${route}'`);
+        const vm = await loadReportView(source, model, object, viewName, query, o);
+        return { code: 0, stdout: renderReport(vm), stderr: '' };
       }
       if (view.type === 'kanban') {
         const vm = await loadBoardView(source, model, object, viewName, query, o);

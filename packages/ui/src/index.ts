@@ -42,6 +42,7 @@ export {
   SourceError,
   createHttpSource,
   type AggregateRow,
+  type ReportData,
   type ApiIssue,
   type AppSource,
   type AuditEntry,
@@ -114,8 +115,10 @@ export {
   type CalendarMode,
   type CalendarViewModel,
 } from './model/calendar.js';
+export { loadReportView, type ReportViewModel } from './model/report.js';
 export {
   renderBoard,
+  renderReport,
   renderCalendar,
   renderDashboard,
   renderInbox,

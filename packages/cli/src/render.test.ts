@@ -27,6 +27,11 @@ const CASES: [string, string[]][] = [
     'po-calendar-week-tr',
     ['/purchase_order/views/schedule?_mode=week&_at=2027-01-14', '--lang', 'tr'],
   ],
+  ['po-report', ['/purchase_order/views/spend']],
+  [
+    'po-report-tr-filtered',
+    ['/purchase_order/views/spend?order_date[gte]=2027-01-10', '--lang', 'tr'],
+  ],
   ['supplier-browse', ['/supplier/views/browse/@1']],
   [
     'pr-list-requester-tr',

@@ -301,3 +301,25 @@ describe('aggregate API', () => {
     expect(firstError(await call('buyer', 'GET', '/ghost/_aggregate'))).toMatch(/^404 ghost AP003/);
   });
 });
+
+describe('report API', () => {
+  it('runs a report view with runtime filters and refuses other views', async () => {
+    const r = await call('buyer', 'GET', '/_reports/purchase_order/spend?status=draft');
+    expect(r.status).toBe(200);
+    expect(r.body['data']).toMatchObject({
+      object: 'purchase_order',
+      view: 'spend',
+      filter: 'status=draft',
+      truncated: false,
+    });
+    const data = r.body['data'] as { rows: unknown[]; totals: unknown[] };
+    expect(data.totals).toHaveLength(2);
+    expect(firstError(await call('buyer', 'GET', '/_reports/purchase_order/list'))).toBe(
+      "404 purchase_order.list AP003 no report 'list' on purchase_order",
+    );
+    expect(firstError(await call('buyer', 'GET', '/_reports/purchase_order/spend?sort=x'))).toBe(
+      "422 sort QL006 'sort' does not apply to a report",
+    );
+    expect((await call(undefined, 'GET', '/_reports/purchase_order/spend')).status).toBe(401);
+  });
+});

@@ -3,6 +3,7 @@ import type { InboxViewModel } from '../model/inbox.js';
 import type { BoardViewModel } from '../model/board.js';
 import type { CalendarViewModel } from '../model/calendar.js';
 import type { DashboardModel } from '../model/dashboard.js';
+import type { ReportViewModel } from '../model/report.js';
 import { markdownLines } from '../model/markdown.js';
 import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
 
@@ -240,5 +241,22 @@ export function renderInbox(vm: InboxViewModel): string {
   if (!vm.items.length) lines.push('  (no notifications)');
   for (const i of vm.items) lines.push(`  ${i.unread ? '*' : '-'} ${i.title} · ${i.object}`);
   if (vm.unread) lines.push('actions: open, mark read, mark all read');
+  return lines.join('\n');
+}
+
+/** Text form of a report view (D-108): the grouped table, then the total row. */
+export function renderReport(vm: ReportViewModel): string {
+  const head = [`[report ${vm.object}.${vm.view}] ${vm.title} · ${vm.rows.length} group(s)`];
+  if (vm.filter) head.push(`filter ${vm.filter}`);
+  if (vm.chart) head.push(`chart ${vm.chart}`);
+  const lines = [head.join(' · ')];
+  const rows = vm.rows.map((r) => r.cells);
+  if (vm.totals) {
+    const lead = Array.from({ length: vm.groups }, (_, i) => (i === 0 ? vm.totalLabel : ''));
+    rows.push(vm.groups ? [...lead, ...vm.totals] : vm.totals);
+  }
+  if (!rows.length) lines.push('(no rows)');
+  else lines.push(...table(vm.columns, rows));
+  if (vm.truncated) lines.push(`(only the first ${vm.rows.length} groups are shown)`);
   return lines.join('\n');
 }

@@ -1,0 +1,24 @@
+views/purchase_order.yaml:5 VW008 4 group_by fields
+  hint: at most 3; use a filter or a second report
+views/purchase_order.yaml:8 VW008 5 group_by fields
+  hint: at most 3; use a filter or a second report
+views/purchase_order.yaml:8 VW002 unknown field 'suplier'
+  hint: did you mean 'supplier'?
+views/purchase_order.yaml:8 VW003 'status' is select; ':month' needs a date field
+  hint: use a field of type date/datetime
+views/purchase_order.yaml:8 VW003 'total' is money; reports group by text/select/bool/link/int/date/datetime fields
+  hint: use a field of type text/select/bool/link/int/date/datetime
+views/purchase_order.yaml:8 VW004 unknown date unit 'fortnight'
+  hint: units: day, week, month, quarter, year
+views/purchase_order.yaml:8 VW003 'lines' is table; reports group by text/select/bool/link/int/date/datetime fields
+  hint: use a field of type text/select/bool/link/int/date/datetime
+views/purchase_order.yaml:9 VW003 'status' is select; sum needs a number field
+  hint: use a field of type int/decimal/money
+views/purchase_order.yaml:9 VW004 invalid measure 'median:total'
+  hint: count or sum|avg|min|max:<field>
+views/purchase_order.yaml:10 VW004 'sum:total' is not a group or measure of the report
+  hint: sort by suplier, status, total, lines, count, sum:status, avg:total, median:total
+views/purchase_order.yaml:11 SD013 'pie' not allowed in 'chart'; expected bar|line|donut
+  hint: use one of the allowed values
+views/purchase_order.yaml:15 VW004 a chart needs group_by
+  hint: add group_by: [<field>] or drop chart

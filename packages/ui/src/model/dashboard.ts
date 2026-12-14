@@ -127,14 +127,14 @@ export function periodLabel(key: string, unit: DateUnit, lang: Lang): string {
 }
 
 /** `count` or `sum:field` → the aggregate parameter and the field measured. */
-function measureOf(measure: string): { param: string; fn: string; field?: string } {
+export function measureOf(measure: string): { param: string; fn: string; field?: string } {
   const [fn = 'count', field] = measure.split(':');
   return fn === 'count' || !field
     ? { param: 'count', fn: 'count' }
     : { param: `${fn}=${field}`, fn, field };
 }
 
-const COUNT_FIELD: Field = {
+export const COUNT_FIELD: Field = {
   name: 'count',
   type: 'int',
   label: { en: 'Count', tr: 'Adet' },

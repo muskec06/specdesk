@@ -12,6 +12,7 @@ import {
   emailOutboxChannel,
   inAppChannel,
   parseAggregate,
+  runReport,
   parseQuery,
   exportRows,
   importRows,
@@ -213,6 +214,31 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         await filters.remove(req.ctx, req.params.id);
         return reply.code(204).send();
       });
+
+      api.get<{ Params: { object: string; view: string } }>(
+        '/_reports/:object/:view',
+        async (req) => {
+          const def = object(req.params.object);
+          const view = model.views?.find(
+            (v) => v.object === def.name && v.name === req.params.view,
+          );
+          if (view?.type !== 'report')
+            throw new ApiError(
+              `${def.name}.${req.params.view}`,
+              'AP003',
+              `no report '${req.params.view}' on ${def.name}`,
+            );
+          const r = await runReport(
+            records,
+            req.ctx,
+            def,
+            view,
+            new URLSearchParams(req.url.split('?')[1] ?? ''),
+          );
+          if (Array.isArray(r)) throw new QueryError(r);
+          return { data: r };
+        },
+      );
 
       api.get<{ Params: { object: string } }>('/:object/_aggregate', async (req) => {
         const def = object(req.params.object);
