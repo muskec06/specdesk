@@ -336,6 +336,12 @@ export const CODES = {
     explain:
       "A report groups by up to 3 fields (dates by day, week, month, quarter or year); more makes a table nobody reads and a slow query.\nExample: 'group_by: [supplier, status, unit, order_date:month]' -> 'group_by: [supplier, order_date:month]'",
   },
+  IN001: {
+    title: 'missing translation (warning)',
+    hint: 'add the language to the text, or use specdesk i18n export/import',
+    explain:
+      "app.yaml `languages` lists the app's languages (first = default). Every label, title, footer and page text should have each of them; a missing one shows another language. This is a warning: the app still runs.\nExample: 'label: { en: Supplier }' -> 'label: { en: Supplier, tr: Tedarikçi }'",
+  },
 } as const;
 
 export type Code = keyof typeof CODES;

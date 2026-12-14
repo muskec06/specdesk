@@ -77,6 +77,19 @@ export type PatchOp = {
 function valueNode(doc: Document, parent: unknown, value: unknown, existing?: unknown): unknown {
   if (value === null || typeof value !== 'object') return value;
   const node = doc.createNode(value);
+  // A language map ({ en: ..., tr: ... }) stays on one line when short, as the specs write it.
+  if (
+    isMap(node) &&
+    node.items.length > 0 &&
+    node.items.every((p: Pair) => {
+      const k: unknown = p.key;
+      return isScalar(k) && /^[a-z]{2}$/.test(String(k.value)) && isScalar(p.value);
+    }) &&
+    JSON.stringify(value).length <= 80
+  ) {
+    node.flow = true;
+    return node;
+  }
   // Replacing a list or map whose items were one-line collections: new items look the same.
   if ((isSeq(existing) || isMap(existing)) && (isSeq(node) || isMap(node))) {
     const old = existing.items.map((i) => (isPair(i) ? i.value : i));

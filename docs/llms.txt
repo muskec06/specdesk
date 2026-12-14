@@ -31,6 +31,7 @@ specdesk check <dir> | schema [views|workflow] | explain [code]
 specdesk scaffold app <dir> | object <dir> <name> --fields "..." | hook <dir> <object> <event> <name>
 specdesk scaffold workflow <dir> <object> --states a,b,c
 specdesk db plan|apply <dir> --pglite <path> | render --text <dir> <route> | serve <dir> | mcp <dir>
+specdesk print <dir> <object> <id> --out f.pdf | i18n export|import <dir> --lang tr (app.yaml languages)
 
 ## Compact fields (scaffold object)
 `name:type` then `>target` (link), `=a|b|c` (select), `!` (required), comma separated.
@@ -48,7 +49,7 @@ Types: text longtext int decimal money bool date datetime select link attachment
 ## Code families
 SD spec, EX expressions, VW views, WF workflows, HK hooks, JB jobs, SC scaffold, FL files,
 DV validation, DA data, IM import, PE permissions, QL list queries, MG migrations, PL platform, AU/AP API,
-ST studio, UI browser.
+ST studio, UI browser, IN translations (warnings).
 
 ## Routes for render
 / (navigation), /<object>, /<object>/new, /<object>/@1 (first record), /<object>/views/<view>,

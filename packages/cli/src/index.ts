@@ -14,6 +14,7 @@ import {
 } from '@specdesk/spec';
 import { adminCommand } from './admin.js';
 import { dbCommand } from './db.js';
+import { i18nCommand } from './i18n.js';
 import { printCommand, renderCommand } from './render.js';
 import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
 import { dataCommand } from './data.js';
@@ -56,6 +57,8 @@ const USAGE = [
   '  jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now',
   '  data export|import <dir> <object> [<file.csv>] --user <email>',
   '                                 rows to CSV/JSON, or CSV into the app (run for options)',
+  '  i18n export|import <dir> --lang <l>',
+  '                                 texts as CSV for translators, or the CSV back into the spec',
   '  openapi <dir>                  print the OpenAPI 3.1 document of the REST API',
   '  mcp <dir> [--pglite <path> --user <email>]',
   '                                 serve the app as MCP tools over stdio (for agents)',
@@ -74,6 +77,7 @@ const COMMANDS = [
   'admin',
   'openapi',
   'print',
+  'i18n',
   'jobs',
   'data',
   'mcp',
@@ -134,6 +138,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return renderCommand(rest);
     case 'print':
       return printCommand(rest);
+    case 'i18n':
+      return i18nCommand(rest);
     case 'mcp':
       return mcpCommand(rest, run, version());
     case 'serve': {
@@ -186,23 +192,32 @@ export async function checkDir(
   dir: string,
   opts: { json?: boolean; all?: boolean; overrides?: Record<string, string> } = {},
 ): Promise<CliResult> {
-  const { model, diagnostics } = await loadSpecDir(dir, opts.overrides);
+  const { model, diagnostics, warnings = [] } = await loadSpecDir(dir, opts.overrides);
   const files = new Set(diagnostics.map((d) => d.file)).size;
   const summary = model
     ? `ok ${model.app.name}: ${model.objects.length} objects, ${countFields(model.objects)} fields${model.views?.length ? `, ${model.views.length} views` : ''}${model.pages?.length ? `, ${model.pages.length} page${model.pages.length === 1 ? '' : 's'}` : ''}`
     : `${diagnostics.length} error${diagnostics.length === 1 ? '' : 's'} in ${files} file${files === 1 ? '' : 's'}`;
   const code = model ? 0 : 1;
+  const warned = warnings.length
+    ? `${summary}; ${warnings.length} warning${warnings.length === 1 ? '' : 's'}`
+    : summary;
 
   if (opts.json) {
-    const out = { ok: code === 0, summary, diagnostics: diagnostics.map(jsonDiagnostic) };
+    const out = {
+      ok: code === 0,
+      summary: warned,
+      diagnostics: diagnostics.map(jsonDiagnostic),
+      ...(warnings.length ? { warnings: warnings.map(jsonDiagnostic) } : {}),
+    };
     return { code, stdout: JSON.stringify(out), stderr: '' };
   }
   const limit = opts.all ? Infinity : DEFAULT_LIMIT;
-  const lines = diagnostics.slice(0, limit).map(formatDiagnostic);
-  if (diagnostics.length > limit) {
-    lines.push(`... ${diagnostics.length - limit} more (use --all)`);
+  const all = [...diagnostics, ...warnings];
+  const lines = all.slice(0, limit).map(formatDiagnostic);
+  if (all.length > limit) {
+    lines.push(`... ${all.length - limit} more (use --all)`);
   }
-  lines.push(summary);
+  lines.push(warned);
   return { code, stdout: lines.join('\n'), stderr: '' };
 }
 

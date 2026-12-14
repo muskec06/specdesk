@@ -1,0 +1,4 @@
+app: library
+label: { en: Library, tr: Kütüphane }
+languages: [en, tr]
+roles: [librarian]

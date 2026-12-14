@@ -1,0 +1,18 @@
+object: book
+label: Book
+fields:
+  title: text
+  shelf: { type: text, label: { en: Shelf } }
+  status:
+    type: select
+    label: { en: Status, tr: Durum }
+    readonly: true
+    options: [open, closed]
+permissions:
+  librarian: all
+workflow:
+  field: status
+  transitions:
+    close:
+      { from: open, to: closed, roles: [librarian], label: { en: Close, tr: Kapat },
+        notify: [{ to: librarian, title: "{record_name} closed" }] }

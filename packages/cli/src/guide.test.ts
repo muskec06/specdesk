@@ -32,7 +32,7 @@ describe('agent guide (llms.txt)', () => {
     const usage = (await run(['--help'])).stdout;
     const cli = text.slice(text.indexOf('## CLI'), text.indexOf('## Compact'));
     const scaffold = (await run(['scaffold'])).stdout;
-    for (const cmd of cli.matchAll(/(?:^specdesk |\| )([a-z]+)/gm))
+    for (const cmd of cli.matchAll(/(?:^specdesk |\| )([a-z0-9]+)/gm))
       expect(`${usage}\n${scaffold.replace(/scaffold /g, '  ')}`, `command ${cmd[1]}`).toContain(
         `  ${cmd[1]} `,
       );

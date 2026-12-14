@@ -1,0 +1,8 @@
+object: book
+views:
+  card:
+    type: print
+    label: { en: Card, tr: Kart }
+    title: { tr: Kitap kartı }
+    sections: [{ fields: [title, shelf] }]
+    footer: Thanks

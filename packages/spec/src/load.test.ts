@@ -41,7 +41,9 @@ describe('golden spec cases', () => {
     it(name, () => {
       const dir = join(FIXTURES, name);
       const result = loadSpec(readCase(dir));
-      const text = result.diagnostics.map(formatDiagnostic).join('\n');
+      const text = [...result.diagnostics, ...(result.warnings ?? [])]
+        .map(formatDiagnostic)
+        .join('\n');
       golden(join(dir, 'expected.txt'), text ? text + '\n' : '');
       if (result.model) golden(join(dir, 'canonical.json'), toCanonicalJson(result.model));
       expect(result.model === undefined).toBe(result.diagnostics.length > 0);
@@ -89,7 +91,7 @@ describe('diagnostic format', () => {
   it('is file:line CODE message with a hint line', () => {
     const r = loadSpec([{ path: 'app.yaml', text: 'app: x\nfoo: 1\n' }]);
     expect(r.diagnostics.map(formatDiagnostic)).toEqual([
-      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, currency, company, jobs",
+      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, currency, languages, company, jobs",
     ]);
   });
 });

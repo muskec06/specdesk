@@ -1,0 +1,145 @@
+{
+  "specVersion": 0,
+  "app": {
+    "name": "library",
+    "label": {
+      "en": "Library",
+      "tr": "Kütüphane"
+    },
+    "roles": [
+      "librarian"
+    ],
+    "languages": [
+      "en",
+      "tr"
+    ]
+  },
+  "objects": [
+    {
+      "name": "book",
+      "label": {
+        "en": "Book"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "label": {
+            "en": "Title"
+          },
+          "required": false,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false
+        },
+        {
+          "name": "shelf",
+          "type": "text",
+          "label": {
+            "en": "Shelf"
+          },
+          "required": false,
+          "readonly": false,
+          "hidden": false,
+          "unique": false,
+          "index": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "label": {
+            "en": "Status",
+            "tr": "Durum"
+          },
+          "required": false,
+          "readonly": true,
+          "hidden": false,
+          "unique": false,
+          "index": false,
+          "options": [
+            {
+              "value": "open",
+              "label": {
+                "en": "Open"
+              }
+            },
+            {
+              "value": "closed",
+              "label": {
+                "en": "Closed"
+              }
+            }
+          ]
+        }
+      ],
+      "permissions": {
+        "librarian": {
+          "ops": [
+            "read",
+            "create",
+            "update",
+            "delete"
+          ]
+        }
+      },
+      "workflow": {
+        "field": "status",
+        "initial": "open",
+        "final": [
+          "closed"
+        ],
+        "transitions": [
+          {
+            "name": "close",
+            "label": {
+              "en": "Close",
+              "tr": "Kapat"
+            },
+            "from": [
+              "open"
+            ],
+            "to": "closed",
+            "roles": [
+              "librarian"
+            ],
+            "notify": [
+              {
+                "to": "librarian",
+                "title": "{record_name} closed"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "views": [
+    {
+      "object": "book",
+      "name": "card",
+      "label": {
+        "en": "Card",
+        "tr": "Kart"
+      },
+      "type": "print",
+      "header": [],
+      "sections": [
+        {
+          "fields": [
+            "title",
+            "shelf"
+          ]
+        }
+      ],
+      "tables": [],
+      "totals": [],
+      "title": {
+        "tr": "Kitap kartı"
+      },
+      "footer": {
+        "en": "Thanks"
+      }
+    }
+  ]
+}

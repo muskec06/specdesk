@@ -34,6 +34,7 @@ import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
+import { checkTranslations } from './i18n.js';
 import { parseSize, validAccept } from './files.js';
 
 export interface SpecSource {
@@ -46,6 +47,8 @@ export interface LoadResult {
   /** Present only when there are no diagnostics. */
   model?: SpecModel;
   diagnostics: Diagnostic[];
+  /** Problems that do not stop the app (IN001), only with a model. */
+  warnings?: Diagnostic[];
 }
 
 export interface ParsedField {
@@ -127,7 +130,9 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   if (views.views.length) model.views = views.views;
   if (views.menu) model.menu = views.menu;
   if (views.pages) model.pages = views.pages;
-  return { diagnostics, model };
+  const languages = model.app.languages;
+  const warnings = languages ? sortDiagnostics(checkTranslations(files, languages)) : [];
+  return warnings.length ? { diagnostics, model, warnings } : { diagnostics, model };
 }
 
 /** Names and types of an object's top-level fields, for the view checks. */
@@ -717,6 +722,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
   const appDef: AppDef = { name: app.app, label: i18n(app.label, app.app), roles };
   if (app.description !== undefined) appDef.description = app.description;
   if (app.currency !== undefined) appDef.currency = app.currency;
+  if (app.languages !== undefined) appDef.languages = [...app.languages];
   if (app.company) {
     const { name: company, address, logo } = app.company;
     appDef.company = {

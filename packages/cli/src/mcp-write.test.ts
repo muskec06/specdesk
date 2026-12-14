@@ -79,7 +79,7 @@ describe('specdesk mcp (write tools)', () => {
       ],
     });
     expect(r.text).toMatch(
-      /^added fields.tag_name.max_length\nreplaced permissions.buyer\nremoved label.tr\nwrote objects\/tag.yaml\nok /,
+      /^added fields.tag_name.max_length\nreplaced permissions.buyer\nremoved label.tr\nwrote objects\/tag.yaml\n(?:.*\n)*ok /,
     );
     const out = read('objects/tag.yaml');
     expect(out).toMatch(/^# tags for items\n/);
@@ -117,7 +117,10 @@ describe('specdesk mcp (write tools)', () => {
       path: 'hooks/tag.ts',
       code: "export function tidy(_ctx: unknown, doc: Record<string, unknown>): void {\n  doc['tag_name'] = String(doc['tag_name']).trim();\n}\n",
     });
-    expect(ok).toEqual({ text: expect.stringMatching(/^wrote hooks\/tag.ts\nok /), error: false });
+    expect(ok).toEqual({
+      text: expect.stringMatching(/^wrote hooks\/tag.ts\n(?:.*\n)*ok /),
+      error: false,
+    });
   });
 
   it('spec_write with empty yaml deletes a spec file', async () => {
@@ -130,7 +133,7 @@ describe('specdesk mcp (write tools)', () => {
       error: false,
     });
     const r = await call('spec_write', { path: 'objects/gone.yaml', yaml: '' });
-    expect(r.text).toMatch(/^deleted objects\/gone.yaml, views\/gone.yaml\nok /);
+    expect(r.text).toMatch(/^deleted objects\/gone.yaml, views\/gone.yaml\n(?:.*\n)*ok /);
     expect(() => read('objects/gone.yaml')).toThrow();
     expect((await call('spec_write', { path: 'objects/gone.yaml', yaml: '' })).error).toBe(true);
   });

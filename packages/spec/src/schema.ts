@@ -244,6 +244,12 @@ export const appSchema = z.strictObject({
     .string()
     .regex(/^[A-Z]{3}$/)
     .optional(),
+  /** The app's languages, first = default (D-115); texts missing one get IN001 warnings. */
+  languages: z
+    .array(z.string().regex(/^[a-z]{2}$/))
+    .min(1)
+    .refine((a) => new Set(a).size === a.length, 'a language is listed twice')
+    .optional(),
   /** Shown on print formats (D-111); logo: an image under the app's assets/. */
   company: z
     .strictObject({

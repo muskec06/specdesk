@@ -99,6 +99,8 @@ export interface AppDef {
   description?: string;
   roles: string[];
   currency?: string;
+  /** Declared languages, first = default (D-115). */
+  languages?: string[];
   /** Company shown on print formats (D-111). */
   company?: { name: string; address?: string; logo?: string };
   /** Scheduled hooks in spec order (D-078). */

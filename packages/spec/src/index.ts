@@ -25,6 +25,7 @@ export * from './compute.js';
 export { BLOCK_KINDS, PAGE_TYPES, VIEW_TYPES } from './views.js';
 export { QUERY_SYNTAX, schemaSummary, viewsSummary, workflowSummary } from './summary.js';
 export { didYouMean } from './util.js';
+export { checkTranslations, textEntries, type TextEntry } from './i18n.js';
 export * from './transitions.js';
 export * from './cron.js';
 export * from './files.js';

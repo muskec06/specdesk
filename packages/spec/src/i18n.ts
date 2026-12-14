@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Translatable texts of spec files (D-115): labels, titles, footers and page texts. The
+ * checker warns about missing declared languages; `specdesk i18n` exports and imports them.
+ */
+import type { Diagnostic } from './diagnostics.js';
+import type { PathSeg, SourceFile } from './source.js';
+import { isPlainObject } from './util.js';
+
+const TEXT_KEYS = new Set(['label', 'title', 'footer', 'text']);
+/** Maps whose keys are names (a field called `title` is not a text). */
+const NAME_MAPS = new Set(['fields', 'views', 'transitions', 'jobs', 'permissions', 'hooks']);
+const LANG = /^[a-z]{2}$/;
+
+export interface TextEntry {
+  path: PathSeg[];
+  /** Language → text; a plain string counts as English. */
+  text: Record<string, string>;
+  /** Written as a plain string, not a language map. */
+  plain: boolean;
+}
+
+function isTextMap(v: unknown): v is Record<string, string> {
+  return (
+    isPlainObject(v) &&
+    Object.keys(v).length > 0 &&
+    Object.entries(v).every(([k, x]) => LANG.test(k) && typeof x === 'string')
+  );
+}
+
+/** Every translatable text of a parsed spec file, in document order. */
+export function textEntries(data: unknown): TextEntry[] {
+  const out: TextEntry[] = [];
+  const walk = (node: unknown, path: PathSeg[], names: boolean) => {
+    if (Array.isArray(node)) node.forEach((v, i) => walk(v, [...path, i], false));
+    else if (isPlainObject(node))
+      for (const [k, v] of Object.entries(node)) {
+        if (k === 'notify') continue; // notification titles are templates, not labels
+        if (!names && TEXT_KEYS.has(k) && typeof v === 'string')
+          out.push({ path: [...path, k], text: { en: v }, plain: true });
+        else if (!names && TEXT_KEYS.has(k) && isTextMap(v))
+          out.push({ path: [...path, k], text: { ...v }, plain: false });
+        else walk(v, [...path, k], NAME_MAPS.has(k));
+      }
+  };
+  walk(data, [], false);
+  return out;
+}
+
+/** IN001 warnings: texts that lack one of the app's declared languages. */
+export function checkTranslations(files: readonly SourceFile[], languages: readonly string[]) {
+  const out: Diagnostic[] = [];
+  for (const src of files) {
+    if (src.data === undefined) continue;
+    for (const e of textEntries(src.data)) {
+      const missing = languages.filter((l) => !e.text[l]?.trim());
+      if (!missing.length) continue;
+      const { line, col } = src.at(e.path);
+      const what = e.path
+        .filter((p) => typeof p === 'string')
+        .slice(-2)
+        .join('.');
+      out.push({
+        file: src.path,
+        line,
+        col,
+        code: 'IN001',
+        message: `${what} has no ${missing.map((l) => `'${l}'`).join(', ')} text`,
+      });
+    }
+  }
+  return out;
+}

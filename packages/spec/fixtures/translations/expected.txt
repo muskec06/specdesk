@@ -1,0 +1,8 @@
+objects/book.yaml:2 IN001 label has no 'tr' text
+  hint: add the language to the text, or use specdesk i18n export/import
+objects/book.yaml:5 IN001 shelf.label has no 'tr' text
+  hint: add the language to the text, or use specdesk i18n export/import
+views/book.yaml:6 IN001 card.title has no 'en' text
+  hint: add the language to the text, or use specdesk i18n export/import
+views/book.yaml:8 IN001 card.footer has no 'tr' text
+  hint: add the language to the text, or use specdesk i18n export/import
