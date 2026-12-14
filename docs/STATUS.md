@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/05
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-8/06
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-14 Phase 8 interim](reports/2026-12-14-faz-8-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
 
@@ -32,7 +32,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-export](steps/faz-8/03-export.md) | done | c4e81d6 |
 | [04a-import-core](steps/faz-8/04a-import-core.md) | done | fff409d |
 | [04b-import-ui](steps/faz-8/04b-import-ui.md) | done | 5dae491 |
-| [05-report-spec](steps/faz-8/05-report-spec.md) | pending | |
+| [05-report-spec](steps/faz-8/05-report-spec.md) | done | 3920a2f |
 | [06-report-ui](steps/faz-8/06-report-ui.md) | pending | |
 | [07-print-format](steps/faz-8/07-print-format.md) | pending | |
 | [08-pdf](steps/faz-8/08-pdf.md) | pending | |
@@ -41,6 +41,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-report-spec — done (3920a2f)
+- Has: spec ReportViewDef + checkReport (views.ts, VW008); core data/report.ts (runReport, reportQuery, reportFilter), records.aggregate `groups`/`limit`/`keys`; server GET /_reports/<object>/<view>; ui model/report.ts (loadReportView), renderReport, DataSource.report?; example purchase_order.spend
+- Next step uses: `source.report(object, view, query) → ReportData`; `loadReportView(...) → ReportViewModel {columns, rows[{keys, cells, values}], totals, totalLabel, chart}`
+- Run: pnpm specdesk render --text examples/purchasing /purchase_order/views/spend
+- Decision: D-108 (route /_reports/<object>/<view>; runtime filter replaces the view filter on its field)
+- Open: fake source has no report(); report views are not list tabs and the app has no report route yet (06); sort after the 200-group limit
 
 ### 04b-import-ui — done (5dae491)
 - Has: ui/app/import-dialog.tsx (ImportDialog, importKeys); list.tsx "Import CSV" button (create permission); AppSource.importCsv (http POST /<object>/_import, text/csv); fake-source fakeImport; i18n import.*
@@ -55,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/core/src/data/import.test.ts
 - Decision: D-106; interim report docs/reports/2026-12-14-faz-8-ara.md
 - Open: dry run runs hooks too; MCP tools/list budget now 4.7 KB
-
-### 03-export — done (c4e81d6)
-- What's there: core data/export.ts (exportRows async generator, exportFields, EXPORT_FORMATS); server GET /<object>?format= (sendExport, streamed); cli data.ts (specdesk data export … --user); ui list "Export CSV" link (AppSource.exportUrl)
-- Next step uses: exportFields(def) and the CSV shape (record_name + labelled columns, link titles) for the import round trip; `specdesk data` command for `data import`
-- Run: npx vitest run --project node packages/server/src/export.test.ts packages/cli/src/data.test.ts
-- Decision: D-105
-- Open: XLSX not done (needs a library decision); export header record_name is not translated
 
 ## Tried and dropped
 - (none)

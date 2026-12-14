@@ -15,3 +15,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/file-field.test.tsx
 - Decision: D-104 (immediate saves, status line instead of byte progress)
 - Open: list default columns still skip attachments (add the column in a view to see thumbnails); smoke step 11-attachment
+
+### 03-export — done (c4e81d6)
+- What's there: core data/export.ts (exportRows async generator, exportFields, EXPORT_FORMATS); server GET /<object>?format= (sendExport, streamed); cli data.ts (specdesk data export … --user); ui list "Export CSV" link (AppSource.exportUrl)
+- Next step uses: exportFields(def) and the CSV shape (record_name + labelled columns, link titles) for the import round trip; `specdesk data` command for `data import`
+- Run: npx vitest run --project node packages/server/src/export.test.ts packages/cli/src/data.test.ts
+- Decision: D-105
+- Open: XLSX not done (needs a library decision); export header record_name is not translated
