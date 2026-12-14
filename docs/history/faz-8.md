@@ -127,3 +127,10 @@ Old handoff notes moved out of STATUS.md.
 | [09b-ui-i18n](steps/faz-8/09b-ui-i18n.md) | done | 5e1fc3b |
 | [10-phase-8-e2e](steps/faz-8/10-phase-8-e2e.md) | done | 40a127e |
 | [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | done | c4738a9 |
+
+### 09b-ui-i18n — done (5e1fc3b)
+- Has: platform userLang/setUserLang, PATCH /_auth/me {lang}, Me.lang, AppSource.setLang; i18n appLangs/LANG_NAMES, AppState.langs; object-editor labelText/labelOps (labelMissing, labelFallback), studio check warnings list (StudioCheck.warnings).
+- Next step uses: the phase-8 e2e can switch language through the shell button (saved on the user).
+- Run: npx vitest run --project ui packages/ui/src/app/app.test.tsx
+- Decision: D-116.
+- Open: view/page/menu editors do not show missing-language markers yet; formats already follow the language (Intl via LOCALES).
