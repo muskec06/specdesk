@@ -16,10 +16,13 @@ import {
   type HookDoc,
   type HookRecords,
   type Hooks,
+  type PdfRenderer,
 } from '../hooks/types.js';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import { createNotifier, fillTitle, membersWithRole, type Notifier } from '../notify/notify.js';
 import type { Db, Row } from '../db/types.js';
+import { createFileService } from '../files/service.js';
+import type { FileStore } from '../files/store.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
 import { AGGREGATE_GROUPS, type AggregateQuery, type AggregateRow } from './aggregate.js';
 import { diffRecords, readAudit, writeAudit, type AuditAction, type AuditEntry } from './audit.js';
@@ -144,7 +147,7 @@ interface ObjectInfo {
 export function createRecordService(
   db: Db,
   model: SpecModel,
-  opts: { hooks?: Hooks; notifier?: Notifier } = {},
+  opts: { hooks?: Hooks; notifier?: Notifier; pdf?: PdfRenderer; files?: FileStore } = {},
 ): RecordService {
   const notifier = opts.notifier ?? createNotifier();
   const physical: PhysicalSchema = physicalOf(model);
@@ -488,6 +491,30 @@ export function createRecordService(
     if (ctx.userId !== undefined) hctx.userId = ctx.userId;
     if (ctx.roles !== undefined) hctx.roles = ctx.roles;
     if (transition !== undefined) hctx.transition = transition;
+    const { pdf, files } = opts;
+    if (pdf && files)
+      hctx.attachPdf = async (field, o = {}) => {
+        const id = typeof doc['id'] === 'string' ? doc['id'] : undefined;
+        if (!id)
+          throw new Error('attachPdf needs a saved record (after_save or a transition hook)');
+        const lang = o.lang ?? 'en';
+        const paper = o.paper ?? 'A4';
+        const bytes = await pdf(
+          tx,
+          sys,
+          object,
+          id,
+          o.view ? { view: o.view, lang, paper } : { lang, paper },
+        );
+        if (!bytes) throw new Error(`no ${object} ${id} to print`);
+        // The platform's own file write runs no hooks, so an after_save hook cannot loop.
+        const quiet = createRecordService(tx, model, { notifier });
+        return createFileService(model, quiet, files).upload(sys, object, id, field, {
+          name: o.name ?? `${String(doc['record_name'] ?? id)}.pdf`,
+          type: 'application/pdf',
+          data: bytes,
+        });
+      };
     for (const h of list) {
       try {
         await h.fn(hctx, doc, prev);

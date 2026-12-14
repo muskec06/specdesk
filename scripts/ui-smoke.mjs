@@ -205,6 +205,11 @@ try {
   if (!(await sheet.getByRole('img').evaluate((img) => img.naturalWidth > 0)))
     throw new Error('print page: company logo did not load');
   await page.screenshot({ path: `${out}/13-print.png`, fullPage: true });
+  const pdfHref = await page.getByRole('link', { name: 'Download PDF' }).getAttribute('href');
+  const pdfRes = await page.request.get(new URL(pdfHref, base).toString());
+  const pdfHead = (await pdfRes.body()).subarray(0, 5).toString();
+  if (pdfRes.status() !== 200 || pdfHead !== '%PDF-')
+    throw new Error(`print page: PDF download failed (${pdfRes.status()} ${pdfHead})`);
   await page.emulateMedia({ media: 'print' });
   if (await page.getByRole('toolbar').isVisible()) throw new Error('print toolbar shows on paper');
   await page.emulateMedia({ media: 'screen' });

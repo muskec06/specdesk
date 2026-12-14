@@ -127,10 +127,24 @@ export function PrintPage() {
             <option value="tr">Türkçe</option>
           </select>
         </label>
+        {q.data && source.pdfUrl ? (
+          <Button asChild size="sm" variant="secondary" className="ml-auto">
+            <a
+              href={source.pdfUrl(object, id, {
+                ...(q.data.view ? { view: q.data.view } : {}),
+                lang,
+                paper,
+              })}
+              download={`${q.data.recordName}.pdf`}
+            >
+              {t('print.pdf', lang)}
+            </a>
+          </Button>
+        ) : null}
         <Button
           size="sm"
           variant="primary"
-          className="ml-auto"
+          className={q.data && source.pdfUrl ? undefined : 'ml-auto'}
           disabled={!q.data}
           onClick={() => window.print()}
         >

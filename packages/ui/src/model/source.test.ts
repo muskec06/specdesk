@@ -80,6 +80,9 @@ describe('createHttpSource', () => {
     expect(s.fileUrl!('item', 'i1', 'image')).toBe('/api/v1/item/i1/files/image');
     expect(s.fileUrl!('pr', 'r1', 'attachments', 'f1')).toBe('/api/v1/pr/r1/files/attachments/f1');
     expect(s.assetUrl!('assets/logo.svg')).toBe('/_app-assets/logo.svg');
+    expect(s.pdfUrl!('po', 'p1', { view: 'order_print', lang: 'tr', paper: 'A4' })).toBe(
+      '/api/v1/po/p1/pdf/order_print?lang=tr&paper=A4',
+    );
     expect(createHttpSource({ baseUrl: 'http://h:1/api/v1/' }).assetUrl!('assets/a b.png')).toBe(
       'http://h:1/_app-assets/a%20b.png',
     );

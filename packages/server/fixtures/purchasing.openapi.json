@@ -1624,6 +1624,77 @@
         }
       }
     },
+    "/item/{id}/pdf": {
+      "get": {
+        "operationId": "pdf_item",
+        "tags": [
+          "item"
+        ],
+        "summary": "A Item record as PDF",
+        "description": "The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
+            }
+          },
+          {
+            "name": "paper",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "A4",
+                "Letter"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/purchase_order/_aggregate": {
       "get": {
         "operationId": "aggregate_purchase_order",
@@ -2358,6 +2429,77 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_order/{id}/pdf": {
+      "get": {
+        "operationId": "pdf_purchase_order",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "A Purchase Order record as PDF",
+        "description": "The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
+            }
+          },
+          {
+            "name": "paper",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "A4",
+                "Letter"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -3206,6 +3348,77 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request/{id}/pdf": {
+      "get": {
+        "operationId": "pdf_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "A Purchase Request record as PDF",
+        "description": "The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
+            }
+          },
+          {
+            "name": "paper",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "A4",
+                "Letter"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -4084,6 +4297,77 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/supplier/{id}/pdf": {
+      "get": {
+        "operationId": "pdf_supplier",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "A Supplier record as PDF",
+        "description": "The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
+            }
+          },
+          {
+            "name": "paper",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "A4",
+                "Letter"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }

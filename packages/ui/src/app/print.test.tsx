@@ -85,6 +85,9 @@ describe('print page', () => {
     expect(within(doc).getByText('Please quote the order number on your invoice.')).toBeTruthy();
     expect(document.querySelector('style')!.textContent).toContain('@page { size: A4;');
     expect(document.documentElement.dataset['theme']).toBe('light');
+    expect(screen.getByRole('link', { name: 'Download PDF' }).getAttribute('href')).toBe(
+      '/pdf/purchase_order/p1/order_print?lang=en&paper=A4',
+    );
   });
 
   it('switches paper and language, and links back to the record', async () => {
@@ -92,6 +95,9 @@ describe('print page', () => {
     await screen.findByRole('heading', { level: 1, name: 'Purchase Order PO-1' });
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Paper' }), 'Letter');
     expect(document.querySelector('style')!.textContent).toContain('@page { size: Letter;');
+    expect(screen.getByRole('link', { name: 'Download PDF' }).getAttribute('href')).toContain(
+      'paper=Letter',
+    );
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'tr');
     await screen.findByText('Lütfen faturanızda sipariş numarasını belirtin.');
     await userEvent.click(screen.getByRole('link', { name: /Kayda dön/ }));

@@ -2,7 +2,8 @@
 /** The hook contract (D-064): what a hook in hooks/<object>.ts receives. */
 import type { HookEvent } from '@specdesk/spec';
 import type { ListQuery } from '../data/query.js';
-import type { Doc, Input, ListResult } from '../data/records.js';
+import type { Ctx, Doc, Input, ListResult } from '../data/records.js';
+import type { Db } from '../db/types.js';
 
 export type HookDoc = Record<string, unknown>;
 
@@ -29,7 +30,34 @@ export interface HookContext {
   fail(field: string, code: string, message: string): never;
   /** Notifies a user or every member with a role about this record (D-076); never the actor. */
   notify(to: { user: string } | { role: string }, title: string): Promise<void>;
+  /**
+   * Renders this record with a print format and stores the PDF in an attachment field
+   * (D-114); returns the saved record. For after_save and transition hooks; the file write
+   * runs no hooks. Present when the server has a PDF renderer and a file store.
+   */
+  attachPdf?(field: string, opts?: AttachPdfOptions): Promise<Doc>;
 }
+
+export interface AttachPdfOptions {
+  /** Print view name; default: the object's first print view, else the default format. */
+  view?: string;
+  lang?: string;
+  paper?: 'A4' | 'Letter';
+  /** File name; default `<record name>.pdf`. */
+  name?: string;
+}
+
+/**
+ * Renders a record as PDF with a print format (D-113, D-114); undefined when the record is not
+ * there for `ctx`. Injected by the host (`specdesk serve`), so core and server need no UI code.
+ */
+export type PdfRenderer = (
+  db: Db,
+  ctx: Ctx,
+  object: string,
+  id: string,
+  opts: { view?: string; lang: string; paper: 'A4' | 'Letter' },
+) => Promise<Uint8Array | undefined>;
 
 /**
  * A hook. before_save gets the whole record about to be written (it may change fields)

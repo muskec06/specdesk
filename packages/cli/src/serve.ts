@@ -22,6 +22,7 @@ import {
 } from '@specdesk/core';
 import { createAppHost, createServer } from '@specdesk/server';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
+import { createPdfRenderer } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { createStudioBackend } from './studio.js';
 
@@ -153,6 +154,7 @@ export async function serveCommand(
       model: served,
       hooks,
       files,
+      pdf: createPdfRenderer(served, dir),
       ...(uiDir ? { uiDir } : {}),
       ...(existsSync(join(dir, 'assets')) ? { assetsDir: resolve(dir, 'assets') } : {}),
       ...(parsed.values.studio

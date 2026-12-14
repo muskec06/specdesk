@@ -360,6 +360,30 @@ function objectPaths(o: ObjectDef): [string, Json][] {
         },
       },
     ],
+    [
+      `/${o.name}/{id}/pdf`,
+      {
+        get: {
+          operationId: `pdf_${o.name}`,
+          tags: tag,
+          summary: `A ${label} record as PDF`,
+          description:
+            'The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.',
+          parameters: [
+            ID_PARAM,
+            { name: 'lang', in: 'query', required: false, schema: { enum: ['en', 'tr'] } },
+            { name: 'paper', in: 'query', required: false, schema: { enum: ['A4', 'Letter'] } },
+          ],
+          responses: {
+            '200': {
+              description: 'PDF file',
+              content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+            },
+            ...ERRORS,
+          },
+        },
+      },
+    ],
     ...workflowPaths(o, name, label, tag),
   ];
 }

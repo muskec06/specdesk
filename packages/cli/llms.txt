@@ -40,7 +40,8 @@ Types: text longtext int decimal money bool date datetime select link attachment
 - computed: "qty * price", "sum(lines.amount)", "subtotal + tax_total" (stored, rounded)
 - fetch: item.last_price copies a value from a linked record when empty
 - hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops the write;
-  ctx.records reads and writes in the same transaction; ctx.notify({role}|{user}, title)
+  ctx.records reads and writes in the same transaction; ctx.notify({role}|{user}, title);
+  ctx.attachPdf(field, {view?}) files the print as PDF (after_save, transition hooks)
 - workflow: field (readonly select), transitions {from, to, roles, if, require, set, notify, hook}
   The state field changes only through transitions.
 

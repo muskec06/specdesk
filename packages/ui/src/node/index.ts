@@ -15,6 +15,7 @@ export {
 export { loadReportView, type ReportViewModel } from '../model/report.js';
 export { defaultPrint, loadPrintView, printViews, type PrintViewModel } from '../model/print.js';
 export {
+  createPdfRenderer,
   pdfPageCount,
   printPdf,
   readLogo,

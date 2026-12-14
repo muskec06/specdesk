@@ -206,6 +206,8 @@ export interface AppSource extends DataSource {
   ): string;
   /** Address of a stored file (download link, image source). */
   fileUrl?(object: string, id: string, field: string, fileId?: string): string;
+  /** URL of a record's PDF (GET /<object>/<id>/pdf[/<view>], D-114). */
+  pdfUrl?(object: string, id: string, o: { view?: string; lang: string; paper: string }): string;
   /** URL of a file in the app's `assets/` folder, e.g. the company logo (GET /_app-assets/..). */
   assetUrl?(path: string): string;
   login(email: string, password: string, tenant?: string): Promise<Session>;
@@ -378,6 +380,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       if (o.columns?.length) q.set('columns', o.columns.join(','));
       if (o.lang) q.set('lang', o.lang);
       return `${base}/${enc(object)}?${q.toString()}`;
+    },
+    pdfUrl(object, id, o) {
+      const q = new URLSearchParams({ lang: o.lang, paper: o.paper });
+      return `${base}/${enc(object)}/${enc(id)}/pdf${o.view ? `/${enc(o.view)}` : ''}?${q.toString()}`;
     },
     assetUrl(path) {
       // Assets are served beside the API, from the server root (D-112).

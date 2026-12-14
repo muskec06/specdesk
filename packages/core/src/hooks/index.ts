@@ -3,9 +3,11 @@ export { loadHooks } from './load.js';
 export {
   HookError,
   HookFailure,
+  type AttachPdfOptions,
   type HookContext,
   type HookDoc,
   type HookFn,
   type HookRecords,
   type Hooks,
+  type PdfRenderer,
 } from './types.js';

@@ -8,8 +8,16 @@ import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
 import SVGtoPDF from 'svg-to-pdfkit';
-import { t } from '../i18n.js';
-import type { PrintItem, PrintTable, PrintViewModel } from '../model/print.js';
+import type { PdfRenderer } from '@specdesk/core';
+import type { SpecModel } from '@specdesk/spec';
+import { t, type Lang } from '../i18n.js';
+import {
+  loadPrintView,
+  type PrintItem,
+  type PrintTable,
+  type PrintViewModel,
+} from '../model/print.js';
+import { createRecordSource } from './record-source.js';
 
 export type Paper = 'A4' | 'Letter';
 export interface PdfLogo {
@@ -292,4 +300,23 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
 /** Number of pages in a PDF made by printPdf (tests, CLI summary). */
 export function pdfPageCount(pdf: Buffer): number {
   return pdf.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 0;
+}
+
+/**
+ * The PDF renderer the server and hooks call (D-114): the record through a data source on
+ * `db` (inside a hook: the write transaction), the print view model, then printPdf.
+ */
+export function createPdfRenderer(model: SpecModel, dir: string): PdfRenderer {
+  return async (db, ctx, object, id, o) => {
+    const source = createRecordSource(db, model, ctx);
+    const lang: Lang = o.lang === 'tr' ? 'tr' : 'en';
+    const vm = await loadPrintView(source, model, object, id, o.view, {
+      lang,
+      roles: ctx.roles ?? model.app.roles,
+      userId: ctx.userId ?? '',
+    });
+    if (!vm) return undefined;
+    const logo = await readLogo(dir, vm.company?.logo);
+    return printPdf(vm, { paper: o.paper, ...(logo ? { logo } : {}) });
+  };
 }

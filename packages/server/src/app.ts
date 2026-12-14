@@ -5,6 +5,7 @@ import {
   createPlatform,
   createRecordService,
   type Hooks,
+  type PdfRenderer,
   createSavedFilters,
   createFileService,
   type FileStore,
@@ -55,6 +56,8 @@ export interface ServerOptions {
   studio?: StudioOptions;
   /** Where attachment files are stored (D-103); the file routes are off when unset. */
   files?: FileStore;
+  /** Renders print formats as PDF (D-113); `GET /<object>/<id>/pdf` and hook attachPdf are off when unset. */
+  pdf?: PdfRenderer;
   /** The app's `assets/` folder (company logo, D-111), served at /_app-assets/; off when unset. */
   assetsDir?: string;
 }
@@ -103,11 +106,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const notifier = createNotifier(
     opts.emailOutbox ? [inAppChannel, emailOutboxChannel] : [inAppChannel],
   );
-  const records = createRecordService(
-    db,
-    model,
-    opts.hooks ? { hooks: opts.hooks, notifier } : { notifier },
-  );
+  const records = createRecordService(db, model, {
+    notifier,
+    ...(opts.hooks ? { hooks: opts.hooks } : {}),
+    ...(opts.pdf ? { pdf: opts.pdf } : {}),
+    ...(opts.files ? { files: opts.files } : {}),
+  });
   const inbox = createInbox(db);
   const platform = createPlatform(db);
   const filters = createSavedFilters(db, model);
@@ -368,6 +372,57 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       });
 
       if (files) api.register(fileRoutes(model, files, object));
+
+      // A record's print format as PDF (D-114): read permission of the record.
+      const pdf = opts.pdf;
+      if (pdf) {
+        const printPdf = async (
+          req: FastifyRequest<{
+            Params: { object: string; id: string; view?: string };
+            Querystring: { lang?: string; paper?: string };
+          }>,
+          reply: FastifyReply,
+        ) => {
+          const def = object(req.params.object);
+          const name = req.params.view;
+          if (
+            name !== undefined &&
+            !model.views?.some(
+              (v) => v.object === def.name && v.name === name && v.type === 'print',
+            )
+          )
+            throw new ApiError(
+              `${def.name}.${name}`,
+              'AP003',
+              `no print view '${name}' on ${def.name}`,
+            );
+          const lang = req.query.lang ?? 'en';
+          const paper = req.query.paper ?? 'A4';
+          if (lang !== 'en' && lang !== 'tr')
+            throw new ApiError('lang', 'AP001', `unknown language '${lang}'; en or tr`);
+          if (paper !== 'A4' && paper !== 'Letter')
+            throw new ApiError('paper', 'AP001', `unknown paper '${paper}'; A4 or Letter`);
+          const doc = await records.get(req.ctx, def.name, req.params.id);
+          if (!doc) throw notFound(def.name, req.params.id);
+          const bytes = await pdf(
+            db,
+            req.ctx,
+            def.name,
+            doc.id,
+            name === undefined ? { lang, paper } : { view: name, lang, paper },
+          );
+          if (!bytes) throw notFound(def.name, req.params.id);
+          const file = `${String(doc.record_name ?? doc.id)}.pdf`;
+          return reply
+            .type('application/pdf')
+            .header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(file)}`)
+            .header('x-content-type-options', 'nosniff')
+            .header('cache-control', 'private, no-store')
+            .send(Buffer.from(bytes));
+        };
+        api.get('/:object/:id/pdf', printPdf);
+        api.get('/:object/:id/pdf/:view', printPdf);
+      }
 
       // CSV import (D-106): the body is the file; the answer is the report, written or not.
       api.register(async (csv) => {
