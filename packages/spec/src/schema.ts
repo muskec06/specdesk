@@ -244,6 +244,17 @@ export const appSchema = z.strictObject({
     .string()
     .regex(/^[A-Z]{3}$/)
     .optional(),
+  /** Shown on print formats (D-111); logo: an image under the app's assets/. */
+  company: z
+    .strictObject({
+      name: z.string().min(1),
+      address: z.string().optional(),
+      logo: z
+        .string()
+        .regex(/^assets\/(?!.*\.\.)[A-Za-z0-9_./-]+\.(png|jpe?g|svg|webp)$/)
+        .optional(),
+    })
+    .optional(),
   /** Scheduled hooks (D-078): exports of hooks/_jobs.ts or hooks/_shared.ts. */
   jobs: z
     .record(

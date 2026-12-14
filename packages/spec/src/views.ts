@@ -40,6 +40,7 @@ export const VIEW_TYPES = [
   'calendar',
   'master_detail',
   'report',
+  'print',
 ] as const;
 export const PAGE_TYPES = ['dashboard', 'page'] as const;
 export const BLOCK_KINDS = ['text', 'kpi', 'chart', 'list', 'links'] as const;
@@ -114,6 +115,18 @@ export const VIEW_SCHEMAS = {
     totals: z.boolean().optional(),
     chart: z.enum(CHARTS).optional(),
   }),
+  print: z.strictObject({
+    ...common,
+    title: label.optional(),
+    header: fieldList.optional(),
+    sections: z
+      .array(z.strictObject({ label: label.optional(), fields: fieldList }))
+      .min(1)
+      .optional(),
+    tables: z.record(z.string(), fieldList).optional(),
+    totals: fieldList.optional(),
+    footer: label.optional(),
+  }),
 } as const;
 
 const blockCommon = { width: z.number().int().min(1).max(4).optional(), label: label.optional() };
@@ -165,6 +178,8 @@ export interface FieldInfo {
   type: FieldType | 'system';
   options?: string[];
   to?: string;
+  /** Table fields: the child field names. */
+  columns?: string[];
 }
 export type ObjectFields = Map<string, Map<string, FieldInfo>>;
 
@@ -507,7 +522,54 @@ function checkView(
     }
     case 'report':
       return checkReport(src, at, base, v, fields);
+    case 'print':
+      return checkPrint(src, at, base, v, fields);
   }
+}
+
+function checkPrint(
+  src: SourceFile,
+  at: PathSeg[],
+  base: { object: string; name: string; label: I18nText },
+  v: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+): ViewDef {
+  const header = v['header'] as string[] | undefined;
+  const totals = v['totals'] as string[] | undefined;
+  const raw = v['sections'] as { label?: string; fields: string[] }[] | undefined;
+  fieldRefs(src, [...at, 'header'], header, fields);
+  const seen = new Set<string>();
+  raw?.forEach((s, i) => fieldRefs(src, [...at, 'sections', i, 'fields'], s.fields, fields, seen));
+  fieldRefs(src, [...at, 'totals'], totals, fields);
+  const tables = Object.entries((v['tables'] as Record<string, string[]> | undefined) ?? {});
+  for (const [t, cols] of tables) {
+    const p: PathSeg[] = [...at, 'tables', t];
+    const info = fieldRef(src, p, t, fields, {
+      types: ['table'],
+      what: 'print tables list the columns of a table field',
+    });
+    if (!info?.columns) continue;
+    cols.forEach((c, i) => {
+      if (!info.columns!.includes(c))
+        src.diag('VW002', [...p, i], `unknown column '${c}' of ${t}`, {
+          hint: hintFor(c, info.columns!, 'columns'),
+        });
+    });
+  }
+  const out: ViewDef = {
+    ...base,
+    type: 'print',
+    header: header ? [...header] : [],
+    sections: (raw ?? []).map((s) => ({
+      fields: [...s.fields],
+      ...(s.label !== undefined ? { label: i18n(s.label, 'section') } : {}),
+    })),
+    tables: tables.map(([field, columns]) => ({ field, columns: [...columns] })),
+    totals: totals ? [...totals] : [],
+  };
+  if (v['title'] !== undefined) out.title = i18n(v['title'] as string, base.object);
+  if (v['footer'] !== undefined) out.footer = i18n(v['footer'] as string, 'footer');
+  return out;
 }
 
 function checkReport(
@@ -700,7 +762,13 @@ function checkBlock(
 export function objectFields(
   objects: {
     name: string;
-    fields: { name: string; type: FieldType; options?: string[]; to?: string }[];
+    fields: {
+      name: string;
+      type: FieldType;
+      options?: string[];
+      to?: string;
+      columns?: string[];
+    }[];
   }[],
 ): ObjectFields {
   const out: ObjectFields = new Map();
@@ -712,6 +780,7 @@ export function objectFields(
       const info: FieldInfo = { type: f.type };
       if (f.options) info.options = f.options;
       if (f.to) info.to = f.to;
+      if (f.columns) info.columns = f.columns;
       m.set(f.name, info);
     }
     out.set(o.name, m);

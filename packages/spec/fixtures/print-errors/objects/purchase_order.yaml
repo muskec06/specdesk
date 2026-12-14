@@ -1,0 +1,22 @@
+object: purchase_order
+label: { en: Purchase Order, tr: Satınalma Siparişi }
+naming: "PO-{YYYY}-{####}"
+fields:
+  supplier: { type: link, to: supplier, required: true }
+  date: { type: date, default: today }
+  status:
+    type: select
+    options: [draft, { value: approved, label: { en: Approved, tr: Onaylandı } }, received]
+    default: draft
+  lines:
+    type: table
+    fields:
+      item: { type: text, required: true }
+      qty: { type: decimal, min: 0, precision: 18, scale: 3 }
+      price: money
+  total: { type: money, computed: "sum(lines.qty * lines.price)", readonly: true }
+  quote: { type: attachment, accept: [application/pdf] }
+  received_at: datetime
+permissions:
+  buyer: [read, create, update]
+  approver: [update, read]

@@ -2,3 +2,6 @@ app: purchasing
 label: { en: Purchasing, tr: Satınalma }
 roles: [buyer, approver]
 currency: EUR
+company:
+  name: Acme
+  logo: assets/logo.png

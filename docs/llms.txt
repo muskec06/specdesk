@@ -8,7 +8,7 @@ The spec is the only source: never hand-write tables, routes or screens.
 - app.yaml: `app: <name>`, `roles: [..]`, optional `jobs:` (cron + hook)
 - objects/<object>.yaml: `object`, `fields`, `permissions` (role: all | [read, create, ...]),
   optional `hooks`, `workflow`, `naming`, `title_field`
-- views/<object>.yaml: list, form, kanban, calendar, master_detail, report views; views/_app.yaml: menu, pages
+- views/<object>.yaml: list, form, kanban, calendar, master_detail, report, print views; views/_app.yaml: menu, pages
 - hooks/<object>.ts: exported functions named in the spec; hooks/_jobs.ts, hooks/_shared.ts
 
 ## Loop

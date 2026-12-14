@@ -3,6 +3,7 @@ import type { InboxViewModel } from '../model/inbox.js';
 import type { BoardViewModel } from '../model/board.js';
 import type { CalendarViewModel } from '../model/calendar.js';
 import type { DashboardModel } from '../model/dashboard.js';
+import type { PrintViewModel } from '../model/print.js';
 import type { ReportViewModel } from '../model/report.js';
 import { markdownLines } from '../model/markdown.js';
 import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
@@ -258,5 +259,32 @@ export function renderReport(vm: ReportViewModel): string {
   if (!rows.length) lines.push('(no rows)');
   else lines.push(...table(vm.columns, rows));
   if (vm.truncated) lines.push(`(only the first ${vm.rows.length} groups are shown)`);
+  return lines.join('\n');
+}
+
+/** Text form of a print document (D-111): header, sections, child tables, totals, footer. */
+export function renderPrint(vm: PrintViewModel): string {
+  const pair = (i: { label: string; text: string }) => `${i.label}: ${i.text || '—'}`;
+  const lines = [
+    `[print ${vm.object} ${vm.recordName}] ${vm.view ? `view ${vm.view}` : 'default format'} · ${vm.lang}`,
+  ];
+  if (vm.company)
+    lines.push(
+      [vm.company.name, vm.company.address, vm.company.logo && `logo ${vm.company.logo}`]
+        .filter(Boolean)
+        .join(' · '),
+    );
+  lines.push(`# ${vm.title} ${vm.recordName}${vm.subtitle ? ` — ${vm.subtitle}` : ''}`);
+  if (vm.header.length) lines.push(vm.header.map(pair).join(' · '));
+  for (const s of vm.sections) {
+    if (s.label) lines.push(`-- ${s.label} --`);
+    lines.push(...s.items.map(pair));
+  }
+  for (const t of vm.tables) {
+    lines.push(`-- ${t.label} (${t.rows.length}) --`);
+    if (t.rows.length) lines.push(...table(t.columns, t.rows));
+  }
+  if (vm.totals.length) lines.push(...vm.totals.map((i) => `${i.label}: ${i.text || '—'}`));
+  if (vm.footer) lines.push('', vm.footer);
   return lines.join('\n');
 }

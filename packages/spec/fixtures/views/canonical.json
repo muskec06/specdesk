@@ -10,7 +10,11 @@
       "buyer",
       "approver"
     ],
-    "currency": "EUR"
+    "currency": "EUR",
+    "company": {
+      "name": "Acme",
+      "logo": "assets/logo.png"
+    }
   },
   "objects": [
     {
@@ -396,6 +400,49 @@
       "type": "calendar",
       "date_field": "date",
       "color_by": "status"
+    },
+    {
+      "object": "purchase_order",
+      "name": "sheet",
+      "label": {
+        "en": "Sheet"
+      },
+      "type": "print",
+      "header": [
+        "date",
+        "status"
+      ],
+      "sections": [
+        {
+          "fields": [
+            "supplier"
+          ],
+          "label": {
+            "en": "Supplier",
+            "tr": "Tedarikçi"
+          }
+        }
+      ],
+      "tables": [
+        {
+          "field": "lines",
+          "columns": [
+            "item",
+            "qty",
+            "price"
+          ]
+        }
+      ],
+      "totals": [
+        "total"
+      ],
+      "title": {
+        "en": "Order sheet",
+        "tr": "Sipariş föyü"
+      },
+      "footer": {
+        "en": "Thank you."
+      }
     },
     {
       "object": "supplier",

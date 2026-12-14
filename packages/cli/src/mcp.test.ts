@@ -61,7 +61,7 @@ describe('specdesk mcp (read tools)', () => {
   it('objects: one line each, detail for one', async () => {
     const all = textOf(await client.callTool({ name: 'objects', arguments: {} }));
     expect(all.split('\n')).toContain(
-      'purchase_order: 12 fields; views board, form, list, schedule, spend; workflow on status',
+      'purchase_order: 12 fields; views board, form, list, order_print, schedule, spend; workflow on status',
     );
     const po = textOf(
       await client.callTool({ name: 'objects', arguments: { object: 'purchase_order' } }),

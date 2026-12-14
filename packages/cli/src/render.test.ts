@@ -32,6 +32,9 @@ const CASES: [string, string[]][] = [
     'po-report-tr-filtered',
     ['/purchase_order/views/spend?order_date[gte]=2027-01-10', '--lang', 'tr'],
   ],
+  ['po-print', ['/purchase_order/@1/print']],
+  ['po-print-tr', ['/purchase_order/@2/print/order_print', '--lang', 'tr']],
+  ['supplier-print-default', ['/supplier/@1/print']],
   ['supplier-browse', ['/supplier/views/browse/@1']],
   [
     'pr-list-requester-tr',

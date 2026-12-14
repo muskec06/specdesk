@@ -1,0 +1,14 @@
+app.yaml:7 SD012 'logo' has invalid format '../secret.png'
+  hint: change the value to the expected type
+views/purchase_order.yaml:5 VW002 unknown field 'suplier'
+  hint: did you mean 'supplier'?
+views/purchase_order.yaml:7 VW005 'status' is listed twice
+  hint: list each field once; keep one views file per object
+views/purchase_order.yaml:9 VW002 unknown column 'amount' of lines
+  hint: columns: item, qty, price
+views/purchase_order.yaml:10 VW003 'status' is select; print tables list the columns of a table field
+  hint: use a field of type table
+views/purchase_order.yaml:11 VW002 unknown field 'totl'
+  hint: did you mean 'total'?
+views/purchase_order.yaml:12 SD010 unknown key 'margin'
+  hint: allowed: type, label, title, header, sections, tables, totals, footer

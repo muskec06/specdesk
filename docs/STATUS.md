@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/07
+**Next step:** faz-8/07a
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-14 Phase 8 interim 2](reports/2026-12-14-faz-8-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
@@ -35,7 +35,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-report-spec](steps/faz-8/05-report-spec.md) | done | 3920a2f |
 | [06a-report-screen](steps/faz-8/06a-report-screen.md) | done | 552ac4e |
 | [06b-report-studio](steps/faz-8/06b-report-studio.md) | done | ae80416 |
-| [07-print-format](steps/faz-8/07-print-format.md) | pending | |
+| [07a-print-spec](steps/faz-8/07a-print-spec.md) | pending | |
+| [07b-print-page](steps/faz-8/07b-print-page.md) | pending | |
 | [08-pdf](steps/faz-8/08-pdf.md) | pending | |
 | [09-app-i18n](steps/faz-8/09-app-i18n.md) | pending | |
 | [10-phase-8-e2e](steps/faz-8/10-phase-8-e2e.md) | pending | |

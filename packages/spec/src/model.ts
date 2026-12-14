@@ -99,6 +99,8 @@ export interface AppDef {
   description?: string;
   roles: string[];
   currency?: string;
+  /** Company shown on print formats (D-111). */
+  company?: { name: string; address?: string; logo?: string };
   /** Scheduled hooks in spec order (D-078). */
   jobs?: JobDef[];
 }
@@ -216,8 +218,29 @@ export interface ReportViewDef extends ViewBase {
   chart?: 'bar' | 'line' | 'donut';
 }
 
+/** A record laid out for printing (D-111); empty lists fall back to the default format. */
+export interface PrintViewDef extends ViewBase {
+  type: 'print';
+  /** Document title (default: the object label). */
+  title?: I18nText;
+  /** Key fields beside the title. */
+  header: string[];
+  sections: { label?: I18nText; fields: string[] }[];
+  /** Child tables with their printed columns, in order. */
+  tables: { field: string; columns: string[] }[];
+  /** Fields in the totals block under the tables. */
+  totals: string[];
+  footer?: I18nText;
+}
+
 export type ViewDef =
-  ListViewDef | FormViewDef | KanbanViewDef | CalendarViewDef | MasterDetailViewDef | ReportViewDef;
+  | ListViewDef
+  | FormViewDef
+  | KanbanViewDef
+  | CalendarViewDef
+  | MasterDetailViewDef
+  | ReportViewDef
+  | PrintViewDef;
 export type ViewType = ViewDef['type'];
 
 /** A menu group; items are object names or `page:<name>`. */

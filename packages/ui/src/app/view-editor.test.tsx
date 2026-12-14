@@ -280,9 +280,13 @@ describe('report editor model', () => {
     ]);
     expect(addReportViewOps(views, 'spend', '')).toBe("'spend' already exists");
     expect(
-      renderViews('purchase_order', views, openView(poViews, 'spend', 'report'))
+      renderViews(
+        'purchase_order',
+        views.filter((v) => v.name === 'spend'),
+        openView(poViews, 'spend', 'report'),
+      )
         .split('\n')
-        .slice(-6),
+        .slice(1),
     ).toEqual([
       '  spend: report "Spend by supplier"',
       '    group by: supplier, order_date by month',

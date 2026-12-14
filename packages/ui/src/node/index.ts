@@ -13,6 +13,7 @@ export {
   type KpiModel,
 } from '../model/dashboard.js';
 export { loadReportView, type ReportViewModel } from '../model/report.js';
+export { defaultPrint, loadPrintView, printViews, type PrintViewModel } from '../model/print.js';
 export {
   CALENDAR_LIMIT,
   addDays,
@@ -30,6 +31,7 @@ export {
 export {
   renderBoard,
   renderCalendar,
+  renderPrint,
   renderReport,
   renderDashboard,
   renderInbox,

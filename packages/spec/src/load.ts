@@ -136,10 +136,17 @@ function fieldsOf(o: ParsedObject) {
     name: o.def.object,
     fields: o.fields.map((f) => {
       const d = f.def as Record<string, unknown> & FieldInput;
-      const out: { name: string; type: FieldType; options?: string[]; to?: string } = {
+      const out: {
+        name: string;
+        type: FieldType;
+        options?: string[];
+        to?: string;
+        columns?: string[];
+      } = {
         name: f.name,
         type: d.type,
       };
+      if (isPlainObject(d['fields'])) out.columns = Object.keys(d['fields']);
       if (Array.isArray(d['options']))
         out.options = (d['options'] as unknown[]).map((x) =>
           isPlainObject(x) ? String(x['value']) : String(x),
@@ -710,6 +717,14 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
   const appDef: AppDef = { name: app.app, label: i18n(app.label, app.app), roles };
   if (app.description !== undefined) appDef.description = app.description;
   if (app.currency !== undefined) appDef.currency = app.currency;
+  if (app.company) {
+    const { name: company, address, logo } = app.company;
+    appDef.company = {
+      name: company,
+      ...(address !== undefined ? { address } : {}),
+      ...(logo !== undefined ? { logo } : {}),
+    };
+  }
   if (app.jobs)
     appDef.jobs = Object.entries(app.jobs).map(([n, j]) => ({
       name: n,

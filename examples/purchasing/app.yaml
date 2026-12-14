@@ -3,6 +3,10 @@ label: { en: Purchasing, tr: Satınalma }
 description: Reference app - purchase requests, purchase orders and their approval.
 roles: [requester, buyer, approver]
 currency: EUR
+company:
+  name: Acme Trading Ltd
+  address: 1 Harbour Road, Rotterdam
+  logo: assets/logo.svg
 jobs:
   overdue_orders:
     cron: "0 6 * * *"

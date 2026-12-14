@@ -37,3 +37,13 @@ views:
     sort: -sum:total
     totals: true
     chart: bar
+  sheet:
+    type: print
+    title: { en: Order sheet, tr: Sipariş föyü }
+    header: [date, status]
+    sections:
+      - { label: { en: Supplier, tr: Tedarikçi }, fields: [supplier] }
+    tables:
+      lines: [item, qty, price]
+    totals: [total]
+    footer: Thank you.

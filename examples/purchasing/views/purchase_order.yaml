@@ -40,3 +40,15 @@ views:
       - { measure: "sum:grand_total", label: { en: Spend, tr: Harcama } }
     totals: true
     chart: bar
+  order_print:
+    type: print
+    label: { en: Purchase order, tr: Satınalma siparişi }
+    header: [order_date, delivery_date, status]
+    sections:
+      - { label: { en: Supplier, tr: Tedarikçi }, fields: [supplier, request] }
+    tables:
+      lines: [item, qty, price, tax_rate, amount]
+    totals: [subtotal, tax_total, grand_total]
+    footer:
+      en: Please quote the order number on your invoice.
+      tr: Lütfen faturanızda sipariş numarasını belirtin.

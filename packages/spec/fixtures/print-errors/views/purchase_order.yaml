@@ -1,0 +1,12 @@
+object: purchase_order
+views:
+  doc:
+    type: print
+    header: [date, suplier]
+    sections:
+      - { label: Main, fields: [status, status] }
+    tables:
+      lines: [item, qty, amount]
+      status: [x]
+    totals: [totl]
+    margin: 2cm

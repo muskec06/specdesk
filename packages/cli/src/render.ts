@@ -26,6 +26,7 @@ import {
   loadBoardView,
   loadCalendarView,
   loadReportView,
+  loadPrintView,
   loadDashboard,
   loadInbox,
   loadListView,
@@ -35,6 +36,7 @@ import {
   renderBoard,
   renderCalendar,
   renderReport,
+  renderPrint,
   renderDashboard,
   renderInbox,
   renderList,
@@ -71,7 +73,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new> /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -230,7 +232,8 @@ export async function renderCommand(
     const [object, id, ...more] = path.split('/').filter(Boolean);
     const viewName = id === 'views' && more.length >= 1 ? more[0]! : undefined;
     const detail = viewName ? more[1] : undefined;
-    if (more.length > (viewName ? 2 : 0)) return usage(`unknown route '${route}'`);
+    const print = !viewName && more[0] === 'print';
+    if (more.length > (viewName ? 2 : print ? 2 : 0)) return usage(`unknown route '${route}'`);
     /** The form of `new`, `@n` (n-th record in default order) or a record id. */
     const formOf = async (ref: string): Promise<FormViewModel | CliResult> => {
       let recordId: string | undefined;
@@ -262,6 +265,23 @@ export async function renderCommand(
     }
     if (!model.objects.some((d) => d.name === object)) {
       return usage(`unknown object '${object}'; routes: ${ROUTES}`);
+    }
+    if (print) {
+      const ref = id!;
+      let recordId = ref;
+      if (/^@\d+$/.test(ref)) {
+        const page = await source.list(
+          object,
+          `limit=1&offset=${Math.max(0, Number(ref.slice(1)) - 1)}`,
+        );
+        recordId = page.rows[0]?.id ?? '';
+      } else if (!ID_RE.test(ref)) return usage(`'${ref}' is not an id or @n`);
+      const pv = more[1];
+      if (pv !== undefined && findView(model, object, pv)?.type !== 'print')
+        return usage(`unknown print view '${pv}' of ${object}`);
+      const vm = recordId ? await loadPrintView(source, model, object, recordId, pv, o) : undefined;
+      if (!vm) return { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
+      return { code: 0, stdout: renderPrint(vm), stderr: '' };
     }
     if (viewName) {
       const view = findView(model, object, viewName);

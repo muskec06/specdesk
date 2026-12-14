@@ -328,7 +328,7 @@ export const CODES = {
     title: 'unknown view or block type',
     hint: 'use one of the listed types',
     explain:
-      "Object views have type list, form, kanban, calendar, master_detail or report. Page blocks are single-key maps: text, kpi, chart, list or links.\nExample: 'type: board' -> 'type: kanban'",
+      "Object views have type list, form, kanban, calendar, master_detail, report or print. Page blocks are single-key maps: text, kpi, chart, list or links.\nExample: 'type: board' -> 'type: kanban'",
   },
   VW008: {
     title: 'report has too many groups',

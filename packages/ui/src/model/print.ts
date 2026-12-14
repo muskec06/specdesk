@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Print formats (D-111): one record laid out as a document. A `type: print` view chooses the
+ * header fields, sections, child table columns, totals and footer; without one a default
+ * format prints every plain field, every child table and the computed money totals.
+ */
+import type { Field, ObjectDef, PrintViewDef, SpecModel } from '@specdesk/spec/browser';
+import { label, type Lang } from '../i18n.js';
+import { formatValue, recordTitle } from './format.js';
+import type { DataSource, DocLike } from './source.js';
+import {
+  fieldOf,
+  findView,
+  fmtOf,
+  linkTargets,
+  loadTitles,
+  objectDef,
+  type Column,
+  type ViewOptions,
+} from './views.js';
+
+export interface PrintItem {
+  field: string;
+  label: string;
+  text: string;
+}
+
+export interface PrintTable {
+  field: string;
+  label: string;
+  columns: Column[];
+  rows: string[][];
+}
+
+export interface PrintViewModel {
+  kind: 'print';
+  object: string;
+  /** View name; undefined for the default format. */
+  view?: string;
+  lang: Lang;
+  company?: { name: string; address?: string; logo?: string };
+  title: string;
+  recordName: string;
+  /** The record's title when it differs from its number. */
+  subtitle?: string;
+  header: PrintItem[];
+  sections: { label?: string; items: PrintItem[] }[];
+  tables: PrintTable[];
+  totals: PrintItem[];
+  footer?: string;
+}
+
+/** Print views of an object, in spec order. */
+export function printViews(model: SpecModel, object: string): PrintViewDef[] {
+  return (model.views ?? []).filter(
+    (v): v is PrintViewDef => v.object === object && v.type === 'print',
+  );
+}
+
+const PLAIN = (f: Field) => !f.hidden && f.type !== 'table' && f.type !== 'attachment';
+const NUMERIC = new Set(['int', 'decimal', 'money']);
+
+/** The default format of an object: all plain fields, all child tables, money totals. */
+export function defaultPrint(def: ObjectDef): PrintViewDef {
+  const totals = def.fields
+    .filter((f) => f.type === 'money' && f.computed !== undefined && !f.hidden)
+    .map((f) => f.name);
+  return {
+    object: def.name,
+    name: 'print',
+    label: { en: 'Print', tr: 'Yazdır' },
+    type: 'print',
+    header: [],
+    sections: [
+      { fields: def.fields.filter((f) => PLAIN(f) && !totals.includes(f.name)).map((f) => f.name) },
+    ],
+    tables: def.fields
+      .filter((f) => f.type === 'table' && !f.hidden)
+      .map((f) => ({
+        field: f.name,
+        columns: (f.fields ?? []).filter((c) => !c.hidden).map((c) => c.name),
+      })),
+    totals,
+  };
+}
+
+/**
+ * The print document of record `id` with print view `view` (undefined: the object's first print
+ * view, else the default format). Undefined when the record is not found or hidden.
+ */
+export async function loadPrintView(
+  source: DataSource,
+  model: SpecModel,
+  object: string,
+  id: string,
+  view: string | undefined,
+  o: ViewOptions,
+): Promise<PrintViewModel | undefined> {
+  const def = objectDef(model, object);
+  let spec: PrintViewDef | undefined;
+  if (view !== undefined) {
+    const v = findView(model, object, view);
+    if (v?.type !== 'print') throw new Error(`${object}.${view} is not a print view`);
+    spec = v;
+  } else spec = printViews(model, object)[0];
+  const isDefault = !spec;
+  spec ??= defaultPrint(def);
+  const doc = await source.get(object, id);
+  if (!doc) return undefined;
+  const fmt = fmtOf(model, o, await loadTitles(source, model, linkTargets(def, [doc])));
+  const item = (name: string): PrintItem => {
+    const f = fieldOf(def, name, o.lang);
+    return { field: name, label: label(f.label, o.lang), text: formatValue(f, doc[name], fmt) };
+  };
+  const recordName = String(doc.record_name ?? doc.id);
+  const title = recordTitle(def, doc);
+  const vm: PrintViewModel = {
+    kind: 'print',
+    object,
+    lang: o.lang,
+    title: label(spec.title ?? def.label, o.lang),
+    recordName,
+    header: spec.header.map(item),
+    sections: spec.sections.map((s) => ({
+      ...(s.label ? { label: label(s.label, o.lang) } : {}),
+      items: s.fields.map(item),
+    })),
+    tables: spec.tables.map((t): PrintTable => {
+      const f = def.fields.find((x) => x.name === t.field)!;
+      const cols = t.columns.map((c) => f.fields!.find((x) => x.name === c)!);
+      const rows = Array.isArray(doc[t.field]) ? (doc[t.field] as DocLike[]) : [];
+      return {
+        field: t.field,
+        label: label(f.label, o.lang),
+        columns: cols.map((c) => ({
+          field: c.name,
+          label: label(c.label, o.lang),
+          type: c.type,
+          align: NUMERIC.has(c.type) ? 'right' : 'left',
+        })),
+        rows: rows.map((r) => cols.map((c) => formatValue(c, r[c.name], fmt))),
+      };
+    }),
+    totals: spec.totals.map(item),
+  };
+  if (!isDefault) vm.view = spec.name;
+  if (title && title !== recordName) vm.subtitle = title;
+  if (model.app.company) vm.company = { ...model.app.company };
+  if (spec.footer) vm.footer = label(spec.footer, o.lang);
+  return vm;
+}

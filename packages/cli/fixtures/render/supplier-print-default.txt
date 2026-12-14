@@ -1,0 +1,11 @@
+[print supplier SUP-00005] default format · en
+Acme Trading Ltd · 1 Harbour Road, Rotterdam · logo assets/logo.svg
+# Supplier SUP-00005 — SUP-005
+Name: SUP-005
+Tax ID: TAX-005
+Email: harbor5@example.com
+Phone: —
+Website: —
+Address: Fjord notes for record 5.
+Payment terms (days): 30
+Active: Yes

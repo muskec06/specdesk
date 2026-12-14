@@ -1,0 +1,17 @@
+[print purchase_order PO-2027-00005] view order_print · en
+Acme Trading Ltd · 1 Harbour Road, Rotterdam · logo assets/logo.svg
+# Purchase Order PO-2027-00005
+Order date: Feb 9, 2027 · Delivery date: — · Status: Draft
+-- Supplier --
+Supplier: SUP-004
+Purchase request: Fjord 1
+-- Items (3) --
+| Item    | Quantity | Unit price | Tax rate (%) |      Amount |
+| Bravo 3 |  564.605 |    €374.78 |           20 | €211,602.66 |
+| Fjord 1 |  684.418 |    €375.70 |           20 | €257,135.84 |
+| Bravo 3 |  550.662 |    €686.18 |        49.69 | €377,853.25 |
+Subtotal: €846,591.75
+Tax: €281,502.98
+Total: €1,128,094.73
+
+Please quote the order number on your invoice.
