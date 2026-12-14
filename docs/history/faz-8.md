@@ -71,3 +71,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm -s smoke:ui (step "print page", smoke-out/13-print.png)
 - Decision: D-112 (print route without shell, browser printing, images-only assets route).
 - Open: page numbers / running header need PDF (08); fake-source assetUrl ignores base.
+
+### 08a-pdf-render — done (7964790)
+- Has: ui/node/pdf.ts (printPdf(vm, {paper, logo, now}), readLogo(dir, path), pdfPageCount); CLI `specdesk print` and `render --pdf <file>` on print routes.
+- Next step uses: printPdf + readLogo from @specdesk/ui/node, injected into the server by `serve` (server must not import ui).
+- Run: pnpm specdesk print examples/purchasing purchase_order @1 --out /tmp/po.pdf --lang tr
+- Decision: D-113 (pdfkit + DejaVu Sans + svg-to-pdfkit, no browser).
+- Open: PDF has no running table title on continuation pages; fonts are DejaVu only.

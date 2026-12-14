@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/09b
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-8/10
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-14 Phase 8 interim 2](reports/2026-12-14-faz-8-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
 
@@ -40,11 +40,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [08a-pdf-render](steps/faz-8/08a-pdf-render.md) | done | 7964790 |
 | [08b-pdf-api](steps/faz-8/08b-pdf-api.md) | done | 57b3318 |
 | [09a-spec-i18n](steps/faz-8/09a-spec-i18n.md) | done | 0131a7f |
-| [09b-ui-i18n](steps/faz-8/09b-ui-i18n.md) | pending | |
+| [09b-ui-i18n](steps/faz-8/09b-ui-i18n.md) | done | 5e1fc3b |
 | [10-phase-8-e2e](steps/faz-8/10-phase-8-e2e.md) | pending | |
 | [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 09b-ui-i18n — done (5e1fc3b)
+- Has: platform userLang/setUserLang, PATCH /_auth/me {lang}, Me.lang, AppSource.setLang; i18n appLangs/LANG_NAMES, AppState.langs; object-editor labelText/labelOps (labelMissing, labelFallback), studio check warnings list (StudioCheck.warnings).
+- Next step uses: the phase-8 e2e can switch language through the shell button (saved on the user).
+- Run: npx vitest run --project ui packages/ui/src/app/app.test.tsx
+- Decision: D-116.
+- Open: view/page/menu editors do not show missing-language markers yet; formats already follow the language (Intl via LOCALES).
 
 ### 09a-spec-i18n — done (0131a7f)
 - Has: spec/src/i18n.ts (textEntries, checkTranslations → IN001), AppDef.languages, LoadResult.warnings; cli/src/i18n.ts (i18n export|import); check prints warnings, JSON has `warnings`.
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/node/pdf-api.test.ts
 - Decision: D-114 (renderer injected by the host; attachPdf writes run no hooks).
 - Open: job runner hooks have no attachPdf; no MCP PDF tool (binary output); insert returns the version before attachPdf's write.
-
-### 08a-pdf-render — done (7964790)
-- Has: ui/node/pdf.ts (printPdf(vm, {paper, logo, now}), readLogo(dir, path), pdfPageCount); CLI `specdesk print` and `render --pdf <file>` on print routes.
-- Next step uses: printPdf + readLogo from @specdesk/ui/node, injected into the server by `serve` (server must not import ui).
-- Run: pnpm specdesk print examples/purchasing purchase_order @1 --out /tmp/po.pdf --lang tr
-- Decision: D-113 (pdfkit + DejaVu Sans + svg-to-pdfkit, no browser).
-- Open: PDF has no running table title on continuation pages; fonts are DejaVu only.
 
 ## Tried and dropped
 - (none)
