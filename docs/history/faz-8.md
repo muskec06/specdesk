@@ -64,3 +64,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk render --text examples/purchasing /purchase_order/@1/print
 - Decision: D-111 (default format; first print view is the default; logo under assets/)
 - Open: logo file is not checked to exist nor served yet (07b)
+
+### 07b-print-page — done (92bc621)
+- Has: ui/app/print.tsx (PrintPage, PrintSheet, printCss), routes outside Shell in app.tsx, PrintAction in form.tsx; AppSource.assetUrl; server APP_ASSETS static route (assetsDir from `serve`).
+- Next step uses: loadPrintView + printCss for PDF output; GET /_app-assets/<file> for the logo.
+- Run: pnpm -s smoke:ui (step "print page", smoke-out/13-print.png)
+- Decision: D-112 (print route without shell, browser printing, images-only assets route).
+- Open: page numbers / running header need PDF (08); fake-source assetUrl ignores base.

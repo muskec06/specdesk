@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/09a
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-8/09b
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-14 Phase 8 interim 2](reports/2026-12-14-faz-8-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
 
@@ -39,12 +39,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07b-print-page](steps/faz-8/07b-print-page.md) | done | 92bc621 |
 | [08a-pdf-render](steps/faz-8/08a-pdf-render.md) | done | 7964790 |
 | [08b-pdf-api](steps/faz-8/08b-pdf-api.md) | done | 57b3318 |
-| [09a-spec-i18n](steps/faz-8/09a-spec-i18n.md) | pending | |
+| [09a-spec-i18n](steps/faz-8/09a-spec-i18n.md) | done | 0131a7f |
 | [09b-ui-i18n](steps/faz-8/09b-ui-i18n.md) | pending | |
 | [10-phase-8-e2e](steps/faz-8/10-phase-8-e2e.md) | pending | |
 | [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 09a-spec-i18n — done (0131a7f)
+- Has: spec/src/i18n.ts (textEntries, checkTranslations → IN001), AppDef.languages, LoadResult.warnings; cli/src/i18n.ts (i18n export|import); check prints warnings, JSON has `warnings`.
+- Next step uses: model.app.languages for the UI language list; LoadResult.warnings (IN001) for the studio check panel.
+- Run: pnpm specdesk i18n export examples/purchasing --lang tr --missing
+- Decision: D-115 (warnings do not block; CSV key file#path; one-line language maps).
+- Open: humanized labels (no label written) are not checked; notification titles are English templates.
 
 ### 08b-pdf-api — done (57b3318)
 - Has: server route GET /<object>/<id>/pdf[/<view>] (ServerOptions.pdf), core PdfRenderer + HookContext.attachPdf, ui/node createPdfRenderer(model, dir), print page "Download PDF" (AppSource.pdfUrl), OpenAPI pdf_<object>.
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm specdesk print examples/purchasing purchase_order @1 --out /tmp/po.pdf --lang tr
 - Decision: D-113 (pdfkit + DejaVu Sans + svg-to-pdfkit, no browser).
 - Open: PDF has no running table title on continuation pages; fonts are DejaVu only.
-
-### 07b-print-page — done (92bc621)
-- Has: ui/app/print.tsx (PrintPage, PrintSheet, printCss), routes outside Shell in app.tsx, PrintAction in form.tsx; AppSource.assetUrl; server APP_ASSETS static route (assetsDir from `serve`).
-- Next step uses: loadPrintView + printCss for PDF output; GET /_app-assets/<file> for the logo.
-- Run: pnpm -s smoke:ui (step "print page", smoke-out/13-print.png)
-- Decision: D-112 (print route without shell, browser printing, images-only assets route).
-- Open: page numbers / running header need PDF (08); fake-source assetUrl ignores base.
 
 ## Tried and dropped
 - (none)
