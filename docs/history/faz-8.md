@@ -29,3 +29,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/core/src/data/import.test.ts
 - Decision: D-106; interim report docs/reports/2026-12-14-faz-8-ara.md
 - Open: dry run runs hooks too; MCP tools/list budget now 4.7 KB
+
+### 04b-import-ui — done (5dae491)
+- Has: ui/app/import-dialog.tsx (ImportDialog, importKeys); list.tsx "Import CSV" button (create permission); AppSource.importCsv (http POST /<object>/_import, text/csv); fake-source fakeImport; i18n import.*
+- Next step uses: `source.importCsv(object, csv, {dryRun, upsert?, file?}) → ImportResult` (ui/model/source.ts)
+- Run: pnpm vitest run --project ui packages/ui/src/app/import-dialog.test.tsx
+- Decision: D-107 (dry run on file choice; server mapping shown; Import only after a clean dry run)
+- Open: no XLSX; dry run runs hooks (D-106); smoke has no import step

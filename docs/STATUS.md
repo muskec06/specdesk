@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/06b
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-14 Phase 8 interim](reports/2026-12-14-faz-8-ara.md)
+**Next step:** faz-8/07
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-14 Phase 8 interim 2](reports/2026-12-14-faz-8-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
 
 ## Phases
@@ -34,7 +34,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04b-import-ui](steps/faz-8/04b-import-ui.md) | done | 5dae491 |
 | [05-report-spec](steps/faz-8/05-report-spec.md) | done | 3920a2f |
 | [06a-report-screen](steps/faz-8/06a-report-screen.md) | done | 552ac4e |
-| [06b-report-studio](steps/faz-8/06b-report-studio.md) | pending | |
+| [06b-report-studio](steps/faz-8/06b-report-studio.md) | done | ae80416 |
 | [07-print-format](steps/faz-8/07-print-format.md) | pending | |
 | [08-pdf](steps/faz-8/08-pdf.md) | pending | |
 | [09-app-i18n](steps/faz-8/09-app-i18n.md) | pending | |
@@ -42,6 +42,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 06b-report-studio — done (ae80416)
+- Has: ui/model/view-editor.ts (reportSettings, reportOps, measureLabel, addReportViewOps, renderViews report); app/view-editor.tsx ReportForm + "Add report"; cli golden fixtures/studio/purchase-order-reports.yaml; ui-smoke step 12-report (drill down)
+- Next step uses: the studio preview renders any route through renderCommand; report views as in D-108
+- Run: pnpm vitest run --project ui packages/ui/src/app/view-editor.test.tsx
+- Decision: D-110 (whole-list edits; label per language)
+- Open: sort after the 200-group limit; subtotals only for the first level
 
 ### 06a-report-screen — done (552ac4e)
 - Has: ui/app/report.tsx (ReportPage, ReportTable); model/report.ts (sections, chartModel, row href, groupFilter, reportCsv); views.ts TAB_TYPES + report; app.tsx route; fake-source report(); i18n report.*
@@ -56,13 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm specdesk render --text examples/purchasing /purchase_order/views/spend
 - Decision: D-108 (route /_reports/<object>/<view>; runtime filter replaces the view filter on its field)
 - Open: fake source has no report(); report views are not list tabs and the app has no report route yet (06); sort after the 200-group limit
-
-### 04b-import-ui — done (5dae491)
-- Has: ui/app/import-dialog.tsx (ImportDialog, importKeys); list.tsx "Import CSV" button (create permission); AppSource.importCsv (http POST /<object>/_import, text/csv); fake-source fakeImport; i18n import.*
-- Next step uses: `source.importCsv(object, csv, {dryRun, upsert?, file?}) → ImportResult` (ui/model/source.ts)
-- Run: pnpm vitest run --project ui packages/ui/src/app/import-dialog.test.tsx
-- Decision: D-107 (dry run on file choice; server mapping shown; Import only after a clean dry run)
-- Open: no XLSX; dry run runs hooks (D-106); smoke has no import step
 
 ## Tried and dropped
 - (none)
