@@ -128,6 +128,25 @@ try {
   await page.screenshot({ path: `${out}/11-attachment.png` });
   step('uploaded an image');
 
+  // CSV import on the supplier list: dry run on file choice, then Import.
+  await page.goto(`${base}/supplier`);
+  await page.getByRole('button', { name: 'Import CSV' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('CSV file').setInputFiles({
+    name: 'suppliers.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'supplier_name,tax_id,payment_terms_days\nDelta Tools,TR-1001,45\nEcho Metals,TR-1002,30\n',
+    ),
+  });
+  await dialog.getByText('2 row(s) ready: 2 to add, 0 to update').waitFor();
+  await page.screenshot({ path: `${out}/14-import.png` });
+  await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+  await dialog.getByText('Imported: 2 added, 0 updated').waitFor();
+  await dialog.getByRole('button', { name: 'Close' }).first().click();
+  await page.getByRole('cell', { name: 'Echo Metals' }).waitFor();
+  step('imported a CSV');
+
   const supplier = await api('supplier', { supplier_name: 'Chart Supplies' });
   const today = new Date();
   const monthsAgo = (n) =>

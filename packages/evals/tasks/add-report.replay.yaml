@@ -1,0 +1,13 @@
+- tool: render
+  args: { route: /purchase_order/views/spend }
+- tool: spec_patch
+  args:
+    path: views/purchase_order.yaml
+    ops:
+      - at: views.by_status
+        set:
+          type: report
+          label: { en: Orders by status, tr: Duruma göre siparişler }
+          group_by: [status]
+          measures: [count, 'sum:grand_total']
+          totals: true

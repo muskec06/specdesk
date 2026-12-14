@@ -23,7 +23,7 @@ The spec is the only source: never hand-write tables, routes or screens.
 ## MCP tools (specdesk mcp <dir> [--pglite <path>] [--user <email>])
 - read: schema [views|workflow], check, objects [object], render <route>, explain [code]
 - write: scaffold, spec_write, spec_patch, hook_write (the last three accept dry_run)
-- database: db_plan, db_apply, data (list|get|insert|update|transition)
+- database: db_plan, db_apply, data (list|get|insert|update|transition|import)
 Without --user, db_apply on PGlite creates agent@example.com with every role.
 
 ## CLI (same functions)
@@ -46,6 +46,13 @@ Types: text longtext int decimal money bool date datetime select link attachment
 - workflow: field (readonly select), transitions {from, to, roles, if, require, set, notify, hook}
   The state field changes only through transitions.
 
+## Files, reports, print, import
+- attachment: `{type: attachment, accept: [image/png], max_size: 2MB, multiple: true}`
+- report view: group_by [supplier, order_date:month], measures [count, "sum:grand_total"], totals, chart
+- print view: header [..], sections [{label, fields}], tables {lines: [cols]}, totals, footer;
+  app.yaml company {name, address, logo: assets/logo.svg}; PDF via specdesk print or /pdf
+- data import: CSV with field names as header; dry_run first; upsert=<unique field> updates
+
 ## Code families
 SD spec, EX expressions, VW views, WF workflows, HK hooks, JB jobs, SC scaffold, FL files,
 DV validation, DA data, IM import, PE permissions, QL list queries, MG migrations, PL platform, AU/AP API,
@@ -53,4 +60,4 @@ ST studio, UI browser, IN translations (warnings).
 
 ## Routes for render
 / (navigation), /<object>, /<object>/new, /<object>/@1 (first record), /<object>/views/<view>,
-/p/<page>, /_inbox. Sample data unless the server has a database.
+/<object>/@1/print[/<view>], /p/<page>, /_inbox. Sample data unless the server has a database.

@@ -1,0 +1,18 @@
+task: import-rows
+brief: |
+  Set up the database, then import these suppliers. Payment terms are in days.
+
+  name,tax id,email,terms
+  Delta Tools,TR-1001,sales@delta.test,45
+  Echo Metals,TR-1002,info@echo.test,30
+  Foxtrot Paper,TR-1003,,60
+start: examples/purchasing
+limits: { calls: 10 }
+accept:
+  - db_apply: ok
+  - data: { op: list, object: supplier, query: 'tax_id=TR-1003' }
+    match: 'Foxtrot Paper'
+  - data: { op: list, object: supplier, query: 'payment_terms_days=45' }
+    match: 'Delta Tools'
+  - data: { op: list, object: supplier, query: 'supplier_name[like]=Echo' }
+    match: 'info@echo.test'

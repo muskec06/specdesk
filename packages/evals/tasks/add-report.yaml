@@ -1,0 +1,13 @@
+task: add-report
+brief: |
+  Purchasing wants a report view `by_status` on purchase orders: for each status the number
+  of orders and the sum of the grand total, with totals at the bottom. Label it
+  "Orders by status" (Turkish: "Duruma göre siparişler").
+start: examples/purchasing
+limits: { calls: 10 }
+accept:
+  - check: ok
+  - file: views/purchase_order.yaml
+    contains: ['by_status', 'type: report', 'Duruma göre siparişler']
+  - render: /purchase_order/views/by_status
+    contains: ['Orders by status']
