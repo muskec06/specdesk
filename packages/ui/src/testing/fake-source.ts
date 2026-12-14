@@ -40,9 +40,13 @@ export interface FakeOptions {
   studioPlan?: StudioPlan;
   /** Model served after an apply (default: the same model). */
   appliedModel?: SpecModel;
+  /** The language saved on the user (D-116). */
+  userLang?: string | null;
 }
 
 export type FakeSource = AppSource & {
+  /** The language saved on the user; setLang changes it. */
+  userLang: string | null;
   /** A write to a studio file by someone else (an agent, git): new text and a new tag. */
   studioExternalWrite?: (path: string, text: string) => void;
   /** Records by object; tests may change them behind the UI's back. */
@@ -138,6 +142,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     tenant_id: 't1',
     tenant: { id: 't1', name: 'Acme' },
     roles: o.roles,
+    lang: src.userLang,
     ...(o.studio ? { studio: true } : {}),
   });
   let seq = 0;
@@ -148,6 +153,11 @@ export function fakeSource(o: FakeOptions): FakeSource {
       { target: 'version', code: 'DA004', message: 'the record was changed by someone else' },
     ]);
   const src: FakeSource = {
+    userLang: o.userLang ?? null,
+    setLang(lang) {
+      src.userLang = lang;
+      return Promise.resolve();
+    },
     records,
     writes: [],
     audit: [],

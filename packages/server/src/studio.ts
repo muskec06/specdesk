@@ -71,7 +71,13 @@ export interface StudioBackend {
     yaml: string,
     opts: { dryRun: boolean; base?: string },
   ): Promise<StudioWriteResult>;
-  check(): Promise<{ ok: boolean; summary: string; diagnostics: StudioDiagnostic[] }>;
+  check(): Promise<{
+    ok: boolean;
+    summary: string;
+    diagnostics: StudioDiagnostic[];
+    /** Problems that do not stop the app, e.g. IN001 missing translations (D-115). */
+    warnings?: StudioDiagnostic[];
+  }>;
   /**
    * `render --text` of `route` with the patched file and sample data (D-095); `code` 1 with
    * the check lines when the patched spec does not load.

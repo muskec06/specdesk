@@ -187,6 +187,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         platform,
         opts.limiter ?? new LoginLimiter(),
         opts.studio ? (opts.studio.role ?? 'admin') : undefined,
+        model.app.languages,
       );
       if (opts.studio) studioRoutes(api, opts.studio);
 

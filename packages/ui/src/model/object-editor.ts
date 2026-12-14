@@ -41,13 +41,48 @@ export const settingsOf = (type: string): string[] =>
       ? [...TYPE_SETTINGS['attachment']!]
       : [...(TYPE_SETTINGS[type] ?? []), ...COMMON_SETTINGS];
 
-export interface FieldRow {
-  name: string;
-  type: string;
-  /** Label in the current language (falls back to English, then to a plain string). */
+/** A label as the studio edits it in one language (D-116). */
+export interface LabelText {
+  /** Label in the current language; '' when it has none. */
   label: string;
   /** The label is a `{en, tr}` map, so edits go to `label.<lang>`. */
   labelMap: boolean;
+  /** A label is written, but not in the current language. */
+  labelMissing: boolean;
+  /** What people see instead: English, another language or the plain string. */
+  labelFallback: string;
+}
+
+/** Reads a YAML label node for `lang`; a plain string is English. */
+export function labelText(lbl: unknown, lang: Lang): LabelText {
+  if (isMap(lbl)) {
+    const own = scalarText(lbl.get(lang, true));
+    const json = lbl.toJSON() as Record<string, unknown>;
+    const other = scalarText(lbl.get('en', true)) || String(Object.values(json)[0] ?? '');
+    return { label: own, labelMap: true, labelMissing: !own, labelFallback: own || other };
+  }
+  const plain = scalarText(lbl);
+  if (lang === 'en' || !plain)
+    return { label: plain, labelMap: false, labelMissing: false, labelFallback: plain };
+  return { label: '', labelMap: false, labelMissing: true, labelFallback: plain };
+}
+
+/** Ops that set the label at `at` to `value` in `lang`; a plain English string becomes a map. */
+export function labelOps(at: string, cur: LabelText, value: string, lang: Lang): PatchOp[] {
+  const v = value.trim();
+  if (v === cur.label) return [];
+  if (cur.labelMap)
+    return [v ? { at: `${at}.${lang}`, set: v } : { at: `${at}.${lang}`, remove: true }];
+  if (lang === 'en' || !cur.labelFallback)
+    return [
+      !v ? { at, remove: true } : lang === 'en' ? { at, set: v } : { at, set: { [lang]: v } },
+    ];
+  return [{ at, set: v ? { en: cur.labelFallback, [lang]: v } : cur.labelFallback }];
+}
+
+export interface FieldRow extends LabelText {
+  name: string;
+  type: string;
   required: boolean;
   unique: boolean;
   /** Default as text; '' when none. */
@@ -115,11 +150,7 @@ export function objectFields(
     // The value's end offset sits after its last newline for block maps; step back one.
     const endLine = Math.max(line, lc.linePos(Math.max(start, end - 1)).line);
     const get = (k: string) => (isMap(value) ? value.get(k, true) : undefined);
-    const lbl = get('label');
-    const labelMap = isMap(lbl);
-    const label = labelMap
-      ? scalarText(lbl.get(lang, true)) || scalarText(lbl.get('en', true))
-      : scalarText(lbl);
+    const lbl = labelText(get('label'), lang);
     const name = String(key.toJSON());
     const type = scalarText(get('type'));
     const opts = get('options');
@@ -138,8 +169,7 @@ export function objectFields(
     rows.push({
       name,
       type,
-      label,
-      labelMap,
+      ...lbl,
       required: scalarText(get('required')) === 'true',
       unique: scalarText(get('unique')) === 'true',
       default: scalarText(get('default')),
@@ -168,11 +198,7 @@ export function editOps(row: FieldRow, edit: FieldEdit, lang: Lang = 'en'): Patc
   const ops: PatchOp[] = [];
   if (edit.type !== undefined && edit.type !== row.type)
     ops.push({ at: at('type'), set: edit.type });
-  if (edit.label !== undefined && edit.label !== row.label) {
-    const label = edit.label.trim();
-    if (row.labelMap) ops.push({ at: at(`label.${lang}`), set: label });
-    else ops.push(label ? { at: at('label'), set: label } : { at: at('label'), remove: true });
-  }
+  if (edit.label !== undefined) ops.push(...labelOps(at('label'), row, edit.label, lang));
   for (const k of ['required', 'unique'] as const)
     if (edit[k] !== undefined && edit[k] !== row[k])
       ops.push(edit[k] ? { at: at(k), set: true } : { at: at(k), remove: true });
@@ -249,22 +275,15 @@ export const moveOps = (row: FieldRow, by: number): PatchOp[] => [
   { at: `fields.${row.name}`, move: by },
 ];
 
-export interface ObjectHead {
-  label: string;
-  labelMap: boolean;
+export interface ObjectHead extends LabelText {
   titleField: string;
 }
 
 /** The object's label and title field. */
 export function objectHead(text: string, lang: Lang = 'en'): ObjectHead {
   const doc = parseDocument(text);
-  const lbl = doc.get('label', true);
-  const labelMap = isMap(lbl);
   return {
-    label: labelMap
-      ? scalarText(lbl.get(lang, true)) || scalarText(lbl.get('en', true))
-      : scalarText(lbl),
-    labelMap,
+    ...labelText(doc.get('label', true), lang),
     titleField: scalarText(doc.get('title_field', true)),
   };
 }
@@ -275,11 +294,7 @@ export function headOps(
   lang: Lang = 'en',
 ): PatchOp[] {
   const ops: PatchOp[] = [];
-  if (edit.label !== undefined && edit.label.trim() !== head.label) {
-    const v = edit.label.trim();
-    if (head.labelMap) ops.push({ at: `label.${lang}`, set: v });
-    else ops.push(v ? { at: 'label', set: v } : { at: 'label', remove: true });
-  }
+  if (edit.label !== undefined) ops.push(...labelOps('label', head, edit.label, lang));
   if (edit.titleField !== undefined && edit.titleField !== head.titleField)
     ops.push(
       edit.titleField

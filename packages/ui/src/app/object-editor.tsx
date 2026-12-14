@@ -69,9 +69,12 @@ export function ObjectEditor({ path, checked }: { path: string; checked: StudioD
             {t('studio.objectLabel', lang)}
             <Input
               defaultValue={head.label}
+              placeholder={head.labelFallback}
               onBlur={(e) => add(headOps(head, { label: e.target.value }, lang))}
               className="w-56"
+              {...(head.labelMissing ? { 'aria-description': t('studio.missingLang', lang) } : {})}
             />
+            <MissingLang show={head.labelMissing} />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             {t('studio.titleField', lang)}
@@ -207,8 +210,11 @@ function FieldLine({
             aria-label={name('label')}
             className="min-w-32"
             defaultValue={row.label}
+            placeholder={row.labelFallback}
             onBlur={(e) => onEdit(row, { label: e.target.value })}
+            {...(row.labelMissing ? { 'aria-description': t('studio.missingLang', lang) } : {})}
           />
+          <MissingLang show={row.labelMissing} />
         </td>
         <td className="py-1 pr-2">
           <Checkbox
@@ -351,5 +357,16 @@ function FieldLine({
         </tr>
       ) : null}
     </>
+  );
+}
+
+/** Marks a label that has no text in the current language (D-116). */
+function MissingLang({ show }: { show: boolean }) {
+  const { lang } = useApp();
+  if (!show) return null;
+  return (
+    <span className="text-xs text-warning" data-missing-lang={lang}>
+      {t('studio.missingLang', lang)}
+    </span>
   );
 }

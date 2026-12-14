@@ -19,6 +19,8 @@ export interface StudioCheck {
   ok: boolean;
   summary: string;
   diagnostics: StudioDiagnostic[];
+  /** IN001 missing translations and other problems that do not stop the app (D-115). */
+  warnings?: StudioDiagnostic[];
 }
 
 /** Migration plan or apply result (GET /_studio/plan, POST /_studio/apply; D-097). */
@@ -68,6 +70,8 @@ export interface StudioViewModel {
   summary: string;
   /** Check messages grouped by file, in file order. */
   groups: { file: string; item?: StudioItem; diagnostics: StudioDiagnostic[] }[];
+  /** Warnings in file and line order, each with the item of its file when there is one. */
+  warnings: (StudioDiagnostic & { item?: StudioItem })[];
 }
 
 /** Spec file of a studio item. */
@@ -126,6 +130,14 @@ export function studioModel(
       diagnostics: check.diagnostics.filter((d) => d.file === file).sort((a, b) => a.line - b.line),
     };
   });
+  const ownerOf = (file: string) =>
+    items.find((i) => i.file === file && i.kind !== 'page') ?? items.find((i) => i.file === file);
+  const warnings = [...(check.warnings ?? [])]
+    .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)
+    .map((w) => {
+      const owner = ownerOf(w.file);
+      return owner ? { ...w, item: owner } : w;
+    });
   const sel = selected && items.find((i) => i.kind === selected.kind && i.name === selected.name);
   return {
     app: model.app.name,
@@ -134,6 +146,7 @@ export function studioModel(
     ok: check.ok,
     summary: check.summary,
     groups,
+    warnings,
   };
 }
 
@@ -157,5 +170,6 @@ export function renderStudio(vm: StudioViewModel): string {
   lines.push(`check: ${vm.summary}`);
   for (const g of vm.groups)
     for (const d of g.diagnostics) lines.push(`  ${d.file}:${d.line} ${d.code} ${d.message}`);
+  for (const w of vm.warnings) lines.push(`  warning ${w.file}:${w.line} ${w.code} ${w.message}`);
   return lines.join('\n');
 }

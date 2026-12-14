@@ -130,3 +130,24 @@ describe('session end', () => {
     expect(screen.getByLabelText('Email')).toBeTruthy();
   });
 });
+
+describe('language (D-116)', () => {
+  it('starts in the language saved on the user and saves a switch', async () => {
+    const s = fakeSource({ model, roles: ['buyer'], signedIn: true, userLang: 'tr' });
+    render(<App source={s} initialPath="/" />);
+    const en = await screen.findByRole('button', { name: 'English' });
+    expect(screen.getByRole('link', { name: 'Ana sayfa' })).toBeTruthy();
+    await userEvent.click(en);
+    expect(await screen.findByRole('button', { name: 'Türkçe' })).toBeTruthy();
+    expect(s.userLang).toBe('en');
+  });
+
+  it('offers only the languages the app declares', async () => {
+    const one = { ...model, app: { ...model.app, languages: ['tr'] } };
+    const s = fakeSource({ model: one, roles: ['buyer'], signedIn: true });
+    render(<App source={s} initialPath="/" />);
+    expect(await screen.findByRole('link', { name: 'Ana sayfa' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'English' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Türkçe' })).toBeNull();
+  });
+});

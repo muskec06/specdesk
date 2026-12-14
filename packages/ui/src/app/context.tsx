@@ -12,6 +12,8 @@ export interface AppState {
   me: Me;
   lang: Lang;
   setLang: (lang: Lang) => void;
+  /** UI languages the app offers (D-116), in its order. */
+  langs: Lang[];
   theme: Theme;
   setTheme: (theme: Theme) => void;
   signOut: () => Promise<void>;

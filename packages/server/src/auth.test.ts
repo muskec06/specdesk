@@ -43,7 +43,7 @@ afterAll(async () => {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Res = { status: number; body: Record<string, any>; headers: Record<string, unknown> };
 async function call(
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   url: string,
   opts: { token?: string; body?: unknown; cookie?: string } = {},
 ): Promise<Res> {
@@ -83,6 +83,18 @@ describe('auth endpoints', () => {
       roles: ['buyer', 'approver'],
       token: { kind: 'session' },
     });
+
+    expect(me.body.data.lang).toBeNull();
+    // The UI language is saved on the user (D-116).
+    expect((await call('PATCH', '/_auth/me', { token, body: { lang: 'tr' } })).body.data).toEqual({
+      lang: 'tr',
+    });
+    expect((await call('GET', '/_auth/me', { token })).body.data.lang).toBe('tr');
+    expect(err(await call('PATCH', '/_auth/me', { token, body: { lang: 'xx' } }))).toBe(
+      '400 AP001 lang must be one of en, tr or null',
+    );
+    await call('PATCH', '/_auth/me', { token, body: { lang: null } });
+    expect((await call('GET', '/_auth/me', { token })).body.data.lang).toBeNull();
 
     const members = await call('GET', '/_auth/members', { token });
     expect(members.body.data.map((m: { email: string }) => m.email)).toEqual([

@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
-import { label, t } from '../i18n.js';
+import { LANG_NAMES, label, t } from '../i18n.js';
 import { navGroups } from '../model/views.js';
 import { useApp } from './context.js';
 import { Bell } from './bell.js';
@@ -70,7 +70,8 @@ function Nav({ onPick }: { onPick?: () => void }) {
 
 /** Layout of the signed-in app: sidebar, top bar, palette (Ctrl/Cmd+K). */
 export function Shell({ children }: { children: ReactNode }) {
-  const { model, me, lang, setLang, theme, setTheme, signOut } = useApp();
+  const { model, me, lang, langs, setLang, theme, setTheme, signOut } = useApp();
+  const nextLang = langs[(langs.indexOf(lang) + 1) % langs.length]!;
   const [palette, setPalette] = useState(false);
   const [drawer, setDrawer] = useState(false);
 
@@ -124,9 +125,11 @@ export function Shell({ children }: { children: ReactNode }) {
               ⌘K
             </Button>
             <Bell />
-            <Button variant="ghost" size="sm" onClick={() => setLang(lang === 'en' ? 'tr' : 'en')}>
-              {t('lang.switch', lang)}
-            </Button>
+            {langs.length > 1 ? (
+              <Button variant="ghost" size="sm" onClick={() => setLang(nextLang)} lang={nextLang}>
+                {LANG_NAMES[nextLang]}
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               size="sm"

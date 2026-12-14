@@ -9,6 +9,8 @@ import {
   addFieldOps,
   editOps,
   headOps,
+  labelOps,
+  labelText,
   moveOps,
   objectFields,
   objectHead,
@@ -150,10 +152,50 @@ describe('object editor settings model', () => {
     expect(renameOps(rows, row('description'), 'unit', true)).toBe("'unit' already exists");
     expect(moveOps(row('active'), -1)).toEqual([{ at: 'fields.active', move: -1 }]);
     const head = objectHead(itemYaml, 'tr');
-    expect(head).toEqual({ label: 'Malzeme', labelMap: true, titleField: 'item_name' });
+    expect(head).toMatchObject({ label: 'Malzeme', labelMap: true, titleField: 'item_name' });
     expect(headOps(head, { label: 'Ürün', titleField: 'item_code' }, 'tr')).toEqual([
       { at: 'label.tr', set: 'Ürün' },
       { at: 'title_field', set: 'item_code' },
+    ]);
+  });
+});
+
+describe('labels in several languages (D-116)', () => {
+  it('reads a label for one language and marks what is missing', async () => {
+    const { parseDocument } = await import('yaml');
+    const node = (y: string) => parseDocument(y).get('label', true);
+    expect(labelText(node('label: { en: Item, tr: Malzeme }'), 'tr')).toEqual({
+      label: 'Malzeme',
+      labelMap: true,
+      labelMissing: false,
+      labelFallback: 'Malzeme',
+    });
+    expect(labelText(node('label: { en: Item }'), 'tr')).toMatchObject({
+      label: '',
+      labelMissing: true,
+      labelFallback: 'Item',
+    });
+    expect(labelText(node('label: Item'), 'tr')).toMatchObject({
+      label: '',
+      labelMap: false,
+      labelMissing: true,
+    });
+    expect(labelText(node('label: Item'), 'en')).toMatchObject({
+      label: 'Item',
+      labelMissing: false,
+    });
+    expect(labelText(undefined, 'tr')).toMatchObject({ label: '', labelMissing: false });
+  });
+
+  it('keeps the English text when a plain label gets a translation', async () => {
+    const { parseDocument } = await import('yaml');
+    const plain = labelText(parseDocument('label: Item').get('label', true), 'tr');
+    expect(labelOps('label', plain, 'Malzeme', 'tr')).toEqual([
+      { at: 'label', set: { en: 'Item', tr: 'Malzeme' } },
+    ]);
+    expect(labelOps('label', plain, '', 'tr')).toEqual([]);
+    expect(labelOps('label', labelText(undefined, 'tr'), 'Kalem', 'tr')).toEqual([
+      { at: 'label', set: { tr: 'Kalem' } },
     ]);
   });
 });
@@ -214,6 +256,17 @@ describe('object editor screen', () => {
     expect(await within(fields).findByText('Saved.')).toBeTruthy();
     expect(files['objects/item.yaml']).toMatch(/description: .*required: true/);
     expect(files['objects/item.yaml']).toMatch(/weight:\s+type: decimal/);
+  });
+
+  it('marks labels without a text in the current language', async () => {
+    localStorage.setItem('specdesk.prefs', JSON.stringify({ lang: 'tr', theme: 'light' }));
+    setup({
+      'objects/item.yaml': itemYaml.replace(/label: \{ en: Item, tr: Malzeme \}/, 'label: Item'),
+    });
+    const fields = await screen.findByRole('region', { name: 'Alanlar' });
+    const marks = within(fields).getAllByText('Türkçe metni yok');
+    expect(marks.length).toBeGreaterThan(0);
+    expect(fields.querySelector('input[placeholder="Item"]')).toBeTruthy();
   });
 
   it('shows check messages next to the field', async () => {

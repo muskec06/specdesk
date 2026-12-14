@@ -115,6 +115,18 @@ export function createPlatform(db: Db) {
       return { id, email, full_name: input.full_name ?? null, active: true };
     },
 
+    /** The user's chosen UI language (D-116); null when none was saved. */
+    async userLang(id: string): Promise<string | null> {
+      const [r] = await db.query<{ lang: string | null }>(
+        sql`SELECT lang FROM sd_core.users WHERE id = ${id}`,
+      );
+      return r?.lang ?? null;
+    },
+
+    async setUserLang(id: string, lang: string | null): Promise<void> {
+      await db.query(sql`UPDATE sd_core.users SET lang = ${lang} WHERE id = ${id}`);
+    },
+
     async getUser(id: string): Promise<User | undefined> {
       const [u] = await db.query<User>(
         sql`SELECT id, email, full_name, active FROM sd_core.users WHERE id = ${id}`,

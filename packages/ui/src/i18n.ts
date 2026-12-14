@@ -4,6 +4,17 @@ export const LOCALES = { en: 'en-US', tr: 'tr-TR' } as const;
 export const LANGS = ['en', 'tr'] as const;
 export type Lang = (typeof LANGS)[number];
 
+/** Names of the UI languages in their own language, for language menus. */
+export const LANG_NAMES: Record<Lang, string> = { en: 'English', tr: 'Türkçe' };
+
+/** UI languages the app offers (D-116): its declared languages that the UI has, else all. */
+export function appLangs(model: { app: { languages?: string[] } }): Lang[] {
+  const own = (model.app.languages ?? []).filter((l): l is Lang =>
+    (LANGS as readonly string[]).includes(l),
+  );
+  return own.length ? own : [...LANGS];
+}
+
 const en = {
   'action.cancel': 'Cancel',
   'action.close': 'Close',
@@ -15,6 +26,8 @@ const en = {
   'print.language': 'Language',
   'print.format': 'Format',
   'print.page': 'Page {n} of {total}',
+  'studio.missingLang': 'No English text yet',
+  'studio.warnings': 'Warnings ({n})',
   'print.pdf': 'Download PDF',
   'action.retry': 'Try again',
   'action.save': 'Save',
@@ -357,7 +370,6 @@ const en = {
   'palette.new': 'New {object}',
   'palette.none': 'No matching command',
   'theme.toggle': 'Switch light/dark theme',
-  'lang.switch': 'Türkçe',
   'session.expired': 'Your session ended; sign in again.',
 } as const;
 
@@ -374,6 +386,8 @@ const tr: Record<MessageKey, string> = {
   'print.language': 'Dil',
   'print.format': 'Biçim',
   'print.page': 'Sayfa {n} / {total}',
+  'studio.missingLang': 'Türkçe metni yok',
+  'studio.warnings': 'Uyarılar ({n})',
   'print.pdf': 'PDF indir',
   'action.retry': 'Tekrar dene',
   'action.save': 'Kaydet',
@@ -716,7 +730,6 @@ const tr: Record<MessageKey, string> = {
   'palette.new': 'Yeni {object}',
   'palette.none': 'Eşleşen komut yok',
   'theme.toggle': 'Açık/koyu temayı değiştir',
-  'lang.switch': 'English',
   'session.expired': 'Oturumunuz sona erdi; yeniden giriş yapın.',
 };
 

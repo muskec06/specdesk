@@ -65,6 +65,8 @@ export function authRoutes(
   limiter: LoginLimiter,
   /** Role of the studio when the server runs it (D-091); `me.studio` tells the UI. */
   studioRole?: string,
+  /** The app's declared languages (D-115); the UI languages when it declares none. */
+  languages: readonly string[] = ['en', 'tr'],
 ): void {
   api.post('/_auth/login', async (req, reply: FastifyReply) => {
     const b = body(req);
@@ -128,12 +130,25 @@ export function authRoutes(
         tenant_id: req.ctx.tenantId,
         tenant: tenant ? { id: tenant.id, name: tenant.name } : null,
         roles: req.ctx.roles,
+        lang: await platform.userLang(req.ctx.userId!),
         token: { id: req.auth.tokenId, kind: req.auth.kind },
         ...(studioRole !== undefined && req.ctx.roles?.includes(studioRole)
           ? { studio: true }
           : {}),
       },
     };
+  });
+
+  // The user's UI language (D-116): one of the app's languages, or null to forget it.
+  api.patch('/_auth/me', async (req) => {
+    const b = req.body;
+    const lang =
+      b !== null && typeof b === 'object' ? (b as Record<string, unknown>)['lang'] : undefined;
+    const allowed = languages;
+    if (lang !== null && (typeof lang !== 'string' || !allowed.includes(lang)))
+      throw new ApiError('lang', 'AP001', `lang must be one of ${allowed.join(', ')} or null`);
+    await platform.setUserLang(req.ctx.userId!, lang);
+    return { data: { lang } };
   });
 
   api.get('/_auth/members', async (req) => ({

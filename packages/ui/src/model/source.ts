@@ -39,6 +39,8 @@ export interface Me {
   roles: string[];
   /** The server runs the studio and this user has its role (D-091). */
   studio?: boolean;
+  /** The user's saved UI language (D-116); null or absent when none. */
+  lang?: string | null;
 }
 
 /** A notification of the signed-in user (D-076). */
@@ -182,6 +184,8 @@ export interface ImportResult {
 
 /** What the app needs beyond data: sign in and out, and the app spec. */
 export interface AppSource extends DataSource {
+  /** Saves the user's UI language on the server (PATCH /_auth/me, D-116). */
+  setLang?(lang: string): Promise<void>;
   /** Imports CSV text into an object, all or nothing (POST /<object>/_import, D-106). */
   importCsv?(
     object: string,
@@ -436,6 +440,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async me() {
       return (await call<{ data: Me }>('GET', '/_auth/me')).data;
+    },
+    async setLang(lang) {
+      await call('PATCH', '/_auth/me', { lang });
     },
     async report(object, view, query) {
       const q = query.replace(/^\?/, '');

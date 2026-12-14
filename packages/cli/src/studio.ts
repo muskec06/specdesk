@@ -38,6 +38,7 @@ interface CheckJson {
   ok: boolean;
   summary: string;
   diagnostics: (StudioDiagnostic & { col: number })[];
+  warnings?: (StudioDiagnostic & { col: number })[];
 }
 
 export interface StudioBackendOptions {
@@ -107,16 +108,19 @@ export function createStudioBackend(
   const check = async (overrides?: Record<string, string>) => {
     const r = await checkDir(dir, { json: true, all: true, ...(overrides ? { overrides } : {}) });
     const j = JSON.parse(r.stdout) as CheckJson;
-    return {
-      ok: j.ok,
-      summary: j.summary,
-      diagnostics: j.diagnostics.map(({ file, line, code, message, hint }) => ({
+    const out = (list: CheckJson['diagnostics']) =>
+      list.map(({ file, line, code, message, hint }) => ({
         file: file.startsWith(prefix) ? file.slice(prefix.length) : file,
         line,
         code,
         message,
         hint,
-      })),
+      }));
+    return {
+      ok: j.ok,
+      summary: j.summary,
+      diagnostics: out(j.diagnostics),
+      ...(j.warnings?.length ? { warnings: out(j.warnings) } : {}),
     };
   };
 

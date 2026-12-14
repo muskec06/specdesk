@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS sd_core.audit (
   at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 ALTER TABLE sd_core.audit ADD COLUMN IF NOT EXISTS transition text;
+ALTER TABLE sd_core.users ADD COLUMN IF NOT EXISTS lang text;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'audit_action_check'
       AND pg_get_constraintdef(oid) LIKE '%transition%') THEN

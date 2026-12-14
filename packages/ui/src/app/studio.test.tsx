@@ -77,6 +77,31 @@ describe('studio screen', () => {
     expect(screen.getByText('objects/item.yaml', { selector: 'code' })).toBeTruthy();
   });
 
+  it('lists missing translations as warnings', async () => {
+    const warned: StudioCheck = {
+      ok: true,
+      summary: 'ok purchasing; 1 warning',
+      diagnostics: [],
+      warnings: [
+        {
+          file: 'objects/item.yaml',
+          line: 2,
+          code: 'IN001',
+          message: "label has no 'tr' text",
+          hint: 'add the language',
+        },
+      ],
+    };
+    const source = fakeSource({ model, roles: ['buyer'], signedIn: true, studio: warned });
+    render(<App source={source} initialPath="/studio" />);
+    expect(await screen.findByText('Warnings (1)')).toBeTruthy();
+    expect(screen.getByText('No problems')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'objects/item.yaml' }).getAttribute('href')).toBe(
+      '/studio/object/item',
+    );
+    expect(screen.getByText(/label has no 'tr' text/)).toBeTruthy();
+  });
+
   it('is hidden and redirects without the studio', async () => {
     const source = fakeSource({ model, roles: ['buyer'], signedIn: true });
     render(<App source={source} initialPath="/studio" />);

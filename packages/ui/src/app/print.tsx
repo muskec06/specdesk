@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
-import { label, t, type Lang } from '../i18n.js';
+import { LANG_NAMES, label, t, type Lang } from '../i18n.js';
 import { loadPrintView, printViews, type PrintItem, type PrintViewModel } from '../model/print.js';
 import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
@@ -33,7 +33,7 @@ const SELECT =
   'rounded-sd-sm border border-border bg-surface px-2 py-1 text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus';
 
 export function PrintPage() {
-  const { model, source, me, lang: appLang } = useApp();
+  const { model, source, me, lang: appLang, langs } = useApp();
   const { object = '', id = '', view } = useParams();
   const navigate = useNavigate();
   const [lang, setLang] = useState<Lang>(appLang);
@@ -123,8 +123,11 @@ export function PrintPage() {
         <label className="flex items-center gap-1 text-sm">
           {t('print.language', lang)}
           <select className={SELECT} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-            <option value="en">English</option>
-            <option value="tr">Türkçe</option>
+            {langs.map((l) => (
+              <option key={l} value={l}>
+                {LANG_NAMES[l]}
+              </option>
+            ))}
           </select>
         </label>
         {q.data && source.pdfUrl ? (

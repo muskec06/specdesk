@@ -193,6 +193,23 @@ export function StudioPage() {
               </ul>
             </div>
           ))}
+          {vm.warnings.length ? (
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-medium text-warning">
+                {t('studio.warnings', lang, { n: vm.warnings.length })}
+              </p>
+              <ul className="flex flex-col gap-1 pl-3 text-sm">
+                {vm.warnings.map((w, i) => (
+                  <li key={i}>
+                    <span className="font-mono">
+                      {w.item ? <Link to={w.item.route}>{w.file}</Link> : w.file}:{w.line} {w.code}
+                    </span>{' '}
+                    {w.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </section>
       </div>
     </div>
