@@ -57,3 +57,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm vitest run --project ui packages/ui/src/app/view-editor.test.tsx
 - Decision: D-110 (whole-list edits; label per language)
 - Open: sort after the 200-group limit; subtotals only for the first level
+
+### 07a-print-spec — done (856bebb)
+- Has: spec PrintViewDef + checkPrint (views.ts; table columns checked via FieldInfo.columns), app.yaml company; ui model/print.ts (loadPrintView, defaultPrint, printViews); renderPrint; CLI render /<object>/<id|@n>/print[/<view>]; example purchase_order.order_print + assets/logo.svg
+- Next step uses: `loadPrintView(source, model, object, id, view?, o) → PrintViewModel {company, title, recordName, header, sections, tables, totals, footer}`
+- Run: pnpm specdesk render --text examples/purchasing /purchase_order/@1/print
+- Decision: D-111 (default format; first print view is the default; logo under assets/)
+- Open: logo file is not checked to exist nor served yet (07b)

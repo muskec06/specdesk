@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/08b
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-8/09
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-14 Phase 8 interim 2](reports/2026-12-14-faz-8-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
 
@@ -38,12 +38,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07a-print-spec](steps/faz-8/07a-print-spec.md) | done | 856bebb |
 | [07b-print-page](steps/faz-8/07b-print-page.md) | done | 92bc621 |
 | [08a-pdf-render](steps/faz-8/08a-pdf-render.md) | done | 7964790 |
-| [08b-pdf-api](steps/faz-8/08b-pdf-api.md) | pending | |
+| [08b-pdf-api](steps/faz-8/08b-pdf-api.md) | done | 57b3318 |
 | [09-app-i18n](steps/faz-8/09-app-i18n.md) | pending | |
 | [10-phase-8-e2e](steps/faz-8/10-phase-8-e2e.md) | pending | |
 | [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 08b-pdf-api — done (57b3318)
+- Has: server route GET /<object>/<id>/pdf[/<view>] (ServerOptions.pdf), core PdfRenderer + HookContext.attachPdf, ui/node createPdfRenderer(model, dir), print page "Download PDF" (AppSource.pdfUrl), OpenAPI pdf_<object>.
+- Next step uses: createPdfRenderer for any host; ctx.attachPdf in hooks.
+- Run: npx vitest run --project ui packages/ui/src/node/pdf-api.test.ts
+- Decision: D-114 (renderer injected by the host; attachPdf writes run no hooks).
+- Open: job runner hooks have no attachPdf; no MCP PDF tool (binary output); insert returns the version before attachPdf's write.
 
 ### 08a-pdf-render — done (7964790)
 - Has: ui/node/pdf.ts (printPdf(vm, {paper, logo, now}), readLogo(dir, path), pdfPageCount); CLI `specdesk print` and `render --pdf <file>` on print routes.
@@ -58,13 +65,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm -s smoke:ui (step "print page", smoke-out/13-print.png)
 - Decision: D-112 (print route without shell, browser printing, images-only assets route).
 - Open: page numbers / running header need PDF (08); fake-source assetUrl ignores base.
-
-### 07a-print-spec — done (856bebb)
-- Has: spec PrintViewDef + checkPrint (views.ts; table columns checked via FieldInfo.columns), app.yaml company; ui model/print.ts (loadPrintView, defaultPrint, printViews); renderPrint; CLI render /<object>/<id|@n>/print[/<view>]; example purchase_order.order_print + assets/logo.svg
-- Next step uses: `loadPrintView(source, model, object, id, view?, o) → PrintViewModel {company, title, recordName, header, sections, tables, totals, footer}`
-- Run: pnpm specdesk render --text examples/purchasing /purchase_order/@1/print
-- Decision: D-111 (default format; first print view is the default; logo under assets/)
-- Open: logo file is not checked to exist nor served yet (07b)
 
 ## Tried and dropped
 - (none)
