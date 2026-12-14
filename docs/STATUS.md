@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/11
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-14 Phase 8 interim 2](reports/2026-12-14-faz-8-ara-2.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
+**Next step:** faz-9/01
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [2026-12-14 Phase 8 phase end](reports/2026-12-14-faz-8-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
 ## Phases
 
@@ -20,31 +20,32 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 5 | Business logic (hooks, workflow, computed fields) | done |
 | 6 | Agent tooling (MCP, scaffold, eval) | done |
 | 7 | Low-code studio | done |
-| 8 | Reports, print, files, i18n | active |
-| 9 | Productization (Docker, docs, demo) | pending |
+| 8 | Reports, print, files, i18n | done |
+| 9 | Productization (Docker, docs, demo, packages) | active |
 
-## Phase 8 — Reports, print, files, i18n
+## Phase 9 — Productization (Docker, docs, demo, packages)
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-file-storage](steps/faz-8/01-file-storage.md) | done | 9e4dd63 |
-| [02-attachment-ui](steps/faz-8/02-attachment-ui.md) | done | cb7e64c |
-| [03-export](steps/faz-8/03-export.md) | done | c4e81d6 |
-| [04a-import-core](steps/faz-8/04a-import-core.md) | done | fff409d |
-| [04b-import-ui](steps/faz-8/04b-import-ui.md) | done | 5dae491 |
-| [05-report-spec](steps/faz-8/05-report-spec.md) | done | 3920a2f |
-| [06a-report-screen](steps/faz-8/06a-report-screen.md) | done | 552ac4e |
-| [06b-report-studio](steps/faz-8/06b-report-studio.md) | done | ae80416 |
-| [07a-print-spec](steps/faz-8/07a-print-spec.md) | done | 856bebb |
-| [07b-print-page](steps/faz-8/07b-print-page.md) | done | 92bc621 |
-| [08a-pdf-render](steps/faz-8/08a-pdf-render.md) | done | 7964790 |
-| [08b-pdf-api](steps/faz-8/08b-pdf-api.md) | done | 57b3318 |
-| [09a-spec-i18n](steps/faz-8/09a-spec-i18n.md) | done | 0131a7f |
-| [09b-ui-i18n](steps/faz-8/09b-ui-i18n.md) | done | 5e1fc3b |
-| [10-phase-8-e2e](steps/faz-8/10-phase-8-e2e.md) | done | 40a127e |
-| [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | pending | |
+| [01-docker-image](steps/faz-9/01-docker-image.md) | pending | |
+| [02-production-config](steps/faz-9/02-production-config.md) | pending | |
+| [03-backup-and-upgrade](steps/faz-9/03-backup-and-upgrade.md) | pending | |
+| [04a-docs-site](steps/faz-9/04a-docs-site.md) | pending | |
+| [04b-docs-reference](steps/faz-9/04b-docs-reference.md) | pending | |
+| [05-live-demo](steps/faz-9/05-live-demo.md) | pending | |
+| [06a-app-packages](steps/faz-9/06a-app-packages.md) | pending | |
+| [06b-package-cli](steps/faz-9/06b-package-cli.md) | pending | |
+| [07-performance](steps/faz-9/07-performance.md) | pending | |
+| [08-phase-9-e2e](steps/faz-9/08-phase-9-e2e.md) | pending | |
+| [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 11-faz-9-plani — done (pending-hash)
+- Has: docs/steps/faz-9/01..09 (Docker, production settings, backup, docs site + reference, demo, app packages + CLI, performance, e2e, release and hosting questions); Phase 8 table and notes in docs/history/faz-8.md; report docs/reports/2026-12-14-faz-8-faz-sonu.md
+- Next step uses: `specdesk serve` (cli/src/serve.ts) and the built UI (packages/ui/dist-app) for the image
+- Run: python3 scripts/progress.py
+- Open: outside services and the license are asked in 9/09; nothing is published before
 
 ### 10-phase-8-e2e — done (40a127e)
 - Has: ui-smoke step "imported a CSV" (smoke-out/14-import.png); evals tasks add-report, import-rows (+ replays); llms.txt "Files, reports, print, import".
@@ -59,13 +60,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project ui packages/ui/src/app/app.test.tsx
 - Decision: D-116.
 - Open: view/page/menu editors do not show missing-language markers yet; formats already follow the language (Intl via LOCALES).
-
-### 09a-spec-i18n — done (0131a7f)
-- Has: spec/src/i18n.ts (textEntries, checkTranslations → IN001), AppDef.languages, LoadResult.warnings; cli/src/i18n.ts (i18n export|import); check prints warnings, JSON has `warnings`.
-- Next step uses: model.app.languages for the UI language list; LoadResult.warnings (IN001) for the studio check panel.
-- Run: pnpm specdesk i18n export examples/purchasing --lang tr --missing
-- Decision: D-115 (warnings do not block; CSV key file#path; one-line language maps).
-- Open: humanized labels (no label written) are not checked; notification titles are English templates.
 
 ## Tried and dropped
 - (none)
