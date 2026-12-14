@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/04b
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-8/05
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-14 Phase 8 interim](reports/2026-12-14-faz-8-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
 
@@ -31,7 +31,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-attachment-ui](steps/faz-8/02-attachment-ui.md) | done | cb7e64c |
 | [03-export](steps/faz-8/03-export.md) | done | c4e81d6 |
 | [04a-import-core](steps/faz-8/04a-import-core.md) | done | fff409d |
-| [04b-import-ui](steps/faz-8/04b-import-ui.md) | pending | |
+| [04b-import-ui](steps/faz-8/04b-import-ui.md) | done | 5dae491 |
 | [05-report-spec](steps/faz-8/05-report-spec.md) | pending | |
 | [06-report-ui](steps/faz-8/06-report-ui.md) | pending | |
 | [07-print-format](steps/faz-8/07-print-format.md) | pending | |
@@ -41,6 +41,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 04b-import-ui — done (5dae491)
+- Has: ui/app/import-dialog.tsx (ImportDialog, importKeys); list.tsx "Import CSV" button (create permission); AppSource.importCsv (http POST /<object>/_import, text/csv); fake-source fakeImport; i18n import.*
+- Next step uses: `source.importCsv(object, csv, {dryRun, upsert?, file?}) → ImportResult` (ui/model/source.ts)
+- Run: pnpm vitest run --project ui packages/ui/src/app/import-dialog.test.tsx
+- Decision: D-107 (dry run on file choice; server mapping shown; Import only after a clean dry run)
+- Open: no XLSX; dry run runs hooks (D-106); smoke has no import step
 
 ### 04a-import-core — done (fff409d)
 - What's there: core data/import.ts (parseCsv, importRows, formatImport, IMPORT_MAX_ISSUES; IM001–IM007 in DATA_CODES); POST /api/v1/<object>/_import?dry_run=true&upsert=<field>&file= (text/csv body) → {data: ImportResult + text}; cli `data import`; MCP data op import (csv, upsert, dry_run)
@@ -55,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run --project node packages/server/src/export.test.ts packages/cli/src/data.test.ts
 - Decision: D-105
 - Open: XLSX not done (needs a library decision); export header record_name is not translated
-
-### 02-attachment-ui — done (cb7e64c)
-- What's there: ui app/file-field.tsx (FileField, FileThumb, filesOf); form.tsx renders FileField for attachments (fileSaved); list CellView and board cards show FileThumb; format.ts 'name (size)'; studio settings accept|max_size|multiple; AppSource.uploadFile/removeFile/fileUrl (http + fake)
-- Next step uses: source.fileUrl for links; fake source keeps limits like the server (DA013)
-- Run: npx vitest run --project ui packages/ui/src/app/file-field.test.tsx
-- Decision: D-104 (immediate saves, status line instead of byte progress)
-- Open: list default columns still skip attachments (add the column in a view to see thumbnails); smoke step 11-attachment
 
 ## Tried and dropped
 - (none)
