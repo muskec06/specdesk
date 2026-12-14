@@ -22,3 +22,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project node packages/server/src/export.test.ts packages/cli/src/data.test.ts
 - Decision: D-105
 - Open: XLSX not done (needs a library decision); export header record_name is not translated
+
+### 04a-import-core — done (fff409d)
+- What's there: core data/import.ts (parseCsv, importRows, formatImport, IMPORT_MAX_ISSUES; IM001–IM007 in DATA_CODES); POST /api/v1/<object>/_import?dry_run=true&upsert=<field>&file= (text/csv body) → {data: ImportResult + text}; cli `data import`; MCP data op import (csv, upsert, dry_run)
+- Next step uses: the API's ImportResult {ok, dryRun, rows, inserted, updated, columns[{header, field?, skipped?}], issues[{line, target, code, message}], text}
+- Run: npx vitest run --project node packages/core/src/data/import.test.ts
+- Decision: D-106; interim report docs/reports/2026-12-14-faz-8-ara.md
+- Open: dry run runs hooks too; MCP tools/list budget now 4.7 KB
