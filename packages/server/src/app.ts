@@ -14,6 +14,9 @@ import {
   parseAggregate,
   parseQuery,
   exportRows,
+  importRows,
+  parseCsv,
+  formatImport,
   EXPORT_FORMATS,
   type ExportFormat,
   LIST_LIMIT,
@@ -314,6 +317,45 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       });
 
       if (files) api.register(fileRoutes(model, files, object));
+
+      // CSV import (D-106): the body is the file; the answer is the report, written or not.
+      api.register(async (csv) => {
+        csv.addContentTypeParser(
+          ['text/csv', 'text/plain'],
+          { parseAs: 'string', bodyLimit: 20 * 1024 * 1024 },
+          (_req, body, done) => done(null, body),
+        );
+        csv.post<{
+          Params: { object: string };
+          Querystring: { dry_run?: string; upsert?: string; file?: string };
+        }>('/:object/_import', async (req) => {
+          const def = object(req.params.object);
+          if (typeof req.body !== 'string')
+            throw new ApiError('body', 'AP001', 'send the CSV as text/csv');
+          const table = parseCsv(req.body);
+          if (table instanceof DataError) throw table;
+          const result = await importRows(
+            db,
+            model,
+            (tx) =>
+              createRecordService(
+                tx,
+                model,
+                opts.hooks ? { hooks: opts.hooks, notifier } : { notifier },
+              ),
+            req.ctx,
+            def.name,
+            table,
+            {
+              dryRun: req.query.dry_run === 'true',
+              ...(req.query.upsert ? { key: req.query.upsert } : {}),
+            },
+          );
+          return {
+            data: { ...result, text: formatImport(result, req.query.file ?? 'import.csv') },
+          };
+        });
+      });
 
       api.get<{ Params: { object: string; id: string } }>(
         '/:object/:id/_transitions',

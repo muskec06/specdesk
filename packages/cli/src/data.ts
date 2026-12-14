@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { once } from 'node:events';
 import { parseArgs } from 'node:util';
 import {
@@ -11,7 +12,11 @@ import {
   ensurePlatformSchema,
   EXPORT_FORMATS,
   exportRows,
+  formatImport,
   formatQueryIssue,
+  importRows,
+  loadHooks,
+  parseCsv,
   parseQuery,
   type Ctx,
   type Db,
@@ -25,6 +30,8 @@ export const DATA_USAGE = [
   '         [--columns a,b] [--names] [--lang tr] [--out <file>] [--pglite <path>]',
   '  export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");',
   '  CSV headers are field labels (--names: field names); without --out the rows go to stdout',
+  '       specdesk data import <dir> <object> <file.csv> --user <email> [--upsert <field>] [--dry-run]',
+  '  import: columns by field name or label; all rows or none (problems as file:line field CODE)',
 ].join('\n');
 
 const usage = (message: string): CliResult => ({
@@ -53,20 +60,27 @@ export async function dataCommand(
         names: { type: 'boolean' },
         lang: { type: 'string' },
         out: { type: 'string' },
+        upsert: { type: 'string' },
+        'dry-run': { type: 'boolean' },
       },
     });
   } catch (e) {
     return usage((e as Error).message.split('\n')[0]!);
   }
   const [sub, dir, object, ...extra] = parsed.positionals;
-  if (sub !== 'export') return usage(`unknown data command '${sub ?? ''}'`);
-  if (dir === undefined || object === undefined || extra.length)
-    return usage('data export needs an app directory and an object');
+  if (sub !== 'export' && sub !== 'import') return usage(`unknown data command '${sub ?? ''}'`);
+  const csvFile = sub === 'import' ? extra.shift() : undefined;
+  if (dir === undefined || object === undefined || extra.length || (sub === 'import' && !csvFile))
+    return usage(
+      sub === 'import'
+        ? 'data import needs an app directory, an object and a CSV file'
+        : 'data export needs an app directory and an object',
+    );
   const v = parsed.values;
   const format = v.format ?? 'csv';
   if (!(EXPORT_FORMATS as readonly string[]).includes(format))
     return usage(`unknown format '${format}'`);
-  if (!v.user) return usage('pass --user <email>: the export reads as that user');
+  if (!v.user) return usage(`pass --user <email>: the ${sub} acts as that user`);
   const url = env['DATABASE_URL'];
   if (v.pglite === undefined && !url)
     return usage('no database: pass --pglite <path> or set DATABASE_URL');
@@ -96,6 +110,27 @@ export async function dataCommand(
         `user PL004 no user '${v.user}' with a tenant\n  hint: create it with specdesk admin`,
       );
     const ctx: Ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
+    if (sub === 'import') {
+      let text: string;
+      try {
+        text = readFileSync(csvFile!, 'utf8');
+      } catch {
+        return fail(`${csvFile} IM006 cannot read the file`);
+      }
+      const table = parseCsv(text);
+      if (table instanceof DataError) return fail(`${basename(csvFile!)}:${table.format()}`);
+      const hooks = await loadHooks(dir, model);
+      const r = await importRows(
+        db,
+        model,
+        (tx) => createRecordService(tx, model, { hooks }),
+        ctx,
+        def.name,
+        table,
+        { dryRun: v['dry-run'] ?? false, ...(v.upsert ? { key: v.upsert } : {}) },
+      );
+      return { code: r.ok ? 0 : 1, stdout: formatImport(r, basename(csvFile!)), stderr: '' };
+    }
     const query = { ...q };
     delete query.limit;
     delete query.offset;

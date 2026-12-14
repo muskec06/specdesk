@@ -25,6 +25,25 @@ export const DATA_CODES = {
   },
   DA014: { title: 'value not unique', hint: 'another record already has this value' },
   DA015: { title: 'invalid value', hint: 'give a value of the field type' },
+  IM001: { title: 'unknown column', hint: 'name a field (or its label) in the header row' },
+  IM002: {
+    title: 'column cannot be imported',
+    hint: 'child tables are not imported; leave the column out',
+  },
+  IM003: { title: 'cannot read value', hint: 'write the value as the export does' },
+  IM004: {
+    title: 'linked record not found',
+    hint: 'use the id or the exact title of an existing record',
+  },
+  IM005: { title: 'link title is not unique', hint: 'use the record id instead of the title' },
+  IM006: {
+    title: 'bad CSV',
+    hint: 'one header row, then one row per record; quote cells with , or "',
+  },
+  IM007: {
+    title: 'bad upsert key',
+    hint: 'upsert by record_name or a unique field, with a value in every row',
+  },
   PE001: {
     title: 'permission denied',
     hint: "the spec's permissions decide which roles may do this",

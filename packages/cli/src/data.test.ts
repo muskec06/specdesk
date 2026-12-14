@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createPgliteDb, createPlatform, createRecordService } from '@specdesk/core';
@@ -9,7 +9,7 @@ import { run } from './index.js';
 
 const APP = resolve(import.meta.dirname, '../../../examples/purchasing');
 
-describe('specdesk data export', () => {
+describe('specdesk data export and import', () => {
   it('writes the rows a user may read as CSV or JSON', async () => {
     const tmp = mkdtempSync(join(tmpdir(), 'specdesk-data-'));
     const data = join(tmp, 'pg');
@@ -56,6 +56,32 @@ describe('specdesk data export', () => {
     expect(file.stdout).toBe(`wrote ${out} (2 row(s))`);
     expect(readFileSync(out, 'utf8').split('\r\n')[0]).toBe('\ufeffrecord_name,item_code');
 
+    const imp = ['data', 'import', APP, 'item'];
+    const full = join(tmp, 'all.csv');
+    await run([...base, '--out', full]);
+    const dry = await run([
+      ...imp,
+      full,
+      '--user',
+      'ann@acme.test',
+      '--upsert',
+      'record_name',
+      '--dry-run',
+      ...db,
+    ]);
+    expect(dry.stdout.split('\n')).toEqual([
+      'skipped (not writable): last_price, image',
+      'dry run ok: 2 row(s), 0 to insert, 2 to update; nothing written',
+    ]);
+    const bad = join(tmp, 'bad.csv');
+    writeFileSync(bad, 'Code,Name,Default supplier\nQ-1,Q,Nobody\n');
+    const r = await run([...imp, bad, '--user', 'ann@acme.test', ...db]);
+    expect(r.code).toBe(1);
+    expect(r.stdout.split('\n')[0]).toBe("bad.csv:2 default_supplier IM004 no supplier 'Nobody'");
+    writeFileSync(bad, 'Code,Name,Unit\nQ-1,Q,m\n');
+    expect((await run([...imp, bad, '--user', 'ann@acme.test', ...db])).stdout).toBe(
+      'ok: 1 row(s), 1 inserted, 0 updated',
+    );
     expect((await run([...base, '--filter', 'colour=red'])).stderr).toMatch(
       /QL001 unknown field 'colour'/,
     );

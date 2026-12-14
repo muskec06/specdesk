@@ -61,6 +61,16 @@ describe('specdesk mcp (database and data tools)', () => {
       "tag.tag_name DV001 'tag_name' is required",
     );
 
+    const csv = 'tag_name\nhot\ncold\n';
+    expect((await call('data', { op: 'import', object: 'tag', csv, dry_run: true })).text).toBe(
+      'dry run ok: 2 row(s), 2 to insert, 0 to update; nothing written',
+    );
+    expect((await call('data', { op: 'import', object: 'tag', csv })).text).toBe(
+      'ok: 2 row(s), 2 inserted, 0 updated',
+    );
+    expect((await call('data', { op: 'import', object: 'tag', csv: 'colour\nred\n' })).text).toBe(
+      "csv:1 colour IM001 no field 'colour' in tag\n  hint: name a field (or its label) in the header row\n1 problem(s) in 1 row(s); nothing written",
+    );
     const id = (t: string) => t.split(' ')[0]!;
     const sup = id(
       (await call('data', { op: 'insert', object: 'supplier', values: { supplier_name: 'Acme' } }))
@@ -119,7 +129,7 @@ describe('specdesk mcp (database and data tools)', () => {
     ).toMatch(/^colour QL001 unknown field/);
     const r = await call('render', { route: '/tag/@1' });
     expect(r.text).toMatch(/^\[form tag /);
-    expect(r.text).toContain('Name*: urgent');
+    expect(r.text).toContain('Name*: cold'); // newest tag: imported after 'urgent'
   }, 60_000);
 
   it('scaffolds an object with a workflow and a hook, then runs it', async () => {

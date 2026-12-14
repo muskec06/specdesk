@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { fileURLToPath } from 'node:url';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { testDb } from '../db/testing.js';
+import type { Db } from '../db/types.js';
+import { applyMigration } from '../migrate/store.js';
+import { toPhysical } from '../schema/physical.js';
+import { DataError } from './errors.js';
+import { exportRows } from './export.js';
+import { formatImport, importRows, parseCsv, type CsvRow } from './import.js';
+import { createRecordService, type Ctx } from './records.js';
+import { uuidv7 } from './uuid.js';
+
+const ctx: Ctx = { tenantId: uuidv7(), userId: uuidv7(), roles: ['buyer'] };
+let db: Db;
+let model: SpecModel;
+const service = (tx: Db) => createRecordService(tx, model);
+
+beforeAll(async () => {
+  model = (
+    await loadSpecDir(fileURLToPath(new URL('../../../../examples/purchasing', import.meta.url)))
+  ).model!;
+  db = await testDb();
+  await applyMigration(db, toPhysical(model));
+  const svc = service(db);
+  await svc.insert(ctx, 'supplier', { supplier_name: 'Bolt & Co' });
+  await svc.insert(ctx, 'supplier', { supplier_name: 'Nuts Ltd' });
+});
+afterAll(() => db.close());
+
+const csv = (text: string): CsvRow[] => {
+  const r = parseCsv(text);
+  if (r instanceof DataError) throw r;
+  return r;
+};
+const items = async () =>
+  (await service(db).list(ctx, 'item', { sort: { field: 'item_code', dir: 'asc' } })).rows;
+
+describe('parseCsv', () => {
+  it('reads quotes, doubled quotes, line breaks in cells, CRLF and a BOM', () => {
+    expect(csv('﻿a,b\r\n"x, ""y""","1\n2"\r\n\r\nz,\n')).toEqual([
+      { line: 1, cells: ['a', 'b'] },
+      { line: 2, cells: ['x, "y"', '1\n2'] },
+      { line: 5, cells: ['z', ''] },
+    ]);
+    expect((parseCsv('a\n"open') as DataError).message).toBe(
+      'line 2 IM006 a quoted cell is not closed',
+    );
+  });
+});
+
+describe('importRows', () => {
+  it('inserts with labels, option labels, link titles and booleans', async () => {
+    const rows = csv(
+      'Code,Name,Unit,Default supplier,active\nB-10,Bolt,Kilogram,bolt & co,yes\nN-8,Nut,pcs,,no\n',
+    );
+    const dry = await importRows(db, model, service, ctx, 'item', rows, { dryRun: true });
+    expect(formatImport(dry, 'items.csv')).toBe(
+      'dry run ok: 2 row(s), 2 to insert, 0 to update; nothing written',
+    );
+    expect(dry.columns.map((c) => c.field)).toEqual([
+      'item_code',
+      'item_name',
+      'unit',
+      'default_supplier',
+      'active',
+    ]);
+    expect(await items()).toEqual([]);
+    const r = await importRows(db, model, service, ctx, 'item', rows);
+    expect(formatImport(r)).toBe('ok: 2 row(s), 2 inserted, 0 updated');
+    const [b, n] = await items();
+    expect([b!['unit'], b!['active'], typeof b!['default_supplier'], n!['active']]).toEqual([
+      'kg',
+      true,
+      'string',
+      false,
+    ]);
+  });
+
+  it('reports every problem with its line and writes nothing', async () => {
+    const rows = csv(
+      ['item_code,item_name,unit,default_supplier,last_price,colour', 'X-1,Ok,pcs,,,'].join('\n'),
+    );
+    const cols = await importRows(db, model, service, ctx, 'item', rows);
+    expect(formatImport(cols, 'f.csv').split('\n')).toEqual([
+      "f.csv:1 colour IM001 no field 'colour' in item",
+      '  hint: name a field (or its label) in the header row',
+      '1 problem(s) in 1 row(s); nothing written',
+    ]);
+    const bad = csv(
+      [
+        'item_code,item_name,unit,default_supplier',
+        'X-1,Fine,pcs,',
+        'X-2,,pcs,',
+        'X-3,Bad unit,box,',
+        'X-4,Ghost,pcs,Ghost Inc',
+        'B-10,Twin,pcs,',
+        'X-5,Short',
+      ].join('\n'),
+    );
+    const r = await importRows(db, model, service, ctx, 'item', bad);
+    expect(r.ok).toBe(false);
+    expect(
+      formatImport(r, 'f.csv')
+        .split('\n')
+        .filter((l) => l.startsWith('f.csv')),
+    ).toEqual([
+      "f.csv:3 item_name DV001 'item_name' is required",
+      "f.csv:4 unit IM003 'box' is not an option (pcs, kg, m, l, h)",
+      "f.csv:5 default_supplier IM004 no supplier 'Ghost Inc'",
+      expect.stringMatching(/^f\.csv:6 item_code DA014 /),
+      'f.csv:7 row IM006 2 cell(s), the header has 4',
+    ]);
+    expect((await items()).map((i) => i['item_code'])).toEqual(['B-10', 'N-8']);
+  });
+
+  it('upserts by a unique field and finds ambiguous titles', async () => {
+    await service(db).insert(ctx, 'supplier', { supplier_name: 'Twin', tax_id: 'T1' });
+    await service(db).insert(ctx, 'supplier', { supplier_name: 'twin ', tax_id: 'T2' });
+    const r = await importRows(
+      db,
+      model,
+      service,
+      ctx,
+      'item',
+      csv('item_code,item_name\nB-10,Bolt M10\nC-1,Cable\n'),
+      { key: 'item_code' },
+    );
+    expect(formatImport(r)).toBe('ok: 2 row(s), 1 inserted, 1 updated');
+    expect((await items()).map((i) => `${i['item_code']} ${i['item_name']}`)).toEqual([
+      'B-10 Bolt M10',
+      'C-1 Cable',
+      'N-8 Nut',
+    ]);
+    const amb = await importRows(
+      db,
+      model,
+      service,
+      ctx,
+      'item',
+      csv('item_code,item_name,default_supplier\nZ-1,Z,TWIN\n'),
+    );
+    expect(amb.issues[0]).toMatchObject({ line: 2, code: 'IM005' });
+    const key = await importRows(db, model, service, ctx, 'item', csv('item_code\nB-10\n'), {
+      key: 'item_name',
+    });
+    expect(key.issues[0]!.message).toBe("'item_name' is not record_name or a unique field");
+  });
+
+  it('reads its own export back (round trip)', async () => {
+    let text = '';
+    for await (const c of exportRows(service(db), model, ctx, 'item', {}, { format: 'csv' }))
+      text += c;
+    const r = await importRows(db, model, service, ctx, 'item', csv(text), { key: 'record_name' });
+    expect(formatImport(r).split('\n')).toEqual([
+      'skipped (not writable): last_price, image',
+      'ok: 3 row(s), 0 inserted, 3 updated',
+    ]);
+  });
+});

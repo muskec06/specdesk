@@ -45,7 +45,7 @@ describe('specdesk mcp (read tools)', () => {
     ]);
     const bytes = JSON.stringify(tools).length;
     console.log(`[size] MCP tools/list: ${bytes} bytes`);
-    expect(bytes).toBeLessThan(4500);
+    expect(bytes).toBeLessThan(4700); // 4.5 KB until data import (D-106)
   });
 
   it('schema and check return the CLI text', async () => {

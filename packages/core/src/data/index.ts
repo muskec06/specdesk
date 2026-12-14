@@ -70,3 +70,13 @@ export {
   type ExportFormat,
   type ExportOptions,
 } from './export.js';
+export {
+  IMPORT_MAX_ISSUES,
+  formatImport,
+  importRows,
+  parseCsv,
+  type CsvRow,
+  type ImportIssue,
+  type ImportOptions,
+  type ImportResult,
+} from './import.js';

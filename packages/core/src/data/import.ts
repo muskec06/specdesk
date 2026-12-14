@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Field, ObjectDef, SpecModel } from '@specdesk/spec';
+import type { Db } from '../db/index.js';
+import { HookError, HookFailure } from '../hooks/types.js';
+import { DATA_CODES, DataError } from './errors.js';
+import { LIST_LIMIT } from './query.js';
+import type { Ctx, Doc, RecordService } from './records.js';
+import { isUuid } from './uuid.js';
+import { ValidationError } from './validate.js';
+
+/** One CSV record with the line it starts on (1 = header). */
+export interface CsvRow {
+  line: number;
+  cells: string[];
+}
+
+/** RFC 4180 CSV (comma, double quotes, CRLF or LF); a leading BOM is dropped. */
+export function parseCsv(text: string): CsvRow[] | DataError {
+  const rows: CsvRow[] = [];
+  let cells: string[] = [];
+  let cell = '';
+  let quoted = false;
+  let line = 1;
+  let start = 1;
+  let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  const endRow = () => {
+    cells.push(cell);
+    if (!(cells.length === 1 && cells[0] === '')) rows.push({ line: start, cells });
+    cells = [];
+    cell = '';
+  };
+  for (; i < text.length; i++) {
+    const c = text[i]!;
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else quoted = false;
+      } else {
+        if (c === '\n') line++;
+        cell += c;
+      }
+    } else if (c === '"' && cell === '') quoted = true;
+    else if (c === ',') {
+      cells.push(cell);
+      cell = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      endRow();
+      line++;
+      start = line;
+    } else cell += c;
+  }
+  if (quoted) return new DataError(`line ${start}`, 'IM006', 'a quoted cell is not closed');
+  if (cell !== '' || cells.length) endRow();
+  return rows;
+}
+
+export interface ImportOptions {
+  mode?: 'insert' | 'upsert';
+  /** Upsert: the field that finds the record (`record_name` or a unique field). */
+  key?: string;
+  /** Check every row, write nothing. */
+  dryRun?: boolean;
+  /** File name in messages (default `import.csv`). */
+  file?: string;
+}
+
+export interface ImportIssue {
+  /** CSV line of the row (1 = header). */
+  line: number;
+  /** Field name, column header or `row`. */
+  target: string;
+  code: string;
+  message: string;
+}
+
+export interface ImportResult {
+  ok: boolean;
+  dryRun: boolean;
+  rows: number;
+  inserted: number;
+  updated: number;
+  /** Column header → field name (undefined: not imported). */
+  columns: { header: string; field?: string; skipped?: boolean }[];
+  issues: ImportIssue[];
+}
+
+/** Issues kept before the import stops looking (the output stays short). */
+export const IMPORT_MAX_ISSUES = 50;
+
+const TRUE = new Set(['true', 'yes', 'y', '1', 'evet', 'e', 'x']);
+const FALSE = new Set(['false', 'no', 'n', '0', 'hayır', 'hayir', 'h']);
+
+/** `file:line target CODE message` lines plus a summary. */
+export function formatImport(r: ImportResult, file = 'import.csv'): string {
+  const lines = r.issues.map((i) => `${file}:${i.line} ${i.target} ${i.code} ${i.message}`);
+  const first = r.issues[0];
+  if (first && first.code in DATA_CODES)
+    lines.push(`  hint: ${DATA_CODES[first.code as keyof typeof DATA_CODES].hint}`);
+  const skipped = r.columns.filter((c) => c.skipped).map((c) => c.field);
+  if (skipped.length && r.ok) lines.push(`skipped (not writable): ${skipped.join(', ')}`);
+  const n = r.issues.length;
+  lines.push(
+    !r.ok
+      ? `${n}${n >= IMPORT_MAX_ISSUES ? '+' : ''} problem(s) in ${r.rows} row(s); nothing written`
+      : r.dryRun
+        ? `dry run ok: ${r.rows} row(s), ${r.inserted} to insert, ${r.updated} to update; nothing written`
+        : `ok: ${r.rows} row(s), ${r.inserted} inserted, ${r.updated} updated`,
+  );
+  return lines.join('\n');
+}
+
+class Rollback extends Error {}
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+/** Header cell → field: the field name, else a label in any language (case ignored). */
+function columnField(def: ObjectDef, header: string): Field | 'record_name' | undefined {
+  const h = norm(header);
+  if (h === 'record_name') return 'record_name';
+  return (
+    def.fields.find((f) => f.name === h) ??
+    def.fields.find((f) => Object.values(f.label).some((l) => norm(l) === h))
+  );
+}
+
+/**
+ * Imports CSV rows into an object (D-106): every row goes through the record service (validation,
+ * hooks, permissions) inside one transaction, each row in a savepoint so all problems are found;
+ * any problem, or a dry run, rolls the whole import back.
+ */
+export async function importRows(
+  db: Db,
+  model: SpecModel,
+  service: (tx: Db) => RecordService,
+  ctx: Ctx,
+  object: string,
+  table: CsvRow[],
+  opts: ImportOptions = {},
+): Promise<ImportResult> {
+  const def = model.objects.find((o) => o.name === object);
+  if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
+  const mode = opts.mode ?? (opts.key ? 'upsert' : 'insert');
+  const [head, ...data] = table;
+  const result: ImportResult = {
+    ok: false,
+    dryRun: opts.dryRun ?? false,
+    rows: data.length,
+    inserted: 0,
+    updated: 0,
+    columns: [],
+    issues: [],
+  };
+  const issue = (line: number, target: string, code: string, message: string) => {
+    if (result.issues.length < IMPORT_MAX_ISSUES)
+      result.issues.push({ line, target, code, message });
+  };
+  if (!head) {
+    issue(1, 'row', 'IM006', 'the file is empty');
+    return result;
+  }
+
+  // Columns.
+  const cols: (Field | 'record_name' | undefined)[] = head.cells.map((h) => {
+    const f = columnField(def, h);
+    if (!f) issue(1, h || '(empty)', 'IM001', `no field '${h}' in ${object}`);
+    else if (f !== 'record_name' && f.type === 'table')
+      issue(1, f.name, 'IM002', `'${f.name}' is a table field`);
+    // Columns the export writes but nobody writes back (readonly, computed, files): skipped.
+    const skip =
+      f !== undefined &&
+      f !== 'record_name' &&
+      (f.computed !== undefined || f.readonly || f.type === 'attachment');
+    result.columns.push({
+      header: h,
+      ...(f ? { field: f === 'record_name' ? f : f.name } : {}),
+      ...(skip ? { skipped: true } : {}),
+    });
+    return skip ? undefined : f;
+  });
+  const seen = new Set<string>();
+  cols.forEach((f, i) => {
+    const n = f === 'record_name' ? f : f?.name;
+    if (n && seen.has(n)) issue(1, n, 'IM006', `column '${head.cells[i]}' repeats '${n}'`);
+    if (n) seen.add(n);
+  });
+  let keyCol = -1;
+  if (mode === 'upsert') {
+    const kf = opts.key === 'record_name' ? undefined : def.fields.find((f) => f.name === opts.key);
+    if (!opts.key || (opts.key !== 'record_name' && !kf?.unique))
+      issue(
+        1,
+        opts.key ?? 'key',
+        'IM007',
+        `'${opts.key ?? ''}' is not record_name or a unique field`,
+      );
+    keyCol = cols.findIndex((f) => (f === 'record_name' ? f : f?.name) === opts.key);
+    if (keyCol < 0 && opts.key) issue(1, opts.key, 'IM007', `the file has no '${opts.key}' column`);
+  }
+  if (result.issues.length) return result;
+
+  try {
+    await db.transaction(async (tx) => {
+      const svc = service(tx);
+      const links = new Map<string, Map<string, string[]>>();
+      for (const row of data) {
+        if (result.issues.length >= IMPORT_MAX_ISSUES) break;
+        if (row.cells.length !== head.cells.length) {
+          issue(
+            row.line,
+            'row',
+            'IM006',
+            `${row.cells.length} cell(s), the header has ${head.cells.length}`,
+          );
+          continue;
+        }
+        const values: Record<string, unknown> = {};
+        let bad = false;
+        for (let c = 0; c < cols.length; c++) {
+          const f = cols[c];
+          const raw = row.cells[c]!;
+          if (!f || f === 'record_name' || raw.trim() === '') continue;
+          const v = await convert(svc, ctx, model, f, raw, links);
+          if (v instanceof DataError) {
+            issue(row.line, f.name, v.code, v.detail);
+            bad = true;
+          } else values[f.name] = v;
+        }
+        if (bad) continue;
+        try {
+          await tx.transaction(async () => {
+            if (mode === 'upsert') {
+              const kv = row.cells[keyCol]!.trim();
+              if (!kv) throw new DataError(opts.key!, 'IM007', 'no key value');
+              const kn = opts.key!;
+              const found = (
+                await svc.list(ctx, object, {
+                  filter: { [kn]: kn === 'record_name' ? kv : ((values[kn] as string) ?? kv) },
+                  limit: 2,
+                })
+              ).rows;
+              if (found[0]) {
+                const patch = Object.fromEntries(Object.entries(values).filter(([k]) => k !== kn));
+                await svc.update(ctx, object, found[0].id, { ...patch, version: found[0].version });
+                result.updated++;
+                return;
+              }
+            }
+            await svc.insert(ctx, object, values);
+            result.inserted++;
+          });
+        } catch (e) {
+          for (const x of rowIssues(e, object)) issue(row.line, x.target, x.code, x.message);
+        }
+      }
+      result.ok = result.issues.length === 0;
+      if (!result.ok) result.inserted = result.updated = 0;
+      if (!result.ok || result.dryRun) throw new Rollback();
+    });
+  } catch (e) {
+    if (!(e instanceof Rollback)) throw e;
+  }
+  return result;
+}
+
+/** Problems of one row's write, at field names. */
+function rowIssues(
+  e: unknown,
+  object: string,
+): { target: string; code: string; message: string }[] {
+  const at = (t: string) => t.replace(new RegExp(`^${object}\\.`), '');
+  if (e instanceof ValidationError)
+    return e.issues.map((i) => ({ target: at(i.target), code: i.code, message: i.message }));
+  if (e instanceof DataError || e instanceof HookFailure)
+    return [{ target: at(e.target), code: e.code, message: e.detail }];
+  if (e instanceof HookError) return [{ target: 'row', code: 'AP501', message: e.message }];
+  throw e;
+}
+
+/** A cell as the value the record service takes, or the problem. */
+async function convert(
+  svc: RecordService,
+  ctx: Ctx,
+  model: SpecModel,
+  f: Field,
+  raw: string,
+  links: Map<string, Map<string, string[]>>,
+): Promise<unknown> {
+  // Export guards text that starts like a formula with a quote: take it off again.
+  const v = /^'[=+\-@]/.test(raw) ? raw.slice(1) : raw;
+  const bad = (what: string) => new DataError(f.name, 'IM003', `'${v}' is not ${what}`);
+  switch (f.type) {
+    case 'bool': {
+      const b = norm(v);
+      return TRUE.has(b) ? true : FALSE.has(b) ? false : bad('true or false');
+    }
+    case 'int':
+      return /^-?\d+$/.test(v.trim()) ? Number(v.trim()) : bad('a whole number');
+    case 'decimal':
+    case 'money': {
+      const n = v.trim().replace(/\s/g, '');
+      return /^-?\d+(\.\d+)?$/.test(n) ? n : bad('a number with a dot for decimals');
+    }
+    case 'select': {
+      const opt =
+        f.options?.find((o) => o.value === v.trim()) ??
+        f.options?.find((o) => Object.values(o.label).some((l) => norm(l) === norm(v)));
+      return opt
+        ? opt.value
+        : bad(`an option (${(f.options ?? []).map((o) => o.value).join(', ')})`);
+    }
+    case 'link':
+      return resolveLink(svc, ctx, model, f, v.trim(), links);
+    default:
+      return v;
+  }
+}
+
+/** A link cell (id, record_name or title) → the target id; titles are read once per target. */
+async function resolveLink(
+  svc: RecordService,
+  ctx: Ctx,
+  model: SpecModel,
+  f: Field,
+  v: string,
+  links: Map<string, Map<string, string[]>>,
+): Promise<unknown> {
+  const to = f.to!;
+  if (isUuid(v)) return v;
+  let byTitle = links.get(to);
+  if (!byTitle) {
+    byTitle = new Map();
+    const target = model.objects.find((o) => o.name === to);
+    for (let offset = 0; ; offset += LIST_LIMIT.max) {
+      const { rows } = await svc.list(ctx, to, { limit: LIST_LIMIT.max, offset });
+      for (const d of rows as Doc[]) {
+        const keys = new Set([norm(d.record_name)]);
+        const tv = target?.title_field ? d[target.title_field] : undefined;
+        if (tv !== undefined && tv !== null && tv !== '') keys.add(norm(String(tv)));
+        for (const k of keys) byTitle.set(k, [...(byTitle.get(k) ?? []), d.id]);
+      }
+      if (rows.length < LIST_LIMIT.max) break;
+    }
+    links.set(to, byTitle);
+  }
+  const ids = byTitle.get(norm(v)) ?? [];
+  if (ids.length === 1) return ids[0];
+  return ids.length
+    ? new DataError(f.name, 'IM005', `${ids.length} ${to} records are called '${v}'`)
+    : new DataError(f.name, 'IM004', `no ${to} '${v}'`);
+}

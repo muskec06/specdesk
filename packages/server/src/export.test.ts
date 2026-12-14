@@ -122,6 +122,38 @@ describe('export', () => {
     expect(bad.body).toContain('DA002');
   });
 
+  it('imports CSV through the API, dry run first', async () => {
+    const send = (q: string, body: string) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/item/_import${q}`,
+        headers: { authorization: `Bearer ${tokens['buyer']}`, 'content-type': 'text/csv' },
+        payload: body,
+      });
+    const csv = 'Code,Name,Unit\nI-1,Imported,kg\n';
+    const dry = (await send('?dry_run=true&file=a.csv', csv)).json() as {
+      data: { ok: boolean; inserted: number; text: string };
+    };
+    expect(dry.data).toMatchObject({ ok: true, inserted: 1 });
+    expect(dry.data.text).toBe('dry run ok: 1 row(s), 1 to insert, 0 to update; nothing written');
+    expect(JSON.parse((await get('buyer', '/item?format=json&item_code=I-1')).body)).toEqual([]);
+    const real = (await send('', csv)).json() as { data: { text: string } };
+    expect(real.data.text).toBe('ok: 1 row(s), 1 inserted, 0 updated');
+    const up = (await send('?upsert=item_code', 'item_code,item_name\nI-1,Renamed\n')).json() as {
+      data: { updated: number };
+    };
+    expect(up.data.updated).toBe(1);
+    const denied = await app.inject({
+      method: 'POST',
+      url: '/api/v1/item/_import',
+      headers: { authorization: `Bearer ${tokens['requester']}`, 'content-type': 'text/csv' },
+      payload: csv,
+    });
+    expect((denied.json() as { data: { text: string } }).data.text).toMatch(
+      /^import\.csv:2 item PE001/,
+    );
+  });
+
   it('streams 10 000 rows page by page', async () => {
     await db.query(sql`
       INSERT INTO app_purchasing.item (id, tenant_id, record_name, created_by, item_code, item_name, unit, active)
@@ -153,6 +185,6 @@ describe('export', () => {
     expect(reads).toBe(21);
     expect(biggest).toBeLessThan(500 * 40);
     const r = await get('buyer', '/item?format=csv&columns=item_code');
-    expect(r.body.split('\r\n').length - 2).toBe(10003);
+    expect(r.body.split('\r\n').length - 2).toBe(10004); // + the imported item
   });
 });

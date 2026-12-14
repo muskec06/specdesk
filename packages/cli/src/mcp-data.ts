@@ -10,6 +10,9 @@ import {
   createPlatform,
   createRecordService,
   DataError,
+  formatImport,
+  importRows,
+  parseCsv,
   HookFailure,
   ensurePlatformSchema,
   loadHooks,
@@ -158,15 +161,18 @@ export function registerDataTools(
     'data',
     {
       description:
-        'Records as the app user: list (query "status=draft&sort=-x"), get, insert, update/transition (+version).',
+        'Records as the app user: list (query "status=draft&sort=-x"), get, insert, update/transition (+version), import (csv).',
       inputSchema: {
-        op: z.enum(['list', 'get', 'insert', 'update', 'transition']),
+        op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'import']),
         object: z.string(),
         id: z.string().optional(),
         query: z.string().optional(),
         values: z.record(z.string(), z.unknown()).optional(),
         name: z.string().optional(),
         version: z.number().int().optional(),
+        csv: z.string().optional(),
+        upsert: z.string().optional(),
+        dry_run: z.boolean().optional(),
       },
     },
     async (a) => text(await dataCall(opts, env, a).catch(errorText)),
@@ -174,13 +180,16 @@ export function registerDataTools(
 }
 
 interface DataArgs {
-  op: 'list' | 'get' | 'insert' | 'update' | 'transition';
+  op: 'list' | 'get' | 'insert' | 'update' | 'transition' | 'import';
   object: string;
   id?: string | undefined;
   query?: string | undefined;
   values?: Record<string, unknown> | undefined;
   name?: string | undefined;
   version?: number | undefined;
+  csv?: string | undefined;
+  upsert?: string | undefined;
+  dry_run?: boolean | undefined;
 }
 
 async function dataCall(
@@ -196,7 +205,9 @@ async function dataCall(
       `unknown object '${a.object}'`,
       `objects: ${model.objects.map((x) => x.name).join(', ')}`,
     );
-  if (a.op !== 'list' && a.op !== 'insert' && !a.id)
+  if (a.op === 'import' && !a.csv)
+    return fail('import needs csv', 'header row, then one row per record');
+  if (a.op !== 'list' && a.op !== 'insert' && a.op !== 'import' && !a.id)
     return fail(`${a.op} needs id`, 'list to find ids');
   if ((a.op === 'update' || a.op === 'transition') && a.version === undefined)
     return fail(`${a.op} needs version`, 'the v<n> of get or list');
@@ -218,9 +229,8 @@ async function dataCall(
         opts.user ? 'create it with specdesk admin' : 'call db_apply first',
       );
     const ctx: Ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
-    const svc = createRecordService(db, model, {
-      hooks: await loadHooks(opts.dir, model, { fresh: true }),
-    });
+    const hooks = await loadHooks(opts.dir, model, { fresh: true });
+    const svc = createRecordService(db, model, { hooks });
     const one = (d: Record<string, unknown>) => ok(recordText(model, o.name, d));
     try {
       switch (a.op) {
@@ -247,6 +257,20 @@ async function dataCall(
           return one(await svc.update(ctx, o.name, a.id!, { ...a.values, version: a.version! }));
         case 'transition':
           return one(await svc.transition(ctx, o.name, a.id!, a.name!, a.version!));
+        case 'import': {
+          const table = parseCsv(a.csv!);
+          if (table instanceof DataError) return errorText(table);
+          const r = await importRows(
+            db,
+            model,
+            (tx) => createRecordService(tx, model, { hooks }),
+            ctx,
+            o.name,
+            table,
+            { dryRun: a.dry_run ?? false, ...(a.upsert ? { key: a.upsert } : {}) },
+          );
+          return { code: r.ok ? 0 : 1, stdout: formatImport(r, 'csv'), stderr: '' };
+        }
       }
     } catch (e) {
       return errorText(e);
