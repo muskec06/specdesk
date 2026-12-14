@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-8/10
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-8/11
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-14 Phase 8 interim 2](reports/2026-12-14-faz-8-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7
 
@@ -41,10 +41,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [08b-pdf-api](steps/faz-8/08b-pdf-api.md) | done | 57b3318 |
 | [09a-spec-i18n](steps/faz-8/09a-spec-i18n.md) | done | 0131a7f |
 | [09b-ui-i18n](steps/faz-8/09b-ui-i18n.md) | done | 5e1fc3b |
-| [10-phase-8-e2e](steps/faz-8/10-phase-8-e2e.md) | pending | |
+| [10-phase-8-e2e](steps/faz-8/10-phase-8-e2e.md) | done | 40a127e |
 | [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | pending | |
 
 ## Latest handoff notes
+
+### 10-phase-8-e2e — done (40a127e)
+- Has: ui-smoke step "imported a CSV" (smoke-out/14-import.png); evals tasks add-report, import-rows (+ replays); llms.txt "Files, reports, print, import".
+- Next step uses: docs/PROJECT.md phase 9 definition for the phase-9 plan.
+- Run: pnpm -s smoke:ui ; npx vitest run --project node packages/evals/src/harness.test.ts
+- Decision: D-117. Nightly dispatched on 40a127e: green.
+- Open: llms.txt is at 3.9 KB of its 4 KB budget.
 
 ### 09b-ui-i18n — done (5e1fc3b)
 - Has: platform userLang/setUserLang, PATCH /_auth/me {lang}, Me.lang, AppSource.setLang; i18n appLangs/LANG_NAMES, AppState.langs; object-editor labelText/labelOps (labelMissing, labelFallback), studio check warnings list (StudioCheck.warnings).
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm specdesk i18n export examples/purchasing --lang tr --missing
 - Decision: D-115 (warnings do not block; CSV key file#path; one-line language maps).
 - Open: humanized labels (no label written) are not checked; notification titles are English templates.
-
-### 08b-pdf-api — done (57b3318)
-- Has: server route GET /<object>/<id>/pdf[/<view>] (ServerOptions.pdf), core PdfRenderer + HookContext.attachPdf, ui/node createPdfRenderer(model, dir), print page "Download PDF" (AppSource.pdfUrl), OpenAPI pdf_<object>.
-- Next step uses: createPdfRenderer for any host; ctx.attachPdf in hooks.
-- Run: npx vitest run --project ui packages/ui/src/node/pdf-api.test.ts
-- Decision: D-114 (renderer injected by the host; attachPdf writes run no hooks).
-- Open: job runner hooks have no attachPdf; no MCP PDF tool (binary output); insert returns the version before attachPdf's write.
 
 ## Tried and dropped
 - (none)

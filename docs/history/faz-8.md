@@ -78,3 +78,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk print examples/purchasing purchase_order @1 --out /tmp/po.pdf --lang tr
 - Decision: D-113 (pdfkit + DejaVu Sans + svg-to-pdfkit, no browser).
 - Open: PDF has no running table title on continuation pages; fonts are DejaVu only.
+
+### 08b-pdf-api — done (57b3318)
+- Has: server route GET /<object>/<id>/pdf[/<view>] (ServerOptions.pdf), core PdfRenderer + HookContext.attachPdf, ui/node createPdfRenderer(model, dir), print page "Download PDF" (AppSource.pdfUrl), OpenAPI pdf_<object>.
+- Next step uses: createPdfRenderer for any host; ctx.attachPdf in hooks.
+- Run: npx vitest run --project ui packages/ui/src/node/pdf-api.test.ts
+- Decision: D-114 (renderer injected by the host; attachPdf writes run no hooks).
+- Open: job runner hooks have no attachPdf; no MCP PDF tool (binary output); insert returns the version before attachPdf's write.
