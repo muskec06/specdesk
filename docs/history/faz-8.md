@@ -126,4 +126,4 @@ Old handoff notes moved out of STATUS.md.
 | [09a-spec-i18n](steps/faz-8/09a-spec-i18n.md) | done | 0131a7f |
 | [09b-ui-i18n](steps/faz-8/09b-ui-i18n.md) | done | 5e1fc3b |
 | [10-phase-8-e2e](steps/faz-8/10-phase-8-e2e.md) | done | 40a127e |
-| [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | done | (this commit) |
+| [11-faz-9-plani](steps/faz-8/11-faz-9-plani.md) | done | c4738a9 |
