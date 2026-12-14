@@ -43,3 +43,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk render --text examples/purchasing /purchase_order/views/spend
 - Decision: D-108 (route /_reports/<object>/<view>; runtime filter replaces the view filter on its field)
 - Open: fake source has no report(); report views are not list tabs and the app has no report route yet (06); sort after the 200-group limit
+
+### 06a-report-screen — done (552ac4e)
+- Has: ui/app/report.tsx (ReportPage, ReportTable); model/report.ts (sections, chartModel, row href, groupFilter, reportCsv); views.ts TAB_TYPES + report; app.tsx route; fake-source report(); i18n report.*
+- Next step uses: ReportPage for the studio preview; loadReportView(source, model, object, view, query, o); the server preview of a report is source.report
+- Run: pnpm vitest run --project ui packages/ui/src/app/report.test.tsx
+- Decision: D-109 (browser subtotals; avg subtotal blank; CSV of the shown result)
+- Open: studio editing and ui-smoke screenshot (06b); subtotals only for the first level
