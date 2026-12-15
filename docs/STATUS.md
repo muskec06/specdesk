@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/05a
-**Report counter:** 5 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-9/05b
+**Report counter:** 6 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-15-faz-9-ara.md](reports/2026-12-15-faz-9-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
@@ -32,7 +32,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-backup-and-upgrade](steps/faz-9/03-backup-and-upgrade.md) | done | 713b291 |
 | [04a-docs-site](steps/faz-9/04a-docs-site.md) | done | b6eef02 |
 | [04b-docs-reference](steps/faz-9/04b-docs-reference.md) | done | 0fea1d5 |
-| [05a-demo-mode](steps/faz-9/05a-demo-mode.md) | pending | |
+| [05a-demo-mode](steps/faz-9/05a-demo-mode.md) | done | 1334f48 |
 | [05b-demo-ui-and-recipe](steps/faz-9/05b-demo-ui-and-recipe.md) | pending | |
 | [06a-app-packages](steps/faz-9/06a-app-packages.md) | pending | |
 | [06b-package-cli](steps/faz-9/06b-package-cli.md) | pending | |
@@ -41,6 +41,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 05a-demo-mode — done (1334f48)
+- Has: cli/src/demo.ts (seedDemo, serveDemo; Serving.reset), serve --demo; server/src/demo.ts (demoRoutes: GET /_demo, POST /_demo/login; WriteLimiter; DemoOptions), AP004-006, fileRoutes maxUpload, authRoutes noKeys; step 05 split into 05a/05b
+- Next step uses: GET /api/v1/_demo → {roles, resets_at}; POST /api/v1/_demo/login {role} → same body as /_auth/login (sets the cookie)
+- Run: npx vitest run packages/cli/src/demo.test.ts packages/server/src/demo.test.ts
+- Decision: D-123.
+- Open: /_demo routes are not in the OpenAPI document; demo users have no passwords, so the normal login form cannot sign them in.
 
 ### 04b-docs-reference — done (0fea1d5)
 - Has: cli/src/reference.ts (referencePages: spec, codes, cli, mcp, api, hooks) + reference.test.ts (golden); docs/site/reference-*.md; docs builder: nav groups, searchIndex → search.json, llmsFull → llms-full.txt; exported USAGE, I18N_USAGE, JOBS_USAGE, PRINT_USAGE
@@ -55,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm docs:build
 - Decision: D-121 (own builder over marked; markdown copies for agents).
 - Open: docs/deploy.md moved to docs/site/deploy.md; repository URL placeholder in install.md until 9/09.
-
-### 03-backup-and-upgrade — done (713b291)
-- Has: core/src/backup (backupDb, restoreDb, readBackupHeader, BACKUP_CODES BK001-005); platform/schema.ts (PLATFORM_SCHEMA_VERSION=2, sd_core.meta, checkPlatformSchema, NewerDatabaseError PL010); FileStore.list(); admin backup/restore; fixture packages/core/fixtures/platform-v1.sql
-- Next step uses: docs/deploy.md (settings, operations, backup) as source for the docs site
-- Run: npx vitest run packages/core/src/backup ; scripts/docker-check.sh
-- Decision: D-120 (own JSON-lines format, restore only into an empty database).
-- Open: backups hold all rows in memory (fine for small apps; stream per table later); self-referencing rows in one table restore in dump order.
 
 ## Tried and dropped
 - (none)

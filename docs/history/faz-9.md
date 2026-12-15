@@ -15,3 +15,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run packages/server/src/production.test.ts packages/cli/src/config.test.ts ; scripts/docker-check.sh
 - Decision: D-119 (flags > env > defaults; logs carry no query/body/headers).
 - Open: no request id correlation with hook errors yet; LOG_LEVEL debug adds nothing beyond Fastify's own lines.
+
+### 03-backup-and-upgrade — done (713b291)
+- Has: core/src/backup (backupDb, restoreDb, readBackupHeader, BACKUP_CODES BK001-005); platform/schema.ts (PLATFORM_SCHEMA_VERSION=2, sd_core.meta, checkPlatformSchema, NewerDatabaseError PL010); FileStore.list(); admin backup/restore; fixture packages/core/fixtures/platform-v1.sql
+- Next step uses: docs/deploy.md (settings, operations, backup) as source for the docs site
+- Run: npx vitest run packages/core/src/backup ; scripts/docker-check.sh
+- Decision: D-120 (own JSON-lines format, restore only into an empty database).
+- Open: backups hold all rows in memory (fine for small apps; stream per table later); self-referencing rows in one table restore in dump order.
