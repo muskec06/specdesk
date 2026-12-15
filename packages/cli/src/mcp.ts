@@ -193,6 +193,14 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
         ),
       ),
   );
+  server.registerTool(
+    'add_package',
+    {
+      description: 'Use a package (name[@range] or ./path); returns check.',
+      inputSchema: { package: z.string() },
+    },
+    async ({ package: pkg }) => text(await run(['add', dir, pkg])),
+  );
   server.registerPrompt('guide', { description: 'How to build an app with specdesk.' }, () => ({
     messages: [{ role: 'user', content: { type: 'text', text: guide() } }],
   }));

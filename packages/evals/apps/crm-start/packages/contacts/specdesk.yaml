@@ -1,0 +1,6 @@
+package: contacts
+version: 1.2.0
+description: People and companies to keep in touch with.
+provides:
+  objects: [contact]
+  views: [contact]

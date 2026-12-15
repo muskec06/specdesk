@@ -12,6 +12,7 @@
 | `render` | A screen as text, e.g. /order/@1 or /order/new. | `route`: string, `as?`: string, `lang?`: en\|tr |
 | `explain` | Explain a code and its fix (no code: list all). | `code?`: string |
 | `scaffold` | Add an object (fields "a:text!,b:link\>x,c:select=p\|q"), hook stub or workflow. | `kind`: object\|hook\|workflow, `object`: string, `fields?`: string, `event?`: before_save\|after_save\|before_delete\|after_delete, `name?`: string, `states?`: string |
+| `add_package` | Use a package (name[@range] or ./path); returns check. | `package`: string |
 | `spec_write` | Write app.yaml, objects/*.yaml or views/*.yaml (empty yaml deletes); returns check. | `path`: string, `yaml`: string, `dry_run?`: boolean |
 | `spec_patch` | Patch a spec file: ops [{at: "fields.qty.min", set: 0}\|{at, remove: true}]; "x.-" adds. | `path`: string, `ops`: array, `dry_run?`: boolean |
 | `hook_write` | Write hooks/\<object\|_shared\|_jobs\>.ts; returns HK002 or check. | `path`: string, `code`: string, `dry_run?`: boolean |

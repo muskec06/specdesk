@@ -19,6 +19,7 @@ import { USAGE, allCodes, run } from './index.js';
 import { JOBS_USAGE } from './jobs.js';
 import { MCP_USAGE, createMcpServer } from './mcp.js';
 import { PRINT_USAGE, RENDER_USAGE } from './render.js';
+import { PACKAGE_USAGE } from './package.js';
 import { SCAFFOLD_USAGE } from './scaffold.js';
 import { SERVE_USAGE } from './serve.js';
 
@@ -55,6 +56,7 @@ const FAMILIES: Record<string, string> = {
   IN: 'Translations',
   BK: 'Backups',
   DC: 'Docs site',
+  PK: 'Packages',
 };
 
 function specPage(): string {
@@ -96,6 +98,7 @@ function codesPage(): string {
 function cliPage(): string {
   const commands: [string, string][] = [
     ['scaffold', SCAFFOLD_USAGE],
+    ['package, add', PACKAGE_USAGE],
     ['db', DB_USAGE],
     ['admin', ADMIN_USAGE],
     ['serve', SERVE_USAGE],

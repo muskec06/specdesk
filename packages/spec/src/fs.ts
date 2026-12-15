@@ -4,7 +4,13 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
 import { loadSpec, type LoadResult, type SpecSource } from './load.js';
-import { resolvePackages, type ResolvedPackage } from './packages.js';
+import {
+  MANIFEST,
+  readManifest,
+  resolvePackages,
+  type PackageManifest,
+  type ResolvedPackage,
+} from './packages.js';
 import { SourceFile } from './source.js';
 import { isPlainObject } from './util.js';
 
@@ -87,4 +93,41 @@ export async function loadSpecDir(
   const result = loadSpec([...fromPackages, ...sources], { root: dir });
   if (used.diagnostics.length === 0) return result;
   return { diagnostics: sortDiagnostics([...used.diagnostics, ...result.diagnostics]) };
+}
+
+/**
+ * Checks a package folder on its own (D-126): its manifest and files, as if an app with no
+ * declared roles used it. Links must stay inside the package (or point to `user`).
+ */
+export async function loadPackageDir(
+  dir: string,
+): Promise<LoadResult & { manifest?: PackageManifest }> {
+  const manifestPath = join(dir, MANIFEST);
+  if (!existsSync(manifestPath))
+    return {
+      diagnostics: [
+        {
+          file: manifestPath,
+          line: 1,
+          col: 1,
+          code: 'PK001',
+          message: `no ${MANIFEST} in ${dir}`,
+          hint: 'create one with specdesk package new <dir>',
+        },
+      ],
+    };
+  const read = readManifest(dir);
+  if (!read.manifest) return { diagnostics: read.diagnostics };
+  const name = read.manifest.package;
+  const sources: SpecSource[] = [
+    // A stand-in app: no roles (any role name passes), a currency for money fields.
+    { path: join(dir, '(package check app).yaml'), text: 'app: package_check\ncurrency: EUR\n' },
+  ];
+  for (const path of await specFiles(dir))
+    sources.push({ path, text: await readFile(path, 'utf8'), package: name });
+  const result = loadSpec(sources, { root: dir });
+  const diagnostics = sortDiagnostics([...read.diagnostics, ...result.diagnostics]);
+  return diagnostics.length
+    ? { diagnostics, manifest: read.manifest }
+    : { ...result, manifest: read.manifest };
 }

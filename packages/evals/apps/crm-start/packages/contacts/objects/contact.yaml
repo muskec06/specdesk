@@ -1,0 +1,7 @@
+object: contact
+title_field: full_name
+fields:
+  full_name: { type: text, required: true }
+  email: { type: text, format: email }
+hooks:
+  before_save: normalize_email

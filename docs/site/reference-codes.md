@@ -257,7 +257,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DC003 | page not in nav.yaml | list every page once in nav.yaml |
 | DC004 | page without a title | start the page with a # heading |
 
-## PK — PK
+## PK — Packages
 
 | Code | Meaning | Hint |
 | --- | --- | --- |

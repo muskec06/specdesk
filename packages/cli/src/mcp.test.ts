@@ -36,6 +36,7 @@ describe('specdesk mcp (read tools)', () => {
       'render',
       'explain',
       'scaffold',
+      'add_package',
       'spec_write',
       'spec_patch',
       'hook_write',
@@ -45,7 +46,7 @@ describe('specdesk mcp (read tools)', () => {
     ]);
     const bytes = JSON.stringify(tools).length;
     console.log(`[size] MCP tools/list: ${bytes} bytes`);
-    expect(bytes).toBeLessThan(4700); // 4.5 KB until data import (D-106)
+    expect(bytes).toBeLessThan(4900); // 4.5 KB until data import (D-106), + add_package (D-126)
   });
 
   it('schema and check return the CLI text', async () => {

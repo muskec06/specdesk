@@ -1,0 +1,21 @@
+task: add-package
+brief: |
+  This CRM app should keep its contacts with the contacts package that is already in
+  packages/contacts. Use the package, let sales do everything with contacts, give contacts a
+  `segment` (small or large), link each deal to a contact (optional) and apply the database.
+start: packages/evals/apps/crm-start
+limits: { calls: 10 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data:
+      {
+        op: insert,
+        object: contact,
+        values: { full_name: Ada, email: Ada@Example.com, segment: large },
+      }
+    match: 'email=ada@example.com'
+  - render: /contact
+    contains: [Segment]
+  - render: /deal/new
+    contains: [Contact]

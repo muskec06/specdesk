@@ -1,0 +1,16 @@
+- tool: add_package
+  args: { package: contacts }
+- tool: spec_write
+  args:
+    path: objects/contact.yaml
+    yaml: |
+      extend: contact
+      fields:
+        segment: { type: select, options: [small, large] }
+      permissions:
+        sales: all
+- tool: spec_patch
+  args:
+    path: objects/deal.yaml
+    ops: [{ at: fields.contact, set: { type: link, to: contact } }]
+- tool: db_apply

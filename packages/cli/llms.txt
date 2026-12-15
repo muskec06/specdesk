@@ -22,7 +22,7 @@ The spec is the only source: never hand-write tables, routes or screens.
 
 ## MCP tools (specdesk mcp <dir> [--pglite <path>] [--user <email>])
 - read: schema [views|workflow], check, objects [object], render <route>, explain [code]
-- write: scaffold, spec_write, spec_patch, hook_write (the last three accept dry_run)
+- write: scaffold, add_package, spec_write, spec_patch, hook_write (the last three accept dry_run)
 - database: db_plan, db_apply, data (list|get|insert|update|transition|import)
 Without --user, db_apply on PGlite creates agent@example.com with every role.
 
@@ -52,7 +52,8 @@ Types: text longtext int decimal money bool date datetime select link attachment
 - print view: header [..], sections [{label, fields}], tables {lines: [cols]}, totals, footer;
   app.yaml company {name, address, logo: assets/logo.svg}; PDF via specdesk print or /pdf
 - data import: CSV with field names as header; dry_run first; upsert=<unique field> updates
-- packages: app.yaml use: [contacts@^1]; a file `extend: contact` adds fields/permissions
+- packages: add_package contacts writes app.yaml use;
+  a file `extend: contact` grants permissions, adds fields
 
 ## Code families
 SD spec, EX expressions, VW views, WF workflows, HK hooks, JB jobs, SC scaffold, FL files,

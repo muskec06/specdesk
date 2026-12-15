@@ -14,6 +14,8 @@ usage: specdesk <command>
   schema [views|workflow]        print the spec (views, workflow) language summary
   scaffold app <dir> | object <dir> <name> --fields "code:text!,qty:decimal"
                                  start an app or an object (run for the field syntax)
+  package new|check <dir>        start or check a package (objects, views, hooks to reuse)
+  add <app> <package>[@<range>]  use a package in an app (app.yaml use), then check
   db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]
                                  migrate a database to the spec (or DATABASE_URL)
   admin <command>                tenants, users, members, API keys (run for usage)
@@ -43,6 +45,15 @@ usage: specdesk scaffold app <dir> [--roles a,b]
   e.g. "code:text!,qty:decimal,supplier:link>supplier!,status:select=draft|done"
        specdesk scaffold hook <dir> <object> <event> <name>
        specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]
+```
+
+## package, add
+
+```text
+usage: specdesk package new <dir> [--name <name>]   start a package (specdesk.yaml)
+       specdesk package check <dir>                 check a package on its own
+       specdesk add <app> <package>[@<range>]       use a package in an app
+  a package is found in <app>/packages/<name>/, node_modules, or given as ./path
 ```
 
 ## db

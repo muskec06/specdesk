@@ -1,0 +1,3 @@
+app: crm
+label: CRM
+roles: [sales]

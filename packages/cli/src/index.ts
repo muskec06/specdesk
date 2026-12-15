@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { addCommand, packageCommand } from './package.js';
 import { jobsCommand } from './jobs.js';
 import { mcpCommand } from './mcp.js';
 import { readFileSync } from 'node:fs';
@@ -50,6 +51,8 @@ export const USAGE = [
   '  schema [views|workflow]        print the spec (views, workflow) language summary',
   '  scaffold app <dir> | object <dir> <name> --fields "code:text!,qty:decimal"',
   '                                 start an app or an object (run for the field syntax)',
+  '  package new|check <dir>        start or check a package (objects, views, hooks to reuse)',
+  '  add <app> <package>[@<range>]  use a package in an app (app.yaml use), then check',
   '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '                                 migrate a database to the spec (or DATABASE_URL)',
   '  admin <command>                tenants, users, members, API keys (run for usage)',
@@ -76,6 +79,8 @@ const COMMANDS = [
   'guide',
   'schema',
   'scaffold',
+  'package',
+  'add',
   'db',
   'admin',
   'openapi',
@@ -121,6 +126,10 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return explain(rest);
     case 'guide':
       return rest.length ? usageError("'guide' takes no arguments") : ok(guide());
+    case 'package':
+      return packageCommand(rest);
+    case 'add':
+      return addCommand(rest);
     case 'db':
       return dbCommand(rest);
     case 'scaffold':

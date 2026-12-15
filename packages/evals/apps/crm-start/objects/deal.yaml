@@ -1,0 +1,7 @@
+object: deal
+title_field: deal_name
+fields:
+  deal_name: { type: text, required: true }
+  amount: int
+permissions:
+  sales: all
