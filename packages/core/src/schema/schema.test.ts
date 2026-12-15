@@ -24,6 +24,7 @@ describe('toPhysical', () => {
     const p = toPhysical(await purchasing());
     expect(p.schema).toBe('app_purchasing');
     expect(p.tables.map((t) => t.name)).toEqual([
+      'contact',
       'item',
       'purchase_order',
       'purchase_order__lines',
@@ -94,7 +95,7 @@ describe('DDL on PGlite', () => {
     const rows = await db.query<{ table_name: string }>(
       sql`select table_name from information_schema.tables where table_schema = ${'app_purchasing'} order by 1`,
     );
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(7);
   });
 
   it('enforces checks, foreign keys and unique names', async () => {

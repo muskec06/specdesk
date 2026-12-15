@@ -3,7 +3,7 @@ menu:
   - group: { en: Buying, tr: Satınalma }
     items: [purchase_request, purchase_order]
   - group: { en: Master data, tr: Ana veriler }
-    items: [supplier, item]
+    items: [supplier, contact, item]
 pages:
   home:
     type: page

@@ -40,7 +40,8 @@ use: [contacts@^1.2]
 
 Each entry is `<name>@<range>` or a relative path such as `../shared/contacts`. A name is
 looked up in `<app>/packages/<name>/`, then in `node_modules/<name>/` of the app folder
-and its parents. Ranges: `1.2.3`, `1`, `1.x`, `^1.2.0`, `~1.2.0`, `>=1.2.0`, `*`.
+and its parents, then in the folders of `SPECDESK_PACKAGES` (a path list) and last in the
+standard packages that ship with specdesk. Ranges: `1.2.3`, `1`, `1.x`, `^1.2.0`, `~1.2.0`, `>=1.2.0`, `*`.
 A missing package is PK001, a version outside the range PK002.
 
 The package's files are checked with the app's; every message names the file it is
@@ -69,3 +70,16 @@ package's.
 
 Hooks of a package object come from the package's `hooks/<object>.ts` and
 `hooks/_shared.ts`.
+
+## Standard packages
+
+specdesk ships reusable packages in `packages-apps/` of the repository; the Docker image
+has them in `/opt/specdesk/packages-apps` and finds them by name.
+
+| Package | Objects | What it is for |
+| --- | --- | --- |
+| `contacts` | `contact` | people to keep in touch with: name, job title, email (stored in lower case), phone |
+
+The purchasing example uses `contacts@^1` and ties contacts to suppliers:
+`examples/purchasing/objects/contact.yaml` adds a `supplier` link and the permissions, and
+the supplier form lists its contacts.

@@ -8,7 +8,7 @@ dc() { docker compose -p specdesk-check "$@"; }
 trap 'status=$?; [ $status -ne 0 ] && dc logs --tail 40 specdesk; dc down -v -t 1 >/dev/null 2>&1; exit $status' EXIT
 dc up -d --wait --wait-timeout 120 >/dev/null 2>&1
 curl -fsS http://127.0.0.1:8080/api/v1/_health | grep -q '"status":"ok"'
-curl -fsS http://127.0.0.1:8080/api/v1/_health | grep -q '"objects":4'
+curl -fsS http://127.0.0.1:8080/api/v1/_health | grep -q '"objects":5'
 cli() { dc exec -T -e SPECDESK_PASSWORD=check-password specdesk node /opt/specdesk/bin/specdesk.js "$@"; }
 cli admin init /app --email check@example.test >/dev/null
 login=$(curl -fsS -H 'content-type: application/json' \

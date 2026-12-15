@@ -1,0 +1,12 @@
+object: contact
+label: { en: Contact, tr: Kişi }
+title_field: full_name
+fields:
+  full_name:
+    { type: text, label: { en: Name, tr: Ad soyad }, required: true, max_length: 140, index: true }
+  job_title: { type: text, label: { en: Job title, tr: Unvan }, max_length: 140 }
+  email: { type: text, label: { en: Email, tr: E-posta }, format: email }
+  phone: { type: text, label: { en: Phone, tr: Telefon }, format: phone }
+  active: { type: bool, label: { en: Active, tr: Aktif }, default: true }
+hooks:
+  before_save: normalize_email

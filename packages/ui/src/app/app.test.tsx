@@ -91,7 +91,14 @@ describe('navigation', () => {
   it('lists the objects the roles can read and opens them', async () => {
     render(<App source={fake(['buyer'], true)} initialPath="/" />);
     await screen.findByRole('navigation', { name: 'Main navigation' });
-    expect(navLinks()).toEqual(['Home', 'Item', 'Purchase Order', 'Purchase Request', 'Supplier']);
+    expect(navLinks()).toEqual([
+      'Home',
+      'Contact',
+      'Item',
+      'Purchase Order',
+      'Purchase Request',
+      'Supplier',
+    ]);
     await userEvent.click(screen.getByRole('link', { name: 'Purchase Order' }));
     expect(await screen.findByRole('heading', { name: 'Purchase Order' })).toBeTruthy();
     expect(await screen.findByText('Nothing here yet')).toBeTruthy();
@@ -140,7 +147,7 @@ describe('command palette', () => {
     await userEvent.keyboard('{Meta>}k{/Meta}');
     const input = await screen.findByRole('combobox');
     await userEvent.type(input, 'go to');
-    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     expect(await screen.findByRole('heading', { name: 'Purchase Order' })).toBeTruthy();
     await userEvent.keyboard('{Control>}k{/Control}');
     await userEvent.type(await screen.findByRole('combobox'), 'zzz');

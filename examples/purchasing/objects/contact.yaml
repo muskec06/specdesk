@@ -1,0 +1,9 @@
+# Contacts come from the contacts package (packages-apps/contacts); purchasing ties them
+# to suppliers and decides who may use them.
+extend: contact
+fields:
+  supplier: { type: link, to: supplier, label: { en: Supplier, tr: Tedarikçi } }
+permissions:
+  buyer: all
+  approver: [read]
+  requester: [read]

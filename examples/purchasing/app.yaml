@@ -2,6 +2,7 @@ app: purchasing
 label: { en: Purchasing, tr: Satınalma }
 description: Reference app - purchase requests, purchase orders and their approval.
 roles: [requester, buyer, approver]
+use: [contacts@^1]
 currency: EUR
 languages: [en, tr]
 company:

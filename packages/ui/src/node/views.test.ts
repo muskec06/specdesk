@@ -61,6 +61,7 @@ afterAll(() => db.close());
 describe('view models over the record source', () => {
   it('builds navigation and default columns from the spec', () => {
     expect(navigation(model, { lang: 'tr', roles: ['requester'] }).map((n) => n.label)).toEqual([
+      'Kişi',
       'Malzeme',
       'Satınalma Siparişi',
       'Satınalma Talebi',

@@ -5,7 +5,8 @@
  * (package, version, provides) and the usual objects/, views/, hooks/, assets/.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import type { Code } from './codes.js';
 import type { Diagnostic } from './diagnostics.js';
@@ -78,7 +79,28 @@ export function satisfies(version: string, range: string): boolean | undefined {
   return have.slice(0, keep).every((n, i) => n === want[i]);
 }
 
-/** Where a `use` reference may live: a path, `<app>/packages/<name>`, then node_modules upwards. */
+/** The packages that ship with specdesk (D-127): packages-apps/ of a source checkout. */
+export function bundledPackages(): string | undefined {
+  // Plain strings: under jsdom the global URL class is not Node's.
+  const here = import.meta.url;
+  if (!here.startsWith('file:')) return undefined;
+  return join(dirname(fileURLToPath(here)), '..', '..', '..', 'packages-apps');
+}
+
+/**
+ * Folders searched for packages by name after the app's own (D-127): SPECDESK_PACKAGES
+ * (a path list, e.g. /opt/specdesk/packages-apps in the image), then the bundled folder.
+ */
+export function packageRoots(env: Record<string, string | undefined> = process.env): string[] {
+  const listed = (env['SPECDESK_PACKAGES'] ?? '').split(delimiter).filter((p) => p !== '');
+  const bundled = bundledPackages();
+  return bundled === undefined ? listed : [...listed, bundled];
+}
+
+/**
+ * Where a `use` reference may live: a path, `<app>/packages/<name>`, node_modules upwards,
+ * then the package roots.
+ */
 function locate(appDir: string, ref: string): string | undefined {
   if (ref.startsWith('.') || ref.startsWith('/')) {
     const dir = resolve(appDir, ref);
@@ -86,11 +108,15 @@ function locate(appDir: string, ref: string): string | undefined {
   }
   const local = join(appDir, 'packages', ref);
   if (existsSync(join(local, MANIFEST))) return local;
-  for (let d = resolve(appDir); ; d = dirname(d)) {
+  for (let d = resolve(appDir); dirname(d) !== d; d = dirname(d)) {
     const dir = join(d, 'node_modules', ref);
     if (existsSync(join(dir, MANIFEST))) return dir;
-    if (dirname(d) === d) return undefined;
   }
+  for (const root of packageRoots()) {
+    const dir = join(root, ref);
+    if (existsSync(join(dir, MANIFEST))) return dir;
+  }
+  return undefined;
 }
 
 /** Reads and checks a package's specdesk.yaml; diagnostics point into that file. */
@@ -169,7 +195,7 @@ export function resolvePackages(
         i,
         'PK001',
         `package '${ref}' not found`,
-        `put it in ${join(appDir, 'packages', basename(ref))}/ or install it into node_modules`,
+        `put it in ${join(appDir, 'packages', basename(ref))}/, node_modules or a SPECDESK_PACKAGES folder`,
       );
     const read = readManifest(dir);
     diagnostics.push(...read.diagnostics);

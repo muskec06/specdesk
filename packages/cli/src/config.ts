@@ -37,6 +37,11 @@ export const SETTINGS: readonly Setting[] = [
   { env: 'LOG_LEVEL', default: 'info in production, else warn', about: LOG_LEVELS.join('|') },
   { env: 'TRUST_PROXY', default: 'false', about: 'true, a hop count or addresses' },
   {
+    env: 'SPECDESK_PACKAGES',
+    default: '-',
+    about: 'more folders with app packages (path list)',
+  },
+  {
     env: 'DEMO_RESET_MINUTES',
     flag: '--demo',
     default: '60',

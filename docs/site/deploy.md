@@ -14,6 +14,7 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `FILES_DIR` | `--files` | `<pglite>.files` or `./files` (image: `/data/files`) | attachment storage |
 | `PUBLIC_URL` | – | – | public address; an `https://` one makes the session cookie `Secure` |
 | `LOG_LEVEL` | – | `info` when `NODE_ENV=production`, else `warn` | `silent`, `error`, `warn`, `info`, `debug` |
+| `SPECDESK_PACKAGES` | | `-` (image: `/opt/specdesk/packages-apps`) | more folders searched for app packages by name, a path list ([Packages](packages.md)) |
 | `DEMO_RESET_MINUTES` | `--demo` | `60` | demo mode only: minutes between data resets; `0` never resets |
 | `TRUST_PROXY` | – | `false` | trust `X-Forwarded-*`: `true`, a hop count or addresses (`10.0.0.0/8`) |
 

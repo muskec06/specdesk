@@ -1,14 +1,15 @@
 [page overview] Overview
-# Orders this month: 4 (this month; previous 0)
-# Order value: €2,383,770.25
+# Orders this month: 3 (this month; previous 1, +200%)
+# Order value: €1,749,614.13
 # Requests to approve: 0
-# Active suppliers: 4
+# Active suppliers: 5
 ## Orders by status (bar, Count)
 | Status | Count |
 | Draft  |     5 |
 ## Orders per month (line, Count)
 | Order date | Count |
-| Jan 2027   |     4 |
+| Dec 2026   |     1 |
+| Jan 2027   |     3 |
 | Feb 2027   |     1 |
 ## Waiting for approval
 [list purchase_request] 0 of 0 · filter status=submitted

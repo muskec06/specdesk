@@ -1,6 +1,5 @@
-[calendar purchase_order schedule] 11 Oca 2027 haftası · week · 3 records · date order_date
+[calendar purchase_order schedule] 11 Oca 2027 haftası · week · 2 records · date order_date
 15 Oca 2027 Cum (today)
-  - PO-2027-00001 · Taslak
-  - PO-2027-00003 · Taslak
-  - PO-2027-00004 · Taslak
+  - PO-2027-00002 · Taslak
+  - PO-2027-00005 · Taslak
 actions: previous 2027-01-07, next 2027-01-21, move record (sets order_date), new on a day

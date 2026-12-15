@@ -24,6 +24,10 @@
       "description": "Sign in, sessions and API keys"
     },
     {
+      "name": "contact",
+      "description": "Contact"
+    },
+    {
       "name": "item",
       "description": "Item"
     },
@@ -913,6 +917,753 @@
         "responses": {
           "204": {
             "description": "Marked read"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/contact/_aggregate": {
+      "get": {
+        "operationId": "aggregate_contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "Count and sum Contact records, optionally per group",
+        "description": "group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record_name",
+            "in": "query",
+            "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_at",
+            "in": "query",
+            "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_by",
+            "in": "query",
+            "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_by",
+            "in": "query",
+            "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "full_name",
+            "in": "query",
+            "description": "Equals; also full_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "job_title",
+            "in": "query",
+            "description": "Equals; also job_title[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "description": "Equals; also email[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "description": "Equals; also phone[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplier",
+            "in": "query",
+            "description": "Equals; also supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "values": {
+                            "type": "array",
+                            "items": {
+                              "type": [
+                                "number",
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/contact": {
+      "get": {
+        "operationId": "list_contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "List Contact records",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Comma-separated fields, '-' for descending: id, record_name, created_at, created_by, updated_at, updated_by, version, full_name, job_title, email, phone, active, supplier",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "record_name",
+            "in": "query",
+            "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_at",
+            "in": "query",
+            "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "created_by",
+            "in": "query",
+            "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_at",
+            "in": "query",
+            "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updated_by",
+            "in": "query",
+            "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "full_name",
+            "in": "query",
+            "description": "Equals; also full_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "job_title",
+            "in": "query",
+            "description": "Equals; also job_title[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "description": "Equals; also email[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "description": "Equals; also phone[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "supplier",
+            "in": "query",
+            "description": "Equals; also supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Contact"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "Create a Contact record",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Contact"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/contact/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "get_contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "Get a Contact record",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Contact"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "Update a Contact record (needs its version)",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Contact"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict or duplicate value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "description": "Version missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "Delete a Contact record",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/contact/{id}/history": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "history_contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "Change history of a Contact record, newest first",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEntry"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/contact/{id}/pdf": {
+      "get": {
+        "operationId": "pdf_contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "A Contact record as PDF",
+        "description": "The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
+            }
+          },
+          {
+            "name": "paper",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "A4",
+                "Letter"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -4531,6 +5282,197 @@
             }
           }
         }
+      },
+      "Contact": {
+        "type": "object",
+        "title": "Contact",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Name"
+          },
+          "job_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 140,
+            "title": "Job title"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "title": "Email"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Phone"
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "title": "Active"
+          },
+          "supplier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "x-link": "supplier",
+            "title": "Supplier"
+          }
+        }
+      },
+      "ContactInput": {
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Name"
+          },
+          "job_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 140,
+            "title": "Job title"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "title": "Email"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Phone"
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "title": "Active"
+          },
+          "supplier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "x-link": "supplier",
+            "title": "Supplier"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "additionalProperties": false
+      },
+      "ContactPatch": {
+        "type": "object",
+        "description": "Changed fields only; table fields replace all rows.",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 140,
+            "title": "Name"
+          },
+          "job_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 140,
+            "title": "Job title"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "title": "Email"
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Phone"
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "title": "Active"
+          },
+          "supplier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "x-link": "supplier",
+            "title": "Supplier"
+          }
+        },
+        "additionalProperties": false
       },
       "Item": {
         "type": "object",

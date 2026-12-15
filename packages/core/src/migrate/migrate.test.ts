@@ -60,6 +60,7 @@ describe('migrations on an empty database', () => {
     const plan = await applyMigration(db, p);
     expect(planText(plan)).toEqual([
       '+ schema app_purchasing',
+      '+ table contact',
       '+ table item',
       '+ table purchase_order',
       '+ table purchase_order__lines',

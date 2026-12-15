@@ -1,13 +1,13 @@
-[form item Alpha 4] v1
+[form item Cedar 4] v1
 -- Item --
 Code*: ITE-004
-Name*: Alpha 4
-Unit*: Pieces
-Active: Yes
+Name*: Cedar 4
+Unit*: Litre
+Active: No
 -- Buying --
 Default supplier: —
 Last price: —
 == Details ==
-Description: —
+Description: Grove notes for record 4.
 Image: —
 actions: (read only)

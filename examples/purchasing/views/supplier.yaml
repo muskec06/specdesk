@@ -12,3 +12,7 @@ views:
         link_field: supplier
         columns: [record_name, order_date, status, grand_total]
         sort: -order_date
+      - object: contact
+        link_field: supplier
+        columns: [full_name, job_title, email, phone]
+        sort: full_name

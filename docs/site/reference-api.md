@@ -30,6 +30,14 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 
 | Method | Path | Summary |
 | --- | --- | --- |
+| GET | `/api/v1/contact/_aggregate` | Count and sum Contact records, optionally per group |
+| GET | `/api/v1/contact` | List Contact records |
+| POST | `/api/v1/contact` | Create a Contact record |
+| GET | `/api/v1/contact/{id}` | Get a Contact record |
+| PATCH | `/api/v1/contact/{id}` | Update a Contact record (needs its version) |
+| DELETE | `/api/v1/contact/{id}` | Delete a Contact record |
+| GET | `/api/v1/contact/{id}/history` | Change history of a Contact record, newest first |
+| GET | `/api/v1/contact/{id}/pdf` | A Contact record as PDF |
 | GET | `/api/v1/item/_aggregate` | Count and sum Item records, optionally per group |
 | GET | `/api/v1/item` | List Item records |
 | POST | `/api/v1/item` | Create a Item record |

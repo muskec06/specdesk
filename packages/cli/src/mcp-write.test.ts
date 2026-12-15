@@ -49,12 +49,12 @@ describe('specdesk mcp (write tools)', () => {
   it('spec_write writes and returns check; dry_run writes nothing', async () => {
     const dry = await call('spec_write', { path: 'objects/tag.yaml', yaml: TAG, dry_run: true });
     expect(dry).toEqual({
-      text: expect.stringMatching(/^dry run, nothing written\nok purchasing: 5 objects/),
+      text: expect.stringMatching(/^dry run, nothing written\nok purchasing: 6 objects/),
       error: false,
     });
     expect(() => read('objects/tag.yaml')).toThrow();
     const r = await call('spec_write', { path: 'objects/tag.yaml', yaml: TAG });
-    expect(r.text).toMatch(/^wrote objects\/tag.yaml\nok purchasing: 5 objects/);
+    expect(r.text).toMatch(/^wrote objects\/tag.yaml\nok purchasing: 6 objects/);
     expect(read('objects/tag.yaml')).toBe(TAG);
   });
 

@@ -32,7 +32,7 @@ describe('production settings (D-119)', () => {
     const app = await createServer({ db, model, version: '1.2.3' });
     const r = await app.inject({ url: '/api/v1/_health' });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toEqual({ status: 'ok', app: 'purchasing', version: '1.2.3', objects: 4 });
+    expect(r.json()).toEqual({ status: 'ok', app: 'purchasing', version: '1.2.3', objects: 5 });
     await app.close();
   });
 

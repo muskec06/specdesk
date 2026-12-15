@@ -1,22 +1,20 @@
 [form purchase_order PO-2027-00005] v1
 -- Order --
 Supplier*: SUP-004
-Purchase request: Fjord 1
-Order date*: Feb 9, 2027
+Purchase request: Grove 3
+Order date*: Jan 15, 2027
 Delivery date: —
 Status: Draft (read-only)
 -- Items --
-Items*: 3 row(s)
-  | Item    | Quantity | Unit price | Tax rate (%) |      Amount |
-  | Bravo 3 |  564.605 |    €374.78 |           20 | €211,602.66 |
-  | Fjord 1 |  684.418 |    €375.70 |           20 | €257,135.84 |
-  | Bravo 3 |  550.662 |    €686.18 |        49.69 | €377,853.25 |
+Items*: 1 row(s)
+  | Item     | Quantity | Unit price | Tax rate (%) |     Amount |
+  | Harbor 5 |  646.255 |     €46.38 |        59.13 | €29,973.31 |
 -- Totals --
-Subtotal = €846,591.75
-Tax = €281,502.98
-Total = €1,128,094.73
+Subtotal = €29,973.31
+Tax = €17,723.22
+Total = €47,696.53
 == Approval and notes ==
 Approved by: — (read-only)
-Notes: Alpha notes for record 5.
+Notes: —
 actions: save, delete
 transitions: submit -> pending_approval, cancel -> cancelled

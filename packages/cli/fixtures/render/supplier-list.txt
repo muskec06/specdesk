@@ -1,9 +1,9 @@
 [list supplier] 5 of 5
-| Number    | Name    | Tax ID  | Email               | Phone            | Website                        | Payment terms (days) |
-| SUP-00005 | SUP-005 | TAX-005 | harbor5@example.com |                  |                                |                   30 |
-| SUP-00004 | SUP-004 |         | cedar4@example.com  | +90 555 000 1003 | https://example.com/supplier/4 |                   30 |
-| SUP-00003 | SUP-003 | TAX-003 |                     |                  |                                |                  141 |
-| SUP-00002 | SUP-002 | TAX-002 |                     | +90 555 000 1001 |                                |                   30 |
-| SUP-00001 | SUP-001 |         | ember1@example.com  |                  | https://example.com/supplier/1 |                  315 |
+| Number    | Name    | Tax ID  | Email | Phone            | Website                        | Payment terms (days) |
+| SUP-00005 | SUP-005 |         |       | +90 555 000 1004 |                                |                   96 |
+| SUP-00004 | SUP-004 | TAX-004 |       | +90 555 000 1003 |                                |                  338 |
+| SUP-00003 | SUP-003 | TAX-003 |       | +90 555 000 1002 | https://example.com/supplier/3 |                   30 |
+| SUP-00002 | SUP-002 | TAX-002 |       |                  | https://example.com/supplier/2 |                   30 |
+| SUP-00001 | SUP-001 | TAX-001 |       | +90 555 000 1000 | https://example.com/supplier/1 |                   30 |
 actions: new
 selection: set active

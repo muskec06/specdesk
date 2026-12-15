@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { formatDiagnostic } from './diagnostics.js';
 import { loadSpecDir } from './fs.js';
-import { parseUse, satisfies } from './packages.js';
+import { bundledPackages, packageRoots, parseUse, satisfies } from './packages.js';
 
 const FIXTURE = fileURLToPath(new URL('../../cli/fixtures/package-app', import.meta.url));
 
@@ -138,5 +146,35 @@ describe('app packages (D-125)', () => {
     });
     expect(bare.lines).toEqual([]);
     expect(bare.model!.objects.find((o) => o.name === 'contact')!.permissions).toEqual({});
+  });
+
+  it('finds packages in SPECDESK_PACKAGES folders and the bundled packages-apps (D-127)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'specdesk-roots-'));
+    expect(packageRoots({ SPECDESK_PACKAGES: `${root}${delimiter}/x` })).toEqual([
+      root,
+      '/x',
+      bundledPackages(),
+    ]);
+    expect(existsSync(join(bundledPackages()!, 'contacts', 'specdesk.yaml'))).toBe(true);
+    mkdirSync(join(root, 'tags', 'objects'), { recursive: true });
+    writeFileSync(
+      join(root, 'tags', 'specdesk.yaml'),
+      'package: tags\nversion: 2.0.0\nprovides:\n  objects: [tag]\n',
+    );
+    writeFileSync(
+      join(root, 'tags', 'objects', 'tag.yaml'),
+      'object: tag\nfields:\n  name: text\n',
+    );
+    const use = (d: string) =>
+      edit(join(d, 'app.yaml'), 'use: [contacts@^1.2]', 'use: [contacts@^1.2, tags@2]');
+    expect((await check(use)).lines[0]).toMatch(/PK001 package 'tags' not found/);
+    process.env['SPECDESK_PACKAGES'] = root;
+    try {
+      const r = await check(use);
+      expect(r.lines).toEqual([]);
+      expect(r.model!.objects.find((o) => o.name === 'tag')!.package).toBe('tags');
+    } finally {
+      delete process.env['SPECDESK_PACKAGES'];
+    }
   });
 });

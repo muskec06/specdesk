@@ -5,14 +5,14 @@ Raise a request, get it approved, then turn it into an order.
 - Orders and their delivery dates: schedule (/purchase_order/views/schedule)
 links: New request /purchase_request/new · Urgent request /purchase_request/new?reason=Urgent · Overview /p/overview
 # Requests to approve: 0
-# Orders this month: 4 (this month; previous 0)
+# Orders this month: 3 (this month; previous 1, +200%)
 ## Latest requests
 [list purchase_request] 5 of 5
 | Number        | Subject | Request date | Needed by    | Status | Estimated total |
-| PR-2027-00005 | Ember 5 | Dec 28, 2026 | Dec 31, 2026 | Draft  |     €175,591.20 |
-| PR-2027-00004 | Bravo 4 | Jan 17, 2027 |              | Draft  |     €195,970.74 |
-| PR-2027-00003 | Bravo 3 | Dec 25, 2026 | Dec 23, 2026 | Draft  |           €0.00 |
-| PR-2027-00002 | Cedar 2 | Jan 28, 2027 | Jan 3, 2027  | Draft  |     €858,090.63 |
-| PR-2027-00001 | Fjord 1 | Jan 30, 2027 |              | Draft  |      €36,682.57 |
+| PR-2027-00005 | Alpha 5 | Jan 15, 2027 | Jan 8, 2027  | Draft  |     €161,944.22 |
+| PR-2027-00004 | Alpha 4 | Jan 15, 2027 | Jan 17, 2027 | Draft  |     €575,436.82 |
+| PR-2027-00003 | Grove 3 | Dec 23, 2026 | Jan 16, 2027 | Draft  |   €1,071,383.57 |
+| PR-2027-00002 | Cedar 2 | Jan 2, 2027  |              | Draft  |           €0.00 |
+| PR-2027-00001 | Cedar 1 | Jan 15, 2027 | Jan 27, 2027 | Draft  |     €186,605.33 |
 actions: new
 selection: set request_date|needed_by

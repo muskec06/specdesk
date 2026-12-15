@@ -21,6 +21,9 @@ FROM node:22-alpine
 ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 FILES_DIR=/data/files
 WORKDIR /opt/specdesk
 COPY --from=build /out ./
+# Standard app packages (D-127), found by name through SPECDESK_PACKAGES.
+COPY --from=build /src/packages-apps ./packages-apps
+ENV SPECDESK_PACKAGES=/opt/specdesk/packages-apps
 RUN mkdir -p /app /data/files && chown -R node:node /data
 USER node
 VOLUME ["/data"]

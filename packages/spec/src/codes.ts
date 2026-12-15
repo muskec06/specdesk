@@ -340,7 +340,7 @@ export const CODES = {
     title: 'package not found',
     hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',
     explain:
-      "app.yaml `use` names packages: '<name>@<range>' or a relative path. A name is looked up in <app>/packages/<name>/, then in node_modules folders upwards; the folder must hold specdesk.yaml.\nExample: 'use: [contact@^1]' -> 'use: [contacts@^1]'",
+      "app.yaml `use` names packages: '<name>@<range>' or a relative path. A name is looked up in <app>/packages/<name>/, in node_modules folders upwards, in the folders of SPECDESK_PACKAGES and in the packages that ship with specdesk; the folder must hold specdesk.yaml.\nExample: 'use: [contact@^1]' -> 'use: [contacts@^1]'",
   },
   PK002: {
     title: 'package version outside the range',

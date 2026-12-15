@@ -90,7 +90,7 @@ describe('configured views', () => {
       within(groups[1]!)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Supplier', 'Item']);
+    ).toEqual(['Supplier', 'Contact', 'Item']);
   });
 
   it('lists the view columns with its default sort', async () => {

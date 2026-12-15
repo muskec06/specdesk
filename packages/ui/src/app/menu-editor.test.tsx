@@ -38,7 +38,7 @@ describe('menu model', () => {
     expect(menu.map((g) => [g.label, g.labelMap, g.items])).toEqual([
       ['', false, ['page:overview']],
       ['Satınalma', true, ['purchase_request', 'purchase_order']],
-      ['Ana veriler', true, ['supplier', 'item']],
+      ['Ana veriler', true, ['supplier', 'contact', 'item']],
     ]);
     expect(menuOf('pages: {}\n')).toBeUndefined();
     expect(menuChoices(['a'], ['home'])).toEqual(['a', 'page:home']);
@@ -53,7 +53,7 @@ describe('menu model', () => {
     expect(groupOps(menu[1]!, { label: '' })).toEqual([{ at: 'menu.1.group', remove: true }]);
     expect(groupOps(menu[0]!, { items: [] })).toMatch(/remove the group/);
     expect(moveItemOps(menu, 'item', 2, 1)).toEqual([
-      { at: 'menu.2.items', set: ['supplier'] },
+      { at: 'menu.2.items', set: ['supplier', 'contact'] },
       { at: 'menu.1.items', set: ['purchase_request', 'purchase_order', 'item'] },
     ]);
     expect(moveItemOps(menu, 'page:overview', 0, 1)).toMatch(/last item/);
@@ -61,7 +61,7 @@ describe('menu model', () => {
       { at: 'menu.-', set: { group: 'Reports', items: ['page:home'] } },
     ]);
     expect(addGroupOps(menu, '', 'item')).toEqual([
-      { at: 'menu.2.items', set: ['supplier'] },
+      { at: 'menu.2.items', set: ['supplier', 'contact'] },
       { at: 'menu.-', set: { items: ['item'] } },
     ]);
     expect(addGroupOps(undefined, 'All', 'item')).toEqual([
@@ -92,7 +92,7 @@ describe('menu model', () => {
         'menu:',
         '  (no heading): page:overview',
         '  "Buying": purchase_request, purchase_order',
-        '  "Master data": supplier, item',
+        '  "Master data": supplier, contact, item',
         `    ! ${line + 1} VW006 unknown menu item 'x'`,
         '  not on the menu: page:home',
       ].join('\n'),
@@ -153,20 +153,20 @@ describe('menu editor screen', () => {
     expect(menuOf(files['views/_app.yaml'])!.map((g) => g.items)).toEqual([
       ['page:overview'],
       ['purchase_request', 'purchase_order', 'item'],
-      ['supplier'],
+      ['supplier', 'contact'],
       ['page:home'],
     ]);
   });
 
   it('puts an object on the menu from its editor', async () => {
     const files = {
-      'views/_app.yaml': appYaml.replace('[supplier, item]', '[supplier]'),
+      'views/_app.yaml': appYaml.replace('[supplier, contact, item]', '[supplier, contact]'),
       'objects/item.yaml': itemYaml,
     };
     setup(files, '/studio/object/item');
     await userEvent.click(await screen.findByRole('button', { name: 'Put on the menu' }));
     await waitFor(() =>
-      expect(menuOf(files['views/_app.yaml'])![2]!.items).toEqual(['supplier', 'item']),
+      expect(menuOf(files['views/_app.yaml'])![2]!.items).toEqual(['supplier', 'contact', 'item']),
     );
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Put on the menu' })).toBeNull(),

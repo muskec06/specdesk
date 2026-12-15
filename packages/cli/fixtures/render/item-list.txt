@@ -1,9 +1,9 @@
 [list item] 5 of 5 · sort item_code
-| Name    | Code    | Unit     | Default supplier | Last price | Active |
-| Fjord 1 | ITE-001 | Pieces   |                  |            | Yes    |
-| Fjord 2 | ITE-002 | Kilogram |                  |            | Yes    |
-| Bravo 3 | ITE-003 | Pieces   |                  |            | Yes    |
-| Alpha 4 | ITE-004 | Pieces   |                  |            | Yes    |
-| Alpha 5 | ITE-005 | Pieces   |                  |            | Yes    |
+| Name     | Code    | Unit     | Default supplier | Last price | Active |
+| Grove 1  | ITE-001 | Pieces   |                  |            | Yes    |
+| Grove 2  | ITE-002 | Kilogram |                  |            | Yes    |
+| Fjord 3  | ITE-003 | Metre    |                  |            | Yes    |
+| Cedar 4  | ITE-004 | Litre    |                  |            | No     |
+| Harbor 5 | ITE-005 | Hour     |                  |            | Yes    |
 actions: new
 selection: delete, set unit|default_supplier|active

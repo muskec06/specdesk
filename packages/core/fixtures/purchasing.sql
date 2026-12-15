@@ -1,5 +1,24 @@
 CREATE SCHEMA IF NOT EXISTS "app_purchasing";
 
+CREATE TABLE "app_purchasing"."contact" (
+  "id" uuid NOT NULL,
+  "tenant_id" uuid NOT NULL,
+  "record_name" text NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "created_by" uuid,
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_by" uuid,
+  "version" int8 NOT NULL DEFAULT 1,
+  "deleted_at" timestamptz,
+  "full_name" text NOT NULL CONSTRAINT "contact_full_name_chk" CHECK (char_length("full_name") <= 140),
+  "job_title" text CONSTRAINT "contact_job_title_chk" CHECK (char_length("job_title") <= 140),
+  "email" text,
+  "phone" text,
+  "active" boolean,
+  "supplier" uuid,
+  CONSTRAINT "contact_pkey" PRIMARY KEY ("id")
+);
+
 CREATE TABLE "app_purchasing"."item" (
   "id" uuid NOT NULL,
   "tenant_id" uuid NOT NULL,
@@ -111,6 +130,8 @@ CREATE TABLE "app_purchasing"."supplier" (
   CONSTRAINT "supplier_pkey" PRIMARY KEY ("id")
 );
 
+ALTER TABLE "app_purchasing"."contact" ADD CONSTRAINT "contact_supplier_fk" FOREIGN KEY ("supplier") REFERENCES "app_purchasing"."supplier" ("id") ON DELETE RESTRICT;
+
 ALTER TABLE "app_purchasing"."item" ADD CONSTRAINT "item_default_supplier_fk" FOREIGN KEY ("default_supplier") REFERENCES "app_purchasing"."supplier" ("id") ON DELETE RESTRICT;
 
 ALTER TABLE "app_purchasing"."purchase_order" ADD CONSTRAINT "purchase_order_supplier_fk" FOREIGN KEY ("supplier") REFERENCES "app_purchasing"."supplier" ("id") ON DELETE RESTRICT;
@@ -126,6 +147,12 @@ ALTER TABLE "app_purchasing"."purchase_order__lines" ADD CONSTRAINT "purchase_or
 ALTER TABLE "app_purchasing"."purchase_request__lines" ADD CONSTRAINT "purchase_request__lines_parent_id_fk" FOREIGN KEY ("parent_id") REFERENCES "app_purchasing"."purchase_request" ("id") ON DELETE CASCADE;
 
 ALTER TABLE "app_purchasing"."purchase_request__lines" ADD CONSTRAINT "purchase_request__lines_item_fk" FOREIGN KEY ("item") REFERENCES "app_purchasing"."item" ("id") ON DELETE RESTRICT;
+
+CREATE UNIQUE INDEX "contact_record_name_uq" ON "app_purchasing"."contact" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
+
+CREATE INDEX "contact_full_name_idx" ON "app_purchasing"."contact" ("tenant_id", "full_name");
+
+CREATE INDEX "contact_supplier_idx" ON "app_purchasing"."contact" ("tenant_id", "supplier");
 
 CREATE UNIQUE INDEX "item_record_name_uq" ON "app_purchasing"."item" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
 

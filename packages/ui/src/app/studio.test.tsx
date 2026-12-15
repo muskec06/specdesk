@@ -43,7 +43,7 @@ describe('studio model and text dump', () => {
     expect(renderStudio(vm)).toBe(
       [
         '[studio purchasing] view item',
-        'objects: item, purchase_order, purchase_request, supplier',
+        'objects: contact, item, purchase_order, purchase_request, supplier',
         'views: item (1 error), purchase_order, purchase_request, supplier',
         'pages: home, overview',
         'app: menu',

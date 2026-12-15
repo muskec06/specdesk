@@ -5,4 +5,5 @@ Buying:
   - Purchase Order /purchase_order
 Master data:
   - Supplier /supplier
+  - Contact /contact
   - Item /item

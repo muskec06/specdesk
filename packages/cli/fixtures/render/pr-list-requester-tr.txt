@@ -1,7 +1,7 @@
 [list purchase_request] 3 of 5 · sort -request_date
 | Numara        | Konu    | Talep tarihi | İhtiyaç tarihi | Durum  | Tahmini toplam |
-| PR-2027-00001 | Fjord 1 | 30 Oca 2027  |                | Taslak |     €36.682,57 |
-| PR-2027-00002 | Cedar 2 | 28 Oca 2027  | 3 Oca 2027     | Taslak |    €858.090,63 |
-| PR-2027-00004 | Bravo 4 | 17 Oca 2027  |                | Taslak |    €195.970,74 |
+| PR-2027-00005 | Alpha 5 | 15 Oca 2027  | 8 Oca 2027     | Taslak |    €161.944,22 |
+| PR-2027-00004 | Alpha 4 | 15 Oca 2027  | 17 Oca 2027    | Taslak |    €575.436,82 |
+| PR-2027-00001 | Cedar 1 | 15 Oca 2027  | 27 Oca 2027    | Taslak |    €186.605,33 |
 actions: new, next page
 selection: set request_date|needed_by

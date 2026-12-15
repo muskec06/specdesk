@@ -16,14 +16,14 @@ describe('specdesk db', () => {
     const data = join(mkdtempSync(join(tmpdir(), 'specdesk-db-')), 'pg');
     const plan = await run(['db', 'plan', EXAMPLE, '--pglite', data]);
     expect(plan.code).toBe(0);
-    expect(plan.stdout.split('\n').at(-1)).toBe('7 changes planned');
+    expect(plan.stdout.split('\n').at(-1)).toBe('8 changes planned');
 
     const apply = await run(['db', 'apply', EXAMPLE, '--pglite', data]);
     expect(apply.stdout.split('\n').slice(0, 2)).toEqual([
       '+ schema app_purchasing',
-      '+ table item',
+      '+ table contact',
     ]);
-    expect(apply.stdout.split('\n').at(-1)).toBe('7 changes applied');
+    expect(apply.stdout.split('\n').at(-1)).toBe('8 changes applied');
 
     expect((await run(['db', 'plan', EXAMPLE, '--pglite', data])).stdout).toBe('no changes');
   }, 30_000);

@@ -7,6 +7,8 @@ export { formatDiagnostic, sortDiagnostics, type Diagnostic } from './diagnostic
 export { appPackages, loadPackageDir, loadSpecDir } from './fs.js';
 export {
   MANIFEST,
+  bundledPackages,
+  packageRoots,
   manifestSchema,
   parseUse,
   readManifest,

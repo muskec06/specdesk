@@ -1,15 +1,15 @@
 [print purchase_order PO-2027-00004] view order_print · tr
 Acme Trading Ltd · 1 Harbour Road, Rotterdam · logo assets/logo.svg
 # Satınalma Siparişi PO-2027-00004
-Sipariş tarihi: 15 Oca 2027 · Teslim tarihi: 21 Oca 2027 · Durum: Taslak
+Sipariş tarihi: 31 Oca 2027 · Teslim tarihi: — · Durum: Taslak
 -- Tedarikçi --
-Tedarikçi: SUP-004
-Satınalma talebi: —
+Tedarikçi: SUP-002
+Satınalma talebi: Cedar 2
 -- Kalemler (1) --
 | Malzeme | Miktar | Birim fiyat | KDV (%) |      Tutar |
-| Fjord 1 | 31,228 |     €402,02 |   65,31 | €12.554,28 |
-Ara toplam: €12.554,28
-KDV: €8.199,20
-Genel toplam: €20.753,48
+| Cedar 4 | 33,733 |     €802,04 |   33,65 | €27.055,22 |
+Ara toplam: €27.055,22
+KDV: €9.104,08
+Genel toplam: €36.159,30
 
 Lütfen faturanızda sipariş numarasını belirtin.

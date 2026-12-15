@@ -445,7 +445,7 @@ describe('page block writes', () => {
     ];
     const preview = await call('POST', '/preview', { path, ops, route: '/p/overview' });
     expect(preview.data?.code).toBe(0);
-    expect(String(preview.data?.text)).toMatch(/^# Items: 5$/m);
+    expect(String(preview.data?.text)).toMatch(/^# Items: 3$/m);
     const r = await be.patch(path, ops, { dryRun: false, base: tagOf(read(path)) });
     expect(r.diagnostics).toEqual([]);
     const file = join(GOLDEN, 'app-pages.yaml');
@@ -489,7 +489,7 @@ describe('menu writes', () => {
         'menu:',
         '  (no heading): page:overview',
         '  "Buying": purchase_request, purchase_order, item',
-        '  "Master data": supplier',
+        '  "Master data": supplier, contact',
         '  "Start": page:home',
       ].join('\n'),
     );

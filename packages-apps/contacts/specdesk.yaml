@@ -1,0 +1,5 @@
+package: contacts
+version: 1.0.0
+description: People to keep in touch with - name, job title, email and phone.
+provides:
+  objects: [contact]

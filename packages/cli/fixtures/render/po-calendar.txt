@@ -1,8 +1,7 @@
-[calendar purchase_order schedule] January 2027 · month · 4 records · date order_date
-Fri, Jan 1, 2027
-  - PO-2027-00002 · Draft
+[calendar purchase_order schedule] January 2027 · month · 3 records · date order_date
 Fri, Jan 15, 2027 (today)
-  - PO-2027-00001 · Draft
-  - PO-2027-00003 · Draft
+  - PO-2027-00002 · Draft
+  - PO-2027-00005 · Draft
+Sun, Jan 31, 2027
   - PO-2027-00004 · Draft
 actions: previous 2026-12-01, next 2027-02-01, move record (sets order_date), new on a day

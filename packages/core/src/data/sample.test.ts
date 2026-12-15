@@ -35,6 +35,7 @@ describe('sampleData', () => {
     const b: Ctx = { tenantId: uuidv7() };
     const made = await sampleData(svc, model, a, { perObject: 4 });
     expect([...made].map(([o, d]) => `${o}:${d.length}`).sort()).toEqual([
+      'contact:4',
       'item:4',
       'purchase_order:4',
       'purchase_request:4',
