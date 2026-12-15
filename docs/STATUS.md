@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/08b
-**Report counter:** 12 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-9/08c
+**Report counter:** 13 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-15-faz-9-ara-3.md](reports/2026-12-15-faz-9-ara-3.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
@@ -39,11 +39,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06c-standard-packages](steps/faz-9/06c-standard-packages.md) | done | 286dc02 |
 | [07-performance](steps/faz-9/07-performance.md) | done | 4901581 |
 | [08a-agent-eval-rerun](steps/faz-9/08a-agent-eval-rerun.md) | done | 846fee2 |
-| [08b-second-reference-app](steps/faz-9/08b-second-reference-app.md) | pending | |
+| [08b-second-reference-app](steps/faz-9/08b-second-reference-app.md) | done | 729bb99 |
 | [08c-phase-9-e2e](steps/faz-9/08c-phase-9-e2e.md) | pending | |
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 08b-second-reference-app — done (729bb99)
+- What exists: examples/inventory (warehouse, item, stock_move with lines + workflow + hook, 2 reports, dashboard, contacts package); packages/cli/src/inventory.test.ts (check, 4 goldens in fixtures/render-inventory, db test); agent-cli accepts a task file (packages/evals/builds/inventory.yaml).
+- Build: 32 calls, 7 tool errors, 22.3k tokens, 104 s; log and gap list in examples/inventory/README.md.
+- Fixed: new form shows the workflow's initial state; hook_write no longer prints ExperimentalWarning.
+- Next phase (from the gap list): reports over child rows and signed measures; links by title/unique field in data tools; transition without version; report views in the menu; exclusive min.
+- Decision: D-130.
 
 ### 08a-agent-eval-rerun — done (846fee2)
 - What exists: `agent-cli brief <wd>` and `score --round n`; results packages/evals/results/2026-12-15-sonnet-subagent.jsonl + README table.
@@ -60,13 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `DATABASE_URL=postgres://... node scripts/bench.mjs`
 - Decision: D-128.
 - Open: no index for the default sort (created_at) yet; fine at 100k. A bulk `data import` does not run ANALYZE.
-
-### 06c-standard-packages — done (286dc02)
-- What's there: packages-apps/contacts (contact, normalize_email hook); spec packageRoots/bundledPackages (SPECDESK_PACKAGES, then packages-apps/); Dockerfile copies packages-apps; purchasing objects/contact.yaml (extend: supplier link, permissions), supplier form related contacts, menu
-- For the next step: example now 5 objects (sample data shifted; goldens updated); docker-check expects 5 objects
-- Run: scripts/docker-check.sh && scripts/demo-check.sh (after docker build)
-- Decision: D-127 (contacts added rather than moving item: studio cannot edit extend files yet)
-- Open: studio object editor does not support extend files or package objects; package assets/ not served
 
 ## Tried and dropped
 - (none)

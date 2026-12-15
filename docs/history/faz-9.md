@@ -64,3 +64,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run packages/cli/src/package.test.ts packages/evals
 - Decision: D-126; step 06 split again: 06c standard packages
 - Open: llms.txt 4086/4096 bytes, MCP tools/list 4886/4900 bytes; studio unaware of package objects
+
+### 06c-standard-packages — done (286dc02)
+- What's there: packages-apps/contacts (contact, normalize_email hook); spec packageRoots/bundledPackages (SPECDESK_PACKAGES, then packages-apps/); Dockerfile copies packages-apps; purchasing objects/contact.yaml (extend: supplier link, permissions), supplier form related contacts, menu
+- For the next step: example now 5 objects (sample data shifted; goldens updated); docker-check expects 5 objects
+- Run: scripts/docker-check.sh && scripts/demo-check.sh (after docker build)
+- Decision: D-127 (contacts added rather than moving item: studio cannot edit extend files yet)
+- Open: studio object editor does not support extend files or package objects; package assets/ not served
