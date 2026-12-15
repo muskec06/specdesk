@@ -81,6 +81,18 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
+### Proposed roadmap after 0.1.0 (faz-9/09, awaiting the user's approval)
+- **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
+  found: reports over child-table rows with conditional (signed) measures, links by title or
+  unique key in data tools and imports, transitions without a version, report views in the
+  menu, exclusive bounds, studio editing of `extend:` files, package assets. Proof: a true
+  stock balance in examples/inventory.
+- **Phase 11 — Integrations:** an email sender for the outbox (SMTP), outgoing webhooks,
+  incoming API keys per integration, the OpenRouter eval baseline across model families.
+  Needs user decisions on outside services.
+- **Phase 12 — Production hardening:** sign-in with OIDC/SSO, scheduled backups, metrics and
+  tracing, running more than one server process, upgrade path between releases.
+
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,
   elle düzeltme olmadan kurabilir (Faz 6 evali).

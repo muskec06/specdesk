@@ -1,0 +1,41 @@
+name: release
+# Runs only when a version tag (v0.1.0, ...) is pushed. It checks, builds the docs site and
+# makes a GitHub release with the CHANGELOG section. Publishing the image to GHCR stays off
+# until the repository variable PUBLISH_IMAGE is 'true' (an outside service: user decision,
+# D-132). npm publishing is not part of this workflow yet.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+  packages: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - name: Version matches the tag
+        run: test "v$(node -p "require('./packages/cli/package.json').version")" = "$GITHUB_REF_NAME"
+      - run: pnpm -s docs:build
+      - run: tar -czf docs-site.tar.gz docs-dist
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "$GITHUB_REF_NAME" docs-site.tar.gz --title "specdesk $GITHUB_REF_NAME" --notes-file notes.md
+      - name: Image to GHCR (only when PUBLISH_IMAGE is 'true')
+        if: vars.PUBLISH_IMAGE == 'true'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -t "$image:${GITHUB_REF_NAME#v}" -t "$image:latest" .
+          docker push "$image:${GITHUB_REF_NAME#v}"
+          docker push "$image:latest"
