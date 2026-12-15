@@ -57,3 +57,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run packages/spec/src/packages.test.ts packages/cli/src/package.test.ts
 - Decision: D-125 (package format and lookup; PK001-PK007)
 - Open: studio unaware of package objects; package assets/ not served; llms.txt at 4050/4096 bytes
+
+### 06b-package-cli — done (4419e6d)
+- What's there: cli/src/package.ts (packageCommand new|check, addCommand, PACKAGE_USAGE); spec loadPackageDir; MCP add_package; eval add-package (apps/crm-start); harness copies packages/
+- For the next step: resolvePackages/locate in spec/src/packages.ts is where SPECDESK_PACKAGES and packages-apps/ go
+- Run: npx vitest run packages/cli/src/package.test.ts packages/evals
+- Decision: D-126; step 06 split again: 06c standard packages
+- Open: llms.txt 4086/4096 bytes, MCP tools/list 4886/4900 bytes; studio unaware of package objects

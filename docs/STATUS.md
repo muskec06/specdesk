@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/08a
-**Report counter:** 11 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-15-faz-9-ara-2.md](reports/2026-12-15-faz-9-ara-2.md)
+**Next step:** faz-9/08b
+**Report counter:** 12 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-15-faz-9-ara-3.md](reports/2026-12-15-faz-9-ara-3.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
 ## Phases
@@ -38,12 +38,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06b-package-cli](steps/faz-9/06b-package-cli.md) | done | 4419e6d |
 | [06c-standard-packages](steps/faz-9/06c-standard-packages.md) | done | 286dc02 |
 | [07-performance](steps/faz-9/07-performance.md) | done | 4901581 |
-| [08a-agent-eval-rerun](steps/faz-9/08a-agent-eval-rerun.md) | pending | |
+| [08a-agent-eval-rerun](steps/faz-9/08a-agent-eval-rerun.md) | done | 846fee2 |
 | [08b-second-reference-app](steps/faz-9/08b-second-reference-app.md) | pending | |
 | [08c-phase-9-e2e](steps/faz-9/08c-phase-9-e2e.md) | pending | |
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 08a-agent-eval-rerun — done (846fee2)
+- What exists: `agent-cli brief <wd>` and `score --round n`; results packages/evals/results/2026-12-15-sonnet-subagent.jsonl + README table.
+- Result: 12 tasks x 3, 36/36 pass, 307 calls, 39 tool errors, median 7.8k tokens (max 10.7k).
+- Fixes: spec_write names dropped keys (studio-extend lost the overview page 2/3); spec_patch "did you mean 'views.list.columns.-'"; SD010 synonyms target->to.
+- Run: subagent prompt in README; tokens = transcript context growth + output.
+- Decision: D-129. Report: reports/2026-12-15-faz-9-ara-3.md.
+- Open: OpenRouter models untested; the guide's token share now counts (~1k).
 
 ### 07-performance — done (4901581)
 - What exists: core `data/seed.ts` (seedBulk), `makeFiller` in sample.ts; CLI `data seed <dir> <object> --count n --user e`; `scripts/bench.mjs` (nightly `bench` job, PG 17, writes bench-out/bench.md); `scripts/bundle-size.mjs` (CI test job).
@@ -59,13 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: scripts/docker-check.sh && scripts/demo-check.sh (after docker build)
 - Decision: D-127 (contacts added rather than moving item: studio cannot edit extend files yet)
 - Open: studio object editor does not support extend files or package objects; package assets/ not served
-
-### 06b-package-cli — done (4419e6d)
-- What's there: cli/src/package.ts (packageCommand new|check, addCommand, PACKAGE_USAGE); spec loadPackageDir; MCP add_package; eval add-package (apps/crm-start); harness copies packages/
-- For the next step: resolvePackages/locate in spec/src/packages.ts is where SPECDESK_PACKAGES and packages-apps/ go
-- Run: npx vitest run packages/cli/src/package.test.ts packages/evals
-- Decision: D-126; step 06 split again: 06c standard packages
-- Open: llms.txt 4086/4096 bytes, MCP tools/list 4886/4900 bytes; studio unaware of package objects
 
 ## Tried and dropped
 - (none)
