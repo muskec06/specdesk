@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-10/01
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-10/02
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-15-faz-9-faz-sonu.md](reports/2026-12-15-faz-9-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
 
@@ -36,6 +36,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-10-e2e-and-plan](steps/faz-10/06-phase-10-e2e-and-plan.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-report-child-rows — done (df5224b)
+- What exists: spec views.ts checkReport widens fields with `<table>.<field>` (FieldInfo.sub, VW009 one table / not a table); core records.aggregate joins child table (sd_c) to parent (sd_p); report.ts reportDef() for dotted runtime filters; query.ts accepts dotted filter keys; ui model/report.ts reportField(), drill-down keeps parent filters only.
+- Next step uses: same report path; measures stay `fn:field` strings (02 adds conditions).
+- Run: pnpm specdesk render --text examples/purchasing /purchase_order/views/items_bought
+- Decision: D-133 (dotted names, no `source` key; count counts child rows).
+- Open: studio report editor does not offer child fields in its pickers yet; list pages cannot filter by child rows.
 
 ### 09-release-and-hosting — done (a8ff664)
 - What exists: version 0.1.0 in all packages; CHANGELOG.md; .github/workflows/release.yml (on tag v*: check, test, docs site, GitHub release with the CHANGELOG section; GHCR push only if repo variable PUBLISH_IMAGE=true); roadmap proposal in PROJECT.md §5; docs/steps/faz-10/01..06 (proposed).
