@@ -29,3 +29,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm docs:build
 - Decision: D-121 (own builder over marked; markdown copies for agents).
 - Open: docs/deploy.md moved to docs/site/deploy.md; repository URL placeholder in install.md until 9/09.
+
+### 04b-docs-reference — done (0fea1d5)
+- Has: cli/src/reference.ts (referencePages: spec, codes, cli, mcp, api, hooks) + reference.test.ts (golden); docs/site/reference-*.md; docs builder: nav groups, searchIndex → search.json, llmsFull → llms-full.txt; exported USAGE, I18N_USAGE, JOBS_USAGE, PRINT_USAGE
+- Next step uses: pnpm docs:build output (docs-dist/) for the demo's help links; the example app and docker-compose for the live demo
+- Run: UPDATE_GOLDEN=1 npx vitest run packages/cli/src/reference.test.ts ; pnpm docs:build
+- Decision: D-122 (generated pages committed, golden test).
+- Open: /_health is not in the OpenAPI document; the site has no search box yet (search.json only).

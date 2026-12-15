@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/06a
-**Report counter:** 7 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-15-faz-9-ara.md](reports/2026-12-15-faz-9-ara.md)
+**Next step:** faz-9/06b
+**Report counter:** 8 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-15-faz-9-ara-2.md](reports/2026-12-15-faz-9-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
 ## Phases
@@ -34,13 +34,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04b-docs-reference](steps/faz-9/04b-docs-reference.md) | done | 0fea1d5 |
 | [05a-demo-mode](steps/faz-9/05a-demo-mode.md) | done | 1334f48 |
 | [05b-demo-ui-and-recipe](steps/faz-9/05b-demo-ui-and-recipe.md) | done | cb53c19 |
-| [06a-app-packages](steps/faz-9/06a-app-packages.md) | pending | |
+| [06a-app-packages](steps/faz-9/06a-app-packages.md) | done | 5a3f7b2 |
 | [06b-package-cli](steps/faz-9/06b-package-cli.md) | pending | |
 | [07-performance](steps/faz-9/07-performance.md) | pending | |
 | [08-phase-9-e2e](steps/faz-9/08-phase-9-e2e.md) | pending | |
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 06a-app-packages — done (5a3f7b2)
+- What's there: spec/src/packages.ts (resolvePackages, readManifest, satisfies, parseUse, manifestSchema), fs.ts appPackages + package files in loadSpecDir, load.ts extend (applyExtensions), ObjectDef.package, AppDef.use; core loadHooks reads package hooks
+- For the next step: fixture packages/cli/fixtures/package-app (contacts package, extend, views); docs/site/packages.md
+- Run: npx vitest run packages/spec/src/packages.test.ts packages/cli/src/package.test.ts
+- Decision: D-125 (package format and lookup; PK001-PK007)
+- Open: studio unaware of package objects; package assets/ not served; llms.txt at 4050/4096 bytes
 
 ### 05b-demo-ui-and-recipe — done (cb53c19)
 - What's there: ui source.demo/demoLogin (DemoInfo), login.tsx role buttons (roleLabel), shell.tsx DemoBanner; deploy/demo/docker-compose.yml (+ https profile, Caddy); docs/site/demo.md
@@ -55,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/cli/src/demo.test.ts packages/server/src/demo.test.ts
 - Decision: D-123.
 - Open: /_demo routes are not in the OpenAPI document; demo users have no passwords, so the normal login form cannot sign them in.
-
-### 04b-docs-reference — done (0fea1d5)
-- Has: cli/src/reference.ts (referencePages: spec, codes, cli, mcp, api, hooks) + reference.test.ts (golden); docs/site/reference-*.md; docs builder: nav groups, searchIndex → search.json, llmsFull → llms-full.txt; exported USAGE, I18N_USAGE, JOBS_USAGE, PRINT_USAGE
-- Next step uses: pnpm docs:build output (docs-dist/) for the demo's help links; the example app and docker-compose for the live demo
-- Run: UPDATE_GOLDEN=1 npx vitest run packages/cli/src/reference.test.ts ; pnpm docs:build
-- Decision: D-122 (generated pages committed, golden test).
-- Open: /_health is not in the OpenAPI document; the site has no search box yet (search.json only).
 
 ## Tried and dropped
 - (none)
