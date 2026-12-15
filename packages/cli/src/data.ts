@@ -18,6 +18,7 @@ import {
   loadHooks,
   parseCsv,
   parseQuery,
+  seedBulk,
   type Ctx,
   type Db,
   type ExportFormat,
@@ -32,6 +33,8 @@ export const DATA_USAGE = [
   '  CSV headers are field labels (--names: field names); without --out the rows go to stdout',
   '       specdesk data import <dir> <object> <file.csv> --user <email> [--upsert <field>] [--dry-run]',
   '  import: columns by field name or label; all rows or none (problems as file:line field CODE)',
+  '       specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]',
+  '  seed: n generated records written in bulk (performance checks; no hooks, audit or naming)',
 ].join('\n');
 
 const usage = (message: string): CliResult => ({
@@ -62,13 +65,16 @@ export async function dataCommand(
         out: { type: 'string' },
         upsert: { type: 'string' },
         'dry-run': { type: 'boolean' },
+        count: { type: 'string' },
+        pool: { type: 'string' },
       },
     });
   } catch (e) {
     return usage((e as Error).message.split('\n')[0]!);
   }
   const [sub, dir, object, ...extra] = parsed.positionals;
-  if (sub !== 'export' && sub !== 'import') return usage(`unknown data command '${sub ?? ''}'`);
+  if (sub !== 'export' && sub !== 'import' && sub !== 'seed')
+    return usage(`unknown data command '${sub ?? ''}'`);
   const csvFile = sub === 'import' ? extra.shift() : undefined;
   if (dir === undefined || object === undefined || extra.length || (sub === 'import' && !csvFile))
     return usage(
@@ -77,6 +83,9 @@ export async function dataCommand(
         : 'data export needs an app directory and an object',
     );
   const v = parsed.values;
+  const count = Number(v.count ?? NaN);
+  if (sub === 'seed' && !(Number.isInteger(count) && count > 0))
+    return usage('data seed needs --count <n> (a positive whole number)');
   const format = v.format ?? 'csv';
   if (!(EXPORT_FORMATS as readonly string[]).includes(format))
     return usage(`unknown format '${format}'`);
@@ -110,6 +119,19 @@ export async function dataCommand(
         `user PL004 no user '${v.user}' with a tenant\n  hint: create it with specdesk admin`,
       );
     const ctx: Ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
+    if (sub === 'seed') {
+      const r = await seedBulk(db, createRecordService(db, model), model, ctx, def.name, {
+        count,
+        ...(v.pool ? { pool: Number(v.pool) } : {}),
+        now: new Date(),
+      });
+      const kids = Object.entries(r.children).map(([t, n]) => `, ${n} ${t} rows`);
+      return {
+        code: 0,
+        stdout: `seeded ${r.rows} ${def.name} records${kids.join('')} in ${(r.ms / 1000).toFixed(1)} s`,
+        stderr: '',
+      };
+    }
     if (sub === 'import') {
       let text: string;
       try {

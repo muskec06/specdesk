@@ -70,20 +70,21 @@ export function creationOrder(model: SpecModel): ObjectDef[] {
 }
 
 /**
- * Fills a tenant with plausible records for any spec, through the record service
- * (validation, naming and audit apply). For screens, demos and agents (D-046).
+ * Plausible field values for any spec (D-046): `fill(fields, i, owner)` gives one record's
+ * input; links pick from `made` (records created so far). Shared by sampleData and the
+ * bulk seeder (D-128).
  */
-export async function sampleData(
-  svc: RecordService,
-  model: SpecModel,
+export function makeFiller(
   ctx: Ctx,
-  opts: SampleOptions = {},
-): Promise<Map<string, Doc[]>> {
-  const n = opts.perObject ?? 5;
+  made: ReadonlyMap<string, Doc[]>,
+  opts: { seed?: number; now?: Date } = {},
+): {
+  fill: (fields: Field[], i: number, owner: string) => Record<string, unknown>;
+  rand: () => number;
+} {
   const now = opts.now ?? SAMPLE_NOW;
   const rand = rng(opts.seed ?? 1);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
-  const made = new Map<string, Doc[]>();
 
   const value = (f: Field, i: number, owner: string): unknown => {
     switch (f.type) {
@@ -149,6 +150,23 @@ export async function sampleData(
     }
     return out;
   };
+  return { fill, rand };
+}
+
+/**
+ * Fills a tenant with plausible records for any spec, through the record service
+ * (validation, naming and audit apply). For screens, demos and agents (D-046).
+ */
+export async function sampleData(
+  svc: RecordService,
+  model: SpecModel,
+  ctx: Ctx,
+  opts: SampleOptions = {},
+): Promise<Map<string, Doc[]>> {
+  const n = opts.perObject ?? 5;
+  const now = opts.now ?? SAMPLE_NOW;
+  const made = new Map<string, Doc[]>();
+  const { fill } = makeFiller(ctx, made, { seed: opts.seed ?? 1, now });
 
   for (const o of creationOrder(model)) {
     const docs: Doc[] = [];

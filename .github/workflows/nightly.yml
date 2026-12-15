@@ -44,3 +44,32 @@ jobs:
           name: ui-smoke-screenshots
           path: smoke-out/
           if-no-files-found: ignore
+  bench:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: specdesk
+          POSTGRES_DB: specdesk
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:specdesk@localhost:5432/specdesk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -s build
+      - run: pnpm -s --filter @specdesk/ui build:app
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: node scripts/bench.mjs
+      - run: cat bench-out/bench.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bench, path: bench-out/, if-no-files-found: ignore }

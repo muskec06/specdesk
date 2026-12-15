@@ -101,7 +101,14 @@ export async function runReport(
 ): Promise<ReportResult | QueryIssue[]> {
   const q = reportQuery(def, view, runtime);
   if (Array.isArray(q)) return q;
-  const raw = await records.aggregate(ctx, def.name, q);
+  // The totals query runs beside the grouped one (faz-9/07).
+  const totals = view.totals
+    ? records.aggregate(ctx, def.name, {
+        ...(q.where ? { where: q.where } : {}),
+        measures: q.measures,
+      })
+    : undefined;
+  const [raw, totalRows] = await Promise.all([records.aggregate(ctx, def.name, q), totals]);
   const truncated = raw.length > AGGREGATE_GROUPS;
   const rows: ReportRow[] = raw
     .slice(0, AGGREGATE_GROUPS)
@@ -133,12 +140,6 @@ export async function runReport(
     rows,
     truncated,
   };
-  if (view.totals) {
-    const total: AggregateQuery = {
-      ...(q.where ? { where: q.where } : {}),
-      measures: q.measures,
-    };
-    result.totals = (await records.aggregate(ctx, def.name, total))[0]?.values ?? [];
-  }
+  if (totalRows) result.totals = totalRows[0]?.values ?? [];
   return result;
 }

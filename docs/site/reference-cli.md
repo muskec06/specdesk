@@ -103,6 +103,8 @@ usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--
   CSV headers are field labels (--names: field names); without --out the rows go to stdout
        specdesk data import <dir> <object> <file.csv> --user <email> [--upsert <field>] [--dry-run]
   import: columns by field name or label; all rows or none (problems as file:line field CODE)
+       specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]
+  seed: n generated records written in bulk (performance checks; no hooks, audit or naming)
 ```
 
 ## i18n

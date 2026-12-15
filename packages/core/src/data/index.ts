@@ -69,7 +69,8 @@ export {
   type AuditEntry,
   type Changes,
 } from './audit.js';
-export { SAMPLE_NOW, creationOrder, sampleData, type SampleOptions } from './sample.js';
+export { SAMPLE_NOW, creationOrder, makeFiller, sampleData, type SampleOptions } from './sample.js';
+export { seedBulk, type SeedOptions, type SeedResult } from './seed.js';
 export {
   EXPORT_FORMATS,
   exportFields,

@@ -845,20 +845,21 @@ export function createRecordService(
         LIST_LIMIT.max,
       );
       const offset = Math.max(0, Math.trunc(query.offset ?? 0));
-      const rows = await guard(o.table, object, () =>
-        db.query(sql`SELECT *, count(*) OVER () AS sd_total FROM ${ref(o.table)}
-          WHERE ${join(where, ' AND ')}
-          ORDER BY ${join(order)}
-          LIMIT ${limit} OFFSET ${offset}`),
+      // Page and count run as two queries in parallel: a count window over the page
+      // query forces a full scan and sort before LIMIT applies (faz-9/07).
+      const [rows, counted] = await guard(o.table, object, () =>
+        Promise.all([
+          db.query(sql`SELECT * FROM ${ref(o.table)}
+            WHERE ${join(where, ' AND ')}
+            ORDER BY ${join(order)}
+            LIMIT ${limit} OFFSET ${offset}`),
+          db.query(
+            sql`SELECT count(*)::int8 AS n FROM ${ref(o.table)} WHERE ${join(where, ' AND ')}`,
+          ),
+        ]),
       );
-      let total = Number(rows[0]?.['sd_total'] ?? 0);
-      if (rows.length === 0 && offset > 0) {
-        const [c] = await db.query(
-          sql`SELECT count(*)::int8 AS n FROM ${ref(o.table)} WHERE ${join(where, ' AND ')}`,
-        );
-        total = Number(c?.['n'] ?? 0);
-      }
-      return { rows: rows.map((r) => visible(r, ['sd_total']) as Doc), total };
+      const total = Number(counted[0]?.['n'] ?? 0);
+      return { rows: rows.map((r) => visible(r) as Doc), total };
     },
 
     async aggregate(ctx, object, query) {

@@ -11,6 +11,7 @@ coverage/
 .DS_Store
 .data/
 smoke-out/
+bench-out/
 packages/evals/out/
 /files/
 *.files/
