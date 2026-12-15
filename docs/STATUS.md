@@ -28,7 +28,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-report-child-rows](steps/faz-10/01-report-child-rows.md) | pending | |
+| [01-report-child-rows](steps/faz-10/01-report-child-rows.md) | done | df5224b |
 | [02-conditional-measures](steps/faz-10/02-conditional-measures.md) | pending | |
 | [03-link-by-key](steps/faz-10/03-link-by-key.md) | pending | |
 | [04-menu-views-and-bounds](steps/faz-10/04-menu-views-and-bounds.md) | pending | |
