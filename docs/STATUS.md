@@ -38,7 +38,9 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06b-package-cli](steps/faz-9/06b-package-cli.md) | done | 4419e6d |
 | [06c-standard-packages](steps/faz-9/06c-standard-packages.md) | done | 286dc02 |
 | [07-performance](steps/faz-9/07-performance.md) | pending | |
-| [08-phase-9-e2e](steps/faz-9/08-phase-9-e2e.md) | pending | |
+| [08a-agent-eval-rerun](steps/faz-9/08a-agent-eval-rerun.md) | pending | |
+| [08b-second-reference-app](steps/faz-9/08b-second-reference-app.md) | pending | |
+| [08c-phase-9-e2e](steps/faz-9/08c-phase-9-e2e.md) | pending | |
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes

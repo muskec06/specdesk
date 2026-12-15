@@ -1,4 +1,4 @@
-# Phase 9 / 08 — End to end in the container
+# Phase 9 / 08c — End to end in the container
 
 **Goal:** Prove the packaged product works as a user meets it.
 
