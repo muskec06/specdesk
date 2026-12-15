@@ -129,3 +129,10 @@ Old handoff notes moved out of STATUS.md.
 | [08b-second-reference-app](../steps/faz-9/08b-second-reference-app.md) | done | 729bb99 |
 | [08c-phase-9-e2e](../steps/faz-9/08c-phase-9-e2e.md) | done | fd5efae |
 | [09-release-and-hosting](../steps/faz-9/09-release-and-hosting.md) | done | a8ff664 |
+
+### 09-release-and-hosting — done (a8ff664)
+- What exists: version 0.1.0 in all packages; CHANGELOG.md; .github/workflows/release.yml (on tag v*: check, test, docs site, GitHub release with the CHANGELOG section; GHCR push only if repo variable PUBLISH_IMAGE=true); roadmap proposal in PROJECT.md §5; docs/steps/faz-10/01..06 (proposed).
+- Not done (needs the user): license confirmation, image/npm publishing, docs and demo hosting, OpenRouter baseline (D-132). No tag pushed; nothing published.
+- Next step uses: examples/inventory/README.md gap list; packages/evals/builds/inventory.yaml.
+- Run: `git tag v0.1.0 && git push origin v0.1.0` makes the release once the user agrees.
+- Open: tests leave temp folders under /tmp (about 2000 after a day of runs filled the disk); clean up in tests or the runner.
