@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/08c
-**Report counter:** 13 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-9/09
+**Report counter:** 14 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-15-faz-9-ara-3.md](reports/2026-12-15-faz-9-ara-3.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
@@ -40,10 +40,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-performance](steps/faz-9/07-performance.md) | done | 4901581 |
 | [08a-agent-eval-rerun](steps/faz-9/08a-agent-eval-rerun.md) | done | 846fee2 |
 | [08b-second-reference-app](steps/faz-9/08b-second-reference-app.md) | done | 729bb99 |
-| [08c-phase-9-e2e](steps/faz-9/08c-phase-9-e2e.md) | pending | |
+| [08c-phase-9-e2e](steps/faz-9/08c-phase-9-e2e.md) | done | fd5efae |
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 08c-phase-9-e2e — done (fd5efae)
+- What exists: scripts/e2e-check.sh + scripts/e2e-ui.mjs (nightly job `e2e`, screenshots in e2e-out/); packages/cli/src/tutorial.test.ts runs docs/site/first-app.md block by block.
+- Nightly run 49561738256 green: e2e, ui-smoke, bench (GitHub runner: list p95 23 ms, report 50 ms, FCP 120 ms), postgres.
+- Fixed: `--pglite a/b` creates missing parent folders (the tutorial's `.data/library` failed).
+- Note: the sign-in card has a heading; browser scripts wait for the sign-in button to go.
+- Run: `scripts/e2e-check.sh` (needs Docker and the specdesk:dev image).
+- Decision: D-131.
 
 ### 08b-second-reference-app — done (729bb99)
 - What exists: examples/inventory (warehouse, item, stock_move with lines + workflow + hook, 2 reports, dashboard, contacts package); packages/cli/src/inventory.test.ts (check, 4 goldens in fixtures/render-inventory, db test); agent-cli accepts a task file (packages/evals/builds/inventory.yaml).
@@ -59,14 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: subagent prompt in README; tokens = transcript context growth + output.
 - Decision: D-129. Report: reports/2026-12-15-faz-9-ara-3.md.
 - Open: OpenRouter models untested; the guide's token share now counts (~1k).
-
-### 07-performance — done (4901581)
-- What exists: core `data/seed.ts` (seedBulk), `makeFiller` in sample.ts; CLI `data seed <dir> <object> --count n --user e`; `scripts/bench.mjs` (nightly `bench` job, PG 17, writes bench-out/bench.md); `scripts/bundle-size.mjs` (CI test job).
-- Results, 100k orders: list 36/41 ms p50/p95, page 100 55/58, search 60/76, report 67/73, form 5/6; FCP 156 ms, rows shown 238 ms. All targets met. Bundle 256.6/257.5 KB.
-- Fixes: list count runs as a parallel query (was count(*) OVER (), 147 ms); report totals run in parallel; seeder runs ANALYZE (stale stats caused disk sorts).
-- Run: `DATABASE_URL=postgres://... node scripts/bench.mjs`
-- Decision: D-128.
-- Open: no index for the default sort (created_at) yet; fine at 100k. A bulk `data import` does not run ANALYZE.
 
 ## Tried and dropped
 - (none)

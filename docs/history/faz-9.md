@@ -71,3 +71,11 @@ Old handoff notes moved out of STATUS.md.
 - Run: scripts/docker-check.sh && scripts/demo-check.sh (after docker build)
 - Decision: D-127 (contacts added rather than moving item: studio cannot edit extend files yet)
 - Open: studio object editor does not support extend files or package objects; package assets/ not served
+
+### 07-performance — done (4901581)
+- What exists: core `data/seed.ts` (seedBulk), `makeFiller` in sample.ts; CLI `data seed <dir> <object> --count n --user e`; `scripts/bench.mjs` (nightly `bench` job, PG 17, writes bench-out/bench.md); `scripts/bundle-size.mjs` (CI test job).
+- Results, 100k orders: list 36/41 ms p50/p95, page 100 55/58, search 60/76, report 67/73, form 5/6; FCP 156 ms, rows shown 238 ms. All targets met. Bundle 256.6/257.5 KB.
+- Fixes: list count runs as a parallel query (was count(*) OVER (), 147 ms); report totals run in parallel; seeder runs ANALYZE (stale stats caused disk sorts).
+- Run: `DATABASE_URL=postgres://... node scripts/bench.mjs`
+- Decision: D-128.
+- Open: no index for the default sort (created_at) yet; fine at 100k. A bulk `data import` does not run ANALYZE.
