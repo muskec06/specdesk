@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/06c
-**Report counter:** 9 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-9/07
+**Report counter:** 10 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-15-faz-9-ara-2.md](reports/2026-12-15-faz-9-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
@@ -36,12 +36,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05b-demo-ui-and-recipe](steps/faz-9/05b-demo-ui-and-recipe.md) | done | cb53c19 |
 | [06a-app-packages](steps/faz-9/06a-app-packages.md) | done | 5a3f7b2 |
 | [06b-package-cli](steps/faz-9/06b-package-cli.md) | done | 4419e6d |
-| [06c-standard-packages](steps/faz-9/06c-standard-packages.md) | pending | |
+| [06c-standard-packages](steps/faz-9/06c-standard-packages.md) | done | 286dc02 |
 | [07-performance](steps/faz-9/07-performance.md) | pending | |
 | [08-phase-9-e2e](steps/faz-9/08-phase-9-e2e.md) | pending | |
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 06c-standard-packages — done (286dc02)
+- What's there: packages-apps/contacts (contact, normalize_email hook); spec packageRoots/bundledPackages (SPECDESK_PACKAGES, then packages-apps/); Dockerfile copies packages-apps; purchasing objects/contact.yaml (extend: supplier link, permissions), supplier form related contacts, menu
+- For the next step: example now 5 objects (sample data shifted; goldens updated); docker-check expects 5 objects
+- Run: scripts/docker-check.sh && scripts/demo-check.sh (after docker build)
+- Decision: D-127 (contacts added rather than moving item: studio cannot edit extend files yet)
+- Open: studio object editor does not support extend files or package objects; package assets/ not served
 
 ### 06b-package-cli — done (4419e6d)
 - What's there: cli/src/package.ts (packageCommand new|check, addCommand, PACKAGE_USAGE); spec loadPackageDir; MCP add_package; eval add-package (apps/crm-start); harness copies packages/
@@ -56,13 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/spec/src/packages.test.ts packages/cli/src/package.test.ts
 - Decision: D-125 (package format and lookup; PK001-PK007)
 - Open: studio unaware of package objects; package assets/ not served; llms.txt at 4050/4096 bytes
-
-### 05b-demo-ui-and-recipe — done (cb53c19)
-- What's there: ui source.demo/demoLogin (DemoInfo), login.tsx role buttons (roleLabel), shell.tsx DemoBanner; deploy/demo/docker-compose.yml (+ https profile, Caddy); docs/site/demo.md
-- For the next step: scripts/demo-check.sh (CI docker job); ui-smoke covers demo sign-in (11-demo.png)
-- Run: scripts/demo-check.sh (needs specdesk:dev image)
-- Decision: D-124 (demo recipe; 1 GB memory cap, 512 MB was OOM-killed at start)
-- Open: HTTPS profile not run in CI (needs a public domain)
 
 ## Tried and dropped
 - (none)

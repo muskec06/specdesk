@@ -43,3 +43,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run packages/cli/src/demo.test.ts packages/server/src/demo.test.ts
 - Decision: D-123.
 - Open: /_demo routes are not in the OpenAPI document; demo users have no passwords, so the normal login form cannot sign them in.
+
+### 05b-demo-ui-and-recipe — done (cb53c19)
+- What's there: ui source.demo/demoLogin (DemoInfo), login.tsx role buttons (roleLabel), shell.tsx DemoBanner; deploy/demo/docker-compose.yml (+ https profile, Caddy); docs/site/demo.md
+- For the next step: scripts/demo-check.sh (CI docker job); ui-smoke covers demo sign-in (11-demo.png)
+- Run: scripts/demo-check.sh (needs specdesk:dev image)
+- Decision: D-124 (demo recipe; 1 GB memory cap, 512 MB was OOM-killed at start)
+- Open: HTTPS profile not run in CI (needs a public domain)
