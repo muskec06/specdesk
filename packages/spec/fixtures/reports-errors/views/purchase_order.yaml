@@ -13,3 +13,8 @@ views:
     type: report
     measures: ["sum:total"]
     chart: bar
+  child:
+    type: report
+    filter: "lines.qty[gt]=1&checks.by=x"
+    group_by: [lines.item, status.x, lines.nope]
+    measures: ["sum:lines.qty", "sum:checks.by"]

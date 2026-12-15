@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-10/01 (after the user accepts the Phase 10 proposal)
+**Next step:** faz-10/01
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-15-faz-9-faz-sonu.md](reports/2026-12-15-faz-9-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
@@ -22,9 +22,9 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 7 | Low-code studio | done |
 | 8 | Reports, print, files, i18n | done |
 | 9 | Productization (Docker, docs, demo, packages) | done |
-| 10 | Spec language v2 (proposed) | awaiting approval |
+| 10 | Spec language v2 | active |
 
-## Phase 10 — Spec language v2 (proposed, awaiting the user's approval)
+## Phase 10 — Spec language v2
 
 | Step | Status | Commit |
 | --- | --- | --- |

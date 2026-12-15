@@ -1,0 +1,3 @@
+[report stock_move.stock_in_by_item] Stock in per warehouse and item (done) · 0 group(s) · filter status=done
+| To Warehouse | Item | sum Quantity |
+| Total        |      |            — |

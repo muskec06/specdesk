@@ -56,7 +56,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   form related: [{object, link_field (link to this object), columns, sort}]
   kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime
   print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}
-  report group_by: [<field> | <date>:<unit>] (max 3); measures: [<measure> | {measure, label}]; sort: group or measure
+  report group_by: [<field> | <date>:<unit>] (max 3); measures: [<measure> | {measure, label}]; sort: group or measure; <table>.<field>: child rows
 views/_app.yaml: menu: [{group?: label, items: [<object> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>
   blocks (one key each): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group, by, measure} | list: {object, view, filter, limit} | links: [{label, to}]; width: 1..4
   measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query language

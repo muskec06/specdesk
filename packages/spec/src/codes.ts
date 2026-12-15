@@ -336,6 +336,12 @@ export const CODES = {
     explain:
       "A report groups by up to 3 fields (dates by day, week, month, quarter or year); more makes a table nobody reads and a slow query.\nExample: 'group_by: [supplier, status, unit, order_date:month]' -> 'group_by: [supplier, order_date:month]'",
   },
+  VW009: {
+    title: 'report reads a wrong child table',
+    hint: 'use <table>.<field> of one table field',
+    explain:
+      "A report may group and sum the rows of one table field: '<table>.<field>' reads the child rows joined to their parent, plain names read the parent. All dotted names of a report must name the same table field.\nExample: 'measures: [sum:lines.quantity, sum:notes.hours]' -> 'measures: [sum:lines.quantity]'",
+  },
   PK001: {
     title: 'package not found',
     hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',

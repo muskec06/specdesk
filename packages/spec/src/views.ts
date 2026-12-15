@@ -180,6 +180,8 @@ export interface FieldInfo {
   to?: string;
   /** Table fields: the child field names. */
   columns?: string[];
+  /** Table fields: the child fields, for reports over child rows (`lines.item`). */
+  sub?: Map<string, FieldInfo>;
 }
 export type ObjectFields = Map<string, Map<string, FieldInfo>>;
 
@@ -404,7 +406,7 @@ function checkQuery(
     return;
   }
   for (const part of text.split('&').filter(Boolean)) {
-    const m = /^([a-z][a-z0-9_]*)(?:\[([a-z]+)\])?=(.*)$/.exec(part);
+    const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)(?:\[([a-z]+)\])?=(.*)$/.exec(part);
     if (!m) {
       bad(`'${part}' is not field=value or field[op]=value`);
       continue;
@@ -590,8 +592,34 @@ function checkReport(
   at: PathSeg[],
   base: { object: string; name: string; label: I18nText },
   v: Record<string, unknown>,
-  fields: Map<string, FieldInfo>,
+  parentFields: Map<string, FieldInfo>,
 ): ViewDef {
+  // Child-row reports (D-133): `<table>.<field>` reads the rows of one table field,
+  // joined to their parent; plain names stay the parent's fields.
+  const fields = new Map(parentFields);
+  for (const [t, info] of parentFields)
+    for (const [c, sub] of info.sub ?? []) fields.set(`${t}.${c}`, sub);
+  const tablesUsed = new Map<string, PathSeg[]>();
+  const noteTable = (path: PathSeg[], ref: string | undefined): void => {
+    const t = ref?.includes('.') ? ref.split('.')[0]! : undefined;
+    if (t === undefined) return;
+    if (!parentFields.get(t)?.sub) {
+      src.diag('VW009', path, `'${t}' is not a table field`, {
+        hint: `child rows: ${
+          [...parentFields]
+            .filter(([, i]) => i.sub)
+            .map(([n]) => `${n}.<field>`)
+            .join(', ') || 'this object has no table field'
+        }`,
+      });
+      return;
+    }
+    if (!tablesUsed.has(t)) tablesUsed.set(t, path);
+    if (tablesUsed.size > 1 && tablesUsed.keys().next().value !== t)
+      src.diag('VW009', path, `'${ref}' reads table '${t}'; a report reads one child table`, {
+        hint: `use ${tablesUsed.keys().next().value as string}.<field> or a second report`,
+      });
+  };
   const raw = v['group_by'];
   const list = raw === undefined ? [] : Array.isArray(raw) ? (raw as string[]) : [raw as string];
   const groups: ReportGroup[] = [];
@@ -606,6 +634,7 @@ function checkReport(
     const [field = '', by] = g.split(':');
     if (seen.has(field)) src.diag('VW005', path(i), `'${field}' is listed twice`);
     seen.add(field);
+    noteTable(path(i), field);
     if (by !== undefined && !(DATE_UNITS as readonly string[]).includes(by)) {
       src.diag('VW004', path(i), `unknown date unit '${by}'`, {
         hint: `units: ${DATE_UNITS.join(', ')}`,
@@ -627,18 +656,19 @@ function checkReport(
     (v['measures'] as (string | { measure: string; label?: string })[]) ?? ['count']
   ).map((m, i): ReportMeasure => {
     const one = typeof m === 'string' ? { measure: m } : m;
-    checkMeasure(
-      src,
-      typeof m === 'string' ? [...at, 'measures', i] : [...at, 'measures', i, 'measure'],
-      one.measure,
-      fields,
-    );
+    const mp: PathSeg[] =
+      typeof m === 'string' ? [...at, 'measures', i] : [...at, 'measures', i, 'measure'];
+    noteTable(mp, one.measure.split(':')[1]);
+    checkMeasure(src, mp, one.measure, fields);
     return {
       measure: one.measure,
       ...(one.label !== undefined ? { label: i18n(one.label, one.measure) } : {}),
     };
   });
-  checkQuery(src, [...at, 'filter'], v['filter'] as string | undefined, 'filter', fields);
+  const filter = v['filter'] as string | undefined;
+  for (const part of filter?.split('&') ?? [])
+    noteTable([...at, 'filter'], /^([a-z0-9_.]+)/.exec(part)?.[1]);
+  checkQuery(src, [...at, 'filter'], filter, 'filter', fields);
   const sort = v['sort'] as string | undefined;
   for (const key of sort?.split(',') ?? []) {
     const k = key.replace(/^-/, '');
@@ -781,6 +811,7 @@ export function objectFields(
       options?: string[];
       to?: string;
       columns?: string[];
+      sub?: Record<string, { type: FieldType; options?: string[]; to?: string }>;
     }[];
   }[],
 ): ObjectFields {
@@ -794,6 +825,15 @@ export function objectFields(
       if (f.options) info.options = f.options;
       if (f.to) info.to = f.to;
       if (f.columns) info.columns = f.columns;
+      if (f.sub)
+        info.sub = new Map(
+          Object.entries(f.sub).map(([k, c]) => {
+            const one: FieldInfo = { type: c.type };
+            if (c.options) one.options = c.options;
+            if (c.to) one.to = c.to;
+            return [k, one];
+          }),
+        );
       m.set(f.name, info);
     }
     out.set(o.name, m);

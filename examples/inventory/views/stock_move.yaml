@@ -14,3 +14,10 @@ views:
     group_by: [from_warehouse, kind]
     measures: ["sum:total_qty", count]
     totals: true
+  stock_in_by_item:
+    type: report
+    label: Stock in per warehouse and item (done)
+    filter: status=done
+    group_by: [to_warehouse, lines.item]
+    measures: ["sum:lines.quantity"]
+    totals: true

@@ -57,6 +57,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | VW006 | unknown view reference | use an object name, page:\<name\>, or a view name that exists |
 | VW007 | unknown view or block type | use one of the listed types |
 | VW008 | report has too many groups | group a report by at most 3 fields |
+| VW009 | report reads a wrong child table | use \<table\>.\<field\> of one table field |
 
 ## WF — Workflows
 

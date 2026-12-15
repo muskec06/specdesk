@@ -19,6 +19,11 @@ fields:
   day: date
   amount: { type: decimal, precision: 12, scale: 2 }
   open: bool
+  lines:
+    type: table
+    fields:
+      sku: text
+      qty: int
 permissions:
   boss: all
   clerk: { ops: all, only: own }
@@ -38,10 +43,17 @@ views:
   overall:
     type: report
     measures: [count, "max:amount"]
+  by_sku:
+    type: report
+    filter: "open=true"
+    group_by: [lines.sku]
+    measures: [count, "sum:lines.qty"]
+    totals: true
 `,
   },
 ]);
-const model = loaded.model!;
+if (!loaded.model) throw new Error(JSON.stringify(loaded.diagnostics));
+const model = loaded.model;
 const def = model.objects[0]!;
 const view = (name: string) => model.views!.find((v) => v.name === name) as ReportViewDef;
 
@@ -56,17 +68,18 @@ beforeAll(async () => {
   db = await testDb();
   await applyMigration(db, toPhysical(model));
   rs = createRecordService(db, model);
-  const rows: [Ctx, string | null, string, string, boolean][] = [
-    [boss, 'north', '2027-01-03', '10.50', true],
-    [boss, 'north', '2027-01-20', '4.25', true],
-    [boss, 'south', '2027-02-01', '100', true],
-    [clerk, 'south', '2027-02-14', '7', true],
-    [clerk, null, '2027-03-01', '1', true],
-    [boss, 'north', '2027-01-05', '999', false],
-    [other, 'north', '2027-01-05', '50', true],
+  const a = (qty: number) => ({ sku: 'a', qty });
+  const rows: [Ctx, string | null, string, string, boolean, object[]][] = [
+    [boss, 'north', '2027-01-03', '10.50', true, [a(2), { sku: 'b', qty: 1 }]],
+    [boss, 'north', '2027-01-20', '4.25', true, []],
+    [boss, 'south', '2027-02-01', '100', true, [a(5)]],
+    [clerk, 'south', '2027-02-14', '7', true, [a(3)]],
+    [clerk, null, '2027-03-01', '1', true, []],
+    [boss, 'north', '2027-01-05', '999', false, [a(100)]],
+    [other, 'north', '2027-01-05', '50', true, [a(9)]],
   ];
-  for (const [ctx, region, day, amount, open] of rows)
-    await rs.insert(ctx, 'sale', { region, day, amount, open });
+  for (const [ctx, region, day, amount, open, lines] of rows)
+    await rs.insert(ctx, 'sale', { region, day, amount, open, lines });
 });
 afterAll(() => db.close());
 
@@ -107,6 +120,23 @@ describe('reports', () => {
     expect(r.rows).toEqual([{ keys: ['north', '2027-01-01'], values: [1, '999.00', '999.00'] }]);
     const narrowed = await run(boss, 'by_region', 'region=north');
     expect(narrowed.totals).toEqual([2, '14.75', '7.38']);
+  });
+
+  it('groups and sums child-table rows under the parent rules (faz-10/01)', async () => {
+    const r = await run(boss, 'by_sku');
+    expect(r.rows).toEqual([
+      { keys: ['a'], values: [3, '10'] },
+      { keys: ['b'], values: [1, '1'] },
+    ]);
+    expect(r.totals).toEqual([4, '11']);
+    expect((await run(clerk, 'by_sku')).rows).toEqual([{ keys: ['a'], values: [1, '3'] }]);
+    expect((await run(other, 'by_sku')).rows).toEqual([{ keys: ['a'], values: [1, '9'] }]);
+    expect((await run(boss, 'by_sku', 'lines.qty[gte]=3&region=south')).totals).toEqual([2, '8']);
+    const bad = await runReport(rs, boss, def, view('by_sku'), new URLSearchParams('lines.x=1'));
+    expect(bad).toMatchObject([{ code: 'QL001' }]);
+    await expect(
+      rs.aggregate(boss, 'sale', { measures: [{ fn: 'sum', field: 'region.x' }] }),
+    ).rejects.toMatchObject({ code: 'DA005' });
   });
 
   it('refuses groups, measures and paging at run time, and bad filters', async () => {

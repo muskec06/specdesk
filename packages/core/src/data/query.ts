@@ -169,7 +169,7 @@ export function parseQuery(
       }
       continue;
     }
-    const m = /^([a-z][a-z0-9_]*)(?:\[([a-z]*)\])?$/.exec(key);
+    const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)(?:\[([a-z]*)\])?$/.exec(key);
     const name = m?.[1] ?? key;
     const op = m?.[2] ?? 'eq';
     if (!m || !fields.has(name)) {

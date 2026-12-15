@@ -55,6 +55,17 @@ function measureOf(m: string): Measure {
     : { fn: fn as Exclude<Measure['fn'], 'count'>, field };
 }
 
+/**
+ * The object as a report sees it: its fields plus `<table>.<field>` for the fields of its
+ * child tables (faz-10/01), so runtime filters on child rows parse like the parent's.
+ */
+export function reportDef(def: ObjectDef): ObjectDef {
+  const child = def.fields.flatMap((t) =>
+    t.type === 'table' ? (t.fields ?? []).map((f) => ({ ...f, name: `${t.name}.${f.name}` })) : [],
+  );
+  return child.length ? { ...def, fields: [...def.fields, ...child] } : def;
+}
+
 /** The aggregate query of a report, or the problems of its runtime filters. */
 export function reportQuery(
   def: ObjectDef,
@@ -71,7 +82,7 @@ export function reportQuery(
         hint: 'pass filters only; groups and measures come from the view',
       });
   if (issues.length) return issues;
-  const parsed = parseAggregate(def, new URLSearchParams(reportFilter(view, runtime)));
+  const parsed = parseAggregate(reportDef(def), new URLSearchParams(reportFilter(view, runtime)));
   if (Array.isArray(parsed)) return parsed;
   return {
     ...(parsed.where ? { where: parsed.where } : {}),

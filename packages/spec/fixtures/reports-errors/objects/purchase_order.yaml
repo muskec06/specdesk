@@ -14,6 +14,10 @@ fields:
       item: { type: text, required: true }
       qty: { type: decimal, min: 0, precision: 18, scale: 3 }
       price: money
+  checks:
+    type: table
+    fields:
+      by: text
   total: { type: money, computed: "sum(lines.qty * lines.price)", readonly: true }
   quote: { type: attachment, accept: [application/pdf] }
   received_at: datetime

@@ -12,6 +12,7 @@ export {
   type Measure,
 } from './aggregate.js';
 export {
+  reportDef,
   reportFilter,
   reportQuery,
   runReport,

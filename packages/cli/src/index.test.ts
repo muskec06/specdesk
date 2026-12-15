@@ -33,7 +33,7 @@ describe('specdesk check', () => {
       fileURLToPath(new URL('../../../examples/purchasing', import.meta.url)),
     );
     const r = await run(['check', dir]);
-    expect(r.stdout).toMatch(/^ok purchasing: 5 objects, \d+ fields, 12 views, 2 pages$/);
+    expect(r.stdout).toMatch(/^ok purchasing: 5 objects, \d+ fields, 13 views, 2 pages$/);
     expect(r.code).toBe(0);
   });
 

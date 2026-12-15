@@ -84,7 +84,7 @@ export function viewsSummary(): string {
     '  form related: [{object, link_field (link to this object), columns, sort}]',
     '  kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime',
     '  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}',
-    `  report group_by: [<field> | <date>:<unit>] (max ${REPORT_MAX_GROUPS}); measures: [<measure> | {measure, label}]; sort: group or measure`,
+    `  report group_by: [<field> | <date>:<unit>] (max ${REPORT_MAX_GROUPS}); measures: [<measure> | {measure, label}]; sort: group or measure; <table>.<field>: child rows`,
     'views/_app.yaml: menu: [{group?: label, items: [<object> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>',
     `  blocks (one key each): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: ${CHARTS.join('|')}, group, by, measure} | list: {object, view, filter, limit} | links: [{label, to}]; width: 1..4`,
     `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query language`,

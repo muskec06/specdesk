@@ -242,11 +242,31 @@ function fieldsOf(o: ParsedObject) {
         options?: string[];
         to?: string;
         columns?: string[];
+        sub?: Record<string, { type: FieldType; options?: string[]; to?: string }>;
       } = {
         name: f.name,
         type: d.type,
       };
-      if (isPlainObject(d['fields'])) out.columns = Object.keys(d['fields']);
+      if (isPlainObject(d['fields'])) {
+        out.columns = Object.keys(d['fields']);
+        out.sub = {};
+        for (const [k, c] of Object.entries(d['fields'])) {
+          if (typeof c === 'string') {
+            out.sub[k] = { type: c as FieldType };
+            continue;
+          }
+          if (!isPlainObject(c) || typeof c['type'] !== 'string') continue;
+          const one: { type: FieldType; options?: string[]; to?: string } = {
+            type: c['type'] as FieldType,
+          };
+          if (Array.isArray(c['options']))
+            one.options = (c['options'] as unknown[]).map((x) =>
+              isPlainObject(x) ? String(x['value']) : String(x),
+            );
+          if (typeof c['to'] === 'string') one.to = c['to'];
+          out.sub[k] = one;
+        }
+      }
       if (Array.isArray(d['options']))
         out.options = (d['options'] as unknown[]).map((x) =>
           isPlainObject(x) ? String(x['value']) : String(x),

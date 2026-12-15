@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Report views (D-108): the server groups and sums; this turns keys and values into text. */
-import type { DateUnit, ReportViewDef, SpecModel } from '@specdesk/spec/browser';
-import { label, t } from '../i18n.js';
+import type { DateUnit, Field, ObjectDef, ReportViewDef, SpecModel } from '@specdesk/spec/browser';
+import { label, t, type Lang } from '../i18n.js';
 import { formatValue } from './format.js';
 import { addPeriods, COUNT_FIELD, measureOf, periodLabel, type ChartModel } from './dashboard.js';
 import type { DataSource } from './source.js';
@@ -97,6 +97,21 @@ function combine(fn: string, xs: (number | null)[]): number | null {
   return n.reduce((a, b) => a + b, 0);
 }
 
+/** A report field: the parent's, or `<table>.<field>` of a child table (faz-10/01). */
+function reportField(def: ObjectDef, name: string, lang: Lang): Field {
+  const [table, sub] = name.split('.');
+  if (sub === undefined) return fieldOf(def, name, lang);
+  const f = def.fields.find((x) => x.name === table)?.fields?.find((x) => x.name === sub);
+  return f ? { ...f, name } : fieldOf(def, name, lang);
+}
+
+/** Drops child-row filters (`lines.item=…`): a list filters its own fields only. */
+const parentOnly = (q: string) =>
+  q
+    .split('&')
+    .filter((p) => p && !/^[a-z0-9_]+\./.test(p))
+    .join('&');
+
 export async function loadReportView(
   source: DataSource,
   model: SpecModel,
@@ -110,10 +125,10 @@ export async function loadReportView(
   if (v?.type !== 'report') throw new Error(`${object}.${view} is not a report view`);
   if (!source.report) throw new Error('this source cannot run reports');
   const data = await source.report(object, view, query);
-  const groups = v.group_by.map((g) => ({ ...g, field: fieldOf(def, g.field, o.lang) }));
+  const groups = v.group_by.map((g) => ({ ...g, field: reportField(def, g.field, o.lang) }));
   const measures = v.measures.map((m) => {
     const x = measureOf(m.measure);
-    const field = x.field ? fieldOf(def, x.field, o.lang) : COUNT_FIELD;
+    const field = x.field ? reportField(def, x.field, o.lang) : COUNT_FIELD;
     return {
       field,
       label: m.label
@@ -147,9 +162,11 @@ export async function loadReportView(
   const fns = v.measures.map((m) => measureOf(m.measure).fn);
   const base = data.filter;
   const hrefOf = (keys: (string | null)[]) =>
-    `/${object}?${[base, ...keys.map((k, i) => groupFilter(groups[i]!.field, groups[i]!.by, k))]
-      .filter(Boolean)
-      .join('&')}`;
+    `/${object}?${parentOnly(
+      [base, ...keys.map((k, i) => groupFilter(groups[i]!.field, groups[i]!.by, k))]
+        .filter(Boolean)
+        .join('&'),
+    )}`;
   const vm: ReportViewModel = {
     kind: 'report',
     object,

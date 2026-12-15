@@ -6,7 +6,8 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createPgliteDb, createRecordService, loadHooks, uuidv7 } from '@specdesk/core';
+import { createPgliteDb, createRecordService, loadHooks, runReport, uuidv7 } from '@specdesk/core';
+import type { ReportViewDef } from '@specdesk/spec';
 import { loadSpecDir } from '@specdesk/spec';
 import { describe, expect, it } from 'vitest';
 import { run } from './index.js';
@@ -20,12 +21,13 @@ const CASES: [string, string][] = [
   ['dashboard', '/p/overview'],
   ['move-new', '/stock_move/new'],
   ['balance-in', '/stock_move/views/balance_in'],
+  ['in-by-item', '/stock_move/views/stock_in_by_item'],
 ];
 
 describe('examples/inventory', () => {
   it('checks clean', async () => {
     const r = await run(['check', APP]);
-    expect(r.stdout).toBe('ok inventory: 4 objects, 23 fields, 2 views, 1 page');
+    expect(r.stdout).toBe('ok inventory: 4 objects, 23 fields, 3 views, 1 page');
   });
 
   it.each(CASES)(
@@ -67,6 +69,25 @@ describe('examples/inventory', () => {
       const sent = await svc.transition(ctx, 'stock_move', move.id, 'submit', move.version);
       const done = await svc.transition(ctx, 'stock_move', move.id, 'approve', sent.version);
       expect(done['status']).toBe('done');
+
+      // Child-row report (faz-10/01): the lines of done moves, per warehouse and item.
+      const def = model.objects.find((o) => o.name === 'stock_move')!;
+      const view = model.views!.find((v) => v.name === 'stock_in_by_item') as ReportViewDef;
+      const report = async (q = '') => {
+        const r = await runReport(svc, ctx, def, view, new URLSearchParams(q));
+        if (Array.isArray(r)) throw new Error(JSON.stringify(r));
+        return r;
+      };
+      const all = await report();
+      expect(all.rows.map((r) => [r.keys, Number(r.values[0])])).toEqual([
+        [[main.id, bolt.id], 7.5],
+      ]);
+      expect(Number(all.totals![0])).toBe(7.5);
+      expect(Number((await report('lines.quantity[gte]=3')).rows[0]!.values[0])).toBe(5);
+      const other = { ...ctx, tenantId: uuidv7() };
+      expect((await runReport(svc, other, def, view)) as { rows: unknown[] }).toMatchObject({
+        rows: [],
+      });
 
       await expect(
         svc.insert(ctx, 'stock_move', {

@@ -40,6 +40,16 @@ views:
       - { measure: "sum:grand_total", label: { en: Spend, tr: Harcama } }
     totals: true
     chart: bar
+  items_bought:
+    type: report
+    label: { en: Quantity by item, tr: Malzemeye göre miktar }
+    filter: "status[ne]=cancelled"
+    group_by: [lines.item]
+    measures:
+      - { measure: "sum:lines.qty", label: { en: Quantity, tr: Miktar } }
+      - { measure: "sum:lines.amount", label: { en: Amount, tr: Tutar } }
+    sort: -sum:lines.amount
+    totals: true
   order_print:
     type: print
     label: { en: Purchase order, tr: Satınalma siparişi }

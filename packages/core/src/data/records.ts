@@ -18,7 +18,7 @@ import {
   type Hooks,
   type PdfRenderer,
 } from '../hooks/types.js';
-import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
+import { ident, join, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
 import { createNotifier, fillTitle, membersWithRole, type Notifier } from '../notify/notify.js';
 import type { Db, Row } from '../db/types.js';
 import { createFileService } from '../files/service.js';
@@ -866,45 +866,88 @@ export function createRecordService(
       const o = info(object);
       const own = demand(o.def, ctx.roles, 'read') === 'own';
       const queryable = queryableFields(o.def);
-      const where = [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`];
-      if (own) where.push(sql`created_by = ${ctx.userId ?? null}`);
-      const colType = (f: string) => o.table.columns.find((x) => x.name === f)?.type ?? 'text';
+      const groups = query.groups ?? (query.group ? [query.group] : []);
+      // `lines.item` / `sum:lines.quantity`: the rows of that child table, joined to their
+      // parent, which keeps the tenant, delete and own-record rules (faz-10/01).
+      const dotted = [
+        ...groups.map((g) => g.field),
+        ...query.measures.flatMap((m) => (m.fn === 'count' ? [] : [m.field])),
+        ...(query.where ?? []).map((c) => c.field),
+      ].filter((f) => f.includes('.'));
+      const childName = dotted[0]?.split('.')[0];
+      const childDef = childName
+        ? o.def.fields.find((f) => f.name === childName && f.type === 'table')
+        : undefined;
+      if (childName && !childDef)
+        throw new DataError(
+          `${object}.${childName}`,
+          'DA005',
+          `'${childName}' is not a table field`,
+        );
+      for (const f of dotted)
+        if (f.split('.')[0] !== childName)
+          throw new DataError(`${object}.${f}`, 'DA005', 'a report reads one child table');
+      const childTable = childName ? o.children.get(childName)! : undefined;
+      const childFields = childDef
+        ? queryableFields({ ...o.def, fields: childDef.fields ?? [] })
+        : undefined;
+      const P = childTable ? 'sd_p' : undefined;
+      /** Column of a field: `lines.x` in the child row, others in the parent. */
+      const col = (f: string): Sql =>
+        f.includes('.')
+          ? sql`${ident('sd_c', f.split('.')[1]!)}`
+          : sql`${P ? ident(P, f) : ident(f)}`;
+      const known = (f: string) =>
+        f.includes('.') ? (childFields?.has(f.split('.')[1]!) ?? false) : queryable.has(f);
+      const fieldDef = (f: string) =>
+        f.includes('.')
+          ? childDef?.fields?.find((x) => x.name === f.split('.')[1])
+          : o.def.fields.find((x) => x.name === f);
+      const colType = (f: string) => {
+        const t = f.includes('.') ? childTable! : o.table;
+        const name = f.includes('.') ? f.split('.')[1] : f;
+        return t.columns.find((x) => x.name === name)?.type ?? 'text';
+      };
+      const where = [sql`${col('tenant_id')} = ${ctx.tenantId}`, sql`${col('deleted_at')} IS NULL`];
+      if (own) where.push(sql`${col('created_by')} = ${ctx.userId ?? null}`);
       for (const c of query.where ?? []) {
-        if (!queryable.has(c.field))
+        if (!known(c.field))
           throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
-        where.push(condition(c, colType(c.field)));
+        where.push(condition(c, colType(c.field), col(c.field)));
       }
       const values = query.measures.map((m, i) => {
         if (m.fn === 'count') return sql`count(*)::int8 AS ${ident(`v${i}`)}`;
-        if (!queryable.has(m.field))
+        if (!known(m.field))
           throw new DataError(`${object}.${m.field}`, 'DA005', `cannot aggregate '${m.field}'`);
         const fn = unsafeRaw(m.fn);
-        const scale = o.def.fields.find((f) => f.name === m.field)?.scale;
+        const scale = fieldDef(m.field)?.scale;
         const expr =
           m.fn === 'avg' && scale !== undefined
-            ? sql`round(avg(${ident(m.field)}), ${scale})`
-            : sql`${fn}(${ident(m.field)})`;
+            ? sql`round(avg(${col(m.field)}), ${scale})`
+            : sql`${fn}(${col(m.field)})`;
         return sql`(${expr})::text AS ${ident(`v${i}`)}`;
       });
-      const groups = query.groups ?? (query.group ? [query.group] : []);
       const keys = groups.map((g) => {
-        if (!queryable.has(g.field))
+        if (!known(g.field))
           throw new DataError(`${object}.${g.field}`, 'DA005', `cannot group by '${g.field}'`);
         return g.by
           ? sql`to_char(date_trunc(${g.by}, ${
               colType(g.field).startsWith('timestamp')
-                ? sql`${ident(g.field)} AT TIME ZONE 'UTC'`
-                : sql`${ident(g.field)}::timestamp`
+                ? sql`${col(g.field)} AT TIME ZONE 'UTC'`
+                : sql`${col(g.field)}::timestamp`
             }), 'YYYY-MM-DD')`
-          : sql`${ident(g.field)}::text`;
+          : sql`${col(g.field)}::text`;
       });
+      const from = childTable
+        ? sql`${ref(childTable)} sd_c JOIN ${ref(o.table)} sd_p ON sd_c.parent_id = sd_p.id`
+        : ref(o.table);
       const keyCols = keys.length
         ? join(keys.map((k, i) => sql`${k} AS ${ident(`sd_k${i}`)}`))
         : sql`NULL::text AS sd_k0`;
       const positions = join(keys.map((_, i) => unsafeRaw(String(i + 1))));
       const order = join(keys.map((_, i) => sql`${unsafeRaw(String(i + 1))} NULLS LAST`));
       const rows = await guard(o.table, object, () =>
-        db.query(sql`SELECT ${keyCols}, ${join(values)} FROM ${ref(o.table)}
+        db.query(sql`SELECT ${keyCols}, ${join(values)} FROM ${from}
           WHERE ${join(where, ' AND ')}
           ${keys.length ? sql`GROUP BY ${positions} ORDER BY ${order} LIMIT ${query.limit ?? AGGREGATE_GROUPS}` : sql``}`),
       );
@@ -926,8 +969,7 @@ export function createRecordService(
 const SQL_OPS = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
 
 /** SQL for one condition; `type` is the column type for array casts. */
-function condition(c: Condition, type: string): Sql {
-  const col = ident(c.field);
+function condition(c: Condition, type: string, col: Sql | Identifier = ident(c.field)): Sql {
   switch (c.op) {
     case 'null':
       return c.value ? sql`${col} IS NULL` : sql`${col} IS NOT NULL`;
