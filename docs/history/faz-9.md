@@ -50,3 +50,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: scripts/demo-check.sh (needs specdesk:dev image)
 - Decision: D-124 (demo recipe; 1 GB memory cap, 512 MB was OOM-killed at start)
 - Open: HTTPS profile not run in CI (needs a public domain)
+
+### 06a-app-packages — done (5a3f7b2)
+- What's there: spec/src/packages.ts (resolvePackages, readManifest, satisfies, parseUse, manifestSchema), fs.ts appPackages + package files in loadSpecDir, load.ts extend (applyExtensions), ObjectDef.package, AppDef.use; core loadHooks reads package hooks
+- For the next step: fixture packages/cli/fixtures/package-app (contacts package, extend, views); docs/site/packages.md
+- Run: npx vitest run packages/spec/src/packages.test.ts packages/cli/src/package.test.ts
+- Decision: D-125 (package format and lookup; PK001-PK007)
+- Open: studio unaware of package objects; package assets/ not served; llms.txt at 4050/4096 bytes

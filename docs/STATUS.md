@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/07
-**Report counter:** 10 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-9/08a
+**Report counter:** 11 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-15-faz-9-ara-2.md](reports/2026-12-15-faz-9-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
@@ -37,13 +37,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06a-app-packages](steps/faz-9/06a-app-packages.md) | done | 5a3f7b2 |
 | [06b-package-cli](steps/faz-9/06b-package-cli.md) | done | 4419e6d |
 | [06c-standard-packages](steps/faz-9/06c-standard-packages.md) | done | 286dc02 |
-| [07-performance](steps/faz-9/07-performance.md) | pending | |
+| [07-performance](steps/faz-9/07-performance.md) | done | 4901581 |
 | [08a-agent-eval-rerun](steps/faz-9/08a-agent-eval-rerun.md) | pending | |
 | [08b-second-reference-app](steps/faz-9/08b-second-reference-app.md) | pending | |
 | [08c-phase-9-e2e](steps/faz-9/08c-phase-9-e2e.md) | pending | |
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 07-performance — done (4901581)
+- What exists: core `data/seed.ts` (seedBulk), `makeFiller` in sample.ts; CLI `data seed <dir> <object> --count n --user e`; `scripts/bench.mjs` (nightly `bench` job, PG 17, writes bench-out/bench.md); `scripts/bundle-size.mjs` (CI test job).
+- Results, 100k orders: list 36/41 ms p50/p95, page 100 55/58, search 60/76, report 67/73, form 5/6; FCP 156 ms, rows shown 238 ms. All targets met. Bundle 256.6/257.5 KB.
+- Fixes: list count runs as a parallel query (was count(*) OVER (), 147 ms); report totals run in parallel; seeder runs ANALYZE (stale stats caused disk sorts).
+- Run: `DATABASE_URL=postgres://... node scripts/bench.mjs`
+- Decision: D-128.
+- Open: no index for the default sort (created_at) yet; fine at 100k. A bulk `data import` does not run ANALYZE.
 
 ### 06c-standard-packages — done (286dc02)
 - What's there: packages-apps/contacts (contact, normalize_email hook); spec packageRoots/bundledPackages (SPECDESK_PACKAGES, then packages-apps/); Dockerfile copies packages-apps; purchasing objects/contact.yaml (extend: supplier link, permissions), supplier form related contacts, menu
@@ -58,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/cli/src/package.test.ts packages/evals
 - Decision: D-126; step 06 split again: 06c standard packages
 - Open: llms.txt 4086/4096 bytes, MCP tools/list 4886/4900 bytes; studio unaware of package objects
-
-### 06a-app-packages — done (5a3f7b2)
-- What's there: spec/src/packages.ts (resolvePackages, readManifest, satisfies, parseUse, manifestSchema), fs.ts appPackages + package files in loadSpecDir, load.ts extend (applyExtensions), ObjectDef.package, AppDef.use; core loadHooks reads package hooks
-- For the next step: fixture packages/cli/fixtures/package-app (contacts package, extend, views); docs/site/packages.md
-- Run: npx vitest run packages/spec/src/packages.test.ts packages/cli/src/package.test.ts
-- Decision: D-125 (package format and lookup; PK001-PK007)
-- Open: studio unaware of package objects; package assets/ not served; llms.txt at 4050/4096 bytes
 
 ## Tried and dropped
 - (none)
