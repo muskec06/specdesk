@@ -218,15 +218,17 @@ function i18n(text: string | Record<string, string> | undefined, fallback: strin
 
 /** Parses and checks all view files; diagnostics go to each file. */
 export function parseViews(
-  objectFiles: { src: SourceFile; data: Record<string, unknown> }[],
+  objectFiles: { src: SourceFile; data: Record<string, unknown>; pkg?: string }[],
   appFiles: { src: SourceFile; data: Record<string, unknown> }[],
   objects: ObjectFields,
 ): ParsedViews {
   const views: ViewDef[] = [];
-  const seen = new Map<string, string>();
+  const seen = new Map<string, { path: string; pkg: string | undefined }>();
   const viewNames = new Map<string, Set<string>>();
+  /** Where each view name of an object is defined, for clashes across files (D-125). */
+  const viewAt = new Map<string, string>();
 
-  for (const { src, data } of objectFiles) {
+  for (const { src, data, pkg } of objectFiles) {
     const def = parseWith(src, objectViewsSchema, data, [], () => ['object', 'views']);
     if (!def) continue;
     const fields = objects.get(def.object);
@@ -236,14 +238,16 @@ export function parseViews(
       });
       continue;
     }
-    if (seen.has(def.object)) {
+    // One views file per object, plus one in the app for a package's object (D-125).
+    const first = seen.get(def.object);
+    if (first && first.pkg === pkg) {
       src.diag('VW005', ['object'], `second views file for '${def.object}'`, {
-        hint: `already in ${seen.get(def.object)}`,
+        hint: `already in ${first.path}`,
       });
       continue;
     }
-    seen.set(def.object, src.path);
-    const names = new Set<string>();
+    if (!first) seen.set(def.object, { path: src.path, pkg });
+    const names = viewNames.get(def.object) ?? new Set<string>();
     viewNames.set(def.object, names);
     for (const [vname, raw] of Object.entries(def.views)) {
       const at: PathSeg[] = ['views', vname];
@@ -251,6 +255,15 @@ export function parseViews(
         src.diag('SD014', at, `invalid view name '${vname}'`, { key: true });
         continue;
       }
+      const where = viewAt.get(`${def.object}.${vname}`);
+      if (where !== undefined) {
+        src.diag('VW005', at, `view '${vname}' of '${def.object}' is already defined`, {
+          key: true,
+          hint: `in ${where}; give this view another name`,
+        });
+        continue;
+      }
+      viewAt.set(`${def.object}.${vname}`, src.path);
       const type = isPlainObject(raw) ? raw['type'] : undefined;
       if (typeof type !== 'string' || !(VIEW_TYPES as readonly string[]).includes(type)) {
         src.diag(

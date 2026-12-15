@@ -4,7 +4,17 @@ export const SPEC_VERSION = 0;
 
 export { CODES, type Code } from './codes.js';
 export { formatDiagnostic, sortDiagnostics, type Diagnostic } from './diagnostics.js';
-export { loadSpecDir } from './fs.js';
+export { appPackages, loadSpecDir } from './fs.js';
+export {
+  MANIFEST,
+  manifestSchema,
+  parseUse,
+  readManifest,
+  resolvePackages,
+  satisfies,
+  type PackageManifest,
+  type ResolvedPackage,
+} from './packages.js';
 export { loadSpec, toCanonicalJson, type LoadResult, type SpecSource } from './load.js';
 export type * from './model.js';
 export {

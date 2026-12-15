@@ -52,11 +52,13 @@ Types: text longtext int decimal money bool date datetime select link attachment
 - print view: header [..], sections [{label, fields}], tables {lines: [cols]}, totals, footer;
   app.yaml company {name, address, logo: assets/logo.svg}; PDF via specdesk print or /pdf
 - data import: CSV with field names as header; dry_run first; upsert=<unique field> updates
+- packages: app.yaml use: [contacts@^1]; a file `extend: contact` adds fields/permissions
 
 ## Code families
 SD spec, EX expressions, VW views, WF workflows, HK hooks, JB jobs, SC scaffold, FL files,
 DV validation, DA data, IM import, PE permissions, QL list queries, MG migrations, PL platform, AU/AP API,
-ST studio, UI browser, IN translations (warnings), BK backups, DC docs site.
+ST studio, UI browser, IN translations (warnings), BK backups, DC docs site,
+PK packages.
 
 ## Routes for render
 / (navigation), /<object>, /<object>/new, /<object>/@1 (first record), /<object>/views/<view>,

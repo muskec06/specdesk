@@ -1,0 +1,7 @@
+object: contact
+views:
+  by_segment:
+    type: list
+    label: By segment
+    columns: [full_name, segment]
+    sort: full_name

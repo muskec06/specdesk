@@ -3,6 +3,7 @@
 - install.md
 - first-app.md
 - concepts.md
+- packages.md
 - deploy.md
 - demo.md
 # Generated from the sources (D-122): UPDATE_GOLDEN=1 pnpm test reference

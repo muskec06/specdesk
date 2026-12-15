@@ -1,0 +1,5 @@
+app: deals
+label: Deals
+description: Test app that uses a local package (D-125).
+roles: [sales, viewer]
+use: [contacts@^1.2]

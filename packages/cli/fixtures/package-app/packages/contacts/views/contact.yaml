@@ -1,0 +1,7 @@
+object: contact
+views:
+  people:
+    type: list
+    label: People
+    columns: [full_name, email]
+    sort: full_name

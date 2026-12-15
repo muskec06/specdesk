@@ -1,0 +1,7 @@
+# Adds to the package's contact object: one field and who may use it.
+extend: contact
+fields:
+  segment: { type: select, options: [small, large] }
+permissions:
+  sales: all
+  viewer: [read]

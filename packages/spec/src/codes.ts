@@ -336,6 +336,48 @@ export const CODES = {
     explain:
       "A report groups by up to 3 fields (dates by day, week, month, quarter or year); more makes a table nobody reads and a slow query.\nExample: 'group_by: [supplier, status, unit, order_date:month]' -> 'group_by: [supplier, order_date:month]'",
   },
+  PK001: {
+    title: 'package not found',
+    hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',
+    explain:
+      "app.yaml `use` names packages: '<name>@<range>' or a relative path. A name is looked up in <app>/packages/<name>/, then in node_modules folders upwards; the folder must hold specdesk.yaml.\nExample: 'use: [contact@^1]' -> 'use: [contacts@^1]'",
+  },
+  PK002: {
+    title: 'package version outside the range',
+    hint: 'widen the range in app.yaml or update the package',
+    explain:
+      "The version in the package's specdesk.yaml must match the range after '@': 1.2.3 (exact), 1 or 1.x (any 1.*), ^1.2.0 (1.2.0 up to 2), ~1.2.0 (1.2.*), >=1.2.0 or *.\nExample: 'contacts@^2' with version 1.4.0 -> 'contacts@^1.4'",
+  },
+  PK003: {
+    title: 'package name mismatch',
+    hint: "use the name given in the package's specdesk.yaml, once",
+    explain:
+      "The name in `use` must be the `package` of the folder it finds, and each package is used once.\nExample: 'use: [contacts, contacts@^1]' -> 'use: [contacts@^1]'",
+  },
+  PK004: {
+    title: 'package provides list is wrong',
+    hint: 'list every objects/ and views/ file of the package under provides',
+    explain:
+      "specdesk.yaml `provides` lists what the package ships so a reader (or agent) can trust it without opening the folder: provides.objects names objects/<name>.yaml files, provides.views names views/<name>.yaml files.\nExample: 'provides: { objects: [contact] }' with objects/address.yaml too -> 'provides: { objects: [address, contact] }'",
+  },
+  PK005: {
+    title: 'not allowed in a package',
+    hint: 'move it into the app',
+    explain:
+      "A package ships objects, views and their hooks. The app owns app.yaml, the menu and pages (views/_app.yaml) and scheduled jobs (hooks/_jobs.ts), so these are not read from a package.\nExample: packages/contacts/views/_app.yaml -> add the menu entry to the app's views/_app.yaml",
+  },
+  PK006: {
+    title: 'extend of an unknown object',
+    hint: 'extend an object that exists (usually one from a package)',
+    explain:
+      "A file with 'extend: <object>' adds fields to an object defined elsewhere, usually in a package, and may replace its permissions. The object must exist.\nExample: 'extend: contacts' -> 'extend: contact'",
+  },
+  PK007: {
+    title: 'extension field already defined',
+    hint: 'give the new field another name',
+    explain:
+      "An extension adds fields; it cannot change or redefine a field the object already has. The message names the file that defines it.\nExample: extend: contact with 'email: text' when the package has email -> 'work_email: text'",
+  },
   IN001: {
     title: 'missing translation (warning)',
     hint: 'add the language to the text, or use specdesk i18n export/import',

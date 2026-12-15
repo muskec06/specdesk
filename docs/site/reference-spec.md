@@ -9,7 +9,7 @@ The whole spec language on one page, as `specdesk schema`, `specdesk schema view
 ```text
 specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
-app.yaml: app*, label, description, roles, currency, languages, company, jobs
+app.yaml: app*, label, description, roles, use, currency, languages, company, jobs
 object file: object*, label, description, naming, title_field, renamed_from, fields*, permissions, hooks, workflow
 fields: map of <name>: <type> | {type: <type>, ...keys}
 field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from

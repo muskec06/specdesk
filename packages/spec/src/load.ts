@@ -21,10 +21,12 @@ import {
   RESERVED_OBJECT_PREFIX,
   BUILTIN_OBJECTS,
   appSchema,
+  extendSchema,
   objectSchema,
   permissionOps,
   permissionRuleSchema,
   type AppInput,
+  type ExtendInput,
   type FieldInput,
   type FieldType,
   type ObjectInput,
@@ -41,6 +43,8 @@ export interface SpecSource {
   /** Path used in diagnostics, e.g. "examples/purchasing/objects/supplier.yaml". */
   path: string;
   text: string;
+  /** Set for files of an app package (D-125). */
+  package?: string;
 }
 
 export interface LoadResult {
@@ -56,6 +60,8 @@ export interface ParsedField {
   path: PathSeg[];
   def: FieldInput;
   children: ParsedField[];
+  /** The file that defines the field (an extension's file for added fields). */
+  src?: SourceFile;
 }
 
 export interface ParsedObject {
@@ -63,6 +69,17 @@ export interface ParsedObject {
   def: ObjectInput;
   fields: ParsedField[];
   permissions: Record<string, Permission>;
+  /** Package that defines the object (D-125). */
+  pkg?: string;
+  /** File of the permissions when an extension replaced them. */
+  permSrc?: SourceFile;
+}
+
+interface Extension {
+  src: SourceFile;
+  def: ExtendInput;
+  fields: ParsedField[];
+  permissions?: Record<string, Permission>;
 }
 
 const RESERVED = new Set<string>(RESERVED_FIELD_NAMES);
@@ -71,25 +88,66 @@ const DATE_TOKENS = new Set(['YYYY', 'YY', 'MM', 'DD']);
 /** Loads, validates and normalizes a set of spec files. Pure: no file system access. */
 export function loadSpec(sources: readonly SpecSource[], opts: { root?: string } = {}): LoadResult {
   const isHook = (p: string) => HOOK_FILE.test(p);
-  const files = sources.filter((s) => !isHook(s.path)).map((s) => new SourceFile(s.path, s.text));
+  const pkgOf = new Map<SourceFile, string>();
+  const files = sources
+    .filter((s) => !isHook(s.path))
+    .map((s) => {
+      const f = new SourceFile(s.path, s.text);
+      if (s.package !== undefined) pkgOf.set(f, s.package);
+      return f;
+    });
+  const extra: Diagnostic[] = [];
   const hookExports = new Map<string, Set<string>>();
-  for (const s of sources.filter((x) => isHook(x.path)))
-    hookExports.set(HOOK_FILE.exec(s.path)![1]!, exportsOf(s.text));
+  for (const s of sources.filter((x) => isHook(x.path))) {
+    const stem = HOOK_FILE.exec(s.path)![1]!;
+    if (s.package !== undefined && stem === '_jobs')
+      extra.push({
+        file: s.path,
+        line: 1,
+        col: 1,
+        code: 'PK005',
+        message: 'scheduled jobs belong to the app, not a package',
+        hint: "move the job hooks to the app's hooks/_jobs.ts",
+      });
+    hookExports.set(`${s.package ?? ''}:${stem}`, exportsOf(s.text));
+  }
   const apps: { src: SourceFile; def: AppInput }[] = [];
   const objects: ParsedObject[] = [];
-  const viewFiles: { src: SourceFile; data: Record<string, unknown> }[] = [];
+  const viewFiles: { src: SourceFile; data: Record<string, unknown>; pkg?: string }[] = [];
+  const extensions: Extension[] = [];
   const appViewFiles: { src: SourceFile; data: Record<string, unknown> }[] = [];
   let appSeen = false;
 
   for (const src of files) {
     const data = src.data;
     if (data === undefined) continue;
+    const pkg = pkgOf.get(src);
     if (isPlainObject(data) && 'views' in data) {
-      viewFiles.push({ src, data });
+      viewFiles.push(pkg === undefined ? { src, data } : { src, data, pkg });
       continue;
     }
     if (isPlainObject(data) && !('app' in data) && ('menu' in data || 'pages' in data)) {
-      appViewFiles.push({ src, data });
+      if (pkg !== undefined)
+        src.diag('PK005', [], 'the menu and pages belong to the app, not a package');
+      else appViewFiles.push({ src, data });
+      continue;
+    }
+    if (isPlainObject(data) && 'extend' in data && !('object' in data)) {
+      const keys = Object.keys(extendSchema.shape);
+      const def = parseWith(src, extendSchema, data, [], () => keys);
+      const raw = data['fields'];
+      const fields = isPlainObject(raw) ? parseFields(src, raw, ['fields'], false) : [];
+      const rawPerms = data['permissions'];
+      if (def)
+        extensions.push(
+          isPlainObject(rawPerms)
+            ? { src, def, fields, permissions: parsePermissions(src, rawPerms) }
+            : { src, def, fields },
+        );
+      continue;
+    }
+    if (pkg !== undefined && isPlainObject(data) && 'app' in data) {
+      src.diag('PK005', ['app'], 'a package cannot define an app', { key: true });
       continue;
     }
     if (!isPlainObject(data) || (!('object' in data) && !('app' in data))) {
@@ -103,7 +161,8 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       const fields = isPlainObject(raw) ? parseFields(src, raw, ['fields'], false) : [];
       const rawPerms = data['permissions'];
       const permissions = isPlainObject(rawPerms) ? parsePermissions(src, rawPerms) : {};
-      if (def) objects.push({ src, def, fields, permissions });
+      if (def)
+        objects.push({ src, def, fields, permissions, ...(pkg !== undefined ? { pkg } : {}) });
     } else {
       const keys = Object.keys(appSchema.shape);
       appSeen = true;
@@ -113,7 +172,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   }
 
   const app = checkApp(apps);
-  const extra: Diagnostic[] = [];
+  applyExtensions(objects, extensions);
   if (!app && !appSeen && files.every((f) => f.data !== undefined)) {
     const file = opts.root === undefined ? 'app.yaml' : join(opts.root, 'app.yaml');
     extra.push({ file, line: 1, col: 1, code: 'SD040', message: 'app.yaml not found' });
@@ -133,6 +192,42 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   const languages = model.app.languages;
   const warnings = languages ? sortDiagnostics(checkTranslations(files, languages)) : [];
   return warnings.length ? { diagnostics, model, warnings } : { diagnostics, model };
+}
+
+/**
+ * `extend: <object>` files (D-125): add their fields to the object (a clash names both
+ * files) and replace its permissions when they give some.
+ */
+function applyExtensions(objects: ParsedObject[], extensions: Extension[]): void {
+  for (const x of extensions) {
+    const target = objects.find((o) => o.def.object === x.def.extend);
+    if (!target) {
+      x.src.diag('PK006', ['extend'], `object '${x.def.extend}' not found`, {
+        hint: didYouMean(
+          x.def.extend,
+          objects.map((o) => o.def.object),
+        ),
+      });
+      continue;
+    }
+    for (const f of x.fields) {
+      const had = target.fields.find((g) => g.name === f.name);
+      if (had) {
+        x.src.diag('PK007', f.path, `field '${f.name}' is already defined`, {
+          key: true,
+          hint: `in ${(had.src ?? target.src).path}; give the new field another name`,
+        });
+        continue;
+      }
+      target.fields.push(f);
+      target.def.fields[f.name] = x.def.fields![f.name];
+    }
+    if (x.permissions) {
+      target.permissions = x.permissions;
+      target.def.permissions = x.def.permissions ?? {};
+      target.permSrc = x.src;
+    }
+  }
 }
 
 /** Names and types of an object's top-level fields, for the view checks. */
@@ -221,7 +316,7 @@ function parseFields(
       type === 'table' && isPlainObject(rawChildren)
         ? parseFields(src, rawChildren, [...path, 'fields'], true)
         : [];
-    if (def) out.push({ name, path, def, children });
+    if (def) out.push({ name, path, def, children, src });
   }
   return out;
 }
@@ -295,7 +390,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     const visit = (fields: ParsedField[]): void => {
       for (const f of fields) {
         if (f.def.type === 'link' && !byName.has(f.def.to) && f.def.to !== 'user') {
-          o.src.diag('SD030', [...f.path, 'to'], `link target '${f.def.to}' not found`, {
+          (f.src ?? o.src).diag('SD030', [...f.path, 'to'], `link target '${f.def.to}' not found`, {
             hint: didYouMean(f.def.to, [...byName.keys(), 'user']),
           });
         }
@@ -312,7 +407,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
                   ? `unknown operator '${m[2]}'`
                   : undefined;
             if (bad)
-              o.src.diag('SD044', [...f.path, 'filter'], bad, {
+              (f.src ?? o.src).diag('SD044', [...f.path, 'filter'], bad, {
                 hint:
                   m && target && !names.includes(m[1]!)
                     ? didYouMean(m[1]!, names)
@@ -335,11 +430,12 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
         hint: didYouMean(title, Object.keys(o.def.fields)),
       });
     }
+    const permSrc = o.permSrc ?? o.src;
     for (const role of Object.keys(o.def.permissions ?? {})) {
       const path = ['permissions', role];
-      if (!isName(role)) o.src.diag('SD014', path, `invalid role name '${role}'`, { key: true });
+      if (!isName(role)) permSrc.diag('SD014', path, `invalid role name '${role}'`, { key: true });
       else if (roles && !roles.has(role)) {
-        o.src.diag('SD036', path, `role '${role}' is not declared in app.yaml`, {
+        permSrc.diag('SD036', path, `role '${role}' is not declared in app.yaml`, {
           key: true,
           hint: didYouMean(role, roles),
         });
@@ -391,7 +487,7 @@ function checkComputed(o: ParsedObject): ExprScope {
       });
     } catch (err) {
       if (!(err instanceof ExprError)) throw err;
-      o.src.diag(err.code, path, `${err.message} (col ${err.col})`, { hint: err.hint });
+      (f.src ?? o.src).diag(err.code, path, `${err.message} (col ${err.col})`, { hint: err.hint });
     }
   };
   for (const f of o.fields) {
@@ -408,7 +504,11 @@ function checkComputed(o: ParsedObject): ExprScope {
     if (!node || state.get(key) === 'done') return;
     if (state.get(key) === 'open') {
       const cycle = [...trail.slice(trail.indexOf(key)), key];
-      o.src.diag('EX005', [...node.f.path, 'computed'], `cycle: ${cycle.join(' -> ')}`);
+      (node.f.src ?? o.src).diag(
+        'EX005',
+        [...node.f.path, 'computed'],
+        `cycle: ${cycle.join(' -> ')}`,
+      );
       return;
     }
     state.set(key, 'open');
@@ -429,7 +529,8 @@ function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
       const [linkName = '', targetField = ''] = spec.split('.');
       const path = [...f.path, 'fetch'];
       const link = fields.find((x) => x.name === linkName);
-      const bad = (msg: string, hint?: string) => o.src.diag('SD045', path, msg, { hint });
+      const bad = (msg: string, hint?: string) =>
+        (f.src ?? o.src).diag('SD045', path, msg, { hint });
       if (f.def.type === 'table' || f.def.type === 'attachment') {
         bad(`a ${f.def.type} field cannot fetch`);
         continue;
@@ -482,9 +583,10 @@ function exportsOf(text: string): Set<string> {
 
 /** Every hook name must be an export of hooks/<object>.ts or hooks/_shared.ts (D-064). */
 function checkHooks(objects: ParsedObject[], exportsByFile: Map<string, Set<string>>): void {
-  const shared = exportsByFile.get('_shared') ?? new Set<string>();
   for (const o of objects) {
-    const own = exportsByFile.get(o.def.object) ?? new Set<string>();
+    const at = o.pkg ?? '';
+    const shared = exportsByFile.get(`${at}:_shared`) ?? new Set<string>();
+    const own = exportsByFile.get(`${at}:${o.def.object}`) ?? new Set<string>();
     for (const e of HOOK_EVENTS) {
       const v = o.def.hooks?.[e];
       if (v === undefined) continue;
@@ -523,8 +625,8 @@ function checkJobs(
   exportsByFile: Map<string, Set<string>>,
 ): void {
   const known = new Set([
-    ...(exportsByFile.get('_jobs') ?? []),
-    ...(exportsByFile.get('_shared') ?? []),
+    ...(exportsByFile.get(':_jobs') ?? []),
+    ...(exportsByFile.get(':_shared') ?? []),
   ]);
   for (const [n, j] of Object.entries(app.def.jobs ?? {})) {
     try {
@@ -583,9 +685,14 @@ function checkDbNames(app: { src: SourceFile; def: AppInput }, objects: ParsedOb
     for (const f of o.fields) {
       const table = `${o.def.object}__${f.name}`;
       if (f.def.type === 'table' && table.length > PG_MAX) {
-        o.src.diag('SD042', f.path, `table name '${table}' is longer than ${PG_MAX} characters`, {
-          key: true,
-        });
+        (f.src ?? o.src).diag(
+          'SD042',
+          f.path,
+          `table name '${table}' is longer than ${PG_MAX} characters`,
+          {
+            key: true,
+          },
+        );
       }
       const all = [f, ...f.children];
       if (!moneyAt && all.some((x) => x.def.type === 'money')) moneyAt = o;
@@ -698,6 +805,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       }
       const def: ObjectDef = {
         name: o.def.object,
+        ...(o.pkg !== undefined ? { package: o.pkg } : {}),
         label: i18n(o.def.label, o.def.object),
         fields: o.fields.map(canonicalField),
         permissions,
@@ -721,6 +829,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
   const roles = app.roles ?? [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();
   const appDef: AppDef = { name: app.app, label: i18n(app.label, app.app), roles };
   if (app.description !== undefined) appDef.description = app.description;
+  if (app.use !== undefined) appDef.use = [...app.use];
   if (app.currency !== undefined) appDef.currency = app.currency;
   if (app.languages !== undefined) appDef.languages = [...app.languages];
   if (app.company) {

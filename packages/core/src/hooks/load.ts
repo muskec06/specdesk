@@ -2,12 +2,13 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { HOOK_EVENTS, type SpecModel } from '@specdesk/spec';
+import { HOOK_EVENTS, resolvePackages, type SpecModel } from '@specdesk/spec';
 import type { HookFn, Hooks } from './types.js';
 
 /**
  * Imports hooks/<object>.ts and hooks/_shared.ts of an app (Node's type stripping, no build)
- * and resolves the names the spec gives per event (D-064). Throws for a missing export;
+ * and resolves the names the spec gives per event (D-064). A package's object takes its hooks
+ * from the package folder (D-125). Throws for a missing export;
  * `specdesk check` reports those first (HK001).
  */
 export async function loadHooks(
@@ -17,11 +18,14 @@ export async function loadHooks(
 ): Promise<Hooks> {
   const hooks: Hooks = new Map();
   const modules = new Map<string, Record<string, unknown>>();
-  const load = async (stem: string) => {
-    if (!modules.has(stem)) {
-      const file = join(appDir, 'hooks', `${stem}.ts`);
+  const dirs = new Map(
+    resolvePackages(appDir, model.app.use ?? []).packages.map((p) => [p.name, p.dir]),
+  );
+  const load = async (base: string, stem: string) => {
+    const file = join(base, 'hooks', `${stem}.ts`);
+    if (!modules.has(file)) {
       modules.set(
-        stem,
+        file,
         existsSync(file)
           ? ((await import(
               // fresh: a changed file is imported anew (Node caches modules by URL)
@@ -30,13 +34,15 @@ export async function loadHooks(
           : {},
       );
     }
-    return modules.get(stem)!;
+    return modules.get(file)!;
   };
   for (const o of model.objects) {
     const withHook = o.workflow?.transitions.filter((t) => t.hook !== undefined) ?? [];
     if (!o.hooks && withHook.length === 0) continue;
-    const own = await load(o.name);
-    const shared = await load('_shared');
+    const base = o.package === undefined ? appDir : dirs.get(o.package);
+    if (base === undefined) throw new Error(`package '${o.package}' of ${o.name} not found`);
+    const own = await load(base, o.name);
+    const shared = await load(base, '_shared');
     const resolve = (name: string, where: string) => {
       const fn = own[name] ?? shared[name];
       if (typeof fn !== 'function')

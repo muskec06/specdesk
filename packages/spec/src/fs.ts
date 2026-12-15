@@ -1,14 +1,49 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
 import { loadSpec, type LoadResult, type SpecSource } from './load.js';
+import { resolvePackages, type ResolvedPackage } from './packages.js';
+import { SourceFile } from './source.js';
+import { isPlainObject } from './util.js';
 
 const YAML_RE = /\.ya?ml$/;
 
+/** objects/*.yaml, views/*.yaml and hooks/*.ts of an app or package folder, sorted. */
+async function specFiles(dir: string): Promise<string[]> {
+  const paths: string[] = [];
+  for (const [sub, re] of [
+    ['objects', YAML_RE],
+    ['views', YAML_RE],
+    ['hooks', /\.ts$/],
+  ] as const) {
+    const at = join(dir, sub);
+    if (!existsSync(at)) continue;
+    const names = (await readdir(at)).filter((n) => re.test(n)).sort();
+    paths.push(...names.map((n) => join(at, n)));
+  }
+  return paths;
+}
+
+/** The packages app.yaml `use`s (D-125), or none when app.yaml is missing or broken. */
+export function appPackages(
+  dir: string,
+  appText?: string,
+): { packages: ResolvedPackage[]; diagnostics: Diagnostic[] } {
+  const path = ['app.yaml', 'app.yml'].map((n) => join(dir, n)).find((p) => existsSync(p));
+  const text = appText ?? (path ? readFileSync(path, 'utf8') : undefined);
+  if (text === undefined || path === undefined) return { packages: [], diagnostics: [] };
+  const src = new SourceFile(path, text);
+  const use = isPlainObject(src.data) ? src.data['use'] : undefined;
+  if (!Array.isArray(use)) return { packages: [], diagnostics: [] };
+  return resolvePackages(dir, use, src);
+}
+
 /**
- * Reads `<dir>/app.yaml`, `<dir>/objects/*.yaml`, `<dir>/views/*.yaml` and `<dir>/hooks/*.ts`
- * and loads them. `overrides` (path as `join(dir, ...)` gives it → text) replaces or adds files
+ * Reads `<dir>/app.yaml`, `<dir>/objects/*.yaml`, `<dir>/views/*.yaml` and `<dir>/hooks/*.ts`,
+ * plus the same folders of each package app.yaml `use`s (D-125), and loads them.
+ * `overrides` (path as `join(dir, ...)` gives it → text) replaces or adds files
  * without touching the disk, to check a proposed change (D-083).
  */
 export async function loadSpecDir(
@@ -19,21 +54,7 @@ export async function loadSpecDir(
   for (const name of ['app.yaml', 'app.yml']) {
     if (existsSync(join(dir, name))) paths.push(join(dir, name));
   }
-  const objectsDir = join(dir, 'objects');
-  if (existsSync(objectsDir)) {
-    const names = (await readdir(objectsDir)).filter((n) => YAML_RE.test(n)).sort();
-    paths.push(...names.map((n) => join(objectsDir, n)));
-  }
-  const viewsDir = join(dir, 'views');
-  if (existsSync(viewsDir)) {
-    const names = (await readdir(viewsDir)).filter((n) => YAML_RE.test(n)).sort();
-    paths.push(...names.map((n) => join(viewsDir, n)));
-  }
-  const hooksDir = join(dir, 'hooks');
-  if (existsSync(hooksDir)) {
-    const names = (await readdir(hooksDir)).filter((n) => n.endsWith('.ts')).sort();
-    paths.push(...names.map((n) => join(hooksDir, n)));
-  }
+  paths.push(...(await specFiles(dir)));
   for (const path of Object.keys(overrides)) if (!paths.includes(path)) paths.push(path);
   const sources: SpecSource[] = await Promise.all(
     paths.map(async (path) => ({ path, text: overrides[path] ?? (await readFile(path, 'utf8')) })),
@@ -51,5 +72,19 @@ export async function loadSpecDir(
       ],
     };
   }
-  return loadSpec(sources, { root: dir });
+  const appText = sources.find((s) => /(^|[\\/])app\.ya?ml$/.test(s.path))?.text;
+  const used = appPackages(dir, appText);
+  // Package files first: a clash is then reported on the app's file, which the app can change.
+  const fromPackages: SpecSource[] = [];
+  for (const p of used.packages) {
+    for (const path of await specFiles(p.dir))
+      fromPackages.push({
+        path,
+        text: overrides[path] ?? (await readFile(path, 'utf8')),
+        package: p.name,
+      });
+  }
+  const result = loadSpec([...fromPackages, ...sources], { root: dir });
+  if (used.diagnostics.length === 0) return result;
+  return { diagnostics: sortDiagnostics([...used.diagnostics, ...result.diagnostics]) };
 }

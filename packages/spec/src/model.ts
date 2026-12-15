@@ -44,6 +44,8 @@ export interface Field {
 
 export interface ObjectDef {
   name: string;
+  /** The package that defines it (D-125); its hooks come from that package. */
+  package?: string;
   label: I18nText;
   description?: string;
   naming?: string;
@@ -98,6 +100,8 @@ export interface AppDef {
   label: I18nText;
   description?: string;
   roles: string[];
+  /** app.yaml `use` entries as written (D-125). */
+  use?: string[];
   currency?: string;
   /** Declared languages, first = default (D-115). */
   languages?: string[];

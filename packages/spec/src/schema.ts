@@ -235,11 +235,21 @@ export const objectSchema = z.strictObject({
 });
 export type ObjectInput = z.infer<typeof objectSchema>;
 
+/** `extend: <object>` (D-125): more fields for an object defined elsewhere, and its permissions. */
+export const extendSchema = z.strictObject({
+  extend: name,
+  fields: z.record(z.string(), z.unknown()).optional(),
+  permissions: z.record(z.string(), z.unknown()).optional(),
+});
+export type ExtendInput = z.infer<typeof extendSchema>;
+
 export const appSchema = z.strictObject({
   app: name,
   label: label.optional(),
   description: z.string().optional(),
   roles: z.array(name).optional(),
+  /** App packages (D-125): '<name>@<range>' or a relative path to a package folder. */
+  use: z.array(z.string().min(1)).optional(),
   currency: z
     .string()
     .regex(/^[A-Z]{3}$/)

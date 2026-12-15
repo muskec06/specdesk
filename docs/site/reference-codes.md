@@ -256,3 +256,15 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DC002 | missing anchor | link to a heading of the page: #lower-case-words |
 | DC003 | page not in nav.yaml | list every page once in nav.yaml |
 | DC004 | page without a title | start the page with a # heading |
+
+## PK — PK
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| PK001 | package not found | put the package in \<app\>/packages/\<name\>/ or install it into node_modules |
+| PK002 | package version outside the range | widen the range in app.yaml or update the package |
+| PK003 | package name mismatch | use the name given in the package's specdesk.yaml, once |
+| PK004 | package provides list is wrong | list every objects/ and views/ file of the package under provides |
+| PK005 | not allowed in a package | move it into the app |
+| PK006 | extend of an unknown object | extend an object that exists (usually one from a package) |
+| PK007 | extension field already defined | give the new field another name |
