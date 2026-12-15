@@ -54,6 +54,24 @@ function salvage<S extends z.ZodType>(
   return again.success ? again.data : undefined;
 }
 
+/** Names agents often use for a key of another name (seen in eval runs, faz-9/08a). */
+const SYNONYMS: Record<string, string> = {
+  target: 'to',
+  object: 'to',
+  ref: 'to',
+  references: 'to',
+  link: 'to',
+  values: 'options',
+  choices: 'options',
+  enum: 'options',
+  formula: 'computed',
+};
+
+function synonym(key: string, allowed: readonly string[]): string | undefined {
+  const s = SYNONYMS[key];
+  return s && allowed.includes(s) ? `did you mean '${s}'?` : undefined;
+}
+
 function report(
   src: SourceFile,
   issues: readonly z.core.$ZodIssue[],
@@ -70,7 +88,10 @@ function report(
         for (const k of issue.keys) {
           src.diag('SD010', [...path, k], `unknown key '${k}'`, {
             key: true,
-            hint: didYouMean(k, keysAt(rel)) ?? `allowed: ${keysAt(rel).join(', ')}`,
+            hint:
+              synonym(k, keysAt(rel)) ??
+              didYouMean(k, keysAt(rel)) ??
+              `allowed: ${keysAt(rel).join(', ')}`,
           });
         }
         break;

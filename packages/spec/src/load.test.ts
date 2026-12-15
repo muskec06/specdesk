@@ -94,6 +94,18 @@ describe('diagnostic format', () => {
       "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, use, currency, languages, company, jobs",
     ]);
   });
+
+  it('names the key an agent likely meant (faz-9/08a)', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/task.yaml',
+        text: 'object: task\nfields:\n  owner: { type: link, target: task }\n',
+      },
+    ]);
+    const hints = r.diagnostics.filter((d) => d.code === 'SD010').map((d) => d.hint);
+    expect(hints).toEqual(["did you mean 'to'?"]);
+  });
 });
 
 describe('platform objects', () => {
