@@ -141,3 +141,9 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm -s smoke:ui ; npx vitest run --project node packages/evals/src/harness.test.ts
 - Decision: D-117. Nightly dispatched on 40a127e: green.
 - Open: llms.txt is at 3.9 KB of its 4 KB budget.
+
+### 11-faz-9-plani — done (c4738a9)
+- Has: docs/steps/faz-9/01..09 (Docker, production settings, backup, docs site + reference, demo, app packages + CLI, performance, e2e, release and hosting questions); Phase 8 table and notes in docs/history/faz-8.md; report docs/reports/2026-12-14-faz-8-faz-sonu.md
+- Next step uses: `specdesk serve` (cli/src/serve.ts) and the built UI (packages/ui/dist-app) for the image
+- Run: python3 scripts/progress.py
+- Open: outside services and the license are asked in 9/09; nothing is published before

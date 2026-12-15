@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/03
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-9/04a
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-14 Phase 8 phase end](reports/2026-12-14-faz-8-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
@@ -29,7 +29,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-docker-image](steps/faz-9/01-docker-image.md) | done | 74967a9 |
 | [02-production-config](steps/faz-9/02-production-config.md) | done | 1f8b5c1 |
-| [03-backup-and-upgrade](steps/faz-9/03-backup-and-upgrade.md) | pending | |
+| [03-backup-and-upgrade](steps/faz-9/03-backup-and-upgrade.md) | done | 713b291 |
 | [04a-docs-site](steps/faz-9/04a-docs-site.md) | pending | |
 | [04b-docs-reference](steps/faz-9/04b-docs-reference.md) | pending | |
 | [05-live-demo](steps/faz-9/05-live-demo.md) | pending | |
@@ -40,6 +40,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 03-backup-and-upgrade — done (713b291)
+- Has: core/src/backup (backupDb, restoreDb, readBackupHeader, BACKUP_CODES BK001-005); platform/schema.ts (PLATFORM_SCHEMA_VERSION=2, sd_core.meta, checkPlatformSchema, NewerDatabaseError PL010); FileStore.list(); admin backup/restore; fixture packages/core/fixtures/platform-v1.sql
+- Next step uses: docs/deploy.md (settings, operations, backup) as source for the docs site
+- Run: npx vitest run packages/core/src/backup ; scripts/docker-check.sh
+- Decision: D-120 (own JSON-lines format, restore only into an empty database).
+- Open: backups hold all rows in memory (fine for small apps; stream per table later); self-referencing rows in one table restore in dump order.
 
 ### 02-production-config — done (1f8b5c1)
 - Has: cli/src/config.ts (serveConfig, configText, redactUrl, SETTINGS), serve --print-config; server options logLevel/logStream/trustProxy/secureCookies/version; host.close(graceMs) drains; JobRunner.stop() awaits the running tick; admin init (PL009); docs/deploy.md
@@ -54,12 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: docker build -t specdesk:dev . && scripts/docker-check.sh
 - Decision: D-118. Image ~330 MB on disk (node binary 124 MB), ~90 MB compressed; the < 250 MB target holds only compressed.
 - Open: local builds behind the TLS proxy need `--network host --secret id=ca,src=<bundle>`; UI libraries ship with the CLI (ui package deps).
-
-### 11-faz-9-plani — done (c4738a9)
-- Has: docs/steps/faz-9/01..09 (Docker, production settings, backup, docs site + reference, demo, app packages + CLI, performance, e2e, release and hosting questions); Phase 8 table and notes in docs/history/faz-8.md; report docs/reports/2026-12-14-faz-8-faz-sonu.md
-- Next step uses: `specdesk serve` (cli/src/serve.ts) and the built UI (packages/ui/dist-app) for the image
-- Run: python3 scripts/progress.py
-- Open: outside services and the license are asked in 9/09; nothing is published before
 
 ## Tried and dropped
 - (none)
