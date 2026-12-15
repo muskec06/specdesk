@@ -1,0 +1,255 @@
+# Reference: diagnostic codes
+
+<!-- Generated from specdesk explain by packages/cli/src/reference.ts; do not edit. -->
+
+Every message is `file:line CODE message` and usually a one-line hint. `specdesk explain <code>` prints the same text.
+
+## SD — Spec
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| SD001 | YAML syntax error | fix the YAML syntax at this line |
+| SD002 | unknown spec file kind | start the file with 'app: \<name\>' or 'object: \<name\>' |
+| SD010 | unknown key | remove the key or fix its spelling |
+| SD011 | missing required key | add the key |
+| SD012 | wrong value type | change the value to the expected type |
+| SD013 | value not allowed | use one of the allowed values |
+| SD014 | invalid name | use snake_case: a lowercase letter, then lowercase letters, digits or _ (max 63) |
+| SD015 | value out of range | change the value to fit the limit |
+| SD020 | unknown field type | types: text, longtext, int, decimal, money, bool, date, datetime, select, link, table, attachment |
+| SD030 | link target not found | set 'to' to an object of this app or to 'user' |
+| SD031 | duplicate object name | give each object a unique name |
+| SD032 | reserved name | rename it; the platform defines this name itself |
+| SD033 | duplicate key or option | remove or rename the duplicate |
+| SD034 | default not in options | set default to one of the select options |
+| SD035 | invalid naming pattern | tokens: {YYYY} {YY} {MM} {DD} {####} or {\<field\>}, e.g. "PO-{YYYY}-{####}" |
+| SD036 | undeclared role | add the role to 'roles' in app.yaml |
+| SD037 | nested table | a table field cannot contain another table field |
+| SD038 | object name does not match file name | name the file \<object\>.yaml or change the object name |
+| SD039 | inconsistent limits | make min \<= max and scale \<= precision |
+| SD040 | app file missing or repeated | keep exactly one app.yaml in the app root |
+| SD041 | title field not found | set 'title_field' to a text-like field of this object |
+| SD042 | name too long for the database | shorten the name |
+| SD043 | currency missing | add 'currency: \<ISO 4217 code\>' to app.yaml, e.g. currency: EUR |
+| SD044 | invalid link filter | write field=value or field[op]=value with fields of the target object |
+| SD045 | invalid fetch | write fetch: \<link field\>.\<field of its target\> with the same type |
+
+## EX — Expressions
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| EX001 | expression syntax error | fix the expression at the given column |
+| EX002 | unknown field in expression | use a field of this object (or of the table inside an aggregate) |
+| EX003 | table field outside an aggregate | wrap table values in sum/min/max/avg, count the rows with count(table) |
+| EX004 | type mismatch in expression | use values of the type the operator or field needs |
+| EX005 | computed fields depend on each other | break the cycle: one of the fields must not read the other |
+| EX006 | unknown function or wrong arguments | functions: sum min max avg count round coalesce if today now |
+
+## VW — Views
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| VW001 | unknown object in a view | use an object name from objects/ |
+| VW002 | unknown field in a view | use a field of the object (or record_name, created_at, updated_at) |
+| VW003 | field type not allowed here | pick a field of the type the view key needs |
+| VW004 | invalid query in a view | write filters as field=value or field[op]=value joined by &, sorts as -a,b |
+| VW005 | duplicate in views | list each field once; keep one views file per object |
+| VW006 | unknown view reference | use an object name, page:\<name\>, or a view name that exists |
+| VW007 | unknown view or block type | use one of the listed types |
+| VW008 | report has too many groups | group a report by at most 3 fields |
+
+## WF — Workflows
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| WF001 | unknown workflow state | use an option of the workflow field |
+| WF002 | unreachable state | add a transition to it, or remove the option |
+| WF003 | transition from a final state | remove the state from final or from the transition |
+| WF004 | role cannot run the transition | use a role listed under permissions |
+| WF005 | not a field the transition can use | name a stored field of this object |
+| WF006 | workflow field not readonly | add readonly: true to the field |
+| WF007 | workflow field not a select | name a select field of this object |
+| WF008 | unknown notification target | use a role, a link-to-user field or $creator |
+| WF009 | unknown placeholder in notification title | use {field} with a field of this object or {record_name} |
+
+## HK — Hooks
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| HK001 | hook not found | export a function with this name from hooks/\<object\>.ts or hooks/_shared.ts |
+| HK002 | hook file does not parse | fix the syntax; use only erasable TypeScript (no enum, namespace or parameter properties) |
+
+## JB — Jobs
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| JB001 | invalid cron schedule | use 5 fields: minute hour day month weekday, e.g. '0 6 * * *' |
+| JB002 | job hook not found | export a function with this name from hooks/_jobs.ts |
+
+## SC — Scaffold
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| SC001 | bad compact field | write name:type, then \>target for links, =a\|b for selects, ! for required |
+
+## FL — Files
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| FL001 | bad file type in accept | use a MIME type ('image/png'), a family ('image/*') or an extension ('.pdf') |
+| FL002 | bad max_size | write a size like '5MB', '200KB' or a number of bytes |
+
+## DV — Validation
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| DV001 | value required | give a value; required fields cannot be empty |
+| DV002 | wrong value type | give a value of the field type |
+| DV003 | text too long | shorten the text to max_length |
+| DV004 | value too small | give a value \>= min |
+| DV005 | value too large | give a value \<= max |
+| DV006 | not an option | use one of the select options |
+| DV007 | invalid format | give a valid email, phone number or http(s) URL |
+| DV008 | too many digits | round to the allowed decimal places or use a smaller number |
+| DV009 | field cannot be set | readonly and computed fields are set by the platform |
+| DV010 | linked record not found | link to an existing record of the same tenant |
+| DV011 | table needs rows | add at least one row |
+| DV012 | invalid date | use YYYY-MM-DD for dates and ISO 8601 with Z or offset for datetimes |
+| DV013 | linked record not allowed | pick a record that matches the link field's filter |
+| DV014 | changes only through transitions | run a workflow transition: POST /\<object\>/\<id\>/_transition/\<name\> |
+| DV015 | transition not from this state | list allowed ones with GET /\<object\>/\<id\>/_transitions |
+| DV016 | transition condition not met | change the record so the transition's if holds |
+| DV017 | field required for transition | fill the field, then run the transition again |
+| DV018 | files are uploaded, not written | upload with POST /api/v1/\<object\>/\<id\>/files/\<field\> |
+
+## DA — Data
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| DA001 | unknown object | use an object name from the spec |
+| DA002 | unknown field | remove the field or check its name with 'specdesk schema' |
+| DA003 | record not found | check the id; deleted records are not found |
+| DA004 | version conflict | reload the record and apply the change again |
+| DA005 | invalid query | filter and sort on scalar fields or id, record_name, created_at, updated_at |
+| DA006 | invalid id | ids are UUIDs |
+| DA007 | unknown transition | use a transition name from the object's workflow |
+| DA011 | value required | give a value for the field |
+| DA012 | linked record not found | link to an existing record id of the target object |
+| DA013 | value breaks a rule | check length, range or allowed options in the spec |
+| DA014 | value not unique | another record already has this value |
+| DA015 | invalid value | give a value of the field type |
+
+## IM — Import
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| IM001 | unknown column | name a field (or its label) in the header row |
+| IM002 | column cannot be imported | child tables are not imported; leave the column out |
+| IM003 | cannot read value | write the value as the export does |
+| IM004 | linked record not found | use the id or the exact title of an existing record |
+| IM005 | link title is not unique | use the record id instead of the title |
+| IM006 | bad CSV | one header row, then one row per record; quote cells with , or " |
+| IM007 | bad upsert key | upsert by record_name or a unique field, with a value in every row |
+
+## PE — Permissions
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| PE001 | permission denied | the spec's permissions decide which roles may do this |
+
+## QL — List queries
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| QL001 | unknown field | filter and sort on fields listed by 'specdesk schema' |
+| QL002 | unknown operator | operators: eq ne gt gte lt lte in like null |
+| QL003 | operator not allowed for this field | like works on text fields only |
+| QL004 | invalid value | give a value of the field type |
+| QL005 | invalid paging | limit 1..500, offset \>= 0 |
+| QL006 | invalid aggregate | group=\<field\>[&by=day\|week\|month\|quarter\|year]&count&sum\|avg\|min\|max=\<number field\> |
+
+## MG — Migrations
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| MG001 | table would be dropped | add 'renamed_from' if the object was renamed, or allow destructive changes |
+| MG002 | column would be dropped | add 'renamed_from' if the field was renamed, or allow destructive changes |
+| MG003 | type change may lose data | keep the old type, or allow destructive changes |
+| MG004 | app rename is not supported | keep the app name; renaming the database schema is not automated yet |
+| MG010 | migration statement failed | fix the data or the spec, then plan again; nothing was changed |
+| MG011 | recompute needs the spec | apply with the spec model (specdesk db apply does); nothing was changed |
+
+## PL — Platform
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| PL001 | invalid email | give an address like name@example.com |
+| PL002 | email already registered | use the existing user or another email |
+| PL003 | not a member of the tenant | add the user with specdesk admin add-member |
+| PL004 | no such user | create it with specdesk admin create-user |
+| PL005 | no such tenant | list tenants or create one with specdesk admin |
+| PL006 | saved filter not found | list the saved filters of the object |
+| PL007 | may not share | sharing a saved filter needs a role that may create the object |
+| PL008 | invalid value | give a value of the expected form |
+| PL009 | already set up | admin init runs once on an empty database; use create-tenant and create-user |
+| PL010 | database from a newer specdesk | run the specdesk release that wrote it, or restore a backup made by this one |
+
+## AU — Authentication
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| AU001 | not signed in | send Authorization: Bearer \<token\> |
+| AU002 | wrong email or password | check both; an admin can reset the password with specdesk admin |
+| AU003 | tenant required | pass tenant: \<id\> |
+| AU004 | too many attempts | wait and try again later |
+| AU005 | roles beyond this token | a key may only get roles the current token has |
+
+## AP — API
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| AP001 | invalid request body | send a JSON object |
+| AP002 | version required | send the record version in the body or an If-Match header |
+| AP003 | no such route | see GET /api/v1/_spec for objects |
+| AP500 | internal error | the server log has details |
+| AP501 | hook failed | fix the hook named in the message; the write was rolled back |
+
+## ST — Studio
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| ST001 | not a studio file | app.yaml, objects/\<name\>.yaml or views/\<name\>.yaml |
+| ST002 | file changed since it was read | read the file again (its tag changed) and redo the edit |
+| ST003 | studio role required | sign in as a user with the studio role |
+| ST004 | no such spec file | GET /api/v1/_studio/files lists them |
+
+## UI — Browser
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| UI001 | unexpected error in the browser | reload the page; if it happens again, report the message |
+
+## IN — Translations
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| IN001 | missing translation (warning) | add the language to the text, or use specdesk i18n export/import |
+
+## BK — Backups
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| BK001 | not a specdesk backup | give a file written by specdesk admin backup |
+| BK002 | backup from a newer specdesk | restore it with the specdesk release that wrote it, or a newer one |
+| BK003 | backup of another app | restore it with the app directory it came from |
+| BK004 | database not empty | restore into a new database; restore never merges into existing data |
+| BK005 | backup cut short | the file is incomplete; take the backup again |
+
+## DC — Docs site
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| DC001 | broken link | link to a page of the site (name.md) or a full URL |
+| DC002 | missing anchor | link to a heading of the page: #lower-case-words |
+| DC003 | page not in nav.yaml | list every page once in nav.yaml |
+| DC004 | page without a title | start the page with a # heading |

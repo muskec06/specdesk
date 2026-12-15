@@ -51,7 +51,8 @@ pnpm specdesk render --text <app-dir> /<object>   # print a screen as text (samp
 pnpm smoke:ui                          # browser smoke test of the built UI (screenshots in smoke-out/)
 pnpm --filter @specdesk/ui build:app   # build the web UI that serve hosts
 pnpm --filter @specdesk/ui exec vite   # UI dev server (proxies /api to :3000; /gallery.html shows components)
-pnpm docs:build                        # docs site from docs/site into docs-dist/ (links checked)
+pnpm docs:build                        # docs site from docs/site into docs-dist/ (links checked, search.json, llms-full.txt)
+UPDATE_GOLDEN=1 pnpm test reference    # regenerate docs/site/reference-*.md from the sources
 python3 scripts/progress.py   # step progress and test count
 ```
 

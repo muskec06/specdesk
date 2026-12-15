@@ -4,3 +4,12 @@
 - first-app.md
 - concepts.md
 - deploy.md
+# Generated from the sources (D-122): UPDATE_GOLDEN=1 pnpm test reference
+- group: Reference
+  pages:
+    - reference-spec.md
+    - reference-codes.md
+    - reference-cli.md
+    - reference-mcp.md
+    - reference-api.md
+    - reference-hooks.md

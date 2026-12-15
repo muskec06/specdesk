@@ -42,7 +42,7 @@ export interface CliResult {
 /** Diagnostics printed before the output is cut short (use --all for every one). */
 export const DEFAULT_LIMIT = 20;
 
-const USAGE = [
+export const USAGE = [
   'usage: specdesk <command>',
   '  check <dir> [--json] [--all]   validate the app spec in <dir>',
   '  explain [<code>]               explain a diagnostic code (no code: list all)',

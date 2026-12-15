@@ -1,0 +1,117 @@
+# Reference: CLI
+
+<!-- Generated from the CLI usage texts by packages/cli/src/reference.ts; do not edit. -->
+
+From source, run `pnpm specdesk <command>`; in the container, `node /opt/specdesk/bin/specdesk.js <command>`.
+
+## Commands
+
+```text
+usage: specdesk <command>
+  check <dir> [--json] [--all]   validate the app spec in <dir>
+  explain [<code>]               explain a diagnostic code (no code: list all)
+  guide                          the agent guide (llms.txt): layout, loop, tools, codes
+  schema [views|workflow]        print the spec (views, workflow) language summary
+  scaffold app <dir> | object <dir> <name> --fields "code:text!,qty:decimal"
+                                 start an app or an object (run for the field syntax)
+  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]
+                                 migrate a database to the spec (or DATABASE_URL)
+  admin <command>                tenants, users, members, API keys (run for usage)
+  render --text <dir> [<route>] [--as <role>] [--lang tr]
+                                 print a screen as text (sample data unless --pglite --user)
+  print <dir> <object> <id|@n> --out <file.pdf> [--view <name>] [--lang tr] [--paper Letter]
+                                 a record's print format as PDF (sample data unless --pglite --user)
+  jobs list|run <dir> [<name>]   scheduled jobs: next runs, or run one now
+  data export|import <dir> <object> [<file.csv>] --user <email>
+                                 rows to CSV/JSON, or CSV into the app (run for options)
+  i18n export|import <dir> --lang <l>
+                                 texts as CSV for translators, or the CSV back into the spec
+  openapi <dir>                  print the OpenAPI 3.1 document of the REST API
+  mcp <dir> [--pglite <path> --user <email>]
+                                 serve the app as MCP tools over stdio (for agents)
+  serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate]
+                                 serve the REST API at /api/v1 (or DATABASE_URL)
+  --version
+```
+
+## scaffold
+
+```text
+usage: specdesk scaffold app <dir> [--roles a,b]
+       specdesk scaffold object <dir> <name> --fields "<f>,<f>,..."
+  field: name:type  then  >target (link)  =a|b|c (select)  ! (required)
+  e.g. "code:text!,qty:decimal,supplier:link>supplier!,status:select=draft|done"
+       specdesk scaffold hook <dir> <object> <event> <name>
+       specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]
+```
+
+## db
+
+```text
+usage: specdesk db <plan|apply> <dir> [--pglite <path>] [--allow-destructive] [--sql]
+  database: --pglite <path> (local file database) or DATABASE_URL
+```
+
+## admin
+
+```text
+usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
+  init <app-dir> --email <e> [--tenant <name>]   first run: tenant + admin with every app role
+  backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file
+  restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)
+  create-tenant <name>
+  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password
+  add-member <tenant-id> <email> <role,role>
+  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>]
+```
+
+## serve
+
+```text
+usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--files <dir>] [--studio [--studio-role <role>]] [--print-config]  (settings: docs/site/deploy.md)
+```
+
+## render
+
+```text
+usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>]] [--as <role>] [--lang en|tr]
+```
+
+## print
+
+```text
+usage: specdesk print <dir> <object> <id|@n> --out <file.pdf> [--view <name>] [--lang tr] [--paper Letter] [--pglite <path> --user <email>]
+```
+
+## data
+
+```text
+usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--format csv|json]
+         [--columns a,b] [--names] [--lang tr] [--out <file>] [--pglite <path>]
+  export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");
+  CSV headers are field labels (--names: field names); without --out the rows go to stdout
+       specdesk data import <dir> <object> <file.csv> --user <email> [--upsert <field>] [--dry-run]
+  import: columns by field name or label; all rows or none (problems as file:line field CODE)
+```
+
+## i18n
+
+```text
+usage: specdesk i18n export <dir> --lang <l> [--missing] [--out <file.csv>]
+       specdesk i18n import <dir> <file.csv> --lang <l> [--dry-run]
+CSV columns: key (file#path), source (default language), translation (<l>)
+```
+
+## jobs
+
+```text
+usage: specdesk jobs <list|run> <dir> [<name>] [--pglite <path>]
+  list: jobs of the app with their next run (UTC) and, with a database, the last run
+  run <name>: run a job now for every tenant (database: --pglite <path> or DATABASE_URL)
+```
+
+## mcp
+
+```text
+usage: specdesk mcp <dir> [--pglite <path>] [--user <email>] [--allow-apply]
+```

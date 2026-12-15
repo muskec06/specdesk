@@ -13,7 +13,7 @@ import {
 import { formatDiagnostic, loadSpecDir, nextRun, parseCron } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 
-const USAGE = [
+export const JOBS_USAGE = [
   'usage: specdesk jobs <list|run> <dir> [<name>] [--pglite <path>]',
   '  list: jobs of the app with their next run (UTC) and, with a database, the last run',
   '  run <name>: run a job now for every tenant (database: --pglite <path> or DATABASE_URL)',
@@ -22,7 +22,7 @@ const USAGE = [
 const usage = (message: string): CliResult => ({
   code: 2,
   stdout: '',
-  stderr: `jobs: ${message}\n${USAGE}`,
+  stderr: `jobs: ${message}\n${JOBS_USAGE}`,
 });
 
 /** `specdesk jobs list|run` (D-078). */

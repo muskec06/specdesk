@@ -346,7 +346,7 @@ export async function renderCommand(
   }
 }
 
-const PRINT_USAGE =
+export const PRINT_USAGE =
   'usage: specdesk print <dir> <object> <id|@n> --out <file.pdf> [--view <name>] [--lang tr] [--paper Letter] [--pglite <path> --user <email>]';
 
 /** `specdesk print`: a record's print format as a PDF file (D-113); `render --pdf` underneath. */

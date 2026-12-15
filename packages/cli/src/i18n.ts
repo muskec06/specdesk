@@ -13,13 +13,17 @@ import { parse } from 'yaml';
 import type { CliResult } from './index.js';
 import { patchYaml } from './mcp-write.js';
 
-const USAGE = [
+export const I18N_USAGE = [
   'usage: specdesk i18n export <dir> --lang <l> [--missing] [--out <file.csv>]',
   '       specdesk i18n import <dir> <file.csv> --lang <l> [--dry-run]',
   'CSV columns: key (file#path), source (default language), translation (<l>)',
 ].join('\n');
 
-const usage = (msg: string): CliResult => ({ code: 2, stdout: '', stderr: `cli ${msg}\n${USAGE}` });
+const usage = (msg: string): CliResult => ({
+  code: 2,
+  stdout: '',
+  stderr: `cli ${msg}\n${I18N_USAGE}`,
+});
 
 interface FileTexts {
   file: string;

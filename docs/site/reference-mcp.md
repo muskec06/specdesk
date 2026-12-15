@@ -1,0 +1,20 @@
+# Reference: MCP tools
+
+<!-- Generated from specdesk mcp (tools/list) by packages/cli/src/reference.ts; do not edit. -->
+
+`specdesk mcp <app-dir> [--pglite <path> --user <email>]` serves these tools over stdio. Without a database, `render` and `data` use sample data. `?` marks an optional argument.
+
+| Tool | What it does | Arguments |
+| --- | --- | --- |
+| `schema` | Spec language (topic: views, workflow). | `topic?`: views\|workflow |
+| `check` | Check the spec: `file:line code message` lines. | `all?`: boolean |
+| `objects` | Objects; with `object`: fields, permissions, hooks, transitions. | `object?`: string |
+| `render` | A screen as text, e.g. /order/@1 or /order/new. | `route`: string, `as?`: string, `lang?`: en\|tr |
+| `explain` | Explain a code and its fix (no code: list all). | `code?`: string |
+| `scaffold` | Add an object (fields "a:text!,b:link\>x,c:select=p\|q"), hook stub or workflow. | `kind`: object\|hook\|workflow, `object`: string, `fields?`: string, `event?`: before_save\|after_save\|before_delete\|after_delete, `name?`: string, `states?`: string |
+| `spec_write` | Write app.yaml, objects/*.yaml or views/*.yaml (empty yaml deletes); returns check. | `path`: string, `yaml`: string, `dry_run?`: boolean |
+| `spec_patch` | Patch a spec file: ops [{at: "fields.qty.min", set: 0}\|{at, remove: true}]; "x.-" adds. | `path`: string, `ops`: array, `dry_run?`: boolean |
+| `hook_write` | Write hooks/\<object\|_shared\|_jobs\>.ts; returns HK002 or check. | `path`: string, `code`: string, `dry_run?`: boolean |
+| `db_plan` | Migration plan from the database to the spec. | `allow_destructive?`: boolean |
+| `db_apply` | Migrate the database to the spec. | `allow_destructive?`: boolean |
+| `data` | Records as the app user: list (query "status=draft&sort=-x"), get, insert, update/transition (+version), import (csv). | `op`: list\|get\|insert\|update\|transition\|import, `object`: string, `id?`: string, `query?`: string, `values?`: object, `name?`: string, `version?`: integer, `csv?`: string, `upsert?`: string, `dry_run?`: boolean |

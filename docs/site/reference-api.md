@@ -1,0 +1,68 @@
+# Reference: REST API
+
+<!-- Generated from specdesk openapi examples/purchasing by packages/cli/src/reference.ts; do not edit. -->
+
+Every app gets the same routes for each object; `specdesk openapi <app-dir>` prints the full OpenAPI 3.1 document with request and response schemas. Requests carry a token (`Authorization: Bearer <token>`) or the session cookie; `/_auth/login` and `/_health` need neither. Errors are `{"errors": [{"field", "code", "message"}]}`.
+
+## Platform routes
+
+| Method | Path | Summary |
+| --- | --- | --- |
+| GET | `/api/v1/_spec` | The canonical app spec |
+| GET | `/api/v1/openapi.json` | This document |
+| POST | `/api/v1/_auth/login` | Sign in; sets the session cookie and returns the session token |
+| POST | `/api/v1/_auth/logout` | Revoke the current token and clear the cookie |
+| GET | `/api/v1/_auth/me` | The current user, tenant and roles |
+| GET | `/api/v1/_auth/members` | Active users of this tenant (id, email, full_name) |
+| GET | `/api/v1/_auth/keys` | Your live API keys in this tenant (never the secret) |
+| POST | `/api/v1/_auth/keys` | Create an API key; the secret is returned once |
+| DELETE | `/api/v1/_auth/keys/{id}` | Revoke one of your API keys |
+| GET | `/api/v1/_views/filters` | Your saved filters and the shared ones of an object |
+| POST | `/api/v1/_views/filters` | Save a list filter |
+| PATCH | `/api/v1/_views/filters/{id}` | Rename, change or share one of your saved filters |
+| DELETE | `/api/v1/_views/filters/{id}` | Delete one of your saved filters |
+| GET | `/api/v1/_notifications` | Your notifications, unread first, newest first |
+| GET | `/api/v1/_notifications/count` | Number of your unread notifications |
+| POST | `/api/v1/_notifications/read-all` | Mark all your notifications read |
+| POST | `/api/v1/_notifications/{id}/read` | Mark one of your notifications read |
+
+## Object routes (example: the purchasing app)
+
+| Method | Path | Summary |
+| --- | --- | --- |
+| GET | `/api/v1/item/_aggregate` | Count and sum Item records, optionally per group |
+| GET | `/api/v1/item` | List Item records |
+| POST | `/api/v1/item` | Create a Item record |
+| GET | `/api/v1/item/{id}` | Get a Item record |
+| PATCH | `/api/v1/item/{id}` | Update a Item record (needs its version) |
+| DELETE | `/api/v1/item/{id}` | Delete a Item record |
+| GET | `/api/v1/item/{id}/history` | Change history of a Item record, newest first |
+| GET | `/api/v1/item/{id}/pdf` | A Item record as PDF |
+| GET | `/api/v1/purchase_order/_aggregate` | Count and sum Purchase Order records, optionally per group |
+| GET | `/api/v1/purchase_order` | List Purchase Order records |
+| POST | `/api/v1/purchase_order` | Create a Purchase Order record |
+| GET | `/api/v1/purchase_order/{id}` | Get a Purchase Order record |
+| PATCH | `/api/v1/purchase_order/{id}` | Update a Purchase Order record (needs its version) |
+| DELETE | `/api/v1/purchase_order/{id}` | Delete a Purchase Order record |
+| GET | `/api/v1/purchase_order/{id}/history` | Change history of a Purchase Order record, newest first |
+| GET | `/api/v1/purchase_order/{id}/pdf` | A Purchase Order record as PDF |
+| GET | `/api/v1/purchase_order/{id}/_transitions` | Transitions of a Purchase Order record from its current status, with blockers |
+| POST | `/api/v1/purchase_order/{id}/_transition/{name}` | Run a workflow transition on a Purchase Order record (needs its version) |
+| GET | `/api/v1/purchase_request/_aggregate` | Count and sum Purchase Request records, optionally per group |
+| GET | `/api/v1/purchase_request` | List Purchase Request records |
+| POST | `/api/v1/purchase_request` | Create a Purchase Request record |
+| GET | `/api/v1/purchase_request/{id}` | Get a Purchase Request record |
+| PATCH | `/api/v1/purchase_request/{id}` | Update a Purchase Request record (needs its version) |
+| DELETE | `/api/v1/purchase_request/{id}` | Delete a Purchase Request record |
+| GET | `/api/v1/purchase_request/{id}/history` | Change history of a Purchase Request record, newest first |
+| GET | `/api/v1/purchase_request/{id}/pdf` | A Purchase Request record as PDF |
+| GET | `/api/v1/purchase_request/{id}/_transitions` | Transitions of a Purchase Request record from its current status, with blockers |
+| POST | `/api/v1/purchase_request/{id}/_transition/{name}` | Run a workflow transition on a Purchase Request record (needs its version) |
+| GET | `/api/v1/supplier/_aggregate` | Count and sum Supplier records, optionally per group |
+| GET | `/api/v1/supplier` | List Supplier records |
+| POST | `/api/v1/supplier` | Create a Supplier record |
+| GET | `/api/v1/supplier/{id}` | Get a Supplier record |
+| PATCH | `/api/v1/supplier/{id}` | Update a Supplier record (needs its version) |
+| DELETE | `/api/v1/supplier/{id}` | Delete a Supplier record |
+| GET | `/api/v1/supplier/{id}/history` | Change history of a Supplier record, newest first |
+| GET | `/api/v1/supplier/{id}/pdf` | A Supplier record as PDF |

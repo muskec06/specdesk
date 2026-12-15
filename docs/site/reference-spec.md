@@ -1,0 +1,81 @@
+# Reference: spec language
+
+<!-- Generated from specdesk schema by packages/cli/src/reference.ts; do not edit. -->
+
+The whole spec language on one page, as `specdesk schema`, `specdesk schema views` and `specdesk schema workflow` print it. See [concepts](concepts.md) for an introduction.
+
+## Objects and fields
+
+```text
+specdesk spec v0 (* = required)
+layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
+app.yaml: app*, label, description, roles, currency, languages, company, jobs
+object file: object*, label, description, naming, title_field, renamed_from, fields*, permissions, hooks, workflow
+fields: map of <name>: <type> | {type: <type>, ...keys}
+field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from
+type-specific keys:
+  text: default, max_length, format
+  longtext: default
+  int: default, min, max
+  decimal: default, min, max, precision, scale
+  money: default, min, max
+  bool: default
+  date: default
+  datetime: default
+  select: default, options*
+  link: to*, filter
+  table: fields*
+  attachment: accept, max_size, multiple
+table: fields = map of child fields (no nested table, unique or index); select options: [a, b] or [{value, label}]
+defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ
+computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today()
+text format: email|phone|url; title_field: shown for a record in links and titles
+label: text | {en: Text, tr: Metin}; omitted -> humanized name
+naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
+permissions: <role>: all | [read, create, update, delete] | {ops, only: own} (own = rows the user created); roles from app.yaml if declared
+links: to: <object> or user (tenant users); filter: <query on target> limits picks; fetch: <link>.<field> fills an empty value on save
+views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
+hooks: {before_save|after_save|before_delete|after_delete: name}: export function name(ctx, doc, prev) in hooks/<object>.ts
+query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset
+names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
+reserved field names: id, tenant_id, created_at, updated_at, created_by, updated_by, deleted_at, version, parent_id, idx, record_name; object prefix: sd_
+```
+
+## Views
+
+```text
+views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names list/form replace the defaults; others at /<object>/views/<name>
+  list: label, columns, sort, filter, page_size
+  form: label, layout, rules, related
+  kanban: label, group_by*, card, filter, limits
+  calendar: label, date_field*, end_field, color_by, filter
+  master_detail: label, columns, sort, filter
+  report: label, filter, group_by, measures, sort, totals, chart
+  print: label, title, header, sections, tables, totals, footer
+  form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
+  form related: [{object, link_field (link to this object), columns, sort}]
+  kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime
+  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}
+  report group_by: [<field> | <date>:<unit>] (max 3); measures: [<measure> | {measure, label}]; sort: group or measure
+views/_app.yaml: menu: [{group?: label, items: [<object> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>
+  blocks (one key each): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group, by, measure} | list: {object, view, filter, limit} | links: [{label, to}]; width: 1..4
+  measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query language
+query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset
+```
+
+## Workflows
+
+```text
+object key workflow: field*, initial, final, transitions*
+  field: a readonly select; its options are the states
+  initial: default = field default, else first option; final: default = states with no way out
+  transitions: {<name>: {from*, to*, label, roles, if, require, set, hook, notify}}
+  from: state | [states]; roles: default = roles with update permission
+  if: boolean expression; require: [fields] (table: a row); set: {field: expression}
+  expressions: as computed, plus $user (acting user id) and now()
+  notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped
+  hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition
+run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers
+app.yaml jobs: {<name>: {cron: "m h dom mon dow" (UTC), hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant
+example: approve: {from: pending, to: approved, roles: [approver], if: total > 0, set: {approved_by: $user, approved_at: now()}}
+```

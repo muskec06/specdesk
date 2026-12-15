@@ -1,0 +1,87 @@
+# Reference: hook context
+
+<!-- Generated from packages/core/src/hooks/types.ts and packages/core/src/jobs/runner.ts by packages/cli/src/reference.ts; do not edit. -->
+
+A hook is a function exported by `hooks/<object>.ts` and named in the spec (`hooks: { before_save: check_dates }` or a workflow transition `hook:`). Jobs are exported by `hooks/_jobs.ts` and scheduled in `app.yaml`. Import the types with `import type { HookContext, HookDoc } from '@specdesk/core'`.
+
+## HookFn
+
+```ts
+/**
+ * A hook. before_save gets the whole record about to be written (it may change fields)
+ * and, on update, the stored record as `prev`; after_save the saved record and `prev`;
+ * before_delete/after_delete the record.
+ */
+export type HookFn = (ctx: HookContext, doc: HookDoc, prev?: HookDoc) => void | Promise<void>;
+```
+
+## HookContext
+
+```ts
+export interface HookContext {
+  tenantId: string;
+  userId?: string;
+  roles?: string[];
+  now: Date;
+  object: string;
+  /** 'transition' for a workflow transition hook (then `transition` names it). */
+  event: HookEvent | 'transition';
+  transition?: string;
+  records: HookRecords;
+  /** Stops the write with a field error: 422 `<object>.<field> <code> <message>`. */
+  fail(field: string, code: string, message: string): never;
+  /** Notifies a user or every member with a role about this record (D-076); never the actor. */
+  notify(to: { user: string } | { role: string }, title: string): Promise<void>;
+  /**
+   * Renders this record with a print format and stores the PDF in an attachment field
+   * (D-114); returns the saved record. For after_save and transition hooks; the file write
+   * runs no hooks. Present when the server has a PDF renderer and a file store.
+   */
+  attachPdf?(field: string, opts?: AttachPdfOptions): Promise<Doc>;
+}
+```
+
+## HookRecords
+
+```ts
+/** Record access inside a hook: same transaction and tenant, full access, platform writes. */
+export interface HookRecords {
+  get(object: string, id: string): Promise<Doc | undefined>;
+  list(object: string, query?: ListQuery): Promise<ListResult>;
+  insert(object: string, input: Input): Promise<Doc>;
+  update(object: string, id: string, patch: Input & { version: number }): Promise<Doc>;
+  remove(object: string, id: string, version?: number): Promise<void>;
+}
+```
+
+## AttachPdfOptions
+
+```ts
+export interface AttachPdfOptions {
+  /** Print view name; default: the object's first print view, else the default format. */
+  view?: string;
+  lang?: string;
+  paper?: 'A4' | 'Letter';
+  /** File name; default `<record name>.pdf`. */
+  name?: string;
+}
+```
+
+## JobContext
+
+```ts
+export interface JobContext {
+  tenantId: string;
+  /** The scheduled time of this run (UTC). */
+  now: Date;
+  job: string;
+  /** Full access, in the run's transaction. */
+  records: HookRecords;
+  /** Notifies a user or every member with a role (D-076). */
+  notify(
+    to: { user: string } | { role: string },
+    title: string,
+    record?: { object: string; id: string },
+  ): Promise<void>;
+}
+```

@@ -14,6 +14,8 @@ export interface Page {
   file: string;
   /** Page title: the first `# heading`. */
   title: string;
+  /** Nav group (`{group, pages}` in nav.yaml); top level when unset. */
+  group?: string;
   markdown: string;
 }
 
@@ -47,26 +49,32 @@ export function slug(text: string): string {
 /** Reads the pages in nav order; problems for pages missing from nav or without a title. */
 export function readPages(dir: string): { pages: Page[]; problems: DocsProblem[] } {
   const problems: DocsProblem[] = [];
-  const nav = (parseYaml(readFileSync(join(dir, 'nav.yaml'), 'utf8')) ?? []) as string[];
+  const navText = readFileSync(join(dir, 'nav.yaml'), 'utf8');
+  type Item = string | { group: string; pages: string[] };
+  const nav: { file: string; group?: string }[] = (
+    (parseYaml(navText) ?? []) as Item[]
+  ).flatMap((it) =>
+    typeof it === 'string' ? [{ file: it }] : it.pages.map((file) => ({ file, group: it.group })),
+  );
+  const listed = nav.map((n) => n.file);
   const files = readdirSync(dir).filter((f) => f.endsWith('.md'));
   for (const f of files)
-    if (!nav.includes(f))
+    if (!listed.includes(f))
       problems.push({ file: f, line: 1, code: 'DC003', message: `${f} is not in nav.yaml` });
-  nav.forEach((f, i) => {
+  for (const f of listed)
     if (!files.includes(f))
       problems.push({
         file: 'nav.yaml',
-        line: i + 2,
+        line: navText.split('\n').findIndex((l) => l.includes(f)) + 1,
         code: 'DC001',
         message: `no page '${f}'`,
       });
-  });
   const pages: Page[] = [];
-  for (const file of nav.filter((f) => files.includes(f))) {
+  for (const { file, group } of nav.filter((n) => files.includes(n.file))) {
     const markdown = readFileSync(join(dir, file), 'utf8');
     const title = /^# (.+)$/m.exec(markdown)?.[1]?.trim();
     if (!title) problems.push({ file, line: 1, code: 'DC004', message: 'no # title' });
-    pages.push({ file, title: title ?? file, markdown });
+    pages.push({ file, title: title ?? file, markdown, ...(group ? { group } : {}) });
   }
   return { pages, problems };
 }
@@ -75,19 +83,19 @@ export function readPages(dir: string): { pages: Page[]; problems: DocsProblem[]
 export function anchors(markdown: string): Set<string> {
   const ids = new Set<string>();
   for (const line of withoutCode(markdown)) {
-    const m = /^#{1,6} (.+)$/.exec(line.text);
+    const m = /^#{1,6} (.+)$/.exec(line.raw);
     if (m) ids.add(slug(m[1]!));
   }
   return ids;
 }
 
 /** Lines outside fenced code blocks, with their line numbers. */
-function withoutCode(markdown: string): { text: string; line: number }[] {
-  const out: { text: string; line: number }[] = [];
+function withoutCode(markdown: string): { text: string; raw: string; line: number }[] {
+  const out: { text: string; raw: string; line: number }[] = [];
   let fenced = false;
   markdown.split('\n').forEach((text, i) => {
     if (/^\s*```/.test(text)) fenced = !fenced;
-    else if (!fenced) out.push({ text: text.replace(/`[^`]*`/g, ''), line: i + 1 });
+    else if (!fenced) out.push({ text: text.replace(/`[^`]*`/g, ''), raw: text, line: i + 1 });
   });
   return out;
 }
@@ -151,7 +159,7 @@ const STYLE = `:root{color-scheme:light dark;--fg:#1d2433;--muted:#5b6475;--bg:#
 *{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
 .wrap{display:flex;max-width:1100px;margin:0 auto}nav{flex:0 0 210px;padding:32px 16px;border-right:1px solid var(--line);min-height:100vh}
 nav .brand{font-weight:700;font-size:18px;margin-bottom:16px;display:block;color:var(--fg);text-decoration:none}
-nav a{display:block;padding:4px 8px;border-radius:6px;color:var(--muted);text-decoration:none}nav a[aria-current]{color:var(--fg);background:var(--code);font-weight:600}
+nav h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 8px 6px}nav a{display:block;padding:4px 8px;border-radius:6px;color:var(--muted);text-decoration:none}nav a[aria-current]{color:var(--fg);background:var(--code);font-weight:600}
 main{flex:1;min-width:0;padding:32px 40px 64px}a{color:var(--accent)}h1{margin-top:0}
 pre{background:var(--code);padding:12px 16px;border-radius:8px;overflow-x:auto}code{font:14px/1.5 ui-monospace,monospace}
 :not(pre)>code{background:var(--code);padding:1px 5px;border-radius:4px}
@@ -161,11 +169,17 @@ footer{margin-top:48px;color:var(--muted);font-size:14px}
 
 function layout(page: Page, pages: Page[], body: string): string {
   const html = (f: string) => f.replace(/\.md$/, '.html');
+  let group: string | undefined;
   const links = pages
-    .map(
-      (p) =>
-        `<a href="${html(p.file)}"${p.file === page.file ? ' aria-current="page"' : ''}>${escape(p.file === 'index.md' ? 'Introduction' : p.title)}</a>`,
-    )
+    .map((p) => {
+      const head = p.group && p.group !== group ? `<h2>${escape(p.group)}</h2>\n` : '';
+      group = p.group;
+      const short = p.title.replace(/^Reference: /, '');
+      const label =
+        p.file === 'index.md' ? 'Introduction' : short[0]!.toUpperCase() + short.slice(1);
+      const current = p.file === page.file ? ' aria-current="page"' : '';
+      return `${head}<a href="${html(p.file)}"${current}>${escape(label)}</a>`;
+    })
     .join('\n');
   return `<!DOCTYPE html>
 <html lang="en">
@@ -174,6 +188,7 @@ function layout(page: Page, pages: Page[], body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(page.title)}${page.file === 'index.md' ? '' : ' — specdesk'}</title>
 <link rel="stylesheet" href="style.css">
+<link rel="alternate" type="text/plain" href="llms-full.txt" title="All pages for agents">
 <link rel="alternate" type="text/markdown" href="${page.file}">
 </head>
 <body>
@@ -207,7 +222,49 @@ export function buildSite(src: string, out: string): BuildResult {
     writeFileSync(join(out, `${name}.html`), layout(p, pages, renderMarkdown(p.markdown)));
     writeFileSync(join(out, p.file), p.markdown);
   }
+  writeFileSync(join(out, 'search.json'), JSON.stringify(searchIndex(pages)) + '\n');
+  writeFileSync(join(out, 'llms-full.txt'), llmsFull(pages));
   return { pages: pages.length, problems: [] };
+}
+
+export interface SearchEntry {
+  /** Page and anchor, e.g. `deploy.html#settings`. */
+  url: string;
+  title: string;
+  /** Plain text of the section (markdown marks removed), at most 600 characters. */
+  text: string;
+}
+
+/** One entry per page section (`#` and `##` headings) for a client-side search. */
+export function searchIndex(pages: Page[]): SearchEntry[] {
+  const out: SearchEntry[] = [];
+  for (const p of pages) {
+    const html = p.file.replace(/\.md$/, '.html');
+    let cur: SearchEntry | undefined;
+    for (const { raw: text } of withoutCode(p.markdown)) {
+      const h = /^(#{1,2}) (.+)$/.exec(text);
+      if (h) {
+        const title = h[1] === '#' ? p.title : `${p.title} › ${h[2]!.replace(/`/g, '').trim()}`;
+        cur = { url: h[1] === '#' ? html : `${html}#${slug(h[2]!)}`, title, text: '' };
+        out.push(cur);
+      } else if (cur && text.trim() && !text.startsWith('#')) {
+        const plain = text
+          .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+          .replace(/^>\s?/, '')
+          .replace(/\\([<>|])/g, '$1')
+          .replace(/[`*|]/g, ' ')
+          .replace(/(^|\s)_+|_+(\s|$)/g, ' ');
+        cur.text = `${cur.text} ${plain.replace(/\s+/g, ' ').trim()}`.trim().slice(0, 600);
+      }
+    }
+  }
+  return out;
+}
+
+/** Every page's markdown in nav order: the whole docs in one file for agents. */
+export function llmsFull(pages: Page[]): string {
+  const head = '# specdesk documentation (all pages)\n\nGenerated from docs/site; one section per page.\n';
+  return [head, ...pages.map((p) => `<!-- ${p.file} -->\n${p.markdown.trim()}\n`)].join('\n');
 }
 
 /** True when `dir` holds a docs site (nav.yaml). */
