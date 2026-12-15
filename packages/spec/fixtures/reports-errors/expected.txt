@@ -15,7 +15,7 @@ views/purchase_order.yaml:8 VW003 'lines' is table; reports group by text/select
 views/purchase_order.yaml:9 VW003 'status' is select; sum needs a number field
   hint: use a field of type int/decimal/money
 views/purchase_order.yaml:9 VW004 invalid measure 'median:total'
-  hint: count or sum|avg|min|max:<field>
+  hint: count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"
 views/purchase_order.yaml:10 VW004 'sum:total' is not a group or measure of the report
   hint: sort by suplier, status, total, lines, count, sum:status, avg:total, median:total
 views/purchase_order.yaml:11 SD013 'pie' not allowed in 'chart'; expected bar|line|donut
@@ -34,3 +34,23 @@ views/purchase_order.yaml:20 VW003 'checks.by' is text; sum needs a number field
   hint: use a field of type int/decimal/money
 views/purchase_order.yaml:20 VW009 'checks.by' reads table 'checks'; a report reads one child table
   hint: use lines.<field> or a second report
+views/purchase_order.yaml:23 VW010 the sides of 'supplier|-status' differ in type
+  hint: join fields of one type (links to the same object)
+views/purchase_order.yaml:23 VW010 a report has one group over several sides
+  hint: keep one a|-b group
+views/purchase_order.yaml:23 VW010 a group over sides takes no ':month'
+  hint: drop the date unit
+views/purchase_order.yaml:23 VW010 the sides of 'date|received_at' differ in type
+  hint: join fields of one type (links to the same object)
+views/purchase_order.yaml:23 VW010 a report has one group over several sides
+  hint: keep one a|-b group
+views/purchase_order.yaml:24 VW010 'avg' cannot take minus
+  hint: minus works with sum and count
+views/purchase_order.yaml:24 VW010 'avg' does not add up over the sides of a group
+  hint: use sum or count with an a|-b group
+views/purchase_order.yaml:24 VW004 unknown filter field 'stauts'
+  hint: did you mean 'status'?
+views/purchase_order.yaml:24 VW010 'max' does not add up over the sides of a group
+  hint: use sum or count with an a|-b group
+views/purchase_order.yaml:24 VW004 invalid measure 'sum:total whereas x'
+  hint: count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"

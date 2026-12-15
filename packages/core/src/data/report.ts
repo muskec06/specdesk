@@ -3,7 +3,14 @@
  * Report views (D-108): grouped counts and sums of one object, computed in the database under
  * the same permission and tenant rules as lists, with a total row and runtime filters.
  */
-import type { ObjectDef, ReportGroup, ReportMeasure, ReportViewDef } from '@specdesk/spec';
+import {
+  parseMeasure,
+  parseSides,
+  type ObjectDef,
+  type ReportGroup,
+  type ReportMeasure,
+  type ReportViewDef,
+} from '@specdesk/spec';
 import {
   AGGREGATE_FNS,
   AGGREGATE_GROUPS,
@@ -11,7 +18,7 @@ import {
   type AggregateQuery,
   type Measure,
 } from './aggregate.js';
-import type { QueryIssue } from './query.js';
+import type { Condition, QueryIssue } from './query.js';
 import type { Ctx, RecordService } from './records.js';
 
 export interface ReportRow {
@@ -48,11 +55,23 @@ export function reportFilter(view: ReportViewDef, runtime: URLSearchParams): str
   return decodeURIComponent(out.toString());
 }
 
-function measureOf(m: string): Measure {
-  const [fn, field] = m.split(':');
-  return fn === 'count' || !field
-    ? { fn: 'count' }
-    : { fn: fn as Exclude<Measure['fn'], 'count'>, field };
+/** Conditions of a filter text (measure `where`/`minus`); the spec check already passed it. */
+function conditionsOf(rdef: ObjectDef, text: string): Condition[] {
+  const q = parseAggregate(rdef, new URLSearchParams(text));
+  if (Array.isArray(q)) throw new Error(`report filter '${text}': ${q[0]?.message ?? ''}`);
+  return q.where ?? [];
+}
+
+function measureOf(rdef: ObjectDef, text: string): Measure {
+  const p = parseMeasure(text);
+  if (!p) throw new Error(`invalid measure '${text}'`);
+  const conds = {
+    ...(p.where ? { where: conditionsOf(rdef, p.where) } : {}),
+    ...(p.minus ? { minus: conditionsOf(rdef, p.minus) } : {}),
+  };
+  return p.fn === 'count' || !p.field
+    ? { fn: 'count', ...conds }
+    : { fn: p.fn, field: p.field, ...conds };
 }
 
 /**
@@ -82,12 +101,16 @@ export function reportQuery(
         hint: 'pass filters only; groups and measures come from the view',
       });
   if (issues.length) return issues;
-  const parsed = parseAggregate(reportDef(def), new URLSearchParams(reportFilter(view, runtime)));
+  const rdef = reportDef(def);
+  const parsed = parseAggregate(rdef, new URLSearchParams(reportFilter(view, runtime)));
   if (Array.isArray(parsed)) return parsed;
   return {
     ...(parsed.where ? { where: parsed.where } : {}),
-    groups: view.group_by.map((g) => ({ ...g })),
-    measures: view.measures.map((m) => measureOf(m.measure)),
+    groups: view.group_by.map((g) => {
+      const sides = parseSides(g.field);
+      return sides ? { ...g, sides } : { ...g };
+    }),
+    measures: view.measures.map((m) => measureOf(rdef, m.measure)),
     limit: AGGREGATE_GROUPS + 1,
   };
 }
@@ -112,10 +135,12 @@ export async function runReport(
 ): Promise<ReportResult | QueryIssue[]> {
   const q = reportQuery(def, view, runtime);
   if (Array.isArray(q)) return q;
+  const sides = q.groups?.find((g) => g.sides)?.sides;
   // The totals query runs beside the grouped one (faz-9/07).
   const totals = view.totals
     ? records.aggregate(ctx, def.name, {
         ...(q.where ? { where: q.where } : {}),
+        ...(sides ? { sides } : {}),
         measures: q.measures,
       })
     : undefined;

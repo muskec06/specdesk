@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { parseWith } from './issues.js';
+import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
   Block,
   FormSection,
@@ -630,10 +631,34 @@ function checkReport(
       hint: `at most ${REPORT_MAX_GROUPS}; use a filter or a second report`,
     });
   const seen = new Set<string>();
+  let sided = false;
   list.forEach((g, i) => {
     const [field = '', by] = g.split(':');
     if (seen.has(field)) src.diag('VW005', path(i), `'${field}' is listed twice`);
     seen.add(field);
+    const sides = parseSides(field);
+    if (sides) {
+      // `to_warehouse|-from_warehouse` (faz-10/02): one row per side with a value.
+      const bad = (what: string, hint: string) => src.diag('VW010', path(i), what, { hint });
+      if (sided) bad('a report has one group over several sides', 'keep one a|-b group');
+      sided = true;
+      if (by !== undefined) bad(`a group over sides takes no ':${by}'`, 'drop the date unit');
+      const infos = sides.map((x) => {
+        noteTable(path(i), x.field);
+        return fieldRef(src, path(i), x.field, fields, {
+          types: GROUPABLE,
+          what: `reports group by ${GROUPABLE.join('/')} fields`,
+        });
+      });
+      const [a, ...rest] = infos;
+      if (a && rest.some((b) => b && (b.type !== a.type || b.to !== a.to)))
+        bad(
+          `the sides of '${field}' differ in type`,
+          'join fields of one type (links to the same object)',
+        );
+      groups.push({ field });
+      return;
+    }
     noteTable(path(i), field);
     if (by !== undefined && !(DATE_UNITS as readonly string[]).includes(by)) {
       src.diag('VW004', path(i), `unknown date unit '${by}'`, {
@@ -658,8 +683,19 @@ function checkReport(
     const one = typeof m === 'string' ? { measure: m } : m;
     const mp: PathSeg[] =
       typeof m === 'string' ? [...at, 'measures', i] : [...at, 'measures', i, 'measure'];
-    noteTable(mp, one.measure.split(':')[1]);
-    checkMeasure(src, mp, one.measure, fields);
+    const parts = parseMeasure(one.measure);
+    for (const ref of [
+      parts?.field,
+      ...[parts?.where, parts?.minus].flatMap((q) =>
+        (q ?? '').split('&').map((x) => /^([a-z0-9_.]+)/.exec(x)?.[1]),
+      ),
+    ])
+      noteTable(mp, ref);
+    const ok = checkMeasure(src, mp, one.measure, fields, true);
+    if (sided && ok && ok.fn !== 'sum' && ok.fn !== 'count')
+      src.diag('VW010', mp, `'${ok.fn}' does not add up over the sides of a group`, {
+        hint: 'use sum or count with an a|-b group',
+      });
     return {
       measure: one.measure,
       ...(one.label !== undefined ? { label: i18n(one.label, one.measure) } : {}),
@@ -700,16 +736,35 @@ function checkMeasure(
   path: readonly PathSeg[],
   measure: string,
   fields: Map<string, FieldInfo>,
-): void {
-  if (measure === 'count') return;
-  const m = /^(sum|avg|min|max):(.+)$/.exec(measure);
+  report = false,
+): MeasureParts | undefined {
+  const m = parseMeasure(measure);
   if (!m) {
     src.diag('VW004', path, `invalid measure '${measure}'`, {
-      hint: 'count or sum|avg|min|max:<field>',
+      hint: report
+        ? 'count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"'
+        : 'count or sum|avg|min|max:<field>',
     });
-    return;
+    return undefined;
   }
-  fieldRef(src, path, m[2], fields, { types: [...NUMERIC], what: `${m[1]} needs a number field` });
+  if (!report && (m.where !== undefined || m.minus !== undefined)) {
+    src.diag('VW004', path, `'${measure}': where/minus work in report measures only`, {
+      hint: 'use a report view, or put the condition in the block filter',
+    });
+    return undefined;
+  }
+  if (m.minus !== undefined && m.fn !== 'sum' && m.fn !== 'count')
+    src.diag('VW010', path, `'${m.fn}' cannot take minus`, {
+      hint: 'minus works with sum and count',
+    });
+  if (m.field !== undefined)
+    fieldRef(src, path, m.field, fields, {
+      types: [...NUMERIC],
+      what: `${m.fn} needs a number field`,
+    });
+  checkQuery(src, path, m.where, 'filter', fields);
+  checkQuery(src, path, m.minus, 'filter', fields);
+  return m;
 }
 
 function checkBlock(

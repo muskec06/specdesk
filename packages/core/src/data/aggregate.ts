@@ -14,14 +14,29 @@ export type AggregateFn = (typeof AGGREGATE_FNS)[number];
 export const DATE_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
 export type DateUnit = (typeof DATE_UNITS)[number];
 
-export type Measure = { fn: 'count' } | { fn: Exclude<AggregateFn, 'count'>; field: string };
+/** Report conditions (faz-10/02): `where` keeps matching rows, `minus` negates them. */
+export interface MeasureConditions {
+  where?: Condition[];
+  minus?: Condition[];
+}
+export type Measure = ({ fn: 'count' } | { fn: Exclude<AggregateFn, 'count'>; field: string }) &
+  MeasureConditions;
+
+/** A group: a field, or (reports) several sides of the row, `sign -1` negating sums. */
+export interface AggregateGroup {
+  field: string;
+  by?: DateUnit;
+  sides?: { field: string; sign: 1 | -1 }[];
+}
 
 /** Counts and sums over the permitted rows of an object, optionally per group (D-059). */
 export interface AggregateQuery {
   where?: Condition[];
   group?: { field: string; by?: DateUnit };
   /** Several groups (reports, D-108); takes the place of `group`. */
-  groups?: { field: string; by?: DateUnit }[];
+  groups?: AggregateGroup[];
+  /** Sides without grouping by them (the total row of an a|-b report). */
+  sides?: AggregateGroup['sides'];
   measures: Measure[];
   /** Most groups returned (default AGGREGATE_GROUPS). */
   limit?: number;

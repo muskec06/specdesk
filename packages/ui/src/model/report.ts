@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Report views (D-108): the server groups and sums; this turns keys and values into text. */
-import type { DateUnit, Field, ObjectDef, ReportViewDef, SpecModel } from '@specdesk/spec/browser';
+import {
+  parseMeasure,
+  parseSides,
+  type DateUnit,
+  type Field,
+  type ObjectDef,
+  type ReportViewDef,
+  type SpecModel,
+} from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue } from './format.js';
-import { addPeriods, COUNT_FIELD, measureOf, periodLabel, type ChartModel } from './dashboard.js';
+import { addPeriods, COUNT_FIELD, periodLabel, type ChartModel } from './dashboard.js';
 import type { DataSource } from './source.js';
 import {
   fieldOf,
@@ -98,7 +106,21 @@ function combine(fn: string, xs: (number | null)[]): number | null {
 }
 
 /** A report field: the parent's, or `<table>.<field>` of a child table (faz-10/01). */
-function reportField(def: ObjectDef, name: string, lang: Lang): Field {
+function reportField(model: SpecModel, def: ObjectDef, name: string, lang: Lang): Field {
+  const sides = parseSides(name);
+  if (sides) {
+    // `to_warehouse|-from_warehouse` (faz-10/02): named after the linked object, or the sides.
+    const first = reportField(model, def, sides[0]!.field, lang);
+    const target = first.to ? model.objects.find((x) => x.name === first.to) : undefined;
+    const text = target
+      ? target.label
+      : {
+          [lang]: sides
+            .map((x) => label(reportField(model, def, x.field, lang).label, lang))
+            .join(' / '),
+        };
+    return { ...first, name, label: text };
+  }
   const [table, sub] = name.split('.');
   if (sub === undefined) return fieldOf(def, name, lang);
   const f = def.fields.find((x) => x.name === table)?.fields?.find((x) => x.name === sub);
@@ -109,7 +131,7 @@ function reportField(def: ObjectDef, name: string, lang: Lang): Field {
 const parentOnly = (q: string) =>
   q
     .split('&')
-    .filter((p) => p && !/^[a-z0-9_]+\./.test(p))
+    .filter((p) => p && !/^[a-z0-9_]+\./.test(p) && !/^-?[a-z0-9_]+\|/.test(p))
     .join('&');
 
 export async function loadReportView(
@@ -125,17 +147,18 @@ export async function loadReportView(
   if (v?.type !== 'report') throw new Error(`${object}.${view} is not a report view`);
   if (!source.report) throw new Error('this source cannot run reports');
   const data = await source.report(object, view, query);
-  const groups = v.group_by.map((g) => ({ ...g, field: reportField(def, g.field, o.lang) }));
+  const groups = v.group_by.map((g) => ({
+    ...g,
+    field: reportField(model, def, g.field, o.lang),
+  }));
   const measures = v.measures.map((m) => {
-    const x = measureOf(m.measure);
-    const field = x.field ? reportField(def, x.field, o.lang) : COUNT_FIELD;
+    const x = parseMeasure(m.measure) ?? { fn: 'count' };
+    const field = x.field ? reportField(model, def, x.field, o.lang) : COUNT_FIELD;
+    const cond = [x.where, x.minus && `minus ${x.minus}`].filter(Boolean).join(' ');
+    const base = x.field ? `${x.fn} ${label(field.label, o.lang)}` : t('dash.count', o.lang);
     return {
       field,
-      label: m.label
-        ? label(m.label, o.lang)
-        : x.field
-          ? `${x.fn} ${label(field.label, o.lang)}`
-          : t('dash.count', o.lang),
+      label: m.label ? label(m.label, o.lang) : cond ? `${base} (${cond})` : base,
     };
   });
   const targets = new Map<string, Set<string>>();
@@ -159,7 +182,7 @@ export async function loadReportView(
     const f = measures[i]!.field;
     return valueText(i, f === COUNT_FIELD ? x : x.toFixed(f.scale ?? 2));
   };
-  const fns = v.measures.map((m) => measureOf(m.measure).fn);
+  const fns = v.measures.map((m) => parseMeasure(m.measure)?.fn ?? 'count');
   const base = data.filter;
   const hrefOf = (keys: (string | null)[]) =>
     `/${object}?${parentOnly(

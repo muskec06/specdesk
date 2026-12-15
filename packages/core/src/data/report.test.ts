@@ -30,6 +30,29 @@ permissions:
 `,
   },
   {
+    path: 'objects/move.yaml',
+    text: `object: move
+fields:
+  kind: { type: select, options: [in, out, move] }
+  a: { type: select, options: [x, y] }
+  b: { type: select, options: [x, y] }
+  qty: int
+permissions:
+  boss: all
+`,
+  },
+  {
+    path: 'views/move.yaml',
+    text: `object: move
+views:
+  bal:
+    type: report
+    group_by: ["a|-b"]
+    measures: [sum:qty, count, "sum:qty where kind=move", "count minus kind=out"]
+    totals: true
+`,
+  },
+  {
     path: 'views/sale.yaml',
     text: `object: sale
 views:
@@ -54,7 +77,7 @@ views:
 ]);
 if (!loaded.model) throw new Error(JSON.stringify(loaded.diagnostics));
 const model = loaded.model;
-const def = model.objects[0]!;
+const def = model.objects.find((o) => o.name === 'sale')!;
 const view = (name: string) => model.views!.find((v) => v.name === name) as ReportViewDef;
 
 let db: Db;
@@ -137,6 +160,24 @@ describe('reports', () => {
     await expect(
       rs.aggregate(boss, 'sale', { measures: [{ fn: 'sum', field: 'region.x' }] }),
     ).rejects.toMatchObject({ code: 'DA005' });
+  });
+
+  it('signs and conditions measures; a|-b groups count a row once per side (faz-10/02)', async () => {
+    for (const [kind, a, b, qty] of [
+      ['in', 'x', null, 10],
+      ['out', null, 'x', 3],
+      ['move', 'y', 'x', 4],
+    ] as const)
+      await rs.insert(boss, 'move', { kind, a, b, qty });
+    const move = model.objects.find((o) => o.name === 'move')!;
+    const bal = model.views!.find((v) => v.name === 'bal') as ReportViewDef;
+    const r = await runReport(rs, boss, move, bal);
+    if (Array.isArray(r)) throw new Error(JSON.stringify(r));
+    expect(r.rows).toEqual([
+      { keys: ['x'], values: ['3', 3, '-4', 1] },
+      { keys: ['y'], values: ['4', 1, '4', 1] },
+    ]);
+    expect(r.totals).toEqual(['7', 4, '0', 2]);
   });
 
   it('refuses groups, measures and paging at run time, and bad filters', async () => {

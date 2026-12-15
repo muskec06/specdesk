@@ -24,7 +24,12 @@ import type { Db, Row } from '../db/types.js';
 import { createFileService } from '../files/service.js';
 import type { FileStore } from '../files/store.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
-import { AGGREGATE_GROUPS, type AggregateQuery, type AggregateRow } from './aggregate.js';
+import {
+  AGGREGATE_GROUPS,
+  type AggregateGroup,
+  type AggregateQuery,
+  type AggregateRow,
+} from './aggregate.js';
 import { diffRecords, readAudit, writeAudit, type AuditAction, type AuditEntry } from './audit.js';
 import { DataError } from './errors.js';
 import { recordName } from './naming.js';
@@ -866,14 +871,22 @@ export function createRecordService(
       const o = info(object);
       const own = demand(o.def, ctx.roles, 'read') === 'own';
       const queryable = queryableFields(o.def);
-      const groups = query.groups ?? (query.group ? [query.group] : []);
+      const groups: AggregateGroup[] = query.groups ?? (query.group ? [query.group] : []);
       // `lines.item` / `sum:lines.quantity`: the rows of that child table, joined to their
       // parent, which keeps the tenant, delete and own-record rules (faz-10/01).
-      const dotted = [
-        ...groups.map((g) => g.field),
-        ...query.measures.flatMap((m) => (m.fn === 'count' ? [] : [m.field])),
+      const sided =
+        groups.find((g) => g.sides) ??
+        (query.sides ? { field: '', sides: query.sides } : undefined);
+      const named = [
+        ...(query.sides ?? []).map((x) => x.field),
+        ...groups.flatMap((g) => (g.sides ? g.sides.map((x) => x.field) : [g.field])),
+        ...query.measures.flatMap((m) => [
+          ...(m.fn === 'count' ? [] : [m.field]),
+          ...[...(m.where ?? []), ...(m.minus ?? [])].map((c) => c.field),
+        ]),
         ...(query.where ?? []).map((c) => c.field),
-      ].filter((f) => f.includes('.'));
+      ];
+      const dotted = named.filter((f) => f.includes('.'));
       const childName = dotted[0]?.split('.')[0];
       const childDef = childName
         ? o.def.fields.find((f) => f.name === childName && f.type === 'table')
@@ -915,19 +928,53 @@ export function createRecordService(
           throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
         where.push(condition(c, colType(c.field), col(c.field)));
       }
+      const conds = (list: readonly Condition[]): Sql =>
+        join(
+          list.map((c) => {
+            if (!known(c.field))
+              throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
+            return condition(c, colType(c.field), col(c.field));
+          }),
+          ' AND ',
+        );
+      if (sided && (sided.by || groups.filter((g) => g.sides).length > 1))
+        throw new DataError(object, 'DA005', 'one group over sides, without a date unit');
       const values = query.measures.map((m, i) => {
-        if (m.fn === 'count') return sql`count(*)::int8 AS ${ident(`v${i}`)}`;
+        const filter = m.where?.length ? sql` FILTER (WHERE ${conds(m.where)})` : sql``;
+        // Signed values (faz-10/02): `minus` rows and `-` sides count negative.
+        const signed = (x: Sql): Sql => {
+          const s = sided && m.fn !== 'count' ? sql`${x} * sd_s.sign` : x;
+          return m.minus?.length ? sql`CASE WHEN ${conds(m.minus)} THEN -(${s}) ELSE ${s} END` : s;
+        };
+        if (m.fn === 'count')
+          return m.minus?.length
+            ? sql`coalesce(sum(${signed(sql`1`)})${filter}, 0)::int8 AS ${ident(`v${i}`)}`
+            : sql`count(*)${filter}::int8 AS ${ident(`v${i}`)}`;
         if (!known(m.field))
           throw new DataError(`${object}.${m.field}`, 'DA005', `cannot aggregate '${m.field}'`);
+        if (sided && m.fn !== 'sum')
+          throw new DataError(
+            `${object}.${m.field}`,
+            'DA005',
+            `${m.fn} does not add up over sides`,
+          );
+        if (m.minus?.length && m.fn !== 'sum')
+          throw new DataError(`${object}.${m.field}`, 'DA005', `${m.fn} cannot take minus`);
         const fn = unsafeRaw(m.fn);
         const scale = fieldDef(m.field)?.scale;
         const expr =
           m.fn === 'avg' && scale !== undefined
-            ? sql`round(avg(${col(m.field)}), ${scale})`
-            : sql`${fn}(${col(m.field)})`;
+            ? sql`round(avg(${col(m.field)})${filter}, ${scale})`
+            : sql`${fn}(${signed(col(m.field))})${filter}`;
         return sql`(${expr})::text AS ${ident(`v${i}`)}`;
       });
       const keys = groups.map((g) => {
+        if (g.sides) {
+          for (const x of g.sides)
+            if (!known(x.field))
+              throw new DataError(`${object}.${x.field}`, 'DA005', `cannot group by '${x.field}'`);
+          return sql`sd_s.k::text`;
+        }
         if (!known(g.field))
           throw new DataError(`${object}.${g.field}`, 'DA005', `cannot group by '${g.field}'`);
         return g.by
@@ -938,9 +985,16 @@ export function createRecordService(
             }), 'YYYY-MM-DD')`
           : sql`${col(g.field)}::text`;
       });
-      const from = childTable
+      const base = childTable
         ? sql`${ref(childTable)} sd_c JOIN ${ref(o.table)} sd_p ON sd_c.parent_id = sd_p.id`
         : ref(o.table);
+      // A group over sides: each row once per side with a value (faz-10/02).
+      const from = sided?.sides
+        ? sql`${base} CROSS JOIN LATERAL (VALUES ${join(
+            sided.sides.map((x) => sql`(${col(x.field)}, ${unsafeRaw(String(x.sign))})`),
+          )}) AS sd_s(k, sign)`
+        : base;
+      if (sided) where.push(sql`sd_s.k IS NOT NULL`);
       const keyCols = keys.length
         ? join(keys.map((k, i) => sql`${k} AS ${ident(`sd_k${i}`)}`))
         : sql`NULL::text AS sd_k0`;

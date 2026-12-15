@@ -22,12 +22,13 @@ const CASES: [string, string][] = [
   ['move-new', '/stock_move/new'],
   ['balance-in', '/stock_move/views/balance_in'],
   ['in-by-item', '/stock_move/views/stock_in_by_item'],
+  ['balance', '/stock_move/views/stock_balance'],
 ];
 
 describe('examples/inventory', () => {
   it('checks clean', async () => {
     const r = await run(['check', APP]);
-    expect(r.stdout).toBe('ok inventory: 4 objects, 23 fields, 3 views, 1 page');
+    expect(r.stdout).toBe('ok inventory: 4 objects, 23 fields, 4 views, 1 page');
   });
 
   it.each(CASES)(
@@ -100,6 +101,40 @@ describe('examples/inventory', () => {
       await expect(
         svc.insert(ctx, 'stock_move', { kind: 'issue', lines: [{ item: bolt.id, quantity: '1' }] }),
       ).rejects.toThrow(/INV001/);
+
+      // Stock balance (faz-10/02): a transfer counts once per side, issues negative.
+      const side = await svc.insert(ctx, 'warehouse', { code: 'W2', name: 'Side' });
+      const finish = async (doc: Record<string, unknown>) => {
+        const m = await svc.insert(ctx, 'stock_move', doc);
+        const s = await svc.transition(ctx, 'stock_move', m.id, 'submit', m.version);
+        await svc.transition(ctx, 'stock_move', m.id, 'approve', s.version);
+      };
+      await finish({
+        kind: 'transfer',
+        from_warehouse: main.id,
+        to_warehouse: side.id,
+        lines: [{ item: bolt.id, quantity: '2' }],
+      });
+      await finish({
+        kind: 'issue',
+        from_warehouse: side.id,
+        lines: [{ item: bolt.id, quantity: '1' }],
+      });
+      const balance = model.views!.find((v) => v.name === 'stock_balance') as ReportViewDef;
+      const b = await runReport(svc, ctx, def, balance);
+      if (Array.isArray(b)) throw new Error(JSON.stringify(b));
+      const num = (x: unknown) => (x === null ? null : Number(x));
+      expect(b.rows.map((r) => [r.keys, r.values.map(num)])).toEqual([
+        [
+          [main.id, bolt.id],
+          [7.5, null, -2, 5.5],
+        ],
+        [
+          [side.id, bolt.id],
+          [null, -1, 2, 1],
+        ],
+      ]);
+      expect(b.totals!.map(num)).toEqual([7.5, -1, 0, 6.5]);
     } finally {
       await pg.close();
     }

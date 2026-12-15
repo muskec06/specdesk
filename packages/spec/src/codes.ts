@@ -342,6 +342,12 @@ export const CODES = {
     explain:
       "A report may group and sum the rows of one table field: '<table>.<field>' reads the child rows joined to their parent, plain names read the parent. All dotted names of a report must name the same table field.\nExample: 'measures: [sum:lines.quantity, sum:notes.hours]' -> 'measures: [sum:lines.quantity]'",
   },
+  VW010: {
+    title: 'wrong signed or sided report measure',
+    hint: 'minus and a|-b groups work with sum and count',
+    explain:
+      "A report measure may take ' where <filter>' (only matching rows) and ' minus <filter>' (matching rows count negative, sum and count only). A group 'a|-b' counts each row once per side with a value, '-' sides negative; the sides are fields of one type, and only sum and count add up over them.\nExample: 'group_by: [to_warehouse|-from_warehouse]', 'measures: [sum:lines.quantity]' -> stock per warehouse",
+  },
   PK001: {
     title: 'package not found',
     hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',

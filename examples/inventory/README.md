@@ -34,9 +34,9 @@ Fixed in faz-9/08b:
 2. `hook_write` printed Node's ExperimentalWarning, which reads like an error. Silenced.
 
 For the next phase (larger):
-3. Reports cannot group or sum child-table rows (`lines.item`, `sum:lines.quantity` →
-   VW002), and there are no signed or conditional measures. A true stock balance per item
-   and warehouse is not expressible; the app has two header-level reports (in, out) instead.
+3. ~~Reports cannot group or sum child-table rows, and there are no signed or conditional
+   measures.~~ Done in faz-10/01 and 10/02: `stock_balance` groups by
+   `to_warehouse|-from_warehouse` and `lines.item`, with `where kind=…` measures.
 4. Link values must be record ids: inserting a move means copying ids from earlier output.
    Allow a link by title or unique field (e.g. `item: B-10`) in data tools and imports.
 5. `data transition` needs the current version; a "latest" default would save a call.

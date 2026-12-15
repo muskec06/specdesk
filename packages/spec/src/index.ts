@@ -41,3 +41,11 @@ export { checkTranslations, textEntries, type TextEntry } from './i18n.js';
 export * from './transitions.js';
 export * from './cron.js';
 export * from './files.js';
+export {
+  MEASURE_FNS,
+  parseMeasure,
+  parseSides,
+  type MeasureFn,
+  type MeasureParts,
+  type Side,
+} from './measure.js';

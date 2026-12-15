@@ -34,3 +34,11 @@ export {
   type Blocker,
 } from './transitions.js';
 export * from './files.js';
+export {
+  MEASURE_FNS,
+  parseMeasure,
+  parseSides,
+  type MeasureFn,
+  type MeasureParts,
+  type Side,
+} from './measure.js';

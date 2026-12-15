@@ -18,3 +18,7 @@ views:
     filter: "lines.qty[gt]=1&checks.by=x"
     group_by: [lines.item, status.x, lines.nope]
     measures: ["sum:lines.qty", "sum:checks.by"]
+  signed:
+    type: report
+    group_by: ["supplier|-status", "date|received_at:month", "supplier|-supplier"]
+    measures: ["avg:total minus status=draft", "sum:total where stauts=draft", "max:total", "sum:total whereas x"]

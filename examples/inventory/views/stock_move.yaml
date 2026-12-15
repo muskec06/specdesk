@@ -21,3 +21,14 @@ views:
     group_by: [to_warehouse, lines.item]
     measures: ["sum:lines.quantity"]
     totals: true
+  stock_balance:
+    type: report
+    label: Stock balance per warehouse and item (done)
+    filter: status=done
+    group_by: ["to_warehouse|-from_warehouse", lines.item]
+    measures:
+      - { measure: "sum:lines.quantity where kind=receipt", label: Received }
+      - { measure: "sum:lines.quantity where kind=issue", label: Issued }
+      - { measure: "sum:lines.quantity where kind=transfer", label: Transferred }
+      - { measure: "sum:lines.quantity", label: Balance }
+    totals: true
