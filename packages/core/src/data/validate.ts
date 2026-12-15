@@ -51,6 +51,14 @@ export const VALIDATION_CODES = {
     title: 'files are uploaded, not written',
     hint: 'upload with POST /api/v1/<object>/<id>/files/<field>',
   },
+  DV019: {
+    title: 'no record with this key',
+    hint: 'give the id, record name, title or a unique field value of an existing record',
+  },
+  DV020: {
+    title: 'key matches several records',
+    hint: 'give the id or a unique field value',
+  },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;
 

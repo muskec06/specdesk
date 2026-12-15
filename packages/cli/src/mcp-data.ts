@@ -18,6 +18,7 @@ import {
   loadHooks,
   parseQuery,
   ValidationError,
+  isUuid,
   type Ctx,
   type Db,
 } from '@specdesk/core';
@@ -161,7 +162,7 @@ export function registerDataTools(
     'data',
     {
       description:
-        'Records as the app user: list (query "status=draft&sort=-x"), get, insert, update/transition (+version), import (csv).',
+        'Records as the app user: list (query "status=draft&sort=-x"), get, insert, update (+version), transition, import (csv); id or key.',
       inputSchema: {
         op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'import']),
         object: z.string(),
@@ -209,7 +210,7 @@ async function dataCall(
     return fail('import needs csv', 'header row, then one row per record');
   if (a.op !== 'list' && a.op !== 'insert' && a.op !== 'import' && !a.id)
     return fail(`${a.op} needs id`, 'list to find ids');
-  if ((a.op === 'update' || a.op === 'transition') && a.version === undefined)
+  if (a.op === 'update' && a.version === undefined)
     return fail(`${a.op} needs version`, 'the v<n> of get or list');
   if (a.op === 'transition' && !a.name)
     return fail('transition needs name', 'objects shows transitions');
@@ -233,6 +234,19 @@ async function dataCall(
     const svc = createRecordService(db, model, { hooks });
     const one = (d: Record<string, unknown>) => ok(recordText(model, o.name, d));
     try {
+      // A record name (SM-2026-0001) stands for the id (faz-10/03).
+      if (a.id && !isUuid(a.id)) {
+        const hit = await svc.list(ctx, o.name, {
+          filter: { record_name: a.id },
+          limit: 2,
+        });
+        if (hit.rows.length !== 1)
+          return fail(
+            `${hit.rows.length ? 'several' : 'no'} ${o.name} '${a.id}'`,
+            'give the id or the record name from list',
+          );
+        a = { ...a, id: hit.rows[0]!.id };
+      }
       switch (a.op) {
         case 'list': {
           const q = parseQuery(o, new URLSearchParams(a.query ?? 'limit=20'));
@@ -256,7 +270,7 @@ async function dataCall(
         case 'update':
           return one(await svc.update(ctx, o.name, a.id!, { ...a.values, version: a.version! }));
         case 'transition':
-          return one(await svc.transition(ctx, o.name, a.id!, a.name!, a.version!));
+          return one(await svc.transition(ctx, o.name, a.id!, a.name!, a.version));
         case 'import': {
           const table = parseCsv(a.csv!);
           if (table instanceof DataError) return errorText(table);

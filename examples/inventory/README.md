@@ -37,9 +37,10 @@ For the next phase (larger):
 3. ~~Reports cannot group or sum child-table rows, and there are no signed or conditional
    measures.~~ Done in faz-10/01 and 10/02: `stock_balance` groups by
    `to_warehouse|-from_warehouse` and `lines.item`, with `where kind=…` measures.
-4. Link values must be record ids: inserting a move means copying ids from earlier output.
-   Allow a link by title or unique field (e.g. `item: B-10`) in data tools and imports.
-5. `data transition` needs the current version; a "latest" default would save a call.
+4. ~~Link values must be record ids.~~ Done in faz-10/03: a link takes an id, record name,
+   title or unique value (`item: B-10`) in the API, data tools and imports.
+5. ~~`data transition` needs the current version.~~ Done in faz-10/03: without a version it
+   runs on the latest, and `id` may be the record name. A rerun build (round 2) copied no ids.
 6. The menu takes objects and pages only; a report view cannot be a menu entry.
 7. No exclusive minimum (`quantity > 0`); the rule lives in the hook.
 8. `spec_write` of `app.yaml` after `scaffold app` dropped `currency` (now reported, after

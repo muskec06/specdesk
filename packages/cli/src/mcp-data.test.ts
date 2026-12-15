@@ -110,12 +110,12 @@ describe('specdesk mcp (database and data tools)', () => {
     expect(po.text).toMatch(
       /\n {2}lines\[0\] item=\S+ qty=2.000 price=5.00 tax_rate=20.00 amount=10.00$/,
     );
+    // By record name, on the latest version (faz-10/03).
     const sent = await call('data', {
       op: 'transition',
       object: 'purchase_order',
-      id: id(po.text),
+      id: /PO-\d{4}-\d{5}/.exec(po.text)![0],
       name: 'submit',
-      version: 1,
     });
     expect(sent.text).toMatch(/ v2 .*status=pending_approval/);
     const listed = await call('data', {

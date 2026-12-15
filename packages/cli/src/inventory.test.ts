@@ -120,6 +120,32 @@ describe('examples/inventory', () => {
         from_warehouse: side.id,
         lines: [{ item: bolt.id, quantity: '1' }],
       });
+      // Links by key and a transition on the latest version (faz-10/03).
+      const keyed = await svc.insert(ctx, 'stock_move', {
+        kind: 'receipt',
+        to_warehouse: 'w2',
+        lines: [{ item: ' Bolt ', quantity: '1' }],
+      });
+      expect([keyed['to_warehouse'], (keyed['lines'] as { item: string }[])[0]!.item]).toEqual([
+        side.id,
+        bolt.id,
+      ]);
+      await svc.insert(ctx, 'item', { sku: 'B-11', name: 'Bolt' });
+      await expect(
+        svc.insert(ctx, 'stock_move', {
+          kind: 'receipt',
+          to_warehouse: 'W9',
+          lines: [{ item: 'Bolt', quantity: '1' }],
+        }),
+      ).rejects.toMatchObject({
+        issues: [
+          { target: 'stock_move.to_warehouse', code: 'DV019' },
+          { target: 'stock_move.lines[0].item', code: 'DV020' },
+        ],
+      });
+      const sub = await svc.transition(ctx, 'stock_move', keyed.id, 'submit', undefined);
+      expect(sub['status']).toBe('submitted');
+
       const balance = model.views!.find((v) => v.name === 'stock_balance') as ReportViewDef;
       const b = await runReport(svc, ctx, def, balance);
       if (Array.isArray(b)) throw new Error(JSON.stringify(b));

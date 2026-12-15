@@ -100,7 +100,8 @@ export interface RecordService {
     object: string,
     id: string,
     name: string,
-    version: number,
+    /** The version read; undefined runs on the latest version (no conflict check). */
+    version: number | undefined,
     opts?: { now?: Date },
   ): Promise<Doc>;
   /** Transitions from the record's current state, each with what blocks it for `ctx`. */
@@ -282,6 +283,81 @@ export function createRecordService(
   }
 
   /** Throws ValidationError for schema issues and for links outside the tenant (DV010). */
+  /**
+   * Links by key (faz-10/03): a link value that is not an id is looked up in the target's
+   * record name, title field and unique fields (case and outer spaces ignored).
+   */
+  async function resolveKeys(
+    ctx: Ctx,
+    object: string,
+    def: ObjectDef,
+    input: Input,
+  ): Promise<{ input: Input; issues: FieldIssue[] }> {
+    const issues: FieldIssue[] = [];
+    const cache = new Map<string, Promise<{ id: string; name: string }[]>>();
+    const lookup = (to: string, key: string) => {
+      const k = `${to}\u0000${key.trim().toLowerCase()}`;
+      if (!cache.has(k)) {
+        const t = objects.get(to)!;
+        const cols = [
+          'record_name',
+          ...t.def.fields
+            .filter((f) => (f.unique || f.name === t.def.title_field) && f.type !== 'table')
+            .map((f) => f.name),
+        ];
+        const v = key.trim().toLowerCase();
+        cache.set(
+          k,
+          db.query<{ id: string; name: string }>(
+            sql`SELECT id, record_name AS name FROM ${ref(t.table)} WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND (${join(
+              [...new Set(cols)].map((c) => sql`lower(trim(${ident(c)}::text)) = ${v}`),
+              ' OR ',
+            )}) ORDER BY record_name LIMIT 6`,
+          ),
+        );
+      }
+      return cache.get(k)!;
+    };
+    const resolve = async (fields: readonly Field[], row: Input, at: string): Promise<Input> => {
+      const out: Input = { ...row };
+      for (const f of fields) {
+        const v = row[f.name];
+        if (f.type !== 'link' || typeof v !== 'string' || !v.trim() || isUuid(v)) continue;
+        if (!f.to || f.to === 'user' || !objects.has(f.to)) continue;
+        const hits = await lookup(f.to, v);
+        if (hits.length === 1) out[f.name] = hits[0]!.id;
+        else
+          issues.push(
+            hits.length
+              ? {
+                  target: `${at}.${f.name}`,
+                  code: 'DV020',
+                  message: `'${v}' matches ${hits.length > 5 ? 'more than 5' : hits.length} ${f.to} records: ${hits
+                    .slice(0, 5)
+                    .map((h) => `${h.name} (${h.id})`)
+                    .join(', ')}`,
+                }
+              : { target: `${at}.${f.name}`, code: 'DV019', message: `no ${f.to} '${v}'` },
+          );
+      }
+      return out;
+    };
+    let out = await resolve(def.fields, input, object);
+    for (const t of def.fields)
+      if (t.type === 'table' && Array.isArray(out[t.name]))
+        out = {
+          ...out,
+          [t.name]: await Promise.all(
+            (out[t.name] as Input[]).map((r, i) =>
+              r && typeof r === 'object'
+                ? resolve(t.fields ?? [], r, `${object}.${t.name}[${i}]`)
+                : r,
+            ),
+          ),
+        };
+    return { input: out, issues };
+  }
+
   async function checkLinks(tx: Db, ctx: Ctx, checked: Validated): Promise<void> {
     const issues = [...checked.issues];
     const byObject = new Map<string, Set<string>>();
@@ -620,7 +696,14 @@ export function createRecordService(
     async insert(ctx, object, input, opts = {}) {
       const o = info(object);
       demand(o.def, ctx.roles, 'create');
-      const checked = validateRecord(o.def, input, 'insert', opts);
+      const keyed = await resolveKeys(ctx, object, o.def, input);
+      const checked = validateRecord(o.def, keyed.input, 'insert', opts);
+      // A key that did not resolve reports itself, not as a wrong id.
+      const keyTargets = new Set(keyed.issues.map((i) => i.target));
+      checked.issues = [
+        ...checked.issues.filter((i) => !keyTargets.has(i.target)),
+        ...keyed.issues,
+      ];
       if (o.def.workflow) checked.values[o.def.workflow.field] = o.def.workflow.initial;
       const id = uuidv7();
       return db.transaction(async (tx) => {
@@ -679,7 +762,14 @@ export function createRecordService(
       const scope = rowScope(ctx, demand(o.def, ctx.roles, 'update'));
       checkId(object, id);
       const { version, ...rest } = patch;
-      const checked = validateRecord(o.def, rest, 'update', opts);
+      const keyed = await resolveKeys(ctx, object, o.def, rest);
+      const checked = validateRecord(o.def, keyed.input, 'update', opts);
+      // A key that did not resolve reports itself, not as a wrong id.
+      const keyTargets = new Set(keyed.issues.map((i) => i.target));
+      checked.issues = [
+        ...checked.issues.filter((i) => !keyTargets.has(i.target)),
+        ...keyed.issues,
+      ];
       return db.transaction(async (tx) => {
         await checkLinks(tx, ctx, checked);
         const before = await read(tx, ctx, object, id, scope);
@@ -702,7 +792,7 @@ export function createRecordService(
       return db.transaction(async (tx) => {
         const before = await read(tx, ctx, object, id, scope);
         if (!before) throw new DataError(object, 'DA003', `record ${id} not found`);
-        if (before.version !== version)
+        if (version !== undefined && before.version !== version)
           throw new DataError(
             object,
             'DA004',
@@ -736,7 +826,7 @@ export function createRecordService(
           id,
           checked.values,
           before,
-          version,
+          version ?? before.version,
           sql``,
           now,
           t.name,

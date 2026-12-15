@@ -18,4 +18,4 @@
 | `hook_write` | Write hooks/\<object\|_shared\|_jobs\>.ts; returns HK002 or check. | `path`: string, `code`: string, `dry_run?`: boolean |
 | `db_plan` | Migration plan from the database to the spec. | `allow_destructive?`: boolean |
 | `db_apply` | Migrate the database to the spec. | `allow_destructive?`: boolean |
-| `data` | Records as the app user: list (query "status=draft&sort=-x"), get, insert, update/transition (+version), import (csv). | `op`: list\|get\|insert\|update\|transition\|import, `object`: string, `id?`: string, `query?`: string, `values?`: object, `name?`: string, `version?`: integer, `csv?`: string, `upsert?`: string, `dry_run?`: boolean |
+| `data` | Records as the app user: list (query "status=draft&sort=-x"), get, insert, update (+version), transition, import (csv); id or key. | `op`: list\|get\|insert\|update\|transition\|import, `object`: string, `id?`: string, `query?`: string, `values?`: object, `name?`: string, `version?`: integer, `csv?`: string, `upsert?`: string, `dry_run?`: boolean |

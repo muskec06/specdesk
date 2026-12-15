@@ -318,7 +318,7 @@ async function convert(
   }
 }
 
-/** A link cell (id, record_name or title) → the target id; titles are read once per target. */
+/** A link cell (id, record_name, title or unique value) → the target id; read once per target. */
 async function resolveLink(
   svc: RecordService,
   ctx: Ctx,
@@ -337,8 +337,12 @@ async function resolveLink(
       const { rows } = await svc.list(ctx, to, { limit: LIST_LIMIT.max, offset });
       for (const d of rows as Doc[]) {
         const keys = new Set([norm(d.record_name)]);
-        const tv = target?.title_field ? d[target.title_field] : undefined;
-        if (tv !== undefined && tv !== null && tv !== '') keys.add(norm(String(tv)));
+        // Title and unique fields (faz-10/03) name a record too.
+        for (const f of target?.fields ?? []) {
+          if (!f.unique && f.name !== target?.title_field) continue;
+          const tv = d[f.name];
+          if (tv !== undefined && tv !== null && tv !== '') keys.add(norm(String(tv)));
+        }
         for (const k of keys) byTitle.set(k, [...(byTitle.get(k) ?? []), d.id]);
       }
       if (rows.length < LIST_LIMIT.max) break;

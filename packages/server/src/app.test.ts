@@ -126,6 +126,26 @@ describe('REST API', () => {
     );
   });
 
+  it('takes a link as a record name, title or unique value (faz-10/03)', async () => {
+    const sup = await call('buyer', 'POST', '/supplier', {
+      supplier_name: 'Keyed Co',
+      tax_id: 'TX-77',
+    });
+    await call('buyer', 'POST', '/item', { item_code: 'KEY-1', item_name: 'Key', unit: 'pcs' });
+    const supplierId = (sup.body['data'] as { id: string }).id;
+    const po = await call('buyer', 'POST', '/purchase_order', {
+      supplier: 'tx-77',
+      lines: [{ item: 'KEY-1', qty: '2', price: '3' }],
+    });
+    expect(po.status).toBe(201);
+    expect(po.body['data']).toMatchObject({ supplier: supplierId });
+    const bad = await call('buyer', 'POST', '/purchase_order', {
+      supplier: 'Nobody Ltd',
+      lines: [{ item: 'KEY-1', qty: '1', price: '1' }],
+    });
+    expect(firstError(bad)).toBe("422 purchase_order.supplier DV019 no supplier 'Nobody Ltd'");
+  });
+
   it('lists with the query language', async () => {
     for (const code of ['A-1', 'A-2', 'B-1']) {
       await call('buyer', 'POST', '/item', { item_code: code, item_name: code, unit: 'pcs' });

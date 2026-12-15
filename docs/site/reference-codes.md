@@ -123,6 +123,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV016 | transition condition not met | change the record so the transition's if holds |
 | DV017 | field required for transition | fill the field, then run the transition again |
 | DV018 | files are uploaded, not written | upload with POST /api/v1/\<object\>/\<id\>/files/\<field\> |
+| DV019 | no record with this key | give the id, record name, title or a unique field value of an existing record |
+| DV020 | key matches several records | give the id or a unique field value |
 
 ## DA — Data
 
