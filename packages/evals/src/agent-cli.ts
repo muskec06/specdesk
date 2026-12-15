@@ -2,7 +2,7 @@
 /**
  * Command-line bridge to the eval tools (D-090), for agents that can run shell commands but
  * cannot attach an MCP server (e.g. a Claude Code subagent). State lives in a work dir:
- *   prepare <task> <wd>        copy or scaffold the task's app into <wd>/app
+ *   prepare <task|file.yaml> <wd>   copy or scaffold the task's app into <wd>/app
  *   brief <wd>                 the task brief, its call limit and the guide (the agent's prompt)
  *   tools <wd>                 list the MCP tools with their arguments
  *   call <wd> <tool> '<json>'  call one tool (logged to <wd>/calls.jsonl)
@@ -19,7 +19,7 @@ import {
   type TaskResult,
 } from './harness.js';
 import { guide } from '@specdesk/cli';
-import { loadTasks, type Task } from './task.js';
+import { loadTasks, parseTask, type Task } from './task.js';
 
 const PKG = resolve(import.meta.dirname, '..');
 const REPO = resolve(PKG, '../..');
@@ -33,6 +33,9 @@ interface Logged {
 }
 
 async function findTask(name: string): Promise<Task> {
+  // A path to a task file outside the eval set (one-off builds such as faz-9/08b).
+  if (name.endsWith('.yaml') && existsSync(name))
+    return parseTask(readFileSync(name, 'utf8'), name);
   const t = (await loadTasks(join(PKG, 'tasks'))).find((x) => x.task.task === name);
   if (!t) throw new Error(`no task '${name}'`);
   return t.task;
@@ -69,7 +72,8 @@ async function main(argv: string[]): Promise<number> {
     const wd = resolve(a2);
     mkdirSync(wd, { recursive: true });
     await prepareApp(task, join(wd, 'app'), REPO);
-    writeFileSync(join(wd, 'task.json'), JSON.stringify({ task: task.task, started: Date.now() }));
+    const ref = a1.endsWith('.yaml') ? resolve(a1) : task.task;
+    writeFileSync(join(wd, 'task.json'), JSON.stringify({ task: ref, started: Date.now() }));
     console.log(`prepared ${task.task} in ${wd}`);
     return 0;
   }

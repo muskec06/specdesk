@@ -1,0 +1,29 @@
+task: inventory-build
+brief: |
+  Build an inventory app named `inventory` for the roles storekeeper and manager.
+  - `warehouse`: code (required, unique), name (required), address.
+  - `item`: sku (required, unique), name (required), unit (pcs, kg or l), reorder_level.
+  - `stock_move`: a document with a date, a kind (receipt, issue or transfer), a
+    from_warehouse and a to_warehouse, an optional supplier taken from the bundled
+    `contacts` package, a note, and lines (item required, quantity above 0). Its status
+    moves draft -> submitted -> done: storekeepers submit, managers approve to done, and
+    managers get a notification when a move is submitted. Storekeepers may not delete moves.
+  - Rules: a receipt needs to_warehouse, an issue needs from_warehouse, a transfer needs
+    both and they must differ (write this as a hook).
+  - A report of the stock balance per item and warehouse (receipts add, issues remove,
+    transfers move); if the spec cannot express it exactly, get as close as you can and
+    say what is missing.
+  - An overview dashboard: number of draft moves, number of items, and moves per month.
+  - Menu: warehouses and items under "Master data", moves under "Operations".
+  - Apply the database and insert a little data: 2 warehouses, 3 items, one receipt with
+    two lines that you submit and approve.
+  When done, list anything you could not express or that the tools made hard.
+start: empty
+limits: { calls: 80 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - render: /
+    contains: [Warehouse, Item, Stock Move]
+  - render: /stock_move/new
+    contains: ['Status: Draft']
