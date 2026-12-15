@@ -1,0 +1,6 @@
+# Page order of the docs site (D-121). Every page in docs/site is listed once.
+- index.md
+- install.md
+- first-app.md
+- concepts.md
+- deploy.md

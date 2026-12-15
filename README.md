@@ -51,6 +51,7 @@ pnpm specdesk render --text <app-dir> /<object>   # print a screen as text (samp
 pnpm smoke:ui                          # browser smoke test of the built UI (screenshots in smoke-out/)
 pnpm --filter @specdesk/ui build:app   # build the web UI that serve hosts
 pnpm --filter @specdesk/ui exec vite   # UI dev server (proxies /api to :3000; /gallery.html shows components)
+pnpm docs:build                        # docs site from docs/site into docs-dist/ (links checked)
 python3 scripts/progress.py   # step progress and test count
 ```
 
@@ -77,5 +78,5 @@ docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin init /app 
 
 The image serves the app directory at `/app` (mount it or copy it in a derived image),
 applies schema changes on start (`--migrate`), keeps attachments in `/data/files` and
-answers `GET /api/v1/_health`. Settings, logs and shutdown: [docs/deploy.md](docs/deploy.md).
+answers `GET /api/v1/_health`. Settings, logs and shutdown: [docs/site/deploy.md](docs/site/deploy.md).
 `scripts/docker-check.sh` is the CI check of the image.

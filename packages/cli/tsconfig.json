@@ -6,6 +6,7 @@
     { "path": "../spec" },
     { "path": "../core" },
     { "path": "../server" },
-    { "path": "../ui" }
+    { "path": "../ui" },
+    { "path": "../docs" }
   ]
 }

@@ -82,7 +82,7 @@ describe('serve settings (D-119)', () => {
   });
 
   it('documents every setting in docs/deploy.md', () => {
-    const doc = readFileSync(new URL('../../../docs/deploy.md', import.meta.url), 'utf8');
+    const doc = readFileSync(new URL('../../../docs/site/deploy.md', import.meta.url), 'utf8');
     for (const s of SETTINGS) expect(doc).toContain(`| \`${s.env}\` |`);
   });
 });

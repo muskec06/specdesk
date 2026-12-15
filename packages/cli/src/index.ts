@@ -20,6 +20,7 @@ import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
 import { dataCommand } from './data.js';
 import { serveCommand } from './serve.js';
 import { cliVersion } from './version.js';
+import { DOCS_CODES } from '@specdesk/docs';
 import { API_CODES, toOpenApi } from '@specdesk/server';
 import {
   BACKUP_CODES,
@@ -260,6 +261,7 @@ export function allCodes(): Map<string, CodeInfo> {
     MIGRATION_CODES,
     PLATFORM_CODES,
     BACKUP_CODES,
+    DOCS_CODES,
     API_CODES,
     UI_CODES,
   ];

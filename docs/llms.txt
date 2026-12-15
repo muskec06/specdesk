@@ -56,7 +56,7 @@ Types: text longtext int decimal money bool date datetime select link attachment
 ## Code families
 SD spec, EX expressions, VW views, WF workflows, HK hooks, JB jobs, SC scaffold, FL files,
 DV validation, DA data, IM import, PE permissions, QL list queries, MG migrations, PL platform, AU/AP API,
-ST studio, UI browser, IN translations (warnings), BK backups.
+ST studio, UI browser, IN translations (warnings), BK backups, DC docs site.
 
 ## Routes for render
 / (navigation), /<object>, /<object>/new, /<object>/@1 (first record), /<object>/views/<view>,

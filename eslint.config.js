@@ -6,7 +6,14 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/dist-app/**', '**/node_modules/**', 'coverage/**', 'smoke-out/**'],
+    ignores: [
+      '**/dist/**',
+      '**/dist-app/**',
+      '**/node_modules/**',
+      'coverage/**',
+      'smoke-out/**',
+      'docs-dist/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.strict,

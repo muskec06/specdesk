@@ -7,6 +7,7 @@
     { "path": "packages/ui" },
     { "path": "packages/cli" },
     { "path": "packages/evals" },
+    { "path": "packages/docs" },
     { "path": "examples/purchasing" },
     { "path": "examples/purchasing/hooks" }
   ]

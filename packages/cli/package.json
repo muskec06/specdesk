@@ -23,6 +23,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@specdesk/core": "workspace:*",
+    "@specdesk/docs": "workspace:*",
     "@specdesk/server": "workspace:*",
     "@specdesk/spec": "workspace:*",
     "@specdesk/ui": "workspace:*",

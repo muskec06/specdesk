@@ -1,0 +1,91 @@
+# Concepts
+
+An app is a folder:
+
+```text
+app.yaml              name, roles, languages, company
+objects/<name>.yaml   one object: fields, permissions, hooks, workflow
+views/<name>.yaml     the views of an object (list, form, kanban, report, ...)
+views/_app.yaml       the menu and dashboard pages
+hooks/<name>.ts       business rules called by name from the spec
+assets/               logo and other files for print formats
+```
+
+`specdesk schema` prints the whole spec language on one page; `specdesk schema views`
+and `specdesk schema workflow` cover views and workflows.
+
+## Objects and fields
+
+An object becomes a table with `id`, `tenant_id`, `version` and audit columns added.
+Field types are `text`, `longtext`, `int`, `decimal`, `money`, `bool`, `date`,
+`datetime`, `select`, `link`, `attachment` and `table` (child rows such as order lines).
+Fields can be `required`, have a `default`, be `computed` from an expression
+(`qty * price`, `sum(lines.amount)`) or `fetch` a value from a linked record.
+
+Every record belongs to a tenant: one database serves many companies, and no query can
+reach another tenant's rows.
+
+## Permissions
+
+Each object lists what each role may do:
+
+```yaml
+permissions:
+  buyer: [read, create, update, delete]
+  approver: [read, update]
+  requester: [read]
+```
+
+`all` stands for every action. The API, the UI and the agent tools apply the same rules.
+
+## Views
+
+Views live in `views/<object>.yaml`. `list` and `form` replace the defaults; any other
+name adds a tab at `/<object>/views/<name>`:
+
+| Type | Shows |
+| --- | --- |
+| `list` | columns, sort, filter, page size |
+| `form` | sections and tabs, show/require rules, related lists |
+| `kanban` | cards grouped by a select field |
+| `calendar` | records on their dates |
+| `master_detail` | a list with the selected record beside it |
+| `report` | groups, measures, totals and a chart |
+| `print` | a print format, also as PDF |
+
+Dashboard pages with KPI, chart, list and link blocks are defined in `views/_app.yaml`.
+
+## Workflows
+
+A workflow moves a record between the states of a select field through named
+transitions, each limited to roles and optionally guarded by a condition:
+
+```yaml
+workflow:
+  field: status
+  final: [received, cancelled]
+  transitions:
+    approve:
+      from: pending_approval
+      to: approved
+      roles: [approver]
+      if: grand_total > 0
+      set: { approved_by: $user, approved_at: now() }
+      notify: [{ to: $creator, title: "{record_name} was approved" }]
+```
+
+Transitions appear as buttons on the form, as API calls and as agent tools.
+
+## Hooks
+
+Hooks are TypeScript functions in `hooks/<object>.ts`, bound by event
+(`before_save`, `after_save`, `before_delete`, `after_delete`) or by a workflow
+transition. They receive a context to read and write records, fail with a located
+message, notify users and attach PDFs. The server imports the file as is: plain
+TypeScript with erasable syntax only, no build step.
+
+## Agents
+
+`specdesk guide` prints a short guide for AI agents, and `specdesk mcp <app>` serves the
+app's data and spec editing as MCP tools. Agents use the same loop as people:
+change a file, `specdesk check`, `specdesk render --text`, repeat.

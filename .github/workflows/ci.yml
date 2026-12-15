@@ -15,6 +15,9 @@ jobs:
       - run: pnpm test
       - run: pnpm -s specdesk check examples/purchasing
       - run: pnpm -s --filter @specdesk/ui build:app
+      - run: pnpm -s docs:build
+      - uses: actions/upload-artifact@v4
+        with: { name: docs-site, path: docs-dist, retention-days: 14 }
   docker:
     runs-on: ubuntu-latest
     steps:

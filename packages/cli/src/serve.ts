@@ -30,7 +30,7 @@ import { configText, serveConfig } from './config.js';
 import { createStudioBackend } from './studio.js';
 
 export const SERVE_USAGE =
-  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--files <dir>] [--studio [--studio-role <role>]] [--print-config]  (settings: docs/deploy.md)';
+  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--files <dir>] [--studio [--studio-role <role>]] [--print-config]  (settings: docs/site/deploy.md)';
 
 /** The built UI next to the installed @specdesk/ui package, if it was built. */
 export function builtUiDir(): string | undefined {
