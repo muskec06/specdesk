@@ -36,6 +36,12 @@ export const SETTINGS: readonly Setting[] = [
   { env: 'PUBLIC_URL', default: '-', about: 'public address; https makes cookies Secure' },
   { env: 'LOG_LEVEL', default: 'info in production, else warn', about: LOG_LEVELS.join('|') },
   { env: 'TRUST_PROXY', default: 'false', about: 'true, a hop count or addresses' },
+  {
+    env: 'DEMO_RESET_MINUTES',
+    flag: '--demo',
+    default: '60',
+    about: 'demo mode: data reset interval (0: never)',
+  },
 ];
 
 export interface ServeFlags {

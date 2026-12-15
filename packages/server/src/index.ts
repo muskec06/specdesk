@@ -15,3 +15,4 @@ export {
   type StudioWriteResult,
 } from './studio.js';
 export { createAppHost, type AppHost } from './host.js';
+export { DEMO_MAX_UPLOAD, WriteLimiter, demoRoutes, type DemoOptions } from './demo.js';

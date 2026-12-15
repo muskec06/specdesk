@@ -211,6 +211,9 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AP001 | invalid request body | send a JSON object |
 | AP002 | version required | send the record version in the body or an If-Match header |
 | AP003 | no such route | see GET /api/v1/_spec for objects |
+| AP004 | too many writes | the demo limits writes per address; wait a minute |
+| AP005 | off in demo mode | API keys, the studio and outgoing email are off in a demo; run your own server for them |
+| AP006 | upload too large | send a smaller file |
 | AP500 | internal error | the server log has details |
 | AP501 | hook failed | fix the hook named in the message; the write was rolled back |
 

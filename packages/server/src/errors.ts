@@ -38,6 +38,17 @@ export const API_CODES = {
     hint: 'send the record version in the body or an If-Match header',
   },
   AP003: { status: 404, title: 'no such route', hint: 'see GET /api/v1/_spec for objects' },
+  AP004: {
+    status: 429,
+    title: 'too many writes',
+    hint: 'the demo limits writes per address; wait a minute',
+  },
+  AP005: {
+    status: 403,
+    title: 'off in demo mode',
+    hint: 'API keys, the studio and outgoing email are off in a demo; run your own server for them',
+  },
+  AP006: { status: 413, title: 'upload too large', hint: 'send a smaller file' },
   ST001: {
     status: 400,
     title: 'not a studio file',

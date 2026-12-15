@@ -17,6 +17,8 @@ export function fileRoutes(
   model: SpecModel,
   files: FileService,
   object: (name: string) => ObjectDef,
+  /** Upload cap (demo mode, D-123); the field's max_size applies too. */
+  maxUpload?: number,
 ) {
   const limit = Math.max(
     DEFAULT_MAX_FILE_SIZE,
@@ -38,6 +40,8 @@ export function fileRoutes(
         const body = req.body;
         if (!Buffer.isBuffer(body) || body.byteLength === 0)
           throw new ApiError('body', 'AP001', 'send the file bytes as the request body');
+        if (maxUpload !== undefined && body.byteLength > maxUpload)
+          throw new ApiError('body', 'AP006', `uploads are limited to ${maxUpload} bytes here`);
         const type = String(req.headers['content-type'] ?? '')
           .split(';')[0]!
           .trim()

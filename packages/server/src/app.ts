@@ -32,12 +32,14 @@ import type { ObjectDef, SpecModel } from '@specdesk/spec';
 import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import { LoginLimiter, PUBLIC_ROUTES, authRoutes } from './auth.js';
+import { LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
+import { SESSION_TTL_SECONDS } from '@specdesk/core';
 import { API_PREFIX, APP_ASSETS, SESSION_COOKIE } from './constants.js';
 import { ApiError, QueryError, toHttp } from './errors.js';
 import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
 import { studioRoutes, type StudioOptions } from './studio.js';
+import { DEMO_MAX_UPLOAD, demoRoutes, type DemoOptions } from './demo.js';
 
 export interface ServerOptions {
   db: Db;
@@ -54,6 +56,8 @@ export interface ServerOptions {
   secureCookies?: boolean;
   /** Version shown by /_health. */
   version?: string;
+  /** Demo mode (D-123): one-click demo sign-in, write limit, upload cap, no keys. */
+  demo?: DemoOptions;
   /** Login failure limiter; one per server by default. */
   limiter?: LoginLimiter;
   /** Built UI (packages/ui/dist-app) served at `/` with SPA fallback; off when unset. */
@@ -213,6 +217,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         req.ctx = { tenantId: ctx.tenantId, userId: ctx.userId, roles: ctx.roles };
         req.auth = { tokenId: ctx.tokenId, kind: ctx.kind };
       });
+      if (opts.demo)
+        demoRoutes(api, platform, opts.demo, (req, token) =>
+          cookie(req, token, SESSION_TTL_SECONDS, opts.secureCookies ?? false),
+        );
       authRoutes(
         api,
         platform,
@@ -220,6 +228,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         opts.studio ? (opts.studio.role ?? 'admin') : undefined,
         model.app.languages,
         opts.secureCookies ?? false,
+        opts.demo !== undefined,
       );
       if (opts.studio) studioRoutes(api, opts.studio);
 
@@ -419,7 +428,15 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         return reply.code(204).send();
       });
 
-      if (files) api.register(fileRoutes(model, files, object));
+      if (files)
+        api.register(
+          fileRoutes(
+            model,
+            files,
+            object,
+            opts.demo ? (opts.demo.maxUpload ?? DEMO_MAX_UPLOAD) : undefined,
+          ),
+        );
 
       // A record's print format as PDF (D-114): read permission of the record.
       const pdf = opts.pdf;

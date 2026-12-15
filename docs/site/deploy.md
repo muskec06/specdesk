@@ -14,6 +14,7 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `FILES_DIR` | `--files` | `<pglite>.files` or `./files` (image: `/data/files`) | attachment storage |
 | `PUBLIC_URL` | – | – | public address; an `https://` one makes the session cookie `Secure` |
 | `LOG_LEVEL` | – | `info` when `NODE_ENV=production`, else `warn` | `silent`, `error`, `warn`, `info`, `debug` |
+| `DEMO_RESET_MINUTES` | `--demo` | `60` | demo mode only: minutes between data resets; `0` never resets |
 | `TRUST_PROXY` | – | `false` | trust `X-Forwarded-*`: `true`, a hop count or addresses (`10.0.0.0/8`) |
 
 ## Operations
@@ -34,6 +35,15 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 docker compose up -d --build
 docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin init /app --email you@example.com
 ```
+
+## Demo mode
+
+`specdesk serve <app-dir> --demo` runs a public demo: an in-memory database filled with
+sample records, one demo user per role (`POST /api/v1/_demo/login {"role": "buyer"}`
+signs in without a password; `GET /api/v1/_demo` lists the roles and the next reset),
+and a fresh copy every `DEMO_RESET_MINUTES`. The studio, API keys, outgoing email and
+scheduled jobs are off; writes are limited to 60 per address and minute (429 `AP004`)
+and uploads to 1 MB (`AP006`). Nothing a visitor does survives a reset or a restart.
 
 ## Backup, restore and upgrades
 

@@ -68,7 +68,7 @@ usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
 ## serve
 
 ```text
-usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--files <dir>] [--studio [--studio-role <role>]] [--print-config]  (settings: docs/site/deploy.md)
+usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--files <dir>] [--studio [--studio-role <role>]] [--print-config] [--demo]  (settings: docs/site/deploy.md)
 ```
 
 ## render

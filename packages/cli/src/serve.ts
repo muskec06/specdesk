@@ -27,10 +27,11 @@ import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { configText, serveConfig } from './config.js';
+import { serveDemo } from './demo.js';
 import { createStudioBackend } from './studio.js';
 
 export const SERVE_USAGE =
-  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--files <dir>] [--studio [--studio-role <role>]] [--print-config]  (settings: docs/site/deploy.md)';
+  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--files <dir>] [--studio [--studio-role <role>]] [--print-config] [--demo]  (settings: docs/site/deploy.md)';
 
 /** The built UI next to the installed @specdesk/ui package, if it was built. */
 export function builtUiDir(): string | undefined {
@@ -65,6 +66,8 @@ export interface Serving {
   result: CliResult;
   /** Stops the server gracefully and closes the database; set while it is running. */
   close?: (graceMs?: number) => Promise<void>;
+  /** Demo mode: reset the data now (tests; the schedule calls it too). */
+  reset?: () => Promise<void>;
 }
 
 /** `specdesk serve <dir>`: serve the app spec as a REST API (D-032). */
@@ -88,6 +91,7 @@ export async function serveCommand(
         studio: { type: 'boolean' },
         'studio-role': { type: 'string' },
         'print-config': { type: 'boolean' },
+        demo: { type: 'boolean' },
       },
     });
   } catch (e) {
@@ -99,6 +103,24 @@ export async function serveCommand(
   if (parsed.values['print-config'])
     return { result: { code: 0, stdout: configText(config), stderr: '' } };
   if (dir === undefined || extra.length) return { result: usage('serve needs one app directory') };
+  if (parsed.values.demo) {
+    if (parsed.values.studio) return { result: usage('the studio is off in demo mode') };
+    const minutes = Number(env['DEMO_RESET_MINUTES'] ?? 60);
+    if (!(minutes >= 0))
+      return { result: usage(`invalid DEMO_RESET_MINUTES '${env['DEMO_RESET_MINUTES']}'`) };
+    const loaded = await loadSpecDir(dir);
+    if (!loaded.model) {
+      const lines = loaded.diagnostics.map(formatDiagnostic);
+      lines.push(`spec has ${loaded.diagnostics.length} error(s); run specdesk check`);
+      return { result: { code: 1, stdout: lines.join('\n'), stderr: '' } };
+    }
+    const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
+    return serveDemo(dir, loaded.model, config, {
+      resetMinutes: minutes,
+      ...(opts.version ? { version: opts.version } : {}),
+      ...(uiDir ? { uiDir } : {}),
+    });
+  }
   if (config.pglite === undefined && !config.databaseUrl) {
     return { result: usage('no database: pass --pglite <path> or set DATABASE_URL') };
   }

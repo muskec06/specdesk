@@ -50,13 +50,18 @@ function body(req: FastifyRequest): Record<string, unknown> {
   return b as Record<string, unknown>;
 }
 
-function cookie(req: FastifyRequest, value: string, maxAge: number, always: boolean): string {
+export function cookie(
+  req: FastifyRequest,
+  value: string,
+  maxAge: number,
+  always: boolean,
+): string {
   const secure = always || req.protocol === 'https' ? '; Secure' : '';
   return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
 /** Routes that work without a token. */
-export const PUBLIC_ROUTES = new Set(['/_auth/login', '/_health']);
+export const PUBLIC_ROUTES = new Set(['/_auth/login', '/_health', '/_demo', '/_demo/login']);
 
 /** /_auth routes: login, logout, me and API keys (D-039). */
 export function authRoutes(
@@ -69,6 +74,8 @@ export function authRoutes(
   languages: readonly string[] = ['en', 'tr'],
   /** Mark the session cookie Secure even when the request came in as http (D-119). */
   secureCookies = false,
+  /** Demo mode (D-123): no API keys. */
+  noKeys = false,
 ): void {
   api.post('/_auth/login', async (req, reply: FastifyReply) => {
     const b = body(req);
@@ -166,6 +173,7 @@ export function authRoutes(
   }));
 
   api.post('/_auth/keys', async (req, reply) => {
+    if (noKeys) throw new ApiError('keys', 'AP005', 'API keys are off in demo mode');
     const b = body(req);
     const roles = b['roles'];
     if (
