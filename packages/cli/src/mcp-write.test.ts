@@ -7,7 +7,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { run } from './index.js';
 import { createMcpServer } from './mcp.js';
-import { appFile, hookSyntax, patchYaml } from './mcp-write.js';
+import { appFile, droppedKeys, hookSyntax, patchYaml } from './mcp-write.js';
 
 const EXAMPLE = resolve(import.meta.dirname, '../../../examples/purchasing');
 let dir: string;
@@ -166,5 +166,19 @@ describe('specdesk mcp (write tools)', () => {
     expect(log).toEqual(['added a.1', 'replaced a.0']);
     expect(patchYaml('a: { b: 1 }\n', [{ at: 'a.-', set: 1 }])).toMatchObject({ code: 1 });
     expect(hookSyntax('h.ts', 'export const a = 1;')).toEqual([]);
+  });
+
+  it('suggests the full path and names keys a whole-file write drops (faz-9/08a)', () => {
+    const view = 'object: item\nviews:\n  list: { columns: [a, b] }\n';
+    const r = patchYaml(view, [{ at: 'list.columns.-', set: 'c' }]);
+    expect(r).toMatchObject({ code: 1 });
+    expect((r as { stderr: string }).stderr).toContain("did you mean 'views.list.columns.-'?");
+    const gone = patchYaml(view, [{ at: 'list', remove: true }]) as { stderr: string };
+    expect(gone.stderr).toContain("did you mean 'views.list'?");
+    const app = 'menu: [a]\npages:\n  overview: { blocks: [] }\n  team: { blocks: [] }\n';
+    expect(droppedKeys(app, 'menu: [a, b]\npages:\n  team: { blocks: [] }\n')).toEqual([
+      'pages.overview',
+    ]);
+    expect(droppedKeys(app, 'menu: [a]\n')).toEqual(['pages']);
   });
 });

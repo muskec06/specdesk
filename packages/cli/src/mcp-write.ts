@@ -47,15 +47,55 @@ export function appFile(dir: string, path: string, kind: RegExp, what: string): 
 }
 
 /** Writes (unless dry) and returns the `check` text of the app with that file's new text. */
-async function writeAndCheck(dir: string, file: string, text: string, dry: boolean) {
+async function writeAndCheck(dir: string, file: string, text: string, dry: boolean, whole = false) {
   if (dry) {
     const r = await checkDir(dir, { overrides: { [file]: text } });
     return { ...r, stdout: `dry run, nothing written\n${r.stdout}` };
   }
+  const old = whole && existsSync(file) ? await readFile(file, 'utf8') : undefined;
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, text);
   const r = await checkDir(dir);
-  return { ...r, stdout: `wrote ${relative(dir, file)}\n${r.stdout}` };
+  // A whole-file write over an existing file is how agents lose pages and views they did
+  // not mean to touch (faz-9/08a): name what went away.
+  const lost = old === undefined ? [] : droppedKeys(old, text);
+  const note = lost.length
+    ? `; dropped ${lost.slice(0, 6).join(', ')}${lost.length > 6 ? ', ...' : ''} (spec_patch changes part of a file)`
+    : '';
+  return { ...r, stdout: `wrote ${relative(dir, file)}${note}\n${r.stdout}` };
+}
+
+/** Keys (two levels deep, e.g. pages.overview) in `before` that `after` no longer has. */
+export function droppedKeys(before: string, after: string): string[] {
+  const keys = (text: string): Set<string> => {
+    const out = new Set<string>();
+    const v = parseDocument(text).toJS() as unknown;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+    for (const [k, inner] of Object.entries(v as Record<string, unknown>)) {
+      out.add(k);
+      if (inner && typeof inner === 'object' && !Array.isArray(inner))
+        for (const k2 of Object.keys(inner)) out.add(`${k}.${k2}`);
+    }
+    return out;
+  };
+  const a = keys(after);
+  const gone = [...keys(before)].filter((k) => !a.has(k));
+  // Name a dropped parent once, not each of its children.
+  return gone.filter((k) => !k.includes('.') || !gone.includes(k.split('.')[0]!));
+}
+
+/** Paths in the document that end with `want` (e.g. list.columns -> views.list.columns). */
+function pathsEndingWith(doc: Document, want: readonly (string | number)[]): string[] {
+  const out: string[] = [];
+  const walk = (node: unknown, at: (string | number)[]) => {
+    if (at.length > want.length && want.every((w, i) => at[at.length - want.length + i] === w))
+      out.push(at.join('.'));
+    if (isMap(node))
+      for (const p of node.items)
+        if (isScalar(p.key)) walk(p.value, [...at, p.key.value as string]);
+  };
+  walk(doc.contents, []);
+  return out;
 }
 
 /**
@@ -161,8 +201,13 @@ export function patchYaml(
     const parent = path.length > 1 ? doc.getIn(path.slice(0, -1), true) : doc.contents;
     // `list.-` appends to a list (JSON Pointer style), since agents reach for it first.
     if (path.at(-1) === '-') {
-      if (!isSeq(parent) || op.remove)
-        return fail(`'${op.at}' appends only to a list`, 'point at a list, e.g. blocks.-');
+      if (!isSeq(parent) || op.remove) {
+        const near = parent === undefined ? pathsEndingWith(doc, path.slice(0, -1)) : [];
+        return fail(
+          `'${op.at}' appends only to a list`,
+          near.length ? `did you mean '${near[0]}.-'?` : 'point at a list, e.g. blocks.-',
+        );
+      }
       path[path.length - 1] = parent.items.length;
     }
     if (op.rename !== undefined || op.move !== undefined) {
@@ -189,7 +234,13 @@ export function patchYaml(
         log.push(`moved ${path.join('.')} to place ${to + 1}`);
       }
     } else if (op.remove) {
-      if (!doc.hasIn(path)) return fail(`nothing at '${op.at}'`, 'check the path with objects');
+      if (!doc.hasIn(path)) {
+        const near = pathsEndingWith(doc, path);
+        return fail(
+          `nothing at '${op.at}'`,
+          near.length ? `did you mean '${near[0]}'?` : 'check the path with objects',
+        );
+      }
       doc.deleteIn(path);
       log.push(`removed ${path.join('.')}`);
     } else if (op.set === undefined) {
@@ -285,7 +336,7 @@ export function registerWriteTools(server: McpServer, dir: string): void {
         const r = await checkDir(dir);
         return text({ ...r, stdout: `deleted ${gone.join(', ')}\n${r.stdout}` });
       }
-      return text(await writeAndCheck(dir, file, yaml, dry_run ?? false));
+      return text(await writeAndCheck(dir, file, yaml, dry_run ?? false, true));
     },
   );
   server.registerTool(

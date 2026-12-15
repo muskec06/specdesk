@@ -38,3 +38,41 @@ Left after round 2:
 - WF006: the status field of a workflow must be readonly.
 
 Next: OpenRouter models through `modelAdapter`, 3 runs per task.
+
+## 2026-12-15 — Sonnet subagent rerun, 12 tasks × 3 (faz-9/08a)
+
+Same runner, but the agent fetches its prompt with `agent-cli brief <wd>` (task, call limit,
+guide), so the guide (~1k tokens) now counts in the context growth; the 2026-12-13 numbers
+had it in the first message, which is left out. Tokens are read from the subagent transcript
+(context growth plus output). Rounds 1–3 ran on 2e79bba; round 4 reran two tasks after the
+fixes below.
+
+| task | passed | median calls / tool errors / tokens | 2026-12-13 round 2 |
+| --- | --- | --- | --- |
+| add-field | 3/3 | 11 / 1 / 8565 | 8 / 0 / 7868 |
+| add-package | 3/3 | 8 / 1 / 7372 | new |
+| add-report | 3/3 | 6 / 0 / 8139 | new |
+| computed-total | 3/3 | 6 / 0 / 6267 | 6 / 0 / 6488 |
+| dashboard-kpi | 3/3 | 7 / 1 / 8698 | 11 / 3 / 9445 |
+| filter-view | 3/3 | 4 / 0 / 7180 | 5 / 0 / 6738 |
+| first-object | 3/3 | 5 / 0 / 6142 | 4 / 0 / 5757 |
+| hook-rule | 3/3 | 7 / 2 / 7155 | 5 / 1 / 6571 |
+| import-rows | 3/3 | 5 / 0 / 7143 | new |
+| studio-extend | 3/3 | 12 / 0 / 8576 | new |
+| workflow-notify | 3/3 | 13 / 2 / 9859 | 9 / 2 / 8570 |
+| workshop-app | 3/3 | 15 / 5 / 9017 | 19 / 6 / 10502 |
+
+Totals: 36/36 passed, 307 calls, 39 tool errors, median 7.8k tokens per task (max 10.7k).
+Many tool errors are writes that succeed but leave the app briefly invalid (roles changed
+before the objects that use them).
+
+Problems the checks did not catch, and fixes:
+1. studio-extend, 2 of 3 runs: `spec_write` over `views/_app.yaml` silently dropped the
+   existing overview page. `spec_write` now names the keys it dropped and points to
+   `spec_patch`. In round 4 the page was kept.
+2. add-package, 3 of 3 runs: a link written with `target:` instead of `to:`. SD010 now says
+   "did you mean 'to'?" (also values/choices/enum -> options, formula -> computed).
+3. add-field: `list.columns.-` on a view file (the list sits under `views.list`).
+   `spec_patch` now suggests the full path ("did you mean 'views.list.columns.-'?").
+
+Round 4: add-package pass 9 / 1 / 7126; studio-extend pass 12 / 0 / 8132, overview kept.
