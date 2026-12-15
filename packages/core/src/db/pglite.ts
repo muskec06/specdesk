@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { PGlite, type Transaction } from '@electric-sql/pglite';
 import type { Sql } from './sql.js';
 import { TYPE_PARSERS, closeInTx, withSavepoint, type Db, type Row } from './types.js';
@@ -10,6 +12,9 @@ type Runner = Pick<PGlite, 'query' | 'exec'> | Transaction;
  * Used by tests and by local development without a server.
  */
 export async function createPgliteDb(dataDir?: string): Promise<Db> {
+  // PGlite creates the data dir but not its parents (`--pglite .data/app`, first-app tutorial).
+  if (dataDir !== undefined && !dataDir.includes('://'))
+    mkdirSync(dirname(dataDir), { recursive: true });
   const pg = new PGlite({ ...(dataDir === undefined ? {} : { dataDir }), parsers: TYPE_PARSERS });
   await pg.exec("SET TIME ZONE 'UTC'");
   return wrap(pg, {

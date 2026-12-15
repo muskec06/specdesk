@@ -73,3 +73,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: bench, path: bench-out/, if-no-files-found: ignore }
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: scripts/e2e-check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-screenshots, path: e2e-out/, if-no-files-found: ignore }
