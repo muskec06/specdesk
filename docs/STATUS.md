@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/06b
-**Report counter:** 8 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-9/06c
+**Report counter:** 9 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-15-faz-9-ara-2.md](reports/2026-12-15-faz-9-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
@@ -35,13 +35,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05a-demo-mode](steps/faz-9/05a-demo-mode.md) | done | 1334f48 |
 | [05b-demo-ui-and-recipe](steps/faz-9/05b-demo-ui-and-recipe.md) | done | cb53c19 |
 | [06a-app-packages](steps/faz-9/06a-app-packages.md) | done | 5a3f7b2 |
-| [06b-package-cli](steps/faz-9/06b-package-cli.md) | pending | |
+| [06b-package-cli](steps/faz-9/06b-package-cli.md) | done | 4419e6d |
 | [06c-standard-packages](steps/faz-9/06c-standard-packages.md) | pending | |
 | [07-performance](steps/faz-9/07-performance.md) | pending | |
 | [08-phase-9-e2e](steps/faz-9/08-phase-9-e2e.md) | pending | |
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 06b-package-cli — done (4419e6d)
+- What's there: cli/src/package.ts (packageCommand new|check, addCommand, PACKAGE_USAGE); spec loadPackageDir; MCP add_package; eval add-package (apps/crm-start); harness copies packages/
+- For the next step: resolvePackages/locate in spec/src/packages.ts is where SPECDESK_PACKAGES and packages-apps/ go
+- Run: npx vitest run packages/cli/src/package.test.ts packages/evals
+- Decision: D-126; step 06 split again: 06c standard packages
+- Open: llms.txt 4086/4096 bytes, MCP tools/list 4886/4900 bytes; studio unaware of package objects
 
 ### 06a-app-packages — done (5a3f7b2)
 - What's there: spec/src/packages.ts (resolvePackages, readManifest, satisfies, parseUse, manifestSchema), fs.ts appPackages + package files in loadSpecDir, load.ts extend (applyExtensions), ObjectDef.package, AppDef.use; core loadHooks reads package hooks
@@ -56,13 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: scripts/demo-check.sh (needs specdesk:dev image)
 - Decision: D-124 (demo recipe; 1 GB memory cap, 512 MB was OOM-killed at start)
 - Open: HTTPS profile not run in CI (needs a public domain)
-
-### 05a-demo-mode — done (1334f48)
-- Has: cli/src/demo.ts (seedDemo, serveDemo; Serving.reset), serve --demo; server/src/demo.ts (demoRoutes: GET /_demo, POST /_demo/login; WriteLimiter; DemoOptions), AP004-006, fileRoutes maxUpload, authRoutes noKeys; step 05 split into 05a/05b
-- Next step uses: GET /api/v1/_demo → {roles, resets_at}; POST /api/v1/_demo/login {role} → same body as /_auth/login (sets the cookie)
-- Run: npx vitest run packages/cli/src/demo.test.ts packages/server/src/demo.test.ts
-- Decision: D-123.
-- Open: /_demo routes are not in the OpenAPI document; demo users have no passwords, so the normal login form cannot sign them in.
 
 ## Tried and dropped
 - (none)

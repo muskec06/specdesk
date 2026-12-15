@@ -36,3 +36,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: UPDATE_GOLDEN=1 npx vitest run packages/cli/src/reference.test.ts ; pnpm docs:build
 - Decision: D-122 (generated pages committed, golden test).
 - Open: /_health is not in the OpenAPI document; the site has no search box yet (search.json only).
+
+### 05a-demo-mode — done (1334f48)
+- Has: cli/src/demo.ts (seedDemo, serveDemo; Serving.reset), serve --demo; server/src/demo.ts (demoRoutes: GET /_demo, POST /_demo/login; WriteLimiter; DemoOptions), AP004-006, fileRoutes maxUpload, authRoutes noKeys; step 05 split into 05a/05b
+- Next step uses: GET /api/v1/_demo → {roles, resets_at}; POST /api/v1/_demo/login {role} → same body as /_auth/login (sets the cookie)
+- Run: npx vitest run packages/cli/src/demo.test.ts packages/server/src/demo.test.ts
+- Decision: D-123.
+- Open: /_demo routes are not in the OpenAPI document; demo users have no passwords, so the normal login form cannot sign them in.
