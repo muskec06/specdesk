@@ -9,6 +9,29 @@ import { useApp } from './context.js';
 import { Bell } from './bell.js';
 import { CommandPalette } from './palette.js';
 
+/** Demo mode banner (D-123): sample data, minutes to the next reset, refreshed each minute. */
+export function DemoBanner() {
+  const { demo, lang } = useApp();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  if (!demo) return null;
+  const left = demo.resets_at ? Date.parse(demo.resets_at) - now : undefined;
+  const text =
+    left === undefined
+      ? t('demo.bannerKept', lang)
+      : left < 60_000
+        ? t('demo.bannerSoon', lang)
+        : t('demo.banner', lang, { minutes: String(Math.floor(left / 60_000)) });
+  return (
+    <div role="status" className="bg-accent-soft px-3 py-1.5 text-center text-sm text-accent">
+      {text}
+    </div>
+  );
+}
+
 function Nav({ onPick }: { onPick?: () => void }) {
   const { model, me, lang } = useApp();
   return (
@@ -110,6 +133,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
+        <DemoBanner />
         <header className="flex h-12 items-center gap-2 border-b border-border bg-surface px-3">
           <Button variant="ghost" size="sm" className="md:hidden" onClick={() => setDrawer(true)}>
             {t('nav.menu', lang)}

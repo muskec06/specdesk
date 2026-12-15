@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../components/button.js';
 import { ErrorState } from '../components/feedback.js';
 import { Input } from '../components/fields.js';
 import { t, type Lang } from '../i18n.js';
-import { SourceError, type AppSource, type Session } from '../model/source.js';
+import { SourceError, type AppSource, type DemoInfo, type Session } from '../model/source.js';
+
+/** `purchase_manager` → `Purchase manager`. */
+export const roleLabel = (role: string): string => {
+  const s = role.replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 
 /** Tenants offered by an AU003 message: `choose a tenant: <id> (<name>), …` (our server's format). */
 export function tenantChoices(message: string): { id: string; name: string }[] {
@@ -28,6 +34,30 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
   const [tenants, setTenants] = useState<{ id: string; name: string }[]>([]);
   const [error, setError] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState<DemoInfo | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    source
+      .demo?.()
+      .then((d) => live && setDemo(d))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [source]);
+
+  async function demoSignIn(role: string): Promise<void> {
+    setBusy(true);
+    setError([]);
+    try {
+      onSignedIn(await source.demoLogin!(role));
+    } catch (x) {
+      setError(x instanceof SourceError ? x.issues.map((i) => i.message) : [String(x)]);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent): Promise<void> {
     e.preventDefault();
@@ -60,6 +90,27 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
           {t('login.title', lang)}
         </h1>
         {notice ? <p className="text-sm text-muted">{notice}</p> : null}
+        {demo?.roles.length ? (
+          <section aria-labelledby="demo-title" className="flex flex-col gap-2">
+            <h2 id="demo-title" className="text-sm font-medium">
+              {t('login.demo', lang)}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {demo.roles.map((r) => (
+                <Button
+                  key={r}
+                  type="button"
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => void demoSignIn(r)}
+                >
+                  {roleLabel(r)}
+                </Button>
+              ))}
+            </div>
+            <p className="text-xs text-muted">{t('login.or', lang)}</p>
+          </section>
+        ) : null}
         <label className="flex flex-col gap-1 text-sm">
           {t('login.email', lang)}
           <Input
@@ -97,7 +148,7 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
           </label>
         ) : null}
         {error.length ? <ErrorState lang={lang} lines={error} /> : null}
-        <Button type="submit" variant="primary" loading={busy}>
+        <Button type="submit" variant={demo?.roles.length ? 'secondary' : 'primary'} loading={busy}>
           {t('action.signIn', lang)}
         </Button>
       </form>

@@ -54,6 +54,7 @@ const server = spawn(
 );
 const step = (name) => console.log(`smoke: ${name}`);
 let browser;
+let demo;
 try {
   for (let i = 0; ; i++) {
     try {
@@ -269,9 +270,35 @@ try {
   await page.screenshot({ path: `${out}/10-studio.png`, fullPage: true });
   step('studio object editor');
 
+  // Demo mode (faz-9/05b): one-click sign-in and the reset banner.
+  demo = spawn(
+    'node',
+    ['packages/cli/bin/specdesk.js', 'serve', app, '--demo', '--port', String(port + 1)],
+    { stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  const demoBase = `http://127.0.0.1:${port + 1}`;
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${demoBase}/api/v1/_demo`)).ok) break;
+    } catch {
+      // not up yet
+    }
+    if (i > 150) throw new Error('demo server did not start');
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const visitor = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  visitor.on('pageerror', (e) => errors.push(e.message));
+  await visitor.goto(`${demoBase}/`);
+  await visitor.getByRole('button', { name: 'Buyer' }).click();
+  await visitor.getByRole('heading', { name: 'Home', level: 1 }).waitFor();
+  await visitor.getByRole('status').filter({ hasText: 'Demo' }).waitFor();
+  await visitor.screenshot({ path: `${out}/11-demo.png` });
+  step('demo one-click sign-in');
+
   if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
   console.log('smoke: ok');
 } finally {
   await browser?.close();
   server.kill();
+  demo?.kill();
 }

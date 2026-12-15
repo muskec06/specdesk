@@ -30,7 +30,7 @@ describe('docs site (D-121)', () => {
     const out = mkdtempSync(join(tmpdir(), 'specdesk-docs-out-'));
     const r = buildSite(SITE, out);
     expect(r.problems.map(formatProblem)).toEqual([]);
-    expect(r.pages).toBe(11);
+    expect(r.pages).toBe(12);
     const html = readFileSync(join(out, 'install.html'), 'utf8');
     expect(html).toContain('<title>Install — specdesk</title>');
     expect(html).toContain('<a href="deploy.html#settings">deployment guide</a>');

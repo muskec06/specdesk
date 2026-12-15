@@ -2,7 +2,7 @@
 import type { SpecModel } from '@specdesk/spec/browser';
 import { createContext, useContext } from 'react';
 import type { Lang } from '../i18n.js';
-import type { AppSource, Me } from '../model/source.js';
+import type { AppSource, DemoInfo, Me } from '../model/source.js';
 
 export type Theme = 'light' | 'dark';
 
@@ -19,6 +19,8 @@ export interface AppState {
   signOut: () => Promise<void>;
   /** Loads the spec again, e.g. after the studio migrated the database (D-097). */
   reloadModel: () => Promise<void>;
+  /** Demo mode of the server (D-123); the shell shows a banner. */
+  demo?: DemoInfo | null;
 }
 
 export const AppContext = createContext<AppState | null>(null);

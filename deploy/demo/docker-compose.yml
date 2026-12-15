@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Public demo of an app on one small VM (D-124). Data lives in memory and resets itself.
+#   docker compose -f deploy/demo/docker-compose.yml up -d --build          # http://<vm>:8080
+#   DEMO_DOMAIN=demo.example.com TRUST_PROXY=1 \
+#     docker compose -f deploy/demo/docker-compose.yml --profile https up -d --build   # HTTPS via Caddy
+services:
+  demo:
+    build: ../..
+    image: specdesk:dev
+    command: ['serve', '/app', '--demo']
+    environment:
+      DEMO_RESET_MINUTES: ${DEMO_RESET_MINUTES:-60}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Only behind the Caddy profile: then the write limit keys on the visitor's address.
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+    volumes:
+      - ${DEMO_APP:-../../examples/purchasing}:/app:ro
+    ports:
+      - '${DEMO_PORT:-8080}:8080'
+    read_only: true
+    tmpfs: [/tmp, /data]
+    mem_limit: 1g
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/api/v1/_health']
+      interval: 5s
+      retries: 30
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    command: ['caddy', 'reverse-proxy', '--from', '${DEMO_DOMAIN:-localhost}', '--to', 'demo:8080']
+    depends_on:
+      demo:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - caddy-data:/data
+    restart: unless-stopped
+volumes:
+  caddy-data:

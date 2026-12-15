@@ -13,7 +13,7 @@ import {
 } from 'react-router';
 import { Spinner } from '../components/feedback.js';
 import { LANGS, appLangs, t, type Lang } from '../i18n.js';
-import { SourceError, type AppSource, type Me } from '../model/source.js';
+import { SourceError, type AppSource, type DemoInfo, type Me } from '../model/source.js';
 import { findView } from '../model/views.js';
 import { BoardPage } from './board.js';
 import { CalendarPage } from './calendar.js';
@@ -81,7 +81,9 @@ function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
 }
 
 type Status =
-  { kind: 'loading' } | { kind: 'out'; notice?: string } | { kind: 'in'; me: Me; model: SpecModel };
+  | { kind: 'loading' }
+  | { kind: 'out'; notice?: string }
+  | { kind: 'in'; me: Me; model: SpecModel; demo: DemoInfo | null };
 
 function Root({ source }: { source: AppSource }) {
   const [status, setStatus] = useState<Status>({ kind: 'loading' });
@@ -89,12 +91,16 @@ function Root({ source }: { source: AppSource }) {
 
   const load = useCallback(async () => {
     try {
-      const [me, model] = await Promise.all([source.me(), source.spec()]);
+      const [me, model, demo] = await Promise.all([
+        source.me(),
+        source.spec(),
+        source.demo ? source.demo().catch(() => null) : Promise.resolve(null),
+      ]);
       // The language saved on the user wins over this browser's last choice (D-116).
       const saved = me.lang;
       if (saved && (LANGS as readonly string[]).includes(saved))
         setPrefs((p) => ({ ...p, lang: saved as Lang }));
-      setStatus({ kind: 'in', me, model });
+      setStatus({ kind: 'in', me, model, demo });
     } catch (e) {
       if (e instanceof SourceError && e.status === 401) setStatus({ kind: 'out' });
       else setStatus({ kind: 'out', notice: e instanceof Error ? e.message : String(e) });
@@ -149,6 +155,7 @@ function Root({ source }: { source: AppSource }) {
     model: status.model,
     source,
     me: status.me,
+    demo: status.demo,
     lang: langs.includes(prefs.lang) ? prefs.lang : langs[0]!,
     langs,
     setLang: (lang: Lang) => {

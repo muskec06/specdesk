@@ -51,6 +51,33 @@ describe('sign in', () => {
     expect(screen.getByText('Acme')).toBeTruthy();
   });
 
+  it('offers one-click demo sign-in per role and shows the demo banner (D-123)', async () => {
+    const resets = new Date(Date.now() + 42.5 * 60_000).toISOString();
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      demo: { roles: ['requester', 'buyer', 'purchase_manager'], resets_at: resets },
+    });
+    render(<App source={source} initialPath="/" />);
+    const demo = await screen.findByRole('region', { name: 'Try the demo — sign in as' });
+    expect(
+      within(demo)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Requester', 'Buyer', 'Purchase manager']);
+    await userEvent.click(within(demo).getByRole('button', { name: 'Buyer' }));
+    expect(await screen.findByRole('status')).toHaveProperty(
+      'textContent',
+      'Demo with sample data; it resets in 42 min. Changes are not kept.',
+    );
+  });
+
+  it('shows no demo section or banner outside demo mode', async () => {
+    render(<App source={fake(['buyer'], true)} initialPath="/" />);
+    await screen.findByRole('navigation', { name: 'Main navigation' });
+    expect(screen.queryByText(/Demo with sample data/)).toBeNull();
+  });
+
   it('signs out back to the login page', async () => {
     const source = fake(['buyer'], true);
     render(<App source={source} initialPath="/" />);

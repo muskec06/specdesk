@@ -18,6 +18,7 @@ import {
   type Me,
   type NotificationItem,
   type SavedFilter,
+  type DemoInfo,
   type Session,
 } from '../model/source.js';
 
@@ -42,6 +43,8 @@ export interface FakeOptions {
   appliedModel?: SpecModel;
   /** The language saved on the user (D-116). */
   userLang?: string | null;
+  /** Demo mode (D-123): demo roles and next reset. */
+  demo?: DemoInfo;
 }
 
 export type FakeSource = AppSource & {
@@ -209,6 +212,20 @@ export function fakeSource(o: FakeOptions): FakeSource {
       };
       return Promise.resolve(session);
     },
+    ...(o.demo
+      ? {
+          demo: () => Promise.resolve(o.demo!),
+          demoLogin: (role: string) => {
+            src.signedIn = true;
+            return Promise.resolve({
+              token: 'demo',
+              user: { ...fakeUser, email: `${role}@demo.example` },
+              tenant: { id: 't1', name: 'Acme' },
+              roles: [role],
+            });
+          },
+        }
+      : {}),
     logout() {
       src.signedIn = false;
       return Promise.resolve();

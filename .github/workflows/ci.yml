@@ -25,3 +25,4 @@ jobs:
       - run: docker build -q -t specdesk:dev .
       - run: docker image inspect specdesk:dev --format 'image size {{.Size}} bytes'
       - run: scripts/docker-check.sh
+      - run: scripts/demo-check.sh

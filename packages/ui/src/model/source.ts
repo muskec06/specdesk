@@ -62,6 +62,12 @@ export interface Session {
   roles: string[];
 }
 
+/** Demo mode of the server (D-123): roles with a one-click demo user, next data reset. */
+export interface DemoInfo {
+  roles: string[];
+  resets_at: string | null;
+}
+
 export interface AuditEntry {
   id: string;
   at: string;
@@ -215,6 +221,10 @@ export interface AppSource extends DataSource {
   /** URL of a file in the app's `assets/` folder, e.g. the company logo (GET /_app-assets/..). */
   assetUrl?(path: string): string;
   login(email: string, password: string, tenant?: string): Promise<Session>;
+  /** Demo mode (GET /_demo, D-123); null when the server is not a demo. */
+  demo?(): Promise<DemoInfo | null>;
+  /** Signs in as the demo user of a role (POST /_demo/login). */
+  demoLogin?(role: string): Promise<Session>;
   logout(): Promise<void>;
   /** The canonical model (GET /_spec). */
   spec(): Promise<SpecModel>;
@@ -477,6 +487,16 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async login(email, password, tenant) {
       const body = tenant ? { email, password, tenant } : { email, password };
       return (await call<{ data: Session }>('POST', '/_auth/login', body)).data;
+    },
+    async demo() {
+      try {
+        return (await call<{ data: DemoInfo }>('GET', '/_demo')).data;
+      } catch {
+        return null;
+      }
+    },
+    async demoLogin(role) {
+      return (await call<{ data: Session }>('POST', '/_demo/login', { role })).data;
     },
     async logout() {
       await call('POST', '/_auth/logout');
