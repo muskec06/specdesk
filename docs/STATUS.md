@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/04a
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [2026-12-14 Phase 8 phase end](reports/2026-12-14-faz-8-faz-sonu.md)
+**Next step:** faz-9/04b
+**Report counter:** 4 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-15-faz-9-ara.md](reports/2026-12-15-faz-9-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
 ## Phases
@@ -30,7 +30,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-docker-image](steps/faz-9/01-docker-image.md) | done | 74967a9 |
 | [02-production-config](steps/faz-9/02-production-config.md) | done | 1f8b5c1 |
 | [03-backup-and-upgrade](steps/faz-9/03-backup-and-upgrade.md) | done | 713b291 |
-| [04a-docs-site](steps/faz-9/04a-docs-site.md) | pending | |
+| [04a-docs-site](steps/faz-9/04a-docs-site.md) | done | b6eef02 |
 | [04b-docs-reference](steps/faz-9/04b-docs-reference.md) | pending | |
 | [05-live-demo](steps/faz-9/05-live-demo.md) | pending | |
 | [06a-app-packages](steps/faz-9/06a-app-packages.md) | pending | |
@@ -40,6 +40,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 04a-docs-site — done (b6eef02)
+- Has: packages/docs (buildSite, readPages, checkLinks, renderMarkdown, slug, DOCS_CODES DC001-004; main.ts), docs/site/{index,install,first-app,concepts,deploy}.md + nav.yaml; `pnpm docs:build` → docs-dist/; CI artifact docs-site
+- Next step uses: buildSite(src, out) over a folder of pages; generated pages can be written to a temp folder with nav.yaml; cli depends on @specdesk/docs (not the other way)
+- Run: pnpm docs:build
+- Decision: D-121 (own builder over marked; markdown copies for agents).
+- Open: docs/deploy.md moved to docs/site/deploy.md; repository URL placeholder in install.md until 9/09.
 
 ### 03-backup-and-upgrade — done (713b291)
 - Has: core/src/backup (backupDb, restoreDb, readBackupHeader, BACKUP_CODES BK001-005); platform/schema.ts (PLATFORM_SCHEMA_VERSION=2, sd_core.meta, checkPlatformSchema, NewerDatabaseError PL010); FileStore.list(); admin backup/restore; fixture packages/core/fixtures/platform-v1.sql
@@ -54,13 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/server/src/production.test.ts packages/cli/src/config.test.ts ; scripts/docker-check.sh
 - Decision: D-119 (flags > env > defaults; logs carry no query/body/headers).
 - Open: no request id correlation with hook errors yet; LOG_LEVEL debug adds nothing beyond Fastify's own lines.
-
-### 01-docker-image — done (74967a9)
-- Has: Dockerfile (node:22-slim build → node:22-alpine runtime, pnpm deploy of the CLI + dist-app, user node), docker-compose.yml (postgres 17 + purchasing at /app, port 8080), .dockerignore, scripts/docker-check.sh, public GET /api/v1/_health (server/app.ts)
-- Next step uses: env DATABASE_URL, PORT; CMD `serve /app --host 0.0.0.0 --migrate --files /data/files`
-- Run: docker build -t specdesk:dev . && scripts/docker-check.sh
-- Decision: D-118. Image ~330 MB on disk (node binary 124 MB), ~90 MB compressed; the < 250 MB target holds only compressed.
-- Open: local builds behind the TLS proxy need `--network host --secret id=ca,src=<bundle>`; UI libraries ship with the CLI (ui package deps).
 
 ## Tried and dropped
 - (none)
