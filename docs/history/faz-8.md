@@ -134,3 +134,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run --project ui packages/ui/src/app/app.test.tsx
 - Decision: D-116.
 - Open: view/page/menu editors do not show missing-language markers yet; formats already follow the language (Intl via LOCALES).
+
+### 10-phase-8-e2e — done (40a127e)
+- Has: ui-smoke step "imported a CSV" (smoke-out/14-import.png); evals tasks add-report, import-rows (+ replays); llms.txt "Files, reports, print, import".
+- Next step uses: docs/PROJECT.md phase 9 definition for the phase-9 plan.
+- Run: pnpm -s smoke:ui ; npx vitest run --project node packages/evals/src/harness.test.ts
+- Decision: D-117. Nightly dispatched on 40a127e: green.
+- Open: llms.txt is at 3.9 KB of its 4 KB budget.

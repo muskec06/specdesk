@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/02
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-9/03
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [2026-12-14 Phase 8 phase end](reports/2026-12-14-faz-8-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
@@ -28,7 +28,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-docker-image](steps/faz-9/01-docker-image.md) | done | 74967a9 |
-| [02-production-config](steps/faz-9/02-production-config.md) | pending | |
+| [02-production-config](steps/faz-9/02-production-config.md) | done | 1f8b5c1 |
 | [03-backup-and-upgrade](steps/faz-9/03-backup-and-upgrade.md) | pending | |
 | [04a-docs-site](steps/faz-9/04a-docs-site.md) | pending | |
 | [04b-docs-reference](steps/faz-9/04b-docs-reference.md) | pending | |
@@ -40,6 +40,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 02-production-config — done (1f8b5c1)
+- Has: cli/src/config.ts (serveConfig, configText, redactUrl, SETTINGS), serve --print-config; server options logLevel/logStream/trustProxy/secureCookies/version; host.close(graceMs) drains; JobRunner.stop() awaits the running tick; admin init (PL009); docs/deploy.md
+- Next step uses: docs/deploy.md (operations section) and the image env (HOST, FILES_DIR) for backup/upgrade docs
+- Run: npx vitest run packages/server/src/production.test.ts packages/cli/src/config.test.ts ; scripts/docker-check.sh
+- Decision: D-119 (flags > env > defaults; logs carry no query/body/headers).
+- Open: no request id correlation with hook errors yet; LOG_LEVEL debug adds nothing beyond Fastify's own lines.
 
 ### 01-docker-image — done (74967a9)
 - Has: Dockerfile (node:22-slim build → node:22-alpine runtime, pnpm deploy of the CLI + dist-app, user node), docker-compose.yml (postgres 17 + purchasing at /app, port 8080), .dockerignore, scripts/docker-check.sh, public GET /api/v1/_health (server/app.ts)
@@ -53,13 +60,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: `specdesk serve` (cli/src/serve.ts) and the built UI (packages/ui/dist-app) for the image
 - Run: python3 scripts/progress.py
 - Open: outside services and the license are asked in 9/09; nothing is published before
-
-### 10-phase-8-e2e — done (40a127e)
-- Has: ui-smoke step "imported a CSV" (smoke-out/14-import.png); evals tasks add-report, import-rows (+ replays); llms.txt "Files, reports, print, import".
-- Next step uses: docs/PROJECT.md phase 9 definition for the phase-9 plan.
-- Run: pnpm -s smoke:ui ; npx vitest run --project node packages/evals/src/harness.test.ts
-- Decision: D-117. Nightly dispatched on 40a127e: green.
-- Open: llms.txt is at 3.9 KB of its 4 KB budget.
 
 ## Tried and dropped
 - (none)
