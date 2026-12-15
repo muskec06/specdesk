@@ -1,0 +1,11 @@
+[form stock_move new] New Stock Move
+Date*: Jan 15, 2027
+Kind*: —
+From Warehouse: —
+To Warehouse: —
+Supplier: —
+Note: —
+Status: Draft (read-only)
+Lines: 0 row(s)
+Total Qty = 0
+actions: save

@@ -1,0 +1,13 @@
+menu:
+  - group: Master data
+    items: [warehouse, item]
+  - group: Operations
+    items: [stock_move, page:overview]
+pages:
+  overview:
+    type: dashboard
+    label: Overview
+    blocks:
+      - kpi: {object: stock_move, measure: count, filter: "status=draft", label: Draft moves}
+      - kpi: {object: item, measure: count, label: Items}
+      - chart: {object: stock_move, chart: bar, group: date, by: month, measure: count, label: Moves per month, width: 4}

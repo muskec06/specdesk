@@ -1,0 +1,10 @@
+object: item
+title_field: name
+fields:
+  sku: {type: text, required: true, unique: true}
+  name: {type: text, required: true}
+  unit: {type: select, options: [pcs, kg, l]}
+  reorder_level: decimal
+permissions:
+  manager: all
+  storekeeper: [read]

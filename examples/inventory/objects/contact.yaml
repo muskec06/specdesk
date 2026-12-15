@@ -1,0 +1,4 @@
+extend: contact
+permissions:
+  manager: all
+  storekeeper: [read, create, update]

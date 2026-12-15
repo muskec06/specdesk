@@ -1,0 +1,7 @@
+[page overview] Overview
+# Draft moves: 5
+# Items: 5
+## Moves per month (bar, Count)
+| Date     | Count |
+| Jan 2027 |     3 |
+| Feb 2027 |     2 |

@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * The second reference app (faz-9/08b): examples/inventory, built by an agent through MCP.
+ * It checks, renders and runs its rules on a real database; purchasing stays the main fixture.
+ */
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createPgliteDb, createRecordService, loadHooks, uuidv7 } from '@specdesk/core';
+import { loadSpecDir } from '@specdesk/spec';
+import { describe, expect, it } from 'vitest';
+import { run } from './index.js';
+
+const APP = resolve(import.meta.dirname, '../../../examples/inventory');
+const FIXTURES = resolve(import.meta.dirname, '../fixtures/render-inventory');
+const UPDATE = process.env['UPDATE_GOLDEN'] === '1';
+
+const CASES: [string, string][] = [
+  ['nav', '/'],
+  ['dashboard', '/p/overview'],
+  ['move-new', '/stock_move/new'],
+  ['balance-in', '/stock_move/views/balance_in'],
+];
+
+describe('examples/inventory', () => {
+  it('checks clean', async () => {
+    const r = await run(['check', APP]);
+    expect(r.stdout).toBe('ok inventory: 4 objects, 23 fields, 2 views, 1 page');
+  });
+
+  it.each(CASES)(
+    'renders %s',
+    async (name, route) => {
+      const r = await run(['render', '--text', APP, route]);
+      expect(r.stderr).toBe('');
+      const file = join(FIXTURES, `${name}.txt`);
+      const text = r.stdout + '\n';
+      if (UPDATE || !existsSync(file)) writeFileSync(file, text);
+      expect(text).toBe(readFileSync(file, 'utf8'));
+    },
+    30_000,
+  );
+
+  it('migrates and runs a receipt through its workflow; the hook guards transfers', async () => {
+    const data = join(mkdtempSync(join(tmpdir(), 'specdesk-inventory-')), 'pg');
+    expect((await run(['db', 'apply', APP, '--pglite', data])).code).toBe(0);
+    const tenant = (await run(['admin', 'create-tenant', 'Depot', '--pglite', data])).stdout.split(
+      ' ',
+    )[1]!;
+    const pg = await createPgliteDb(data);
+    try {
+      const model = (await loadSpecDir(APP)).model!;
+      const svc = createRecordService(pg, model, { hooks: await loadHooks(APP, model) });
+      const ctx = { tenantId: tenant, userId: uuidv7(), roles: ['storekeeper', 'manager'] };
+      const main = await svc.insert(ctx, 'warehouse', { code: 'W1', name: 'Main' });
+      const bolt = await svc.insert(ctx, 'item', { sku: 'B-10', name: 'Bolt', unit: 'pcs' });
+      const move = await svc.insert(ctx, 'stock_move', {
+        kind: 'receipt',
+        to_warehouse: main.id,
+        lines: [
+          { item: bolt.id, quantity: '5' },
+          { item: bolt.id, quantity: '2.5' },
+        ],
+      });
+      expect(move['status']).toBe('draft');
+      expect(Number(move['total_qty'])).toBe(7.5);
+      const sent = await svc.transition(ctx, 'stock_move', move.id, 'submit', move.version);
+      const done = await svc.transition(ctx, 'stock_move', move.id, 'approve', sent.version);
+      expect(done['status']).toBe('done');
+
+      await expect(
+        svc.insert(ctx, 'stock_move', {
+          kind: 'transfer',
+          from_warehouse: main.id,
+          to_warehouse: main.id,
+          lines: [{ item: bolt.id, quantity: '1' }],
+        }),
+      ).rejects.toThrow(/INV002/);
+      await expect(
+        svc.insert(ctx, 'stock_move', { kind: 'issue', lines: [{ item: bolt.id, quantity: '1' }] }),
+      ).rejects.toThrow(/INV001/);
+    } finally {
+      await pg.close();
+    }
+  }, 60_000);
+});

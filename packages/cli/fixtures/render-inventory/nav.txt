@@ -1,0 +1,8 @@
+[app inventory]
+Master data:
+  - Warehouse /warehouse
+  - Item /item
+Operations:
+  - Stock Move /stock_move
+  - Overview /p/overview
+- Contact /contact

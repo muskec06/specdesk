@@ -1,0 +1,3 @@
+app: inventory
+roles: [storekeeper, manager]
+use: [contacts@^1.0.0]

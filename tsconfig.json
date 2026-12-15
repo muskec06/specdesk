@@ -9,6 +9,7 @@
     { "path": "packages/evals" },
     { "path": "packages/docs" },
     { "path": "examples/purchasing" },
-    { "path": "examples/purchasing/hooks" }
+    { "path": "examples/purchasing/hooks" },
+    { "path": "examples/inventory/hooks" }
   ]
 }

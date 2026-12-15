@@ -1,0 +1,29 @@
+object: stock_move
+naming: "SM-{YYYY}-{####}"
+fields:
+  date: {type: date, required: true, default: today}
+  kind: {type: select, required: true, options: [receipt, issue, transfer]}
+  from_warehouse: {type: link, to: warehouse}
+  to_warehouse: {type: link, to: warehouse}
+  supplier: {type: link, to: contact}
+  note: longtext
+  status: {type: select, options: [draft, submitted, done], readonly: true}
+  lines:
+    type: table
+    fields:
+      item: {type: link, to: item, required: true}
+      quantity: {type: decimal, required: true, min: 0}
+  total_qty:
+    type: decimal
+    readonly: true
+    computed: sum(lines.quantity)
+permissions:
+  manager: all
+  storekeeper: [read, create, update]
+hooks:
+  before_save: validate_move
+workflow:
+  field: status
+  transitions:
+    submit: {from: draft, to: submitted, roles: [storekeeper, manager], notify: [{to: manager, title: "Stock move {record_name} submitted"}]}
+    approve: {from: submitted, to: done, roles: [manager]}

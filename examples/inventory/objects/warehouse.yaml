@@ -1,0 +1,9 @@
+object: warehouse
+title_field: name
+fields:
+  code: {type: text, required: true, unique: true}
+  name: {type: text, required: true}
+  address: text
+permissions:
+  manager: all
+  storekeeper: [read]

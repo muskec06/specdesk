@@ -545,7 +545,9 @@ export function formView(
         ? doc[f.name]
         : extra.prefill && f.name in extra.prefill
           ? extra.prefill[f.name]
-          : defaultValue(f, now);
+          : def.workflow?.field === f.name
+            ? def.workflow.initial // what the server stores on insert (faz-9/08b)
+            : defaultValue(f, now);
 
   // Live computed values (D-066) while creating or editing: the server stores the same.
   const editing = !doc || (extra.values !== undefined && Object.keys(extra.values).length > 0);

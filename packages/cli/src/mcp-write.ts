@@ -269,10 +269,15 @@ export function hookSyntax(file: string, text: string): string[] {
     return `${file}:${line} HK002 ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
   });
   if (lines.length) return lines;
+  // Node warns once that stripTypeScriptTypes is experimental; agents read it as an error.
+  const emit = process.emitWarning;
+  process.emitWarning = () => undefined;
   try {
     stripTypeScriptTypes(text);
   } catch (e) {
     return [`${file}:1 HK002 ${(e as Error).message.split('\n')[0]}`];
+  } finally {
+    process.emitWarning = emit;
   }
   return [];
 }

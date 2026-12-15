@@ -1,0 +1,3 @@
+[report stock_move.balance_in] Stock in per warehouse (done) · 0 group(s) · filter status=done
+| To Warehouse | Kind | sum Total Qty | Count |
+| Total        |      |             — |     0 |

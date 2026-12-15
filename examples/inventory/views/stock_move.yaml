@@ -1,0 +1,16 @@
+object: stock_move
+views:
+  balance_in:
+    type: report
+    label: Stock in per warehouse (done)
+    filter: status=done
+    group_by: [to_warehouse, kind]
+    measures: ["sum:total_qty", count]
+    totals: true
+  balance_out:
+    type: report
+    label: Stock out per warehouse (done)
+    filter: status=done
+    group_by: [from_warehouse, kind]
+    measures: ["sum:total_qty", count]
+    totals: true
