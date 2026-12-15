@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/05b
-**Report counter:** 6 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-9/06a
+**Report counter:** 7 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-15-faz-9-ara.md](reports/2026-12-15-faz-9-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
@@ -33,7 +33,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04a-docs-site](steps/faz-9/04a-docs-site.md) | done | b6eef02 |
 | [04b-docs-reference](steps/faz-9/04b-docs-reference.md) | done | 0fea1d5 |
 | [05a-demo-mode](steps/faz-9/05a-demo-mode.md) | done | 1334f48 |
-| [05b-demo-ui-and-recipe](steps/faz-9/05b-demo-ui-and-recipe.md) | pending | |
+| [05b-demo-ui-and-recipe](steps/faz-9/05b-demo-ui-and-recipe.md) | done | cb53c19 |
 | [06a-app-packages](steps/faz-9/06a-app-packages.md) | pending | |
 | [06b-package-cli](steps/faz-9/06b-package-cli.md) | pending | |
 | [07-performance](steps/faz-9/07-performance.md) | pending | |
@@ -41,6 +41,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 05b-demo-ui-and-recipe — done (cb53c19)
+- What's there: ui source.demo/demoLogin (DemoInfo), login.tsx role buttons (roleLabel), shell.tsx DemoBanner; deploy/demo/docker-compose.yml (+ https profile, Caddy); docs/site/demo.md
+- For the next step: scripts/demo-check.sh (CI docker job); ui-smoke covers demo sign-in (11-demo.png)
+- Run: scripts/demo-check.sh (needs specdesk:dev image)
+- Decision: D-124 (demo recipe; 1 GB memory cap, 512 MB was OOM-killed at start)
+- Open: HTTPS profile not run in CI (needs a public domain)
 
 ### 05a-demo-mode — done (1334f48)
 - Has: cli/src/demo.ts (seedDemo, serveDemo; Serving.reset), serve --demo; server/src/demo.ts (demoRoutes: GET /_demo, POST /_demo/login; WriteLimiter; DemoOptions), AP004-006, fileRoutes maxUpload, authRoutes noKeys; step 05 split into 05a/05b
@@ -55,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: UPDATE_GOLDEN=1 npx vitest run packages/cli/src/reference.test.ts ; pnpm docs:build
 - Decision: D-122 (generated pages committed, golden test).
 - Open: /_health is not in the OpenAPI document; the site has no search box yet (search.json only).
-
-### 04a-docs-site — done (b6eef02)
-- Has: packages/docs (buildSite, readPages, checkLinks, renderMarkdown, slug, DOCS_CODES DC001-004; main.ts), docs/site/{index,install,first-app,concepts,deploy}.md + nav.yaml; `pnpm docs:build` → docs-dist/; CI artifact docs-site
-- Next step uses: buildSite(src, out) over a folder of pages; generated pages can be written to a temp folder with nav.yaml; cli depends on @specdesk/docs (not the other way)
-- Run: pnpm docs:build
-- Decision: D-121 (own builder over marked; markdown copies for agents).
-- Open: docs/deploy.md moved to docs/site/deploy.md; repository URL placeholder in install.md until 9/09.
 
 ## Tried and dropped
 - (none)

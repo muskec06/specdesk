@@ -22,3 +22,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run packages/core/src/backup ; scripts/docker-check.sh
 - Decision: D-120 (own JSON-lines format, restore only into an empty database).
 - Open: backups hold all rows in memory (fine for small apps; stream per table later); self-referencing rows in one table restore in dump order.
+
+### 04a-docs-site — done (b6eef02)
+- Has: packages/docs (buildSite, readPages, checkLinks, renderMarkdown, slug, DOCS_CODES DC001-004; main.ts), docs/site/{index,install,first-app,concepts,deploy}.md + nav.yaml; `pnpm docs:build` → docs-dist/; CI artifact docs-site
+- Next step uses: buildSite(src, out) over a folder of pages; generated pages can be written to a temp folder with nav.yaml; cli depends on @specdesk/docs (not the other way)
+- Run: pnpm docs:build
+- Decision: D-121 (own builder over marked; markdown copies for agents).
+- Open: docs/deploy.md moved to docs/site/deploy.md; repository URL placeholder in install.md until 9/09.
