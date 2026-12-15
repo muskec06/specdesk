@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-9/04b
-**Report counter:** 4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-9/05
+**Report counter:** 5 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-15-faz-9-ara.md](reports/2026-12-15-faz-9-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8
 
@@ -31,7 +31,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-production-config](steps/faz-9/02-production-config.md) | done | 1f8b5c1 |
 | [03-backup-and-upgrade](steps/faz-9/03-backup-and-upgrade.md) | done | 713b291 |
 | [04a-docs-site](steps/faz-9/04a-docs-site.md) | done | b6eef02 |
-| [04b-docs-reference](steps/faz-9/04b-docs-reference.md) | pending | |
+| [04b-docs-reference](steps/faz-9/04b-docs-reference.md) | done | 0fea1d5 |
 | [05-live-demo](steps/faz-9/05-live-demo.md) | pending | |
 | [06a-app-packages](steps/faz-9/06a-app-packages.md) | pending | |
 | [06b-package-cli](steps/faz-9/06b-package-cli.md) | pending | |
@@ -40,6 +40,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-release-and-hosting](steps/faz-9/09-release-and-hosting.md) | pending | |
 
 ## Latest handoff notes
+
+### 04b-docs-reference — done (0fea1d5)
+- Has: cli/src/reference.ts (referencePages: spec, codes, cli, mcp, api, hooks) + reference.test.ts (golden); docs/site/reference-*.md; docs builder: nav groups, searchIndex → search.json, llmsFull → llms-full.txt; exported USAGE, I18N_USAGE, JOBS_USAGE, PRINT_USAGE
+- Next step uses: pnpm docs:build output (docs-dist/) for the demo's help links; the example app and docker-compose for the live demo
+- Run: UPDATE_GOLDEN=1 npx vitest run packages/cli/src/reference.test.ts ; pnpm docs:build
+- Decision: D-122 (generated pages committed, golden test).
+- Open: /_health is not in the OpenAPI document; the site has no search box yet (search.json only).
 
 ### 04a-docs-site — done (b6eef02)
 - Has: packages/docs (buildSite, readPages, checkLinks, renderMarkdown, slug, DOCS_CODES DC001-004; main.ts), docs/site/{index,install,first-app,concepts,deploy}.md + nav.yaml; `pnpm docs:build` → docs-dist/; CI artifact docs-site
@@ -54,13 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/core/src/backup ; scripts/docker-check.sh
 - Decision: D-120 (own JSON-lines format, restore only into an empty database).
 - Open: backups hold all rows in memory (fine for small apps; stream per table later); self-referencing rows in one table restore in dump order.
-
-### 02-production-config — done (1f8b5c1)
-- Has: cli/src/config.ts (serveConfig, configText, redactUrl, SETTINGS), serve --print-config; server options logLevel/logStream/trustProxy/secureCookies/version; host.close(graceMs) drains; JobRunner.stop() awaits the running tick; admin init (PL009); docs/deploy.md
-- Next step uses: docs/deploy.md (operations section) and the image env (HOST, FILES_DIR) for backup/upgrade docs
-- Run: npx vitest run packages/server/src/production.test.ts packages/cli/src/config.test.ts ; scripts/docker-check.sh
-- Decision: D-119 (flags > env > defaults; logs carry no query/body/headers).
-- Open: no request id correlation with hook errors yet; LOG_LEVEL debug adds nothing beyond Fastify's own lines.
 
 ## Tried and dropped
 - (none)
