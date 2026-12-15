@@ -2,6 +2,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { adminCommand } from './admin.js';
 import { run } from './index.js';
@@ -60,6 +61,25 @@ describe('specdesk admin', () => {
         ])
       ).stderr,
     ).toBe('tenant PL005 no such tenant');
+  }, 30_000);
+
+  it('sets up a first tenant and an admin once (admin init)', async () => {
+    const data = join(mkdtempSync(join(tmpdir(), 'specdesk-admin-')), 'pg');
+    const app = fileURLToPath(new URL('../../../examples/purchasing', import.meta.url));
+    const r = await adminCommand(['init', app, '--email', 'boss@acme.test', '--pglite', data], {});
+    const [tenant, admin, password, note] = r.stdout.split('\n');
+    expect(tenant).toMatch(/^tenant [0-9a-f-]{36} Acme Trading Ltd$/);
+    expect(admin).toBe('admin boss@acme.test roles requester,buyer,approver,admin');
+    expect(password).toMatch(/^password [\w-]{16}$/);
+    expect(note).toBe('(shown once; store it now)');
+    const again = await adminCommand(
+      ['init', app, '--email', 'x@acme.test', '--tenant', 'B', '--pglite', data],
+      { SPECDESK_PASSWORD: 'given-pw' },
+    );
+    expect(again.stderr).toBe('tenant PL009 the database already has tenants');
+    expect((await adminCommand(['init', app, '--pglite', data], {})).stderr).toMatch(
+      /^cli init needs --email/,
+    );
   }, 30_000);
 
   it('prints usage and checks arguments', async () => {

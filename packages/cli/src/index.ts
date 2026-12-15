@@ -143,9 +143,14 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
     case 'mcp':
       return mcpCommand(rest, run, version());
     case 'serve': {
-      const s = await serveCommand(rest);
+      const s = await serveCommand(rest, process.env, { version: version() });
       if (s.close) {
-        const stop = (): void => void s.close!();
+        // Graceful shutdown (D-119); a second signal stops at once.
+        const stop = (signal: string): void => {
+          process.stderr.write(`${signal}: finishing running requests, then stopping\n`);
+          process.once(signal, () => process.exit(1));
+          void s.close!().then(() => process.exit(0));
+        };
         process.once('SIGINT', stop);
         process.once('SIGTERM', stop);
       }

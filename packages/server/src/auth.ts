@@ -50,8 +50,8 @@ function body(req: FastifyRequest): Record<string, unknown> {
   return b as Record<string, unknown>;
 }
 
-function cookie(req: FastifyRequest, value: string, maxAge: number): string {
-  const secure = req.protocol === 'https' ? '; Secure' : '';
+function cookie(req: FastifyRequest, value: string, maxAge: number, always: boolean): string {
+  const secure = always || req.protocol === 'https' ? '; Secure' : '';
   return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
@@ -67,6 +67,8 @@ export function authRoutes(
   studioRole?: string,
   /** The app's declared languages (D-115); the UI languages when it declares none. */
   languages: readonly string[] = ['en', 'tr'],
+  /** Mark the session cookie Secure even when the request came in as http (D-119). */
+  secureCookies = false,
 ): void {
   api.post('/_auth/login', async (req, reply: FastifyReply) => {
     const b = body(req);
@@ -101,7 +103,7 @@ export function authRoutes(
     }
     limiter.clear(key);
     const issued = await platform.issueToken(tenant.id, user.id, { kind: 'session' });
-    reply.header('set-cookie', cookie(req, issued.token, SESSION_TTL_SECONDS));
+    reply.header('set-cookie', cookie(req, issued.token, SESSION_TTL_SECONDS, secureCookies));
     return {
       data: {
         token: issued.token,
@@ -115,7 +117,7 @@ export function authRoutes(
 
   api.post('/_auth/logout', async (req, reply) => {
     await platform.revokeToken(req.auth.tokenId);
-    reply.header('set-cookie', cookie(req, '', 0));
+    reply.header('set-cookie', cookie(req, '', 0, secureCookies));
     return reply.code(204).send();
   });
 

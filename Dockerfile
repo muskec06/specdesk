@@ -18,7 +18,7 @@ RUN --mount=type=secret,id=ca,required=false \
     ! -name DejaVuSans.ttf ! -name DejaVuSans-Bold.ttf -delete
 
 FROM node:22-alpine
-ENV NODE_ENV=production PORT=8080
+ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 FILES_DIR=/data/files
 WORKDIR /opt/specdesk
 COPY --from=build /out ./
 RUN mkdir -p /app /data/files && chown -R node:node /data
@@ -26,4 +26,4 @@ USER node
 VOLUME ["/data"]
 EXPOSE 8080
 ENTRYPOINT ["node", "/opt/specdesk/bin/specdesk.js"]
-CMD ["serve", "/app", "--host", "0.0.0.0", "--migrate", "--files", "/data/files"]
+CMD ["serve", "/app", "--migrate"]

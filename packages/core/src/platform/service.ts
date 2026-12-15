@@ -63,6 +63,10 @@ export const PLATFORM_CODES = {
     hint: 'sharing a saved filter needs a role that may create the object',
   },
   PL008: { title: 'invalid value', hint: 'give a value of the expected form' },
+  PL009: {
+    title: 'already set up',
+    hint: 'admin init runs once on an empty database; use create-tenant and create-user',
+  },
 } as const;
 export type PlatformCode = keyof typeof PLATFORM_CODES;
 

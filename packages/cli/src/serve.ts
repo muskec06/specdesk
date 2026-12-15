@@ -24,10 +24,11 @@ import { createAppHost, createServer } from '@specdesk/server';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
+import { configText, serveConfig } from './config.js';
 import { createStudioBackend } from './studio.js';
 
 export const SERVE_USAGE =
-  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--files <dir>] [--studio [--studio-role <role>]]';
+  'usage: specdesk serve <dir> [--pglite <path>] [--port <n>] [--host <addr>] [--migrate] [--api-only] [--files <dir>] [--studio [--studio-role <role>]] [--print-config]  (settings: docs/deploy.md)';
 
 /** The built UI next to the installed @specdesk/ui package, if it was built. */
 export function builtUiDir(): string | undefined {
@@ -60,14 +61,15 @@ const usage = (message: string): CliResult => ({
 
 export interface Serving {
   result: CliResult;
-  /** Stops the server and closes the database; set while it is running. */
-  close?: () => Promise<void>;
+  /** Stops the server gracefully and closes the database; set while it is running. */
+  close?: (graceMs?: number) => Promise<void>;
 }
 
 /** `specdesk serve <dir>`: serve the app spec as a REST API (D-032). */
 export async function serveCommand(
   args: readonly string[],
   env: Record<string, string | undefined> = process.env,
+  opts: { version?: string } = {},
 ): Promise<Serving> {
   let parsed;
   try {
@@ -83,19 +85,19 @@ export async function serveCommand(
         'api-only': { type: 'boolean' },
         studio: { type: 'boolean' },
         'studio-role': { type: 'string' },
+        'print-config': { type: 'boolean' },
       },
     });
   } catch (e) {
     return { result: usage((e as Error).message.split('\n')[0]!) };
   }
   const [dir, ...extra] = parsed.positionals;
+  const config = serveConfig(parsed.values, env);
+  if ('error' in config) return { result: usage(config.error) };
+  if (parsed.values['print-config'])
+    return { result: { code: 0, stdout: configText(config), stderr: '' } };
   if (dir === undefined || extra.length) return { result: usage('serve needs one app directory') };
-  const port = Number(parsed.values.port ?? env['PORT'] ?? 3000);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    return { result: usage(`invalid port '${parsed.values.port ?? ''}'`) };
-  }
-  const url = env['DATABASE_URL'];
-  if (parsed.values.pglite === undefined && !url) {
+  if (config.pglite === undefined && !config.databaseUrl) {
     return { result: usage('no database: pass --pglite <path> or set DATABASE_URL') };
   }
 
@@ -106,9 +108,9 @@ export async function serveCommand(
     return { result: { code: 1, stdout: lines.join('\n'), stderr: '' } };
   }
   const db: Db =
-    parsed.values.pglite !== undefined
-      ? await createPgliteDb(parsed.values.pglite)
-      : createPgDb(url!);
+    config.pglite !== undefined
+      ? await createPgliteDb(config.pglite)
+      : createPgDb(config.databaseUrl!);
   const fail = async (lines: string[]): Promise<Serving> => {
     await db.close();
     return { result: { code: 1, stdout: lines.join('\n'), stderr: '' } };
@@ -135,7 +137,7 @@ export async function serveCommand(
   }
 
   const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
-  const files = fileStoreFor(parsed.values.files, parsed.values.pglite);
+  const files = fileStoreFor(config.filesDir, config.pglite);
   const studioRole = parsed.values['studio-role'] ?? 'admin';
   let hooks = await loadHooks(dir, model);
   let served = model;
@@ -155,6 +157,10 @@ export async function serveCommand(
       hooks,
       files,
       pdf: createPdfRenderer(served, dir),
+      logLevel: config.logLevel,
+      trustProxy: config.trustProxy,
+      secureCookies: config.publicUrl?.startsWith('https://') ?? false,
+      ...(opts.version ? { version: opts.version } : {}),
       ...(uiDir ? { uiDir } : {}),
       ...(existsSync(join(dir, 'assets')) ? { assetsDir: resolve(dir, 'assets') } : {}),
       ...(parsed.values.studio
@@ -177,9 +183,10 @@ export async function serveCommand(
   if (model.app.jobs?.length) {
     runner.start();
   }
-  const address = await host.listen(port, parsed.values.host ?? '127.0.0.1');
+  const address = await host.listen(config.port, config.host);
   const objects = model.objects.length;
-  notes.unshift(`serving ${model.app.name} (${objects} objects) on ${address}/api/v1`);
+  const v = opts.version ? ` ${opts.version}` : '';
+  notes.unshift(`serving ${model.app.name}${v} (${objects} objects) on ${address}/api/v1`);
   notes.push(
     uiDir ? `UI on ${address}/` : 'no UI (build it: pnpm --filter @specdesk/ui build:app)',
   );
@@ -189,9 +196,9 @@ export async function serveCommand(
     notes.push(`jobs: ${model.app.jobs.map((j) => `${j.name} (${j.cron} UTC)`).join(', ')}`);
   return {
     result: { code: 0, stdout: notes.join('\n'), stderr: '' },
-    close: async () => {
-      runner.stop();
-      await host.close();
+    // Graceful shutdown (D-119): drain requests and the running job, then close the pool.
+    close: async (graceMs?: number) => {
+      await Promise.all([runner.stop(), host.close(graceMs)]);
       await db.close();
     },
   };

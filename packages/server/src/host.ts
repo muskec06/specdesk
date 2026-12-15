@@ -13,7 +13,11 @@ export interface AppHost {
   reload(): Promise<void>;
   /** Listens on `port` and `host`; returns the address like `http://127.0.0.1:3000`. */
   listen(port: number, host: string): Promise<string>;
-  close(): Promise<void>;
+  /**
+   * Stops accepting connections, lets running requests finish (at most `graceMs`, default
+   * 10 s, then cuts the rest) and closes the apps (D-119).
+   */
+  close(graceMs?: number): Promise<void>;
 }
 
 export async function createAppHost(
@@ -49,10 +53,17 @@ export async function createAppHost(
         });
       });
     },
-    async close() {
+    async close(graceMs = 10_000) {
       if (server) {
-        server.closeAllConnections();
-        await new Promise<void>((done) => server!.close(() => done()));
+        const s = server;
+        const closed = new Promise<void>((done) => s.close(() => done()));
+        // Keep-alive connections go as soon as their request is answered.
+        const idle = setInterval(() => s.closeIdleConnections(), 50);
+        const cut = setTimeout(() => s.closeAllConnections(), graceMs);
+        s.closeIdleConnections();
+        await closed;
+        clearInterval(idle);
+        clearTimeout(cut);
       }
       await Promise.all([current.close(), ...[...retired].map((a) => a.close())]);
       retired.clear();

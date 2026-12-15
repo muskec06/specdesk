@@ -44,8 +44,16 @@ export interface ServerOptions {
   model: SpecModel;
   /** Also queue notifications as emails in sd_core.outbox (no sender is wired; D-076). */
   emailOutbox?: boolean;
-  /** Fastify logger; off by default (tests, CLI prints its own line). */
-  logger?: boolean;
+  /** JSON request logs at this level (D-119): method, path, status, time; no bodies, queries or headers. Off when unset. */
+  logLevel?: 'silent' | 'error' | 'warn' | 'info' | 'debug';
+  /** Log destination (tests); stdout by default. */
+  logStream?: { write(line: string): void };
+  /** Trust X-Forwarded-* headers from a proxy (Fastify trustProxy). */
+  trustProxy?: boolean | number | string;
+  /** Always mark the session cookie Secure (PUBLIC_URL is https). */
+  secureCookies?: boolean;
+  /** Version shown by /_health. */
+  version?: string;
   /** Login failure limiter; one per server by default. */
   limiter?: LoginLimiter;
   /** Built UI (packages/ui/dist-app) served at `/` with SPA fallback; off when unset. */
@@ -102,7 +110,30 @@ function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
 /** A Fastify app serving one app spec as a REST API (D-032). */
 export async function createServer(opts: ServerOptions): Promise<FastifyInstance> {
   const { db, model } = opts;
-  const app = Fastify({ logger: opts.logger ?? false });
+  const app = Fastify({
+    logger:
+      opts.logLevel && opts.logLevel !== 'silent'
+        ? {
+            level: opts.logLevel,
+            ...(opts.logStream ? { stream: opts.logStream } : {}),
+            serializers: {
+              req: (r: { method: string; url: string }) => ({
+                method: r.method,
+                path: r.url.split('?')[0],
+              }),
+              res: (r: { statusCode: number }) => ({ status: r.statusCode }),
+            },
+          }
+        : false,
+    ...(opts.trustProxy === undefined
+      ? {}
+      : {
+          trustProxy:
+            typeof opts.trustProxy === 'number'
+              ? (_addr: string, hop: number) => hop < (opts.trustProxy as number)
+              : opts.trustProxy,
+        }),
+  });
   const notifier = createNotifier(
     opts.emailOutbox ? [inAppChannel, emailOutboxChannel] : [inAppChannel],
   );
@@ -188,16 +219,22 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         opts.limiter ?? new LoginLimiter(),
         opts.studio ? (opts.studio.role ?? 'admin') : undefined,
         model.app.languages,
+        opts.secureCookies ?? false,
       );
       if (opts.studio) studioRoutes(api, opts.studio);
 
       // Liveness and readiness for containers (D-118): public, touches the database.
+      const health = {
+        app: model.app.name,
+        ...(opts.version ? { version: opts.version } : {}),
+        objects: model.objects.length,
+      };
       api.get('/_health', async (_req, reply) => {
         try {
           await db.query({ text: 'select 1', values: [] });
-          return { status: 'ok', app: model.app.name };
+          return { status: 'ok', ...health };
         } catch {
-          return reply.code(503).send({ status: 'down', app: model.app.name });
+          return reply.code(503).send({ status: 'down', ...health, database: 'unreachable' });
         }
       });
 

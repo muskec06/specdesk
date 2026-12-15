@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import {
   PlatformError,
@@ -6,12 +7,15 @@ import {
   createPgliteDb,
   createPlatform,
   ensurePlatformSchema,
+  sql,
   type Db,
 } from '@specdesk/core';
+import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 
 export const ADMIN_USAGE = [
   'usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)',
+  '  init <app-dir> --email <e> [--tenant <name>]   first run: tenant + admin with every app role',
   '  create-tenant <name>',
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
   '  add-member <tenant-id> <email> <role,role>',
@@ -19,6 +23,7 @@ export const ADMIN_USAGE = [
 ].join('\n');
 
 const COMMANDS: Record<string, number> = {
+  init: 1,
   'create-tenant': 1,
   'create-user': 1,
   'add-member': 3,
@@ -50,6 +55,8 @@ export async function adminCommand(
         roles: { type: 'string' },
         'key-name': { type: 'string' },
         days: { type: 'string' },
+        email: { type: 'string' },
+        tenant: { type: 'string' },
       },
     });
   } catch (e) {
@@ -66,6 +73,20 @@ export async function adminCommand(
   if (parsed.values.pglite === undefined && !url) {
     return usage('no database: pass --pglite <path> or set DATABASE_URL');
   }
+  let roles: string[] = [];
+  if (cmd === 'init') {
+    if (parsed.values.email === undefined) return usage('init needs --email <address>');
+    const { model, diagnostics } = await loadSpecDir(pos[0]!);
+    if (!model) {
+      const lines = diagnostics.map(formatDiagnostic);
+      return fail(
+        [...lines, `spec has ${diagnostics.length} error(s); run specdesk check`].join('\n'),
+      );
+    }
+    // The admin gets every app role and the studio role (D-091).
+    roles = [...new Set([...model.app.roles, 'admin'])];
+    parsed.values.tenant ??= model.app.company?.name ?? model.app.name;
+  }
 
   const db: Db =
     parsed.values.pglite !== undefined
@@ -80,6 +101,25 @@ export async function adminCommand(
       return u;
     };
     switch (cmd) {
+      case 'init': {
+        const [row] = await db.query<{ n: number }>(
+          sql`SELECT count(*)::int AS n FROM sd_core.tenants`,
+        );
+        if (row!.n > 0)
+          throw new PlatformError('tenant', 'PL009', 'the database already has tenants');
+        const given = parsed.values.password ?? env['SPECDESK_PASSWORD'];
+        const password = given ?? randomBytes(12).toString('base64url');
+        const t = await pf.createTenant(parsed.values.tenant!);
+        const u = await pf.createUser({
+          email: parsed.values.email!,
+          password,
+          ...(parsed.values.name === undefined ? {} : { full_name: parsed.values.name }),
+        });
+        await pf.addMember(t.id, u.id, roles);
+        const lines = [`tenant ${t.id} ${t.name}`, `admin ${u.email} roles ${roles.join(',')}`];
+        if (given === undefined) lines.push(`password ${password}`, '(shown once; store it now)');
+        return { code: 0, stdout: lines.join('\n'), stderr: '' };
+      }
       case 'create-tenant': {
         const t = await pf.createTenant(pos[0]!);
         return { code: 0, stdout: `tenant ${t.id} ${t.name}`, stderr: '' };

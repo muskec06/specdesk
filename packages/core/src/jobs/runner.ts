@@ -46,7 +46,8 @@ export interface JobRunner {
   run(name: string): Promise<JobRun[]>;
   /** Calls tick every `intervalMs` until stop(). */
   start(intervalMs?: number): void;
-  stop(): void;
+  /** Stops ticking; resolves once a tick that is running has finished (graceful shutdown). */
+  stop(): Promise<void>;
 }
 
 export interface JobRunnerOptions {
@@ -73,7 +74,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
   const notifier = o.notifier ?? createNotifier();
   const defs = new Map((o.model.app.jobs ?? []).map((j) => [j.name, j]));
   let timer: ReturnType<typeof setInterval> | undefined;
-  let running = false;
+  let running: Promise<void> | undefined;
 
   async function once(def: JobDef, tenantId: string, now: Date): Promise<void> {
     const fn = o.jobs.get(def.name);
@@ -188,18 +189,19 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
       if (timer || !defs.size) return;
       timer = setInterval(() => {
         if (running) return;
-        running = true;
-        tick()
+        running = tick()
+          .then(() => undefined)
           .catch(() => undefined)
           .finally(() => {
-            running = false;
+            running = undefined;
           });
       }, intervalMs);
       timer.unref?.();
     },
-    stop() {
+    async stop() {
       if (timer) clearInterval(timer);
       timer = undefined;
+      await running;
     },
   };
 }
