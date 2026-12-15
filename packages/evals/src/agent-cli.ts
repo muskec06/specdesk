@@ -3,9 +3,10 @@
  * Command-line bridge to the eval tools (D-090), for agents that can run shell commands but
  * cannot attach an MCP server (e.g. a Claude Code subagent). State lives in a work dir:
  *   prepare <task> <wd>        copy or scaffold the task's app into <wd>/app
+ *   brief <wd>                 the task brief, its call limit and the guide (the agent's prompt)
  *   tools <wd>                 list the MCP tools with their arguments
  *   call <wd> <tool> '<json>'  call one tool (logged to <wd>/calls.jsonl)
- *   score <wd> [--adapter n] [--tokens n] [--out file]   acceptance checks -> result
+ *   score <wd> [--adapter n] [--tokens n] [--round n] [--out file]   acceptance checks -> result
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -17,6 +18,7 @@ import {
   type CheckResult,
   type TaskResult,
 } from './harness.js';
+import { guide } from '@specdesk/cli';
 import { loadTasks, type Task } from './task.js';
 
 const PKG = resolve(import.meta.dirname, '..');
@@ -71,6 +73,11 @@ async function main(argv: string[]): Promise<number> {
     console.log(`prepared ${task.task} in ${wd}`);
     return 0;
   }
+  if (cmd === 'brief' && a1) {
+    const task = await findTask(stateOf(resolve(a1)).task);
+    console.log(`Task: ${task.brief.trim()}\nCall limit: ${task.limits.calls}\n\n${guide()}`);
+    return 0;
+  }
   if ((cmd === 'tools' || cmd === 'call') && a1) {
     const wd = resolve(a1);
     const { raw, tools, close } = await connectTools(join(wd, 'app'), join(wd, 'db'));
@@ -121,7 +128,9 @@ async function main(argv: string[]): Promise<number> {
       t.bytes += l.bytes;
     }
     const tokens = flag('--tokens');
-    const result: TaskResult = {
+    const round = flag('--round');
+    const result: TaskResult & { round?: number } = {
+      ...(round ? { round: Number(round) } : {}),
       task: task.task,
       adapter: flag('--adapter') ?? 'cli',
       passed: log.length <= task.limits.calls && checks.every((c) => c.passed),
@@ -144,7 +153,7 @@ async function main(argv: string[]): Promise<number> {
     return result.passed ? 0 : 1;
   }
   console.error(
-    'usage: agent-cli prepare <task> <wd> | tools <wd> | call <wd> <tool> [json] | score <wd>',
+    'usage: agent-cli prepare <task> <wd> | brief <wd> | tools <wd> | call <wd> <tool> [json] | score <wd>',
   );
   return 2;
 }
