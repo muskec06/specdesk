@@ -5,7 +5,7 @@
  */
 import type { HookContext, HookDoc } from '@specdesk/core';
 
-/** before_save: each kind names the warehouses it needs; quantities are above 0. */
+/** before_save: each kind names the warehouses it needs (quantity > 0 is `gt: 0` in the spec). */
 export function validate_move(ctx: HookContext, doc: HookDoc): void {
   const kind = doc['kind'];
   const from = doc['from_warehouse'];
@@ -16,8 +16,4 @@ export function validate_move(ctx: HookContext, doc: HookDoc): void {
     ctx.fail('from_warehouse', 'INV001', 'an issue or transfer needs a source warehouse');
   if (kind === 'transfer' && from && from === to)
     ctx.fail('to_warehouse', 'INV002', 'source and destination must differ');
-  const lines = Array.isArray(doc['lines']) ? (doc['lines'] as HookDoc[]) : [];
-  for (const line of lines)
-    if (!(Number(line['quantity']) > 0))
-      ctx.fail('lines', 'INV003', 'every line needs a quantity above 0');
 }

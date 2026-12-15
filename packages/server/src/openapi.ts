@@ -33,6 +33,8 @@ function valueSchema(f: Field, input: boolean): Json {
       s['type'] = 'integer';
       if (f.min !== undefined) s['minimum'] = f.min;
       if (f.max !== undefined) s['maximum'] = f.max;
+      if (f.gt !== undefined) s['exclusiveMinimum'] = f.gt;
+      if (f.lt !== undefined) s['exclusiveMaximum'] = f.lt;
       break;
     case 'decimal':
     case 'money':
@@ -42,6 +44,8 @@ function valueSchema(f: Field, input: boolean): Json {
       s['pattern'] = DECIMAL_PATTERN;
       if (f.min !== undefined) s['x-minimum'] = f.min;
       if (f.max !== undefined) s['x-maximum'] = f.max;
+      if (f.gt !== undefined) s['x-exclusiveMinimum'] = f.gt;
+      if (f.lt !== undefined) s['x-exclusiveMaximum'] = f.lt;
       break;
     case 'bool':
       s['type'] = 'boolean';

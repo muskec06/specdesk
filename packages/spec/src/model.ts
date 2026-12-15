@@ -29,6 +29,9 @@ export interface Field {
   format?: 'email' | 'phone' | 'url';
   min?: number;
   max?: number;
+  /** Exclusive bounds: the value must be above gt and below lt. */
+  gt?: number;
+  lt?: number;
   precision?: number;
   scale?: number;
   options?: SelectOption[];

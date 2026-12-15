@@ -65,7 +65,13 @@ const base = {
     .optional(),
   renamed_from: name.optional(),
 };
-const numRange = { min: z.number().optional(), max: z.number().optional() };
+/** min/max are inclusive, gt/lt exclusive (faz-10/04). */
+const numRange = {
+  min: z.number().optional(),
+  max: z.number().optional(),
+  gt: z.number().optional(),
+  lt: z.number().optional(),
+};
 const option = z.union([
   z.string().min(1),
   z.strictObject({ value: z.string().min(1), label: label.optional() }),
@@ -90,6 +96,8 @@ export const FIELD_SCHEMAS = {
     default: z.number().int().optional(),
     min: z.number().int().optional(),
     max: z.number().int().optional(),
+    gt: z.number().int().optional(),
+    lt: z.number().int().optional(),
   }),
   decimal: z.strictObject({
     type: z.literal('decimal'),

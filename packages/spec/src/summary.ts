@@ -85,8 +85,8 @@ export function viewsSummary(): string {
     '  kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime',
     '  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}',
     `  report group_by: [<field> | <date>:<unit> | a|-b] (max ${REPORT_MAX_GROUPS}; a|-b: per side); measures: [<measure>[ where|minus <filter>] | {measure, label}]; table.field: child rows; sort: group|measure`,
-    'views/_app.yaml: menu: [{group?: label, items: [<object> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>',
-    `  blocks (one key each): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: ${CHARTS.join('|')}, group, by, measure} | list: {object, view, filter, limit} | links: [{label, to}]; width: 1..4`,
+    'views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>',
+    `  blocks (one key each; label, width 1..4 inside it): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: ${CHARTS.join('|')}, group: field, by: unit if group is a date, measure} | list: {object, view, filter, limit} | links: [{label, to}]`,
     `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query language`,
     QUERY_SYNTAX,
   ].join('\n');

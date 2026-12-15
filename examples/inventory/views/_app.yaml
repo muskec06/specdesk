@@ -2,7 +2,7 @@ menu:
   - group: Master data
     items: [warehouse, item]
   - group: Operations
-    items: [stock_move, page:overview]
+    items: [stock_move, stock_move/stock_balance, page:overview]
 pages:
   overview:
     type: dashboard

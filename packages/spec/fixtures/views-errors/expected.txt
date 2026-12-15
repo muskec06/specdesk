@@ -1,5 +1,5 @@
 views/_app.yaml:2 VW006 unknown menu item 'page:hom'
-  hint: use an object name or page:<name>; pages: home
+  hint: use <object>, <object>/<view> or page:<name>; pages: home
 views/_app.yaml:7 VW003 'status' is select; sum needs a number field
   hint: use a field of type int/decimal/money
 views/_app.yaml:8 SD013 'pie' not allowed in 'chart'; expected bar|line|donut

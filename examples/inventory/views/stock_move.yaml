@@ -23,7 +23,7 @@ views:
     totals: true
   stock_balance:
     type: report
-    label: Stock balance per warehouse and item (done)
+    label: Stock balance
     filter: status=done
     group_by: ["to_warehouse|-from_warehouse", lines.item]
     measures:

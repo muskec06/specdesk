@@ -327,10 +327,18 @@ export function parseViews(
   if (def.menu) {
     out.menu = def.menu.map((g, gi) => {
       g.items.forEach((item, ii) => {
-        const ok = item.startsWith('page:') ? pageNames.has(item.slice(5)) : objects.has(item);
+        // `<object>/<view>` opens a named view, e.g. a report (faz-10/04).
+        const [obj = '', view] = item.split('/');
+        const ok = item.startsWith('page:')
+          ? pageNames.has(item.slice(5))
+          : objects.has(obj) && (view === undefined || !!viewNames.get(obj)?.has(view));
         if (!ok) {
+          const views = objects.has(obj) ? [...(viewNames.get(obj) ?? [])] : [];
           app.src.diag('VW006', ['menu', gi, 'items', ii], `unknown menu item '${item}'`, {
-            hint: `use an object name or page:<name>; pages: ${[...pageNames].join(', ') || 'none'}`,
+            hint:
+              view !== undefined && objects.has(obj)
+                ? `views of ${obj}: ${views.join(', ') || 'none'}`
+                : `use <object>, <object>/<view> or page:<name>; pages: ${[...pageNames].join(', ') || 'none'}`,
           });
         }
       });

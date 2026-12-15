@@ -262,17 +262,42 @@ export function navGroups(model: SpecModel, o: ViewOptions): NavGroup[] {
             ? [{ object: n, label: label(page.label, o.lang), href: `/p/${page.name}` }]
             : [];
         }
+        const [obj = '', view] = n.split('/');
+        if (view !== undefined) {
+          // `<object>/<view>` (faz-10/04): a named view, e.g. a report.
+          const v = by.has(obj) ? findView(model, obj, view) : undefined;
+          if (!v) return [];
+          const href = view === 'list' ? `/${obj}` : `/${obj}/views/${view}`;
+          return [{ object: n, label: label(v.label, o.lang), href }];
+        }
         const it = by.get(n);
         if (it) used.add(n);
         return it ? [it] : [];
       }),
     };
     if (g.label) group.label = label(g.label, o.lang);
-    if (group.items.length) groups.push(group);
+    groups.push(group);
   }
-  const rest = items.filter((i) => !used.has(i.object));
-  if (rest.length) groups.push({ items: rest });
-  return groups;
+  // An unlisted object joins the first group of an object that links to it (a package's
+  // contact beside the moves that use it); the others close the menu.
+  const rest: NavItem[] = [];
+  for (const it of items.filter((i) => !used.has(i.object))) {
+    const home = model.menu.findIndex((g) =>
+      g.items.some((n) => {
+        const def = model.objects.find((x) => x.name === n.split('/')[0]);
+        return def?.fields.some(
+          (f) =>
+            (f.type === 'link' && f.to === it.object) ||
+            f.fields?.some((c) => c.type === 'link' && c.to === it.object),
+        );
+      }),
+    );
+    if (home >= 0) groups[home]!.items.push(it);
+    else rest.push(it);
+  }
+  const out = groups.filter((g) => g.items.length);
+  if (rest.length) out.push({ items: rest });
+  return out;
 }
 
 /** Default list columns (D-043): a name column, then up to 6 scalar fields. */

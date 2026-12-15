@@ -59,6 +59,8 @@ export const VALIDATION_CODES = {
     title: 'key matches several records',
     hint: 'give the id or a unique field value',
   },
+  DV021: { title: 'value not above the bound', hint: 'give a value > gt' },
+  DV022: { title: 'value not below the bound', hint: 'give a value < lt' },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;
 
@@ -195,6 +197,10 @@ function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?
         return bad('DV004', `'${f.name}' is ${text}, min ${f.min}`);
       if (f.max !== undefined && n > f.max)
         return bad('DV005', `'${f.name}' is ${text}, max ${f.max}`);
+      if (f.gt !== undefined && !(n > f.gt))
+        return bad('DV021', `'${f.name}' is ${text}, must be above ${f.gt}`);
+      if (f.lt !== undefined && !(n < f.lt))
+        return bad('DV022', `'${f.name}' is ${text}, must be below ${f.lt}`);
       return [f.type === 'int' ? n : text];
     }
     case 'bool':

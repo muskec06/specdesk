@@ -355,6 +355,21 @@ function checkFieldValues(src: SourceFile, path: PathSeg[], def: FieldInput): vo
   if ('min' in def && def.min !== undefined && def.max !== undefined && def.min > def.max) {
     src.diag('SD039', [...path, 'min'], `min ${def.min} is greater than max ${def.max}`);
   }
+  const b = def as { min?: number; max?: number; gt?: number; lt?: number };
+  if (b.gt !== undefined || b.lt !== undefined) {
+    if (b.gt !== undefined && b.min !== undefined)
+      src.diag('SD039', [...path, 'gt'], 'give min or gt, not both', {
+        hint: 'gt: 0 means above 0; min: 0 allows 0',
+      });
+    if (b.lt !== undefined && b.max !== undefined)
+      src.diag('SD039', [...path, 'lt'], 'give max or lt, not both', {
+        hint: 'lt: 100 means below 100; max: 100 allows 100',
+      });
+    const lo = b.gt ?? b.min;
+    const hi = b.lt ?? b.max;
+    if (lo !== undefined && hi !== undefined && lo >= hi)
+      src.diag('SD039', [...path, b.gt !== undefined ? 'gt' : 'min'], `no value fits ${lo}..${hi}`);
+  }
   if (def.type === 'decimal' && def.scale !== undefined && def.scale > (def.precision ?? 38)) {
     src.diag(
       'SD039',
@@ -773,6 +788,8 @@ const FIELD_KEYS = [
   'format',
   'min',
   'max',
+  'gt',
+  'lt',
   'precision',
   'scale',
   'to',

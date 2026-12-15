@@ -152,6 +152,37 @@ describe('permission forms', () => {
   });
 });
 
+describe('exclusive bounds and menu views (faz-10/04)', () => {
+  it('reports clashing bounds and unknown menu views', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/task.yaml',
+        text: [
+          'object: task',
+          'fields:',
+          '  a: { type: int, gt: 0, min: 1 }',
+          '  b: { type: decimal, gt: 5, lt: 5 }',
+          '  c: { type: decimal, max: 9, lt: 10 }',
+          '',
+        ].join('\n'),
+      },
+      { path: 'views/task.yaml', text: 'object: task\nviews:\n  sums: { type: report }\n' },
+      {
+        path: 'views/_app.yaml',
+        text: 'menu:\n  - items: [task, task/sums, task/nope, nope/sums]\n',
+      },
+    ]);
+    expect(r.diagnostics.map((d) => formatDiagnostic(d).split('\n')[0])).toEqual([
+      'objects/task.yaml:3 SD039 give min or gt, not both',
+      'objects/task.yaml:4 SD039 no value fits 5..5',
+      'objects/task.yaml:5 SD039 give max or lt, not both',
+      "views/_app.yaml:2 VW006 unknown menu item 'task/nope'",
+      "views/_app.yaml:2 VW006 unknown menu item 'nope/sums'",
+    ]);
+  });
+});
+
 describe('link filters', () => {
   it('keeps a valid filter and reports unknown fields and operators', () => {
     const files = (filter: string) => [

@@ -125,6 +125,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV018 | files are uploaded, not written | upload with POST /api/v1/\<object\>/\<id\>/files/\<field\> |
 | DV019 | no record with this key | give the id, record name, title or a unique field value of an existing record |
 | DV020 | key matches several records | give the id or a unique field value |
+| DV021 | value not above the bound | give a value \> gt |
+| DV022 | value not below the bound | give a value \< lt |
 
 ## DA — Data
 

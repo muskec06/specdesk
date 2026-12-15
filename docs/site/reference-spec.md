@@ -16,9 +16,9 @@ field keys (all types): type, label, description, required, readonly, hidden, un
 type-specific keys:
   text: default, max_length, format
   longtext: default
-  int: default, min, max
-  decimal: default, min, max, precision, scale
-  money: default, min, max
+  int: default, min, max, gt, lt
+  decimal: default, min, max, gt, lt, precision, scale
+  money: default, min, max, gt, lt
   bool: default
   date: default
   datetime: default
@@ -57,8 +57,8 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime
   print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | {measure, label}]; table.field: child rows; sort: group|measure
-views/_app.yaml: menu: [{group?: label, items: [<object> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>
-  blocks (one key each): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group, by, measure} | list: {object, view, filter, limit} | links: [{label, to}]; width: 1..4
+views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>
+  blocks (one key each; label, width 1..4 inside it): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, limit} | links: [{label, to}]
   measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query language
 query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset
 ```

@@ -13,7 +13,7 @@ fields:
   site: { type: text, format: url }
   phone: { type: text, format: phone }
   n: { type: int, min: 1, max: 10 }
-  d: { type: decimal, precision: 5, scale: 2 }
+  d: { type: decimal, precision: 5, scale: 2, gt: 0, lt: 100 }
   m: money
   ok: bool
   day: { type: date, default: today }
@@ -55,6 +55,8 @@ describe('validateRecord', () => {
     [{ n: 1.5 }, "DV002 'n' must be a whole number, got number"],
     [{ d: '1234.5' }, "DV008 'd' allows 3 digits before the point"],
     [{ d: '1.234' }, "DV008 'd' allows 2 decimal places"],
+    [{ d: '0' }, "DV021 'd' is 0, must be above 0"],
+    [{ d: '100.00' }, "DV022 'd' is 100.00, must be below 100"],
     [{ m: 'ten' }, "DV002 'm' must be a number, got string"],
     [{ ok: 'yes' }, "DV002 'ok' must be true or false, got string"],
     [{ day: '2026-02-30' }, "DV012 'day' is not a valid date: '2026-02-30'"],

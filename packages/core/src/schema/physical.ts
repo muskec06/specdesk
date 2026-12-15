@@ -121,6 +121,8 @@ function checkExpr(f: Field): string | undefined {
   }
   if (f.min !== undefined) parts.push(`${c} >= ${f.min}`);
   if (f.max !== undefined) parts.push(`${c} <= ${f.max}`);
+  if (f.gt !== undefined) parts.push(`${c} > ${f.gt}`);
+  if (f.lt !== undefined) parts.push(`${c} < ${f.lt}`);
   if (f.type === 'select' && f.options) {
     parts.push(`${c} IN (${f.options.map((o) => literal(o.value)).join(', ')})`);
   }

@@ -4,5 +4,6 @@ Master data:
   - Item /item
 Operations:
   - Stock Move /stock_move
+  - Stock balance /stock_move/views/stock_balance
   - Overview /p/overview
-- Contact /contact
+  - Contact /contact

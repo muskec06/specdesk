@@ -12,7 +12,7 @@ fields:
     type: table
     fields:
       item: {type: link, to: item, required: true}
-      quantity: {type: decimal, required: true, min: 0}
+      quantity: {type: decimal, required: true, gt: 0}
   total_qty:
     type: decimal
     readonly: true

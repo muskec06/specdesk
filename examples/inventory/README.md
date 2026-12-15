@@ -23,7 +23,7 @@ pnpm specdesk render --text examples/inventory /p/overview
 | Wall time | 104 s |
 | Acceptance | 3 of 4 checks; the new form showed no status (platform gap 1 below, fixed) |
 
-Manual changes after the agent: the hook got types and error codes (INV001–INV003); the
+Manual changes after the agent: the hook got types and error codes (INV001–INV002; INV003 became `gt: 0` in faz-10/04); the
 app got a package name and a hooks tsconfig. No spec file was changed by hand.
 
 ## Gaps found
@@ -41,10 +41,10 @@ For the next phase (larger):
    title or unique value (`item: B-10`) in the API, data tools and imports.
 5. ~~`data transition` needs the current version.~~ Done in faz-10/03: without a version it
    runs on the latest, and `id` may be the record name. A rerun build (round 2) copied no ids.
-6. The menu takes objects and pages only; a report view cannot be a menu entry.
-7. No exclusive minimum (`quantity > 0`); the rule lives in the hook.
+6. ~~The menu takes objects and pages only.~~ Done in faz-10/04: `stock_move/stock_balance`.
+7. ~~No exclusive minimum.~~ Done in faz-10/04: `quantity: {gt: 0}`.
 8. `spec_write` of `app.yaml` after `scaffold app` dropped `currency` (now reported, after
    the fact); the scaffolded sample `note` uses roles the agent then replaces (SD036).
-9. Guide/schema wording: dashboard block options (`label`, `width`) belong inside the block;
-   the chart's `group` versus `by` is not explained.
-10. A package object (`contact`) not placed in a menu group appears as a loose menu entry.
+9. ~~Guide/schema wording for dashboard blocks.~~ Done in faz-10/04.
+10. ~~A package object appears as a loose menu entry.~~ Done in faz-10/04: it joins the group
+    of the objects that link to it (`contact` beside the moves).
