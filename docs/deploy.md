@@ -34,3 +34,20 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 docker compose up -d --build
 docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin init /app --email you@example.com
 ```
+
+## Backup, restore and upgrades
+
+- **Backup:** `specdesk admin backup <app-dir> --out app.sdbackup` writes one gzip file of
+  JSON lines: the platform tables, the app's tables (one consistent snapshot) and the
+  attachment files (`--files` or `FILES_DIR`). The format is the same for PostgreSQL and
+  PGlite, so a backup moves between them. `pg_dump` still works for whole-database copies.
+- **Restore:** `specdesk admin restore <app-dir> app.sdbackup` into an empty database:
+  it migrates to the current spec, then inserts the rows (columns the spec dropped are
+  listed and skipped) and the files, in one transaction. A database with tenants is refused (BK004).
+- **Upgrades:** the platform tables carry a version in `sd_core.meta`. A newer specdesk
+  upgrades an older database on start (`serve --migrate`) or with `db apply`; an older
+  specdesk refuses a newer database (`PL010`) and changes nothing. Take a backup first.
+
+```bash
+docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin backup /app --out /data/app.sdbackup
+```

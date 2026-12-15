@@ -13,3 +13,4 @@ export * from './hooks/index.js';
 export * from './notify/index.js';
 export * from './jobs/index.js';
 export * from './files/index.js';
+export * from './backup/index.js';

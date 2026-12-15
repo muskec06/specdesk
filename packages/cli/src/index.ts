@@ -19,8 +19,10 @@ import { printCommand, renderCommand } from './render.js';
 import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
 import { dataCommand } from './data.js';
 import { serveCommand } from './serve.js';
+import { cliVersion } from './version.js';
 import { API_CODES, toOpenApi } from '@specdesk/server';
 import {
+  BACKUP_CODES,
   DATA_CODES,
   MIGRATION_CODES,
   PLATFORM_CODES,
@@ -99,11 +101,7 @@ export function guide(): string {
 }
 
 /** Reads the CLI version from this package's package.json. */
-export function version(): string {
-  const pkgUrl = new URL('../package.json', import.meta.url);
-  const pkg = JSON.parse(readFileSync(pkgUrl, 'utf8')) as { version: string };
-  return pkg.version;
-}
+export const version = cliVersion;
 
 /** Runs the CLI with the given arguments (without node and script path). */
 export async function run(argv: readonly string[]): Promise<CliResult> {
@@ -261,6 +259,7 @@ export function allCodes(): Map<string, CodeInfo> {
     QUERY_CODES,
     MIGRATION_CODES,
     PLATFORM_CODES,
+    BACKUP_CODES,
     API_CODES,
     UI_CODES,
   ];

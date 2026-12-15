@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 /**
@@ -12,6 +12,8 @@ export interface FileStore {
   get(key: string): Promise<Uint8Array | undefined>;
   /** No error when the key holds nothing. */
   delete(key: string): Promise<void>;
+  /** Every key, sorted (backups, D-120). */
+  list(): Promise<string[]>;
 }
 
 const KEY_RE = /^[a-z0-9-]+\/[a-z0-9_]+\/[a-z0-9-]+$/;
@@ -41,6 +43,27 @@ export function diskStore(dir: string): FileStore {
     async delete(key) {
       await rm(at(key), { force: true });
     },
+    async list() {
+      // Keys are tenant/object/id: three levels of folders and files.
+      const walk = async (rel: string, depth: number): Promise<string[]> => {
+        let names: string[];
+        try {
+          names = await readdir(join(dir, rel));
+        } catch (e) {
+          if (['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')) return [];
+          throw e;
+        }
+        const out: string[] = [];
+        for (const n of names) {
+          const k = rel ? `${rel}/${n}` : n;
+          if (depth === 2) {
+            if (KEY_RE.test(k)) out.push(k);
+          } else out.push(...(await walk(k, depth + 1)));
+        }
+        return out;
+      };
+      return (await walk('', 0)).sort();
+    },
   };
 }
 
@@ -56,6 +79,9 @@ export function memoryStore(): FileStore & { keys(): string[] } {
     },
     async delete(key) {
       m.delete(checkKey(key));
+    },
+    async list() {
+      return [...m.keys()].sort();
     },
     keys: () => [...m.keys()].sort(),
   };

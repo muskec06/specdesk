@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,6 +81,34 @@ describe('specdesk admin', () => {
       /^cli init needs --email/,
     );
   }, 30_000);
+
+  it('backs up an app with its files and restores it into an empty database', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'specdesk-admin-'));
+    const app = fileURLToPath(new URL('../../../examples/purchasing', import.meta.url));
+    const src = ['--pglite', join(root, 'src')];
+    await adminCommand(['init', app, '--email', 'boss@acme.test', ...src], {
+      SPECDESK_PASSWORD: 'pw-1234',
+    });
+    // An attachment at key tenant/object/id.
+    mkdirSync(join(root, 'src.files', 't-1', 'supplier'), { recursive: true });
+    writeFileSync(join(root, 'src.files', 't-1', 'supplier', 'a-1'), 'hello');
+    const out = join(root, 'acme.sdbackup');
+    const b = await adminCommand(['backup', app, '--out', out, ...src], {});
+    expect(b.stdout).toMatch(/^backup .*acme\.sdbackup: \d+ tables, 3 rows, 1 files$/);
+
+    const dst = ['--pglite', join(root, 'dst'), '--files', join(root, 'dst-files')];
+    const r = await adminCommand(['restore', app, out, ...dst], {});
+    expect(r.stdout).toMatch(
+      /^restored .*acme\.sdbackup \(purchasing, .*\): \d+ tables, 3 rows, 1 files$/,
+    );
+    expect(readFileSync(join(root, 'dst-files', 't-1', 'supplier', 'a-1'), 'utf8')).toBe('hello');
+    expect((await adminCommand(['restore', app, out, ...dst], {})).stderr).toMatch(
+      /acme\.sdbackup BK004 the database has tenants; restore needs an empty database$/,
+    );
+    expect((await adminCommand(['backup', app, ...src], {})).stderr).toMatch(
+      /^cli backup needs --out/,
+    );
+  }, 60_000);
 
   it('prints usage and checks arguments', async () => {
     expect((await run(['admin'])).stdout).toMatch(/^usage: specdesk admin/);

@@ -8,14 +8,22 @@ import {
   createPlatform,
   ensurePlatformSchema,
   sql,
+  BackupError,
+  NewerDatabaseError,
+  backupDb,
+  restoreDb,
   type Db,
 } from '@specdesk/core';
-import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
+import { formatDiagnostic, loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { fileStoreFor } from './serve.js';
+import { cliVersion } from './version.js';
 import type { CliResult } from './index.js';
 
 export const ADMIN_USAGE = [
   'usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)',
   '  init <app-dir> --email <e> [--tenant <name>]   first run: tenant + admin with every app role',
+  '  backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file',
+  '  restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)',
   '  create-tenant <name>',
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
   '  add-member <tenant-id> <email> <role,role>',
@@ -24,6 +32,8 @@ export const ADMIN_USAGE = [
 
 const COMMANDS: Record<string, number> = {
   init: 1,
+  backup: 1,
+  restore: 2,
   'create-tenant': 1,
   'create-user': 1,
   'add-member': 3,
@@ -56,6 +66,8 @@ export async function adminCommand(
         'key-name': { type: 'string' },
         days: { type: 'string' },
         email: { type: 'string' },
+        out: { type: 'string' },
+        files: { type: 'string' },
         tenant: { type: 'string' },
       },
     });
@@ -74,15 +86,23 @@ export async function adminCommand(
     return usage('no database: pass --pglite <path> or set DATABASE_URL');
   }
   let roles: string[] = [];
-  if (cmd === 'init') {
-    if (parsed.values.email === undefined) return usage('init needs --email <address>');
-    const { model, diagnostics } = await loadSpecDir(pos[0]!);
+  let model: SpecModel | undefined;
+  if (cmd === 'backup' && parsed.values.out === undefined)
+    return usage('backup needs --out <file>');
+  if (cmd === 'init' && parsed.values.email === undefined)
+    return usage('init needs --email <address>');
+  if (cmd === 'init' || cmd === 'backup' || cmd === 'restore') {
+    const loaded = await loadSpecDir(pos[0]!);
+    const diagnostics = loaded.diagnostics;
+    model = loaded.model;
     if (!model) {
       const lines = diagnostics.map(formatDiagnostic);
       return fail(
         [...lines, `spec has ${diagnostics.length} error(s); run specdesk check`].join('\n'),
       );
     }
+  }
+  if (cmd === 'init' && model) {
     // The admin gets every app role and the studio role (D-091).
     roles = [...new Set([...model.app.roles, 'admin'])];
     parsed.values.tenant ??= model.app.company?.name ?? model.app.name;
@@ -93,6 +113,29 @@ export async function adminCommand(
       ? await createPgliteDb(parsed.values.pglite)
       : createPgDb(url!);
   try {
+    if (cmd === 'backup' || cmd === 'restore') {
+      const files = fileStoreFor(parsed.values.files ?? env['FILES_DIR'], parsed.values.pglite);
+      if (cmd === 'backup') {
+        const r = await backupDb(db, model!, parsed.values.out!, { files, specdesk: cliVersion() });
+        return {
+          code: 0,
+          stdout: `backup ${parsed.values.out}: ${r.tables} tables, ${r.rows} rows, ${r.files} files`,
+          stderr: '',
+        };
+      }
+      try {
+        const r = await restoreDb(db, model!, pos[1]!, { files });
+        const lines = [
+          `restored ${pos[1]} (${r.header.app}, ${r.header.created_at}): ${r.tables} tables, ${r.rows} rows, ${r.files} files`,
+        ];
+        if (r.dropped.length)
+          lines.push(`not in the current spec, not restored: ${r.dropped.join(', ')}`);
+        return { code: 0, stdout: lines.join('\n'), stderr: '' };
+      } catch (e) {
+        if (e instanceof BackupError) return fail(`${pos[1]} ${e.message}`);
+        throw e;
+      }
+    }
     await ensurePlatformSchema(db);
     const pf = createPlatform(db);
     const user = async (email: string) => {
@@ -158,7 +201,8 @@ export async function adminCommand(
       }
     }
   } catch (e) {
-    if (e instanceof PlatformError) return fail(e.message);
+    if (e instanceof PlatformError || e instanceof NewerDatabaseError) return fail(e.message);
+    if (e instanceof BackupError) return fail(`${parsed.values.out ?? ''} ${e.message}`.trim());
     const pg = e as { code?: string };
     if (pg.code === '23503' || pg.code === '22P02') return fail('tenant PL005 no such tenant');
     throw e;

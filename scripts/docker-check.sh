@@ -17,7 +17,8 @@ login=$(curl -fsS -H 'content-type: application/json' \
 token=$(echo "$login" | sed -E 's/.*"token":"([^"]+)".*/\1/')
 curl -fsS -H "authorization: Bearer $token" http://127.0.0.1:8080/api/v1/supplier >/dev/null
 curl -fsS http://127.0.0.1:8080/ | grep -q '<div id="root">'
+cli admin backup /app --out /data/check.sdbackup | grep -q ' 0 files$'
 dc stop -t 20 specdesk >/dev/null 2>&1
 dc logs specdesk | grep -q 'SIGTERM: finishing running requests'
 [ "$(docker inspect -f '{{.State.ExitCode}}' "$(dc ps -aq specdesk)")" = 0 ]
-echo "docker check ok: health, init, login, list, UI, graceful stop"
+echo "docker check ok: health, init, login, list, UI, backup, graceful stop"

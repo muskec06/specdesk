@@ -5,6 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   MigrationError,
+  NewerDatabaseError,
+  checkPlatformSchema,
   applyMigration,
   createPgDb,
   createPgliteDb,
@@ -119,6 +121,8 @@ export async function serveCommand(
   const physical = toPhysical(model);
   const notes: string[] = [];
   try {
+    // A database from a newer specdesk is left untouched (D-120).
+    await checkPlatformSchema(db);
     if (parsed.values.migrate) {
       const n = planText(await applyMigration(db, physical, { model })).length;
       if (n) notes.push(`${n} change(s) applied`);
@@ -132,6 +136,7 @@ export async function serveCommand(
       }
     }
   } catch (e) {
+    if (e instanceof NewerDatabaseError) return fail([e.message]);
     if (!(e instanceof MigrationError)) throw e;
     return fail([...e.issues.map(formatMigrationIssue), 'nothing applied']);
   }

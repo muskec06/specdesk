@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 
 /** Platform tables shared by every app in a database (D-029). Idempotent. */
 export const PLATFORM_DDL = `
 CREATE SCHEMA IF NOT EXISTS sd_core;
+CREATE TABLE IF NOT EXISTS sd_core.meta (
+  key text PRIMARY KEY,
+  value text NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sd_core.tenants (
   id uuid PRIMARY KEY,
   name text NOT NULL,
@@ -120,6 +125,46 @@ CREATE INDEX IF NOT EXISTS job_runs_idx ON sd_core.job_runs (app, name, started_
 CREATE UNIQUE INDEX IF NOT EXISTS saved_filters_name_uq
   ON sd_core.saved_filters (tenant_id, user_id, app, object, lower(name));`;
 
+/**
+ * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
+ * and audit transitions (Phase 8); 2: now. Raise it with every change to PLATFORM_DDL.
+ */
+export const PLATFORM_SCHEMA_VERSION = 2;
+
+/** A database written by a newer specdesk; this build must not touch it. */
+export class NewerDatabaseError extends Error {
+  constructor(readonly found: number) {
+    super(
+      `database:sd_core.meta PL010 platform schema ${found} is newer than this specdesk (${PLATFORM_SCHEMA_VERSION})\n` +
+        '  hint: run the specdesk release that wrote this database, or restore a backup made by this one',
+    );
+  }
+}
+
+/** Platform schema version of a database: 0 when empty, 1 before sd_core.meta existed. */
+export async function platformSchemaVersion(db: Db): Promise<number> {
+  const [r] = await db.query<{ meta: boolean; core: boolean }>(sql`
+    SELECT to_regclass('sd_core.meta') IS NOT NULL AS meta,
+           to_regclass('sd_core.tenants') IS NOT NULL AS core`);
+  if (!r!.meta) return r!.core ? 1 : 0;
+  const [v] = await db.query<{ value: string }>(
+    sql`SELECT value FROM sd_core.meta WHERE key = 'platform_schema'`,
+  );
+  return v ? Number(v.value) : 1;
+}
+
+/** Refuses a database from a newer specdesk (D-120). */
+export async function checkPlatformSchema(db: Db): Promise<number> {
+  const found = await platformSchemaVersion(db);
+  if (found > PLATFORM_SCHEMA_VERSION) throw new NewerDatabaseError(found);
+  return found;
+}
+
+/** Creates or upgrades the platform tables and records their version. */
 export async function ensurePlatformSchema(db: Db): Promise<void> {
+  await checkPlatformSchema(db);
   await db.exec(PLATFORM_DDL);
+  await db.query(sql`
+    INSERT INTO sd_core.meta (key, value) VALUES ('platform_schema', ${String(PLATFORM_SCHEMA_VERSION)})
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
 }

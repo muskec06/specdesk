@@ -67,6 +67,10 @@ export const PLATFORM_CODES = {
     title: 'already set up',
     hint: 'admin init runs once on an empty database; use create-tenant and create-user',
   },
+  PL010: {
+    title: 'database from a newer specdesk',
+    hint: 'run the specdesk release that wrote it, or restore a backup made by this one',
+  },
 } as const;
 export type PlatformCode = keyof typeof PLATFORM_CODES;
 

@@ -3,6 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createPgliteDb, ensurePlatformSchema, sql } from '@specdesk/core';
 import { describe, expect, it } from 'vitest';
 import { run } from './index.js';
 import { serveCommand } from './serve.js';
@@ -46,6 +47,20 @@ describe('specdesk serve', () => {
     expect(JSON.parse(r.stdout)).toMatchObject({ openapi: '3.1.0' });
     expect((await run(['openapi'])).stderr).toMatch(/^cli openapi needs one app directory/);
   });
+
+  it('refuses a database written by a newer specdesk (D-120)', async () => {
+    const data = join(mkdtempSync(join(tmpdir(), 'specdesk-serve-')), 'pg');
+    const db = await createPgliteDb(data);
+    await ensurePlatformSchema(db);
+    await db.query(sql`UPDATE sd_core.meta SET value = '7' WHERE key = 'platform_schema'`);
+    await db.close();
+    const s = await serveCommand([EXAMPLE, '--pglite', data, '--port', '0', '--migrate'], {});
+    expect(s.close).toBeUndefined();
+    expect(s.result.code).toBe(1);
+    expect(s.result.stdout).toMatch(
+      /^database:sd_core\.meta PL010 platform schema 7 is newer than this specdesk \(\d+\)\n {2}hint: /,
+    );
+  }, 30_000);
 
   it('checks its arguments', async () => {
     expect((await run(['serve'])).stderr).toMatch(/^cli serve needs one app directory/);
