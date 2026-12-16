@@ -20,6 +20,7 @@ import {
   loadJobs,
   planMigration,
   planText,
+  queuedEmails,
   toPhysical,
   type Db,
 } from '@specdesk/core';
@@ -27,7 +28,8 @@ import { createAppHost, createServer } from '@specdesk/server';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
-import { configText, serveConfig } from './config.js';
+import { configText, redactUrl, serveConfig } from './config.js';
+import { smtpSender, startMailer } from './mail.js';
 import { serveDemo } from './demo.js';
 import { createStudioBackend } from './studio.js';
 
@@ -187,6 +189,7 @@ export async function serveCommand(
       pdf: createPdfRenderer(served, dir),
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
+      emailOutbox: config.mail !== undefined,
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,
       ...(opts.version ? { version: opts.version } : {}),
       ...(uiDir ? { uiDir } : {}),
@@ -212,6 +215,19 @@ export async function serveCommand(
   if (model.app.jobs?.length) {
     runner.start();
   }
+  // Notification emails (faz-11/01): queued in the outbox, sent by every serve process.
+  const sender = config.mail ? smtpSender(config.mail) : undefined;
+  const mailer = sender
+    ? startMailer(db, sender, {
+        ...(config.publicUrl ? { publicUrl: config.publicUrl } : {}),
+        onError: (e) => console.error(`mail: ${(e as Error).message}`),
+      })
+    : undefined;
+  if (config.mail) notes.push(`mail: ${redactUrl(config.mail.url)} from ${config.mail.from}`);
+  else {
+    const queued = await queuedEmails(db);
+    if (queued) notes.push(`warning: ${queued} queued email(s) wait; SMTP_URL is not set`);
+  }
   const address = await host.listen(config.port, config.host);
   const objects = model.objects.length;
   const v = opts.version ? ` ${opts.version}` : '';
@@ -227,7 +243,8 @@ export async function serveCommand(
     result: { code: 0, stdout: notes.join('\n'), stderr: '' },
     // Graceful shutdown (D-119): drain requests and the running job, then close the pool.
     close: async (graceMs?: number) => {
-      await Promise.all([runner.stop(), host.close(graceMs)]);
+      await Promise.all([runner.stop(), host.close(graceMs), mailer?.stop()]);
+      sender?.close();
       await db.close();
     },
   };

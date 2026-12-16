@@ -12,7 +12,10 @@ import {
   NewerDatabaseError,
   backupDb,
   restoreDb,
+  listOutbox,
+  retryOutbox,
   type Db,
+  type OutboxStatus,
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { fileStoreFor } from './serve.js';
@@ -28,6 +31,8 @@ export const ADMIN_USAGE = [
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
   '  add-member <tenant-id> <email> <role,role>',
   '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>]',
+  '  outbox [--status queued|sent|failed]   emails: newest 50 with attempts and last error',
+  '  outbox-retry <id|failed>                queue failed emails again',
 ].join('\n');
 
 const COMMANDS: Record<string, number> = {
@@ -38,6 +43,8 @@ const COMMANDS: Record<string, number> = {
   'create-user': 1,
   'add-member': 3,
   'create-key': 2,
+  outbox: 0,
+  'outbox-retry': 1,
 };
 
 const usage = (message: string): CliResult => ({
@@ -69,6 +76,7 @@ export async function adminCommand(
         out: { type: 'string' },
         files: { type: 'string' },
         tenant: { type: 'string' },
+        status: { type: 'string' },
       },
     });
   } catch (e) {
@@ -81,6 +89,9 @@ export async function adminCommand(
   if (pos.length !== arity) return usage(`${cmd} needs ${arity} argument(s)`);
   const days = parsed.values.days === undefined ? undefined : Number(parsed.values.days);
   if (days !== undefined && !(days > 0)) return usage(`invalid --days '${parsed.values.days}'`);
+  const status = parsed.values.status;
+  if (status !== undefined && !['queued', 'sent', 'failed'].includes(status))
+    return usage(`invalid --status '${status}' (queued, sent, failed)`);
   const url = env['DATABASE_URL'];
   if (parsed.values.pglite === undefined && !url) {
     return usage('no database: pass --pglite <path> or set DATABASE_URL');
@@ -176,6 +187,22 @@ export async function adminCommand(
         });
         const note = password === undefined ? ' (no password: API keys only)' : '';
         return { code: 0, stdout: `user ${u.id} ${u.email}${note}`, stderr: '' };
+      }
+      case 'outbox': {
+        const rows = await listOutbox(db, status ? { status: status as OutboxStatus } : {});
+        if (!rows.length) return { code: 0, stdout: 'outbox: empty', stderr: '' };
+        const lines = rows.map((r) => {
+          const err = r.last_error ? `  ${r.last_error.split('\n')[0]}` : '';
+          return `${r.id} ${r.status} ${r.attempts}x ${r.recipient} "${r.subject}"${err}`;
+        });
+        return { code: 0, stdout: lines.join('\n'), stderr: '' };
+      }
+      case 'outbox-retry': {
+        const id = pos[0] === 'failed' ? undefined : pos[0];
+        if (id !== undefined && !/^[0-9a-f-]{36}$/i.test(id))
+          return usage(`outbox-retry needs an email id or 'failed'`);
+        const n = await retryOutbox(db, id);
+        return { code: 0, stdout: `${n} email(s) queued again`, stderr: '' };
       }
       case 'add-member': {
         const u = await user(pos[1]!);

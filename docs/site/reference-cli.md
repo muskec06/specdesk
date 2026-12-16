@@ -74,6 +74,8 @@ usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
   create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password
   add-member <tenant-id> <email> <role,role>
   create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>]
+  outbox [--status queued|sent|failed]   emails: newest 50 with attempts and last error
+  outbox-retry <id|failed>                queue failed emails again
 ```
 
 ## serve

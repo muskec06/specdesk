@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Email sending from sd_core.outbox (faz-11/01): a sender claims due rows, sends them
+ * through a transport and marks them sent; a failure is retried with backoff and ends as
+ * `failed` after the last attempt. The transport (SMTP) lives outside the core.
+ */
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+
+export interface MailMessage {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+/** Sends one message; throws on failure (the row is retried). */
+export type SendMail = (m: MailMessage) => Promise<void>;
+
+export type OutboxStatus = 'queued' | 'sent' | 'failed';
+
+export type OutboxRow = {
+  id: string;
+  tenant_id: string;
+  channel: string;
+  recipient: string;
+  subject: string;
+  body: string;
+  link: string | null;
+  lang: string | null;
+  status: OutboxStatus;
+  attempts: number;
+  next_attempt_at: string;
+  last_error: string | null;
+  created_at: string;
+  sent_at: string | null;
+};
+
+export interface DrainOptions {
+  /** Public address put before the record link, e.g. https://erp.example.com. */
+  publicUrl?: string;
+  /** Attempts before a row is `failed` (default 5). */
+  maxAttempts?: number;
+  /** Seconds to wait after the n-th failed attempt (default 60 * 2^(n-1), at most 6 h). */
+  backoff?: (attempt: number) => number;
+  /** Rows per call (default 20). */
+  batch?: number;
+}
+
+export interface DrainResult {
+  sent: number;
+  retried: number;
+  failed: number;
+}
+
+const OPEN: Record<string, string> = { en: 'Open', tr: 'Aç' };
+
+/** The plain-text body: the notice and a link to the record in the user's language. */
+export function mailText(row: Pick<OutboxRow, 'body' | 'link' | 'lang'>, publicUrl = ''): string {
+  if (!row.link) return row.body;
+  const open = OPEN[row.lang ?? ''] ?? OPEN['en']!;
+  return `${row.body}\n\n${open}: ${publicUrl}${row.link}\n`;
+}
+
+const defaultBackoff = (n: number) => Math.min(60 * 2 ** (n - 1), 6 * 3600);
+
+/** Sends the due email rows once; safe to run in several processes (rows are leased). */
+export async function drainOutbox(
+  db: Db,
+  send: SendMail,
+  opts: DrainOptions = {},
+): Promise<DrainResult> {
+  const max = opts.maxAttempts ?? 5;
+  const backoff = opts.backoff ?? defaultBackoff;
+  const batch = opts.batch ?? 20;
+  // Lease the rows for 10 minutes so another process does not send them too.
+  const rows = await db.query<OutboxRow>(sql`UPDATE sd_core.outbox
+    SET next_attempt_at = clock_timestamp() + interval '10 minutes'
+    WHERE id IN (SELECT id FROM sd_core.outbox
+      WHERE channel = 'email' AND status = 'queued' AND next_attempt_at <= clock_timestamp()
+      ORDER BY next_attempt_at, id LIMIT ${batch} FOR UPDATE SKIP LOCKED)
+    RETURNING *`);
+  const out: DrainResult = { sent: 0, retried: 0, failed: 0 };
+  for (const r of [...rows].sort((a, b) => a.id.localeCompare(b.id))) {
+    try {
+      await send({ to: r.recipient, subject: r.subject, text: mailText(r, opts.publicUrl) });
+      await db.query(sql`UPDATE sd_core.outbox
+        SET status = 'sent', sent_at = clock_timestamp(), attempts = attempts + 1, last_error = NULL
+        WHERE id = ${r.id}`);
+      out.sent++;
+    } catch (e) {
+      const attempts = r.attempts + 1;
+      const error = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+      const done = attempts >= max;
+      const wait = done ? 0 : backoff(attempts);
+      await db.query(sql`UPDATE sd_core.outbox
+        SET attempts = ${attempts}, last_error = ${error},
+          status = ${done ? 'failed' : 'queued'},
+          next_attempt_at = clock_timestamp() + make_interval(secs => ${wait})
+        WHERE id = ${r.id}`);
+      if (done) out.failed++;
+      else out.retried++;
+    }
+  }
+  return out;
+}
+
+/** The newest outbox rows, optionally of one status. */
+export async function listOutbox(
+  db: Db,
+  opts: { status?: OutboxStatus; limit?: number } = {},
+): Promise<OutboxRow[]> {
+  const limit = opts.limit ?? 50;
+  return opts.status
+    ? db.query<OutboxRow>(sql`SELECT * FROM sd_core.outbox WHERE status = ${opts.status}
+        ORDER BY created_at DESC, id DESC LIMIT ${limit}`)
+    : db.query<OutboxRow>(
+        sql`SELECT * FROM sd_core.outbox ORDER BY created_at DESC, id DESC LIMIT ${limit}`,
+      );
+}
+
+/** Queues failed rows again (one id, or all failed): attempts start over. Returns the count. */
+export async function retryOutbox(db: Db, id?: string): Promise<number> {
+  const rows = await db.query<{ id: string }>(sql`UPDATE sd_core.outbox
+    SET status = 'queued', attempts = 0, next_attempt_at = clock_timestamp()
+    WHERE status = 'failed' AND (${id ?? null}::uuid IS NULL OR id = ${id ?? null}::uuid)
+    RETURNING id`);
+  return rows.length;
+}
+
+/** Counts of queued email rows (start-up warning when no sender is configured). */
+export async function queuedEmails(db: Db): Promise<number> {
+  const [r] = await db.query<{ n: number }>(
+    sql`SELECT count(*)::int AS n FROM sd_core.outbox WHERE channel = 'email' AND status = 'queued'`,
+  );
+  return r?.n ?? 0;
+}

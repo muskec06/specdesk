@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Notifications (D-076): channels deliver a notice to users inside the writing
- * transaction. In-app writes sd_core.notifications; email only queues sd_core.outbox
- * rows (no mail service is wired).
+ * transaction. In-app writes sd_core.notifications; email queues sd_core.outbox rows that
+ * drainOutbox (outbox.ts) sends.
  */
 import { decText, placesOf, toDec, type ObjectDef } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
@@ -38,17 +38,19 @@ export const inAppChannel: Channel = {
   },
 };
 
-/** Email: queued in sd_core.outbox for a sender that is not part of the platform yet. */
+/** Email: one sd_core.outbox row per recipient, sent later by drainOutbox (faz-11/01). */
 export const emailOutboxChannel: Channel = {
   name: 'email',
   async deliver(tx, n) {
     if (!n.userIds.length) return;
-    const users = await tx.query<{ email: string }>(
-      sql`SELECT email FROM sd_core.users WHERE id = ANY(${n.userIds}::uuid[]) AND active ORDER BY email`,
+    const users = await tx.query<{ email: string; lang: string | null }>(
+      sql`SELECT email, lang FROM sd_core.users WHERE id = ANY(${n.userIds}::uuid[]) AND active ORDER BY email`,
     );
     for (const u of users)
-      await tx.query(sql`INSERT INTO sd_core.outbox (id, tenant_id, channel, recipient, subject, body)
-        VALUES (${uuidv7()}, ${n.tenantId}, 'email', ${u.email}, ${n.title}, ${n.link ?? ''})`);
+      await tx.query(sql`INSERT INTO sd_core.outbox
+        (id, tenant_id, channel, recipient, subject, body, link, lang)
+        VALUES (${uuidv7()}, ${n.tenantId}, 'email', ${u.email}, ${n.title}, ${n.title},
+          ${n.link ?? null}, ${u.lang})`);
   },
 };
 

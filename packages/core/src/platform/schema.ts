@@ -100,6 +100,14 @@ CREATE TABLE IF NOT EXISTS sd_core.outbox (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   sent_at timestamptz
 );
+ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS link text;
+ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS lang text;
+ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'queued';
+ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS attempts int NOT NULL DEFAULT 0;
+ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS next_attempt_at timestamptz NOT NULL DEFAULT clock_timestamp();
+ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS last_error text;
+UPDATE sd_core.outbox SET status = 'sent' WHERE sent_at IS NOT NULL AND status = 'queued';
+CREATE INDEX IF NOT EXISTS outbox_due_idx ON sd_core.outbox (status, next_attempt_at);
 CREATE TABLE IF NOT EXISTS sd_core.jobs (
   app text NOT NULL,
   name text NOT NULL,
@@ -127,9 +135,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS saved_filters_name_uq
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
- * and audit transitions (Phase 8); 2: now. Raise it with every change to PLATFORM_DDL.
+ * and audit transitions (Phase 8); 2: Phase 9; 3: outbox retries (faz-11/01). Raise it
+ * with every change to PLATFORM_DDL.
  */
-export const PLATFORM_SCHEMA_VERSION = 2;
+export const PLATFORM_SCHEMA_VERSION = 3;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

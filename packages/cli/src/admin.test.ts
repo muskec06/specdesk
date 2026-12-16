@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createPgliteDb, sql } from '@specdesk/core';
 import { describe, expect, it } from 'vitest';
 import { adminCommand } from './admin.js';
 import { run } from './index.js';
@@ -109,6 +110,30 @@ describe('specdesk admin', () => {
       /^cli backup needs --out/,
     );
   }, 60_000);
+
+  it('lists the outbox and queues failed emails again (faz-11/01)', async () => {
+    const data = join(mkdtempSync(join(tmpdir(), 'specdesk-admin-')), 'pg');
+    const t = await run(['admin', 'create-tenant', 'Acme', '--pglite', data]);
+    const tenant = t.stdout.split(' ')[1]!;
+    expect((await run(['admin', 'outbox', '--pglite', data])).stdout).toBe('outbox: empty');
+    const db = await createPgliteDb(data);
+    const id = '01a27e6d-ac49-7000-814c-1b4b3eea7c45';
+    await db.query(sql`INSERT INTO sd_core.outbox
+      (id, tenant_id, channel, recipient, subject, body, status, attempts, last_error)
+      VALUES (${id}, ${tenant}, 'email', 'ann@acme.test', 'PO-1 was approved', 'PO-1 was approved',
+        'failed', 5, '550 no such user')`);
+    await db.close();
+    expect((await run(['admin', 'outbox', '--status', 'failed', '--pglite', data])).stdout).toBe(
+      `${id} failed 5x ann@acme.test "PO-1 was approved"  550 no such user`,
+    );
+    expect((await run(['admin', 'outbox-retry', 'failed', '--pglite', data])).stdout).toBe(
+      '1 email(s) queued again',
+    );
+    expect((await run(['admin', 'outbox', '--pglite', data])).stdout).toMatch(/ queued 0x /);
+    expect((await run(['admin', 'outbox', '--status', 'x', '--pglite', data])).stderr).toMatch(
+      /^cli invalid --status 'x'/,
+    );
+  }, 30_000);
 
   it('prints usage and checks arguments', async () => {
     expect((await run(['admin'])).stdout).toMatch(/^usage: specdesk admin/);

@@ -18,6 +18,14 @@ export interface ServeConfig {
   logLevel: LogLevel;
   /** Trust X-Forwarded-* headers (true, false, a hop count or a list of addresses). */
   trustProxy: boolean | number | string;
+  /** Email sender (faz-11/01); off when SMTP_URL is unset. */
+  mail?: MailConfig;
+}
+
+export interface MailConfig {
+  /** smtp://user:pass@host:port or smtps://... */
+  url: string;
+  from: string;
 }
 
 /** One row of the settings table (docs and `--print-config`). */
@@ -36,6 +44,12 @@ export const SETTINGS: readonly Setting[] = [
   { env: 'PUBLIC_URL', default: '-', about: 'public address; https makes cookies Secure' },
   { env: 'LOG_LEVEL', default: 'info in production, else warn', about: LOG_LEVELS.join('|') },
   { env: 'TRUST_PROXY', default: 'false', about: 'true, a hop count or addresses' },
+  {
+    env: 'SMTP_URL',
+    default: '-',
+    about: 'smtp(s)://user:pass@host:port; sends notification emails',
+  },
+  { env: 'MAIL_FROM', default: '-', about: 'sender address of emails (needed with SMTP_URL)' },
   {
     env: 'SPECDESK_PACKAGES',
     default: '-',
@@ -82,6 +96,16 @@ export function serveConfig(
   const trustProxy =
     tp === '' || tp === 'false' ? false : tp === 'true' ? true : /^\d+$/.test(tp) ? Number(tp) : tp;
 
+  const smtpUrl = pick(undefined, 'SMTP_URL');
+  const from = pick(undefined, 'MAIL_FROM');
+  if (smtpUrl !== undefined && !/^smtps?:\/\/[^\s/]+/.test(smtpUrl))
+    return { error: 'invalid SMTP_URL (like smtp://user:pass@mail.example.com:587)' };
+  if (
+    smtpUrl !== undefined &&
+    (from === undefined || !/^[^\s@]+@[^\s@]+$|<[^\s@<>]+@[^\s@<>]+>$/.test(from))
+  )
+    return { error: 'MAIL_FROM is required with SMTP_URL (like specdesk@example.com)' };
+
   const databaseUrl = pick(undefined, 'DATABASE_URL');
   const filesDir = pick(flags.files, 'FILES_DIR');
   return {
@@ -93,6 +117,7 @@ export function serveConfig(
     ...(publicUrl !== undefined ? { publicUrl: publicUrl.replace(/\/+$/, '') } : {}),
     logLevel: level,
     trustProxy,
+    ...(smtpUrl !== undefined ? { mail: { url: smtpUrl, from: from! } } : {}),
   };
 }
 
@@ -114,6 +139,8 @@ export function configText(c: ServeConfig): string {
     ['PUBLIC_URL', c.publicUrl ?? '-'],
     ['LOG_LEVEL', c.logLevel],
     ['TRUST_PROXY', String(c.trustProxy)],
+    ['SMTP_URL', c.mail ? redactUrl(c.mail.url) : '-'],
+    ['MAIL_FROM', c.mail?.from ?? '-'],
   ];
   return rows.map(([k, v]) => `${k.padEnd(13)}${v}`).join('\n');
 }

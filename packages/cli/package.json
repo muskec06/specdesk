@@ -27,8 +27,14 @@
     "@specdesk/server": "workspace:*",
     "@specdesk/spec": "workspace:*",
     "@specdesk/ui": "workspace:*",
+    "nodemailer": "^10.6.7",
     "typescript": "~5.9.3",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
+    "@types/smtp-server": "^3.5.13",
+    "smtp-server": "^3.21.12"
   }
 }

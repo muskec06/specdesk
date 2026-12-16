@@ -72,6 +72,8 @@ describe('serve settings (D-119)', () => {
       'PUBLIC_URL   -',
       'LOG_LEVEL    warn',
       'TRUST_PROXY  false',
+      'SMTP_URL     -',
+      'MAIL_FROM    -',
     ]);
     expect(configText(serveConfig({ pglite: '.data/dev' }, {}) as never)).toContain(
       'DATABASE_URL (pglite .data/dev)',
