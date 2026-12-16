@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-11/01 (after the user approves Phase 11)
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-11/02
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-16-faz-10-faz-sonu.md](reports/2026-12-16-faz-10-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 
@@ -23,19 +23,26 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 8 | Reports, print, files, i18n | done |
 | 9 | Productization (Docker, docs, demo, packages) | done |
 | 10 | Spec language v2 | done |
-| 11 | Integrations | awaiting approval |
+| 11 | Integrations | active |
 
-## Phase 11 — Integrations (awaiting the user's approval)
+## Phase 11 — Integrations
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-smtp-email](steps/faz-11/01-smtp-email.md) | pending | |
+| [01-smtp-email](steps/faz-11/01-smtp-email.md) | done | 5678758 |
 | [02-outgoing-webhooks](steps/faz-11/02-outgoing-webhooks.md) | pending | |
 | [03-integration-keys](steps/faz-11/03-integration-keys.md) | pending | |
 | [04-openrouter-baseline](steps/faz-11/04-openrouter-baseline.md) | pending | |
 | [05-phase-11-e2e-and-plan](steps/faz-11/05-phase-11-e2e-and-plan.md) | pending | |
 
 ## Latest handoff notes
+
+### 01-smtp-email — done (5678758)
+- What exists: core notify/outbox.ts (drainOutbox, listOutbox, retryOutbox, queuedEmails, mailText; SendMail type); platform schema 3 (outbox status/attempts/next_attempt_at/last_error/link/lang); cli mail.ts (smtpSender, startMailer), config.ts SMTP_URL/MAIL_FROM (ServeConfig.mail), serve wires the email channel + mailer; admin outbox/outbox-retry; docs/site/email.md.
+- Next step uses: the outbox queue and lease pattern for webhook deliveries (02): channel 'webhook' rows, drainOutbox-like loop with HMAC signing.
+- Run: pnpm vitest run packages/cli/src/mail.test.ts packages/core/src/notify/outbox.test.ts
+- Decision: D-139.
+- Open: HTML mail and per-app sender address are out of scope; the demo stays without mail.
 
 ### 06-phase-10-e2e-and-plan — done (5826301)
 - What exists: eval rerun packages/evals/results/2026-12-16-sonnet-subagent.jsonl (36/36, median 7.6k) + README table; inventory rebuild (round 3, 4/4, 34 calls) in examples/inventory/README.md; spec VW011 (menu item twice); scaffold reports `menu: + <name>`; docs/steps/faz-11/01..05.
