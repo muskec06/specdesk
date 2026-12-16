@@ -211,7 +211,7 @@ export async function scaffoldObject(
     const next = addToMenu(await readFile(appViews, 'utf8'), name);
     if (next !== undefined) {
       await writeFile(appViews, next);
-      wrote.push('views/_app.yaml (menu)');
+      wrote.push(`views/_app.yaml (menu: + ${name})`);
     }
   }
   const r = await checkDir(dir);

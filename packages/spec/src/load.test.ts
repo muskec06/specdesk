@@ -170,7 +170,7 @@ describe('exclusive bounds and menu views (faz-10/04)', () => {
       { path: 'views/task.yaml', text: 'object: task\nviews:\n  sums: { type: report }\n' },
       {
         path: 'views/_app.yaml',
-        text: 'menu:\n  - items: [task, task/sums, task/nope, nope/sums]\n',
+        text: 'menu:\n  - items: [task, task/sums, task/nope, nope/sums, task]\n',
       },
     ]);
     expect(r.diagnostics.map((d) => formatDiagnostic(d).split('\n')[0])).toEqual([
@@ -179,6 +179,7 @@ describe('exclusive bounds and menu views (faz-10/04)', () => {
       'objects/task.yaml:5 SD039 give max or lt, not both',
       "views/_app.yaml:2 VW006 unknown menu item 'task/nope'",
       "views/_app.yaml:2 VW006 unknown menu item 'nope/sums'",
+      "views/_app.yaml:2 VW011 menu item 'task' is listed twice",
     ]);
   });
 });

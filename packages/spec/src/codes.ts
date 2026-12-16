@@ -348,6 +348,12 @@ export const CODES = {
     explain:
       "A report measure may take ' where <filter>' (only matching rows) and ' minus <filter>' (matching rows count negative, sum and count only). A group 'a|-b' counts each row once per side with a value, '-' sides negative; the sides are fields of one type, and only sum and count add up over them.\nExample: 'group_by: [to_warehouse|-from_warehouse]', 'measures: [sum:lines.quantity]' -> stock per warehouse",
   },
+  VW011: {
+    title: 'menu item listed twice',
+    hint: 'remove the second entry; scaffold already adds a new object to the menu',
+    explain:
+      "Each menu item appears once. 'scaffold object' adds the new object to the last menu group, so adding it again by hand lists it twice.\nExample: 'items: [book, loan, loan]' -> 'items: [book, loan]'",
+  },
   PK001: {
     title: 'package not found',
     hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',

@@ -325,8 +325,12 @@ export function parseViews(
     pages.push({ name: pname, type: p.type, label: i18n(p.label, pname), blocks });
   }
   if (def.menu) {
+    const seen = new Set<string>();
     out.menu = def.menu.map((g, gi) => {
       g.items.forEach((item, ii) => {
+        if (seen.has(item))
+          app.src.diag('VW011', ['menu', gi, 'items', ii], `menu item '${item}' is listed twice`);
+        seen.add(item);
         // `<object>/<view>` opens a named view, e.g. a report (faz-10/04).
         const [obj = '', view] = item.split('/');
         const ok = item.startsWith('page:')

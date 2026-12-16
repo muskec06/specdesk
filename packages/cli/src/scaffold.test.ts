@@ -50,7 +50,7 @@ describe('specdesk scaffold', () => {
     expect(r).toEqual({
       code: 0,
       stdout:
-        'wrote objects/order.yaml, views/order.yaml, views/_app.yaml (menu)\nok shop: 3 objects, 8 fields, 2 views',
+        'wrote objects/order.yaml, views/order.yaml, views/_app.yaml (menu: + order)\nok shop: 3 objects, 8 fields, 2 views',
       stderr: '',
     });
     for (const p of ['objects/order.yaml', 'views/order.yaml']) golden(p);

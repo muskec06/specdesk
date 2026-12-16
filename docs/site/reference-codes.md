@@ -59,6 +59,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | VW008 | report has too many groups | group a report by at most 3 fields |
 | VW009 | report reads a wrong child table | use \<table\>.\<field\> of one table field |
 | VW010 | wrong signed or sided report measure | minus and a\|-b groups work with sum and count |
+| VW011 | menu item listed twice | remove the second entry; scaffold already adds a new object to the menu |
 
 ## WF — Workflows
 

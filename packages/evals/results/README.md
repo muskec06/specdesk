@@ -76,3 +76,39 @@ Problems the checks did not catch, and fixes:
    `spec_patch` now suggests the full path ("did you mean 'views.list.columns.-'?").
 
 Round 4: add-package pass 9 / 1 / 7126; studio-extend pass 12 / 0 / 8132, overview kept.
+
+## 2026-12-16 — Sonnet subagent rerun, 12 tasks × 3 (faz-10/06)
+
+Same tasks and adapter as faz-9/08a, on the Phase 10 language (child-row reports, signed
+measures, links by key, menu views, `gt`/`lt`, studio extend files). File:
+`2026-12-16-sonnet-subagent.jsonl`.
+
+| task | passed | median calls / tool errors / tokens | faz-9/08a |
+| --- | --- | --- | --- |
+| add-field | 3/3 | 9 / 0 / 7266 | 11 / 1 / 8565 |
+| add-package | 3/3 | 9 / 1 / 7356 | 8 / 1 / 7372 |
+| add-report | 3/3 | 8 / 0 / 7882 | 6 / 0 / 8139 |
+| computed-total | 3/3 | 5 / 0 / 6420 | 6 / 0 / 6267 |
+| dashboard-kpi | 3/3 | 12 / 3 / 10510 | 7 / 1 / 8698 |
+| filter-view | 3/3 | 6 / 0 / 7411 | 4 / 0 / 7180 |
+| first-object | 3/3 | 5 / 0 / 5943 | 5 / 0 / 6142 |
+| hook-rule | 3/3 | 6 / 1 / 6824 | 7 / 2 / 7155 |
+| import-rows | 3/3 | 7 / 0 / 7500 | 5 / 0 / 7143 |
+| studio-extend | 3/3 | 12 / 0 / 8806 | 12 / 0 / 8576 |
+| workflow-notify | 3/3 | 10 / 2 / 8410 | 13 / 2 / 9859 |
+| workshop-app | 3/3 | 17 / 7 / 10385 | 15 / 5 / 9017 |
+
+Totals: 36/36 passed, 314 calls, 44 tool errors, median 7.6k tokens per task (max 11.6k);
+faz-9/08a: 36/36, 307 calls, 39 tool errors, median 7.8k.
+
+Problems the checks did not catch:
+1. studio-extend, 2 of 3 runs: `scaffold object` already adds the object to the menu, and the
+   agent added it again (round 2 left `loan` twice; round 3 spent its calls fixing an SD012
+   and never ran `db_apply`; the scorer's own `db_apply` migrated it). Scaffold now names the
+   item it added (`menu: + loan`), and a repeated menu item is VW011.
+2. dashboard-kpi round 3 and filter-view round 3 left an IN001 warning (no `tr` label).
+3. The scorer runs `db_apply` itself, so a run that never migrates still passes; strictly,
+   35/36.
+
+Inventory build rerun (round 3 in `2026-12-15-inventory-build.jsonl`): pass 4/4, 34 calls,
+20.0k tokens, no copied ids; see examples/inventory/README.md.
