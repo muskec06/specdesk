@@ -8,3 +8,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm vitest run packages/cli/src/mail.test.ts packages/core/src/notify/outbox.test.ts
 - Decision: D-139.
 - Open: HTML mail and per-app sender address are out of scope; the demo stays without mail.
+
+### 02-outgoing-webhooks — done (4b26f4a)
+- What exists: spec app.webhooks (schema.ts, model WebhookDef, load.ts checkWebhooks WH001); core notify/webhook.ts (queueWebhooks, drainWebhooks, webhookSignature, isPrivateAddress), outbox.ts drainChannel + PermanentError, records.ts audit() queues events; cli mail.ts startLoop, serve webhook loop, config WEBHOOK_ALLOW_PRIVATE, admin webhooks; docs/site/webhooks.md.
+- Next step uses: platform tokens (core platform issueToken, kind api_key) for per-integration keys (03).
+- Run: pnpm vitest run packages/core/src/notify/webhook.test.ts
+- Decision: D-140.
+- Open: llms.txt at 4090/4096 bytes; webhook bodies are not trimmed to fields (out of scope).

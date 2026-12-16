@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-11/04
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-11/05
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-16-faz-11-ara.md](reports/2026-12-16-faz-11-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 
@@ -33,10 +33,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-outgoing-webhooks](steps/faz-11/02-outgoing-webhooks.md) | done | 4b26f4a |
 | [03a-integration-keys](steps/faz-11/03a-integration-keys.md) | done | 5238c08 |
 | [03b-integration-limits-ui](steps/faz-11/03b-integration-limits-ui.md) | done | 1d6e9b7 |
-| [04-openrouter-baseline](steps/faz-11/04-openrouter-baseline.md) | pending | |
+| [04-openrouter-baseline](steps/faz-11/04-openrouter-baseline.md) | done | 20ad61f |
 | [05-phase-11-e2e-and-plan](steps/faz-11/05-phase-11-e2e-and-plan.md) | pending | |
 
 ## Latest handoff notes
+
+### 04-openrouter-baseline — done (20ad61f)
+- What: evals src/openrouter.ts (openRouterClient, Budget, CostCapReached, toWire), src/models-main.ts (pnpm evals:models), models.yaml; strict db_apply in harness.runCheck; cli mcp-data.ts pendingNote (check/spec_write/spec_patch)
+- Next step uses: `pnpm evals:models [--model id] [--runs n] [--tag t] [task...]` (NODE_USE_ENV_PROXY=1 in the script); results/README.md tables
+- Run: pnpm evals:models --model anthropic/claude-haiku-5.5 --runs 1 first-object
+- Decision: D-143. Results: Haiku 13/36 → 19/36 after the pending note, DeepSeek 4/36, total cost ≈ $0.70
+- Open: most failures are the call limit (set from Sonnet); SD002/SD036 errors by both models left as they are
 
 ### 03b-integration-limits-ui — done (1d6e9b7)
 - What: server/integrations.ts (KeyRateLimiter, integrationRoutes, ADMIN_ROLE), ui app/integrations.tsx (IntegrationsPage), model/integrations.ts (integrationsView), text renderIntegrations
@@ -51,13 +58,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm vitest run packages/server/src/auth.test.ts -t integration
 - Decision: D-141.
 - Open: integration users also appear in user pickers (membersOf); rate limit and UI in 03b.
-
-### 02-outgoing-webhooks — done (4b26f4a)
-- What exists: spec app.webhooks (schema.ts, model WebhookDef, load.ts checkWebhooks WH001); core notify/webhook.ts (queueWebhooks, drainWebhooks, webhookSignature, isPrivateAddress), outbox.ts drainChannel + PermanentError, records.ts audit() queues events; cli mail.ts startLoop, serve webhook loop, config WEBHOOK_ALLOW_PRIVATE, admin webhooks; docs/site/webhooks.md.
-- Next step uses: platform tokens (core platform issueToken, kind api_key) for per-integration keys (03).
-- Run: pnpm vitest run packages/core/src/notify/webhook.test.ts
-- Decision: D-140.
-- Open: llms.txt at 4090/4096 bytes; webhook bodies are not trimmed to fields (out of scope).
 
 ## Tried and dropped
 - (none)
