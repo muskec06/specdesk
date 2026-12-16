@@ -45,6 +45,14 @@ export interface IssueOptions {
   name?: string;
   /** Lifetime in seconds; omitted = no expiry. */
   ttlSeconds?: number;
+  /** Objects the key may read and write, narrower than its roles (integrations). */
+  objects?: ObjectLimits;
+}
+
+/** Object limits of a key: `write` objects may also be read. */
+export interface ObjectLimits {
+  read?: string[];
+  write?: string[];
 }
 
 /** Codes of platform errors (users, tenants, members, saved filters). */
@@ -70,6 +78,15 @@ export const PLATFORM_CODES = {
   PL010: {
     title: 'database from a newer specdesk',
     hint: 'run the specdesk release that wrote it, or restore a backup made by this one',
+  },
+  PL011: {
+    title: 'invalid integration name',
+    hint: 'use lower case letters, digits, _ and -, starting with a letter (erp-sync)',
+  },
+  PL012: { title: 'no such integration', hint: "list them with 'specdesk admin integration list'" },
+  PL013: {
+    title: 'integration exists',
+    hint: "rotate its key with 'specdesk admin integration rotate'",
   },
 } as const;
 export type PlatformCode = keyof typeof PLATFORM_CODES;
@@ -217,9 +234,11 @@ export function createPlatform(db: Db) {
       const token = PREFIX[opts.kind] + randomBytes(32).toString('base64url');
       const ttl = opts.ttlSeconds ?? (opts.kind === 'session' ? SESSION_TTL_SECONDS : undefined);
       const expires = ttl === undefined ? null : new Date(Date.now() + ttl * 1000).toISOString();
-      await db.query(sql`INSERT INTO sd_core.tokens (id, token_hash, kind, user_id, tenant_id, roles, name, expires_at)
+      const objects = opts.objects ? JSON.stringify(opts.objects) : null;
+      await db.query(sql`INSERT INTO sd_core.tokens
+          (id, token_hash, kind, user_id, tenant_id, roles, name, expires_at, objects)
         VALUES (${id}, ${tokenHash(token)}, ${opts.kind}, ${userId}, ${tenantId},
-                ${opts.roles ?? null}::text[], ${opts.name ?? null}, ${expires})`);
+                ${opts.roles ?? null}::text[], ${opts.name ?? null}, ${expires}, ${objects}::jsonb)`);
       return { id, token, expires_at: expires };
     },
 
@@ -239,15 +258,18 @@ export function createPlatform(db: Db) {
         tenant_id: string;
         roles: string[] | null;
         member_roles: string[];
+        objects: ObjectLimits | null;
       }>(sql`
-        SELECT t.id, t.kind, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles
+        SELECT t.id, t.kind, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles, t.objects
         FROM sd_core.tokens t
         JOIN sd_core.users u ON u.id = t.user_id AND u.active
         JOIN sd_core.memberships m ON m.tenant_id = t.tenant_id AND m.user_id = t.user_id
         WHERE t.token_hash = ${tokenHash(token)} AND t.revoked_at IS NULL
           AND (t.expires_at IS NULL OR t.expires_at > now())`);
       if (!row) return undefined;
-      await db.query(sql`UPDATE sd_core.tokens SET last_used_at = now() WHERE id = ${row.id}`);
+      await db.query(
+        sql`UPDATE sd_core.tokens SET last_used_at = now(), use_count = use_count + 1 WHERE id = ${row.id}`,
+      );
       const roles =
         row.roles === null
           ? row.member_roles
@@ -258,6 +280,7 @@ export function createPlatform(db: Db) {
         roles,
         tokenId: row.id,
         kind: row.kind,
+        ...(row.objects ? { limits: row.objects } : {}),
       };
     },
 

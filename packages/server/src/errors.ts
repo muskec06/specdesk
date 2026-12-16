@@ -103,6 +103,7 @@ const DATA_STATUS: Record<string, number> = {
   DA007: 404,
   DA014: 409,
   PE001: 403,
+  PE002: 403,
 };
 
 const PLATFORM_STATUS: Record<string, number> = { PL002: 409, PL006: 404, PL007: 403 };

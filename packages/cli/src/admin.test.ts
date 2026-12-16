@@ -147,6 +147,50 @@ describe('specdesk admin', () => {
     );
   }, 30_000);
 
+  it('adds, lists, rotates and revokes an integration key (faz-11/03a)', async () => {
+    const data = join(mkdtempSync(join(tmpdir(), 'specdesk-admin-')), 'pg');
+    const db = ['--pglite', data];
+    const tenant = (await run(['admin', 'create-tenant', 'Acme', ...db])).stdout.split(' ')[1]!;
+    const add = await run([
+      'admin',
+      'integration',
+      'add',
+      tenant,
+      'erp',
+      '--roles',
+      'buyer',
+      '--read',
+      'purchase_order',
+      '--write',
+      'supplier',
+      ...db,
+    ]);
+    const [head, key, line, note] = add.stdout.split('\n');
+    expect(head).toBe('integration erp');
+    expect(key).toMatch(/^key [0-9a-f-]{36}$/);
+    expect(line).toMatch(/^sdk_/);
+    expect(note).toBe('(shown once; store it now)');
+    expect((await run(['admin', 'integration', 'list', tenant, ...db])).stdout).toMatch(
+      /^erp roles buyer read purchase_order write supplier key [0-9a-f-]{36} used 0x last never$/,
+    );
+    expect((await run(['admin', 'integration', 'rotate', tenant, 'erp', ...db])).stdout).toMatch(
+      /^integration erp: old key revoked\nkey /,
+    );
+    expect((await run(['admin', 'integration', 'revoke', tenant, 'erp', ...db])).stdout).toBe(
+      'integration erp: 1 key(s) revoked',
+    );
+    expect((await run(['admin', 'integration', 'list', tenant, ...db])).stdout).toMatch(
+      /no live key$/,
+    );
+    expect((await run(['admin', 'integration', 'add', tenant, 'x', ...db])).stderr).toMatch(
+      /^cli integration add needs --roles a,b/,
+    );
+    expect(
+      (await run(['admin', 'integration', 'add', tenant, 'Bad Name', '--roles', 'buyer', ...db]))
+        .stderr,
+    ).toBe("integration.name PL011 invalid integration name 'Bad Name'");
+  }, 30_000);
+
   it('prints usage and checks arguments', async () => {
     expect((await run(['admin'])).stdout).toMatch(/^usage: specdesk admin/);
     expect((await run(['admin', 'drop-all'])).stderr).toMatch(

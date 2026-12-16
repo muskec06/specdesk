@@ -22,3 +22,26 @@ export function demand(
   }
   return a;
 }
+
+/** An integration key's object limits (faz-11/03a): write objects may also be read. */
+export function checkLimits(
+  ctx: { limits?: { read?: string[]; write?: string[] } },
+  object: string,
+  op: Operation,
+): void {
+  const l = ctx.limits;
+  if (!l) return;
+  const write = l.write ?? [];
+  const ok =
+    op === 'read'
+      ? write.includes(object) || (l.read ?? []).includes(object)
+      : write.includes(object);
+  if (!ok) {
+    const allowed = op === 'read' ? [...new Set([...(l.read ?? []), ...write])] : write;
+    throw new DataError(object, 'PE002', `this key may not ${op} ${object}`, {
+      hint: allowed.length
+        ? `the key may ${op === 'read' ? 'read' : 'write'}: ${allowed.join(', ')}`
+        : `the key may not ${op === 'read' ? 'read' : 'write'} any object`,
+    });
+  }
+}

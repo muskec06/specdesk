@@ -55,6 +55,9 @@ CREATE TABLE IF NOT EXISTS sd_core.audit (
 );
 ALTER TABLE sd_core.audit ADD COLUMN IF NOT EXISTS transition text;
 ALTER TABLE sd_core.users ADD COLUMN IF NOT EXISTS lang text;
+ALTER TABLE sd_core.users ADD COLUMN IF NOT EXISTS integration boolean NOT NULL DEFAULT false;
+ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS use_count bigint NOT NULL DEFAULT 0;
+ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS objects jsonb;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'audit_action_check'
       AND pg_get_constraintdef(oid) LIKE '%transition%') THEN
@@ -137,9 +140,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS saved_filters_name_uq
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
  * and audit transitions (Phase 8); 2: Phase 9; 3: outbox retries (faz-11/01); 4: outbox
- * responses (faz-11/02). Raise it with every change to PLATFORM_DDL.
+ * responses (faz-11/02); 5: integrations (faz-11/03a). Raise it with every change to
+ * PLATFORM_DDL.
  */
-export const PLATFORM_SCHEMA_VERSION = 4;
+export const PLATFORM_SCHEMA_VERSION = 5;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

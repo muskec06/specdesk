@@ -7,6 +7,7 @@ import {
   type Field,
   type HookEvent,
   type ObjectDef,
+  type Operation,
   type SpecModel,
 } from '@specdesk/spec';
 import {
@@ -41,7 +42,7 @@ import {
   type Condition,
   type ListQuery,
 } from './query.js';
-import { demand, type Access } from './permissions.js';
+import { checkLimits, demand, type Access } from './permissions.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { computeRows, computeTop, hasComputed } from './compute.js';
 import {
@@ -62,6 +63,8 @@ export interface Ctx {
    * trusted code with full access (D-034); the API always sets it.
    */
   roles?: string[];
+  /** Objects an integration key may read/write (faz-11/03a); undefined = no limit. */
+  limits?: { read?: string[]; write?: string[] };
 }
 
 /** A record as returned: columns plus one array per table field (child rows by idx). */
@@ -157,6 +160,10 @@ export function createRecordService(
   opts: { hooks?: Hooks; notifier?: Notifier; pdf?: PdfRenderer; files?: FileStore } = {},
 ): RecordService {
   const notifier = opts.notifier ?? createNotifier();
+  const may = (ctx: Ctx, def: ObjectDef, op: Operation) => {
+    checkLimits(ctx, def.name, op);
+    return demand(def, ctx.roles, op);
+  };
   const physical: PhysicalSchema = physicalOf(model);
   const S = physical.schema;
   const app = model.app.name;
@@ -706,7 +713,7 @@ export function createRecordService(
   return {
     async insert(ctx, object, input, opts = {}) {
       const o = info(object);
-      demand(o.def, ctx.roles, 'create');
+      may(ctx, o.def, 'create');
       const keyed = await resolveKeys(ctx, object, o.def, input);
       const checked = validateRecord(o.def, keyed.input, 'insert', opts);
       // A key that did not resolve reports itself, not as a wrong id.
@@ -763,14 +770,14 @@ export function createRecordService(
 
     async get(ctx, object, id) {
       const o = info(object);
-      const scope = rowScope(ctx, demand(o.def, ctx.roles, 'read'));
+      const scope = rowScope(ctx, may(ctx, o.def, 'read'));
       checkId(object, id);
       return read(db, ctx, object, id, scope);
     },
 
     async update(ctx, object, id, patch, opts = {}) {
       const o = info(object);
-      const scope = rowScope(ctx, demand(o.def, ctx.roles, 'update'));
+      const scope = rowScope(ctx, may(ctx, o.def, 'update'));
       checkId(object, id);
       const { version, ...rest } = patch;
       const keyed = await resolveKeys(ctx, object, o.def, rest);
@@ -797,7 +804,8 @@ export function createRecordService(
             ? `transitions: ${o.def.workflow.transitions.map((x) => x.name).join(', ')}`
             : `${object} has no workflow`,
         });
-      const scope = rowScope(ctx, demand(o.def, ctx.roles, 'read'));
+      checkLimits(ctx, object, 'update');
+      const scope = rowScope(ctx, may(ctx, o.def, 'read'));
       checkId(object, id);
       const now = topts.now ?? new Date();
       return db.transaction(async (tx) => {
@@ -882,7 +890,7 @@ export function createRecordService(
 
     async remove(ctx, object, id, version) {
       const o = info(object);
-      const scope = rowScope(ctx, demand(o.def, ctx.roles, 'delete'));
+      const scope = rowScope(ctx, may(ctx, o.def, 'delete'));
       checkId(object, id);
       const versionCheck = version === undefined ? sql`` : sql` AND version = ${version}`;
       await db.transaction(async (tx) => {
@@ -905,7 +913,7 @@ export function createRecordService(
 
     async history(ctx, object, id, opts = {}) {
       const o = info(object);
-      const scope = rowScope(ctx, demand(o.def, ctx.roles, 'read'));
+      const scope = rowScope(ctx, may(ctx, o.def, 'read'));
       checkId(object, id);
       const [row] = await db.query(
         sql`SELECT id FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId}${scope}`,
@@ -917,7 +925,7 @@ export function createRecordService(
 
     async list(ctx, object, query = {}) {
       const o = info(object);
-      const own = demand(o.def, ctx.roles, 'read') === 'own';
+      const own = may(ctx, o.def, 'read') === 'own';
       const queryable = queryableFields(o.def);
       const where = [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`];
       if (own) where.push(sql`created_by = ${ctx.userId ?? null}`);
@@ -970,7 +978,7 @@ export function createRecordService(
 
     async aggregate(ctx, object, query) {
       const o = info(object);
-      const own = demand(o.def, ctx.roles, 'read') === 'own';
+      const own = may(ctx, o.def, 'read') === 'own';
       const queryable = queryableFields(o.def);
       const groups: AggregateGroup[] = query.groups ?? (query.group ? [query.group] : []);
       // `lines.item` / `sum:lines.quantity`: the rows of that child table, joined to their

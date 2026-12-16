@@ -74,6 +74,8 @@ usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
   create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password
   add-member <tenant-id> <email> <role,role>
   create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>]
+  integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs] [--days <n>]
+  integration list|rotate|revoke <tenant-id> [<name>]   keys of outside systems
   outbox [--status queued|sent|failed]   emails: newest 50 with attempts and last error
   webhooks [--status queued|sent|failed] webhook deliveries with the last response or error
   outbox-retry <id|failed>                queue failed emails and webhooks again

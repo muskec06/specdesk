@@ -3,7 +3,7 @@ import { can, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
-import { demand } from './permissions.js';
+import { checkLimits, demand } from './permissions.js';
 import { parseQuery } from './query.js';
 import type { Ctx } from './records.js';
 import { uuidv7 } from './uuid.js';
@@ -39,6 +39,7 @@ export function createSavedFilters(db: Db, model: SpecModel) {
     const def = model.objects.find((o) => o.name === name);
     if (!def)
       throw new PlatformError('filter.object', 'PL008', `object '${name}' is not in the spec`);
+    checkLimits(ctx, def.name, 'read');
     demand(def, ctx.roles, 'read');
     return def;
   };

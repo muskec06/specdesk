@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-11/03
+**Next step:** faz-11/03a
 **Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-16-faz-10-faz-sonu.md](reports/2026-12-16-faz-10-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
@@ -31,7 +31,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-smtp-email](steps/faz-11/01-smtp-email.md) | done | 5678758 |
 | [02-outgoing-webhooks](steps/faz-11/02-outgoing-webhooks.md) | done | 4b26f4a |
-| [03-integration-keys](steps/faz-11/03-integration-keys.md) | pending | |
+| [03a-integration-keys](steps/faz-11/03a-integration-keys.md) | pending | |
+| [03b-integration-limits-ui](steps/faz-11/03b-integration-limits-ui.md) | pending | |
 | [04-openrouter-baseline](steps/faz-11/04-openrouter-baseline.md) | pending | |
 | [05-phase-11-e2e-and-plan](steps/faz-11/05-phase-11-e2e-and-plan.md) | pending | |
 

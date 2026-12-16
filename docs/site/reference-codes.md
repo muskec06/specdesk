@@ -163,6 +163,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | Code | Meaning | Hint |
 | --- | --- | --- |
 | PE001 | permission denied | the spec's permissions decide which roles may do this |
+| PE002 | outside the key limits | the integration key lists the objects it may read and write; issue one with more |
 
 ## QL — List queries
 
@@ -200,6 +201,9 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL008 | invalid value | give a value of the expected form |
 | PL009 | already set up | admin init runs once on an empty database; use create-tenant and create-user |
 | PL010 | database from a newer specdesk | run the specdesk release that wrote it, or restore a backup made by this one |
+| PL011 | invalid integration name | use lower case letters, digits, _ and -, starting with a letter (erp-sync) |
+| PL012 | no such integration | list them with 'specdesk admin integration list' |
+| PL013 | integration exists | rotate its key with 'specdesk admin integration rotate' |
 
 ## AU — Authentication
 

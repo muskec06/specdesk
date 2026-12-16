@@ -14,6 +14,8 @@ import {
   restoreDb,
   listOutbox,
   retryOutbox,
+  createIntegrations,
+  type IssuedToken,
   type Db,
   type OutboxStatus,
 } from '@specdesk/core';
@@ -31,6 +33,8 @@ export const ADMIN_USAGE = [
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
   '  add-member <tenant-id> <email> <role,role>',
   '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>]',
+  '  integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs] [--days <n>]',
+  '  integration list|rotate|revoke <tenant-id> [<name>]   keys of outside systems',
   '  outbox [--status queued|sent|failed]   emails: newest 50 with attempts and last error',
   '  webhooks [--status queued|sent|failed] webhook deliveries with the last response or error',
   '  outbox-retry <id|failed>                queue failed emails and webhooks again',
@@ -44,6 +48,7 @@ const COMMANDS: Record<string, number> = {
   'create-user': 1,
   'add-member': 3,
   'create-key': 2,
+  integration: -1,
   outbox: 0,
   webhooks: 0,
   'outbox-retry': 1,
@@ -79,6 +84,8 @@ export async function adminCommand(
         files: { type: 'string' },
         tenant: { type: 'string' },
         status: { type: 'string' },
+        read: { type: 'string' },
+        write: { type: 'string' },
       },
     });
   } catch (e) {
@@ -88,7 +95,13 @@ export async function adminCommand(
   if (cmd === undefined) return { code: 0, stdout: ADMIN_USAGE, stderr: '' };
   const arity = COMMANDS[cmd];
   if (arity === undefined) return usage(`unknown admin command '${cmd}'`);
-  if (pos.length !== arity) return usage(`${cmd} needs ${arity} argument(s)`);
+  if (cmd === 'integration') {
+    const sub = pos[0];
+    const want = sub === 'list' ? 2 : sub === 'add' || sub === 'rotate' || sub === 'revoke' ? 3 : 0;
+    if (!want) return usage(`integration needs add, list, rotate or revoke`);
+    if (pos.length !== want) return usage(`integration ${sub} needs ${want - 1} argument(s)`);
+    if (sub === 'add' && !parsed.values.roles) return usage('integration add needs --roles a,b');
+  } else if (pos.length !== arity) return usage(`${cmd} needs ${arity} argument(s)`);
   const days = parsed.values.days === undefined ? undefined : Number(parsed.values.days);
   if (days !== undefined && !(days > 0)) return usage(`invalid --days '${parsed.values.days}'`);
   const status = parsed.values.status;
@@ -199,6 +212,49 @@ export async function adminCommand(
         const lines = rows.map((r) => {
           const err = r.last_error ? `  ${r.last_error.split('\n')[0]}` : '';
           return `${r.id} ${r.status} ${r.attempts}x ${r.recipient} "${r.subject}"${err}`;
+        });
+        return { code: 0, stdout: lines.join('\n'), stderr: '' };
+      }
+      case 'integration': {
+        const ints = createIntegrations(db);
+        const [sub, tenantId, name] = pos as [string, string, string | undefined];
+        const shown = (k: IssuedToken) =>
+          `key ${k.id}${k.expires_at ? ` expires ${k.expires_at}` : ''}\n${k.token}\n(shown once; store it now)`;
+        const list = (v: string | undefined) => v?.split(',').filter(Boolean);
+        if (sub === 'add') {
+          const read = list(parsed.values.read);
+          const write = list(parsed.values.write);
+          const k = await ints.add(tenantId, name!, {
+            roles: list(parsed.values.roles) ?? [],
+            ...(read || write
+              ? { objects: { ...(read ? { read } : {}), ...(write ? { write } : {}) } }
+              : {}),
+            ...(days === undefined ? {} : { days }),
+          });
+          return { code: 0, stdout: `integration ${name}\n${shown(k)}`, stderr: '' };
+        }
+        if (sub === 'rotate') {
+          const k = await ints.rotate(tenantId, name!, days);
+          return {
+            code: 0,
+            stdout: `integration ${name}: old key revoked\n${shown(k)}`,
+            stderr: '',
+          };
+        }
+        if (sub === 'revoke') {
+          const n = await ints.revoke(tenantId, name!);
+          return { code: 0, stdout: `integration ${name}: ${n} key(s) revoked`, stderr: '' };
+        }
+        const rows = await ints.list(tenantId);
+        if (!rows.length) return { code: 0, stdout: 'no integrations', stderr: '' };
+        const lines = rows.map((r) => {
+          const lim = r.objects
+            ? ` read ${[...(r.objects.read ?? [])].join(',') || '-'} write ${(r.objects.write ?? []).join(',') || '-'}`
+            : '';
+          const key = r.key_id
+            ? `key ${r.key_id} used ${r.use_count}x last ${r.last_used_at ?? 'never'}${r.expires_at ? ` expires ${r.expires_at}` : ''}`
+            : 'no live key';
+          return `${r.name} roles ${r.roles.join(',')}${lim} ${key}`;
         });
         return { code: 0, stdout: lines.join('\n'), stderr: '' };
       }

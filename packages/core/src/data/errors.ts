@@ -48,6 +48,10 @@ export const DATA_CODES = {
     title: 'permission denied',
     hint: "the spec's permissions decide which roles may do this",
   },
+  PE002: {
+    title: 'outside the key limits',
+    hint: 'the integration key lists the objects it may read and write; issue one with more',
+  },
 } as const;
 export type DataCode = keyof typeof DATA_CODES;
 

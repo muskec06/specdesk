@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { fileURLToPath } from 'node:url';
-import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@specdesk/core';
+import {
+  applyMigration,
+  createIntegrations,
+  createPlatform,
+  testDb,
+  toPhysical,
+  type Db,
+} from '@specdesk/core';
 import { loadSpecDir } from '@specdesk/spec';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -198,5 +205,54 @@ describe('LoginLimiter', () => {
     l.fail('k');
     l.clear('k');
     expect(l.blockedFor('k')).toBe(0);
+  });
+});
+
+describe('integration keys (faz-11/03a)', () => {
+  it('reads orders, is refused elsewhere, counts use and stops once revoked', async () => {
+    const ints = createIntegrations(db);
+    const first = await ints.add(tenantA, 'erp-sync', {
+      roles: ['buyer'],
+      objects: { read: ['purchase_order'], write: ['supplier'] },
+    });
+    expect((await call('GET', '/purchase_order', { token: first.token })).status).toBe(200);
+    expect(err(await call('GET', '/item', { token: first.token }))).toBe(
+      '403 PE002 this key may not read item',
+    );
+    expect(
+      err(await call('POST', '/purchase_order', { token: first.token, body: { supplier: 'x' } })),
+    ).toBe('403 PE002 this key may not create purchase_order');
+    const sup = await call('POST', '/supplier', {
+      token: first.token,
+      body: { supplier_name: 'From ERP' },
+    });
+    expect(sup.status).toBe(201);
+    const hist = await call('GET', `/supplier/${sup.body.data.id}/history`, {
+      token: first.token,
+    });
+    const members = await createPlatform(db).membersOf(tenantA);
+    const who = members.find((m) => m.id === hist.body.data[0].user_id);
+    expect(who?.full_name).toBe('erp-sync');
+
+    const [info] = await ints.list(tenantA);
+    expect(info).toMatchObject({
+      name: 'erp-sync',
+      roles: ['buyer'],
+      objects: { read: ['purchase_order'], write: ['supplier'] },
+      key_id: first.id,
+      use_count: 5,
+    });
+
+    const second = await ints.rotate(tenantA, 'erp-sync');
+    expect((await call('GET', '/purchase_order', { token: first.token })).status).toBe(401);
+    expect((await call('GET', '/purchase_order', { token: second.token })).status).toBe(200);
+    expect(await ints.revoke(tenantA, 'erp-sync')).toBe(1);
+    expect(err(await call('GET', '/purchase_order', { token: second.token }))).toBe(
+      '401 AU001 token is invalid or expired',
+    );
+    await expect(ints.add(tenantA, 'erp-sync', { roles: ['buyer'] })).rejects.toThrow(
+      "integration 'erp-sync' exists",
+    );
+    await expect(ints.revoke(tenantA, 'nope')).rejects.toThrow("no integration 'nope'");
   });
 });

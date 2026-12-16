@@ -224,7 +224,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         const ctx = token ? await platform.resolveToken(token) : undefined;
         if (!ctx)
           throw new ApiError('token', 'AU001', token ? 'token is invalid or expired' : 'no token');
-        req.ctx = { tenantId: ctx.tenantId, userId: ctx.userId, roles: ctx.roles };
+        req.ctx = {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          roles: ctx.roles,
+          ...(ctx.limits ? { limits: ctx.limits } : {}),
+        };
         req.auth = { tokenId: ctx.tokenId, kind: ctx.kind };
       });
       if (opts.demo)

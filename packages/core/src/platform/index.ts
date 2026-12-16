@@ -15,6 +15,7 @@ export {
   type IssueOptions,
   type IssuedToken,
   type KeyInfo,
+  type ObjectLimits,
   PLATFORM_CODES,
   type PlatformCode,
   type Platform,
@@ -22,3 +23,10 @@ export {
   type TokenKind,
   type User,
 } from './service.js';
+export {
+  INTEGRATION_NAME,
+  createIntegrations,
+  type IntegrationInfo,
+  type IntegrationOptions,
+  type Integrations,
+} from './integrations.js';
