@@ -30,12 +30,13 @@ describe('eval harness', () => {
     expect(r.calls).toBe(0);
     expect(r.checks.map((c) => [c.check, c.passed])).toEqual([
       ['check ok', true],
-      ['db_apply ok', true],
+      ['db_apply ok', false],
       ['data insert book -> ok', false],
       ['data insert book -> error', false],
     ]);
+    expect(r.checks[1]!.detail).toMatch(/^the run did not migrate: \d+ changes planned$/);
     expect(formatResults([r])).toMatch(
-      /^FAIL first-object \[replay\] checks 2\/4 calls 0 tokens ~\d+ [\d.]+s {2}data insert book -> ok\n0\/1 passed$/,
+      /^FAIL first-object \[replay\] checks 1\/4 calls 0 tokens ~\d+ [\d.]+s {2}db_apply ok\n0\/1 passed$/,
     );
   }, 30_000);
 

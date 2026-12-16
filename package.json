@@ -16,7 +16,8 @@
     "specdesk": "tsc -b && node packages/cli/bin/specdesk.js",
     "smoke:ui": "tsc -b && pnpm -s --filter @specdesk/ui build:app && node scripts/ui-smoke.mjs",
     "evals": "tsc -b && node packages/evals/dist/main.js",
-    "docs:build": "tsc -b && node packages/docs/dist/main.js"
+    "docs:build": "tsc -b && node packages/docs/dist/main.js",
+    "evals:models": "tsc -b && NODE_USE_ENV_PROXY=1 node packages/evals/dist/models-main.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

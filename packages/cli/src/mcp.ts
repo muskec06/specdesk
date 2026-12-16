@@ -15,7 +15,7 @@ import {
 } from '@specdesk/spec';
 import { z } from 'zod';
 import { guide, type CliResult } from './index.js';
-import { DEV_USER, registerDataTools } from './mcp-data.js';
+import { DEV_USER, pendingNote, registerDataTools } from './mcp-data.js';
 import { registerWriteTools, toolText } from './mcp-write.js';
 
 export const MCP_USAGE =
@@ -92,6 +92,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   const server = new McpServer({ name: 'specdesk', version }, { instructions: guide() });
   const { dir } = opts;
   const text = (r: CliResult) => toolText(r, dir);
+  const pending = pendingNote(opts, run);
 
   server.registerTool(
     'schema',
@@ -109,7 +110,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
       inputSchema: { all: z.boolean().optional() },
       annotations: { readOnlyHint: true },
     },
-    async ({ all }) => text(await run(['check', dir, ...(all ? ['--all'] : [])])),
+    async ({ all }) => text(await pending(await run(['check', dir, ...(all ? ['--all'] : [])]))),
   );
   server.registerTool(
     'objects',
@@ -204,7 +205,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerPrompt('guide', { description: 'How to build an app with specdesk.' }, () => ({
     messages: [{ role: 'user', content: { type: 'text', text: guide() } }],
   }));
-  registerWriteTools(server, dir);
+  registerWriteTools(server, dir, pending);
   registerDataTools(server, opts, run);
   return server;
 }

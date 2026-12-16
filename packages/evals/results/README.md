@@ -112,3 +112,48 @@ Problems the checks did not catch:
 
 Inventory build rerun (round 3 in `2026-12-15-inventory-build.jsonl`): pass 4/4, 34 calls,
 20.0k tokens, no copied ids; see examples/inventory/README.md.
+
+## 2026-12-16 — OpenRouter baseline, 12 tasks × 3 (faz-11/04)
+
+The same tasks and limits on two cheaper models from other families through OpenRouter
+(`pnpm evals:models`, models in `packages/evals/models.yaml`, cap $5 per model and run).
+The model gets the guide as the system prompt, the brief as the user message and the MCP
+tools as functions (`src/openrouter.ts`). Tokens are what the API billed, so every turn
+counts the whole conversation again; they are not comparable with the subagent counts.
+The `db_apply` check is now strict: it fails when the scorer has to migrate. Files:
+`2026-12-16-claude-haiku-5.5.jsonl`, `…-after-fix.jsonl`, `2026-12-16-deepseek-v3.2.jsonl`.
+
+Cells: passed · median calls · median billed tokens.
+
+| task | Haiku 5.5 | Haiku 5.5 after fix | DeepSeek V3.2 | Sonnet subagent (faz-10/06) |
+| --- | --- | --- | --- | --- |
+| add-field | 1/3 · 11 · 42k | 1/3 · 10 · 42k | 0/3 · 15 · 79k | 3/3 · 9 |
+| add-package | 1/3 · 10 · 29k | 0/3 · 10 · 22k | 0/3 · 10 · 38k | 3/3 · 9 |
+| add-report | 2/3 · 10 · 36k | 3/3 · 9 · 36k | 0/3 · 10 · 49k | 3/3 · 8 |
+| computed-total | 0/3 · 6 · 24k | 1/3 · 12 · 39k | 0/3 · 12 · 50k | 3/3 · 5 |
+| dashboard-kpi | 2/3 · 11 · 37k | 2/3 · 12 · 50k | 1/3 · 12 · 60k | 3/3 · 12 |
+| filter-view | 1/3 · 7 · 29k | 2/3 · 10 · 43k | 0/3 · 12 · 58k | 3/3 · 6 |
+| first-object | 0/3 · 10 · 30k | 3/3 · 9 · 32k | 0/3 · 10 · 40k | 3/3 · 5 |
+| hook-rule | 0/3 · 12 · 43k | 0/3 · 12 · 48k | 1/3 · 11 · 47k | 3/3 · 6 |
+| import-rows | 3/3 · 7 · 33k | 3/3 · 7 · 29k | 2/3 · 10 · 41k | 3/3 · 7 |
+| studio-extend | 0/3 · 12 · 30k | 0/3 · 12 · 29k | 0/3 · 12 · 52k | 3/3 · 12 |
+| workflow-notify | 0/3 · 15 · 52k | 1/3 · 15 · 52k | 0/3 · 15 · 72k | 3/3 · 10 |
+| workshop-app | 3/3 · 17 · 60k | 3/3 · 18 · 68k | 0/3 · 25 · 138k | 3/3 · 17 |
+
+Totals: Haiku 13/36 ($0.17), after the fix 19/36 ($0.18); DeepSeek 4/36 ($0.35); Sonnet
+subagent 36/36 (35/36 under the strict `db_apply` check).
+
+Why runs failed: Haiku 15 at the call limit, 6 never migrated, 2 broken specs; after the fix
+14 at the call limit and 3 never migrated. DeepSeek 28 at the call limit, 3 never migrated.
+The call limits were set from Sonnet runs; these models spend calls on `objects`, `schema`
+and a `check` after every write (writes already return the check).
+
+Shared problem fixed: both models edited the spec and never ran `db_apply` (9 of 72 runs).
+A passing `check`, `spec_write` or `spec_patch` on PGlite now ends with
+`database: N change(s) pending; call db_apply` while the database is behind the spec
+(regression: the strict `db_apply` check in 9 tasks and `mcp-data.test.ts`). DeepSeek ran
+before the fix.
+
+Other errors both models made, left as they are: writing `views/<object>.yaml` without its
+`object:` key (SD002, hint names the keys), rewriting app.yaml without the scaffold's role
+`admin` (SD036) and calling `data` before `db_apply` (hint says so).

@@ -45,6 +45,10 @@ describe('specdesk mcp (database and data tools)', () => {
       'call db_apply first',
     );
     expect((await call('db_plan')).text).toMatch(/planned$/m);
+    // faz-11/04: a passing check names the pending migration until db_apply runs.
+    expect((await call('check')).text).toMatch(
+      /\ndatabase: \d+ change\(s\) pending; call db_apply$/,
+    );
     const applied = await call('db_apply');
     expect(applied.error).toBe(false);
     expect(applied.text).toMatch(/agent@example.com acts with roles requester, buyer, approver$/);
@@ -54,7 +58,9 @@ describe('specdesk mcp (database and data tools)', () => {
       yaml: 'object: tag\nlabel: { en: Tag, tr: Etiket }\nfields:\n  tag_name: { type: text, label: { en: Name, tr: Ad }, required: true }\npermissions:\n  buyer: [read, create, update]\n',
     });
     expect(w.error).toBe(false);
+    expect(w.text).toMatch(/database: 1 change\(s\) pending; call db_apply$/);
     expect((await call('db_apply')).text).toContain('tag');
+    expect((await call('check')).text).not.toContain('pending');
     const tag = await call('data', { op: 'insert', object: 'tag', values: { tag_name: 'urgent' } });
     expect(tag.text).toMatch(/^[0-9a-f-]{36} v1 tag_name=urgent$/);
     expect((await call('data', { op: 'insert', object: 'tag', values: {} })).text).toBe(

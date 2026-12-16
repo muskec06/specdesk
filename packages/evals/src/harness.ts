@@ -36,6 +36,8 @@ export interface AgentUsage {
   tokensIn?: number;
   tokensOut?: number;
   turns?: number;
+  /** Price of the run in USD (model adapters that know it). */
+  costUsd?: number;
 }
 
 export interface AgentAdapter {
@@ -72,11 +74,19 @@ export interface TaskResult {
   tokensEstimated: boolean;
   turns: number;
   seconds: number;
+  /** Price of the run in USD, when the adapter reports it. */
+  costUsd?: number;
   /** Why the run stopped early (a limit or an adapter error). */
   stopped?: string;
 }
 
 const estimate = (chars: number) => Math.ceil(chars / 4);
+
+/** The first line with an error code (writes start with `wrote ...`), else the first line. */
+export const problemLine = (text: string): string => {
+  const lines = text.split('\n');
+  return lines.find((l) => /\b[A-Z]{2,3}\d{3}\b/.test(l)) ?? lines[0] ?? '';
+};
 
 export type Call = (name: string, args: Record<string, unknown>) => Promise<CallResult>;
 
@@ -91,8 +101,22 @@ function checkName(c: Check): string {
 export async function runCheck(c: Check, call: Call, dir: string): Promise<CheckResult> {
   const name = checkName(c);
   const first = (t: string) => t.split('\n').slice(0, 3).join(' | ');
-  if ('check' in c || 'db_apply' in c) {
-    const r = await call('check' in c ? 'check' : 'db_apply', {});
+  if ('check' in c) {
+    const r = await call('check', {});
+    return { check: name, passed: !r.error, detail: first(r.text) };
+  }
+  if ('db_apply' in c) {
+    // Strict (faz-11/04): the run must have migrated on its own. The scorer still applies
+    // pending changes so the data checks after it can run, but the check fails.
+    const plan = await call('db_plan', {});
+    const pending = !plan.error && !/^no changes$/m.test(plan.text);
+    const r = await call('db_apply', {});
+    if (pending)
+      return {
+        check: name,
+        passed: false,
+        detail: `the run did not migrate: ${plan.text.split('\n').pop() ?? ''}`,
+      };
     return { check: name, passed: !r.error, detail: first(r.text) };
   }
   if ('data' in c) {
@@ -180,7 +204,7 @@ export async function runTask(
         const r = await raw(name, args);
         if (r.error) {
           toolErrors++;
-          errors.push(`${name}: ${r.text.split('\n')[0]}`);
+          errors.push(`${name}: ${problemLine(r.text)}`);
         }
         const bytes = Buffer.byteLength(r.text);
         outputBytes += bytes;
@@ -196,6 +220,7 @@ export async function runTask(
     try {
       usage = await adapter.run(session, task);
     } catch (e) {
+      usage = (e as { usage?: AgentUsage }).usage ?? {};
       stopped =
         e instanceof LimitReached ? e.limit : `error: ${(e as Error).message.split('\n')[0]}`;
     }
@@ -223,6 +248,7 @@ export async function runTask(
       tokensEstimated: estimated,
       turns: usage.turns ?? calls,
       seconds: Math.round((Date.now() - started) / 100) / 10,
+      ...(usage.costUsd === undefined ? {} : { costUsd: Math.round(usage.costUsd * 1e5) / 1e5 }),
       ...(stopped ? { stopped } : {}),
     };
   } finally {

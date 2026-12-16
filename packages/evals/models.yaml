@@ -1,0 +1,8 @@
+# Models for the OpenRouter eval baseline (faz-11/04). Run: pnpm evals:models
+# runs: rounds of the 12 tasks per model; cap_usd: spending cap per model and invocation.
+runs: 3
+cap_usd: 5
+parallel: 4
+models:
+  - id: anthropic/claude-haiku-5.5
+  - id: deepseek/deepseek-v3.2

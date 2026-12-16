@@ -53,6 +53,21 @@ function dbArgs(opts: DataOptions, env: Record<string, string | undefined>): str
   return fail('no database', 'start specdesk mcp with --pglite <path> (or set DATABASE_URL)');
 }
 
+/**
+ * A passing check result plus `database: N changes pending; call db_apply` when the PGlite
+ * database is behind the spec (faz-11/04: several models edited the spec and never migrated).
+ */
+export function pendingNote(opts: DataOptions, run: Run) {
+  return async (r: CliResult): Promise<CliResult> => {
+    if (r.code || !opts.pglite) return r;
+    const plan = await run(['db', 'plan', opts.dir, '--pglite', opts.pglite]);
+    const last = plan.stdout.trim().split('\n').pop() ?? '';
+    if (plan.code || !last || last === 'no changes') return r;
+    const n = /^(\d+) changes? planned/.exec(last)?.[1] ?? 'some';
+    return { ...r, stdout: `${r.stdout}\ndatabase: ${n} change(s) pending; call db_apply` };
+  };
+}
+
 /** Creates the dev tenant and user (all app roles) on a PGlite database without --user. */
 async function ensureDevUser(db: Db, model: SpecModel): Promise<string> {
   await ensurePlatformSchema(db);

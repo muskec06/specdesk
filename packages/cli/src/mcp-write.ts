@@ -320,7 +320,12 @@ async function dropObjectRefs(dir: string, file: string): Promise<string[]> {
   return gone;
 }
 
-export function registerWriteTools(server: McpServer, dir: string): void {
+export function registerWriteTools(
+  server: McpServer,
+  dir: string,
+  /** Adds the database state to a passing result (faz-11/04: agents forget db_apply). */
+  pending: (r: CliResult) => Promise<CliResult> = async (r) => r,
+): void {
   const text = (r: CliResult) => toolText(r, dir);
   const specKinds = 'app.yaml, objects/<name>.yaml or views/<name>.yaml';
   server.registerTool(
@@ -341,7 +346,8 @@ export function registerWriteTools(server: McpServer, dir: string): void {
         const r = await checkDir(dir);
         return text({ ...r, stdout: `deleted ${gone.join(', ')}\n${r.stdout}` });
       }
-      return text(await writeAndCheck(dir, file, yaml, dry_run ?? false, true));
+      const r = await writeAndCheck(dir, file, yaml, dry_run ?? false, true);
+      return text(dry_run ? r : await pending(r));
     },
   );
   server.registerTool(
@@ -372,7 +378,8 @@ export function registerWriteTools(server: McpServer, dir: string): void {
       const next = patchYaml(await readFile(file, 'utf8'), ops as PatchOp[], log);
       if (typeof next !== 'string') return text(next);
       const r = await writeAndCheck(dir, file, next, dry_run ?? false);
-      return text({ ...r, stdout: `${log.join('\n')}\n${r.stdout}` });
+      const out = { ...r, stdout: `${log.join('\n')}\n${r.stdout}` };
+      return text(dry_run ? out : await pending(out));
     },
   );
   server.registerTool(
