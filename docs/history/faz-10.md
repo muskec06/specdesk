@@ -54,3 +54,10 @@ Old handoff notes moved out of STATUS.md.
 | [04-menu-views-and-bounds](../steps/faz-10/04-menu-views-and-bounds.md) | done | 63c1355 |
 | [05-studio-packages](../steps/faz-10/05-studio-packages.md) | done | d5fc483 |
 | [06-phase-10-e2e-and-plan](../steps/faz-10/06-phase-10-e2e-and-plan.md) | done | 5826301 |
+
+### 06-phase-10-e2e-and-plan — done (5826301)
+- What exists: eval rerun packages/evals/results/2026-12-16-sonnet-subagent.jsonl (36/36, median 7.6k) + README table; inventory rebuild (round 3, 4/4, 34 calls) in examples/inventory/README.md; spec VW011 (menu item twice); scaffold reports `menu: + <name>`; docs/steps/faz-11/01..05.
+- Next step uses: core outbox (core/notify/notify.ts, sd_core.outbox, D-076) for 01 SMTP sender.
+- Run: node packages/evals/dist/agent-cli.js prepare <task> <wd>
+- Decision: D-138. Phase report: reports/2026-12-16-faz-10-faz-sonu.md.
+- Open: the scorer runs db_apply itself (strict check in faz-11/04); dashboard-kpi slower (VW007 kpi+label); drill-down drops child-row/side filters.
