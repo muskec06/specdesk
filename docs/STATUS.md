@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-10/06
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-15-faz-10-ara.md](reports/2026-12-15-faz-10-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
+**Next step:** faz-11/01 (after the user approves Phase 11)
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-16-faz-10-faz-sonu.md](reports/2026-12-16-faz-10-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 
 ## Phases
 
@@ -22,41 +22,27 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 7 | Low-code studio | done |
 | 8 | Reports, print, files, i18n | done |
 | 9 | Productization (Docker, docs, demo, packages) | done |
-| 10 | Spec language v2 | active |
+| 10 | Spec language v2 | done |
+| 11 | Integrations | awaiting approval |
 
-## Phase 10 — Spec language v2
+## Phase 11 — Integrations (awaiting the user's approval)
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-report-child-rows](steps/faz-10/01-report-child-rows.md) | done | df5224b |
-| [02-conditional-measures](steps/faz-10/02-conditional-measures.md) | done | ce331b6 |
-| [03-link-by-key](steps/faz-10/03-link-by-key.md) | done | 6d06a8e |
-| [04-menu-views-and-bounds](steps/faz-10/04-menu-views-and-bounds.md) | done | 63c1355 |
-| [05-studio-packages](steps/faz-10/05-studio-packages.md) | done | d5fc483 |
-| [06-phase-10-e2e-and-plan](steps/faz-10/06-phase-10-e2e-and-plan.md) | pending | |
+| [01-smtp-email](steps/faz-11/01-smtp-email.md) | pending | |
+| [02-outgoing-webhooks](steps/faz-11/02-outgoing-webhooks.md) | pending | |
+| [03-integration-keys](steps/faz-11/03-integration-keys.md) | pending | |
+| [04-openrouter-baseline](steps/faz-11/04-openrouter-baseline.md) | pending | |
+| [05-phase-11-e2e-and-plan](steps/faz-11/05-phase-11-e2e-and-plan.md) | pending | |
 
 ## Latest handoff notes
 
-### 05-studio-packages — done (d5fc483)
-- What exists: spec model.packages (fs.ts loadSpecDir); ui model/studio.ts StudioItem.package/source; app/object-editor.tsx ObjectEditor(extend) and PackageFields; studio.tsx read-only branch; cli render.ts studio dump "package:" lines; server PACKAGE_ASSETS (/_pkg-assets/<name>/), cli package-assets.ts for serve/demo; contacts assets/contact.svg.
-- Next step uses: examples/inventory and purchasing for the phase e2e (06).
-- Run: pnpm specdesk render --text examples/purchasing /studio/object/contact
-- Decision: D-137.
-- Open: menu editor does not offer `<object>/<view>` items yet; studio report editor lacks the Phase 10 report forms.
-
-### 04-menu-views-and-bounds — done (63c1355)
-- What exists: spec schema/model `gt`/`lt` (load.ts SD039 checks); core validate DV021/DV022, physical CHECK; server openapi exclusive bounds; views.ts menu `<object>/<view>`; ui model/views.ts navGroups (view items, unlisted object joins the group of an object linking to it); summary.ts block/menu wording.
-- Next step uses: studio editors (menu-editor, object-editor) for 05.
-- Run: pnpm specdesk render --text examples/inventory /
-- Decision: D-136. Interim report: reports/2026-12-15-faz-10-ara.md.
-- Open: llms.txt (4086/4096) had no room for the block wording; it is in `schema views` only.
-
-### 03-link-by-key — done (6d06a8e)
-- What exists: core records.ts resolveKeys() (before validateRecord in insert/update; issues DV019/DV020 in validate.ts); transition(version?: number); import.ts resolveLink also matches unique fields; cli mcp-data.ts: id may be a record name, transition without version.
-- Next step uses: examples/inventory README gap list (items 6-7: menu views, exclusive bounds).
-- Run: pnpm vitest run packages/cli/src/inventory.test.ts packages/server/src/app.test.ts
-- Decision: D-135. Eval: packages/evals/results/2026-12-15-inventory-build.jsonl round 2 (pass, 36 calls).
-- Open: MCP tools/list at 4898/4900 bytes; next tool text change needs trimming or a budget decision.
+### 06-phase-10-e2e-and-plan — done (5826301)
+- What exists: eval rerun packages/evals/results/2026-12-16-sonnet-subagent.jsonl (36/36, median 7.6k) + README table; inventory rebuild (round 3, 4/4, 34 calls) in examples/inventory/README.md; spec VW011 (menu item twice); scaffold reports `menu: + <name>`; docs/steps/faz-11/01..05.
+- Next step uses: core outbox (core/notify/notify.ts, sd_core.outbox, D-076) for 01 SMTP sender.
+- Run: node packages/evals/dist/agent-cli.js prepare <task> <wd>
+- Decision: D-138. Phase report: reports/2026-12-16-faz-10-faz-sonu.md.
+- Open: the scorer runs db_apply itself (strict check in faz-11/04); dashboard-kpi slower (VW007 kpi+label); drill-down drops child-row/side filters.
 
 ## Tried and dropped
 - (none)
