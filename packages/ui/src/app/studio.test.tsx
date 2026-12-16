@@ -40,10 +40,16 @@ describe('studio model and text dump', () => {
       expect.objectContaining({ kind: 'view', name: 'item', file: 'views/item.yaml', errors: 1 }),
     ]);
     expect(vm.groups[0]!.item?.route).toBe('/studio/view/item');
+    // With the app's extend file on disk, the package object is edited there (faz-10/05).
+    const ext = studioModel(model, broken, 'en', undefined, ['objects/contact.yaml']);
+    expect(ext.items.find((i) => i.name === 'contact')).toMatchObject({
+      package: 'contacts@1.0.0',
+      source: 'extend',
+    });
     expect(renderStudio(vm)).toBe(
       [
         '[studio purchasing] view item',
-        'objects: contact, item, purchase_order, purchase_request, supplier',
+        'objects: contact [contacts@1.0.0, read-only], item, purchase_order, purchase_request, supplier',
         'views: item (1 error), purchase_order, purchase_request, supplier',
         'pages: home, overview',
         'app: menu',

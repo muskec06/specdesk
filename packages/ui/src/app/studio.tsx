@@ -12,7 +12,7 @@ import { newPageOps, pageNames } from '../model/page-editor.js';
 import { studioModel, type StudioKind, type StudioPlan } from '../model/studio.js';
 import { useApp } from './context.js';
 import { MenuEditor } from './menu-editor.js';
-import { ObjectEditor } from './object-editor.js';
+import { ObjectEditor, PackageFields } from './object-editor.js';
 import { PageEditor } from './page-editor.js';
 import { SourceEditor } from './source-editor.js';
 import { ViewEditor } from './view-editor.js';
@@ -103,10 +103,22 @@ export function StudioPage() {
           {vm.selected ? (
             <>
               <h2 className="text-lg font-semibold">{vm.selected.label}</h2>
-              <p className="text-sm text-muted">
-                {t('studio.file', lang)}: <code>{vm.selected.file}</code>
-              </p>
-              {source.studioWrite ? (
+              {vm.selected.source === 'read-only' ? null : (
+                <p className="text-sm text-muted">
+                  {t('studio.file', lang)}: <code>{vm.selected.file}</code>
+                </p>
+              )}
+              {vm.selected.package ? (
+                <p className="text-sm text-muted">
+                  {t(vm.selected.source === 'extend' ? 'studio.extends' : 'studio.readOnly', lang, {
+                    name: vm.selected.name,
+                    pkg: vm.selected.package,
+                  })}
+                </p>
+              ) : null}
+              {vm.selected.source === 'read-only' ? (
+                <PackageFields object={vm.selected.name} />
+              ) : source.studioWrite ? (
                 <div role="tablist" className="my-2 flex gap-1">
                   {(['editor', 'source'] as const).map((m) => (
                     <Button
@@ -122,7 +134,8 @@ export function StudioPage() {
                   ))}
                 </div>
               ) : null}
-              {mode === 'source' && source.studioWrite ? (
+              {vm.selected.source === 'read-only' ? null : mode === 'source' &&
+                source.studioWrite ? (
                 <SourceEditor
                   key={vm.selected.file}
                   path={vm.selected.file}
@@ -150,6 +163,7 @@ export function StudioPage() {
                 <ObjectEditor
                   key={vm.selected.file}
                   path={vm.selected.file}
+                  extend={vm.selected.source === 'extend' ? vm.selected.name : undefined}
                   checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
                 />
               ) : (

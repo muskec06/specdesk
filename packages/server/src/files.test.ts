@@ -231,13 +231,32 @@ describe('attachment files', () => {
 });
 
 describe('app assets', () => {
-  it('serves images of the app assets folder only', async () => {
+  it('serves images of the app and package assets folders only', async () => {
     const dir = fileURLToPath(new URL('../../../examples/purchasing/assets', import.meta.url));
     const loaded = await loadSpecDir(
       fileURLToPath(new URL('../../../examples/purchasing', import.meta.url)),
     );
     const db2 = await testDb();
-    const server = await createServer({ db: db2, model: loaded.model!, assetsDir: dir });
+    const contacts = fileURLToPath(
+      new URL('../../../packages-apps/contacts/assets', import.meta.url),
+    );
+    const server = await createServer({
+      db: db2,
+      model: loaded.model!,
+      assetsDir: dir,
+      packageAssets: [{ name: 'contacts', dir: contacts }],
+    });
+    // A package's assets under its name (faz-10/05).
+    const icon = await server.inject({ method: 'GET', url: '/_pkg-assets/contacts/contact.svg' });
+    expect(icon.statusCode).toBe(200);
+    expect(icon.headers['content-type']).toMatch(/^image\/svg\+xml/);
+    expect(
+      (await server.inject({ method: 'GET', url: '/_pkg-assets/contacts/../specdesk.yaml' }))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (await server.inject({ method: 'GET', url: '/_pkg-assets/other/contact.svg' })).statusCode,
+    ).toBe(404);
     const logo = await server.inject({ method: 'GET', url: '/_app-assets/logo.svg' });
     expect(logo.statusCode).toBe(200);
     expect(logo.headers['content-type']).toMatch(/^image\/svg\+xml/);

@@ -131,6 +131,8 @@ export interface SpecModel {
   views?: ViewDef[];
   menu?: MenuGroup[];
   pages?: PageDef[];
+  /** Packages the app uses (D-125), as resolved from app.yaml `use`. */
+  packages?: { name: string; version: string }[];
 }
 
 /** Common keys of a view of one object (views/<object>.yaml, D-052). */

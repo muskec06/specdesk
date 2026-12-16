@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@specdesk/core';
 import { createServer } from '@specdesk/server';
 import { loadSpecDir } from '@specdesk/spec';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import {
   addFieldOps,
   editOps,
@@ -381,6 +381,30 @@ describe('report editor writes', () => {
       /^\[report purchase_order\.by_status\] By Status · 1 group/,
     );
     writeFileSync(join(dir, path), original);
+  }, 30_000);
+});
+
+describe('extend file writes (faz-10/05)', () => {
+  it('adds a field and a permission to a package object through its extend file', async () => {
+    const path = 'objects/contact.yaml';
+    const original = read(path);
+    const be = createStudioBackend(dir);
+    const { rows } = objectFields(original, 'en');
+    const add = addFieldOps(rows, 'role', 'text') as PatchOp[];
+    const perms = permissionRows(original, ['buyer', 'approver', 'requester']);
+    const ops = [...add, ...permissionOps(perms[1]!, ['read', 'update'], '')];
+    const r = await be.patch(path, ops, { dryRun: false, base: tagOf(original) });
+    onTestFinished(() => writeFileSync(join(dir, path), original));
+    expect(r.diagnostics).toEqual([]);
+    expect(r.ok).toBe(true);
+    expect(read(path)).toMatch(/^extend: contact$/m);
+    expect(read(path)).toMatch(/^ {2}role:/m);
+    expect(read(path)).toMatch(/^ {2}approver: \[read, update\]/m);
+    const dump = await run(['render', '--text', dir, '/studio/object/contact']);
+    expect(dump.stdout).toMatch(/^objects: .*\bcontact \[contacts@1\.0\.0, extend\]/m);
+    expect(dump.stdout).toContain('package: contacts@1.0.0 (extend)');
+    expect(dump.stdout).toMatch(/^package fields: .*email.*$/m);
+    expect(dump.stdout).not.toMatch(/^package fields: .*\brole\b/m);
   }, 30_000);
 });
 

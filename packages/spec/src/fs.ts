@@ -91,6 +91,8 @@ export async function loadSpecDir(
       });
   }
   const result = loadSpec([...fromPackages, ...sources], { root: dir });
+  if (result.model && used.packages.length)
+    result.model.packages = used.packages.map((p) => ({ name: p.name, version: p.version }));
   if (used.diagnostics.length === 0) return result;
   return { diagnostics: sortDiagnostics([...used.diagnostics, ...result.diagnostics]) };
 }

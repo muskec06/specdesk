@@ -29,6 +29,13 @@ provides:
 A package cannot hold `app.yaml`, the menu and pages (`views/_app.yaml`) or scheduled jobs
 (`hooks/_jobs.ts`): those belong to the app (PK005).
 
+Images in `assets/` (png, jpg, svg, webp) are served at `/_pkg-assets/<package>/<file>`,
+e.g. `/_pkg-assets/contacts/contact.svg`; the app's own `assets/` stay at `/_app-assets/`.
+
+In the studio a package object shows its package and version. Without an extend file it is
+read-only; with `objects/<name>.yaml` holding `extend: <name>`, the studio edits that file:
+the fields it adds and the permissions, with the package's fields listed read-only.
+
 ## Using a package
 
 ```yaml

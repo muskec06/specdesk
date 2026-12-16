@@ -226,6 +226,11 @@ const en = {
   'studio.pick': 'Pick an object, view or page on the left.',
   'studio.file': 'File',
   'studio.soon': 'Editing comes in the next studio steps.',
+  'studio.readOnly':
+    'From package {pkg}; read-only here. A file objects/{name}.yaml with extend: {name} adds fields and sets permissions.',
+  'studio.extends':
+    'Extends {name} from package {pkg}: this file adds fields and sets permissions.',
+  'studio.packageFields': 'Fields from the package',
   'studio.fields': 'Fields',
   'studio.name': 'Name',
   'studio.type': 'Type',
@@ -591,6 +596,11 @@ const tr: Record<MessageKey, string> = {
   'studio.pick': 'Soldan bir nesne, görünüm ya da sayfa seçin.',
   'studio.file': 'Dosya',
   'studio.soon': 'Düzenleme sonraki stüdyo adımlarında gelecek.',
+  'studio.readOnly':
+    '{pkg} paketinden; burada salt okunur. extend: {name} içeren bir objects/{name}.yaml dosyası alan ekler ve izinleri belirler.',
+  'studio.extends':
+    '{pkg} paketindeki {name} nesnesini genişletir: bu dosya alan ekler ve izinleri belirler.',
+  'studio.packageFields': 'Paketten gelen alanlar',
   'studio.fields': 'Alanlar',
   'studio.name': 'Ad',
   'studio.type': 'Tür',

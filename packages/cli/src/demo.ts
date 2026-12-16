@@ -19,6 +19,7 @@ import { createAppHost, createServer } from '@specdesk/server';
 import type { SpecModel } from '@specdesk/spec';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import { existsSync } from 'node:fs';
+import { packageAssets } from './package-assets.js';
 import { join, resolve } from 'node:path';
 import type { ServeConfig } from './config.js';
 import type { Serving } from './serve.js';
@@ -89,6 +90,7 @@ export async function serveDemo(
       ...(opts.version ? { version: opts.version } : {}),
       ...(opts.uiDir ? { uiDir: opts.uiDir } : {}),
       ...(existsSync(join(dir, 'assets')) ? { assetsDir: resolve(dir, 'assets') } : {}),
+      packageAssets: packageAssets(dir),
     }),
   );
   // Reset: build the next demo, switch requests to it, close the old database a bit later.

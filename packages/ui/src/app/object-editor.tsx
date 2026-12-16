@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { label, t } from '../i18n.js';
 import {
   FIELD_TYPES,
   addFieldOps,
@@ -36,7 +36,47 @@ const PLACEHOLDERS: Record<string, string> = {
   max_size: '5MB',
 };
 
-export function ObjectEditor({ path, checked }: { path: string; checked: StudioDiagnostic[] }) {
+/** Fields and permissions of a package object, read-only (faz-10/05). */
+export function PackageFields({ object, skip = [] }: { object: string; skip?: string[] }) {
+  const { lang, model } = useApp();
+  const def = model.objects.find((o) => o.name === object);
+  if (!def) return null;
+  const fields = def.fields.filter((f) => !skip.includes(f.name));
+  return (
+    <section aria-label={t('studio.packageFields', lang)} className="flex flex-col gap-2">
+      <h3 className="font-semibold">{t('studio.packageFields', lang)}</h3>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-muted">
+            <th className="py-1 pr-2">{t('studio.name', lang)}</th>
+            <th className="py-1 pr-2">{t('studio.type', lang)}</th>
+            <th className="py-1 pr-2">{t('studio.label', lang)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {fields.map((f) => (
+            <tr key={f.name} className="border-t border-border">
+              <td className="py-1 pr-2 font-mono">{f.name}</td>
+              <td className="py-1 pr-2">{f.type}</td>
+              <td className="py-1 pr-2">{label(f.label, lang)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+export function ObjectEditor({
+  path,
+  checked,
+  extend,
+}: {
+  path: string;
+  checked: StudioDiagnostic[];
+  /** The package object this `extend:` file adds to: no label, title or workflow here. */
+  extend?: string | undefined;
+}) {
   const { lang, model } = useApp();
   const d = useStudioDraft(path, checked);
   const [newName, setNewName] = useState('');
@@ -65,32 +105,38 @@ export function ObjectEditor({ path, checked }: { path: string; checked: StudioD
         {d.bar}
         {error ? <p className="text-sm text-danger">{error}</p> : null}
         <div className="flex flex-wrap items-end gap-3" key={`head/${d.version}`}>
-          <label className="flex flex-col gap-1 text-sm">
-            {t('studio.objectLabel', lang)}
-            <Input
-              defaultValue={head.label}
-              placeholder={head.labelFallback}
-              onBlur={(e) => add(headOps(head, { label: e.target.value }, lang))}
-              className="w-56"
-              {...(head.labelMissing ? { 'aria-description': t('studio.missingLang', lang) } : {})}
-            />
-            <MissingLang show={head.labelMissing} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t('studio.titleField', lang)}
-            <NativeSelect
-              value={head.titleField}
-              onChange={(e) => add(headOps(head, { titleField: e.target.value }, lang))}
-              className="w-48"
-            >
-              <option value="">—</option>
-              {rows.map((r) => (
-                <option key={r.name} value={r.name}>
-                  {r.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
+          {extend ? null : (
+            <>
+              <label className="flex flex-col gap-1 text-sm">
+                {t('studio.objectLabel', lang)}
+                <Input
+                  defaultValue={head.label}
+                  placeholder={head.labelFallback}
+                  onBlur={(e) => add(headOps(head, { label: e.target.value }, lang))}
+                  className="w-56"
+                  {...(head.labelMissing
+                    ? { 'aria-description': t('studio.missingLang', lang) }
+                    : {})}
+                />
+                <MissingLang show={head.labelMissing} />
+              </label>
+              <label className="flex flex-col gap-1 text-sm">
+                {t('studio.titleField', lang)}
+                <NativeSelect
+                  value={head.titleField}
+                  onChange={(e) => add(headOps(head, { titleField: e.target.value }, lang))}
+                  className="w-48"
+                >
+                  <option value="">—</option>
+                  {rows.map((r) => (
+                    <option key={r.name} value={r.name}>
+                      {r.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            </>
+          )}
           <MenuButton item={path.replace(/^objects\/|\.yaml$/g, '')} />
         </div>
         <table className="w-full text-sm">
@@ -146,8 +192,9 @@ export function ObjectEditor({ path, checked }: { path: string; checked: StudioD
           </Button>
         </div>
       </section>
+      {extend ? <PackageFields object={extend} skip={rows.map((r) => r.name)} /> : null}
       <PermissionsEditor d={d} />
-      <WorkflowEditor d={d} fields={rows} />
+      {extend ? null : <WorkflowEditor d={d} fields={rows} />}
     </div>
   );
 }

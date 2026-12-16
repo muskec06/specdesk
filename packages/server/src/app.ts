@@ -34,7 +34,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
 import { SESSION_TTL_SECONDS } from '@specdesk/core';
-import { API_PREFIX, APP_ASSETS, SESSION_COOKIE } from './constants.js';
+import { API_PREFIX, APP_ASSETS, PACKAGE_ASSETS, SESSION_COOKIE } from './constants.js';
 import { ApiError, QueryError, toHttp } from './errors.js';
 import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
@@ -72,6 +72,8 @@ export interface ServerOptions {
   pdf?: PdfRenderer;
   /** The app's `assets/` folder (company logo, D-111), served at /_app-assets/; off when unset. */
   assetsDir?: string;
+  /** assets/ folders of used packages, served at /_pkg-assets/<name>/ (faz-10/05). */
+  packageAssets?: { name: string; dir: string }[];
 }
 
 declare module 'fastify' {
@@ -173,11 +175,18 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       index: 'index.html',
     });
   }
-  if (opts.assetsDir) {
-    // App images only (logos on print formats); never scripts or pages.
+  const assetDirs = [
+    ...(opts.assetsDir ? [{ root: opts.assetsDir, prefix: `${APP_ASSETS}/` }] : []),
+    ...(opts.packageAssets ?? []).map((p) => ({
+      root: p.dir,
+      prefix: `${PACKAGE_ASSETS}/${p.name}/`,
+    })),
+  ];
+  for (const a of assetDirs) {
+    // Images only (logos on print formats, icons); never scripts or pages.
     await app.register(fastifyStatic, {
-      root: resolve(opts.assetsDir),
-      prefix: `${APP_ASSETS}/`,
+      root: resolve(a.root),
+      prefix: a.prefix,
       decorateReply: false,
       index: false,
       dotfiles: 'deny',
@@ -196,7 +205,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       opts.uiDir &&
       req.method === 'GET' &&
       !req.url.startsWith(`${API_PREFIX}/`) &&
-      !req.url.startsWith(`${APP_ASSETS}/`)
+      !req.url.startsWith(`${APP_ASSETS}/`) &&
+      !req.url.startsWith(`${PACKAGE_ASSETS}/`)
     ) {
       return reply.type('text/html').sendFile('index.html');
     }

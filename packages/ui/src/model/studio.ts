@@ -60,6 +60,10 @@ export interface StudioItem {
   /** Check messages in that file. */
   errors: number;
   route: string;
+  /** Objects from a package (faz-10/05): `<name>@<version>`. */
+  package?: string;
+  /** A package object: `extend` when the app's file extends it, else read-only. */
+  source?: 'extend' | 'read-only';
 }
 
 export interface StudioViewModel {
@@ -104,7 +108,16 @@ export function studioModel(
     };
   };
   const items: StudioItem[] = [];
-  for (const o of model.objects) items.push(item('object', o.name, label(o.label, lang)));
+  const versions = new Map((model.packages ?? []).map((p) => [p.name, p.version]));
+  for (const o of model.objects) {
+    const it = item('object', o.name, label(o.label, lang));
+    if (o.package) {
+      const v = versions.get(o.package);
+      it.package = v ? `${o.package}@${v}` : o.package;
+      it.source = files.includes(it.file) ? 'extend' : 'read-only';
+    }
+    items.push(it);
+  }
   for (const f of files) {
     const m = /^objects\/([a-z][a-z0-9_]*)\.yaml$/.exec(f);
     if (m && !model.objects.some((o) => o.name === m[1])) items.push(item('object', m[1]!, m[1]!));
@@ -161,7 +174,8 @@ export function renderStudio(vm: StudioViewModel): string {
     lines.push(
       `${kind === 'app' ? 'app' : `${kind}s`}: ${of
         .map(
-          (i) => `${i.name}${i.errors ? ` (${i.errors} error${i.errors === 1 ? '' : 's'})` : ''}`,
+          (i) =>
+            `${i.name}${i.package ? ` [${i.package}, ${i.source}]` : ''}${i.errors ? ` (${i.errors} error${i.errors === 1 ? '' : 's'})` : ''}`,
         )
         .join(', ')}`,
     );

@@ -172,15 +172,28 @@ export async function renderCommand(
     const vm = studioModel(model, check, lang, sel, files, pageNames(appText));
     const out = [renderStudio(vm)];
     const file = vm.selected?.kind === 'object' ? join(dir, vm.selected.file) : undefined;
+    let ownFields: string[] = [];
     if (file && existsSync(file)) {
       const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);
       const src = await readFile(file, 'utf8');
       const { rows, error } = objectFields(src, lang, own);
+      ownFields = rows.map((r) => r.name);
       out.push(error ?? renderObjectFields(rows));
       if (!error)
         out.push(
           renderAccess(permissionRows(src, model.app.roles, own), workflowOf(src, lang, own)),
         );
+    }
+    if (vm.selected?.package) {
+      // A package object (faz-10/05): its own fields are read-only, an extend file adds more.
+      const def = model.objects.find((o) => o.name === vm.selected!.name)!;
+      out.push(
+        `package: ${vm.selected.package} (${vm.selected.source})`,
+        `package fields: ${def.fields
+          .map((f) => f.name)
+          .filter((n) => !ownFields.includes(n))
+          .join(', ')}`,
+      );
     }
     if (vm.selected?.kind === 'app') {
       const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);

@@ -201,7 +201,7 @@ describe('labels in several languages (D-116)', () => {
 });
 
 describe('object editor screen', () => {
-  function setup(files: Record<string, string>) {
+  function setup(files: Record<string, string>, path = '/studio/object/item') {
     const source = fakeSource({
       model,
       roles: ['buyer'],
@@ -221,9 +221,45 @@ describe('object editor screen', () => {
             ]
           : [],
     });
-    render(<App source={source} initialPath="/studio/object/item" />);
+    render(<App source={source} initialPath={path} />);
     return source;
   }
+
+  it('edits an extend file: its fields and permissions, the package fields read-only (faz-10/05)', async () => {
+    const contactYaml = readFileSync(resolve(APP, 'objects/contact.yaml'), 'utf8');
+    const files = { 'objects/contact.yaml': contactYaml };
+    setup(files, '/studio/object/contact');
+    expect(
+      await screen.findByText(
+        'Extends contact from package contacts@1.0.0: this file adds fields and sets permissions.',
+      ),
+    ).toBeTruthy();
+    const fields = await screen.findByRole('region', { name: 'Fields' });
+    expect(within(fields).queryByRole('combobox', { name: 'Title field' })).toBeNull();
+    const pkg = screen.getByRole('region', { name: 'Fields from the package' });
+    expect(within(pkg).getByText('email')).toBeTruthy();
+    expect(within(pkg).queryByText('supplier')).toBeNull();
+    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field name' }), 'role');
+    await userEvent.click(within(fields).getByRole('button', { name: 'Add field' }));
+    await waitFor(() =>
+      expect(within(fields).getByRole('button', { name: 'Save' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    await userEvent.click(within(fields).getByRole('button', { name: 'Save' }));
+    expect(await within(fields).findByText('Saved.')).toBeTruthy();
+    expect(files['objects/contact.yaml']).toMatch(/^extend: contact$/m);
+    expect(files['objects/contact.yaml']).toMatch(/role:\s+type: text/);
+  });
+
+  it('shows a package object without an extend file read-only', async () => {
+    setup({ 'objects/item.yaml': itemYaml }, '/studio/object/contact');
+    expect(await screen.findByText(/^From package contacts@1.0.0; read-only here./)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Fields from the package' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Fields' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Source' })).toBeNull();
+  });
 
   it('edits, checks with a dry run, saves and discards', async () => {
     const files = { 'objects/item.yaml': itemYaml };
