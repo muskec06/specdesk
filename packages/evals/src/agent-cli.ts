@@ -14,6 +14,7 @@ import {
   connectTools,
   formatResults,
   prepareApp,
+  problemLine,
   runCheck,
   type CheckResult,
   type TaskResult,
@@ -103,7 +104,7 @@ async function main(argv: string[]): Promise<number> {
         argChars: (a3 ?? '').length + a2!.length,
         bytes: Buffer.byteLength(r.text),
         error: r.error,
-        first: r.text.split('\n')[0]!,
+        first: problemLine(r.text),
       };
       appendFileSync(join(wd, 'calls.jsonl'), `${JSON.stringify(entry)}\n`);
       console.log(r.text);

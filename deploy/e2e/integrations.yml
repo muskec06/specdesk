@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Integrations e2e (faz-11/05), on top of the root docker-compose.yml: an SMTP test server
+# (Mailpit) and a webhook receiver. Paths are relative to the repository root.
+#   E2E_APP=<app dir> docker compose -f docker-compose.yml -f deploy/e2e/integrations.yml up
+services:
+  specdesk:
+    depends_on:
+      mailpit:
+        condition: service_started
+      receiver:
+        condition: service_started
+    environment:
+      SMTP_URL: smtp://mailpit:1025
+      MAIL_FROM: specdesk e2e <noreply@e2e.test>
+      PUBLIC_URL: http://127.0.0.1:8080
+      WEBHOOK_ALLOW_PRIVATE: 'true'
+      E2E_HOOK_URL: http://receiver:9090
+      E2E_WEBHOOK_SECRET: e2e-webhook-secret
+    volumes:
+      - ${E2E_APP:?set E2E_APP}:/app:ro
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - '8025:8025'
+  receiver:
+    image: node:22-alpine
+    command: ['node', '/r/receiver.mjs']
+    environment:
+      WEBHOOK_SECRET: e2e-webhook-secret
+    volumes:
+      - ./scripts/e2e-webhook-receiver.mjs:/r/receiver.mjs:ro
+    ports:
+      - '9090:9090'

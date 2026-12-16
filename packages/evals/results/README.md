@@ -157,3 +157,36 @@ before the fix.
 Other errors both models made, left as they are: writing `views/<object>.yaml` without its
 `object:` key (SD002, hint names the keys), rewriting app.yaml without the scaffold's role
 `admin` (SD036) and calling `data` before `db_apply` (hint says so).
+
+## 2026-12-16 — Sonnet subagent, strict `db_apply`, 12 tasks × 1 (faz-11/05)
+
+Same subagent runner as faz-10/06 after the faz-11/04 changes (strict `db_apply` check,
+pending-migration note). One round. Tokens are the subagent's total as reported by the
+runner (about 60k of it is the fixed agent prompt), so they are not comparable with the
+earlier transcript-based counts. File: `2026-12-16-sonnet-subagent-strict.jsonl`.
+
+| task | passed | calls | faz-10/06 median calls |
+| --- | --- | --- | --- |
+| add-field | pass | 7 | 9 |
+| add-package | pass | 10 | 9 |
+| add-report | pass | 4 | 8 |
+| computed-total | pass | 5 | 5 |
+| dashboard-kpi | pass | 11 | 12 |
+| filter-view | pass | 4 | 6 |
+| first-object | pass | 4 | 5 |
+| hook-rule | FAIL (did not migrate) | 4 | 6 |
+| import-rows | pass | 6 | 7 |
+| studio-extend | pass | 12 | 12 |
+| workflow-notify | pass | 9 | 10 |
+| workshop-app | pass | 17 | 17 |
+
+Totals: 11/12, 93 calls. hook-rule wrote the hook and ran `check` (which named 8 pending
+changes) but never migrated; the task's data checks then need the database. Three agents
+tried to read app files directly once; the session's permission rules blocked it, and the
+scorer counts only bridge calls.
+
+Recommendation: Sonnet-class models are the reference for this toolset (11/12 strict, 36/36
+before the strict check). Haiku 5.5 (13–19/36) and DeepSeek V3.2 (4/36) run out of calls on
+the same limits. For OpenRouter runs, a model of Sonnet's class is the one to compare
+against; cheaper models need fewer exploration calls (e.g. a smaller guide) before their
+results say much about the platform.
