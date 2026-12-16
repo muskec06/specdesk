@@ -48,3 +48,21 @@ For the next phase (larger):
 9. ~~Guide/schema wording for dashboard blocks.~~ Done in faz-10/04.
 10. ~~A package object appears as a loose menu entry.~~ Done in faz-10/04: it joins the group
     of the objects that link to it (`contact` beside the moves).
+
+## Rebuild after Phase 10 (faz-10/06)
+
+The same brief, a fresh Sonnet subagent, the Phase 10 language:
+
+| Measure | faz-9/08b | faz-10/06 |
+| --- | --- | --- |
+| Acceptance | 3 of 4 checks | 4 of 4 checks |
+| Tool calls | 32 | 34 (8 spec_write, 8 data, 3 schema, 2 spec_patch, 2 hook_write, ...) |
+| Tokens | 22.3k | 20.0k |
+| Stock balance | not expressible | `to_warehouse\|-from_warehouse` × `lines.item`, sum where done |
+| Copied record ids | yes | none (`"W1"`, `"A1"`, `"SM-2026-0001"`) |
+| Language gaps | 10 | 0 new; item 8 still open |
+
+Friction the agent reported (small, for later steps): `hook_write` wants `hooks/<name>.ts`
+and says so only after a failed call; `explain` takes a code, not a family (`QL`); the agent
+was unsure whether `a|-b` sides work with child-table measures (they do; the guide shows no
+example of both together).
