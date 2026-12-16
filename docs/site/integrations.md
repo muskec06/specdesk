@@ -23,3 +23,22 @@ specdesk admin integration revoke <tenant-id> erp-sync  # every key of it stops 
 
 Keys are checked on every request, so a revoked key fails with the next call (401 AU001).
 Changes made with the key are recorded under the integration's name.
+
+## Rate limits
+
+Add `--rate <n>` to `integration add` to allow at most n requests a minute. Over the limit
+the server answers 429 AU007 with a `retry-after` header (seconds until the next minute of
+the key starts). A rotated key keeps the limit. Counting is in the server's memory, per
+process.
+
+```bash
+specdesk admin integration add <tenant-id> shop --roles buyer --rate 120
+```
+
+## The integrations screen
+
+Users with the `admin` role see **Integrations** in the side menu (`/admin/integrations`):
+each integration with its roles, object limits, rate limit, last use and request count.
+**New key** issues a key and shows it once on the screen; **Revoke** stops every key of the
+integration. The stored secret is never shown. The same list is at
+`GET /api/v1/_admin/integrations` and in `specdesk render --text /admin/integrations`.

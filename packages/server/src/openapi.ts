@@ -470,6 +470,13 @@ const KEY_INFO: Json = {
   },
 };
 
+const NAME_PARAM: Json = {
+  name: 'name',
+  in: 'path',
+  required: true,
+  schema: { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,39}$' },
+};
+
 const AUTH_PATHS: Json = {
   '/_auth/login': {
     post: {
@@ -569,6 +576,32 @@ const AUTH_PATHS: Json = {
       tags: ['auth'],
       summary: 'Revoke one of your API keys',
       responses: { '204': { description: 'Revoked' }, '401': ERRORS['401'], '404': ERRORS['404'] },
+    },
+  },
+  '/_admin/integrations': {
+    get: {
+      operationId: 'list_integrations',
+      tags: ['auth'],
+      summary: 'Integrations of this tenant with roles, limits and use (admin role)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
+  '/_admin/integrations/{name}/rotate': {
+    parameters: [NAME_PARAM],
+    post: {
+      operationId: 'rotate_integration',
+      tags: ['auth'],
+      summary: 'New key for an integration; the secret is returned once (admin role)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
+  '/_admin/integrations/{name}': {
+    parameters: [NAME_PARAM],
+    delete: {
+      operationId: 'revoke_integration',
+      tags: ['auth'],
+      summary: 'Revoke every key of an integration (admin role)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
     },
   },
 };

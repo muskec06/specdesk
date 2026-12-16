@@ -163,6 +163,8 @@ describe('specdesk admin', () => {
       'purchase_order',
       '--write',
       'supplier',
+      '--rate',
+      '60',
       ...db,
     ]);
     const [head, key, line, note] = add.stdout.split('\n');
@@ -171,7 +173,7 @@ describe('specdesk admin', () => {
     expect(line).toMatch(/^sdk_/);
     expect(note).toBe('(shown once; store it now)');
     expect((await run(['admin', 'integration', 'list', tenant, ...db])).stdout).toMatch(
-      /^erp roles buyer read purchase_order write supplier key [0-9a-f-]{36} used 0x last never$/,
+      /^erp roles buyer read purchase_order write supplier rate 60\/min key [0-9a-f-]{36} used 0x last never$/,
     );
     expect((await run(['admin', 'integration', 'rotate', tenant, 'erp', ...db])).stdout).toMatch(
       /^integration erp: old key revoked\nkey /,

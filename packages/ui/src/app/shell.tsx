@@ -87,6 +87,21 @@ function Nav({ onPick }: { onPick?: () => void }) {
           {t('nav.studio', lang)}
         </NavLink>
       ) : null}
+      {me.admin ? (
+        <NavLink
+          to="/admin/integrations"
+          onClick={onPick}
+          className={({ isActive }) =>
+            cn(
+              'rounded-sd-sm px-2 py-1.5 text-sm',
+              me.studio ? '' : 'mt-2',
+              isActive ? 'bg-accent-soft text-accent' : 'hover:bg-surface-2',
+            )
+          }
+        >
+          {t('nav.integrations', lang)}
+        </NavLink>
+      ) : null}
     </nav>
   );
 }

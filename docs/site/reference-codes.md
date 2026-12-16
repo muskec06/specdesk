@@ -204,6 +204,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL011 | invalid integration name | use lower case letters, digits, _ and -, starting with a letter (erp-sync) |
 | PL012 | no such integration | list them with 'specdesk admin integration list' |
 | PL013 | integration exists | rotate its key with 'specdesk admin integration rotate' |
+| PL014 | invalid rate limit | give requests per minute, e.g. --rate 120 |
 
 ## AU — Authentication
 
@@ -214,6 +215,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AU003 | tenant required | pass tenant: \<id\> |
 | AU004 | too many attempts | wait and try again later |
 | AU005 | roles beyond this token | a key may only get roles the current token has |
+| AU006 | admin only | sign in as a user with the admin role |
+| AU007 | rate limit of the key | wait retry-after seconds; an admin can raise the key limit |
 
 ## AP — API
 

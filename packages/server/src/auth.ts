@@ -2,6 +2,7 @@
 import { SESSION_TTL_SECONDS, type Platform } from '@specdesk/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { SESSION_COOKIE } from './constants.js';
+import { ADMIN_ROLE } from './integrations.js';
 import { ApiError } from './errors.js';
 
 /** Failed logins allowed per email + IP within the window (D-039). */
@@ -144,6 +145,7 @@ export function authRoutes(
         ...(studioRole !== undefined && req.ctx.roles?.includes(studioRole)
           ? { studio: true }
           : {}),
+        ...(req.ctx.roles?.includes(ADMIN_ROLE) ? { admin: true } : {}),
       },
     };
   });

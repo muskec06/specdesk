@@ -17,6 +17,9 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/_auth/keys` | Your live API keys in this tenant (never the secret) |
 | POST | `/api/v1/_auth/keys` | Create an API key; the secret is returned once |
 | DELETE | `/api/v1/_auth/keys/{id}` | Revoke one of your API keys |
+| GET | `/api/v1/_admin/integrations` | Integrations of this tenant with roles, limits and use (admin role) |
+| POST | `/api/v1/_admin/integrations/{name}/rotate` | New key for an integration; the secret is returned once (admin role) |
+| DELETE | `/api/v1/_admin/integrations/{name}` | Revoke every key of an integration (admin role) |
 | GET | `/api/v1/_views/filters` | Your saved filters and the shared ones of an object |
 | POST | `/api/v1/_views/filters` | Save a list filter |
 | PATCH | `/api/v1/_views/filters/{id}` | Rename, change or share one of your saved filters |

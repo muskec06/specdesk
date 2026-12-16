@@ -16,6 +16,7 @@ const UPDATE = process.env['UPDATE_GOLDEN'] === '1';
 const CASES: [string, string[]][] = [
   ['nav', ['/']],
   ['inbox', ['/_inbox']],
+  ['integrations', ['/admin/integrations']],
   ['dashboard', ['/p/overview']],
   ['home-page', ['/p/home']],
   ['home-page-approver-tr', ['/p/home', '--as', 'approver', '--lang', 'tr']],

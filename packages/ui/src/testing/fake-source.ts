@@ -16,6 +16,7 @@ import {
   type DocLike,
   type ImportResult,
   type Me,
+  type IntegrationItem,
   type NotificationItem,
   type SavedFilter,
   type DemoInfo,
@@ -45,6 +46,8 @@ export interface FakeOptions {
   userLang?: string | null;
   /** Demo mode (D-123): demo roles and next reset. */
   demo?: DemoInfo;
+  /** Integrations of the tenant; turns on `me.admin` (faz-11/03b). */
+  integrations?: IntegrationItem[];
 }
 
 export type FakeSource = AppSource & {
@@ -138,6 +141,32 @@ function compare(a: unknown, b: unknown): number {
   return String(a) < String(b) ? -1 : 1;
 }
 
+/** Integrations in memory: rotate issues `sdk_fake<n>`, revoke clears the live key. */
+function integrationsFake(items: IntegrationItem[]): Partial<AppSource> {
+  let n = 0;
+  const find = (name: string) => {
+    const i = items.find((x) => x.name === name);
+    if (!i)
+      throw new SourceError(404, [
+        { target: 'integration.name', code: 'PL012', message: `no integration '${name}'` },
+      ]);
+    return i;
+  };
+  return {
+    integrations: () => Promise.resolve(items.map((i) => ({ ...i }))),
+    rotateIntegration(name) {
+      const i = find(name);
+      i.key_id = `k${++n}`;
+      i.use_count = 0;
+      return Promise.resolve({ token: `sdk_fake${n}`, expires_at: null });
+    },
+    revokeIntegration(name) {
+      find(name).key_id = null;
+      return Promise.resolve();
+    },
+  };
+}
+
 export function fakeSource(o: FakeOptions): FakeSource {
   const records = o.records ?? {};
   const me = (): Me => ({
@@ -147,6 +176,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     roles: o.roles,
     lang: src.userLang,
     ...(o.studio ? { studio: true } : {}),
+    ...(o.integrations ? { admin: true } : {}),
   });
   let seq = 0;
   let plan = o.studioPlan;
@@ -194,6 +224,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
         }
       : {}),
     ...(o.studio ? { studioCheck: () => Promise.resolve(o.studio!) } : {}),
+    ...(o.integrations ? integrationsFake(o.integrations) : {}),
     ...(o.studioFiles ? studioFake(o.studioFiles, o.studioDiagnose, o.studioRender) : {}),
     login(email, password) {
       if (password !== 'secret') {

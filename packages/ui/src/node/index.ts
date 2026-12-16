@@ -44,6 +44,7 @@ export {
   renderReport,
   renderDashboard,
   renderInbox,
+  renderIntegrations,
   renderForm,
   renderList,
   renderNav,
@@ -87,6 +88,11 @@ export {
   type InboxItem,
   type InboxViewModel,
 } from '../model/inbox.js';
+export {
+  integrationsView,
+  type IntegrationRow,
+  type IntegrationsViewModel,
+} from '../model/integrations.js';
 export {
   renderStudio,
   studioFile,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { InboxViewModel } from '../model/inbox.js';
+import type { IntegrationsViewModel } from '../model/integrations.js';
 import type { BoardViewModel } from '../model/board.js';
 import type { CalendarViewModel } from '../model/calendar.js';
 import type { DashboardModel } from '../model/dashboard.js';
@@ -242,6 +243,32 @@ export function renderInbox(vm: InboxViewModel): string {
   if (!vm.items.length) lines.push('  (no notifications)');
   for (const i of vm.items) lines.push(`  ${i.unread ? '*' : '-'} ${i.title} · ${i.object}`);
   if (vm.unread) lines.push('actions: open, mark read, mark all read');
+  return lines.join('\n');
+}
+
+/** Text form of the integrations screen (faz-11/03b); never a key's secret. */
+export function renderIntegrations(vm: IntegrationsViewModel): string {
+  const lines = [`[integrations] ${vm.title} · ${vm.rows.length}`];
+  if (!vm.rows.length) lines.push(`(${vm.empty})`);
+  else {
+    const cols = vm.columns.map((label, i) => ({
+      field: String(i),
+      label,
+      type: 'text' as const,
+      align: (i === 5 ? 'right' : 'left') as 'left' | 'right',
+    }));
+    const rows = vm.rows.map((r) => [
+      r.name,
+      r.roles,
+      r.objects,
+      r.rate,
+      r.lastUsed,
+      String(r.uses),
+      r.status,
+    ]);
+    lines.push(...table(cols, rows, '', 48));
+    lines.push('actions: new key, revoke');
+  }
   return lines.join('\n');
 }
 

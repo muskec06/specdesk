@@ -39,8 +39,24 @@ export interface Me {
   roles: string[];
   /** The server runs the studio and this user has its role (D-091). */
   studio?: boolean;
+  /** The user has the admin role: the integrations screen (faz-11/03b). */
+  admin?: boolean;
   /** The user's saved UI language (D-116); null or absent when none. */
   lang?: string | null;
+}
+
+/** An integration of the tenant with its live key, never the secret (faz-11/03b). */
+export interface IntegrationItem {
+  name: string;
+  roles: string[];
+  objects: { read?: string[]; write?: string[] } | null;
+  /** Requests per minute; null = no limit. */
+  rate_limit: number | null;
+  /** Null when the integration has no live key (revoked). */
+  key_id: string | null;
+  expires_at: string | null;
+  last_used_at: string | null;
+  use_count: number;
 }
 
 /** A notification of the signed-in user (D-076). */
@@ -228,6 +244,12 @@ export interface AppSource extends DataSource {
   logout(): Promise<void>;
   /** The canonical model (GET /_spec). */
   spec(): Promise<SpecModel>;
+  /** Integrations of the tenant (GET /_admin/integrations); only when `me.admin`. */
+  integrations?(): Promise<IntegrationItem[]>;
+  /** A new key for an integration; its secret is returned only here. */
+  rotateIntegration?(name: string): Promise<{ token: string; expires_at: string | null }>;
+  /** Revokes every key of an integration. */
+  revokeIntegration?(name: string): Promise<void>;
   /** Studio check results (GET /_studio/check); only when `me.studio`. */
   studioCheck?(): Promise<StudioCheck>;
   /** Migration plan of the spec files (GET /_studio/plan); 404 without a database. */
@@ -503,6 +525,17 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async spec() {
       return call<SpecModel>('GET', '/_spec');
+    },
+    async integrations() {
+      return (await call<{ data: IntegrationItem[] }>('GET', '/_admin/integrations')).data;
+    },
+    async rotateIntegration(name) {
+      const path = `/_admin/integrations/${encodeURIComponent(name)}/rotate`;
+      return (await call<{ data: { token: string; expires_at: string | null } }>('POST', path))
+        .data;
+    },
+    async revokeIntegration(name) {
+      await call('DELETE', `/_admin/integrations/${encodeURIComponent(name)}`);
     },
     async studioCheck() {
       return (await call<{ data: StudioCheck }>('GET', '/_studio/check')).data;

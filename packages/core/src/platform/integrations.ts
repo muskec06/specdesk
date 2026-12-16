@@ -14,12 +14,15 @@ export interface IntegrationOptions {
   objects?: ObjectLimits;
   /** Key lifetime in days; omitted = no expiry. */
   days?: number;
+  /** Requests per minute; omitted = no limit. */
+  rate?: number;
 }
 
 export type IntegrationInfo = {
   name: string;
   roles: string[];
   objects: ObjectLimits | null;
+  rate_limit: number | null;
   key_id: string | null;
   expires_at: string | null;
   last_used_at: string | null;
@@ -45,8 +48,13 @@ async function userOf(db: Db, tenantId: string, name: string): Promise<string> {
 }
 
 async function liveKey(db: Db, userId: string, tenantId: string) {
-  const [k] = await db.query<{ id: string; roles: string[] | null; objects: ObjectLimits | null }>(
-    sql`SELECT id, roles, objects FROM sd_core.tokens
+  const [k] = await db.query<{
+    id: string;
+    roles: string[] | null;
+    objects: ObjectLimits | null;
+    rate_limit: number | null;
+  }>(
+    sql`SELECT id, roles, objects, rate_limit FROM sd_core.tokens
       WHERE user_id = ${userId} AND tenant_id = ${tenantId} AND kind = 'api_key'
         AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
   );
@@ -62,12 +70,15 @@ export function createIntegrations(db: Db) {
       roles: o.roles,
       ...(o.objects ? { objects: o.objects } : {}),
       ...(o.days === undefined ? {} : { ttlSeconds: Math.round(o.days * 86400) }),
+      ...(o.rate ? { rateLimit: o.rate } : {}),
     });
 
   return {
     /** Creates the integration user, its membership and its first key. */
     async add(tenantId: string, name: string, o: IntegrationOptions): Promise<IssuedToken> {
       checkName(name);
+      if (o.rate !== undefined && !(Number.isInteger(o.rate) && o.rate > 0))
+        throw new PlatformError('integration.rate', 'PL014', 'rate must be a whole number > 0');
       if (!o.roles.length)
         throw new PlatformError('integration.roles', 'PL003', 'an integration needs roles');
       const [dup] = await db.query(sql`SELECT 1 FROM sd_core.users u
@@ -83,7 +94,7 @@ export function createIntegrations(db: Db) {
     /** Integrations of a tenant with their live key; never the secret. */
     async list(tenantId: string): Promise<IntegrationInfo[]> {
       return db.query<IntegrationInfo>(sql`SELECT u.full_name AS name, m.roles,
-          k.objects, k.id AS key_id, k.expires_at, k.last_used_at,
+          k.objects, k.rate_limit, k.id AS key_id, k.expires_at, k.last_used_at,
           coalesce(k.use_count, 0)::int AS use_count, k.created_at
         FROM sd_core.users u
         JOIN sd_core.memberships m ON m.user_id = u.id AND m.tenant_id = ${tenantId}
@@ -103,6 +114,7 @@ export function createIntegrations(db: Db) {
       const next = await issue(tenantId, userId, name, {
         roles: old?.roles ?? m!.roles,
         ...(old?.objects ? { objects: old.objects } : {}),
+        ...(old?.rate_limit ? { rate: old.rate_limit } : {}),
         ...(days === undefined ? {} : { days }),
       });
       if (old) await pf.revokeToken(old.id);

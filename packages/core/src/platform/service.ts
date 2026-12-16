@@ -47,6 +47,8 @@ export interface IssueOptions {
   ttlSeconds?: number;
   /** Objects the key may read and write, narrower than its roles (integrations). */
   objects?: ObjectLimits;
+  /** Requests per minute the key may make; omitted = no limit. */
+  rateLimit?: number;
 }
 
 /** Object limits of a key: `write` objects may also be read. */
@@ -88,6 +90,7 @@ export const PLATFORM_CODES = {
     title: 'integration exists',
     hint: "rotate its key with 'specdesk admin integration rotate'",
   },
+  PL014: { title: 'invalid rate limit', hint: 'give requests per minute, e.g. --rate 120' },
 } as const;
 export type PlatformCode = keyof typeof PLATFORM_CODES;
 
@@ -236,9 +239,10 @@ export function createPlatform(db: Db) {
       const expires = ttl === undefined ? null : new Date(Date.now() + ttl * 1000).toISOString();
       const objects = opts.objects ? JSON.stringify(opts.objects) : null;
       await db.query(sql`INSERT INTO sd_core.tokens
-          (id, token_hash, kind, user_id, tenant_id, roles, name, expires_at, objects)
+          (id, token_hash, kind, user_id, tenant_id, roles, name, expires_at, objects, rate_limit)
         VALUES (${id}, ${tokenHash(token)}, ${opts.kind}, ${userId}, ${tenantId},
-                ${opts.roles ?? null}::text[], ${opts.name ?? null}, ${expires}, ${objects}::jsonb)`);
+                ${opts.roles ?? null}::text[], ${opts.name ?? null}, ${expires}, ${objects}::jsonb,
+                ${opts.rateLimit ?? null}::integer)`);
       return { id, token, expires_at: expires };
     },
 
@@ -246,10 +250,15 @@ export function createPlatform(db: Db) {
      * The context a token grants, or undefined (unknown, revoked, expired, inactive
      * user or membership gone). Roles = token roles ∩ current membership roles.
      */
-    async resolveToken(
-      token: string,
-    ): Promise<
-      (Ctx & { userId: string; roles: string[]; tokenId: string; kind: TokenKind }) | undefined
+    async resolveToken(token: string): Promise<
+      | (Ctx & {
+          userId: string;
+          roles: string[];
+          tokenId: string;
+          kind: TokenKind;
+          rateLimit?: number;
+        })
+      | undefined
     > {
       const [row] = await db.query<{
         id: string;
@@ -259,8 +268,10 @@ export function createPlatform(db: Db) {
         roles: string[] | null;
         member_roles: string[];
         objects: ObjectLimits | null;
+        rate_limit: number | null;
       }>(sql`
-        SELECT t.id, t.kind, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles, t.objects
+        SELECT t.id, t.kind, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles, t.objects,
+          t.rate_limit
         FROM sd_core.tokens t
         JOIN sd_core.users u ON u.id = t.user_id AND u.active
         JOIN sd_core.memberships m ON m.tenant_id = t.tenant_id AND m.user_id = t.user_id
@@ -281,6 +292,7 @@ export function createPlatform(db: Db) {
         tokenId: row.id,
         kind: row.kind,
         ...(row.objects ? { limits: row.objects } : {}),
+        ...(row.rate_limit ? { rateLimit: row.rate_limit } : {}),
       };
     },
 

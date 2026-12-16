@@ -256,3 +256,52 @@ describe('integration keys (faz-11/03a)', () => {
     await expect(ints.revoke(tenantA, 'nope')).rejects.toThrow("no integration 'nope'");
   });
 });
+
+describe('integration limits and admin routes (faz-11/03b)', () => {
+  it('answers 429 with retry-after over the key limit', async () => {
+    const ints = createIntegrations(db);
+    const k = await ints.add(tenantA, 'shop', { roles: ['buyer'], rate: 2 });
+    expect((await call('GET', '/purchase_order', { token: k.token })).status).toBe(200);
+    expect((await call('GET', '/purchase_order', { token: k.token })).status).toBe(200);
+    const over = await call('GET', '/purchase_order', { token: k.token });
+    expect(err(over)).toBe('429 AU007 over 2 requests a minute');
+    expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
+    const [info] = (await ints.list(tenantA)).filter((i) => i.name === 'shop');
+    expect(info?.rate_limit).toBe(2);
+    const next = await ints.rotate(tenantA, 'shop');
+    const [after] = (await ints.list(tenantA)).filter((i) => i.name === 'shop');
+    expect(after).toMatchObject({ key_id: next.id, rate_limit: 2 });
+    await expect(ints.add(tenantA, 'bad', { roles: ['buyer'], rate: 0 })).rejects.toThrow(
+      'rate must be a whole number > 0',
+    );
+  });
+
+  it('lists, rotates and revokes integrations for admins only', async () => {
+    const pf = createPlatform(db);
+    const root = await pf.createUser({ email: 'root@x.test', password: 'pw-root-123' });
+    await pf.addMember(tenantA, root.id, ['admin']);
+    const admin = (await login('root@x.test', 'pw-root-123')).body.data.token as string;
+    const ann = (await login('ann@x.test', 'correct horse')).body.data.token as string;
+    await createIntegrations(db).add(tenantA, 'crm', { roles: ['buyer'] });
+
+    expect((await call('GET', '/_auth/me', { token: admin })).body.data.admin).toBe(true);
+    expect((await call('GET', '/_auth/me', { token: ann })).body.data.admin).toBeUndefined();
+    expect(err(await call('GET', '/_admin/integrations', { token: ann }))).toBe(
+      '403 AU006 needs the admin role',
+    );
+    const list = await call('GET', '/_admin/integrations', { token: admin });
+    const crm = list.body.data.find((i: { name: string }) => i.name === 'crm');
+    expect(crm).toMatchObject({ roles: ['buyer'], use_count: 0 });
+    expect(JSON.stringify(list.body)).not.toContain('sdk_');
+
+    const rot = await call('POST', '/_admin/integrations/crm/rotate', { token: admin });
+    expect(rot.body.data.token).toMatch(/^sdk_/);
+    expect((await call('GET', '/supplier', { token: rot.body.data.token })).status).toBe(200);
+    const del = await call('DELETE', '/_admin/integrations/crm', { token: admin });
+    expect(del.body.data).toEqual({ revoked: 1 });
+    expect((await call('GET', '/supplier', { token: rot.body.data.token })).status).toBe(401);
+    expect(err(await call('DELETE', '/_admin/integrations/nope', { token: admin }))).toBe(
+      "404 PL012 no integration 'nope'",
+    );
+  });
+});

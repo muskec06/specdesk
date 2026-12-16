@@ -31,6 +31,12 @@ export const API_CODES = {
     title: 'roles beyond this token',
     hint: 'a key may only get roles the current token has',
   },
+  AU006: { status: 403, title: 'admin only', hint: 'sign in as a user with the admin role' },
+  AU007: {
+    status: 429,
+    title: 'rate limit of the key',
+    hint: 'wait retry-after seconds; an admin can raise the key limit',
+  },
   AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
   AP002: {
     status: 428,
@@ -106,7 +112,13 @@ const DATA_STATUS: Record<string, number> = {
   PE002: 403,
 };
 
-const PLATFORM_STATUS: Record<string, number> = { PL002: 409, PL006: 404, PL007: 403 };
+const PLATFORM_STATUS: Record<string, number> = {
+  PL002: 409,
+  PL006: 404,
+  PL007: 403,
+  PL012: 404,
+  PL013: 409,
+};
 
 /** HTTP status and body for any error thrown while handling a request. */
 export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {

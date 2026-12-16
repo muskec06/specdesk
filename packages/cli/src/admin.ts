@@ -33,7 +33,8 @@ export const ADMIN_USAGE = [
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
   '  add-member <tenant-id> <email> <role,role>',
   '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>]',
-  '  integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs] [--days <n>]',
+  '  integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs]',
+  '      [--days <n>] [--rate <requests/min>]   rate: requests a minute, else 429',
   '  integration list|rotate|revoke <tenant-id> [<name>]   keys of outside systems',
   '  outbox [--status queued|sent|failed]   emails: newest 50 with attempts and last error',
   '  webhooks [--status queued|sent|failed] webhook deliveries with the last response or error',
@@ -86,6 +87,7 @@ export async function adminCommand(
         status: { type: 'string' },
         read: { type: 'string' },
         write: { type: 'string' },
+        rate: { type: 'string' },
       },
     });
   } catch (e) {
@@ -230,6 +232,7 @@ export async function adminCommand(
               ? { objects: { ...(read ? { read } : {}), ...(write ? { write } : {}) } }
               : {}),
             ...(days === undefined ? {} : { days }),
+            ...(parsed.values.rate === undefined ? {} : { rate: Number(parsed.values.rate) }),
           });
           return { code: 0, stdout: `integration ${name}\n${shown(k)}`, stderr: '' };
         }
@@ -254,7 +257,8 @@ export async function adminCommand(
           const key = r.key_id
             ? `key ${r.key_id} used ${r.use_count}x last ${r.last_used_at ?? 'never'}${r.expires_at ? ` expires ${r.expires_at}` : ''}`
             : 'no live key';
-          return `${r.name} roles ${r.roles.join(',')}${lim} ${key}`;
+          const rate = r.rate_limit ? ` rate ${r.rate_limit}/min` : '';
+          return `${r.name} roles ${r.roles.join(',')}${lim}${rate} ${key}`;
         });
         return { code: 0, stdout: lines.join('\n'), stderr: '' };
       }

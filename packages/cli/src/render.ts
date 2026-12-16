@@ -9,6 +9,7 @@ import {
   createPgliteDb,
   createPlatform,
   createInbox,
+  createIntegrations,
   createRecordService,
   ensurePlatformSchema,
   inAppChannel,
@@ -29,6 +30,7 @@ import {
   loadPrintView,
   loadDashboard,
   loadInbox,
+  integrationsView,
   loadListView,
   findView,
   navGroups,
@@ -39,6 +41,7 @@ import {
   renderPrint,
   renderDashboard,
   renderInbox,
+  renderIntegrations,
   renderList,
   renderNav,
   type FormViewModel,
@@ -76,7 +79,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /admin/integrations /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -273,6 +276,10 @@ export async function renderCommand(
     };
     if (object === undefined) {
       return { code: 0, stdout: renderNav(model.app.name, navGroups(model, o)), stderr: '' };
+    }
+    if (object === 'admin' && id === 'integrations' && !more.length) {
+      const items = await createIntegrations(db).list(ctx.tenantId!);
+      return { code: 0, stdout: renderIntegrations(integrationsView(items, lang)), stderr: '' };
     }
     if (object === '_inbox' && id === undefined) {
       return { code: 0, stdout: renderInbox(await loadInbox(source, model, lang)), stderr: '' };

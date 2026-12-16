@@ -39,6 +39,7 @@ import { ApiError, QueryError, toHttp } from './errors.js';
 import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
 import { studioRoutes, type StudioOptions } from './studio.js';
+import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { DEMO_MAX_UPLOAD, demoRoutes, type DemoOptions } from './demo.js';
 
 export interface ServerOptions {
@@ -60,6 +61,8 @@ export interface ServerOptions {
   demo?: DemoOptions;
   /** Login failure limiter; one per server by default. */
   limiter?: LoginLimiter;
+  /** Per-key request limiter (faz-11/03b); one per server by default. */
+  keyLimiter?: KeyRateLimiter;
   /** Built UI (packages/ui/dist-app) served at `/` with SPA fallback; off when unset. */
   uiDir?: string;
   /** Resolved hooks of the app (loadHooks, D-064). */
@@ -216,14 +219,22 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     return reply.code(status).send({ errors });
   });
 
+  const keyLimiter = opts.keyLimiter ?? new KeyRateLimiter();
   await app.register(
     async (api) => {
-      api.addHook('onRequest', async (req) => {
+      api.addHook('onRequest', async (req, reply) => {
         if (PUBLIC_ROUTES.has(req.routeOptions.url?.slice(API_PREFIX.length) ?? '')) return;
         const token = tokenOf(req);
         const ctx = token ? await platform.resolveToken(token) : undefined;
         if (!ctx)
           throw new ApiError('token', 'AU001', token ? 'token is invalid or expired' : 'no token');
+        if (ctx.rateLimit) {
+          const wait = keyLimiter.take(ctx.tokenId, ctx.rateLimit);
+          if (wait > 0) {
+            reply.header('retry-after', String(wait));
+            throw new ApiError('token', 'AU007', `over ${ctx.rateLimit} requests a minute`);
+          }
+        }
         req.ctx = {
           tenantId: ctx.tenantId,
           userId: ctx.userId,
@@ -246,6 +257,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         opts.demo !== undefined,
       );
       if (opts.studio) studioRoutes(api, opts.studio);
+      integrationRoutes(api, db, opts.demo !== undefined);
 
       // Liveness and readiness for containers (D-118): public, touches the database.
       const health = {
