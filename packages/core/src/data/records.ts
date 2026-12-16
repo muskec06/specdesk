@@ -20,6 +20,7 @@ import {
 } from '../hooks/types.js';
 import { ident, join, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
 import { createNotifier, fillTitle, membersWithRole, type Notifier } from '../notify/notify.js';
+import { queueWebhooks } from '../notify/webhook.js';
 import type { Db, Row } from '../db/types.js';
 import { createFileService } from '../files/service.js';
 import type { FileStore } from '../files/store.js';
@@ -159,7 +160,7 @@ export function createRecordService(
   const physical: PhysicalSchema = physicalOf(model);
   const S = physical.schema;
   const app = model.app.name;
-  const audit = (
+  const audit = async (
     tx: Db,
     ctx: Ctx,
     object: string,
@@ -168,8 +169,8 @@ export function createRecordService(
     before: Row | undefined,
     after: Row | undefined,
     transition?: string,
-  ): Promise<void> =>
-    writeAudit(tx, {
+  ): Promise<void> => {
+    await writeAudit(tx, {
       tenantId: ctx.tenantId,
       userId: ctx.userId,
       app,
@@ -179,6 +180,16 @@ export function createRecordService(
       ...(transition === undefined ? {} : { transition }),
       changes: diffRecords(info(object).def, before, after),
     });
+    // Webhooks (faz-11/02) are queued with the change: sent only if it commits.
+    if (model.app.webhooks?.length)
+      await queueWebhooks(tx, model, {
+        tenantId: ctx.tenantId,
+        object,
+        event: transition ?? action,
+        id: recordId,
+        ...(after ? { record: after } : {}),
+      });
+  };
   const objects = new Map<string, ObjectInfo>();
   for (const t of physical.tables) {
     if (t.parent) continue;

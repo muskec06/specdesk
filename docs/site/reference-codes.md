@@ -275,3 +275,9 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PK005 | not allowed in a package | move it into the app |
 | PK006 | extend of an unknown object | extend an object that exists (usually one from a package) |
 | PK007 | extension field already defined | give the new field another name |
+
+## WH — WH
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| WH001 | unknown webhook event | use \<object\>.insert, .update, .delete or .\<transition\> |

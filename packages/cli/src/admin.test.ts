@@ -127,9 +127,21 @@ describe('specdesk admin', () => {
       `${id} failed 5x ann@acme.test "PO-1 was approved"  550 no such user`,
     );
     expect((await run(['admin', 'outbox-retry', 'failed', '--pglite', data])).stdout).toBe(
-      '1 email(s) queued again',
+      '1 message(s) queued again',
     );
     expect((await run(['admin', 'outbox', '--pglite', data])).stdout).toMatch(/ queued 0x /);
+    expect((await run(['admin', 'webhooks', '--pglite', data])).stdout).toBe(
+      'webhooks: no deliveries',
+    );
+    const db2 = await createPgliteDb(data);
+    await db2.query(sql`INSERT INTO sd_core.outbox
+      (id, tenant_id, channel, recipient, subject, body, status, attempts, response)
+      VALUES ('01a27e6d-ac49-7000-814c-1b4b3eea7c46', ${tenant}, 'webhook', 'erp',
+        'purchase_order.approve', '{}', 'sent', 1, '200 ok')`);
+    await db2.close();
+    expect((await run(['admin', 'webhooks', '--pglite', data])).stdout).toBe(
+      '01a27e6d-ac49-7000-814c-1b4b3eea7c46 sent 1x erp purchase_order.approve  200 ok',
+    );
     expect((await run(['admin', 'outbox', '--status', 'x', '--pglite', data])).stderr).toMatch(
       /^cli invalid --status 'x'/,
     );

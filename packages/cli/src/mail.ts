@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Email sending for `specdesk serve` (faz-11/01): SMTP_URL and MAIL_FROM configure a
- * nodemailer transport; a loop drains sd_core.outbox every few seconds.
+ * nodemailer transport; a loop drains sd_core.outbox every few seconds. startLoop also
+ * runs the webhook sender (faz-11/02).
  */
 import { createTransport } from 'nodemailer';
 import { drainOutbox, type Db, type DrainOptions, type SendMail } from '@specdesk/core';
@@ -22,16 +23,15 @@ export interface Mailer {
   stop(): Promise<void>;
 }
 
-/** Drains the outbox every `intervalMs` (default 10 s) until stopped. */
-export function startMailer(
-  db: Db,
-  send: SendMail,
-  opts: DrainOptions & { intervalMs?: number; onError?: (e: unknown) => void } = {},
+/** Runs `pass` every `intervalMs` (default 10 s), never twice at once, until stopped. */
+export function startLoop(
+  pass: () => Promise<unknown>,
+  opts: { intervalMs?: number; onError?: (e: unknown) => void } = {},
 ): Mailer {
   let running: Promise<void> | undefined;
   let stopped = false;
   const drain = () => {
-    running ??= drainOutbox(db, send, opts)
+    running ??= pass()
       .then(() => undefined)
       .catch((e: unknown) => opts.onError?.(e))
       .finally(() => {
@@ -51,4 +51,13 @@ export function startMailer(
       await running;
     },
   };
+}
+
+/** Drains the email outbox in a loop. */
+export function startMailer(
+  db: Db,
+  send: SendMail,
+  opts: DrainOptions & { intervalMs?: number; onError?: (e: unknown) => void } = {},
+): Mailer {
+  return startLoop(() => drainOutbox(db, send, opts), opts);
 }

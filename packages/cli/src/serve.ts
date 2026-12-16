@@ -21,6 +21,7 @@ import {
   planMigration,
   planText,
   queuedEmails,
+  drainWebhooks,
   toPhysical,
   type Db,
 } from '@specdesk/core';
@@ -29,7 +30,7 @@ import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { configText, redactUrl, serveConfig } from './config.js';
-import { smtpSender, startMailer } from './mail.js';
+import { smtpSender, startLoop, startMailer } from './mail.js';
 import { serveDemo } from './demo.js';
 import { createStudioBackend } from './studio.js';
 
@@ -223,6 +224,19 @@ export async function serveCommand(
         onError: (e) => console.error(`mail: ${(e as Error).message}`),
       })
     : undefined;
+  // Outgoing webhooks (faz-11/02): queued with the change, POSTed by every serve process.
+  const hookLoop = model.app.webhooks?.length
+    ? startLoop(
+        () =>
+          drainWebhooks(db, model, {
+            env,
+            allowPrivate: config.webhookAllowPrivate ?? false,
+          }),
+        { onError: (e) => console.error(`webhooks: ${(e as Error).message}`) },
+      )
+    : undefined;
+  if (model.app.webhooks?.length)
+    notes.push(`webhooks: ${model.app.webhooks.map((w) => w.name).join(', ')}`);
   if (config.mail) notes.push(`mail: ${redactUrl(config.mail.url)} from ${config.mail.from}`);
   else {
     const queued = await queuedEmails(db);
@@ -243,7 +257,7 @@ export async function serveCommand(
     result: { code: 0, stdout: notes.join('\n'), stderr: '' },
     // Graceful shutdown (D-119): drain requests and the running job, then close the pool.
     close: async (graceMs?: number) => {
-      await Promise.all([runner.stop(), host.close(graceMs), mailer?.stop()]);
+      await Promise.all([runner.stop(), host.close(graceMs), mailer?.stop(), hookLoop?.stop()]);
       sender?.close();
       await db.close();
     },

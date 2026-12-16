@@ -180,6 +180,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   checkObjects(objects, app?.def);
   checkHooks(objects, hookExports);
   if (app) checkJobs(app, hookExports);
+  if (app) checkWebhooks(app, objects);
   if (app) checkDbNames(app, objects);
   const views = parseViews(viewFiles, appViewFiles, objectFields(objects.map(fieldsOf)));
 
@@ -684,6 +685,33 @@ function checkJobs(
   }
 }
 
+/** Webhooks (faz-11/02): each event names an object and insert, update, delete or a transition. */
+function checkWebhooks(app: { src: SourceFile; def: AppInput }, objects: ParsedObject[]): void {
+  const byName = new Map(objects.map((o) => [o.def.object, o]));
+  for (const [n, w] of Object.entries(app.def.webhooks ?? {})) {
+    w.on.forEach((ev, i) => {
+      const [obj = '', what = ''] = ev.split('.');
+      const o = byName.get(obj);
+      if (!o) {
+        app.src.diag('WH001', ['webhooks', n, 'on', i], `unknown object '${obj}' in '${ev}'`, {
+          hint: didYouMean(obj, byName.keys()) ?? `objects: ${[...byName.keys()].join(', ')}`,
+        });
+        return;
+      }
+      const events = [
+        'insert',
+        'update',
+        'delete',
+        ...Object.keys(o.def.workflow?.transitions ?? {}),
+      ];
+      if (!events.includes(what))
+        app.src.diag('WH001', ['webhooks', n, 'on', i], `unknown event '${what}' of ${obj}`, {
+          hint: `events of ${obj}: ${events.join(', ')}`,
+        });
+    });
+  }
+}
+
 /** Each role's permission: `all`, a list of operations, or `{ ops, only }`. */
 function parsePermissions(
   src: SourceFile,
@@ -885,6 +913,15 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       hook: j.hook,
       tenant: j.tenant ?? 'each',
     }));
+  if (app.webhooks)
+    appDef.webhooks = Object.entries(app.webhooks)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([n, w]) => ({
+        name: n,
+        url: w.url,
+        on: [...w.on],
+        ...(w.secret_env !== undefined ? { secretEnv: w.secret_env } : {}),
+      }));
   return { specVersion: 0, app: appDef, objects: objs };
 }
 

@@ -20,6 +20,8 @@ export interface ServeConfig {
   trustProxy: boolean | number | string;
   /** Email sender (faz-11/01); off when SMTP_URL is unset. */
   mail?: MailConfig;
+  /** Webhooks may call private and loopback addresses (faz-11/02). */
+  webhookAllowPrivate?: boolean;
 }
 
 export interface MailConfig {
@@ -50,6 +52,11 @@ export const SETTINGS: readonly Setting[] = [
     about: 'smtp(s)://user:pass@host:port; sends notification emails',
   },
   { env: 'MAIL_FROM', default: '-', about: 'sender address of emails (needed with SMTP_URL)' },
+  {
+    env: 'WEBHOOK_ALLOW_PRIVATE',
+    default: 'false',
+    about: 'true: webhooks may call private and loopback addresses',
+  },
   {
     env: 'SPECDESK_PACKAGES',
     default: '-',
@@ -118,6 +125,7 @@ export function serveConfig(
     logLevel: level,
     trustProxy,
     ...(smtpUrl !== undefined ? { mail: { url: smtpUrl, from: from! } } : {}),
+    ...(env['WEBHOOK_ALLOW_PRIVATE'] === 'true' ? { webhookAllowPrivate: true } : {}),
   };
 }
 
@@ -141,6 +149,7 @@ export function configText(c: ServeConfig): string {
     ['TRUST_PROXY', String(c.trustProxy)],
     ['SMTP_URL', c.mail ? redactUrl(c.mail.url) : '-'],
     ['MAIL_FROM', c.mail?.from ?? '-'],
+    ['WEBHOOK_ALLOW_PRIVATE', String(c.webhookAllowPrivate ?? false)],
   ];
-  return rows.map(([k, v]) => `${k.padEnd(13)}${v}`).join('\n');
+  return rows.map(([k, v]) => `${k.length < 13 ? k.padEnd(13) : `${k} `}${v}`).join('\n');
 }

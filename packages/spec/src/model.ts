@@ -112,6 +112,18 @@ export interface AppDef {
   company?: { name: string; address?: string; logo?: string };
   /** Scheduled hooks in spec order (D-078). */
   jobs?: JobDef[];
+  /** Outgoing webhooks in name order (faz-11/02). */
+  webhooks?: WebhookDef[];
+}
+
+/** POSTs a signed JSON body to `url` for each event in `on`. */
+export interface WebhookDef {
+  name: string;
+  url: string;
+  /** `<object>.insert|update|delete|<transition>`. */
+  on: string[];
+  /** Environment variable with the HMAC secret; unsigned when absent. */
+  secretEnv?: string;
 }
 
 /** A hook run on a cron schedule (UTC), once per tenant. */

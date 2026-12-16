@@ -19,6 +19,7 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `TRUST_PROXY` | – | `false` | trust `X-Forwarded-*`: `true`, a hop count or addresses (`10.0.0.0/8`) |
 | `SMTP_URL` | – | – | `smtp://user:pass@host:587` or `smtps://…:465`; sends notification emails ([Email](email.md)) |
 | `MAIL_FROM` | – | – | sender address, required with `SMTP_URL` |
+| `WEBHOOK_ALLOW_PRIVATE` | – | `false` | `true` lets [webhooks](webhooks.md) call private and loopback addresses |
 
 ## Operations
 

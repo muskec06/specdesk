@@ -74,6 +74,7 @@ describe('serve settings (D-119)', () => {
       'TRUST_PROXY  false',
       'SMTP_URL     -',
       'MAIL_FROM    -',
+      'WEBHOOK_ALLOW_PRIVATE false',
     ]);
     expect(configText(serveConfig({ pglite: '.data/dev' }, {}) as never)).toContain(
       'DATABASE_URL (pglite .data/dev)',

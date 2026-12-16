@@ -32,7 +32,8 @@ export const ADMIN_USAGE = [
   '  add-member <tenant-id> <email> <role,role>',
   '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>]',
   '  outbox [--status queued|sent|failed]   emails: newest 50 with attempts and last error',
-  '  outbox-retry <id|failed>                queue failed emails again',
+  '  webhooks [--status queued|sent|failed] webhook deliveries with the last response or error',
+  '  outbox-retry <id|failed>                queue failed emails and webhooks again',
 ].join('\n');
 
 const COMMANDS: Record<string, number> = {
@@ -44,6 +45,7 @@ const COMMANDS: Record<string, number> = {
   'add-member': 3,
   'create-key': 2,
   outbox: 0,
+  webhooks: 0,
   'outbox-retry': 1,
 };
 
@@ -189,11 +191,26 @@ export async function adminCommand(
         return { code: 0, stdout: `user ${u.id} ${u.email}${note}`, stderr: '' };
       }
       case 'outbox': {
-        const rows = await listOutbox(db, status ? { status: status as OutboxStatus } : {});
+        const rows = await listOutbox(db, {
+          channel: 'email',
+          ...(status ? { status: status as OutboxStatus } : {}),
+        });
         if (!rows.length) return { code: 0, stdout: 'outbox: empty', stderr: '' };
         const lines = rows.map((r) => {
           const err = r.last_error ? `  ${r.last_error.split('\n')[0]}` : '';
           return `${r.id} ${r.status} ${r.attempts}x ${r.recipient} "${r.subject}"${err}`;
+        });
+        return { code: 0, stdout: lines.join('\n'), stderr: '' };
+      }
+      case 'webhooks': {
+        const rows = await listOutbox(db, {
+          channel: 'webhook',
+          ...(status ? { status: status as OutboxStatus } : {}),
+        });
+        if (!rows.length) return { code: 0, stdout: 'webhooks: no deliveries', stderr: '' };
+        const lines = rows.map((r) => {
+          const last = r.last_error ?? r.response;
+          return `${r.id} ${r.status} ${r.attempts}x ${r.recipient} ${r.subject}${last ? `  ${last}` : ''}`;
         });
         return { code: 0, stdout: lines.join('\n'), stderr: '' };
       }
@@ -202,7 +219,7 @@ export async function adminCommand(
         if (id !== undefined && !/^[0-9a-f-]{36}$/i.test(id))
           return usage(`outbox-retry needs an email id or 'failed'`);
         const n = await retryOutbox(db, id);
-        return { code: 0, stdout: `${n} email(s) queued again`, stderr: '' };
+        return { code: 0, stdout: `${n} message(s) queued again`, stderr: '' };
       }
       case 'add-member': {
         const u = await user(pos[1]!);

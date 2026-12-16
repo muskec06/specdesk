@@ -31,6 +31,8 @@ export type OutboxRow = {
   attempts: number;
   next_attempt_at: string;
   last_error: string | null;
+  /** Short response of the last delivery (webhooks: status and body start). */
+  response: string | null;
   created_at: string;
   sent_at: string | null;
 };
@@ -63,10 +65,17 @@ export function mailText(row: Pick<OutboxRow, 'body' | 'link' | 'lang'>, publicU
 
 const defaultBackoff = (n: number) => Math.min(60 * 2 ** (n - 1), 6 * 3600);
 
-/** Sends the due email rows once; safe to run in several processes (rows are leased). */
-export async function drainOutbox(
+/** A delivery error that no retry can fix (the row fails at once). */
+export class PermanentError extends Error {}
+
+/**
+ * Delivers the due rows of one channel once; safe to run in several processes (rows are
+ * leased). `deliver` returns a short response text to keep, or throws to retry.
+ */
+export async function drainChannel(
   db: Db,
-  send: SendMail,
+  channel: string,
+  deliver: (row: OutboxRow) => Promise<string | undefined>,
   opts: DrainOptions = {},
 ): Promise<DrainResult> {
   const max = opts.maxAttempts ?? 5;
@@ -76,21 +85,23 @@ export async function drainOutbox(
   const rows = await db.query<OutboxRow>(sql`UPDATE sd_core.outbox
     SET next_attempt_at = clock_timestamp() + interval '10 minutes'
     WHERE id IN (SELECT id FROM sd_core.outbox
-      WHERE channel = 'email' AND status = 'queued' AND next_attempt_at <= clock_timestamp()
+      WHERE channel = ${channel} AND status = 'queued' AND next_attempt_at <= clock_timestamp()
       ORDER BY next_attempt_at, id LIMIT ${batch} FOR UPDATE SKIP LOCKED)
     RETURNING *`);
   const out: DrainResult = { sent: 0, retried: 0, failed: 0 };
+  // Oldest first, so a receiver sees the events of one record in order.
   for (const r of [...rows].sort((a, b) => a.id.localeCompare(b.id))) {
     try {
-      await send({ to: r.recipient, subject: r.subject, text: mailText(r, opts.publicUrl) });
+      const response = (await deliver(r)) ?? null;
       await db.query(sql`UPDATE sd_core.outbox
-        SET status = 'sent', sent_at = clock_timestamp(), attempts = attempts + 1, last_error = NULL
+        SET status = 'sent', sent_at = clock_timestamp(), attempts = attempts + 1,
+          last_error = NULL, response = ${response}
         WHERE id = ${r.id}`);
       out.sent++;
     } catch (e) {
       const attempts = r.attempts + 1;
       const error = (e instanceof Error ? e.message : String(e)).slice(0, 500);
-      const done = attempts >= max;
+      const done = attempts >= max || e instanceof PermanentError;
       const wait = done ? 0 : backoff(attempts);
       await db.query(sql`UPDATE sd_core.outbox
         SET attempts = ${attempts}, last_error = ${error},
@@ -104,18 +115,29 @@ export async function drainOutbox(
   return out;
 }
 
+/** Sends the due email rows once. */
+export function drainOutbox(db: Db, send: SendMail, opts: DrainOptions = {}): Promise<DrainResult> {
+  return drainChannel(
+    db,
+    'email',
+    async (r) => {
+      await send({ to: r.recipient, subject: r.subject, text: mailText(r, opts.publicUrl) });
+      return undefined;
+    },
+    opts,
+  );
+}
+
 /** The newest outbox rows, optionally of one status. */
 export async function listOutbox(
   db: Db,
-  opts: { status?: OutboxStatus; limit?: number } = {},
+  opts: { status?: OutboxStatus; channel?: string; limit?: number } = {},
 ): Promise<OutboxRow[]> {
   const limit = opts.limit ?? 50;
-  return opts.status
-    ? db.query<OutboxRow>(sql`SELECT * FROM sd_core.outbox WHERE status = ${opts.status}
-        ORDER BY created_at DESC, id DESC LIMIT ${limit}`)
-    : db.query<OutboxRow>(
-        sql`SELECT * FROM sd_core.outbox ORDER BY created_at DESC, id DESC LIMIT ${limit}`,
-      );
+  return db.query<OutboxRow>(sql`SELECT * FROM sd_core.outbox
+    WHERE (${opts.status ?? null}::text IS NULL OR status = ${opts.status ?? null})
+      AND (${opts.channel ?? null}::text IS NULL OR channel = ${opts.channel ?? null})
+    ORDER BY created_at DESC, id DESC LIMIT ${limit}`);
 }
 
 /** Queues failed rows again (one id, or all failed): attempts start over. Returns the count. */

@@ -292,6 +292,25 @@ export const appSchema = z.strictObject({
       }),
     )
     .optional(),
+  /** Outgoing webhooks (faz-11/02): POST a signed JSON body when records change. */
+  webhooks: z
+    .record(
+      name,
+      z.strictObject({
+        /** http(s) URL; `${NAME}` parts come from the environment. */
+        url: z
+          .string()
+          .regex(/^(https?:\/\/[^\s/]+|\$\{[A-Z][A-Z0-9_]*\})\S*$/, 'use an http(s) URL'),
+        /** `<object>.insert|update|delete` or `<object>.<transition>`. */
+        on: z.array(z.string().regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/)).min(1),
+        /** Environment variable holding the signing secret. */
+        secret_env: z
+          .string()
+          .regex(/^[A-Z][A-Z0-9_]*$/)
+          .optional(),
+      }),
+    )
+    .optional(),
 });
 export type AppInput = z.infer<typeof appSchema>;
 

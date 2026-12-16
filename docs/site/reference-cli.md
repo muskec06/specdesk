@@ -75,7 +75,8 @@ usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
   add-member <tenant-id> <email> <role,role>
   create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>]
   outbox [--status queued|sent|failed]   emails: newest 50 with attempts and last error
-  outbox-retry <id|failed>                queue failed emails again
+  webhooks [--status queued|sent|failed] webhook deliveries with the last response or error
+  outbox-retry <id|failed>                queue failed emails and webhooks again
 ```
 
 ## serve

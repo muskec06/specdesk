@@ -91,7 +91,7 @@ describe('diagnostic format', () => {
   it('is file:line CODE message with a hint line', () => {
     const r = loadSpec([{ path: 'app.yaml', text: 'app: x\nfoo: 1\n' }]);
     expect(r.diagnostics.map(formatDiagnostic)).toEqual([
-      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, use, currency, languages, company, jobs",
+      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, use, currency, languages, company, jobs, webhooks",
     ]);
   });
 
@@ -514,6 +514,66 @@ describe('jobs', () => {
       "app.yaml:3 JB001 hour '25' is outside 0-23\n  hint: use 5 fields: minute hour day month weekday, e.g. '0 6 * * *'",
       "app.yaml:4 JB001 cron needs 5 fields (minute hour day month weekday), got 1\n  hint: use 5 fields: minute hour day month weekday, e.g. '0 6 * * *'",
       "app.yaml:4 JB002 hook 'tdy' is not exported by hooks/_jobs.ts or hooks/_shared.ts\n  hint: did you mean 'tidy'?",
+    ]);
+  });
+});
+
+describe('webhooks (faz-11/02)', () => {
+  const task = {
+    path: 'objects/task.yaml',
+    text: [
+      'object: task',
+      'fields:',
+      '  title: text',
+      '  status: { type: select, options: [open, done], readonly: true }',
+      'permissions:',
+      '  user: all',
+      'workflow:',
+      '  field: status',
+      '  transitions:',
+      '    finish: { from: open, to: done }',
+      '',
+    ].join('\n'),
+  };
+  it('reads webhooks into the model', () => {
+    const r = loadSpec([
+      {
+        path: 'app.yaml',
+        text: [
+          'app: x',
+          'webhooks:',
+          '  sync: { url: "${SYNC_URL}/in", on: [task.finish, task.insert], secret_env: SYNC_SECRET }',
+          '  audit: { url: https://audit.example.com, on: [task.delete] }',
+          '',
+        ].join('\n'),
+      },
+      task,
+    ]);
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.app.webhooks).toEqual([
+      { name: 'audit', url: 'https://audit.example.com', on: ['task.delete'] },
+      {
+        name: 'sync',
+        url: '${SYNC_URL}/in',
+        on: ['task.finish', 'task.insert'],
+        secretEnv: 'SYNC_SECRET',
+      },
+    ]);
+  });
+  it('reports unknown objects and events', () => {
+    const r = loadSpec([
+      {
+        path: 'app.yaml',
+        text: 'app: x\nwebhooks:\n  sync: { url: "https://h.example.com", on: [tsk.insert, task.approve] }\n',
+      },
+      task,
+    ]);
+    expect(r.diagnostics.map((d) => formatDiagnostic(d).split('\n'))).toEqual([
+      ["app.yaml:3 WH001 unknown object 'tsk' in 'tsk.insert'", "  hint: did you mean 'task'?"],
+      [
+        "app.yaml:3 WH001 unknown event 'approve' of task",
+        '  hint: events of task: insert, update, delete, finish',
+      ],
     ]);
   });
 });

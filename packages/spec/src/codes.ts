@@ -240,6 +240,12 @@ export const CODES = {
     explain:
       "A job runs a hook exported by hooks/_jobs.ts (or hooks/_shared.ts): (ctx) => void | Promise<void>, once per tenant. ctx: tenantId, now, job, records (full access), notify(to, title, record?).\nExample: jobs: { overdue: { cron: '0 6 * * *', hook: flag_overdue } } + 'export async function flag_overdue(ctx) {...}'",
   },
+  WH001: {
+    title: 'unknown webhook event',
+    hint: 'use <object>.insert, .update, .delete or .<transition>',
+    explain:
+      "app.yaml `webhooks` POST a signed JSON body (event, object, id, version, record) when records change. Each `on` entry is '<object>.<event>': insert, update, delete or a transition name of the object's workflow (a transition sends only its own event).\nExample: webhooks: { erp: { url: 'https://erp.example.com/hooks', on: [purchase_order.approve], secret_env: ERP_SECRET } }",
+  },
   FL001: {
     title: 'bad file type in accept',
     hint: "use a MIME type ('image/png'), a family ('image/*') or an extension ('.pdf')",
