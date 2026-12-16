@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-11/05
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-16-faz-11-ara.md](reports/2026-12-16-faz-11-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+**Next step:** faz-12/01 (after the user approves Phase 12)
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-16-faz-11-faz-sonu.md](reports/2026-12-16-faz-11-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
 ## Phases
 
@@ -23,20 +23,28 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 8 | Reports, print, files, i18n | done |
 | 9 | Productization (Docker, docs, demo, packages) | done |
 | 10 | Spec language v2 | done |
-| 11 | Integrations | active |
+| 11 | Integrations | done |
+| 12 | Production hardening | planned |
 
-## Phase 11 — Integrations
+## Phase 12 — Production hardening (awaiting approval)
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-smtp-email](steps/faz-11/01-smtp-email.md) | done | 5678758 |
-| [02-outgoing-webhooks](steps/faz-11/02-outgoing-webhooks.md) | done | 4b26f4a |
-| [03a-integration-keys](steps/faz-11/03a-integration-keys.md) | done | 5238c08 |
-| [03b-integration-limits-ui](steps/faz-11/03b-integration-limits-ui.md) | done | 1d6e9b7 |
-| [04-openrouter-baseline](steps/faz-11/04-openrouter-baseline.md) | done | 20ad61f |
-| [05-phase-11-e2e-and-plan](steps/faz-11/05-phase-11-e2e-and-plan.md) | pending | |
+| [01-oidc-sign-in](steps/faz-12/01-oidc-sign-in.md) | pending | |
+| [02-scheduled-backups](steps/faz-12/02-scheduled-backups.md) | pending | |
+| [03-metrics-and-tracing](steps/faz-12/03-metrics-and-tracing.md) | pending | |
+| [04-multi-process](steps/faz-12/04-multi-process.md) | pending | |
+| [05-upgrade-path](steps/faz-12/05-upgrade-path.md) | pending | |
+| [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | pending | |
 
 ## Latest handoff notes
+
+### 05-phase-11-e2e-and-plan — done (2e4aadd)
+- What: scripts/e2e-integrations.sh + deploy/e2e/integrations.yml (Mailpit, scripts/e2e-webhook-receiver.mjs) in nightly e2e; results/2026-12-16-sonnet-subagent-strict.jsonl (11/12); docs/steps/faz-12; phase-end report
+- Next step uses: Phase 12 step files; compose override pattern for e2e services
+- Run: docker compose build && scripts/e2e-integrations.sh (needs Docker Hub access)
+- Decision: D-144. Phase 12 awaits approval (OIDC provider, backup target)
+- Open: hook-rule Sonnet run did not migrate; `admin create-user` with a taken email prints a raw stack
 
 ### 04-openrouter-baseline — done (20ad61f)
 - What: evals src/openrouter.ts (openRouterClient, Budget, CostCapReached, toWire), src/models-main.ts (pnpm evals:models), models.yaml; strict db_apply in harness.runCheck; cli mcp-data.ts pendingNote (check/spec_write/spec_patch)
@@ -51,13 +59,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/server/src/auth.test.ts packages/ui/src/app/integrations.test.tsx
 - Decision: D-142 (in-memory per-process limiter; admin role gates the screen); platform schema 6
 - Open: integration users still appear in user pickers; render golden has no sample integration
-
-### 03a-integration-keys — done (5238c08)
-- What exists: core platform/integrations.ts (createIntegrations: add, list, rotate, revoke), service.ts IssueOptions.objects + resolveToken limits/use_count, data/permissions.ts checkLimits (PE002), records.ts may(); server passes ctx.limits; cli admin integration; docs/site/integrations.md.
-- Next step uses: tokens.use_count/last_used_at and createIntegrations for the rate limit and the admin screen (03b).
-- Run: pnpm vitest run packages/server/src/auth.test.ts -t integration
-- Decision: D-141.
-- Open: integration users also appear in user pickers (membersOf); rate limit and UI in 03b.
 
 ## Tried and dropped
 - (none)

@@ -15,3 +15,21 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm vitest run packages/core/src/notify/webhook.test.ts
 - Decision: D-140.
 - Open: llms.txt at 4090/4096 bytes; webhook bodies are not trimmed to fields (out of scope).
+
+### 03a-integration-keys — done (5238c08)
+- What exists: core platform/integrations.ts (createIntegrations: add, list, rotate, revoke), service.ts IssueOptions.objects + resolveToken limits/use_count, data/permissions.ts checkLimits (PE002), records.ts may(); server passes ctx.limits; cli admin integration; docs/site/integrations.md.
+- Next step uses: tokens.use_count/last_used_at and createIntegrations for the rate limit and the admin screen (03b).
+- Run: pnpm vitest run packages/server/src/auth.test.ts -t integration
+- Decision: D-141.
+- Open: integration users also appear in user pickers (membersOf); rate limit and UI in 03b.
+
+## Phase 11 — Integrations
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-smtp-email](steps/faz-11/01-smtp-email.md) | done | 5678758 |
+| [02-outgoing-webhooks](steps/faz-11/02-outgoing-webhooks.md) | done | 4b26f4a |
+| [03a-integration-keys](steps/faz-11/03a-integration-keys.md) | done | 5238c08 |
+| [03b-integration-limits-ui](steps/faz-11/03b-integration-limits-ui.md) | done | 1d6e9b7 |
+| [04-openrouter-baseline](steps/faz-11/04-openrouter-baseline.md) | done | 20ad61f |
+| [05-phase-11-e2e-and-plan](steps/faz-11/05-phase-11-e2e-and-plan.md) | done | 2e4aadd |
