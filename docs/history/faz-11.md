@@ -33,3 +33,10 @@ Old handoff notes moved out of STATUS.md.
 | [03b-integration-limits-ui](steps/faz-11/03b-integration-limits-ui.md) | done | 1d6e9b7 |
 | [04-openrouter-baseline](steps/faz-11/04-openrouter-baseline.md) | done | 20ad61f |
 | [05-phase-11-e2e-and-plan](steps/faz-11/05-phase-11-e2e-and-plan.md) | done | 2e4aadd |
+
+### 03b-integration-limits-ui — done (1d6e9b7)
+- What: server/integrations.ts (KeyRateLimiter, integrationRoutes, ADMIN_ROLE), ui app/integrations.tsx (IntegrationsPage), model/integrations.ts (integrationsView), text renderIntegrations
+- Next step uses: AppSource.integrations/rotateIntegration/revokeIntegration; IssueOptions.rateLimit; resolveToken → rateLimit; API codes AU006, AU007; PL014
+- Run: npx vitest run packages/server/src/auth.test.ts packages/ui/src/app/integrations.test.tsx
+- Decision: D-142 (in-memory per-process limiter; admin role gates the screen); platform schema 6
+- Open: integration users still appear in user pickers; render golden has no sample integration
