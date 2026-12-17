@@ -246,6 +246,18 @@ export const CODES = {
     explain:
       "app.yaml `webhooks` POST a signed JSON body (event, object, id, version, record) when records change. Each `on` entry is '<object>.<event>': insert, update, delete or a transition name of the object's workflow (a transition sends only its own event).\nExample: webhooks: { erp: { url: 'https://erp.example.com/hooks', on: [purchase_order.approve], secret_env: ERP_SECRET } }",
   },
+  TH001: {
+    title: 'invalid theme color',
+    hint: 'use #rrggbb or a preset: blue, indigo, violet, teal, green, orange, red, pink',
+    explain:
+      "app.yaml `theme.accent` is the main color of the UI: buttons, links, the selected menu item. Write a hex color (#rrggbb) or a preset name. Dark mode is derived from it.\nExample: theme: { accent: '#0c7a8a', neutral: slate, radius: large }",
+  },
+  TH002: {
+    title: 'accent contrast too low',
+    hint: 'use a darker accent; the hint names a passing step',
+    explain:
+      "The accent is used as link text on the page background and under white button text, so it needs a WCAG AA contrast of 4.5:1 against both. Light colors like yellow fail; the hint names the closest darker color with the same hue that passes.\nExample: accent: '#f2c94c' fails; use the darker step the hint names",
+  },
   FL001: {
     title: 'bad file type in accept',
     hint: "use a MIME type ('image/png'), a family ('image/*') or an extension ('.pdf')",

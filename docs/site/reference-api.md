@@ -9,6 +9,7 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | Method | Path | Summary |
 | --- | --- | --- |
 | GET | `/api/v1/_spec` | The canonical app spec |
+| GET | `/api/v1/_brand` | App name and theme for the login page (public) |
 | GET | `/api/v1/openapi.json` | This document |
 | POST | `/api/v1/_auth/login` | Sign in; sets the session cookie and returns the session token |
 | POST | `/api/v1/_auth/logout` | Revoke the current token and clear the cookie |

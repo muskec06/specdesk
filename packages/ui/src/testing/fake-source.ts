@@ -202,6 +202,11 @@ export function fakeSource(o: FakeOptions): FakeSource {
     notes: [],
     me: () => (src.signedIn ? Promise.resolve(me()) : Promise.reject(unauthorized())),
     spec: () => Promise.resolve(applied && o.appliedModel ? o.appliedModel : o.model),
+    brand: () =>
+      Promise.resolve({
+        label: o.model.app.label,
+        ...(o.model.app.theme ? { theme: o.model.app.theme } : {}),
+      }),
     ...(o.studioPlan
       ? {
           studioPlan: () => Promise.resolve(plan!),

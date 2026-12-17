@@ -19,7 +19,7 @@ import {
   type Ctx,
   type Db,
 } from '@specdesk/core';
-import { formatDiagnostic, loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { formatDiagnostic, loadSpecDir, themeSummary, type SpecModel } from '@specdesk/spec';
 import {
   SourceError,
   createRecordSource,
@@ -275,7 +275,8 @@ export async function renderCommand(
       return vm ?? { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
     };
     if (object === undefined) {
-      return { code: 0, stdout: renderNav(model.app.name, navGroups(model, o)), stderr: '' };
+      const theme = model.app.theme ? themeSummary(model.app.theme) : undefined;
+      return { code: 0, stdout: renderNav(model.app.name, navGroups(model, o), theme), stderr: '' };
     }
     if (object === 'admin' && id === 'integrations' && !more.length) {
       const items = await createIntegrations(db).list(ctx.tenantId!);

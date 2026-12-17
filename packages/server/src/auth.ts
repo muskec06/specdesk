@@ -62,7 +62,13 @@ export function cookie(
 }
 
 /** Routes that work without a token. */
-export const PUBLIC_ROUTES = new Set(['/_auth/login', '/_health', '/_demo', '/_demo/login']);
+export const PUBLIC_ROUTES = new Set([
+  '/_auth/login',
+  '/_health',
+  '/_demo',
+  '/_demo/login',
+  '/_brand',
+]);
 
 /** /_auth routes: login, logout, me and API keys (D-039). */
 export function authRoutes(

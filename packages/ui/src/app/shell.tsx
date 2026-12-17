@@ -127,7 +127,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen bg-bg text-text">
       <aside className="hidden w-60 shrink-0 border-r border-border bg-surface md:block">
-        <div className="px-4 py-3 font-semibold">{label(model.app.label, lang)}</div>
+        <AppName name={label(model.app.label, lang)} />
         <Nav />
       </aside>
       {drawer ? (
@@ -143,6 +143,7 @@ export function Shell({ children }: { children: ReactNode }) {
             onClick={() => setDrawer(false)}
           />
           <aside className="absolute inset-y-0 left-0 w-64 bg-surface">
+            <AppName name={label(model.app.label, lang)} />
             <Nav onPick={() => setDrawer(false)} />
           </aside>
         </div>
@@ -188,6 +189,20 @@ export function Shell({ children }: { children: ReactNode }) {
         <main className="min-w-0 flex-1 p-4">{children}</main>
       </div>
       <CommandPalette open={palette} onOpenChange={setPalette} />
+    </div>
+  );
+}
+
+/** App name with the theme logo (faz-12/01) when the app has one. */
+function AppName({ name }: { name: string }) {
+  const { model, source } = useApp();
+  const logo = model.app.theme?.logo;
+  return (
+    <div className="flex items-center gap-2 px-4 py-3 font-semibold">
+      {logo && source.assetUrl ? (
+        <img src={source.assetUrl(logo)} alt="" className="h-6 w-auto max-w-24 object-contain" />
+      ) : null}
+      <span className="truncate">{name}</span>
     </div>
   );
 }

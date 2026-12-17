@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { PatchOp } from './object-editor.js';
 import type { StudioCheck, StudioFileText, StudioPlan, StudioWriteResult } from './studio.js';
-import type { SpecModel } from '@specdesk/spec/browser';
+import type { I18nText, SpecModel, ThemeDef } from '@specdesk/spec/browser';
 
 /** A record as the API returns it. */
 export type DocLike = {
@@ -79,6 +79,12 @@ export interface Session {
 }
 
 /** Demo mode of the server (D-123): roles with a one-click demo user, next data reset. */
+/** App name and theme for the login page (GET /_brand, faz-12/01). */
+export interface Brand {
+  label: I18nText;
+  theme?: ThemeDef;
+}
+
 export interface DemoInfo {
   roles: string[];
   resets_at: string | null;
@@ -237,6 +243,8 @@ export interface AppSource extends DataSource {
   /** URL of a file in the app's `assets/` folder, e.g. the company logo (GET /_app-assets/..). */
   assetUrl?(path: string): string;
   login(email: string, password: string, tenant?: string): Promise<Session>;
+  /** App name and theme before sign-in (GET /_brand); null when the server has none. */
+  brand?(): Promise<Brand | null>;
   /** Demo mode (GET /_demo, D-123); null when the server is not a demo. */
   demo?(): Promise<DemoInfo | null>;
   /** Signs in as the demo user of a role (POST /_demo/login). */
@@ -509,6 +517,13 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async login(email, password, tenant) {
       const body = tenant ? { email, password, tenant } : { email, password };
       return (await call<{ data: Session }>('POST', '/_auth/login', body)).data;
+    },
+    async brand() {
+      try {
+        return (await call<{ data: Brand }>('GET', '/_brand')).data;
+      } catch {
+        return null;
+      }
     },
     async demo() {
       try {

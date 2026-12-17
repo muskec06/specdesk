@@ -122,8 +122,9 @@ function formField(lines: string[], f: FormField, canSave: boolean): void {
 }
 
 /** Text form of the navigation (the app's start screen), in menu groups. */
-export function renderNav(app: string, groups: NavGroup[]): string {
+export function renderNav(app: string, groups: NavGroup[], theme?: string): string {
   const lines = [`[app ${app}]`];
+  if (theme) lines.push(theme);
   for (const g of groups) {
     if (g.label) lines.push(`${g.label}:`);
     for (const i of g.items) lines.push(`${g.label ? '  ' : ''}- ${i.label} ${i.href}`);

@@ -1,3 +1,4 @@
 app: inventory
 roles: [storekeeper, manager]
+theme: { accent: orange, neutral: stone, radius: small, density: compact }
 use: [contacts@^1.0.0]

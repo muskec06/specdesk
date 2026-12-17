@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { FieldType, HookEvent, Operation } from './schema.js';
+import type { ThemeDef } from './theme.js';
 
 /** Canonical (normalized) spec model: what the rest of the platform consumes. */
 export type I18nText = Record<string, string>;
@@ -110,6 +111,8 @@ export interface AppDef {
   languages?: string[];
   /** Company shown on print formats (D-111). */
   company?: { name: string; address?: string; logo?: string };
+  /** UI theme as written in app.yaml (faz-12/01). */
+  theme?: ThemeDef;
   /** Scheduled hooks in spec order (D-078). */
   jobs?: JobDef[];
   /** Outgoing webhooks in name order (faz-11/02). */

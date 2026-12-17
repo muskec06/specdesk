@@ -3,8 +3,15 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../components/button.js';
 import { ErrorState } from '../components/feedback.js';
 import { Input } from '../components/fields.js';
-import { t, type Lang } from '../i18n.js';
-import { SourceError, type AppSource, type DemoInfo, type Session } from '../model/source.js';
+import { label, t, type Lang } from '../i18n.js';
+import { useAppTheme } from './theme.js';
+import {
+  SourceError,
+  type AppSource,
+  type Brand,
+  type DemoInfo,
+  type Session,
+} from '../model/source.js';
 
 /** `purchase_manager` → `Purchase manager`. */
 export const roleLabel = (role: string): string => {
@@ -35,12 +42,18 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
   const [error, setError] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState<DemoInfo | null>(null);
+  const [brand, setBrand] = useState<Brand | null>(null);
+  useAppTheme(brand?.theme);
 
   useEffect(() => {
     let live = true;
     source
       .demo?.()
       .then((d) => live && setDemo(d))
+      .catch(() => undefined);
+    source
+      .brand?.()
+      .then((b) => live && setBrand(b))
       .catch(() => undefined);
     return () => {
       live = false;
@@ -86,6 +99,18 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
         className="flex w-full max-w-sm flex-col gap-4 rounded-sd border border-border bg-surface p-6 shadow-sm"
         aria-labelledby="login-title"
       >
+        {brand ? (
+          <div className="flex items-center gap-2">
+            {brand.theme?.logo && source.assetUrl ? (
+              <img
+                src={source.assetUrl(brand.theme.logo)}
+                alt=""
+                className="h-8 w-auto max-w-32 object-contain"
+              />
+            ) : null}
+            <p className="font-semibold">{label(brand.label, lang)}</p>
+          </div>
+        ) : null}
         <h1 id="login-title" className="text-lg font-semibold">
           {t('login.title', lang)}
         </h1>

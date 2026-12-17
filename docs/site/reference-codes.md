@@ -283,6 +283,13 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PK006 | extend of an unknown object | extend an object that exists (usually one from a package) |
 | PK007 | extension field already defined | give the new field another name |
 
+## TH — TH
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| TH001 | invalid theme color | use #rrggbb or a preset: blue, indigo, violet, teal, green, orange, red, pink |
+| TH002 | accent contrast too low | use a darker accent; the hint names a passing step |
+
 ## WH — WH
 
 | Code | Meaning | Hint |

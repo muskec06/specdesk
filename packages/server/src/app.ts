@@ -276,6 +276,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
 
       const openapi = toOpenApi(model);
       api.get('/_spec', async () => model);
+      // Name and theme for the login page (faz-12/01): public, nothing else of the spec.
+      api.get('/_brand', async () => ({
+        data: { label: model.app.label, ...(model.app.theme ? { theme: model.app.theme } : {}) },
+      }));
       api.get('/openapi.json', async () => openapi);
 
       // Saved list filters (D-053): the caller's own and the shared ones of an object.

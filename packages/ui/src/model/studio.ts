@@ -82,6 +82,7 @@ export interface StudioViewModel {
 export function studioFile(kind: StudioKind, name: string): string {
   if (kind === 'object') return `objects/${name}.yaml`;
   if (kind === 'view') return `views/${name}.yaml`;
+  if (kind === 'app' && name === 'theme') return 'app.yaml';
   return 'views/_app.yaml';
 }
 
@@ -132,6 +133,8 @@ export function studioModel(
     if (!model.pages?.some((x) => x.name === p)) items.push(item('page', p, p));
   if (model.menu || files.includes('views/_app.yaml'))
     items.push(item('app', 'menu', lang === 'tr' ? 'Menü' : 'Menu'));
+  if (files.includes('app.yaml'))
+    items.push(item('app', 'theme', lang === 'tr' ? 'Tema' : 'Theme'));
 
   const problemFiles = [...new Set(check.diagnostics.map((d) => d.file))].sort();
   const groups = problemFiles.map((file) => {

@@ -839,6 +839,24 @@ export function toOpenApi(model: SpecModel): Json {
         responses: { '200': json({ type: 'object' }), '401': ERRORS['401'] },
       },
     },
+    '/_brand': {
+      get: {
+        operationId: 'get_brand',
+        summary: 'App name and theme for the login page (public)',
+        security: [],
+        responses: {
+          '200': json({
+            type: 'object',
+            properties: {
+              data: {
+                type: 'object',
+                properties: { label: { type: 'object' }, theme: { type: 'object' } },
+              },
+            },
+          }),
+        },
+      },
+    },
     '/openapi.json': {
       get: {
         operationId: 'get_openapi',

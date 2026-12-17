@@ -1,4 +1,5 @@
 [app inventory]
+theme: accent orange #c2410c, neutral stone, radius small, density compact, font system
 Master data:
   - Warehouse /warehouse
   - Item /item

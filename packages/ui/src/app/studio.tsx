@@ -15,6 +15,7 @@ import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor, PackageFields } from './object-editor.js';
 import { PageEditor } from './page-editor.js';
 import { SourceEditor } from './source-editor.js';
+import { ThemeEditor } from './theme-editor.js';
 import { ViewEditor } from './view-editor.js';
 
 const KINDS: StudioKind[] = ['object', 'view', 'page', 'app'];
@@ -139,6 +140,13 @@ export function StudioPage() {
                 <SourceEditor
                   key={vm.selected.file}
                   path={vm.selected.file}
+                  checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
+                />
+              ) : vm.selected.kind === 'app' &&
+                vm.selected.name === 'theme' &&
+                source.studioFile &&
+                source.studioPatch ? (
+                <ThemeEditor
                   checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
                 />
               ) : vm.selected.kind === 'app' && source.studioFile && source.studioPatch ? (

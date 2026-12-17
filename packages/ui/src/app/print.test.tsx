@@ -83,7 +83,9 @@ describe('print page', () => {
     expect(within(table).getAllByRole('row')).toHaveLength(3);
     expect(within(table).getByRole('columnheader', { name: 'Amount' })).toBeTruthy();
     expect(within(doc).getByText('Please quote the order number on your invoice.')).toBeTruthy();
-    expect(document.querySelector('style')!.textContent).toContain('@page { size: A4;');
+    expect(document.querySelector('style:not(#sd-app-theme)')!.textContent).toContain(
+      '@page { size: A4;',
+    );
     expect(document.documentElement.dataset['theme']).toBe('light');
     expect(screen.getByRole('link', { name: 'Download PDF' }).getAttribute('href')).toBe(
       '/pdf/purchase_order/p1/order_print?lang=en&paper=A4',
@@ -94,7 +96,9 @@ describe('print page', () => {
     setup('/purchase_order/p1/print');
     await screen.findByRole('heading', { level: 1, name: 'Purchase Order PO-1' });
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Paper' }), 'Letter');
-    expect(document.querySelector('style')!.textContent).toContain('@page { size: Letter;');
+    expect(document.querySelector('style:not(#sd-app-theme)')!.textContent).toContain(
+      '@page { size: Letter;',
+    );
     expect(screen.getByRole('link', { name: 'Download PDF' }).getAttribute('href')).toContain(
       'paper=Letter',
     );

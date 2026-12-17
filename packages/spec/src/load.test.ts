@@ -91,7 +91,7 @@ describe('diagnostic format', () => {
   it('is file:line CODE message with a hint line', () => {
     const r = loadSpec([{ path: 'app.yaml', text: 'app: x\nfoo: 1\n' }]);
     expect(r.diagnostics.map(formatDiagnostic)).toEqual([
-      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, use, currency, languages, company, jobs, webhooks",
+      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, use, currency, languages, company, theme, jobs, webhooks",
     ]);
   });
 
@@ -575,5 +575,32 @@ describe('webhooks (faz-11/02)', () => {
         '  hint: events of task: insert, update, delete, finish',
       ],
     ]);
+  });
+});
+
+describe('theme (faz-12/01)', () => {
+  const task = { path: 'objects/task.yaml', text: 'object: task\nfields:\n  title: text\n' };
+  const load = (theme: string) =>
+    loadSpec([{ path: 'app.yaml', text: `app: x\ntheme:\n${theme}` }, task]);
+  it('keeps the theme as written', () => {
+    const r = load('  accent: teal\n  neutral: slate\n  radius: large\n  logo: assets/logo.svg\n');
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.app.theme).toEqual({
+      accent: 'teal',
+      neutral: 'slate',
+      radius: 'large',
+      logo: 'assets/logo.svg',
+    });
+  });
+  it('reports bad colors, low contrast and unknown keys', () => {
+    const lines = (t: string) => load(t).diagnostics.map((d) => formatDiagnostic(d).split('\n')[0]);
+    expect(lines('  accent: tael\n')).toEqual(["app.yaml:3 TH001 'tael' is not a color"]);
+    expect(load('  accent: tael\n').diagnostics[0]!.hint).toBe("did you mean 'teal'?");
+    const low = load("  accent: '#f2c94c'\n").diagnostics;
+    expect(low.map((d) => d.code)).toEqual(['TH002']);
+    expect(low[0]!.message).toMatch(/contrast 1\.\d\d:1 against #[0-9a-f]{6} \(needs 4\.5\)/);
+    expect(low[0]!.hint).toMatch(/^use '#[0-9a-f]{6}' \(same hue, passes AA\)$/);
+    expect(lines('  colour: red\n')[0]).toMatch(/^app\.yaml:3 SD010 unknown key 'colour'/);
+    expect(lines('  radius: huge\n')[0]).toMatch(/^app\.yaml:3 SD013/);
   });
 });

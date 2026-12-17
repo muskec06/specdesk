@@ -42,3 +42,4 @@ export {
   type MeasureParts,
   type Side,
 } from './measure.js';
+export * from './theme.js';

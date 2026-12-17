@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { CODES } from './codes.js';
+import { accentHex, accentProblem, THEME_ACCENTS, type ThemeDef } from './theme.js';
 import {
   checkExpr,
   exprRefs,
@@ -181,6 +183,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   checkHooks(objects, hookExports);
   if (app) checkJobs(app, hookExports);
   if (app) checkWebhooks(app, objects);
+  if (app) checkTheme(app);
   if (app) checkDbNames(app, objects);
   const views = parseViews(viewFiles, appViewFiles, objectFields(objects.map(fieldsOf)));
 
@@ -685,6 +688,26 @@ function checkJobs(
   }
 }
 
+/** Theme (faz-12/01): accent is a preset or a hex color with AA contrast in light mode. */
+function checkTheme(app: { src: SourceFile; def: AppInput }): void {
+  const t = app.def.theme;
+  if (t?.accent === undefined) return;
+  if (!accentHex(t.accent)) {
+    app.src.diag('TH001', ['theme', 'accent'], `'${t.accent}' is not a color`, {
+      hint: didYouMean(t.accent, Object.keys(THEME_ACCENTS)) ?? CODES.TH001.hint,
+    });
+    return;
+  }
+  const p = accentProblem(t.accent, t.neutral);
+  if (p)
+    app.src.diag(
+      'TH002',
+      ['theme', 'accent'],
+      `accent ${t.accent} has contrast ${p.ratio.toFixed(2)}:1 against ${p.against} (needs 4.5)`,
+      { hint: `use '${p.step}' (same hue, passes AA)` },
+    );
+}
+
 /** Webhooks (faz-11/02): each event names an object and insert, update, delete or a transition. */
 function checkWebhooks(app: { src: SourceFile; def: AppInput }, objects: ParsedObject[]): void {
   const byName = new Map(objects.map((o) => [o.def.object, o]));
@@ -904,6 +927,12 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       ...(address !== undefined ? { address } : {}),
       ...(logo !== undefined ? { logo } : {}),
     };
+  }
+  if (app.theme) {
+    const theme: ThemeDef = {};
+    for (const k of ['accent', 'neutral', 'radius', 'density', 'font', 'logo'] as const)
+      if (app.theme[k] !== undefined) (theme as Record<string, string>)[k] = app.theme[k];
+    appDef.theme = theme;
   }
   if (app.jobs)
     appDef.jobs = Object.entries(app.jobs).map(([n, j]) => ({

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { THEME_DENSITIES, THEME_FONTS, THEME_NEUTRALS, THEME_RADII } from './theme.js';
 import { z } from 'zod';
 import { NAME_MAX, NAME_RE } from './util.js';
 
@@ -273,6 +274,21 @@ export const appSchema = z.strictObject({
     .strictObject({
       name: z.string().min(1),
       address: z.string().optional(),
+      logo: z
+        .string()
+        .regex(/^assets\/(?!.*\.\.)[A-Za-z0-9_./-]+\.(png|jpe?g|svg|webp)$/)
+        .optional(),
+    })
+    .optional(),
+  /** App theme (faz-12/01): accent, neutral, radius, density, font and logo of the UI. */
+  theme: z
+    .strictObject({
+      /** A preset (blue, indigo, violet, teal, green, orange, red, pink) or #rrggbb; TH001/TH002. */
+      accent: z.string().min(1).optional(),
+      neutral: z.enum(THEME_NEUTRALS).optional(),
+      radius: z.enum(THEME_RADII).optional(),
+      density: z.enum(THEME_DENSITIES).optional(),
+      font: z.enum(THEME_FONTS).optional(),
       logo: z
         .string()
         .regex(/^assets\/(?!.*\.\.)[A-Za-z0-9_./-]+\.(png|jpe?g|svg|webp)$/)

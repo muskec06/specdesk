@@ -9,6 +9,11 @@ company:
   name: Acme Trading Ltd
   address: 1 Harbour Road, Rotterdam
   logo: assets/logo.svg
+theme:
+  accent: teal
+  neutral: slate
+  radius: large
+  logo: assets/logo.svg
 jobs:
   overdue_orders:
     cron: "0 6 * * *"

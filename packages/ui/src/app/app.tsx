@@ -18,6 +18,7 @@ import { findView } from '../model/views.js';
 import { BoardPage } from './board.js';
 import { CalendarPage } from './calendar.js';
 import { DashboardPage } from './dashboard.js';
+import { useAppTheme } from './theme.js';
 import { AppContext, loadPrefs, savePrefs, useApp, type AppState, type Theme } from './context.js';
 import { FormPage } from './form.js';
 import { ListPage } from './list.js';
@@ -132,6 +133,8 @@ function Root({ source }: { source: AppSource }) {
       }),
     [],
   );
+
+  useAppTheme(status.kind === 'in' ? status.model.app.theme : undefined);
 
   if (status.kind === 'loading') {
     return (

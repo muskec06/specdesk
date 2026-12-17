@@ -130,7 +130,8 @@ describe('specdesk schema', () => {
     const r = await run(['schema']);
     expect(r.code).toBe(0);
     for (const t of FIELD_TYPES) expect(r.stdout).toContain(`\n  ${t}`);
-    expect(r.stdout.length).toBeLessThan(2300);
+    // 2300 → 2450 for the theme line (faz-12/01).
+    expect(r.stdout.length).toBeLessThan(2450);
   });
 
   it('describes the view language on request', async () => {
