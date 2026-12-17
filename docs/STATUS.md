@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/01 (after the user approves Phase 12)
+**Next step:** faz-12/01
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-16-faz-11-faz-sonu.md](reports/2026-12-16-faz-11-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
@@ -24,18 +24,22 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 9 | Productization (Docker, docs, demo, packages) | done |
 | 10 | Spec language v2 | done |
 | 11 | Integrations | done |
-| 12 | Production hardening | planned |
+| 12 | UI flexibility | active |
+| 13 | Production hardening | planned |
 
-## Phase 12 — Production hardening (awaiting approval)
+## Phase 12 — UI flexibility
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-oidc-sign-in](steps/faz-12/01-oidc-sign-in.md) | pending | |
-| [02-scheduled-backups](steps/faz-12/02-scheduled-backups.md) | pending | |
-| [03-metrics-and-tracing](steps/faz-12/03-metrics-and-tracing.md) | pending | |
-| [04-multi-process](steps/faz-12/04-multi-process.md) | pending | |
-| [05-upgrade-path](steps/faz-12/05-upgrade-path.md) | pending | |
+| [01-app-theme](steps/faz-12/01-app-theme.md) | pending | |
+| [02-page-layout](steps/faz-12/02-page-layout.md) | pending | |
+| [03-more-blocks](steps/faz-12/03-more-blocks.md) | pending | |
+| [04-custom-components](steps/faz-12/04-custom-components.md) | pending | |
+| [05-visual-polish](steps/faz-12/05-visual-polish.md) | pending | |
 | [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | pending | |
+
+Phase 13 — Production hardening is planned in steps/faz-13 (OIDC, scheduled backups,
+metrics, several processes, upgrade path); it needs the OIDC and backup-target answers.
 
 ## Latest handoff notes
 

@@ -1,4 +1,4 @@
-# Phase 12 / 02 — Scheduled backups
+# Phase 13 / 02 — Scheduled backups
 
 **Goal:** Backups happen without a person running them, and old ones are pruned.
 

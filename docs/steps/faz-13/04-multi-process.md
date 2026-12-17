@@ -1,4 +1,4 @@
-# Phase 12 / 04 — More than one server process
+# Phase 13 / 04 — More than one server process
 
 **Goal:** Two or more `specdesk serve` processes behind a load balancer behave like one.
 

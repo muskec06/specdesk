@@ -1,4 +1,4 @@
-# Phase 12 / 03 — Metrics and tracing
+# Phase 13 / 03 — Metrics and tracing
 
 **Goal:** An operator sees how the server is doing without reading logs.
 

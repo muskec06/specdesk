@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10 and 11 done, Phase 12 planned in docs/steps/faz-12, awaiting approval)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10 and 11 done, Phase 12 in docs/steps/faz-12, Phase 13 in docs/steps/faz-13)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -90,7 +90,11 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Phase 11 — Integrations:** an email sender for the outbox (SMTP), outgoing webhooks,
   incoming API keys per integration, the OpenRouter eval baseline across model families.
   Needs user decisions on outside services.
-- **Phase 12 — Production hardening:** sign-in with OIDC/SSO, scheduled backups, metrics and
+- **Phase 12 — UI flexibility:** app theme in the spec (colors, shape, type, logo; checked
+  contrast), page grid with sections, tabs and headers, more blocks (timeline, progress,
+  image, embedded record, period compare), custom React components by name (like hooks, with
+  a text form), a visual quality pass with nightly screenshots and accessibility checks.
+- **Phase 13 — Production hardening:** sign-in with OIDC/SSO, scheduled backups, metrics and
   tracing, running more than one server process, upgrade path between releases.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)

@@ -3,9 +3,10 @@
 **Goal:** Close Phase 12.
 
 **Tasks**
-- e2e: compose example with two replicas, a mock OIDC provider, metrics scrape and a scheduled backup.
-- Phase-end report; step files of the next phase from PROJECT.md (or a release plan if none is defined); open questions to the user.
+- e2e: a themed example app with a laid-out dashboard, the new blocks and one custom component, in the nightly browser run.
+- Agent check: an eval task that themes an app and lays out a page (theme + layout + one block), run on a Sonnet-class model.
+- Phase-end report; confirm the Phase 13 (production hardening) step files and its open questions.
 
-**Done when:** nightly e2e covers sign-in, two replicas and backups; push.
+**Done when:** nightly covers the themed app; the new eval task passes; push.
 
-**Out of scope:** Next phase work.
+**Out of scope:** Phase 13 work.

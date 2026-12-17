@@ -1,4 +1,4 @@
-# Phase 12 / 05 — Upgrade path between releases
+# Phase 13 / 05 — Upgrade path between releases
 
 **Goal:** A database made by an older release upgrades safely to the new one.
 
