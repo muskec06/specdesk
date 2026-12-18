@@ -1151,10 +1151,15 @@ function checkBlock(
   if (!kind || !(BLOCK_KINDS as readonly string[]).includes(kind)) {
     // Several keys usually means the block's settings were written beside its kind.
     const keys = isPlainObject(raw) ? Object.keys(raw) : [];
+    const kinds = keys.filter((k) => (BLOCK_KINDS as readonly string[]).includes(k));
+    const rest = keys.filter((k) => !kinds.includes(k));
+    // The common slip (agent evals, faz-12/06): `- kpi: {...}` with `label:` beside it.
     const what =
-      keys.length > 1
-        ? `block has keys ${keys.join(', ')}; it needs exactly one`
-        : `unknown block '${kind ?? typeof raw}'`;
+      kinds.length === 1 && rest.length
+        ? `block has ${rest.join(', ')} beside ${kinds[0]}: move ${rest.length > 1 ? 'them' : 'it'} into ${kinds[0]}: {..., ${rest.join(', ')}}`
+        : keys.length > 1
+          ? `block has keys ${keys.join(', ')}; it needs exactly one`
+          : `unknown block '${kind ?? typeof raw}'`;
     src.diag('VW007', at, what, {
       hint: `one key per block, settings inside it, e.g. {kpi: {object, measure, label}}; kinds: ${BLOCK_KINDS.join(', ')}`,
     });

@@ -1,0 +1,19 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops: [{ at: theme, set: { accent: green, neutral: slate, radius: large } }]
+- tool: spec_write
+  args:
+    path: views/_app.yaml
+    yaml: |
+      pages:
+        pipeline:
+          type: dashboard
+          label: Pipeline
+          columns: 2
+          blocks:
+            - kpi: { object: deal, measure: count, label: Deals }
+            - kpi: { object: deal, measure: "sum:amount", label: Deal value }
+            - list: { object: deal, limit: 5, span: 2, label: Newest deals }
+- tool: render
+  args: { route: /p/pipeline }

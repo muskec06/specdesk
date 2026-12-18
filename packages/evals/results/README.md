@@ -190,3 +190,15 @@ before the strict check). Haiku 5.5 (13–19/36) and DeepSeek V3.2 (4/36) run ou
 the same limits. For OpenRouter runs, a model of Sonnet's class is the one to compare
 against; cheaper models need fewer exploration calls (e.g. a smaller guide) before their
 results say much about the platform.
+
+## 2026-12-18 — theme-layout task, Sonnet subagent (faz-12/06)
+
+New task `theme-layout` (theme + a two-column dashboard with two KPIs and a full-width list)
+on `crm-start`, same runner as faz-10/06. Tokens are the subagent's total (with the Claude
+Code system prompt), so they are not comparable with the tables above. File:
+`2026-12-18-sonnet-subagent-theme.jsonl`.
+
+| rounds | passed | calls (each) | tool errors | note |
+| --- | --- | --- | --- | --- |
+| 1–3 | 3/3 | 12, 12, 12 (limit) | 2, 2, 4 | all wrote `label:` beside `kpi:` (VW007); one tried `sort` on a list block |
+| 4–6 | 3/3 | 10, 9, 10 | 0, 1, 1 | after VW007 names the fix and `schema views` shows `- kpi: {…, label}` |

@@ -1,0 +1,15 @@
+task: theme-layout
+brief: |
+  Brand the CRM app: a green accent, the slate neutral and large corners. Then add a
+  dashboard page "pipeline" labelled "Pipeline" with two columns: the number of deals
+  (labelled "Deals") next to the total deal amount (labelled "Deal value"), and below them
+  the five newest deals across both columns (labelled "Newest deals").
+start: packages/evals/apps/crm-start
+limits: { calls: 12 }
+accept:
+  - check: ok
+  - render: /
+    contains: ['accent green', 'neutral slate', 'radius large']
+  - render: /p/pipeline
+    contains:
+      ['grid: 2 columns', 'row: [1] Deals · [1] Deal value', 'row: [2] Newest deals', '# Deals: ']

@@ -59,12 +59,12 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | {measure, label}]; table.field: child rows; sort: group|measure
 views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>
-  blocks (one key each; label, span, span_md (tablet, of 2), card: false inside it): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, limit} | links: [{label, to}]
+  blocks: one kind key each, every setting inside it: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, limit} | links: [{label, to}]
   timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group}
   image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}
   record: {object, id | filter+sort+mine: true, fields, history: N} | {object, form: true, fields} (quick entry)
-  component: {name, props}: components/<name>.ts (props {p: 'string|number|boolean|object|string[]', ? optional}, text, data) + .tsx view; field widget: <name> (value, field, record)
-  section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level only; phones stack
+  component: {name, props}: components/<name>.ts(x), from `scaffold component`; field key widget: <name>
+  section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level only
   measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query language
 query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset
 ```

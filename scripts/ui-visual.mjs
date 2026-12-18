@@ -35,6 +35,45 @@ const SCREENS = [
   ['catalog', '/p/catalog'],
 ].filter(([name]) => !only || name === only);
 
+/**
+ * Phase 12 features of the themed example, checked on the screen that shows them
+ * (faz-12/06): the app theme, the status widget, a component view, new blocks, pictures.
+ */
+const must = async (cond, what) => {
+  if (!(await cond)) throw new Error(`visual: missing ${what}`);
+};
+const CONTENT = {
+  home: (page) =>
+    must(
+      page.evaluate(() => {
+        const v = globalThis
+          .getComputedStyle(globalThis.document.documentElement)
+          .getPropertyValue('--sd-accent')
+          .trim();
+        // tokens.css defaults (light, dark): the app theme must replace them.
+        return v !== '' && v !== '#3b5bdb' && v !== '#6d8bff';
+      }),
+      'app theme accent',
+    ),
+  list: (page) => must(page.locator('[data-widget]').count(), 'status widget in the list'),
+  dashboard: (page) =>
+    must(page.getByRole('link', { name: 'Activity' }).count(), 'header band actions'),
+  page: async (page) => {
+    await must(page.locator('ol a[href*="status="]').count(), 'order_steps component view');
+    await must(page.getByText('Largest order').count(), 'record block');
+    await must(page.getByText('Recent orders').count(), 'timeline block');
+  },
+  catalog: (page) =>
+    must(
+      page.evaluate(() =>
+        [...globalThis.document.querySelectorAll('main img')].every(
+          (i) => i.complete && i.naturalWidth > 0,
+        ),
+      ),
+      'loaded catalog pictures',
+    ),
+};
+
 mkdirSync(out, { recursive: true });
 const server = spawn(
   'node',
@@ -126,6 +165,7 @@ try {
           await page.getByRole('heading', { level: 1 }).first().waitFor();
         }
         await check(name);
+        await CONTENT[name]?.(page);
       }
       if (errors.length)
         throw new Error(`page errors (${mode} ${size.name}):\n${errors.join('\n')}`);
