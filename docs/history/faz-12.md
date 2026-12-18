@@ -95,3 +95,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs
 - Decision: D-155
 - Open: month calendar events cut on phone; example logo text unreadable on dark sidebar; chart label size (05c)
+
+### faz-12/05c-chart-polish — done (fef49d6)
+- Has: ui app/charts.tsx (useWidth, Tip, fit; Bars/Line/Donut take w and onTip; crosshair on lines), charts.test.tsx; dashboard tab row scrolls; interim report 3 with before/after images in docs/reports/img/
+- Next step uses: node scripts/ui-visual.mjs (all screens green); docs/design-checklist.md
+- Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs --only dashboard
+- Decision: D-156
+- Open: tooltips are pointer-only (the data table serves keyboard users); month calendar cut on phones

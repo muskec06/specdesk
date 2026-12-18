@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-13/02
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-13/03
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-12-faz-sonu.md](reports/2026-12-18-faz-12-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
@@ -32,14 +32,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-oidc-sign-in](steps/faz-13/01-oidc-sign-in.md) | done | bfd547c |
-| [02-scheduled-backups](steps/faz-13/02-scheduled-backups.md) | pending | |
+| [02-scheduled-backups](steps/faz-13/02-scheduled-backups.md) | done | a88bad4 |
 | [03-metrics-and-tracing](steps/faz-13/03-metrics-and-tracing.md) | pending | |
 | [04-multi-process](steps/faz-13/04-multi-process.md) | pending | |
 | [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | pending | |
 | [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | pending | |
 
-
 ## Latest handoff notes
+
+### faz-13/02-scheduled-backups — done (a88bad4)
+- Has: core jobs/runner.ts `SystemJob` (option `system`, runs once, logged with tenant_id null); core backup/schedule.ts (scheduledBackup, writeBackup, pruneBackups, listBackups, backupName); cli BACKUP_DIR/BACKUP_SCHEDULE/BACKUP_KEEP + serve note; `specdesk admin backups [<dir>]`; Dockerfile/compose /backups volume; deploy docs
+- Next step uses: createJobRunner (system jobs), serve.ts notes and close path; job_runs and outbox tables as metric sources
+- Run: npx vitest run packages/core/src/backup/schedule.test.ts
+- Decision: D-160
+- Open: the Docker image with BACKUP_DIR is not tried here (no Docker in the container); a backup holds the whole database in memory per table, as admin backup always did
 
 ### faz-13/01-oidc-sign-in — done (bfd547c)
 - Has: server oidc.ts (OidcClient: discovery, JWKS, verifyIdToken; oidcRoutes /_auth/oidc/start|callback; safeNext), codes AU008-AU010, /_brand `sso`/`password`; core platform.listTenants; cli OIDC_* and PASSWORD_LOGIN settings + serve note; ui login "Sign in with <name>", `?sso_error=` message, source.ssoUrl; docs/site/sign-in.md
@@ -54,13 +60,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: node scripts/ui-visual.mjs; node packages/evals/dist/agent-cli.js prepare theme-layout <wd>
 - Decision: D-157
 - Open: Phase 13 needs the user's go-ahead and the backup target; nightly ui-visual and the Alpine component bundle are proven only by the first nightly run
-
-### faz-12/05c-chart-polish — done (fef49d6)
-- Has: ui app/charts.tsx (useWidth, Tip, fit; Bars/Line/Donut take w and onTip; crosshair on lines), charts.test.tsx; dashboard tab row scrolls; interim report 3 with before/after images in docs/reports/img/
-- Next step uses: node scripts/ui-visual.mjs (all screens green); docs/design-checklist.md
-- Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs --only dashboard
-- Decision: D-156
-- Open: tooltips are pointer-only (the data table serves keyboard users); month calendar cut on phones
 
 ## Tried and dropped
 - (none)
