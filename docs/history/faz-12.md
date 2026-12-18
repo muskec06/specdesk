@@ -102,3 +102,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs --only dashboard
 - Decision: D-156
 - Open: tooltips are pointer-only (the data table serves keyboard users); month calendar cut on phones
+
+### faz-12/06-phase-12-e2e-and-plan — done (11ffbf5)
+- Has: evals task theme-layout (+ replay; results 2026-12-18-sonnet-subagent-theme.jsonl, 6/6); VW007 names the fix for settings beside a block kind; schema views compacted (2586, budget 2600); ui-visual CONTENT checks of the themed example; phase-end report
+- Next step uses: docs/steps/faz-13/01-oidc-sign-in.md; login page (app/login.tsx), sessions (server auth)
+- Run: node scripts/ui-visual.mjs; node packages/evals/dist/agent-cli.js prepare theme-layout <wd>
+- Decision: D-157
+- Open: Phase 13 needs the user's go-ahead and the backup target; nightly ui-visual and the Alpine component bundle are proven only by the first nightly run

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-13/03
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-13/03b
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-12-faz-sonu.md](reports/2026-12-18-faz-12-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
@@ -33,13 +33,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-oidc-sign-in](steps/faz-13/01-oidc-sign-in.md) | done | bfd547c |
 | [02-scheduled-backups](steps/faz-13/02-scheduled-backups.md) | done | a88bad4 |
-| [03a-metrics](steps/faz-13/03a-metrics.md) | pending | |
+| [03a-metrics](steps/faz-13/03a-metrics.md) | done | b5b624d |
 | [03b-tracing](steps/faz-13/03b-tracing.md) | pending | |
 | [04-multi-process](steps/faz-13/04-multi-process.md) | pending | |
 | [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | pending | |
 | [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-13/03a-metrics — done (b5b624d)
+- Has: server metrics.ts (RequestMetrics, databaseMetrics, metricsRoute; BUCKETS), app.ts `requestId` + genReqId + x-request-id header + onResponse observer; core Db.stats() (pg pool counts, PoolStats); cli METRICS / METRICS_TOKEN + serve note; deploy docs "Monitoring"
+- Next step uses: createServer hooks (onRequest/onResponse, req.id), Db wrapper for query spans (core db/types.ts), serveConfig for OTEL_EXPORTER_OTLP_ENDPOINT
+- Run: npx vitest run packages/server/src/metrics.test.ts
+- Decision: D-161
+- Open: request counters reset when the studio reloads the server (a new app instance); not scraped by a real Prometheus here
 
 ### faz-13/02-scheduled-backups — done (a88bad4)
 - Has: core jobs/runner.ts `SystemJob` (option `system`, runs once, logged with tenant_id null); core backup/schedule.ts (scheduledBackup, writeBackup, pruneBackups, listBackups, backupName); cli BACKUP_DIR/BACKUP_SCHEDULE/BACKUP_KEEP + serve note; `specdesk admin backups [<dir>]`; Dockerfile/compose /backups volume; deploy docs
@@ -54,13 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/server/src/oidc.test.ts
 - Decision: D-158 (Phase 13 go-ahead, backup target, Keycloak example), D-159 (OIDC design)
 - Open: not tried against a real provider (only the mock); a user in several tenants lands in the first unless start gets `tenant`
-
-### faz-12/06-phase-12-e2e-and-plan — done (11ffbf5)
-- Has: evals task theme-layout (+ replay; results 2026-12-18-sonnet-subagent-theme.jsonl, 6/6); VW007 names the fix for settings beside a block kind; schema views compacted (2586, budget 2600); ui-visual CONTENT checks of the themed example; phase-end report
-- Next step uses: docs/steps/faz-13/01-oidc-sign-in.md; login page (app/login.tsx), sessions (server auth)
-- Run: node scripts/ui-visual.mjs; node packages/evals/dist/agent-cli.js prepare theme-layout <wd>
-- Decision: D-157
-- Open: Phase 13 needs the user's go-ahead and the backup target; nightly ui-visual and the Alpine component bundle are proven only by the first nightly run
 
 ## Tried and dropped
 - (none)
