@@ -89,6 +89,17 @@ describe('serve settings (D-119)', () => {
     expect(err({ PASSWORD_LOGIN: 'no' })).toMatch(/^invalid PASSWORD_LOGIN/);
   });
 
+  it('reads the metrics settings (faz-13/03a)', () => {
+    expect(serveConfig({}, {})).not.toHaveProperty('metrics');
+    expect(serveConfig({}, { METRICS: 'true' })).toMatchObject({ metrics: {} });
+    const c = serveConfig({}, { METRICS: 'true', METRICS_TOKEN: 'scrape-me' });
+    expect(c).toMatchObject({ metrics: { token: 'scrape-me' } });
+    expect(configText(c as never)).toContain('METRICS_TOKEN ***');
+    expect(serveConfig({}, { METRICS: 'yes' })).toMatchObject({
+      error: expect.stringMatching(/^invalid METRICS/),
+    });
+  });
+
   it('reads the backup schedule (faz-13/02)', () => {
     expect(serveConfig({}, { BACKUP_DIR: '/backups' })).toMatchObject({
       backup: { dir: '/backups', cron: '0 2 * * *', keep: 7 },
@@ -128,6 +139,8 @@ describe('serve settings (D-119)', () => {
       'OIDC_NAME    -',
       'OIDC_AUTO_CREATE -',
       'PASSWORD_LOGIN true',
+      'METRICS      false',
+      'METRICS_TOKEN -',
       'BACKUP_DIR   -',
       'BACKUP_SCHEDULE -',
       'BACKUP_KEEP  -',

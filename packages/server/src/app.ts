@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import {
   DataError,
@@ -34,6 +35,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
 import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
+import { RequestMetrics, metricsRoute, type MetricsOptions } from './metrics.js';
 import { SESSION_TTL_SECONDS } from '@specdesk/core';
 import {
   API_PREFIX,
@@ -90,6 +92,13 @@ export interface ServerOptions {
   oidc?: OidcOptions;
   /** false: POST /_auth/login is refused (PASSWORD_LOGIN=false). */
   passwordLogin?: boolean;
+  /** Prometheus metrics at GET /metrics (METRICS=true, faz-13/03a); off when unset. */
+  metrics?: MetricsOptions;
+}
+
+/** A caller's request id is kept when it is short and plain; otherwise a new one is made. */
+export function requestId(header: unknown): string {
+  return typeof header === 'string' && /^[\w.:-]{1,64}$/.test(header) ? header : randomUUID();
 }
 
 declare module 'fastify' {
@@ -147,6 +156,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             },
           }
         : false,
+    // Every response carries x-request-id; logs name it reqId (faz-13/03a).
+    genReqId: (req) => requestId(req.headers['x-request-id']),
     ...(opts.trustProxy === undefined
       ? {}
       : {
@@ -175,6 +186,22 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     if (!o) throw new ApiError(name, 'AP003', `object '${name}' is not in the spec`);
     return o;
   };
+
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('x-request-id', req.id);
+  });
+  if (opts.metrics) {
+    const requests = new RequestMetrics();
+    app.addHook('onResponse', async (req, reply) => {
+      requests.observe(
+        req.method,
+        req.routeOptions.url ?? 'unmatched',
+        reply.statusCode,
+        reply.elapsedTime / 1000,
+      );
+    });
+    metricsRoute(app, db, requests, opts.metrics);
+  }
 
   app.decorateRequest('ctx', null as unknown as Ctx);
   app.decorateRequest('auth', null as unknown as FastifyRequest['auth']);

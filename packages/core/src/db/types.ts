@@ -16,6 +16,14 @@ export interface Db {
   /** Runs `fn` in a transaction; nested calls use savepoints. Rolls back on throw. */
   transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T>;
   close(): Promise<void>;
+  /** Connection pool counts (PostgreSQL); unset for in-process databases. */
+  stats?(): PoolStats;
+}
+
+export interface PoolStats {
+  total: number;
+  idle: number;
+  waiting: number;
 }
 
 /** PostgreSQL type OIDs whose text form every adapter parses the same way. */

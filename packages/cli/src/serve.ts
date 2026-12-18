@@ -199,6 +199,7 @@ export async function serveCommand(
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,
       ...(config.oidc ? { oidc: { ...config.oidc, publicUrl: config.publicUrl! } } : {}),
       ...(config.passwordLogin ? {} : { passwordLogin: false }),
+      ...(config.metrics ? { metrics: config.metrics } : {}),
       ...(opts.version ? { version: opts.version } : {}),
       ...(uiDir ? { uiDir } : {}),
       ...(componentsDir ? { componentsDir } : {}),
@@ -284,6 +285,8 @@ export async function serveCommand(
   notes.push(
     uiDir ? `UI on ${address}/` : 'no UI (build it: pnpm --filter @specdesk/ui build:app)',
   );
+  if (config.metrics)
+    notes.push(`metrics: ${address}/metrics${config.metrics.token ? ' (bearer token)' : ''}`);
   if (parsed.values.studio)
     notes.push(`studio API on ${address}/api/v1/_studio (role ${studioRole})`);
   if (model.app.jobs?.length)

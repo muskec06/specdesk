@@ -10,6 +10,9 @@ export interface PgClientLike {
 export interface PgPoolLike extends PgClientLike {
   connect(): Promise<PgClientLike & { release(): void }>;
   end(): Promise<void>;
+  totalCount?: number;
+  idleCount?: number;
+  waitingCount?: number;
 }
 
 /** pg type parser lookup with our shared text parsers on top. */
@@ -64,5 +67,12 @@ export function createPgDb(source: string | PgPoolLike): Db {
     close: inTx ? closeInTx : () => pool.end(),
   });
 
-  return runner(pool, 0, false);
+  return {
+    ...runner(pool, 0, false),
+    stats: () => ({
+      total: pool.totalCount ?? 0,
+      idle: pool.idleCount ?? 0,
+      waiting: pool.waitingCount ?? 0,
+    }),
+  };
 }

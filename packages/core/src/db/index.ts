@@ -3,4 +3,4 @@ export { createPgDb, pgTypes, type PgClientLike, type PgPoolLike } from './pg.js
 export { createPgliteDb } from './pglite.js';
 export { testDb } from './testing.js';
 export { Identifier, ident, join, sql, unsafeRaw, type Sql } from './sql.js';
-export { OID, TYPE_PARSERS, type Db, type Row } from './types.js';
+export { OID, TYPE_PARSERS, type Db, type PoolStats, type Row } from './types.js';

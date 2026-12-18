@@ -26,6 +26,8 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `OIDC_NAME` | – | `SSO` | provider name on the sign-in button |
 | `OIDC_AUTO_CREATE` | – | – | role given to unknown users with a verified email (single-tenant servers); unset refuses them |
 | `PASSWORD_LOGIN` | – | `true` | `false` turns password sign-in off (needs `OIDC_ISSUER`) |
+| `METRICS` | – | `false` | `true` serves Prometheus metrics at `GET /metrics` ([Monitoring](#monitoring)) |
+| `METRICS_TOKEN` | – | – | bearer token the scraper must send to `/metrics` |
 | `BACKUP_DIR` | – | – | turns on scheduled backups into this directory (a mounted volume) |
 | `BACKUP_SCHEDULE` | – | `0 2 * * *` | when backups run: cron, UTC |
 | `BACKUP_KEEP` | – | `7` | newest scheduled backups kept; older ones are removed |
@@ -48,6 +50,27 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 docker compose up -d --build
 docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin init /app --email you@example.com
 ```
+
+## Monitoring
+
+With `METRICS=true` the server answers `GET /metrics` (beside `/api/v1`, not under it) in
+the Prometheus text format. Set `METRICS_TOKEN` and give the scraper the same value as a
+bearer token, or keep the port private.
+
+| Metric | Kind | Labels |
+| --- | --- | --- |
+| `specdesk_http_requests_total` | counter | `method`, `route` (the template, e.g. `/api/v1/:object`), `status` |
+| `specdesk_http_request_duration_seconds` | histogram | same as above; buckets 5 ms … 10 s |
+| `specdesk_db_pool_connections` | gauge | `state`: `total`, `idle`, `waiting` (PostgreSQL only) |
+| `specdesk_job_runs_total` | counter | `job` (`sd:backup` for scheduled backups), `status` |
+| `specdesk_outbox_messages` | gauge | `channel`: `email`, `webhook`; `status`: `queued`, `sent`, `failed` |
+| `specdesk_process_resident_memory_bytes`, `specdesk_process_uptime_seconds` | gauge | – |
+
+Request counts are per process (scrape each one); job and outbox numbers come from the
+database and are the same from every process. Every response carries an `x-request-id`
+header, and the JSON log line of the request has it as `reqId`; a proxy's own
+`x-request-id` (letters, digits, `._:-`, up to 64) is kept, so one id follows a request
+through both logs.
 
 ## Demo mode
 

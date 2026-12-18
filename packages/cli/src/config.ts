@@ -29,6 +29,8 @@ export interface ServeConfig {
   passwordLogin: boolean;
   /** Scheduled backups (faz-13/02); off when BACKUP_DIR is unset. */
   backup?: { dir: string; cron: string; keep: number };
+  /** GET /metrics (faz-13/03a); off unless METRICS=true. */
+  metrics?: { token?: string };
 }
 
 export interface OidcConfig {
@@ -82,6 +84,8 @@ export const SETTINGS: readonly Setting[] = [
     about: 'role for unknown users (one tenant only); else refused',
   },
   { env: 'PASSWORD_LOGIN', default: 'true', about: 'false: provider sign-in only' },
+  { env: 'METRICS', default: 'false', about: 'true: Prometheus metrics at GET /metrics' },
+  { env: 'METRICS_TOKEN', default: '-', about: 'bearer token the scraper must send' },
   { env: 'BACKUP_DIR', default: '-', about: 'scheduled backups go here (a mounted volume)' },
   { env: 'BACKUP_SCHEDULE', default: '0 2 * * *', about: 'cron of backups, UTC' },
   { env: 'BACKUP_KEEP', default: '7', about: 'newest backups kept; older ones removed' },
@@ -171,6 +175,11 @@ export function serveConfig(
       return { error: `invalid BACKUP_KEEP '${keepText}' (a count, at least 1)` };
   }
 
+  const metricsOn = (env['METRICS'] ?? '').trim();
+  if (metricsOn !== '' && metricsOn !== 'true' && metricsOn !== 'false')
+    return { error: `invalid METRICS '${metricsOn}' (true or false)` };
+  const metricsToken = pick(undefined, 'METRICS_TOKEN');
+
   const databaseUrl = pick(undefined, 'DATABASE_URL');
   const filesDir = pick(flags.files, 'FILES_DIR');
   return {
@@ -196,6 +205,9 @@ export function serveConfig(
         }
       : {}),
     passwordLogin: pw !== 'false',
+    ...(metricsOn === 'true'
+      ? { metrics: metricsToken !== undefined ? { token: metricsToken } : {} }
+      : {}),
     ...(backupDir !== undefined
       ? { backup: { dir: backupDir, cron: backupCron, keep: Number(keepText) } }
       : {}),
@@ -229,6 +241,8 @@ export function configText(c: ServeConfig): string {
     ['OIDC_NAME', c.oidc?.name ?? '-'],
     ['OIDC_AUTO_CREATE', c.oidc?.autoCreateRole ?? '-'],
     ['PASSWORD_LOGIN', String(c.passwordLogin)],
+    ['METRICS', String(c.metrics !== undefined)],
+    ['METRICS_TOKEN', c.metrics?.token ? '***' : '-'],
     ['BACKUP_DIR', c.backup?.dir ?? '-'],
     ['BACKUP_SCHEDULE', c.backup?.cron ?? '-'],
     ['BACKUP_KEEP', c.backup ? String(c.backup.keep) : '-'],
