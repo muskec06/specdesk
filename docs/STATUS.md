@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/02
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-12/02b
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-16-faz-11-faz-sonu.md](reports/2026-12-16-faz-11-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
@@ -32,7 +32,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-app-theme](steps/faz-12/01-app-theme.md) | done | c4d3e49 |
-| [02a-page-layout](steps/faz-12/02a-page-layout.md) | pending | |
+| [02a-page-layout](steps/faz-12/02a-page-layout.md) | done | 4b16bb9 |
 | [02b-page-layout-studio](steps/faz-12/02b-page-layout-studio.md) | pending | |
 | [03-more-blocks](steps/faz-12/03-more-blocks.md) | pending | |
 | [04-custom-components](steps/faz-12/04-custom-components.md) | pending | |
@@ -43,6 +43,13 @@ Phase 13 — Production hardening is planned in steps/faz-13 (OIDC, scheduled ba
 metrics, several processes, upgrade path); it needs the OIDC and backup-target answers.
 
 ## Latest handoff notes
+
+### faz-12/02a-page-layout — done (4b16bb9)
+- Has: spec views.ts (checkBlocks/checkLinks, section/tabs schemas, page columns/header), model Block.span/spanMd/card, PageDef.columns/header; ui dashboard.tsx (Grid, SectionView, TabsView, PageHeader), model/dashboard.ts (SectionModel, TabsModel), text gridRows/renderDashboard; docs/site/pages.md
+- Next step uses: page-editor.ts BlockRow.group (section/tabs read-only today), blockOps/addBlockOps; VW012–VW014
+- Run: pnpm specdesk render --text examples/purchasing /p/overview
+- Decision: D-147 (width → span without alias; one nesting level)
+- Open: overview in the studio shows section/tabs as "edit in source" until 02b
 
 ### faz-12/01-app-theme — done (c4d3e49)
 - Has: spec/theme.ts (themeTokens, themeCss, themeSummary, accentProblem, passingStep, THEME_*), app.yaml `theme:`, TH001/TH002; ui app/theme.ts (applyTheme/useAppTheme), studio App → Theme (theme-editor.tsx, model/theme-editor.ts), logo in sidebar/login, public GET /_brand
@@ -57,13 +64,6 @@ metrics, several processes, upgrade path); it needs the OIDC and backup-target a
 - Run: docker compose build && scripts/e2e-integrations.sh (needs Docker Hub access)
 - Decision: D-144. Phase 12 awaits approval (OIDC provider, backup target)
 - Open: hook-rule Sonnet run did not migrate; `admin create-user` with a taken email prints a raw stack
-
-### 04-openrouter-baseline — done (20ad61f)
-- What: evals src/openrouter.ts (openRouterClient, Budget, CostCapReached, toWire), src/models-main.ts (pnpm evals:models), models.yaml; strict db_apply in harness.runCheck; cli mcp-data.ts pendingNote (check/spec_write/spec_patch)
-- Next step uses: `pnpm evals:models [--model id] [--runs n] [--tag t] [task...]` (NODE_USE_ENV_PROXY=1 in the script); results/README.md tables
-- Run: pnpm evals:models --model anthropic/claude-haiku-5.5 --runs 1 first-object
-- Decision: D-143. Results: Haiku 13/36 → 19/36 after the pending note, DeepSeek 4/36, total cost ≈ $0.70
-- Open: most failures are the call limit (set from Sonnet); SD002/SD036 errors by both models left as they are
 
 ## Tried and dropped
 - (none)

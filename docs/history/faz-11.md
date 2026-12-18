@@ -40,3 +40,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: npx vitest run packages/server/src/auth.test.ts packages/ui/src/app/integrations.test.tsx
 - Decision: D-142 (in-memory per-process limiter; admin role gates the screen); platform schema 6
 - Open: integration users still appear in user pickers; render golden has no sample integration
+
+### 04-openrouter-baseline — done (20ad61f)
+- What: evals src/openrouter.ts (openRouterClient, Budget, CostCapReached, toWire), src/models-main.ts (pnpm evals:models), models.yaml; strict db_apply in harness.runCheck; cli mcp-data.ts pendingNote (check/spec_write/spec_patch)
+- Next step uses: `pnpm evals:models [--model id] [--runs n] [--tag t] [task...]` (NODE_USE_ENV_PROXY=1 in the script); results/README.md tables
+- Run: pnpm evals:models --model anthropic/claude-haiku-5.5 --runs 1 first-object
+- Decision: D-143. Results: Haiku 13/36 → 19/36 after the pending note, DeepSeek 4/36, total cost ≈ $0.70
+- Open: most failures are the call limit (set from Sonnet); SD002/SD036 errors by both models left as they are
