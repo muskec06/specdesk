@@ -64,6 +64,26 @@ counts. Scheduled jobs and backups take a lease (one process runs each), the ema
 webhook outbox leases its rows, and `serve --migrate` takes a lock, so processes started
 together migrate one after another. Request metrics are per process.
 
+`deploy/replicas/` is a working example: PostgreSQL, two replicas (`specdesk-a`,
+`specdesk-b`) and [Caddy](https://caddyserver.com) spreading requests between them.
+
+```bash
+docker compose -f deploy/replicas/docker-compose.yml up -d --build --wait   # http://localhost:8090
+docker compose -f deploy/replicas/docker-compose.yml exec specdesk-a \
+  node /opt/specdesk/bin/specdesk.js admin init /app --email you@example.com
+```
+
+What to copy into your own setup:
+
+- Every replica gets the same settings and app folder; attachments (`FILES_DIR`) and
+  `BACKUP_DIR` must be shared volumes, or attachments go missing on the other replica.
+- `TRUST_PROXY=1` (one proxy in front), so the sign-in limit counts the visitor's address.
+- The proxy checks `GET /api/v1/_health` and sends no traffic to a replica that does not
+  answer; a replica answers only after its migration is done. Caddy's `lb_try_duration`
+  retries a request on the other replica while one restarts.
+- Scrape `/metrics` of each replica, not through the proxy: request counters are per
+  process. The nightly `scripts/e2e-replicas.sh` runs this example end to end.
+
 ## Monitoring
 
 With `METRICS=true` the server answers `GET /metrics` (beside `/api/v1`, not under it) in

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { parse as parseYaml } from 'yaml';
 import { configText, redactUrl, serveConfig, SETTINGS } from './config.js';
 import { serveCommand } from './serve.js';
 
@@ -187,6 +188,41 @@ describe('serve settings (D-119)', () => {
     );
     expect((await serveCommand(['x', '--port', 'y'], {})).result.stderr).toMatch(
       /^cli invalid port 'y'/,
+    );
+  });
+
+  it('the compose examples use only known settings (faz-13/04b)', () => {
+    const known = new Set([
+      ...SETTINGS.map((x) => x.env),
+      'SPECDESK_PASSWORD',
+      'NODE_ENV',
+      'POSTGRES_USER',
+      'POSTGRES_PASSWORD',
+      'POSTGRES_DB',
+    ]);
+    for (const file of [
+      'docker-compose.yml',
+      'deploy/demo/docker-compose.yml',
+      'deploy/replicas/docker-compose.yml',
+    ]) {
+      const doc = parseYaml(readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8'), {
+        merge: true,
+      }) as { services: Record<string, { environment?: Record<string, string> }> };
+      for (const [name, svc] of Object.entries(doc.services))
+        for (const env of Object.keys(svc.environment ?? {}))
+          expect(known.has(env), `${file} ${name}: ${env}`).toBe(true);
+    }
+    const replicas = parseYaml(
+      readFileSync(new URL('../../../deploy/replicas/docker-compose.yml', import.meta.url), 'utf8'),
+      { merge: true },
+    ) as { services: Record<string, unknown> };
+    const caddy = readFileSync(
+      new URL('../../../deploy/replicas/Caddyfile', import.meta.url),
+      'utf8',
+    );
+    const upstreams = /reverse_proxy ([^{]+)\{/.exec(caddy)![1]!.trim().split(/\s+/);
+    expect(upstreams.map((u) => u.split(':')[0])).toEqual(
+      Object.keys(replicas.services).filter((n) => n.startsWith('specdesk-')),
     );
   });
 

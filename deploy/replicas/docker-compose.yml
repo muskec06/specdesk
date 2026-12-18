@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Two specdesk replicas on one PostgreSQL behind Caddy (faz-13/04b, D-164). Not a
+# production setup as is: change the passwords, put TLS in front, back up the database.
+#   docker compose -f deploy/replicas/docker-compose.yml up -d --build --wait   # http://localhost:8090
+#   docker compose -f deploy/replicas/docker-compose.yml exec specdesk-a \
+#     node /opt/specdesk/bin/specdesk.js admin init /app --email you@example.com
+x-specdesk: &specdesk
+  build: ../..
+  image: specdesk:dev
+  # Both migrate at start; the migration lock makes the second wait and find nothing to do.
+  command: ['serve', '/app', '--migrate']
+  depends_on:
+    db:
+      condition: service_healthy
+  environment:
+    DATABASE_URL: postgres://specdesk:specdesk-local@db:5432/specdesk
+    PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8090}
+    # One proxy in front: trust its X-Forwarded-* headers.
+    TRUST_PROXY: '1'
+    LOG_LEVEL: info
+    METRICS: 'true'
+    # Every replica schedules backups; the job lease lets one write each.
+    BACKUP_DIR: /backups
+  volumes:
+    - ${SPECDESK_APP:-../../examples/purchasing}:/app:ro
+    # Attachments must be the same on every replica.
+    - files:/data
+    - backups:/backups
+  restart: unless-stopped
+  healthcheck:
+    test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/api/v1/_health']
+    interval: 2s
+    retries: 60
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: specdesk
+      POSTGRES_PASSWORD: specdesk-local
+      POSTGRES_DB: specdesk
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'specdesk']
+      interval: 2s
+      retries: 30
+  specdesk-a: *specdesk
+  specdesk-b: *specdesk
+  proxy:
+    image: caddy:2-alpine
+    depends_on:
+      specdesk-a:
+        condition: service_healthy
+      specdesk-b:
+        condition: service_healthy
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - '${PROXY_PORT:-8090}:80'
+    restart: unless-stopped
+volumes:
+  db:
+  files:
+  backups:

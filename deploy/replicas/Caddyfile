@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Spreads requests over the replicas; a replica whose health check fails gets no traffic,
+# and a request it cannot take is tried on the other one. No sticky sessions are needed.
+:80 {
+	reverse_proxy specdesk-a:8080 specdesk-b:8080 {
+		lb_policy round_robin
+		lb_try_duration 5s
+		health_uri /api/v1/_health
+		health_interval 2s
+		health_timeout 2s
+		# One id per request in the proxy log and in specdesk's (reqId).
+		header_up X-Request-Id {http.request.uuid}
+	}
+	log
+}
