@@ -21,3 +21,10 @@ Old handoff notes moved out of STATUS.md.
 - Next step uses: addBlockOps(page, kind, object, lang, container) for new block kinds of 03; BLOCK_SETTINGS per kind
 - Run: pnpm specdesk render --text examples/purchasing /studio/page/overview
 - Open: removeBlockOps/moveBlockOps kept for the cli/agents (top level only)
+
+### faz-12/03a-data-blocks — done (b3078cc)
+- Has: spec views.ts (timeline/progress/compare schemas, dataBlock), ui model/dashboard.ts (timeline(), progress(), compare(), periodRange), dashboard.tsx components, text render, studio settings; purchasing page `activity`
+- Next step uses: BLOCK_KINDS/INNER_KINDS + BLOCK_SETTINGS in model/page-editor.ts; Cell/DashboardModel in model/dashboard.ts; checkBlock in views.ts
+- Run: pnpm specdesk render --text examples/purchasing /p/activity
+- Decision: D-148 (compare period on the block; progress tone thresholds)
+- Open: timeline text form prints no record links (ids differ per run)

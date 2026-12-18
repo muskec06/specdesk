@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/04a
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-12/04b
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-12-ara.md](reports/2026-12-18-faz-12-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
@@ -37,7 +37,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-data-blocks](steps/faz-12/03a-data-blocks.md) | done | b3078cc |
 | [03b-image-gallery-blocks](steps/faz-12/03b-image-gallery-blocks.md) | done | 0108449 |
 | [03c-record-block](steps/faz-12/03c-record-block.md) | done | 223110f |
-| [04a-component-blocks](steps/faz-12/04a-component-blocks.md) | pending | |
+| [04a-component-blocks](steps/faz-12/04a-component-blocks.md) | done | 048f0eb |
 | [04b-component-widgets](steps/faz-12/04b-component-widgets.md) | pending | |
 | [04c-component-build](steps/faz-12/04c-component-build.md) | pending | |
 | [05-visual-polish](steps/faz-12/05-visual-polish.md) | pending | |
@@ -47,6 +47,13 @@ Phase 13 — Production hardening is planned in steps/faz-13 (OIDC, scheduled ba
 metrics, several processes, upgrade path); it needs the OIDC and backup-target answers.
 
 ## Latest handoff notes
+
+### faz-12/04a-component-blocks — done (048f0eb)
+- Has: spec components.ts (readComponents, checkProps, PropSpec; CM001–CM003), views.ts componentBlock, model.components; ui model/components.ts (ComponentModule, registerComponent), dashboard.ts componentBlock/componentContext, app/component-view.tsx (registerComponentView, ComponentBlock); cli components.ts loadComponents (render); example purchasing components/order_steps.ts + .tsx on the activity page
+- Next step uses: registerComponent/componentModule, componentContext(model, object, o), checkProps(spec, props, objects); components/tsconfig.json pattern (noEmit, checked by pnpm check)
+- Run: pnpm specdesk render --text examples/purchasing /p/activity
+- Decision: D-151 (two files per component; static props literal; data via one list query)
+- Open: the served UI does not load app views yet (04c); a view uses plain <a> links
 
 ### faz-12/03c-record-block — done (223110f)
 - Has: spec views.ts (record schema, recordBlock; VW016), ui model/dashboard.ts (RecordBlockModel, recordBlock(), quickEntry()), app/record-block.tsx (RecordBlock, QuickEntry with Widget), text render (record/form lines), studio settings; purchasing activity page: "Largest order" and "Quick supplier"
@@ -61,13 +68,6 @@ metrics, several processes, upgrade path); it needs the OIDC and backup-target a
 - Run: pnpm specdesk render --text examples/purchasing /p/catalog
 - Decision: D-149 (one picture source per block; record pictures read 50 rows, keep those with a file)
 - Open: demo seed has no item photos, so the record gallery is empty in the golden (UI test covers it)
-
-### faz-12/03a-data-blocks — done (b3078cc)
-- Has: spec views.ts (timeline/progress/compare schemas, dataBlock), ui model/dashboard.ts (timeline(), progress(), compare(), periodRange), dashboard.tsx components, text render, studio settings; purchasing page `activity`
-- Next step uses: BLOCK_KINDS/INNER_KINDS + BLOCK_SETTINGS in model/page-editor.ts; Cell/DashboardModel in model/dashboard.ts; checkBlock in views.ts
-- Run: pnpm specdesk render --text examples/purchasing /p/activity
-- Decision: D-148 (compare period on the block; progress tone thresholds)
-- Open: timeline text form prints no record links (ids differ per run)
 
 ## Tried and dropped
 - (none)
