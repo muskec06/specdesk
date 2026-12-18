@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-13/05
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-13/06
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-13-ara.md](reports/2026-12-18-faz-13-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
@@ -37,10 +37,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03b-tracing](steps/faz-13/03b-tracing.md) | done | 673f972 |
 | [04a-shared-state](steps/faz-13/04a-shared-state.md) | done | ae0a35b |
 | [04b-replicas-example](steps/faz-13/04b-replicas-example.md) | done | 3469909 |
-| [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | pending | |
+| [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | done | 64144e9 |
 | [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-13/05-upgrade-path — done (64144e9)
+- Has: cli db.ts `upgradeCommand`/`UPGRADE_USAGE` (`specdesk upgrade <dir> --check`, exit 1 when pending); core fixtures/release-faz8-platform-v1.sql (real pg_dump, Phase 8) + migrate/upgrade.test.ts
+- Next step uses: `run(['upgrade', dir, '--check', '--pglite', p])`; deploy.md "Upgrading"; CHANGELOG platform schema table
+- Run: npx vitest run packages/core/src/migrate/upgrade.test.ts packages/cli/src/db.test.ts
+- Decision: D-166 (check only; apply stays db apply / serve --migrate)
+- Open: no downgrades; fixture covers platform schema 1 only (later versions via ensurePlatformSchema)
 
 ### faz-13/04b-replicas-example — done (1d91858, 3469909)
 - Has: deploy/replicas (compose: db, specdesk-a/b via YAML anchor, Caddy with health checks and retry; Caddyfile), scripts/e2e-replicas.sh (nightly e2e job), deploy docs "Several processes", config.test guard for compose settings; fix: component build uses its own tsconfig (image), ui-smoke and e2e-integrations follow Phase 12
@@ -55,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/server/src/multiprocess.test.ts
 - Decision: D-163
 - Open: concurrency is tested on PGlite (one connection); real parallel PostgreSQL connections are covered only by the CI docker job until 04b
-
-### faz-13/03b-tracing — done (673f972)
-- Has: server tracing.ts (Tracer: start/enter/end/flush/close, wrapDb; parseTraceparent), app.ts `tracer` option (request span hooks, wrapped db); cli OTEL_EXPORTER_OTLP_* / OTEL_SERVICE_NAME + one Tracer per serve process, closed on shutdown; deploy docs "Tracing"
-- Next step uses: serve.ts (runner, mailer, hook loop, close path), job leases (core jobs/runner.ts), outbox leases, LoginLimiter/KeyRateLimiter (in-memory, per process)
-- Run: npx vitest run packages/server/src/tracing.test.ts
-- Decision: D-162
-- Open: job runs and outbox sends are not traced (only requests); not tried with a real collector
 
 ## Tried and dropped
 - (none)

@@ -22,3 +22,10 @@ Older handoff notes of Phase 13 (moved from STATUS.md).
 - Run: npx vitest run packages/server/src/metrics.test.ts
 - Decision: D-161
 - Open: request counters reset when the studio reloads the server (a new app instance); not scraped by a real Prometheus here
+
+### faz-13/03b-tracing — done (673f972)
+- Has: server tracing.ts (Tracer: start/enter/end/flush/close, wrapDb; parseTraceparent), app.ts `tracer` option (request span hooks, wrapped db); cli OTEL_EXPORTER_OTLP_* / OTEL_SERVICE_NAME + one Tracer per serve process, closed on shutdown; deploy docs "Tracing"
+- Next step uses: serve.ts (runner, mailer, hook loop, close path), job leases (core jobs/runner.ts), outbox leases, LoginLimiter/KeyRateLimiter (in-memory, per process)
+- Run: npx vitest run packages/server/src/tracing.test.ts
+- Decision: D-162
+- Open: job runs and outbox sends are not traced (only requests); not tried with a real collector
