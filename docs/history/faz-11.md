@@ -47,3 +47,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm evals:models --model anthropic/claude-haiku-5.5 --runs 1 first-object
 - Decision: D-143. Results: Haiku 13/36 → 19/36 after the pending note, DeepSeek 4/36, total cost ≈ $0.70
 - Open: most failures are the call limit (set from Sonnet); SD002/SD036 errors by both models left as they are
+
+### 05-phase-11-e2e-and-plan — done (2e4aadd)
+- What: scripts/e2e-integrations.sh + deploy/e2e/integrations.yml (Mailpit, scripts/e2e-webhook-receiver.mjs) in nightly e2e; results/2026-12-16-sonnet-subagent-strict.jsonl (11/12); docs/steps/faz-12; phase-end report
+- Next step uses: Phase 12 step files; compose override pattern for e2e services
+- Run: docker compose build && scripts/e2e-integrations.sh (needs Docker Hub access)
+- Decision: D-144. Phase 12 awaits approval (OIDC provider, backup target)
+- Open: hook-rule Sonnet run did not migrate; `admin create-user` with a taken email prints a raw stack
