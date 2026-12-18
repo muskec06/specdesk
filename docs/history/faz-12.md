@@ -63,3 +63,28 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk scaffold component <app> <name> && pnpm specdesk serve <app> --demo
 - Decision: D-153
 - Open: studio reload does not rebuild the bundle (restart serve); musl build of the image is checked only by the nightly e2e
+
+### faz-12/05a-visual-checks — done (ca0246d)
+- Has: scripts/ui-visual.mjs (demo server, 10 screens x light/dark x 1280/390, axe-core, visual-out/summary.md, --only <screen>), nightly job ui-visual; spec theme.ts onSoft (accent passes on its soft tint); calendar cells use an sr-only date
+- Next step uses: node scripts/ui-visual.mjs after build:app; screenshots in visual-out/ (before set)
+- Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs --only form
+- Decision: D-154 (axe-core MPL-2.0, dev only)
+- Open (05b): phone top bar crowded, child table cells truncate on phone; minor axe empty-table-header on report/pivot first column
+
+## Phase 12 — UI flexibility
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-app-theme](steps/faz-12/01-app-theme.md) | done | c4d3e49 |
+| [02a-page-layout](steps/faz-12/02a-page-layout.md) | done | 4b16bb9 |
+| [02b-page-layout-studio](steps/faz-12/02b-page-layout-studio.md) | done | cdec689 |
+| [03a-data-blocks](steps/faz-12/03a-data-blocks.md) | done | b3078cc |
+| [03b-image-gallery-blocks](steps/faz-12/03b-image-gallery-blocks.md) | done | 0108449 |
+| [03c-record-block](steps/faz-12/03c-record-block.md) | done | 223110f |
+| [04a-component-blocks](steps/faz-12/04a-component-blocks.md) | done | 048f0eb |
+| [04b-component-widgets](steps/faz-12/04b-component-widgets.md) | done | ace1c44 |
+| [04c-component-build](steps/faz-12/04c-component-build.md) | done | 851431e |
+| [05a-visual-checks](steps/faz-12/05a-visual-checks.md) | done | ca0246d |
+| [05b-visual-checklist](steps/faz-12/05b-visual-checklist.md) | done | 65fade6 |
+| [05c-chart-polish](steps/faz-12/05c-chart-polish.md) | done | fef49d6 |
+| [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | done | 11ffbf5 |

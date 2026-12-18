@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/06
+**Next step:** faz-13/01 (after the user approves Phase 13)
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-18-faz-12-ara-3.md](reports/2026-12-18-faz-12-ara-3.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+**Last report:** [reports/2026-12-18-faz-12-faz-sonu.md](reports/2026-12-18-faz-12-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
 ## Phases
 
@@ -24,31 +24,31 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 9 | Productization (Docker, docs, demo, packages) | done |
 | 10 | Spec language v2 | done |
 | 11 | Integrations | done |
-| 12 | UI flexibility | active |
-| 13 | Production hardening | planned |
+| 12 | UI flexibility | done |
+| 13 | Production hardening | active |
 
-## Phase 12 — UI flexibility
+## Phase 13 — Production hardening
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-app-theme](steps/faz-12/01-app-theme.md) | done | c4d3e49 |
-| [02a-page-layout](steps/faz-12/02a-page-layout.md) | done | 4b16bb9 |
-| [02b-page-layout-studio](steps/faz-12/02b-page-layout-studio.md) | done | cdec689 |
-| [03a-data-blocks](steps/faz-12/03a-data-blocks.md) | done | b3078cc |
-| [03b-image-gallery-blocks](steps/faz-12/03b-image-gallery-blocks.md) | done | 0108449 |
-| [03c-record-block](steps/faz-12/03c-record-block.md) | done | 223110f |
-| [04a-component-blocks](steps/faz-12/04a-component-blocks.md) | done | 048f0eb |
-| [04b-component-widgets](steps/faz-12/04b-component-widgets.md) | done | ace1c44 |
-| [04c-component-build](steps/faz-12/04c-component-build.md) | done | 851431e |
-| [05a-visual-checks](steps/faz-12/05a-visual-checks.md) | done | ca0246d |
-| [05b-visual-checklist](steps/faz-12/05b-visual-checklist.md) | done | 65fade6 |
-| [05c-chart-polish](steps/faz-12/05c-chart-polish.md) | done | fef49d6 |
-| [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | pending | |
+| [01-oidc-sign-in](steps/faz-13/01-oidc-sign-in.md) | pending | |
+| [02-scheduled-backups](steps/faz-13/02-scheduled-backups.md) | pending | |
+| [03-metrics-and-tracing](steps/faz-13/03-metrics-and-tracing.md) | pending | |
+| [04-multi-process](steps/faz-13/04-multi-process.md) | pending | |
+| [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | pending | |
+| [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | pending | |
 
-Phase 13 — Production hardening is planned in steps/faz-13 (OIDC, scheduled backups,
-metrics, several processes, upgrade path); it needs the OIDC and backup-target answers.
+Open before 02: backup target (mounted directory, default, or an S3-compatible service).
+OIDC is built and tested against a mock provider; the provider to document first is open.
 
 ## Latest handoff notes
+
+### faz-12/06-phase-12-e2e-and-plan — done (11ffbf5)
+- Has: evals task theme-layout (+ replay; results 2026-12-18-sonnet-subagent-theme.jsonl, 6/6); VW007 names the fix for settings beside a block kind; schema views compacted (2586, budget 2600); ui-visual CONTENT checks of the themed example; phase-end report
+- Next step uses: docs/steps/faz-13/01-oidc-sign-in.md; login page (app/login.tsx), sessions (server auth)
+- Run: node scripts/ui-visual.mjs; node packages/evals/dist/agent-cli.js prepare theme-layout <wd>
+- Decision: D-157
+- Open: Phase 13 needs the user's go-ahead and the backup target; nightly ui-visual and the Alpine component bundle are proven only by the first nightly run
 
 ### faz-12/05c-chart-polish — done (fef49d6)
 - Has: ui app/charts.tsx (useWidth, Tip, fit; Bars/Line/Donut take w and onTip; crosshair on lines), charts.test.tsx; dashboard tab row scrolls; interim report 3 with before/after images in docs/reports/img/
@@ -63,13 +63,6 @@ metrics, several processes, upgrade path); it needs the OIDC and backup-target a
 - Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs
 - Decision: D-155
 - Open: month calendar events cut on phone; example logo text unreadable on dark sidebar; chart label size (05c)
-
-### faz-12/05a-visual-checks — done (ca0246d)
-- Has: scripts/ui-visual.mjs (demo server, 10 screens x light/dark x 1280/390, axe-core, visual-out/summary.md, --only <screen>), nightly job ui-visual; spec theme.ts onSoft (accent passes on its soft tint); calendar cells use an sr-only date
-- Next step uses: node scripts/ui-visual.mjs after build:app; screenshots in visual-out/ (before set)
-- Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs --only form
-- Decision: D-154 (axe-core MPL-2.0, dev only)
-- Open (05b): phone top bar crowded, child table cells truncate on phone; minor axe empty-table-header on report/pivot first column
 
 ## Tried and dropped
 - (none)

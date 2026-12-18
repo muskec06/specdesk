@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 12 — Arayüz esnekliği (tema, düzen, bloklar, özel bileşenler).
+Faz 13 — Üretim sertleştirme (OIDC, zamanlanmış yedek, metrikler, çok süreç, yükseltme yolu).
