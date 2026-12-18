@@ -1,10 +1,50 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — release candidate (not tagged yet)
+
+Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production
+hardening (step history in docs/history/faz-10.md … faz-13.md).
 
 ### Upgrading
-- `specdesk upgrade <dir> --check` reports the platform schema, pending app migrations and
-  destructive changes before an upgrade; see "Upgrading" in the deploy guide.
+- **Breaking:** the `width` of a dashboard or page block is now `span` (same numbers, D-147);
+  `specdesk check` reports the old key as `SD010 unknown key 'width'`. This is the only change
+  the 0.1.0 examples needed; the rest of a 0.1.0 spec checks unchanged.
+- The platform tables go from schema 2 to 7 (table below) on `serve --migrate` or `db apply`.
+  Run `specdesk upgrade <dir> --check` first and take a backup; see "Upgrading" in the deploy
+  guide. A database written by an older specdesk is upgraded in the tests on every run.
+
+### Spec language v2 (Phase 10)
+- Reports over child-table rows (`lines.item`, `sum:lines.quantity`) and conditional or
+  signed measures (receipt +, issue −); report views in the menu; exclusive bounds.
+- Links by title or unique key in data tools, imports and the API, not only by id.
+- The studio edits `extend:` files and shows package objects read-only; package assets are served.
+
+### Integrations (Phase 11)
+- Email notifications leave the outbox through SMTP (`SMTP_URL`, `MAIL_FROM`) with retries
+  and a dead-letter state.
+- Outgoing webhooks in app.yaml, signed with HMAC (`WEBHOOK_ALLOW_PRIVATE` for local
+  targets); integration API keys with their own roles, object limits and rate limits;
+  integrations page for admins.
+- The agent eval runs across model families through OpenRouter.
+
+### UI flexibility (Phase 12)
+- App theme in app.yaml (colors, shape, type, logo) with checked contrast.
+- Page grid with sections, tabs and headers; timeline, progress, image, gallery, period
+  compare and embedded-record blocks; the studio edits the layout.
+- App components by name: custom page blocks and field widgets, bundled into the served UI.
+- Visual pass: every main screen captured in light and dark, desktop and phone, checked by
+  axe each night; charts with one checked palette.
+
+### Production hardening (Phase 13)
+- Sign-in with OpenID Connect (`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`,
+  `OIDC_NAME`, `OIDC_AUTO_CREATE`); password sign-in can be turned off (`PASSWORD_LOGIN`).
+- Scheduled backups (`BACKUP_DIR`, `BACKUP_SCHEDULE`, `BACKUP_KEEP`); `specdesk admin backups`.
+- Prometheus metrics at `/metrics` (`METRICS`, `METRICS_TOKEN`); `x-request-id` on every
+  answer; OpenTelemetry traces (`OTEL_EXPORTER_OTLP_ENDPOINT`,
+  `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME`).
+- Several server processes on one database: shared rate limits, a migration lock, and a
+  two-replica example behind Caddy (deploy/replicas).
+- `specdesk upgrade <dir> --check`.
 
 ### Platform schema versions
 Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older databases.
@@ -54,7 +94,9 @@ First release: the platform from spec to running app, built in Phases 0–9
 - Eval suite of 12 tasks; with a real model 36/36 runs pass at a median 7.8k tokens per task.
 
 ### Operations
-- Docker image and compose example; production config from environment; backup and restore
+- Docker image and compose example; production config from environment (`PORT`, `HOST`,
+  `DATABASE_URL`, `FILES_DIR`, `PUBLIC_URL`, `LOG_LEVEL`, `TRUST_PROXY`, `SPECDESK_PACKAGES`,
+  `DEMO_RESET_MINUTES`); backup and restore
   with a schema version check; demo mode with scheduled reset; docs site with generated reference pages.
 - Nightly checks: PostgreSQL tests, browser smoke test, container end-to-end, benchmark on
   100k orders (list p95 well under 200 ms, first paint well under 1.5 s).

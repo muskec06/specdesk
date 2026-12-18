@@ -158,7 +158,7 @@ const STYLE = `:root{color-scheme:light dark;--fg:#1d2433;--muted:#5b6475;--bg:#
 @media (prefers-color-scheme:dark){:root{--fg:#e4e7ee;--muted:#9aa3b5;--bg:#14171d;--line:#2a2f3a;--accent:#8aa8ff;--code:#1c2029}}
 *{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;color:var(--fg);background:var(--bg)}
 .wrap{display:flex;max-width:1100px;margin:0 auto}nav{flex:0 0 210px;padding:32px 16px;border-right:1px solid var(--line);min-height:100vh}
-nav .brand{font-weight:700;font-size:18px;margin-bottom:16px;display:block;color:var(--fg);text-decoration:none}
+nav .brand{font-weight:700;font-size:18px;margin-bottom:16px;display:block;color:var(--fg);text-decoration:none}nav .ver{font-size:12px;font-weight:400;color:var(--muted)}
 nav h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 8px 6px}nav a{display:block;padding:4px 8px;border-radius:6px;color:var(--muted);text-decoration:none}nav a[aria-current]{color:var(--fg);background:var(--code);font-weight:600}
 main{flex:1;min-width:0;padding:32px 40px 64px}a{color:var(--accent)}h1{margin-top:0}
 pre{background:var(--code);padding:12px 16px;border-radius:8px;overflow-x:auto}code{font:14px/1.5 ui-monospace,monospace}
@@ -193,7 +193,7 @@ function layout(page: Page, pages: Page[], body: string): string {
 </head>
 <body>
 <div class="wrap">
-<nav><a class="brand" href="index.html">specdesk</a>
+<nav><a class="brand" href="index.html">specdesk <span class="ver">${escape(VERSION)}</span></a>
 ${links}
 </nav>
 <main>
@@ -204,6 +204,13 @@ ${body}<footer>Markdown of this page: <a href="${page.file}">${page.file}</a></f
 </html>
 `;
 }
+
+/** The release the site documents: this package's version (all packages share it). */
+export const VERSION = (
+  JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version: string;
+  }
+).version;
 
 export interface BuildResult {
   pages: number;

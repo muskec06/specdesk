@@ -18,6 +18,11 @@ RUN --mount=type=secret,id=ca,required=false \
     ! -name DejaVuSans.ttf ! -name DejaVuSans-Bold.ttf -delete
 
 FROM node:22-alpine
+# Kept equal to packages/*/package.json by packages/cli/src/release.test.ts.
+ARG VERSION=0.2.0
+LABEL org.opencontainers.image.title="specdesk" \
+  org.opencontainers.image.version="${VERSION}" \
+  org.opencontainers.image.licenses="AGPL-3.0-or-later"
 ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 FILES_DIR=/data/files
 WORKDIR /opt/specdesk
 COPY --from=build /out ./
