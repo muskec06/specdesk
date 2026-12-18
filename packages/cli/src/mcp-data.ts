@@ -159,7 +159,7 @@ export function registerDataTools(
   server.registerTool(
     'db_plan',
     {
-      description: 'Migration plan from the database to the spec.',
+      description: 'Migration plan: database to spec.',
       inputSchema: { allow_destructive: z.boolean().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -177,7 +177,7 @@ export function registerDataTools(
     'data',
     {
       description:
-        'Records as the app user: list (query "status=draft&sort=-x"), get, insert, update (+version), transition, import (csv); id or key.',
+        'Records as app user: list (query "status=draft&sort=-x"), get, insert, update (+version), transition, import (csv); id or key.',
       inputSchema: {
         op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'import']),
         object: z.string(),

@@ -123,6 +123,24 @@ describe('specdesk mcp (write tools)', () => {
     });
   });
 
+  it('spec_write refuses to drop pages or views unless replace is set (faz-14/02)', async () => {
+    const before = read('views/_app.yaml');
+    const r = await call('spec_write', { path: 'views/_app.yaml', yaml: 'menu: [item]\n' });
+    expect(r.error).toBe(true);
+    expect(r.text).toMatch(
+      /^mcp views\/_app.yaml: this write would drop pages; nothing written\n {2}hint: .*spec_patch.*replace: true/,
+    );
+    expect(read('views/_app.yaml')).toBe(before);
+    const dry = await call('spec_write', {
+      path: 'views/_app.yaml',
+      yaml: 'menu: [item]\n',
+      replace: true,
+      dry_run: true,
+    });
+    expect(dry.text).toMatch(/^dry run, nothing written/);
+    expect(read('views/_app.yaml')).toBe(before);
+  });
+
   it('spec_write with empty yaml deletes a spec file', async () => {
     await call('spec_write', { path: 'objects/gone.yaml', yaml: TAG.replace('tag', 'gone') });
     await call('spec_write', { path: 'views/gone.yaml', yaml: 'object: gone\n' });

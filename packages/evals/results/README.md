@@ -202,3 +202,40 @@ Code system prompt), so they are not comparable with the tables above. File:
 | --- | --- | --- | --- | --- |
 | 1–3 | 3/3 | 12, 12, 12 (limit) | 2, 2, 4 | all wrote `label:` beside `kpi:` (VW007); one tried `sort` on a list block |
 | 4–6 | 3/3 | 10, 9, 10 | 0, 1, 1 | after VW007 names the fix and `schema views` shows `- kpi: {…, label}` |
+
+## 2026-12-18 — Sonnet subagent, release candidate 0.2.0, 13 tasks × 1 (faz-14/02)
+
+Same runner as faz-11/05 (strict `db_apply`; tokens are the subagent's total as the runner
+reports it, about 60k of which is the fixed agent prompt). Round 1 on 46e36cc; round 2 reran
+the two tasks with problems after the fixes below. File: `2026-12-18-sonnet-subagent-0.2.jsonl`.
+
+| task | round 1: calls / tool errors / tokens | round 2 |
+| --- | --- | --- |
+| add-field | pass 8 / 0 / 69282 | |
+| add-package | pass 8 / 1 / 67583 | |
+| add-report | pass 6 / 0 / 70122 | |
+| computed-total | pass 5 / 0 / 67204 | |
+| dashboard-kpi | pass 11 / 1 / 75229 | |
+| filter-view | pass 6 / 0 / 69752 | |
+| first-object | pass 2 / 0 / 66843 | |
+| hook-rule | FAIL 8 / 4 / 68161 | pass 6 / 1 / 67877 |
+| import-rows | pass 5 / 0 / 67495 | |
+| studio-extend | pass 11 / 0 / 69211 | pass 12 / 1 / 69002 |
+| theme-layout | pass 10 / 0 / 70187 | |
+| workflow-notify | pass 9 / 2 / 68840 | |
+| workshop-app | pass 20 / 7 / 69510 | |
+
+Totals: round 1 12/13, 109 calls, 15 tool errors, median 69.2k tokens (faz-11/05: 11/12, 93
+calls). After the fixes, 13/13.
+
+Problems and fixes:
+1. hook-rule (again, as in faz-11/05): `hook_write` passed but never said the database was
+   behind, so the agent never ran `db_apply`. `hook_write` now ends with the same
+   `database: N change(s) pending; call db_apply` line as the spec tools. Round 2 migrated.
+2. studio-extend: `spec_write` over `views/_app.yaml` dropped the existing overview page; the
+   "dropped" note came after the loss. `spec_write` now refuses a write that drops pages or
+   views (nothing written; hint: spec_patch, or `replace: true`). Round 2 hit the refusal and
+   kept the page.
+3. dashboard-kpi: a `spec_patch` `set` replaced the example's Trends section, which the agent
+   rebuilt from a render. Left as it is: the patch reports the replaced path; the Phase 12
+   example page is deeper than the task assumed. Recorded for faz-14/03 review.

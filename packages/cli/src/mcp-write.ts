@@ -331,11 +331,15 @@ export function registerWriteTools(
   server.registerTool(
     'spec_write',
     {
-      description:
-        'Write app.yaml, objects/*.yaml or views/*.yaml (empty yaml deletes); returns check.',
-      inputSchema: { path: z.string(), yaml: z.string(), dry_run: z.boolean().optional() },
+      description: 'Write app.yaml, objects/*.yaml or views/*.yaml (empty deletes); returns check.',
+      inputSchema: {
+        path: z.string(),
+        yaml: z.string(),
+        dry_run: z.boolean().optional(),
+        replace: z.boolean().optional(),
+      },
     },
-    async ({ path, yaml, dry_run }) => {
+    async ({ path, yaml, dry_run, replace }) => {
       const file = appFile(dir, path, SPEC_PATH, specKinds);
       if (typeof file !== 'string') return text(file);
       if (yaml.trim() === '') {
@@ -345,6 +349,24 @@ export function registerWriteTools(
         await rm(file);
         const r = await checkDir(dir);
         return text({ ...r, stdout: `deleted ${gone.join(', ')}\n${r.stdout}` });
+      }
+      // Overwriting a file must not lose pages or views the agent never read (faz-14/02).
+      if (!replace && existsSync(file)) {
+        let lost: string[] = [];
+        try {
+          lost = droppedKeys(await readFile(file, 'utf8'), yaml).filter((k) =>
+            /^(pages|views)(\.|$)/.test(k),
+          );
+        } catch {
+          // An unparsable file or text is reported by the check below.
+        }
+        if (lost.length)
+          return text(
+            fail(
+              `${path}: this write would drop ${lost.slice(0, 6).join(', ')}${lost.length > 6 ? ', ...' : ''}; nothing written`,
+              'add to the file with spec_patch ("pages.<name>" set), or pass replace: true to drop them',
+            ),
+          );
       }
       const r = await writeAndCheck(dir, file, yaml, dry_run ?? false, true);
       return text(dry_run ? r : await pending(r));
@@ -385,7 +407,7 @@ export function registerWriteTools(
   server.registerTool(
     'hook_write',
     {
-      description: 'Write hooks/<object|_shared|_jobs>.ts; returns HK002 or check.',
+      description: 'Write hooks/<object|_shared|_jobs>.ts; returns check.',
       inputSchema: { path: z.string(), code: z.string(), dry_run: z.boolean().optional() },
     },
     async ({ path, code, dry_run }) => {
@@ -398,7 +420,8 @@ export function registerWriteTools(
           stdout: `${bad.join('\n')}\nnothing written`,
           stderr: '',
         });
-      return text(await writeAndCheck(dir, file, code, dry_run ?? false));
+      const r = await writeAndCheck(dir, file, code, dry_run ?? false);
+      return text(dry_run ? r : await pending(r));
     },
   );
 }

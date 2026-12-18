@@ -59,6 +59,11 @@ describe('specdesk mcp (database and data tools)', () => {
     });
     expect(w.error).toBe(false);
     expect(w.text).toMatch(/database: 1 change\(s\) pending; call db_apply$/);
+    // faz-14/02: hook_write names the pending migration too.
+    const h = await call('hook_write', { path: 'hooks/tag.ts', code: 'export {};\n' });
+    expect(h.text).toMatch(
+      /^wrote hooks\/tag.ts\n(?:.*\n)*database: 1 change\(s\) pending; call db_apply$/,
+    );
     expect((await call('db_apply')).text).toContain('tag');
     expect((await call('check')).text).not.toContain('pending');
     const tag = await call('data', { op: 'insert', object: 'tag', values: { tag_name: 'urgent' } });
