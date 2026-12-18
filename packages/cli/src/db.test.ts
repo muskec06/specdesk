@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PLATFORM_SCHEMA_VERSION, createPgliteDb } from '@specdesk/core';
 import { describe, expect, it } from 'vitest';
 import { run } from './index.js';
 
@@ -61,5 +62,43 @@ describe('specdesk db', () => {
     if (saved !== undefined) process.env['DATABASE_URL'] = saved;
     expect((await run(['db', 'push', EXAMPLE])).stderr).toMatch(/unknown db command 'push'/);
     expect((await run(['db', 'plan', EXAMPLE, '--nope'])).code).toBe(2);
+  });
+});
+
+describe('specdesk upgrade --check', () => {
+  it('reports what upgrading a Phase 8 database would change, then nothing', async () => {
+    const data = join(mkdtempSync(join(tmpdir(), 'specdesk-upgrade-')), 'pg');
+    const db = await createPgliteDb(data);
+    await db.exec(
+      readFileSync(
+        new URL('../../core/fixtures/release-faz8-platform-v1.sql', import.meta.url),
+        'utf8',
+      ),
+    );
+    await db.close();
+
+    const check = await run(['upgrade', EXAMPLE, '--check', '--pglite', data]);
+    expect(check.code).toBe(1);
+    expect(check.stdout.split('\n')).toEqual([
+      `platform schema: 1 -> ${PLATFORM_SCHEMA_VERSION}`,
+      'app: 1 change pending',
+      '  + table contact',
+      expect.stringMatching(/^take a backup first: specdesk admin backup /),
+    ]);
+
+    expect((await run(['db', 'apply', EXAMPLE, '--pglite', data])).code).toBe(0);
+    const after = await run(['upgrade', EXAMPLE, '--check', '--pglite', data]);
+    expect(after).toMatchObject({ code: 0 });
+    expect(after.stdout).toBe(
+      `platform schema: ${PLATFORM_SCHEMA_VERSION} (up to date)\napp: no changes`,
+    );
+  }, 30_000);
+
+  it('needs --check and a database', async () => {
+    expect((await run(['upgrade', EXAMPLE])).stderr).toMatch(/pass --check/);
+    const saved = process.env['DATABASE_URL'];
+    delete process.env['DATABASE_URL'];
+    expect((await run(['upgrade', EXAMPLE, '--check'])).stderr).toMatch(/no database/);
+    if (saved !== undefined) process.env['DATABASE_URL'] = saved;
   });
 });

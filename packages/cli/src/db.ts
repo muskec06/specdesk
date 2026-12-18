@@ -2,12 +2,14 @@
 import { parseArgs } from 'node:util';
 import {
   MigrationError,
+  PLATFORM_SCHEMA_VERSION,
   applyMigration,
   createPgDb,
   createPgliteDb,
   formatMigrationIssue,
   planMigration,
   planText,
+  platformSchemaVersion,
   toPhysical,
   type Db,
   type MigrationPlan,
@@ -97,6 +99,95 @@ export async function dbCommand(
     const lines = e.issues.map(formatMigrationIssue);
     lines.push('nothing applied');
     return { code: 1, stdout: lines.join('\n'), stderr: '' };
+  } finally {
+    await db.close();
+  }
+}
+
+export const UPGRADE_USAGE = [
+  'usage: specdesk upgrade <dir> --check [--pglite <path>]',
+  '  reports what upgrading the database to this specdesk would change; changes nothing',
+  '  database: --pglite <path> (local file database) or DATABASE_URL',
+  '  exit code: 0 up to date, 1 changes pending (apply with db apply or serve --migrate)',
+].join('\n');
+
+/** `specdesk upgrade <dir> --check`: platform schema and app migrations still to apply. */
+export async function upgradeCommand(
+  args: readonly string[],
+  env: Record<string, string | undefined> = process.env,
+): Promise<CliResult> {
+  const bad = (message: string): CliResult => ({
+    code: 2,
+    stdout: '',
+    stderr: `cli ${message}\n  hint: ${UPGRADE_USAGE.split('\n')[0]!.replace('usage: ', '')}`,
+  });
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: [...args],
+      allowPositionals: true,
+      options: { pglite: { type: 'string' }, check: { type: 'boolean' } },
+    });
+  } catch (e) {
+    return bad((e as Error).message.split('\n')[0]!.replace(/^Unknown option/, 'unknown option'));
+  }
+  const [dir, ...extra] = parsed.positionals;
+  if (dir === undefined || extra.length) return bad('upgrade needs exactly one app directory');
+  if (parsed.values.check !== true) {
+    return bad('upgrade only checks for now: pass --check, then apply with db apply');
+  }
+  const url = env['DATABASE_URL'];
+  if (parsed.values.pglite === undefined && !url) {
+    return bad('no database: pass --pglite <path> or set DATABASE_URL');
+  }
+  const { model, diagnostics } = await loadSpecDir(dir);
+  if (!model) {
+    const lines = diagnostics.map(formatDiagnostic);
+    lines.push(
+      `spec has ${diagnostics.length} error${diagnostics.length === 1 ? '' : 's'}; run specdesk check`,
+    );
+    return { code: 1, stdout: lines.join('\n'), stderr: '' };
+  }
+  const db: Db =
+    parsed.values.pglite !== undefined
+      ? await createPgliteDb(parsed.values.pglite)
+      : createPgDb(url!);
+  try {
+    const found = await platformSchemaVersion(db);
+    const lines: string[] = [];
+    if (found > PLATFORM_SCHEMA_VERSION) {
+      lines.push(
+        `platform schema ${found} is newer than this specdesk (${PLATFORM_SCHEMA_VERSION}); do not upgrade with it`,
+      );
+      return { code: 1, stdout: lines.join('\n'), stderr: '' };
+    }
+    const platformDue = found < PLATFORM_SCHEMA_VERSION;
+    lines.push(
+      found === 0
+        ? `platform schema: none yet (empty database), will be created at ${PLATFORM_SCHEMA_VERSION}`
+        : platformDue
+          ? `platform schema: ${found} -> ${PLATFORM_SCHEMA_VERSION}`
+          : `platform schema: ${found} (up to date)`,
+    );
+    const plan = await planMigration(db, toPhysical(model));
+    const appLines = planLines(plan, false);
+    const destructive = plan.ops.filter((o) => o.destructive && o.summary).length;
+    lines.push(
+      `app: ${countLine(plan, 'pending')}${destructive ? `, ${destructive} destructive` : ''}`,
+    );
+    lines.push(...appLines.map((l) => `  ${l}`));
+    const due = platformDue || appLines.length > 0;
+    if (plan.refused.length) {
+      lines.push(
+        'refused changes block the upgrade: fix the spec or pass --allow-destructive to db apply',
+      );
+    }
+    if (due && found > 0) {
+      lines.push(
+        'take a backup first: specdesk admin backup <dir> --out <file> (or BACKUP_DIR), then db apply or serve --migrate',
+      );
+    }
+    return { code: due ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
   } finally {
     await db.close();
   }

@@ -143,10 +143,28 @@ and uploads to 1 MB (`AP006`). Nothing a visitor does survives a reset or a rest
 - **Restore:** `specdesk admin restore <app-dir> app.sdbackup` into an empty database:
   it migrates to the current spec, then inserts the rows (columns the spec dropped are
   listed and skipped) and the files, in one transaction. A database with tenants is refused (BK004).
-- **Upgrades:** the platform tables carry a version in `sd_core.meta`. A newer specdesk
-  upgrades an older database on start (`serve --migrate`) or with `db apply`; an older
-  specdesk refuses a newer database (`PL010`) and changes nothing. Take a backup first.
+- **Upgrades:** see [Upgrading](#upgrading) below.
 
 ```bash
 docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin backup /app --out /data/app.sdbackup
 ```
+
+## Upgrading
+
+The platform tables carry a version in `sd_core.meta` (the list is in `CHANGELOG.md`). A newer
+specdesk upgrades an older database; an older specdesk refuses a newer database (`PL010`) and
+changes nothing. Downgrades are not supported: go back by restoring a backup made by the older
+release.
+
+1. Check what would change, with the new release and the app folder:
+   `specdesk upgrade <app-dir> --check` (`--pglite <path>` or `DATABASE_URL`). It prints the
+   platform schema found and the current one, the app migrations still to apply and how many are
+   destructive, and changes nothing. Exit code 0 means up to date, 1 means changes are pending.
+2. Take a backup: `specdesk admin backup <app-dir> --out <file>` (or copy the newest file from
+   `BACKUP_DIR`).
+3. Apply: `specdesk db apply <app-dir>`, or start with `serve --migrate`. Platform tables and
+   app tables change in one transaction; a refused or failing change applies nothing. With
+   several processes, one takes the migration lock and the others wait.
+
+A database written by the Phase 8 build (platform schema 1) is kept as a test fixture and
+upgraded to the current schema on every test run.

@@ -154,7 +154,7 @@ CREATE INDEX IF NOT EXISTS login_failures_idx ON sd_core.login_failures (key, at
  * and audit transitions (Phase 8); 2: Phase 9; 3: outbox retries (faz-11/01); 4: outbox
  * responses (faz-11/02); 5: integrations (faz-11/03a); 6: key rate limits
  * (faz-11/03b); 7: shared rate limits (faz-13/04a). Raise it with every change to
- * PLATFORM_DDL.
+ * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
 export const PLATFORM_SCHEMA_VERSION = 7;
 

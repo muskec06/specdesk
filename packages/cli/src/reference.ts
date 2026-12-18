@@ -13,7 +13,7 @@ import { toOpenApi } from '@specdesk/server';
 import { loadSpecDir, schemaSummary, viewsSummary, workflowSummary } from '@specdesk/spec';
 import { ADMIN_USAGE } from './admin.js';
 import { DATA_USAGE } from './data.js';
-import { DB_USAGE } from './db.js';
+import { DB_USAGE, UPGRADE_USAGE } from './db.js';
 import { I18N_USAGE } from './i18n.js';
 import { USAGE, allCodes, run } from './index.js';
 import { JOBS_USAGE } from './jobs.js';
@@ -100,6 +100,7 @@ function cliPage(): string {
     ['scaffold', SCAFFOLD_USAGE],
     ['package, add', PACKAGE_USAGE],
     ['db', DB_USAGE],
+    ['upgrade', UPGRADE_USAGE],
     ['admin', ADMIN_USAGE],
     ['serve', SERVE_USAGE],
     ['render', RENDER_USAGE],

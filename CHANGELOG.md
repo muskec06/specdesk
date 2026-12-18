@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Upgrading
+- `specdesk upgrade <dir> --check` reports the platform schema, pending app migrations and
+  destructive changes before an upgrade; see "Upgrading" in the deploy guide.
+
+### Platform schema versions
+Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older databases.
+
+| Version | Since | Change |
+| --- | --- | --- |
+| 1 | Phase 8 | platform tables before `sd_core.meta` |
+| 2 | 0.1.0 (Phase 9) | `users.lang`, audit transitions, `sd_core.meta` |
+| 3 | Phase 11 | outbox retries |
+| 4 | Phase 11 | outbox responses |
+| 5 | Phase 11 | integrations (inbound keys, webhooks) |
+| 6 | Phase 11 | API key rate limits |
+| 7 | Phase 13 | rate limits and login failures shared between processes |
+
 ## 0.1.0 — 2026-12-15
 
 First release: the platform from spec to running app, built in Phases 0–9

@@ -14,7 +14,7 @@ import {
   type Diagnostic,
 } from '@specdesk/spec';
 import { adminCommand } from './admin.js';
-import { dbCommand } from './db.js';
+import { dbCommand, upgradeCommand } from './db.js';
 import { i18nCommand } from './i18n.js';
 import { printCommand, renderCommand } from './render.js';
 import { SCAFFOLD_USAGE, scaffoldCommand } from './scaffold.js';
@@ -55,6 +55,8 @@ export const USAGE = [
   '  add <app> <package>[@<range>]  use a package in an app (app.yaml use), then check',
   '  db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]',
   '                                 migrate a database to the spec (or DATABASE_URL)',
+  '  upgrade <dir> --check [--pglite <path>]',
+  '                                 what upgrading the database would change; changes nothing',
   '  admin <command>                tenants, users, members, API keys (run for usage)',
   '  render --text <dir> [<route>] [--as <role>] [--lang tr]',
   '                                 print a screen as text (sample data unless --pglite --user)',
@@ -82,6 +84,7 @@ const COMMANDS = [
   'package',
   'add',
   'db',
+  'upgrade',
   'admin',
   'openapi',
   'print',
@@ -132,6 +135,8 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
       return addCommand(rest);
     case 'db':
       return dbCommand(rest);
+    case 'upgrade':
+      return upgradeCommand(rest);
     case 'scaffold':
       return rest.length ? scaffoldCommand(rest) : ok(SCAFFOLD_USAGE);
     case 'openapi':

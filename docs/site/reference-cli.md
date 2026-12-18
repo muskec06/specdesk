@@ -18,6 +18,8 @@ usage: specdesk <command>
   add <app> <package>[@<range>]  use a package in an app (app.yaml use), then check
   db plan|apply <dir> [--pglite <path>] [--allow-destructive] [--sql]
                                  migrate a database to the spec (or DATABASE_URL)
+  upgrade <dir> --check [--pglite <path>]
+                                 what upgrading the database would change; changes nothing
   admin <command>                tenants, users, members, API keys (run for usage)
   render --text <dir> [<route>] [--as <role>] [--lang tr]
                                  print a screen as text (sample data unless --pglite --user)
@@ -62,6 +64,15 @@ usage: specdesk package new <dir> [--name <name>]   start a package (specdesk.ya
 ```text
 usage: specdesk db <plan|apply> <dir> [--pglite <path>] [--allow-destructive] [--sql]
   database: --pglite <path> (local file database) or DATABASE_URL
+```
+
+## upgrade
+
+```text
+usage: specdesk upgrade <dir> --check [--pglite <path>]
+  reports what upgrading the database to this specdesk would change; changes nothing
+  database: --pglite <path> (local file database) or DATABASE_URL
+  exit code: 0 up to date, 1 changes pending (apply with db apply or serve --migrate)
 ```
 
 ## admin
