@@ -87,6 +87,18 @@
                         },
                         "theme": {
                           "type": "object"
+                        },
+                        "sso": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "password": {
+                          "type": "boolean",
+                          "description": "false: password sign-in is off"
                         }
                       }
                     }
@@ -180,6 +192,16 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "description": "Password sign-in is off (AU008)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
           },
@@ -192,6 +214,70 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/_auth/oidc/start": {
+      "get": {
+        "operationId": "oidc_start",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Browser sign-in with the OpenID Connect provider (when OIDC_ISSUER is set)",
+        "security": [],
+        "parameters": [
+          {
+            "name": "next",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "path after sign-in"
+          },
+          {
+            "name": "tenant",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the provider's sign-in page"
+          }
+        }
+      }
+    },
+    "/_auth/oidc/callback": {
+      "get": {
+        "operationId": "oidc_callback",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Return from the provider; sets the session cookie, or redirects to /?sso_error=",
+        "security": [],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to next, or to /?sso_error=AU009|AU010"
           }
         }
       }

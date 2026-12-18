@@ -222,6 +222,9 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AU005 | roles beyond this token | a key may only get roles the current token has |
 | AU006 | admin only | sign in as a user with the admin role |
 | AU007 | rate limit of the key | wait retry-after seconds; an admin can raise the key limit |
+| AU008 | password sign-in is off | sign in with the identity provider (PASSWORD_LOGIN=false) |
+| AU009 | provider sign-in failed | try again; the server log names the failed check |
+| AU010 | no account for this identity | an admin adds the user, or sets OIDC_AUTO_CREATE to a role |
 
 ## AP — API
 

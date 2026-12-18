@@ -12,6 +12,8 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/_brand` | App name and theme for the login page (public) |
 | GET | `/api/v1/openapi.json` | This document |
 | POST | `/api/v1/_auth/login` | Sign in; sets the session cookie and returns the session token |
+| GET | `/api/v1/_auth/oidc/start` | Browser sign-in with the OpenID Connect provider (when OIDC_ISSUER is set) |
+| GET | `/api/v1/_auth/oidc/callback` | Return from the provider; sets the session cookie, or redirects to /?sso_error= |
 | POST | `/api/v1/_auth/logout` | Revoke the current token and clear the cookie |
 | GET | `/api/v1/_auth/me` | The current user, tenant and roles |
 | GET | `/api/v1/_auth/members` | Active users of this tenant (id, email, full_name) |

@@ -37,6 +37,21 @@ export const API_CODES = {
     title: 'rate limit of the key',
     hint: 'wait retry-after seconds; an admin can raise the key limit',
   },
+  AU008: {
+    status: 403,
+    title: 'password sign-in is off',
+    hint: 'sign in with the identity provider (PASSWORD_LOGIN=false)',
+  },
+  AU009: {
+    status: 401,
+    title: 'provider sign-in failed',
+    hint: 'try again; the server log names the failed check',
+  },
+  AU010: {
+    status: 403,
+    title: 'no account for this identity',
+    hint: 'an admin adds the user, or sets OIDC_AUTO_CREATE to a role',
+  },
   AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
   AP002: {
     status: 428,

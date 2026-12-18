@@ -123,6 +123,11 @@ export function createPlatform(db: Db) {
       return { id, name };
     },
 
+    /** Every tenant, oldest first. */
+    async listTenants(): Promise<Tenant[]> {
+      return db.query<Tenant>(sql`SELECT id, name FROM sd_core.tenants ORDER BY created_at, id`);
+    },
+
     async createUser(input: {
       email: string;
       password?: string;

@@ -509,8 +509,40 @@ const AUTH_PATHS: Json = {
         '400': ERRORS['400'],
         '401': ERRORS['401'],
         '422': ERRORS['422'],
+        '403': errorResponse('Password sign-in is off (AU008)'),
         '429': errorResponse('Too many failed attempts (Retry-After header)'),
       },
+    },
+  },
+  '/_auth/oidc/start': {
+    get: {
+      operationId: 'oidc_start',
+      tags: ['auth'],
+      summary: 'Browser sign-in with the OpenID Connect provider (when OIDC_ISSUER is set)',
+      security: [],
+      parameters: [
+        {
+          name: 'next',
+          in: 'query',
+          schema: { type: 'string' },
+          description: 'path after sign-in',
+        },
+        { name: 'tenant', in: 'query', schema: { type: 'string', format: 'uuid' } },
+      ],
+      responses: { '302': { description: "Redirect to the provider's sign-in page" } },
+    },
+  },
+  '/_auth/oidc/callback': {
+    get: {
+      operationId: 'oidc_callback',
+      tags: ['auth'],
+      summary: 'Return from the provider; sets the session cookie, or redirects to /?sso_error=',
+      security: [],
+      parameters: [
+        { name: 'code', in: 'query', schema: { type: 'string' } },
+        { name: 'state', in: 'query', schema: { type: 'string' } },
+      ],
+      responses: { '302': { description: 'Redirect to next, or to /?sso_error=AU009|AU010' } },
     },
   },
   '/_auth/logout': {
@@ -850,7 +882,12 @@ export function toOpenApi(model: SpecModel): Json {
             properties: {
               data: {
                 type: 'object',
-                properties: { label: { type: 'object' }, theme: { type: 'object' } },
+                properties: {
+                  label: { type: 'object' },
+                  theme: { type: 'object' },
+                  sso: { type: 'object', properties: { name: { type: 'string' } } },
+                  password: { type: 'boolean', description: 'false: password sign-in is off' },
+                },
               },
             },
           }),

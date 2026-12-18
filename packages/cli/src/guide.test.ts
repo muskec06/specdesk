@@ -56,6 +56,7 @@ describe('agent guide (llms.txt)', () => {
     for (const f of sources(join(ROOT, 'packages')))
       for (const m of readFileSync(f, 'utf8').matchAll(/'([A-Z]{2}\d{3})'/g)) used.add(m[1]!);
     used.delete('XX001'); // the placeholder in hook stubs
+    for (const alg of ['RS256', 'ES256']) used.delete(alg); // JWT algorithms (oidc.ts)
     expect([...used].filter((c) => !codes.has(c))).toEqual([]);
     const families = text.slice(text.indexOf('## Code families'), text.indexOf('## Routes'));
     const named = new Set([...families.matchAll(/\b([A-Z]{2})\b/g)].map((m) => m[1]!));

@@ -196,6 +196,8 @@ export async function serveCommand(
       trustProxy: config.trustProxy,
       emailOutbox: config.mail !== undefined,
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,
+      ...(config.oidc ? { oidc: { ...config.oidc, publicUrl: config.publicUrl! } } : {}),
+      ...(config.passwordLogin ? {} : { passwordLogin: false }),
       ...(opts.version ? { version: opts.version } : {}),
       ...(uiDir ? { uiDir } : {}),
       ...(componentsDir ? { componentsDir } : {}),
@@ -243,6 +245,10 @@ export async function serveCommand(
   if (model.app.webhooks?.length)
     notes.push(`webhooks: ${model.app.webhooks.map((w) => w.name).join(', ')}`);
   if (config.mail) notes.push(`mail: ${redactUrl(config.mail.url)} from ${config.mail.from}`);
+  if (config.oidc)
+    notes.push(
+      `sign-in: ${config.oidc.name} (${config.oidc.issuer})${config.passwordLogin ? '' : ', passwords off'}`,
+    );
   else {
     const queued = await queuedEmails(db);
     if (queued) notes.push(`warning: ${queued} queued email(s) wait; SMTP_URL is not set`);

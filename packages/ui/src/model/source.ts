@@ -83,6 +83,10 @@ export interface Session {
 export interface Brand {
   label: I18nText;
   theme?: ThemeDef;
+  /** Sign-in with an OpenID Connect provider is on (faz-13/01). */
+  sso?: { name: string };
+  /** false: password sign-in is off. */
+  password?: false;
 }
 
 export interface DemoInfo {
@@ -243,6 +247,8 @@ export interface AppSource extends DataSource {
   /** URL of a file in the app's `assets/` folder, e.g. the company logo (GET /_app-assets/..). */
   assetUrl?(path: string): string;
   login(email: string, password: string, tenant?: string): Promise<Session>;
+  /** Where the browser starts provider sign-in (GET /_auth/oidc/start); `next` is the path after it. */
+  ssoUrl?(next: string): string;
   /** App name and theme before sign-in (GET /_brand); null when the server has none. */
   brand?(): Promise<Brand | null>;
   /** Demo mode (GET /_demo, D-123); null when the server is not a demo. */
@@ -517,6 +523,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async login(email, password, tenant) {
       const body = tenant ? { email, password, tenant } : { email, password };
       return (await call<{ data: Session }>('POST', '/_auth/login', body)).data;
+    },
+    ssoUrl(next) {
+      return `${base}/_auth/oidc/start?next=${encodeURIComponent(next)}`;
     },
     async brand() {
       try {

@@ -11,6 +11,7 @@ describe('serve settings (D-119)', () => {
       host: '127.0.0.1',
       logLevel: 'warn',
       trustProxy: false,
+      passwordLogin: true,
     });
     const env = {
       PORT: '8080',
@@ -29,6 +30,7 @@ describe('serve settings (D-119)', () => {
       publicUrl: 'https://erp.example.com',
       logLevel: 'info',
       trustProxy: 1,
+      passwordLogin: true,
     });
     expect(serveConfig({ port: '9000', pglite: 'memory://', files: 'f' }, env)).toMatchObject({
       port: 9000,
@@ -55,6 +57,38 @@ describe('serve settings (D-119)', () => {
     });
   });
 
+  it('reads the OIDC settings and refuses incomplete ones', () => {
+    const env = {
+      PUBLIC_URL: 'https://erp.example.com',
+      OIDC_ISSUER: 'https://id.example.com/realms/acme/',
+      OIDC_CLIENT_ID: 'specdesk',
+      OIDC_CLIENT_SECRET: 'top-secret',
+      OIDC_NAME: 'Keycloak',
+      OIDC_AUTO_CREATE: 'requester',
+      PASSWORD_LOGIN: 'false',
+    };
+    const c = serveConfig({}, env);
+    expect(c).toMatchObject({
+      oidc: {
+        issuer: 'https://id.example.com/realms/acme',
+        clientId: 'specdesk',
+        clientSecret: 'top-secret',
+        name: 'Keycloak',
+        autoCreateRole: 'requester',
+      },
+      passwordLogin: false,
+    });
+    const text = configText(c as never);
+    expect(text).not.toContain('top-secret');
+    expect(text).toContain('OIDC_CLIENT_SECRET ***');
+    const err = (e: Record<string, string>) => (serveConfig({}, e) as { error: string }).error;
+    expect(err({ ...env, OIDC_CLIENT_ID: '' })).toMatch(/^OIDC_CLIENT_ID is required/);
+    expect(err({ ...env, PUBLIC_URL: '' })).toMatch(/^PUBLIC_URL is required with OIDC_ISSUER/);
+    expect(err({ ...env, OIDC_ISSUER: 'id.example.com' })).toMatch(/^invalid OIDC_ISSUER/);
+    expect(err({ PASSWORD_LOGIN: 'false' })).toMatch(/needs OIDC_ISSUER/);
+    expect(err({ PASSWORD_LOGIN: 'no' })).toMatch(/^invalid PASSWORD_LOGIN/);
+  });
+
   it('prints the settings without secrets', async () => {
     expect(redactUrl('postgres://app:s3cret@db:5432/app')).toBe('postgres://app:***@db:5432/app');
     expect(redactUrl('postgres://db/app')).toBe('postgres://db/app');
@@ -75,6 +109,12 @@ describe('serve settings (D-119)', () => {
       'SMTP_URL     -',
       'MAIL_FROM    -',
       'WEBHOOK_ALLOW_PRIVATE false',
+      'OIDC_ISSUER  -',
+      'OIDC_CLIENT_ID -',
+      'OIDC_CLIENT_SECRET -',
+      'OIDC_NAME    -',
+      'OIDC_AUTO_CREATE -',
+      'PASSWORD_LOGIN true',
     ]);
     expect(configText(serveConfig({ pglite: '.data/dev' }, {}) as never)).toContain(
       'DATABASE_URL (pglite .data/dev)',

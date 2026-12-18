@@ -22,6 +22,18 @@ export interface ServeConfig {
   mail?: MailConfig;
   /** Webhooks may call private and loopback addresses (faz-11/02). */
   webhookAllowPrivate?: boolean;
+  /** Sign-in with an OpenID Connect provider (faz-13/01); off when OIDC_ISSUER is unset. */
+  oidc?: OidcConfig;
+  /** false: only the identity provider signs users in. */
+  passwordLogin: boolean;
+}
+
+export interface OidcConfig {
+  issuer: string;
+  clientId: string;
+  clientSecret?: string;
+  name: string;
+  autoCreateRole?: string;
 }
 
 export interface MailConfig {
@@ -57,6 +69,16 @@ export const SETTINGS: readonly Setting[] = [
     default: 'false',
     about: 'true: webhooks may call private and loopback addresses',
   },
+  { env: 'OIDC_ISSUER', default: '-', about: 'OpenID Connect provider; needs PUBLIC_URL' },
+  { env: 'OIDC_CLIENT_ID', default: '-', about: 'client id at the provider' },
+  { env: 'OIDC_CLIENT_SECRET', default: '-', about: 'client secret (confidential clients)' },
+  { env: 'OIDC_NAME', default: 'SSO', about: 'provider name on the sign-in button' },
+  {
+    env: 'OIDC_AUTO_CREATE',
+    default: '-',
+    about: 'role for unknown users (one tenant only); else refused',
+  },
+  { env: 'PASSWORD_LOGIN', default: 'true', about: 'false: provider sign-in only' },
   {
     env: 'SPECDESK_PACKAGES',
     default: '-',
@@ -113,6 +135,23 @@ export function serveConfig(
   )
     return { error: 'MAIL_FROM is required with SMTP_URL (like specdesk@example.com)' };
 
+  const issuer = pick(undefined, 'OIDC_ISSUER');
+  const clientId = pick(undefined, 'OIDC_CLIENT_ID');
+  const clientSecret = pick(undefined, 'OIDC_CLIENT_SECRET');
+  const autoCreateRole = pick(undefined, 'OIDC_AUTO_CREATE');
+  if (issuer !== undefined) {
+    if (!/^https?:\/\/[^\s/]+/.test(issuer))
+      return { error: `invalid OIDC_ISSUER '${issuer}' (like https://id.example.com/realms/acme)` };
+    if (!clientId) return { error: 'OIDC_CLIENT_ID is required with OIDC_ISSUER' };
+    if (publicUrl === undefined)
+      return { error: 'PUBLIC_URL is required with OIDC_ISSUER (the callback address)' };
+  }
+  const pw = (env['PASSWORD_LOGIN'] ?? '').trim();
+  if (pw !== '' && pw !== 'true' && pw !== 'false')
+    return { error: `invalid PASSWORD_LOGIN '${pw}' (true or false)` };
+  if (pw === 'false' && issuer === undefined)
+    return { error: 'PASSWORD_LOGIN=false needs OIDC_ISSUER, or nobody can sign in' };
+
   const databaseUrl = pick(undefined, 'DATABASE_URL');
   const filesDir = pick(flags.files, 'FILES_DIR');
   return {
@@ -126,6 +165,18 @@ export function serveConfig(
     trustProxy,
     ...(smtpUrl !== undefined ? { mail: { url: smtpUrl, from: from! } } : {}),
     ...(env['WEBHOOK_ALLOW_PRIVATE'] === 'true' ? { webhookAllowPrivate: true } : {}),
+    ...(issuer !== undefined
+      ? {
+          oidc: {
+            issuer: issuer.replace(/\/+$/, ''),
+            clientId: clientId!,
+            ...(clientSecret !== undefined ? { clientSecret } : {}),
+            name: pick(undefined, 'OIDC_NAME') ?? 'SSO',
+            ...(autoCreateRole !== undefined ? { autoCreateRole } : {}),
+          },
+        }
+      : {}),
+    passwordLogin: pw !== 'false',
   };
 }
 
@@ -150,6 +201,12 @@ export function configText(c: ServeConfig): string {
     ['SMTP_URL', c.mail ? redactUrl(c.mail.url) : '-'],
     ['MAIL_FROM', c.mail?.from ?? '-'],
     ['WEBHOOK_ALLOW_PRIVATE', String(c.webhookAllowPrivate ?? false)],
+    ['OIDC_ISSUER', c.oidc?.issuer ?? '-'],
+    ['OIDC_CLIENT_ID', c.oidc?.clientId ?? '-'],
+    ['OIDC_CLIENT_SECRET', c.oidc?.clientSecret ? '***' : '-'],
+    ['OIDC_NAME', c.oidc?.name ?? '-'],
+    ['OIDC_AUTO_CREATE', c.oidc?.autoCreateRole ?? '-'],
+    ['PASSWORD_LOGIN', String(c.passwordLogin)],
   ];
   return rows.map(([k, v]) => `${k.length < 13 ? k.padEnd(13) : `${k} `}${v}`).join('\n');
 }

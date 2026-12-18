@@ -68,6 +68,8 @@ export const PUBLIC_ROUTES = new Set([
   '/_demo',
   '/_demo/login',
   '/_brand',
+  '/_auth/oidc/start',
+  '/_auth/oidc/callback',
 ]);
 
 /** /_auth routes: login, logout, me and API keys (D-039). */
@@ -83,8 +85,12 @@ export function authRoutes(
   secureCookies = false,
   /** Demo mode (D-123): no API keys. */
   noKeys = false,
+  /** PASSWORD_LOGIN=false (faz-13/01): only the identity provider signs users in. */
+  passwordLogin = true,
 ): void {
   api.post('/_auth/login', async (req, reply: FastifyReply) => {
+    if (!passwordLogin)
+      throw new ApiError('login', 'AU008', 'password sign-in is off; use the identity provider');
     const b = body(req);
     const email = str(b['email'])?.trim().toLowerCase() ?? '';
     const password = str(b['password']) ?? '';

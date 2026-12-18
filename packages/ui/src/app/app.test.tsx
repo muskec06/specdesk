@@ -78,6 +78,31 @@ describe('sign in', () => {
     expect(screen.queryByText(/Demo with sample data/)).toBeNull();
   });
 
+  it('offers provider sign-in and shows why it failed (faz-13/01)', async () => {
+    window.history.replaceState(null, '', '/o/purchase_order?sso_error=AU010');
+    const source = fake(['buyer']);
+    source.brand = () => Promise.resolve({ label: model.app.label, sso: { name: 'Keycloak' } });
+    source.ssoUrl = (next) => `/api/v1/_auth/oidc/start?next=${encodeURIComponent(next)}`;
+    render(<App source={source} initialPath="/" />);
+    const link = await screen.findByRole('link', { name: 'Sign in with Keycloak' });
+    expect(link.getAttribute('href')).toBe('/api/v1/_auth/oidc/start?next=%2Fo%2Fpurchase_order');
+    expect(screen.getByText(/has no access to this app/)).toBeTruthy();
+    expect(window.location.search).toBe('');
+    expect(screen.getByLabelText('Email')).toBeTruthy();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('hides the password form when password sign-in is off', async () => {
+    const source = fake(['buyer']);
+    source.brand = () =>
+      Promise.resolve({ label: model.app.label, sso: { name: 'SSO' }, password: false });
+    source.ssoUrl = () => '/api/v1/_auth/oidc/start?next=%2F';
+    render(<App source={source} initialPath="/" />);
+    await screen.findByRole('link', { name: 'Sign in with SSO' });
+    expect(screen.queryByLabelText('Email')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+  });
+
   it('signs out back to the login page', async () => {
     const source = fake(['buyer'], true);
     render(<App source={source} initialPath="/" />);

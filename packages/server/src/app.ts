@@ -33,6 +33,7 @@ import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
+import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
 import { SESSION_TTL_SECONDS } from '@specdesk/core';
 import {
   API_PREFIX,
@@ -85,6 +86,10 @@ export interface ServerOptions {
   packageAssets?: { name: string; dir: string }[];
   /** Bundled component views (components.js/.css), served at /_app-components/; off when unset. */
   componentsDir?: string;
+  /** Sign-in with an OpenID Connect provider (faz-13/01); off when unset. */
+  oidc?: OidcOptions;
+  /** false: POST /_auth/login is refused (PASSWORD_LOGIN=false). */
+  passwordLogin?: boolean;
 }
 
 declare module 'fastify' {
@@ -240,6 +245,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   });
 
   const keyLimiter = opts.keyLimiter ?? new KeyRateLimiter();
+  const oidc = opts.oidc ? new OidcClient(opts.oidc) : undefined;
   await app.register(
     async (api) => {
       api.addHook('onRequest', async (req, reply) => {
@@ -275,7 +281,17 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         model.app.languages,
         opts.secureCookies ?? false,
         opts.demo !== undefined,
+        opts.passwordLogin ?? true,
       );
+      if (oidc)
+        oidcRoutes(
+          api,
+          platform,
+          oidc,
+          (req, token, maxAge) => cookie(req, token, maxAge, opts.secureCookies ?? false),
+          opts.secureCookies ?? false,
+          (e) => app.log.warn(`oidc: ${(e as Error).message}`),
+        );
       if (opts.studio) studioRoutes(api, opts.studio);
       integrationRoutes(api, db, opts.demo !== undefined);
 
@@ -298,7 +314,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       api.get('/_spec', async () => model);
       // Name and theme for the login page (faz-12/01): public, nothing else of the spec.
       api.get('/_brand', async () => ({
-        data: { label: model.app.label, ...(model.app.theme ? { theme: model.app.theme } : {}) },
+        data: {
+          label: model.app.label,
+          ...(model.app.theme ? { theme: model.app.theme } : {}),
+          ...(oidc ? { sso: { name: oidc.opts.name ?? 'SSO' } } : {}),
+          ...(opts.passwordLogin === false ? { password: false } : {}),
+        },
       }));
       api.get('/openapi.json', async () => openapi);
 

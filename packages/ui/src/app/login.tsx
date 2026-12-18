@@ -27,6 +27,22 @@ export function tenantChoices(message: string): { id: string; name: string }[] {
   }));
 }
 
+/** Message of a failed provider sign-in (`?sso_error=` from the server, faz-13/01). */
+export function ssoError(search: string, lang: Lang): string | undefined {
+  const code = new URLSearchParams(search).get('sso_error');
+  if (!code) return undefined;
+  return t(code === 'AU010' ? 'login.ssoUnknown' : 'login.ssoFailed', lang);
+}
+
+/** The current path without `sso_error`, where provider sign-in comes back to. */
+function here(): string {
+  const loc = globalThis.location;
+  if (!loc) return '/';
+  const q = new URLSearchParams(loc.search);
+  q.delete('sso_error');
+  return loc.pathname + (q.size ? `?${q}` : '');
+}
+
 export interface LoginPageProps {
   source: AppSource;
   lang: Lang;
@@ -39,7 +55,10 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
   const [password, setPassword] = useState('');
   const [tenant, setTenant] = useState('');
   const [tenants, setTenants] = useState<{ id: string; name: string }[]>([]);
-  const [error, setError] = useState<string[]>([]);
+  const [error, setError] = useState<string[]>(() => {
+    const m = ssoError(globalThis.location?.search ?? '', lang);
+    return m ? [m] : [];
+  });
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   const [brand, setBrand] = useState<Brand | null>(null);
@@ -55,10 +74,16 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
       .brand?.()
       .then((b) => live && setBrand(b))
       .catch(() => undefined);
+    // The error is shown once; a reload should not repeat it.
+    const loc = globalThis.location;
+    if (loc?.search.includes('sso_error='))
+      globalThis.history?.replaceState(null, '', here() + loc.hash);
     return () => {
       live = false;
     };
   }, [source]);
+  const sso = brand?.sso && source.ssoUrl ? brand.sso : undefined;
+  const passwords = brand?.password !== false;
 
   async function demoSignIn(role: string): Promise<void> {
     setBusy(true);
@@ -136,46 +161,64 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
             <p className="text-xs text-muted">{t('login.or', lang)}</p>
           </section>
         ) : null}
-        <label className="flex flex-col gap-1 text-sm">
-          {t('login.email', lang)}
-          <Input
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t('login.password', lang)}
-          <Input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {tenants.length ? (
-          <label className="flex flex-col gap-1 text-sm">
-            {t('login.tenant', lang)}
-            <select
-              className="h-row rounded-sd-sm border border-border bg-surface px-pad"
-              value={tenant}
-              onChange={(e) => setTenant(e.target.value)}
-            >
-              {tenants.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        {sso ? (
+          <section className="flex flex-col gap-2">
+            <Button asChild variant="primary">
+              <a href={source.ssoUrl!(here())}>{t('login.sso', lang, { name: sso.name })}</a>
+            </Button>
+            {passwords ? <p className="text-xs text-muted">{t('login.ssoOr', lang)}</p> : null}
+          </section>
+        ) : null}
+        {passwords ? (
+          <>
+            <label className="flex flex-col gap-1 text-sm">
+              {t('login.email', lang)}
+              <Input
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {t('login.password', lang)}
+              <Input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+            {tenants.length ? (
+              <label className="flex flex-col gap-1 text-sm">
+                {t('login.tenant', lang)}
+                <select
+                  className="h-row rounded-sd-sm border border-border bg-surface px-pad"
+                  value={tenant}
+                  onChange={(e) => setTenant(e.target.value)}
+                >
+                  {tenants.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+          </>
         ) : null}
         {error.length ? <ErrorState lang={lang} lines={error} /> : null}
-        <Button type="submit" variant={demo?.roles.length ? 'secondary' : 'primary'} loading={busy}>
-          {t('action.signIn', lang)}
-        </Button>
+        {passwords ? (
+          <Button
+            type="submit"
+            variant={demo?.roles.length || sso ? 'secondary' : 'primary'}
+            loading={busy}
+          >
+            {t('action.signIn', lang)}
+          </Button>
+        ) : null}
       </form>
     </main>
   );
