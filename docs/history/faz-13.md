@@ -15,3 +15,10 @@ Older handoff notes of Phase 13 (moved from STATUS.md).
 - Run: npx vitest run packages/core/src/backup/schedule.test.ts
 - Decision: D-160
 - Open: the Docker image with BACKUP_DIR is not tried here (no Docker in the container); a backup holds the whole database in memory per table, as admin backup always did
+
+### faz-13/03a-metrics — done (b5b624d)
+- Has: server metrics.ts (RequestMetrics, databaseMetrics, metricsRoute; BUCKETS), app.ts `requestId` + genReqId + x-request-id header + onResponse observer; core Db.stats() (pg pool counts, PoolStats); cli METRICS / METRICS_TOKEN + serve note; deploy docs "Monitoring"
+- Next step uses: createServer hooks (onRequest/onResponse, req.id), Db wrapper for query spans (core db/types.ts), serveConfig for OTEL_EXPORTER_OTLP_ENDPOINT
+- Run: npx vitest run packages/server/src/metrics.test.ts
+- Decision: D-161
+- Open: request counters reset when the studio reloads the server (a new app instance); not scraped by a real Prometheus here

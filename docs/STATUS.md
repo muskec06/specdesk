@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-13/04b
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-13/05
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-13-ara.md](reports/2026-12-18-faz-13-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
@@ -36,11 +36,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-metrics](steps/faz-13/03a-metrics.md) | done | b5b624d |
 | [03b-tracing](steps/faz-13/03b-tracing.md) | done | 673f972 |
 | [04a-shared-state](steps/faz-13/04a-shared-state.md) | done | ae0a35b |
-| [04b-replicas-example](steps/faz-13/04b-replicas-example.md) | pending | |
+| [04b-replicas-example](steps/faz-13/04b-replicas-example.md) | done | 3469909 |
 | [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | pending | |
 | [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-13/04b-replicas-example — done (1d91858, 3469909)
+- Has: deploy/replicas (compose: db, specdesk-a/b via YAML anchor, Caddy with health checks and retry; Caddyfile), scripts/e2e-replicas.sh (nightly e2e job), deploy docs "Several processes", config.test guard for compose settings; fix: component build uses its own tsconfig (image), ui-smoke and e2e-integrations follow Phase 12
+- Next step uses: core migrate (applyMigration, planMigration, MIGRATE_LOCK), platform schema versions (PLATFORM_SCHEMA_VERSION 7), backup/restore, docs/site/deploy.md "Backup, restore and upgrades"
+- Run: dockerd & then docker build --secret id=ca,src=/root/.ccr/ca-bundle.crt -t specdesk:dev . && scripts/e2e-replicas.sh (Docker works in this container)
+- Decision: D-164, D-165
+- Open: the nightly run on GitHub with these fixes is not seen yet (dispatched after push)
 
 ### faz-13/04a-shared-state — done (ae0a35b)
 - Has: core platform/limits.ts (createRateStore: hit, failures, addFailure, clearFailures), tables sd_core.rate_windows + login_failures (platform schema 7, skipped by backups), migrate/store.ts MIGRATE_LOCK; server LoginLimiter/KeyRateLimiter/WriteLimiter async with an optional store (app.ts passes the shared one); multiprocess.test.ts; deploy docs "Several processes"
@@ -55,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/server/src/tracing.test.ts
 - Decision: D-162
 - Open: job runs and outbox sends are not traced (only requests); not tried with a real collector
-
-### faz-13/03a-metrics — done (b5b624d)
-- Has: server metrics.ts (RequestMetrics, databaseMetrics, metricsRoute; BUCKETS), app.ts `requestId` + genReqId + x-request-id header + onResponse observer; core Db.stats() (pg pool counts, PoolStats); cli METRICS / METRICS_TOKEN + serve note; deploy docs "Monitoring"
-- Next step uses: createServer hooks (onRequest/onResponse, req.id), Db wrapper for query spans (core db/types.ts), serveConfig for OTEL_EXPORTER_OTLP_ENDPOINT
-- Run: npx vitest run packages/server/src/metrics.test.ts
-- Decision: D-161
-- Open: request counters reset when the studio reloads the server (a new app instance); not scraped by a real Prometheus here
 
 ## Tried and dropped
 - (none)
