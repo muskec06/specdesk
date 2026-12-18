@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { SESSION_TTL_SECONDS, type Platform } from '@specdesk/core';
+import { SESSION_TTL_SECONDS, type Platform, type RateStore } from '@specdesk/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { SESSION_COOKIE } from './constants.js';
 import { ADMIN_ROLE } from './integrations.js';
@@ -8,28 +8,42 @@ import { ApiError } from './errors.js';
 /** Failed logins allowed per email + IP within the window (D-039). */
 export const LOGIN_LIMIT = { attempts: 5, windowMs: 15 * 60 * 1000 } as const;
 
-/** In-memory failure counter; resets on success or when the window passes. */
+/**
+ * Failure counter; resets on success or when the window passes. With a store the counts
+ * live in PostgreSQL and every server process shares them (faz-13/04a); else in memory.
+ */
 export class LoginLimiter {
   private readonly fails = new Map<string, number[]>();
 
   constructor(
     private readonly limit: { attempts: number; windowMs: number } = LOGIN_LIMIT,
     private readonly now: () => number = Date.now,
+    private readonly store?: RateStore,
   ) {}
 
   /** Seconds until another attempt is allowed, or 0. */
-  blockedFor(key: string): number {
-    const recent = this.recent(key);
-    if (recent.length < this.limit.attempts) return 0;
-    return Math.ceil((recent[0]! + this.limit.windowMs - this.now()) / 1000);
+  async blockedFor(key: string): Promise<number> {
+    let count: number;
+    let oldest: number | null;
+    if (this.store) {
+      ({ count, oldest } = await this.store.failures(key, this.now() - this.limit.windowMs));
+    } else {
+      const recent = this.recent(key);
+      count = recent.length;
+      oldest = recent[0] ?? null;
+    }
+    if (count < this.limit.attempts || oldest === null) return 0;
+    return Math.ceil((oldest + this.limit.windowMs - this.now()) / 1000);
   }
 
-  fail(key: string): void {
-    this.fails.set(key, [...this.recent(key), this.now()]);
+  async fail(key: string): Promise<void> {
+    if (this.store) await this.store.addFailure(key, this.now());
+    else this.fails.set(key, [...this.recent(key), this.now()]);
   }
 
-  clear(key: string): void {
-    this.fails.delete(key);
+  async clear(key: string): Promise<void> {
+    if (this.store) await this.store.clearFailures(key);
+    else this.fails.delete(key);
   }
 
   private recent(key: string): number[] {
@@ -95,14 +109,14 @@ export function authRoutes(
     const email = str(b['email'])?.trim().toLowerCase() ?? '';
     const password = str(b['password']) ?? '';
     const key = `${email}|${req.ip}`;
-    const wait = limiter.blockedFor(key);
+    const wait = await limiter.blockedFor(key);
     if (wait > 0) {
       reply.header('retry-after', String(wait));
       throw new ApiError('login', 'AU004', `too many failed logins; retry in ${wait} s`);
     }
     const user = email && password ? await platform.checkPassword(email, password) : undefined;
     if (!user) {
-      limiter.fail(key);
+      await limiter.fail(key);
       throw new ApiError('login', 'AU002', 'email or password is wrong');
     }
     const tenants = await platform.tenantsOf(user.id);
@@ -121,7 +135,7 @@ export function authRoutes(
           : `choose a tenant: ${tenants.map((t) => `${t.id} (${t.name})`).join(', ')}`,
       );
     }
-    limiter.clear(key);
+    await limiter.clear(key);
     const issued = await platform.issueToken(tenant.id, user.id, { kind: 'session' });
     reply.header('set-cookie', cookie(req, issued.token, SESSION_TTL_SECONDS, secureCookies));
     return {

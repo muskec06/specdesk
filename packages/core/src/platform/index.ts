@@ -30,3 +30,4 @@ export {
   type IntegrationOptions,
   type Integrations,
 } from './integrations.js';
+export { createRateStore, type RateStore } from './limits.js';

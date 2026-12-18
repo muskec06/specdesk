@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import {
   DataError,
   createPlatform,
+  createRateStore,
   createRecordService,
   type Hooks,
   type PdfRenderer,
@@ -33,7 +34,7 @@ import type { ObjectDef, SpecModel } from '@specdesk/spec';
 import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import { LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
+import { LOGIN_LIMIT, LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
 import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
 import { RequestMetrics, metricsRoute, type MetricsOptions } from './metrics.js';
 import { parseTraceparent, type Span, type Tracer } from './tracing.js';
@@ -299,7 +300,9 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     return reply.code(status).send({ errors });
   });
 
-  const keyLimiter = opts.keyLimiter ?? new KeyRateLimiter();
+  // Shared by every server process on this database (faz-13/04a).
+  const rates = createRateStore(db);
+  const keyLimiter = opts.keyLimiter ?? new KeyRateLimiter(Date.now, rates);
   const oidc = opts.oidc ? new OidcClient(opts.oidc) : undefined;
   await app.register(
     async (api) => {
@@ -310,7 +313,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         if (!ctx)
           throw new ApiError('token', 'AU001', token ? 'token is invalid or expired' : 'no token');
         if (ctx.rateLimit) {
-          const wait = keyLimiter.take(ctx.tokenId, ctx.rateLimit);
+          const wait = await keyLimiter.take(ctx.tokenId, ctx.rateLimit);
           if (wait > 0) {
             reply.header('retry-after', String(wait));
             throw new ApiError('token', 'AU007', `over ${ctx.rateLimit} requests a minute`);
@@ -325,13 +328,17 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         req.auth = { tokenId: ctx.tokenId, kind: ctx.kind };
       });
       if (opts.demo)
-        demoRoutes(api, platform, opts.demo, (req, token) =>
-          cookie(req, token, SESSION_TTL_SECONDS, opts.secureCookies ?? false),
+        demoRoutes(
+          api,
+          platform,
+          opts.demo,
+          (req, token) => cookie(req, token, SESSION_TTL_SECONDS, opts.secureCookies ?? false),
+          rates,
         );
       authRoutes(
         api,
         platform,
-        opts.limiter ?? new LoginLimiter(),
+        opts.limiter ?? new LoginLimiter(LOGIN_LIMIT, Date.now, rates),
         opts.studio ? (opts.studio.role ?? 'admin') : undefined,
         model.app.languages,
         opts.secureCookies ?? false,

@@ -3,7 +3,7 @@
  * Demo mode (D-123): one-click sign-in as a demo user per role, the next reset time, and a
  * write limit per address. The host (`specdesk serve --demo`) seeds and resets the data.
  */
-import type { Platform } from '@specdesk/core';
+import type { Platform, RateStore } from '@specdesk/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError } from './errors.js';
 
@@ -28,11 +28,17 @@ export class WriteLimiter {
     private readonly max: number,
     private readonly windowMs = 60_000,
     private readonly clock: () => number = Date.now,
+    /** Shared counts in PostgreSQL (faz-13/04a); in memory when unset. */
+    private readonly store?: RateStore,
   ) {}
   /** Seconds to wait when `key` is over the limit, else 0 (and the hit is counted). */
-  hit(key: string): number {
+  async hit(key: string): Promise<number> {
     const now = this.clock();
     const window = Math.floor(now / this.windowMs);
+    if (this.store) {
+      const n = await this.store.hit(`demo:${key}`, this.windowMs, now);
+      return n <= this.max ? 0 : Math.ceil(((window + 1) * this.windowMs - now) / 1000);
+    }
     const h = this.hits.get(key);
     if (!h || h.window !== window) {
       if (this.hits.size > 10_000) this.hits.clear();
@@ -52,11 +58,12 @@ export function demoRoutes(
   platform: Platform,
   demo: DemoOptions,
   cookie: (req: FastifyRequest, token: string) => string,
+  store?: RateStore,
 ): void {
-  const limiter = new WriteLimiter(demo.writesPerMinute ?? 60);
+  const limiter = new WriteLimiter(demo.writesPerMinute ?? 60, 60_000, Date.now, store);
   api.addHook('onRequest', async (req, reply) => {
     if (!WRITES.has(req.method)) return;
-    const wait = limiter.hit(req.ip);
+    const wait = await limiter.hit(req.ip);
     if (wait > 0) {
       reply.header('retry-after', String(wait));
       throw new ApiError(

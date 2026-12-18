@@ -35,7 +35,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-scheduled-backups](steps/faz-13/02-scheduled-backups.md) | done | a88bad4 |
 | [03a-metrics](steps/faz-13/03a-metrics.md) | done | b5b624d |
 | [03b-tracing](steps/faz-13/03b-tracing.md) | done | 673f972 |
-| [04-multi-process](steps/faz-13/04-multi-process.md) | pending | |
+| [04a-shared-state](steps/faz-13/04a-shared-state.md) | pending | |
+| [04b-replicas-example](steps/faz-13/04b-replicas-example.md) | pending | |
 | [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | pending | |
 | [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | pending | |
 

@@ -63,8 +63,8 @@ export const BACKUP_CODES = {
   BK005: { title: 'backup cut short', hint: 'the file is incomplete; take the backup again' },
 } as const;
 
-/** Tables restored by migrations, not by the backup. */
-const SKIP = new Set(['sd_core.meta']);
+/** Tables restored by migrations, not by the backup; rate counters are not worth keeping. */
+const SKIP = new Set(['sd_core.meta', 'sd_core.rate_windows', 'sd_core.login_failures']);
 
 async function tablesOf(db: Db, schemas: string[]): Promise<string[]> {
   const rows = await db.query<{ t: string }>(sql`

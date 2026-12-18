@@ -136,16 +136,27 @@ CREATE TABLE IF NOT EXISTS sd_core.job_runs (
 );
 CREATE INDEX IF NOT EXISTS job_runs_idx ON sd_core.job_runs (app, name, started_at);
 CREATE UNIQUE INDEX IF NOT EXISTS saved_filters_name_uq
-  ON sd_core.saved_filters (tenant_id, user_id, app, object, lower(name));`;
+  ON sd_core.saved_filters (tenant_id, user_id, app, object, lower(name));
+CREATE TABLE IF NOT EXISTS sd_core.rate_windows (
+  key text NOT NULL,
+  window_start bigint NOT NULL,
+  count integer NOT NULL,
+  PRIMARY KEY (key, window_start)
+);
+CREATE TABLE IF NOT EXISTS sd_core.login_failures (
+  key text NOT NULL,
+  at bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS login_failures_idx ON sd_core.login_failures (key, at);`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
  * and audit transitions (Phase 8); 2: Phase 9; 3: outbox retries (faz-11/01); 4: outbox
  * responses (faz-11/02); 5: integrations (faz-11/03a); 6: key rate limits
- * (faz-11/03b). Raise it with every change to
+ * (faz-11/03b); 7: shared rate limits (faz-13/04a). Raise it with every change to
  * PLATFORM_DDL.
  */
-export const PLATFORM_SCHEMA_VERSION = 6;
+export const PLATFORM_SCHEMA_VERSION = 7;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

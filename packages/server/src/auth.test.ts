@@ -193,18 +193,18 @@ describe('auth endpoints', () => {
 });
 
 describe('LoginLimiter', () => {
-  it('forgets failures after the window and on success', () => {
+  it('forgets failures after the window and on success', async () => {
     let now = 0;
     const l = new LoginLimiter({ attempts: 2, windowMs: 1000 }, () => now);
-    l.fail('k');
-    l.fail('k');
-    expect(l.blockedFor('k')).toBe(1);
+    await l.fail('k');
+    await l.fail('k');
+    expect(await l.blockedFor('k')).toBe(1);
     now = 1001;
-    expect(l.blockedFor('k')).toBe(0);
-    l.fail('k');
-    l.fail('k');
-    l.clear('k');
-    expect(l.blockedFor('k')).toBe(0);
+    expect(await l.blockedFor('k')).toBe(0);
+    await l.fail('k');
+    await l.fail('k');
+    await l.clear('k');
+    expect(await l.blockedFor('k')).toBe(0);
   });
 });
 

@@ -4,22 +4,33 @@
  * behind the integrations screen. The secret of a key leaves the server only once,
  * in the answer to a rotate.
  */
-import { createIntegrations, type Db } from '@specdesk/core';
+import { createIntegrations, type Db, type RateStore } from '@specdesk/core';
 import type { FastifyInstance } from 'fastify';
 import { ApiError } from './errors.js';
 
 /** Role that may see and manage integrations in the app. */
 export const ADMIN_ROLE = 'admin';
 
-/** Requests per key and minute, counted in fixed one-minute windows in memory. */
+/**
+ * Requests per key and minute, counted in fixed one-minute windows: in PostgreSQL with a
+ * store, so all server processes share the limit (faz-13/04a), else in memory.
+ */
 export class KeyRateLimiter {
   private readonly windows = new Map<string, { start: number; count: number }>();
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly store?: RateStore,
+  ) {}
 
   /** Counts a request; returns seconds to wait when the key is over its limit, else 0. */
-  take(key: string, perMinute: number): number {
+  async take(key: string, perMinute: number): Promise<number> {
     const t = this.now();
+    if (this.store) {
+      const n = await this.store.hit(`key:${key}`, 60_000, t);
+      if (n <= perMinute) return 0;
+      return Math.max(1, Math.ceil((Math.floor(t / 60_000) * 60_000 + 60_000 - t) / 1000));
+    }
     let w = this.windows.get(key);
     if (!w || t - w.start >= 60_000) {
       if (this.windows.size > 10_000) this.sweep(t);

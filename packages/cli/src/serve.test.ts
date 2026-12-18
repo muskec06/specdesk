@@ -60,13 +60,13 @@ describe('specdesk serve', () => {
     const data = join(mkdtempSync(join(tmpdir(), 'specdesk-serve-')), 'pg');
     const db = await createPgliteDb(data);
     await ensurePlatformSchema(db);
-    await db.query(sql`UPDATE sd_core.meta SET value = '7' WHERE key = 'platform_schema'`);
+    await db.query(sql`UPDATE sd_core.meta SET value = '99' WHERE key = 'platform_schema'`);
     await db.close();
     const s = await serveCommand([EXAMPLE, '--pglite', data, '--port', '0', '--migrate'], {});
     expect(s.close).toBeUndefined();
     expect(s.result.code).toBe(1);
     expect(s.result.stdout).toMatch(
-      /^database:sd_core\.meta PL010 platform schema 7 is newer than this specdesk \(\d+\)\n {2}hint: /,
+      /^database:sd_core\.meta PL010 platform schema 99 is newer than this specdesk \(\d+\)\n {2}hint: /,
     );
   }, 30_000);
 

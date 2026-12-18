@@ -13,6 +13,9 @@ import {
   type MigrationPlan,
 } from './diff.js';
 
+/** Advisory lock key of migrations (any fixed number; "sdmg" in ASCII). */
+export const MIGRATE_LOCK = 0x73646d67;
+
 const META_DDL = `
 CREATE SCHEMA IF NOT EXISTS sd_meta;
 CREATE TABLE IF NOT EXISTS sd_meta.schema_snapshot (
@@ -76,9 +79,11 @@ export async function applyMigration(
   } = {},
 ): Promise<MigrationPlan> {
   return db.transaction(async (tx) => {
+    // One migrator at a time (faz-13/04a): a second `serve --migrate` waits, then finds
+    // nothing left to do. Taken before the shared DDL, which races on its own.
+    await tx.query(sql`SELECT pg_advisory_xact_lock(${MIGRATE_LOCK})`);
     await tx.exec(META_DDL);
     await ensurePlatformSchema(tx);
-    await tx.query(sql`SELECT pg_advisory_xact_lock(hashtext(${next.schema}))`);
     const plan = diffSchemas(await readSnapshot(tx, next.schema), next, opts);
     if (plan.refused.length) throw new MigrationError(plan.refused);
     for (const op of plan.ops) {

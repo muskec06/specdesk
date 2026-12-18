@@ -33,14 +33,14 @@ beforeAll(async () => {
 afterAll(() => db.close());
 
 describe('demo guardrails (D-123)', () => {
-  it('limits writes per address and minute', () => {
+  it('limits writes per address and minute', async () => {
     let now = 0;
     const l = new WriteLimiter(2, 60_000, () => now);
-    expect([l.hit('a'), l.hit('a'), l.hit('b')]).toEqual([0, 0, 0]);
+    expect([await l.hit('a'), await l.hit('a'), await l.hit('b')]).toEqual([0, 0, 0]);
     now = 15_000;
-    expect(l.hit('a')).toBe(45);
+    expect(await l.hit('a')).toBe(45);
     now = 60_000;
-    expect(l.hit('a')).toBe(0);
+    expect(await l.hit('a')).toBe(0);
   });
 
   it('answers 429 over the write limit and caps uploads', async () => {

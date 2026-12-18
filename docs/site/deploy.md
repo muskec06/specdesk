@@ -55,6 +55,15 @@ docker compose up -d --build
 docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin init /app --email you@example.com
 ```
 
+## Several processes
+
+Any number of `specdesk serve` processes can share one PostgreSQL database behind a load
+balancer; no sticky sessions are needed. Sessions, API keys, the sign-in failure limit, key
+rate limits and the demo write limit live in the database, so every process sees the same
+counts. Scheduled jobs and backups take a lease (one process runs each), the email and
+webhook outbox leases its rows, and `serve --migrate` takes a lock, so processes started
+together migrate one after another. Request metrics are per process.
+
 ## Monitoring
 
 With `METRICS=true` the server answers `GET /metrics` (beside `/api/v1`, not under it) in
