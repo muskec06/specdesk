@@ -13,6 +13,7 @@ import {
   createPgliteDb,
   formatMigrationIssue,
   createJobRunner,
+  scheduledBackup,
   diskStore,
   memoryStore,
   type FileStore,
@@ -219,8 +220,30 @@ export async function serveCommand(
     });
   });
   // Scheduled jobs (D-078): every serve process ticks; the lease lets one run a due job.
-  const runner = createJobRunner({ db, model, jobs: await loadJobs(dir, model), hooks });
-  if (model.app.jobs?.length) {
+  // Scheduled backups (faz-13/02) are a system job: the same lease, one process writes.
+  const backup = config.backup;
+  const runner = createJobRunner({
+    db,
+    model,
+    jobs: await loadJobs(dir, model),
+    hooks,
+    ...(backup
+      ? {
+          system: [
+            scheduledBackup(db, model, {
+              ...backup,
+              files,
+              ...(opts.version ? { specdesk: opts.version } : {}),
+              onDone: (file, r, removed) =>
+                console.log(
+                  `backup: ${file} (${r.rows} rows, ${r.files} files)${removed.length ? `; removed ${removed.length} old` : ''}`,
+                ),
+            }),
+          ],
+        }
+      : {}),
+  });
+  if (model.app.jobs?.length || backup) {
     runner.start();
   }
   // Notification emails (faz-11/01): queued in the outbox, sent by every serve process.
@@ -245,6 +268,7 @@ export async function serveCommand(
   if (model.app.webhooks?.length)
     notes.push(`webhooks: ${model.app.webhooks.map((w) => w.name).join(', ')}`);
   if (config.mail) notes.push(`mail: ${redactUrl(config.mail.url)} from ${config.mail.from}`);
+  if (backup) notes.push(`backups: ${backup.dir} (${backup.cron} UTC, keep ${backup.keep})`);
   if (config.oidc)
     notes.push(
       `sign-in: ${config.oidc.name} (${config.oidc.issuer})${config.passwordLogin ? '' : ', passwords off'}`,

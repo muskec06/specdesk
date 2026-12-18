@@ -50,11 +50,24 @@ export interface JobRunner {
   stop(): Promise<void>;
 }
 
+/**
+ * A platform job (faz-13/02): runs once per schedule, not per tenant, e.g. the scheduled
+ * backup. It shares the lease of app jobs, so one process runs it.
+ */
+export interface SystemJob {
+  /** Row name in sd_core.jobs; prefixed `sd:` so it never meets an app job. */
+  name: string;
+  cron: string;
+  run(now: Date): Promise<void>;
+}
+
 export interface JobRunnerOptions {
   db: Db;
   model: SpecModel;
   jobs: Jobs;
   hooks?: Hooks;
+  /** Platform jobs (scheduled backups). */
+  system?: SystemJob[];
   notifier?: Notifier;
   /** Time source (tests pass a fake clock). */
   clock?: () => Date;
@@ -147,10 +160,52 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
     return out;
   }
 
+  /** A system job: one attempt plus one retry, logged without a tenant. */
+  async function runSystem(job: SystemJob, now: Date): Promise<JobRun[]> {
+    const started = Date.now();
+    let error: string | undefined;
+    let attempts = 0;
+    for (; attempts < 2;) {
+      attempts++;
+      try {
+        await job.run(now);
+        error = undefined;
+        break;
+      } catch (e) {
+        error = firstLine(e);
+      }
+    }
+    const run: JobRun = {
+      job: job.name,
+      tenantId: '',
+      status: error === undefined ? 'ok' : 'failed',
+      attempts,
+      ...(error !== undefined ? { error } : {}),
+    };
+    await o.db.query(sql`INSERT INTO sd_core.job_runs
+      (id, app, name, tenant_id, started_at, duration_ms, status, attempts, error)
+      VALUES (${uuidv7()}, ${app}, ${job.name}, ${null}, ${now.toISOString()},
+        ${Date.now() - started}, ${run.status}, ${attempts}, ${error ?? null})`);
+    return [run];
+  }
+
+  const scheduled: { name: string; cron: string; exec: (now: Date) => Promise<JobRun[]> }[] = [
+    ...[...defs.values()].map((def) => ({
+      name: def.name,
+      cron: def.cron,
+      exec: (now: Date) => runFor(def, now),
+    })),
+    ...(o.system ?? []).map((job) => ({
+      name: job.name,
+      cron: job.cron,
+      exec: (now: Date) => runSystem(job, now),
+    })),
+  ];
+
   async function tick(): Promise<JobRun[]> {
     const now = clock();
     const out: JobRun[] = [];
-    for (const def of defs.values()) {
+    for (const def of scheduled) {
       const cron = parseCron(def.cron);
       // A new or rescheduled job starts from its next run after now.
       await o.db.query(sql`INSERT INTO sd_core.jobs (app, name, cron, next_run_at)
@@ -166,7 +221,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
         RETURNING next_run_at`);
       if (!got.length) continue;
       try {
-        out.push(...(await runFor(def, now)));
+        out.push(...(await def.exec(now)));
       } finally {
         await o.db
           .query(sql`UPDATE sd_core.jobs SET next_run_at = ${nextRun(cron, now).toISOString()},
@@ -186,7 +241,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
       return runFor(def, clock());
     },
     start(intervalMs = 30_000) {
-      if (timer || !defs.size) return;
+      if (timer || !scheduled.length) return;
       timer = setInterval(() => {
         if (running) return;
         running = tick()

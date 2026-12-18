@@ -71,6 +71,7 @@ usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
   init <app-dir> --email <e> [--tenant <name>]   first run: tenant + admin with every app role
   backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file
   restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)
+  backups [<dir>]                                 backup files (default BACKUP_DIR), newest first
   create-tenant <name>
   create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password
   add-member <tenant-id> <email> <role,role>

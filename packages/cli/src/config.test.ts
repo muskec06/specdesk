@@ -89,6 +89,19 @@ describe('serve settings (D-119)', () => {
     expect(err({ PASSWORD_LOGIN: 'no' })).toMatch(/^invalid PASSWORD_LOGIN/);
   });
 
+  it('reads the backup schedule (faz-13/02)', () => {
+    expect(serveConfig({}, { BACKUP_DIR: '/backups' })).toMatchObject({
+      backup: { dir: '/backups', cron: '0 2 * * *', keep: 7 },
+    });
+    expect(
+      serveConfig({}, { BACKUP_DIR: '/b', BACKUP_SCHEDULE: '30 3 * * 0', BACKUP_KEEP: '4' }),
+    ).toMatchObject({ backup: { dir: '/b', cron: '30 3 * * 0', keep: 4 } });
+    expect(serveConfig({}, { BACKUP_SCHEDULE: 'nonsense' })).not.toHaveProperty('error');
+    const err = (e: Record<string, string>) => (serveConfig({}, e) as { error: string }).error;
+    expect(err({ BACKUP_DIR: '/b', BACKUP_SCHEDULE: 'daily' })).toMatch(/^invalid BACKUP_SCHEDULE/);
+    expect(err({ BACKUP_DIR: '/b', BACKUP_KEEP: '0' })).toMatch(/^invalid BACKUP_KEEP/);
+  });
+
   it('prints the settings without secrets', async () => {
     expect(redactUrl('postgres://app:s3cret@db:5432/app')).toBe('postgres://app:***@db:5432/app');
     expect(redactUrl('postgres://db/app')).toBe('postgres://db/app');
@@ -115,6 +128,9 @@ describe('serve settings (D-119)', () => {
       'OIDC_NAME    -',
       'OIDC_AUTO_CREATE -',
       'PASSWORD_LOGIN true',
+      'BACKUP_DIR   -',
+      'BACKUP_SCHEDULE -',
+      'BACKUP_KEEP  -',
     ]);
     expect(configText(serveConfig({ pglite: '.data/dev' }, {}) as never)).toContain(
       'DATABASE_URL (pglite .data/dev)',

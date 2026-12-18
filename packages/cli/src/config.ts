@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { parseCron } from '@specdesk/spec';
 /**
  * Settings of `specdesk serve` (D-119): a flag wins over its environment variable,
  * which wins over the default. `serve --print-config` shows the result without secrets.
@@ -26,6 +27,8 @@ export interface ServeConfig {
   oidc?: OidcConfig;
   /** false: only the identity provider signs users in. */
   passwordLogin: boolean;
+  /** Scheduled backups (faz-13/02); off when BACKUP_DIR is unset. */
+  backup?: { dir: string; cron: string; keep: number };
 }
 
 export interface OidcConfig {
@@ -79,6 +82,9 @@ export const SETTINGS: readonly Setting[] = [
     about: 'role for unknown users (one tenant only); else refused',
   },
   { env: 'PASSWORD_LOGIN', default: 'true', about: 'false: provider sign-in only' },
+  { env: 'BACKUP_DIR', default: '-', about: 'scheduled backups go here (a mounted volume)' },
+  { env: 'BACKUP_SCHEDULE', default: '0 2 * * *', about: 'cron of backups, UTC' },
+  { env: 'BACKUP_KEEP', default: '7', about: 'newest backups kept; older ones removed' },
   {
     env: 'SPECDESK_PACKAGES',
     default: '-',
@@ -152,6 +158,19 @@ export function serveConfig(
   if (pw === 'false' && issuer === undefined)
     return { error: 'PASSWORD_LOGIN=false needs OIDC_ISSUER, or nobody can sign in' };
 
+  const backupDir = pick(undefined, 'BACKUP_DIR');
+  const backupCron = pick(undefined, 'BACKUP_SCHEDULE') ?? '0 2 * * *';
+  const keepText = pick(undefined, 'BACKUP_KEEP') ?? '7';
+  if (backupDir !== undefined) {
+    try {
+      parseCron(backupCron);
+    } catch (e) {
+      return { error: `invalid BACKUP_SCHEDULE '${backupCron}': ${(e as Error).message}` };
+    }
+    if (!/^\d+$/.test(keepText) || Number(keepText) < 1)
+      return { error: `invalid BACKUP_KEEP '${keepText}' (a count, at least 1)` };
+  }
+
   const databaseUrl = pick(undefined, 'DATABASE_URL');
   const filesDir = pick(flags.files, 'FILES_DIR');
   return {
@@ -177,6 +196,9 @@ export function serveConfig(
         }
       : {}),
     passwordLogin: pw !== 'false',
+    ...(backupDir !== undefined
+      ? { backup: { dir: backupDir, cron: backupCron, keep: Number(keepText) } }
+      : {}),
   };
 }
 
@@ -207,6 +229,9 @@ export function configText(c: ServeConfig): string {
     ['OIDC_NAME', c.oidc?.name ?? '-'],
     ['OIDC_AUTO_CREATE', c.oidc?.autoCreateRole ?? '-'],
     ['PASSWORD_LOGIN', String(c.passwordLogin)],
+    ['BACKUP_DIR', c.backup?.dir ?? '-'],
+    ['BACKUP_SCHEDULE', c.backup?.cron ?? '-'],
+    ['BACKUP_KEEP', c.backup ? String(c.backup.keep) : '-'],
   ];
   return rows.map(([k, v]) => `${k.length < 13 ? k.padEnd(13) : `${k} `}${v}`).join('\n');
 }

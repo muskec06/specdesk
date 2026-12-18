@@ -111,6 +111,30 @@ describe('specdesk admin', () => {
     );
   }, 60_000);
 
+  it('lists backup files without a database (faz-13/02)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'specdesk-admin-'));
+    const app = fileURLToPath(new URL('../../../examples/purchasing', import.meta.url));
+    const src = ['--pglite', join(root, 'db')];
+    await adminCommand(['create-tenant', 'Acme', ...src], {});
+    const dir = join(root, 'backups');
+    mkdirSync(dir);
+    expect((await adminCommand(['backups', dir], {})).stdout).toBe(`${dir}: no backups`);
+    await adminCommand(
+      ['backup', app, '--out', join(dir, 'purchasing-20260301-020000.sdbackup'), ...src],
+      {},
+    );
+    writeFileSync(join(dir, 'broken.sdbackup'), 'x');
+    const out = (await adminCommand(['backups'], { BACKUP_DIR: dir })).stdout.split('\n');
+    expect(out[0]).toMatch(
+      /^purchasing-20260301-020000\.sdbackup {2}[\d.]+ K?B {2}purchasing {2}20\d\d-/,
+    );
+    expect(out[1]).toMatch(/^broken\.sdbackup {2}1 B {2}unreadable: BK001/);
+    expect(out[2]).toBe(
+      `2 backup(s) in ${dir}; restore with specdesk admin restore <app-dir> <file>`,
+    );
+    expect((await adminCommand(['backups'], {})).stderr).toMatch(/^cli backups needs a directory/);
+  }, 30_000);
+
   it('lists the outbox and queues failed emails again (faz-11/01)', async () => {
     const data = join(mkdtempSync(join(tmpdir(), 'specdesk-admin-')), 'pg');
     const t = await run(['admin', 'create-tenant', 'Acme', '--pglite', data]);

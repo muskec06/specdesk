@@ -26,6 +26,9 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `OIDC_NAME` | – | `SSO` | provider name on the sign-in button |
 | `OIDC_AUTO_CREATE` | – | – | role given to unknown users with a verified email (single-tenant servers); unset refuses them |
 | `PASSWORD_LOGIN` | – | `true` | `false` turns password sign-in off (needs `OIDC_ISSUER`) |
+| `BACKUP_DIR` | – | – | turns on scheduled backups into this directory (a mounted volume) |
+| `BACKUP_SCHEDULE` | – | `0 2 * * *` | when backups run: cron, UTC |
+| `BACKUP_KEEP` | – | `7` | newest scheduled backups kept; older ones are removed |
 
 ## Operations
 
@@ -61,6 +64,15 @@ and uploads to 1 MB (`AP006`). Nothing a visitor does survives a reset or a rest
   JSON lines: the platform tables, the app's tables (one consistent snapshot) and the
   attachment files (`--files` or `FILES_DIR`). The format is the same for PostgreSQL and
   PGlite, so a backup moves between them. `pg_dump` still works for whole-database copies.
+- **Scheduled backups:** with `BACKUP_DIR` set, `specdesk serve` writes the same file
+  on `BACKUP_SCHEDULE` (default 02:00 UTC daily) as `<app>-YYYYMMDD-HHMMSS.sdbackup`, keeps
+  the newest `BACKUP_KEEP` (default 7) and removes older ones of that app; other files in the
+  directory are left alone. With several serve processes one writes each backup (the job
+  lease of [scheduled jobs](reference-cli.md#jobs)). A backup is written as `.partial` and
+  renamed when complete; a failed one is retried once and logged in `sd_core.job_runs`
+  (name `sd:backup`). `specdesk admin backups` lists the files with their app and time.
+  Mount the directory on another disk or copy it off the machine; a backup on the database's
+  own disk does not survive losing that disk.
 - **Restore:** `specdesk admin restore <app-dir> app.sdbackup` into an empty database:
   it migrates to the current spec, then inserts the rows (columns the spec dropped are
   listed and skipped) and the files, in one transaction. A database with tenants is refused (BK004).

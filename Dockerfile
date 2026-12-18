@@ -24,7 +24,7 @@ COPY --from=build /out ./
 # Standard app packages (D-127), found by name through SPECDESK_PACKAGES.
 COPY --from=build /src/packages-apps ./packages-apps
 ENV SPECDESK_PACKAGES=/opt/specdesk/packages-apps
-RUN mkdir -p /app /data/files && chown -R node:node /data
+RUN mkdir -p /app /data/files /backups && chown -R node:node /data /backups
 USER node
 VOLUME ["/data"]
 EXPOSE 8080

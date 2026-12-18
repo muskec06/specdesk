@@ -11,6 +11,7 @@ import {
   BackupError,
   NewerDatabaseError,
   backupDb,
+  listBackups,
   restoreDb,
   listOutbox,
   retryOutbox,
@@ -29,6 +30,7 @@ export const ADMIN_USAGE = [
   '  init <app-dir> --email <e> [--tenant <name>]   first run: tenant + admin with every app role',
   '  backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file',
   '  restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)',
+  '  backups [<dir>]                                 backup files (default BACKUP_DIR), newest first',
   '  create-tenant <name>',
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
   '  add-member <tenant-id> <email> <role,role>',
@@ -45,6 +47,7 @@ const COMMANDS: Record<string, number> = {
   init: 1,
   backup: 1,
   restore: 2,
+  backups: -1,
   'create-tenant': 1,
   'create-user': 1,
   'add-member': 3,
@@ -62,6 +65,34 @@ const usage = (message: string): CliResult => ({
 });
 
 const fail = (message: string): CliResult => ({ code: 1, stdout: '', stderr: message });
+
+const size = (n: number): string =>
+  n < 1024
+    ? `${n} B`
+    : n < 1024 ** 2
+      ? `${(n / 1024).toFixed(1)} KB`
+      : `${(n / 1024 ** 2).toFixed(1)} MB`;
+
+/** `admin backups [<dir>]`: one line per backup file, newest first; no database needed. */
+async function backupsList(dir: string | undefined): Promise<CliResult> {
+  if (!dir) return usage('backups needs a directory or BACKUP_DIR');
+  let list;
+  try {
+    list = await listBackups(dir);
+  } catch (e) {
+    return fail(`${dir}: ${(e as Error).message.split('\n')[0]}`);
+  }
+  if (!list.length) return { code: 0, stdout: `${dir}: no backups`, stderr: '' };
+  const lines = list.map((b) =>
+    b.header
+      ? `${b.name}  ${size(b.bytes)}  ${b.header.app}  ${b.header.created_at}`
+      : `${b.name}  ${size(b.bytes)}  unreadable: ${b.error}`,
+  );
+  lines.push(
+    `${list.length} backup(s) in ${dir}; restore with specdesk admin restore <app-dir> <file>`,
+  );
+  return { code: 0, stdout: lines.join('\n'), stderr: '' };
+}
 
 /** `specdesk admin ...`: tenants, users, memberships and API keys for local setup. */
 export async function adminCommand(
@@ -97,6 +128,10 @@ export async function adminCommand(
   if (cmd === undefined) return { code: 0, stdout: ADMIN_USAGE, stderr: '' };
   const arity = COMMANDS[cmd];
   if (arity === undefined) return usage(`unknown admin command '${cmd}'`);
+  if (cmd === 'backups') {
+    if (pos.length > 1) return usage('backups takes one directory');
+    return backupsList(pos[0] ?? env['BACKUP_DIR']);
+  }
   if (cmd === 'integration') {
     const sub = pos[0];
     const want = sub === 'list' ? 2 : sub === 'add' || sub === 'rotate' || sub === 'revoke' ? 3 : 0;

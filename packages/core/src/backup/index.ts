@@ -11,3 +11,14 @@ export {
   type BackupSummary,
   type RestoreResult,
 } from './backup.js';
+export {
+  BACKUP_EXT,
+  BACKUP_JOB,
+  backupName,
+  listBackups,
+  pruneBackups,
+  scheduledBackup,
+  writeBackup,
+  type BackupListing,
+  type ScheduledBackupOptions,
+} from './schedule.js';

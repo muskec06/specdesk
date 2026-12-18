@@ -21,9 +21,12 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://specdesk:specdesk-local@db:5432/specdesk
+      # Daily backups at 02:00 UTC, newest 7 kept; mount another disk here in production.
+      BACKUP_DIR: /backups
     volumes:
       - ./examples/purchasing:/app:ro
       - files:/data
+      - backups:/backups
     ports:
       - '8080:8080'
     healthcheck:
@@ -33,3 +36,4 @@ services:
 volumes:
   db:
   files:
+  backups:
