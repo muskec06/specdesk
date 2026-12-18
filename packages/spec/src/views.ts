@@ -53,9 +53,14 @@ export const BLOCK_KINDS = [
   'timeline',
   'progress',
   'compare',
+  'image',
+  'gallery',
   'section',
   'tabs',
 ] as const;
+/** How a picture fills its box, and the box height (faz-12/03b). */
+export const IMAGE_FITS = ['cover', 'contain'] as const;
+export const IMAGE_HEIGHTS = ['small', 'medium', 'large'] as const;
 export const CHARTS = ['bar', 'line', 'donut'] as const;
 /** Date grouping of charts and KPI periods. */
 export const DATE_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
@@ -148,6 +153,14 @@ const blockCommon = {
   card: z.boolean().optional(),
   label: label.optional(),
 };
+/** An image under the app's assets/ folder (served at /_app-assets/). */
+const assetPath = z.string().regex(/^assets\/(?!.*\.\.)[A-Za-z0-9_./-]+\.(png|jpe?g|svg|webp)$/, {
+  message: 'an image under assets/: png, jpg, svg or webp',
+});
+const picture = {
+  fit: z.enum(IMAGE_FITS).optional(),
+  height: z.enum(IMAGE_HEIGHTS).optional(),
+};
 const linkList = z.array(z.strictObject({ label, to: z.string().min(1) })).min(1);
 export const BLOCK_SCHEMAS = {
   text: label,
@@ -204,6 +217,33 @@ export const BLOCK_SCHEMAS = {
     date: name,
     period: z.enum(DATE_UNITS).optional(),
     group: name.optional(),
+  }),
+  /** One picture: an asset (`src`) or a record's attachment field (faz-12/03b). */
+  image: z.strictObject({
+    ...blockCommon,
+    ...picture,
+    src: assetPath.optional(),
+    object: name.optional(),
+    field: name.optional(),
+    filter: query.optional(),
+    alt: label.optional(),
+    to: z.string().min(1).optional(),
+  }),
+  /** Several pictures: assets (`images`) or the attachment field of up to `limit` records. */
+  gallery: z.strictObject({
+    ...blockCommon,
+    ...picture,
+    images: z
+      .array(
+        z.strictObject({ src: assetPath, alt: label.optional(), to: z.string().min(1).optional() }),
+      )
+      .min(1)
+      .max(24)
+      .optional(),
+    object: name.optional(),
+    field: name.optional(),
+    filter: query.optional(),
+    limit: z.number().int().min(1).max(24).optional(),
   }),
   section: z.strictObject({
     label: label.optional(),
@@ -895,18 +935,125 @@ function checkLinks(
   at: PathSeg[],
   raw: { label: unknown; to: string }[],
 ): { label: I18nText; to: string }[] {
-  return raw.map((l, i) => {
-    const to = l.to;
-    const target = to.replace(/^\//, '').split(/[/?]/)[0] ?? '';
-    const ok = to.startsWith('/p/')
-      ? ctx.pages.has(to.slice(3).split(/[/?]/)[0]!)
-      : ctx.objects.has(target);
-    if (!ok)
-      ctx.src.diag('VW006', [...at, i, 'to'], `unknown link target '${to}'`, {
-        hint: 'use /<object>[/new|?query] or /p/<page>',
+  return raw.map((l, i) => ({
+    label: i18n(l.label as Parameters<typeof i18n>[0], 'link'),
+    to: checkTo(ctx, [...at, i, 'to'], l.to),
+  }));
+}
+
+/** A link target: /<object>[/new|?query] or /p/<page> (VW006). */
+function checkTo(ctx: BlockCtx, at: PathSeg[], to: string): string {
+  const target = to.replace(/^\//, '').split(/[/?]/)[0] ?? '';
+  const ok = to.startsWith('/p/')
+    ? ctx.pages.has(to.slice(3).split(/[/?]/)[0]!)
+    : ctx.objects.has(target);
+  if (!ok)
+    ctx.src.diag('VW006', at, `unknown link target '${to}'`, {
+      hint: 'use /<object>[/new|?query] or /p/<page>',
+    });
+  return to;
+}
+
+/** image and gallery (faz-12/03b): assets, or an attachment field of records. */
+function pictureBlock(
+  ctx: BlockCtx,
+  p: PathSeg[],
+  kind: 'image' | 'gallery',
+  o: Record<string, unknown>,
+  columns: number,
+  raw: unknown,
+): Block | undefined {
+  const { src } = ctx;
+  const assets = kind === 'image' ? 'src' : 'images';
+  const hasAssets = o[assets] !== undefined;
+  // A source the schema refused (SD012) already has its message.
+  const written = (raw as Record<string, Record<string, unknown> | undefined>)[kind];
+  if (!hasAssets && written?.[assets] !== undefined) return undefined;
+  const fromRecords = o['object'] !== undefined || o['field'] !== undefined;
+  if (hasAssets === fromRecords) {
+    src.diag(
+      'VW015',
+      p,
+      `${kind} needs ${assets} or object and field, not ${hasAssets ? 'both' : 'neither'}`,
+      {
+        hint:
+          kind === 'image'
+            ? 'e.g. {image: {src: assets/cover.png}} or {image: {object: item, field: image}}'
+            : 'e.g. {gallery: {images: [{src: assets/a.png}]}} or {gallery: {object: item, field: image}}',
+        key: true,
+      },
+    );
+    return undefined;
+  }
+  if (fromRecords && (o['object'] === undefined || o['field'] === undefined)) {
+    src.diag(
+      'VW015',
+      [...p, o['object'] === undefined ? 'field' : 'object'],
+      'object and field go together',
+      {
+        hint: 'name the object and its attachment field',
+        key: true,
+      },
+    );
+    return undefined;
+  }
+  const extra = ['filter', 'limit'].find((k) => hasAssets && o[k] !== undefined);
+  if (extra) {
+    src.diag('VW015', [...p, extra], `${extra} goes with object and field`, {
+      hint: `remove ${extra}, or show pictures of records`,
+      key: true,
+    });
+    return undefined;
+  }
+  if (o['span'] !== undefined && (o['span'] as number) > columns)
+    src.diag(
+      'VW012',
+      [...p, 'span'],
+      `span ${String(o['span'])} is wider than the ${columns} columns`,
+      {
+        hint: `use span 1..${columns}, or raise columns`,
+      },
+    );
+  const span = Math.min(
+    (o['span'] as number | undefined) ?? (kind === 'image' ? 2 : columns),
+    columns,
+  );
+  const out: Record<string, unknown> = {
+    kind,
+    span,
+    spanMd: Math.min((o['span_md'] as number | undefined) ?? span, 2, columns),
+    fit: o['fit'] ?? 'cover',
+    height: o['height'] ?? 'medium',
+  };
+  if (o['card'] === false) out['card'] = false;
+  if (o['label'] !== undefined) out['label'] = i18n(o['label'] as Parameters<typeof i18n>[0], kind);
+  if (o['alt'] !== undefined) out['alt'] = i18n(o['alt'] as Parameters<typeof i18n>[0], 'image');
+  if (o['to'] !== undefined) out['to'] = checkTo(ctx, [...p, 'to'], o['to'] as string);
+  if (o['src'] !== undefined) out['src'] = o['src'];
+  if (o['images'] !== undefined)
+    out['images'] = (o['images'] as { src: string; alt?: unknown; to?: string }[]).map((im, i) => ({
+      src: im.src,
+      ...(im.alt !== undefined ? { alt: i18n(im.alt as Parameters<typeof i18n>[0], 'image') } : {}),
+      ...(im.to !== undefined ? { to: checkTo(ctx, [...p, 'images', i, 'to'], im.to) } : {}),
+    }));
+  if (fromRecords) {
+    const object = o['object'] as string;
+    const fields = ctx.objects.get(object);
+    if (!fields) {
+      src.diag('VW001', [...p, 'object'], `unknown object '${object}'`, {
+        hint: hintFor(object, ctx.objects.keys(), 'objects'),
       });
-    return { label: i18n(l.label as Parameters<typeof i18n>[0], 'link'), to };
-  });
+      return undefined;
+    }
+    fieldRef(src, [...p, 'field'], o['field'], fields, {
+      types: ['attachment'],
+      what: `${kind} needs an attachment field`,
+    });
+    checkQuery(src, [...p, 'filter'], o['filter'] as string | undefined, 'filter', fields);
+    for (const k of ['object', 'field', 'filter']) if (o[k] !== undefined) out[k] = o[k];
+    if (kind === 'gallery') out['limit'] = o['limit'] ?? 8;
+  }
+  return out as unknown as Block;
 }
 
 function checkBlock(
@@ -993,6 +1140,8 @@ function checkBlock(
       }),
     };
   }
+  if (kind === 'image' || kind === 'gallery')
+    return pictureBlock(ctx, p, kind, b as Record<string, unknown>, columns, raw);
   const o = b as Record<string, unknown> & {
     object: string;
     span?: number;

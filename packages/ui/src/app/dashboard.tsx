@@ -10,6 +10,7 @@ import {
   loadDashboard,
   type BlockModel,
   type DashboardModel,
+  type Picture,
   type SectionModel,
   type TabsModel,
 } from '../model/dashboard.js';
@@ -177,6 +178,52 @@ export function changeText(r: { change?: number; direction: 'up' | 'down' | 'fla
   const arrow = r.direction === 'up' ? '▲' : r.direction === 'down' ? '▼' : '—';
   if (r.direction === 'flat') return r.change === undefined ? arrow : '0%';
   return r.change === undefined ? arrow : `${arrow} ${r.change > 0 ? '+' : ''}${r.change}%`;
+}
+
+const HEIGHT = { small: 'h-32', medium: 'h-48', large: 'h-72' } as const;
+const FIT = { cover: 'object-cover', contain: 'object-contain' } as const;
+
+/** One picture of an image or gallery block (faz-12/03b); a link when it has one. */
+function Figure({
+  p,
+  fit,
+  height,
+}: {
+  p: Picture;
+  fit: keyof typeof FIT;
+  height: keyof typeof HEIGHT;
+}) {
+  const img = p.url ? (
+    <img
+      src={p.url}
+      alt={p.alt}
+      loading="lazy"
+      className={cn('w-full rounded-sd bg-surface-2', HEIGHT[height], FIT[fit])}
+    />
+  ) : (
+    <span className={cn('block w-full rounded-sd bg-surface-2', HEIGHT[height])} />
+  );
+  const body = (
+    <figure className="flex flex-col gap-1">
+      {img}
+      {p.caption ? (
+        // The image's alt text already names the record: read it once.
+        <figcaption
+          className="truncate text-xs text-muted"
+          aria-hidden={p.caption === p.alt ? true : undefined}
+        >
+          {p.caption}
+        </figcaption>
+      ) : null}
+    </figure>
+  );
+  return p.href ? (
+    <Link to={p.href} className="block hover:opacity-90">
+      {body}
+    </Link>
+  ) : (
+    body
+  );
 }
 
 function BlockView({ b }: { b: BlockModel }) {
@@ -380,6 +427,43 @@ function BlockView({ b }: { b: BlockModel }) {
               ))}
             </tbody>
           </table>
+        </section>
+      );
+    case 'image':
+      return (
+        <section className={card} aria-label={b.label ?? t('dash.image', lang)}>
+          {b.label ? <h2 className="mb-2 text-sm font-semibold">{b.label}</h2> : null}
+          {b.picture ? (
+            <Figure p={b.picture} fit={b.fit} height={b.height} />
+          ) : (
+            <p className="text-sm text-muted">{t('dash.noImage', lang)}</p>
+          )}
+        </section>
+      );
+    case 'gallery':
+      return (
+        <section className={card} aria-label={b.label ?? t('dash.image', lang)}>
+          {b.label || b.href ? (
+            <header className="mb-2 flex items-center">
+              <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
+              {b.href ? (
+                <Link to={b.href} className="text-xs text-muted underline">
+                  {t('dash.open', lang)}
+                </Link>
+              ) : null}
+            </header>
+          ) : null}
+          {b.pictures.length ? (
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {b.pictures.map((p, i) => (
+                <li key={`${i}:${p.file}`}>
+                  <Figure p={p} fit={b.fit} height={b.height} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">{t('dash.noImages', lang)}</p>
+          )}
         </section>
       );
     case 'section':

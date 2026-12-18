@@ -130,7 +130,12 @@ describe('dashboard', () => {
       'Open orders',
       'Suppliers',
     ]);
-    expect(vm.actions.map((a) => a.label)).toEqual(['New order', 'Order schedule', 'Activity']);
+    expect(vm.actions.map((a) => a.label)).toEqual([
+      'New order',
+      'Order schedule',
+      'Activity',
+      'Catalog',
+    ]);
     const text = renderDashboard(vm);
     expect(text.split('\n')[0]).toBe('[page overview] Overview');
     expect(text).toContain('# Active suppliers: 0');
@@ -196,6 +201,73 @@ describe('dashboard', () => {
         .getAllByRole('link')
         .map((a) => a.textContent),
     ).toEqual(['Open the list', 'PO-1', 'PO-2', 'PO-3', 'PO-4', 'PO-5']);
+  });
+
+  it('shows asset and record pictures (faz-12/03b)', async () => {
+    const file = (id: string, name: string) => ({ id, name, size: 10, type: 'image/png' });
+    const items: DocLike[] = [
+      {
+        id: 'i1',
+        record_name: 'ITM-1',
+        version: 1,
+        item_name: 'Bolt',
+        active: true,
+        updated_at: '2027-01-03',
+        image: file('f1', 'bolt.png'),
+      },
+      {
+        id: 'i2',
+        record_name: 'ITM-2',
+        version: 1,
+        item_name: 'Nut',
+        active: true,
+        updated_at: '2027-01-02',
+        image: null,
+      },
+      {
+        id: 'i3',
+        record_name: 'ITM-3',
+        version: 1,
+        item_name: 'Washer',
+        active: true,
+        updated_at: '2027-01-01',
+        image: file('f3', 'washer.png'),
+      },
+    ];
+    const src = source(['buyer']);
+    src.records['item'] = items;
+    render(<App source={src} initialPath="/p/catalog" />);
+    await screen.findByRole('heading', { name: 'Catalog', level: 1 });
+    const hero = await screen.findByRole('img', { name: 'Our central warehouse' });
+    expect(hero.getAttribute('src')).toBe('/_app-assets/catalog/warehouse.svg');
+    const groups = screen.getByRole('region', { name: 'Item groups' });
+    expect(
+      within(groups)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual(['/item?unit=pcs', '/item?unit[in]=kg,m,l', '/item?unit=h']);
+    const photos = screen.getByRole('region', { name: 'Item photos' });
+    // Records without a file are skipped; each picture links to its record.
+    expect(
+      within(photos)
+        .getAllByRole('img')
+        .map((i) => i.getAttribute('alt')),
+    ).toEqual(['Bolt', 'Washer']);
+    expect(within(photos).getByRole('link', { name: 'Bolt' }).getAttribute('href')).toBe(
+      '/item/i1',
+    );
+    const latest = screen.getByRole('region', { name: 'Latest item photo' });
+    expect(within(latest).getByRole('img').getAttribute('src')).toContain('i1');
+    const vm = await loadDashboard(
+      src,
+      model,
+      model.pages!.find((p) => p.name === 'catalog')!,
+      {
+        lang: 'en',
+        roles: ['buyer'],
+      },
+    );
+    expect(renderDashboard(vm)).toContain('  - Bolt [bolt.png]\n  - Washer [washer.png]');
   });
 
   it('labels date groups by unit', () => {

@@ -17,6 +17,8 @@ export const BLOCK_KINDS = [
   'timeline',
   'progress',
   'compare',
+  'image',
+  'gallery',
   'section',
   'tabs',
 ] as const;
@@ -62,6 +64,33 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'period',
     'group',
     'filter',
+    'span',
+    'span_md',
+    'card',
+  ],
+  image: [
+    'label',
+    'src',
+    'object',
+    'field',
+    'filter',
+    'alt',
+    'fit',
+    'height',
+    'to',
+    'span',
+    'span_md',
+    'card',
+  ],
+  gallery: [
+    'label',
+    'images',
+    'object',
+    'field',
+    'filter',
+    'limit',
+    'fit',
+    'height',
     'span',
     'span_md',
     'card',
@@ -236,7 +265,13 @@ function rowsOf(
     } else if (kind && isMap(body)) {
       for (const key of BLOCK_SETTINGS[kind]) {
         const v = body.get(key, true);
-        settings[key] = isSeq(v) ? v.items.map(text).join(', ') : inLang(v, lang);
+        // Gallery assets: one src per line (alt and to stay in the YAML).
+        settings[key] =
+          key === 'images' && isSeq(v)
+            ? v.items.map((i) => (isMap(i) ? text(i.get('src', true)) : '')).join('\n')
+            : isSeq(v)
+              ? v.items.map(text).join(', ')
+              : inLang(v, lang);
         if (isMap(v)) maps.push(key);
       }
       if (kind === 'section')
@@ -283,7 +318,29 @@ export function blockOps(
     if (!v) return 'a links block needs a link';
     return linkOps(`${row.path}.links`, row.settings['links'] ?? '', v, row.maps, 'links', lang);
   }
+  if (key === 'images')
+    return imageOps(`${row.path}.${row.kind}.images`, row.settings[key] ?? '', v);
   return settingOps(`${row.path}.${row.kind}.${key}`, key, v, row.maps.includes(key), lang);
+}
+
+/** Gallery assets, one src per line: entries keep their alt and to by position. */
+function imageOps(at: string, current: string, value: string): PatchOp[] {
+  const lines = (x: string) =>
+    x
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+  const was = lines(current);
+  const next = lines(value);
+  if (!next.length) return [{ at, remove: true }];
+  if (!was.length) return [{ at, set: next.map((src) => ({ src })) }];
+  const ops: PatchOp[] = [];
+  next.forEach((src, i) => {
+    if (i >= was.length) ops.push({ at: `${at}.${i}`, set: { src } });
+    else if (src !== was[i]) ops.push({ at: `${at}.${i}.src`, set: src });
+  });
+  for (let j = was.length - 1; j >= next.length; j--) ops.push({ at: `${at}.${j}`, remove: true });
+  return ops;
 }
 
 /** One setting: '' removes it, numbers and true/false are typed, maps set this language. */
@@ -407,7 +464,13 @@ function linkOps(
 }
 
 /** The first settings of a new block. */
-export function newBlock(kind: BlockKind, object: string, lang: Lang = 'en'): unknown {
+export function newBlock(
+  kind: BlockKind,
+  object: string,
+  lang: Lang = 'en',
+  /** The object's attachment field, for image and gallery. */
+  field = 'image',
+): unknown {
   const title = (en: string, tr: string) => (lang === 'tr' ? tr : en);
   switch (kind) {
     case 'text':
@@ -426,6 +489,10 @@ export function newBlock(kind: BlockKind, object: string, lang: Lang = 'en'): un
       return { progress: { object, measure: 'count', goal: 10 } };
     case 'compare':
       return { compare: { object, date: 'created_at', period: 'month' } };
+    case 'image':
+      return { image: { object, field, fit: 'cover' } };
+    case 'gallery':
+      return { gallery: { object, field, limit: 8 } };
     case 'section':
       return {
         section: {
@@ -450,12 +517,14 @@ export function addBlockOps(
   lang: Lang = 'en',
   /** Blocks list to add to (a section's or tab's); default: the page's. */
   container = `pages.${page}.blocks`,
+  /** The object's attachment field, for image and gallery. */
+  field?: string,
 ): PatchOp[] | string {
   if (!['text', 'links', 'section', 'tabs'].includes(kind) && !object)
     return `pick an object for the ${kind}`;
   if (container !== `pages.${page}.blocks` && (kind === 'section' || kind === 'tabs'))
     return 'sections and tabs go at the top of the page';
-  return [{ at: `${container}.-`, set: newBlock(kind, object, lang) }];
+  return [{ at: `${container}.-`, set: newBlock(kind, object, lang, field) }];
 }
 
 /** Remove a block anywhere; the last block of a list stays. */
@@ -533,7 +602,7 @@ export function renderPage(info: PageInfo): string {
     else if (b.kind)
       what = BLOCK_SETTINGS[b.kind]
         .filter((k) => s[k])
-        .map((k) => `${k}=${s[k]}`)
+        .map((k) => `${k}=${s[k]!.split('\n').join(' · ')}`)
         .join(' ');
     else what = '?';
     lines.push(`${pad}${b.index + 1}. ${b.kind || 'unknown'} ${what}`.trimEnd());

@@ -280,6 +280,9 @@ export type DateUnit = 'day' | 'week' | 'month' | 'quarter' | 'year';
 /** `count`, or `sum|avg|min|max:<field>`. */
 export type Measure = string;
 
+export type ImageFit = 'cover' | 'contain';
+export type ImageHeight = 'small' | 'medium' | 'large';
+
 interface BlockBase {
   /** Grid cells out of the page's (or section's) columns on wide screens (faz-12/02). */
   span: number;
@@ -338,6 +341,28 @@ export type Block =
       date: string;
       period: DateUnit;
       group?: string;
+    })
+  | (BlockBase & {
+      kind: 'image';
+      fit: ImageFit;
+      height: ImageHeight;
+      /** An image under assets/, or `field` of the newest `object` record with a file. */
+      src?: string;
+      object?: string;
+      field?: string;
+      filter?: string;
+      alt?: I18nText;
+      to?: string;
+    })
+  | (BlockBase & {
+      kind: 'gallery';
+      fit: ImageFit;
+      height: ImageHeight;
+      images?: { src: string; alt?: I18nText; to?: string }[];
+      object?: string;
+      field?: string;
+      filter?: string;
+      limit?: number;
     })
   | (BlockBase & {
       kind: 'section';

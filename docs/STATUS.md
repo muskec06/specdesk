@@ -35,7 +35,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-page-layout](steps/faz-12/02a-page-layout.md) | done | 4b16bb9 |
 | [02b-page-layout-studio](steps/faz-12/02b-page-layout-studio.md) | done | cdec689 |
 | [03a-data-blocks](steps/faz-12/03a-data-blocks.md) | done | b3078cc |
-| [03b-media-record-blocks](steps/faz-12/03b-media-record-blocks.md) | pending | |
+| [03b-image-gallery-blocks](steps/faz-12/03b-image-gallery-blocks.md) | pending | |
+| [03c-record-block](steps/faz-12/03c-record-block.md) | pending | |
 | [04-custom-components](steps/faz-12/04-custom-components.md) | pending | |
 | [05-visual-polish](steps/faz-12/05-visual-polish.md) | pending | |
 | [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | pending | |

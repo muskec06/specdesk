@@ -390,6 +390,12 @@ export const CODES = {
     explain:
       'Sections and tabs group the blocks of a page; they do not nest inside each other (one level keeps pages readable on phones and in the text form).\nExample: blocks: [{section: {...}}, {tabs: [...]}]',
   },
+  VW015: {
+    title: 'picture block without one source',
+    hint: 'use assets (src or images) or object and field',
+    explain:
+      "An `image` shows `src` (an image under the app's assets/) or the attachment `field` of an `object` (the newest record matching `filter` that has a file). A `gallery` shows `images` (assets) or that field of up to `limit` records. Use one source; `filter` and `limit` belong to records.\nExample: {image: {src: assets/cover.png, object: item}} -> {image: {src: assets/cover.png}}",
+  },
   PK001: {
     title: 'package not found',
     hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',

@@ -63,6 +63,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | VW012 | block wider than the grid | lower span, or raise the columns of the page or section |
 | VW013 | empty layout group | add blocks, or remove the section or tab |
 | VW014 | layout nested too deep | put sections and tabs at the top of the page blocks |
+| VW015 | picture block without one source | use assets (src or images) or object and field |
 
 ## WF — Workflows
 

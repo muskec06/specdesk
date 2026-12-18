@@ -33,7 +33,7 @@ describe('specdesk check', () => {
       fileURLToPath(new URL('../../../examples/purchasing', import.meta.url)),
     );
     const r = await run(['check', dir]);
-    expect(r.stdout).toMatch(/^ok purchasing: 5 objects, \d+ fields, 13 views, 3 pages$/);
+    expect(r.stdout).toMatch(/^ok purchasing: 5 objects, \d+ fields, 13 views, 4 pages$/);
     expect(r.code).toBe(0);
   });
 
@@ -139,7 +139,7 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const t of ['list', 'form', 'kanban', 'calendar', 'master_detail', 'dashboard'])
       expect(r.stdout).toContain(t);
-    expect(r.stdout.length).toBeLessThan(2250); // +250 page layout (12/02), +150 data blocks (12/03a)
+    expect(r.stdout.length).toBeLessThan(2400); // +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b)
   });
 
   it('describes the workflow language on request', async () => {

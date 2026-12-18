@@ -5,12 +5,17 @@ import {
   type Block,
   type DateUnit,
   type Field,
+  type ImageFit,
+  type ImageHeight,
+  isFileRef,
+  type FileRef,
+  type I18nText,
   type PageDef,
   type SpecModel,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
 import { formatValue, recordTitle } from './format.js';
-import { SourceError, type AggregateRow, type DataSource } from './source.js';
+import { SourceError, type AggregateRow, type AppSource, type DataSource } from './source.js';
 import {
   fieldOf,
   fmtOf,
@@ -103,6 +108,36 @@ export interface CompareModel extends Cell {
   }[];
 }
 
+/** One picture of an image or gallery block (faz-12/03b). */
+export interface Picture {
+  /** Browser URL; absent when the source cannot serve files (text form). */
+  url?: string;
+  alt: string;
+  /** The asset path or the file name, for the text form. */
+  file: string;
+  /** The record title under a record's picture. */
+  caption?: string;
+  href?: string;
+}
+
+export interface ImageModel extends Cell {
+  kind: 'image';
+  label?: string;
+  picture?: Picture;
+  fit: ImageFit;
+  height: ImageHeight;
+}
+
+export interface GalleryModel extends Cell {
+  kind: 'gallery';
+  label?: string;
+  pictures: Picture[];
+  fit: ImageFit;
+  height: ImageHeight;
+  /** The records behind a gallery of record pictures. */
+  href?: string;
+}
+
 export type BlockModel =
   | (Cell & { kind: 'text'; text: string })
   | KpiModel
@@ -111,6 +146,8 @@ export type BlockModel =
   | TimelineModel
   | ProgressModel
   | CompareModel
+  | ImageModel
+  | GalleryModel
   | (Cell & { kind: 'links'; links: { label: string; href: string }[] })
   /** A block that could not load: `target CODE message`. */
   | (Cell & { kind: 'error'; label: string; lines: string[] })
@@ -481,6 +518,73 @@ async function compare(
   };
 }
 
+/** The first file of an attachment value (one file or a list). */
+function firstFile(v: unknown): FileRef | undefined {
+  if (Array.isArray(v)) return v.find(isFileRef);
+  return isFileRef(v) ? v : undefined;
+}
+
+/** image and gallery blocks: assets as they are, or the attachment field of records. */
+async function pictures(
+  source: DataSource,
+  model: SpecModel,
+  b: Extract<Block, { kind: 'image' | 'gallery' }>,
+  o: ViewOptions,
+): Promise<ImageModel | GalleryModel> {
+  const base = {
+    ...cell(b),
+    ...(b.label ? { label: label(b.label, o.lang) } : {}),
+    fit: b.fit,
+    height: b.height,
+  };
+  const urls = source as Partial<Pick<AppSource, 'assetUrl' | 'fileUrl'>>;
+  const allowed = (to: string | undefined) =>
+    to !== undefined && linkAllowed(model, to, o.roles) ? { href: to } : {};
+  const asset = (src: string, alt: I18nText | undefined, to: string | undefined): Picture => ({
+    ...(urls.assetUrl ? { url: urls.assetUrl(src) } : {}),
+    alt: alt ? label(alt, o.lang) : '',
+    file: src,
+    ...allowed(to),
+  });
+  let found: Picture[] = [];
+  if (b.kind === 'image' && b.src !== undefined) found = [asset(b.src, b.alt, b.to)];
+  else if (b.kind === 'gallery' && b.images) found = b.images.map((i) => asset(i.src, i.alt, i.to));
+  else if (b.object !== undefined && b.field !== undefined) {
+    const def = objectDef(model, b.object);
+    const field = def.fields.find((f) => f.name === b.field);
+    const want = b.kind === 'image' ? 1 : (b.limit ?? 8);
+    // Attachment fields cannot be filtered on, so read a page of records and keep those with a file.
+    const q = [b.filter, 'sort=-updated_at', 'limit=50'].filter(Boolean).join('&');
+    const rows = (await source.list(b.object, q)).rows;
+    for (const r of rows) {
+      const f = firstFile(r[b.field]);
+      if (!f) continue;
+      const title = recordTitle(def, r);
+      const multiple = field?.type === 'attachment' && field.multiple;
+      found.push({
+        ...(urls.fileUrl
+          ? { url: urls.fileUrl(b.object, r.id, b.field, multiple ? f.id : undefined) }
+          : {}),
+        alt: b.kind === 'image' && b.alt ? label(b.alt, o.lang) : title,
+        file: f.name,
+        caption: title,
+        ...(b.kind === 'image' && b.to !== undefined
+          ? allowed(b.to)
+          : { href: `/${b.object}/${r.id}` }),
+      });
+      if (found.length >= want) break;
+    }
+  }
+  if (b.kind === 'image')
+    return { kind: 'image', ...base, ...(found[0] ? { picture: found[0] } : {}) };
+  return {
+    kind: 'gallery',
+    ...base,
+    pictures: found,
+    ...(b.object !== undefined ? { href: `/${b.object}${b.filter ? `?${b.filter}` : ''}` } : {}),
+  };
+}
+
 /** A link shows only when its target screen opens for these roles: read, or create for `/new`. */
 export function linkAllowed(model: SpecModel, to: string, roles: string[] | undefined): boolean {
   if (to.startsWith('/p/')) return true;
@@ -529,6 +633,15 @@ export async function loadDashboard(
           .filter((l) => linkAllowed(model, l.to, o.roles))
           .map((l) => ({ label: label(l.label, o.lang), href: l.to })),
       };
+    if (b.kind === 'image' || b.kind === 'gallery') {
+      if (b.object !== undefined && !readable(b.object)) return undefined;
+      try {
+        return await pictures(source, model, b, o);
+      } catch (e) {
+        const title = b.label ? label(b.label, o.lang) : t('dash.image', o.lang);
+        return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };
+      }
+    }
     if (!readable(b.object)) return undefined;
     const title = b.label
       ? label(b.label, o.lang)

@@ -37,7 +37,7 @@ describe('page editor model', () => {
   const overview = pageOf(appYaml, 'overview')!;
 
   it('reads blocks with their settings in the language', () => {
-    expect(pageNames(appYaml)).toEqual(['activity', 'home', 'overview']);
+    expect(pageNames(appYaml)).toEqual(['catalog', 'activity', 'home', 'overview']);
     expect(home).toMatchObject({ type: 'page', label: 'Ana sayfa', labelMap: true });
     expect(home.blocks.map((b) => b.kind)).toEqual(['text', 'links', 'kpi', 'kpi', 'list']);
     expect(home.blocks[0]!.settings['text']).toMatch(/^# Satınalma/);
@@ -212,6 +212,40 @@ describe('data block settings (faz-12/03a)', () => {
   });
 });
 
+describe('picture block settings (faz-12/03b)', () => {
+  it('reads and writes image and gallery settings', () => {
+    const catalog = pageOf(appYaml, 'catalog')!;
+    const [hero, groups, photos] = catalog.blocks;
+    expect(hero!.settings).toMatchObject({
+      src: 'assets/catalog/warehouse.svg',
+      alt: 'Our central warehouse',
+      height: 'large',
+    });
+    expect(groups!.settings['images']).toBe(
+      'assets/catalog/pieces.svg\nassets/catalog/bulk.svg\nassets/catalog/services.svg',
+    );
+    // Entries keep their alt and link by position; extra lines add, missing lines remove.
+    expect(
+      blockOps('catalog', groups!, 'images', 'assets/catalog/pieces.svg\nassets/x.png'),
+    ).toEqual([
+      { at: 'pages.catalog.blocks.1.gallery.images.1.src', set: 'assets/x.png' },
+      { at: 'pages.catalog.blocks.1.gallery.images.2', remove: true },
+    ]);
+    expect(blockOps('catalog', photos!, 'limit', '4')).toEqual([
+      { at: 'pages.catalog.blocks.2.gallery.limit', set: 4 },
+    ]);
+    expect(addBlockOps('catalog', 'image', 'item', 'en', undefined, 'image')).toEqual([
+      {
+        at: 'pages.catalog.blocks.-',
+        set: { image: { object: 'item', field: 'image', fit: 'cover' } },
+      },
+    ]);
+    expect(renderPage(catalog).split('\n')[2]).toBe(
+      '  2. gallery label=Item groups images=assets/catalog/pieces.svg · assets/catalog/bulk.svg · assets/catalog/services.svg fit=contain height=small',
+    );
+  });
+});
+
 describe('page editor screen', () => {
   function setup(files: Record<string, string>, path: string) {
     const source = fakeSource({
@@ -278,7 +312,13 @@ describe('page editor screen', () => {
     const blocks = await screen.findByRole('region', { name: 'Blocks' });
     expect(within(blocks).getByRole('group', { name: 'Block 1 (text)' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'stock' })).toBeTruthy();
-    expect(pageNames(files['views/_app.yaml'])).toEqual(['activity', 'home', 'overview', 'stock']);
+    expect(pageNames(files['views/_app.yaml'])).toEqual([
+      'catalog',
+      'activity',
+      'home',
+      'overview',
+      'stock',
+    ]);
   });
 
   it('builds a section and two tabs from scratch and saves them (faz-12/02b)', async () => {

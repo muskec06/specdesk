@@ -5,6 +5,39 @@ menu:
   - group: { en: Master data, tr: Ana veriler }
     items: [supplier, contact, item]
 pages:
+  catalog:
+    type: dashboard
+    label: { en: Catalog, tr: Katalog }
+    columns: 3
+    header:
+      subtitle: { en: What we buy and how it is counted, tr: "Ne satın alıyoruz, nasıl sayıyoruz" }
+    blocks:
+      - image:
+          src: assets/catalog/warehouse.svg
+          alt: { en: Our central warehouse, tr: Merkez depomuz }
+          height: large
+          span: 3
+          card: false
+      - gallery:
+          label: { en: Item groups, tr: Malzeme grupları }
+          fit: contain
+          height: small
+          images:
+            - { src: assets/catalog/pieces.svg, alt: { en: Pieces, tr: Adet }, to: "/item?unit=pcs" }
+            - { src: assets/catalog/bulk.svg, alt: { en: "Bulk (kg, m, l)", tr: "Dökme (kg, m, l)" }, to: "/item?unit[in]=kg,m,l" }
+            - { src: assets/catalog/services.svg, alt: { en: Services (hours), tr: Hizmetler (saat) }, to: "/item?unit=h" }
+      - gallery:
+          label: { en: Item photos, tr: Malzeme fotoğrafları }
+          object: item
+          field: image
+          filter: active=true
+          limit: 6
+      - image:
+          label: { en: Latest item photo, tr: Son malzeme fotoğrafı }
+          object: item
+          field: image
+          to: /item
+          span: 1
   activity:
     type: dashboard
     label: { en: Activity, tr: Hareketler }
@@ -116,6 +149,7 @@ pages:
         - { label: { en: New order, tr: Yeni sipariş }, to: /purchase_order/new }
         - { label: { en: Order schedule, tr: Sipariş takvimi }, to: /purchase_order/views/schedule }
         - { label: { en: Activity, tr: Hareketler }, to: /p/activity }
+        - { label: { en: Catalog, tr: Katalog }, to: /p/catalog }
     blocks:
       - kpi:
           object: purchase_order

@@ -1,0 +1,16 @@
+[page catalog] Catalog
+What we buy and how it is counted
+grid: 3 columns
+row: [3] image
+image: Our central warehouse [assets/catalog/warehouse.svg]
+row: [3] Item groups
+## Item groups
+  - Pieces [assets/catalog/pieces.svg] -> /item?unit=pcs
+  - Bulk (kg, m, l) [assets/catalog/bulk.svg] -> /item?unit[in]=kg,m,l
+  - Services (hours) [assets/catalog/services.svg] -> /item?unit=h
+row: [3] Item photos
+## Item photos
+(no images)
+row: [1] Latest item photo
+## Latest item photo
+image: (no image)

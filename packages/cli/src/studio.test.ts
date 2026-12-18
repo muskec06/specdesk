@@ -233,9 +233,14 @@ describe('object editor settings writes', () => {
       'moved fields.active to place 6',
       'replaced label.tr',
     ]);
-    // The item form still lists `image`: the check points at it (rename does not edit views).
+    // The item form and the catalog page still use `image`: the check points at them
+    // (rename does not edit views).
     expect(r.ok).toBe(false);
-    expect(r.diagnostics.map((d) => `${d.file} ${d.code}`)).toEqual(['views/item.yaml VW002']);
+    expect(r.diagnostics.map((d) => `${d.file} ${d.code}`)).toEqual([
+      'views/_app.yaml VW002',
+      'views/_app.yaml VW002',
+      'views/item.yaml VW002',
+    ]);
     const file = join(GOLDEN, 'item-settings.yaml');
     if (process.env['UPDATE_GOLDEN']) writeFileSync(file, read(path));
     expect(read(path)).toBe(readFileSync(file, 'utf8'));

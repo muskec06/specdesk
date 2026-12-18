@@ -7,11 +7,11 @@ views/_app.yaml:8 SD013 'pie' not allowed in 'chart'; expected bar|line|donut
 views/_app.yaml:9 VW006 unknown view 'grid' of purchase_order
   hint: views: list, board, plan
 views/_app.yaml:10 VW007 unknown block 'gauge'
-  hint: one key per block, settings inside it, e.g. {kpi: {object, measure, label}}; kinds: text, kpi, chart, list, links, timeline, progress, compare, section, tabs
+  hint: one key per block, settings inside it, e.g. {kpi: {object, measure, label}}; kinds: text, kpi, chart, list, links, timeline, progress, compare, image, gallery, section, tabs
 views/_app.yaml:11 VW006 unknown link target '/nowhere'
   hint: use /<object>[/new|?query] or /p/<page>
 views/_app.yaml:12 VW007 block has keys kpi, label; it needs exactly one
-  hint: one key per block, settings inside it, e.g. {kpi: {object, measure, label}}; kinds: text, kpi, chart, list, links, timeline, progress, compare, section, tabs
+  hint: one key per block, settings inside it, e.g. {kpi: {object, measure, label}}; kinds: text, kpi, chart, list, links, timeline, progress, compare, image, gallery, section, tabs
 views/orders.yaml:1 VW001 unknown object 'purchase_orders'
   hint: did you mean 'purchase_order'?
 views/purchase_order.yaml:5 VW002 unknown field 'suplier'

@@ -51,7 +51,7 @@ describe('studio model and text dump', () => {
         '[studio purchasing] view item',
         'objects: contact [contacts@1.0.0, read-only], item, purchase_order, purchase_request, supplier',
         'views: item (1 error), purchase_order, purchase_request, supplier',
-        'pages: activity, home, overview',
+        'pages: activity, catalog, home, overview',
         'app: menu',
         'file: views/item.yaml',
         'check: 1 error in 1 file',

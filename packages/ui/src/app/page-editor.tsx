@@ -35,6 +35,8 @@ const CHOICES: Record<string, readonly string[]> = {
   span: ['', '1', '2', '3', '4'],
   span_md: ['', '1', '2'],
   columns: ['', '1', '2', '3', '4'],
+  fit: ['', 'cover', 'contain'],
+  height: ['', 'small', 'medium', 'large'],
   card: FLAG,
   collapsible: FLAG,
   collapsed: FLAG,
@@ -200,6 +202,7 @@ function AddBlock({
   owner?: string | undefined;
 }) {
   const { lang } = ed;
+  const { model } = useApp();
   const kinds: readonly BlockKind[] = owner ? INNER_KINDS : BLOCK_KINDS;
   const [kind, setKind] = useState<BlockKind>('kpi');
   const [object, setObject] = useState('');
@@ -242,7 +245,12 @@ function AddBlock({
         variant="secondary"
         size="sm"
         aria-label={named(t('studio.addBlock', lang))}
-        onClick={() => ed.add(addBlockOps(ed.page, kind, object, lang, container))}
+        onClick={() => {
+          const files = model.objects
+            .find((o) => o.name === object)
+            ?.fields.find((f) => f.type === 'attachment')?.name;
+          ed.add(addBlockOps(ed.page, kind, object, lang, container, files));
+        }}
       >
         {t('studio.addBlock', lang)}
       </Button>
@@ -322,7 +330,7 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
           {BLOCK_SETTINGS[block.kind].map((key) => {
             const label = `${name} ${key}`;
             const value = block.settings[key] ?? '';
-            if (key === 'text' || key === 'links')
+            if (key === 'text' || key === 'links' || key === 'images')
               return (
                 <label key={key} className="flex w-full flex-col gap-1">
                   {key}

@@ -61,6 +61,27 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use three more bl
   the change in percent and an arrow. With `group` (a select, link or bool field) there is
   one row per group.
 
+## Pictures
+
+```yaml
+- image: { src: assets/catalog/warehouse.svg, alt: Our warehouse, height: large, span: 3 }
+- gallery:
+    images:
+      - { src: assets/catalog/pieces.svg, alt: Pieces, to: "/item?unit=pcs" }
+- gallery: { object: item, field: image, filter: active=true, limit: 6 }
+- image: { object: item, field: image, to: /item }
+```
+
+- **image** shows one picture: a file under the app's `assets/` folder (`src`: png, jpg,
+  svg or webp), or the attachment `field` of the newest `object` record (matching `filter`)
+  that has a file. `alt` describes it for screen readers, `to` makes it a link.
+- **gallery** shows several pictures: a list of assets (`images`, each with `alt` and `to`),
+  or the attachment field of up to `limit` records (default 8). Each record picture links
+  to its record and shows its title.
+- `fit` is `cover` (fill the box, the default) or `contain` (show the whole picture);
+  `height` is `small`, `medium` (default) or `large`.
+- The text form prints `alt [file]` per picture, so tests and agents can see them.
+
 ## Sections and tabs
 
 - `section` groups blocks under a title and an optional description. It can set its own
@@ -77,6 +98,7 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use three more bl
 | VW012 | `span` is wider than the columns of the page or section       |
 | VW013 | a section, a tabs block or a tab has no blocks                |
 | VW014 | a section or tabs block sits inside another section or tab    |
+| VW015 | an image or gallery has both or neither of assets and records |
 | SD010 | an unknown key, e.g. `grid:` instead of `columns:`            |
 
 ## Studio

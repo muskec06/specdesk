@@ -728,3 +728,58 @@ describe('data blocks (faz-12/03a)', () => {
     ]);
   });
 });
+
+describe('picture blocks (faz-12/03b)', () => {
+  const load = (blocks: string) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/task.yaml',
+        text: 'object: task\nfields:\n  title: text\n  photo: { type: attachment, accept: [image/*] }\n',
+      },
+      {
+        path: 'views/_app.yaml',
+        text: `pages:\n  home:\n    type: dashboard\n    columns: 3\n    blocks:\n${blocks}`,
+      },
+    ]);
+  it('reads assets and attachment fields', () => {
+    const r = load(
+      [
+        '      - image: { src: assets/a.svg, alt: Cover, to: /task, height: large }',
+        '      - image: { object: task, field: photo, filter: title=x }',
+        '      - gallery: { images: [{ src: assets/b.png, to: /p/home }] }',
+        '      - gallery: { object: task, field: photo, fit: contain }',
+        '',
+      ].join('\n'),
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.pages![0]!.blocks).toMatchObject([
+      { kind: 'image', span: 2, src: 'assets/a.svg', fit: 'cover', height: 'large', to: '/task' },
+      { kind: 'image', object: 'task', field: 'photo', filter: 'title=x', height: 'medium' },
+      { kind: 'gallery', span: 3, images: [{ src: 'assets/b.png', to: '/p/home' }] },
+      { kind: 'gallery', object: 'task', field: 'photo', limit: 8, fit: 'contain' },
+    ]);
+  });
+  it('needs one source, an attachment field and known links', () => {
+    const r = load(
+      [
+        '      - image: { src: assets/a.svg, object: task, field: photo }',
+        '      - gallery: { label: x }',
+        '      - image: { object: task }',
+        '      - gallery: { images: [{ src: assets/a.svg }], limit: 3 }',
+        '      - image: { object: task, field: title, to: /nope }',
+        '      - image: { src: logo.svg }',
+        '',
+      ].join('\n'),
+    );
+    expect(r.diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`)).toEqual([
+      '6 VW015 image needs src or object and field, not both',
+      '7 VW015 gallery needs images or object and field, not neither',
+      '8 VW015 object and field go together',
+      '9 VW015 limit goes with object and field',
+      "10 VW003 'title' is text; image needs an attachment field",
+      "10 VW006 unknown link target '/nope'",
+      "11 SD012 'src' has invalid format 'logo.svg'",
+    ]);
+  });
+});

@@ -3,7 +3,7 @@ import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
 import type { BoardViewModel } from '../model/board.js';
 import type { CalendarViewModel } from '../model/calendar.js';
-import type { BlockModel, DashboardModel } from '../model/dashboard.js';
+import type { BlockModel, DashboardModel, Picture } from '../model/dashboard.js';
 import type { PrintViewModel } from '../model/print.js';
 import type { ReportViewModel } from '../model/report.js';
 import { markdownLines } from '../model/markdown.js';
@@ -181,12 +181,22 @@ function changeText(r: { change?: number; direction: 'up' | 'down' | 'flat' }): 
   return r.change === undefined ? arrow : `${arrow} ${r.change > 0 ? '+' : ''}${r.change}%`;
 }
 
+/** `alt [file] -> link`; record pictures name the record, not its id. */
+const pictureLine = (p: Picture): string =>
+  [
+    p.caption && p.caption !== p.alt ? `${p.alt} · ${p.caption}` : p.alt || '(no alt text)',
+    `[${p.file}]`,
+    p.href && !p.caption ? `-> ${p.href}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
 const cellName = (b: BlockModel): string =>
   b.kind === 'text' || b.kind === 'links' || b.kind === 'tabs'
     ? b.kind
     : b.kind === 'section'
       ? `section ${b.label ?? ''}`.trim()
-      : b.label;
+      : (b.label ?? b.kind);
 
 /**
  * Text form of a dashboard page (D-059): header, then per grid row a `row:` line of
@@ -270,6 +280,15 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
           b.rows.map((r) => [r.label, r.current, r.previous, changeText(r)]),
         ),
       );
+      break;
+    case 'image':
+      if (b.label) lines.push(`## ${b.label}`);
+      lines.push(b.picture ? `image: ${pictureLine(b.picture)}` : 'image: (no image)');
+      break;
+    case 'gallery':
+      if (b.label) lines.push(`## ${b.label}`);
+      if (!b.pictures.length) lines.push('(no images)');
+      for (const pic of b.pictures) lines.push(`  - ${pictureLine(pic)}`);
       break;
     case 'section': {
       const how = [

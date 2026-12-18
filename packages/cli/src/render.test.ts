@@ -19,6 +19,7 @@ const CASES: [string, string[]][] = [
   ['integrations', ['/admin/integrations']],
   ['dashboard', ['/p/overview']],
   ['activity', ['/p/activity']],
+  ['catalog', ['/p/catalog']],
   ['home-page', ['/p/home']],
   ['home-page-approver-tr', ['/p/home', '--as', 'approver', '--lang', 'tr']],
   ['po-list', ['/purchase_order']],
