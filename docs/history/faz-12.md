@@ -8,3 +8,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk render --text examples/purchasing /
 - Decision: D-146 (schema budget 2450, system fonts only)
 - Open: examples now themed (purchasing teal/slate/large, inventory orange/stone/small/compact)
+
+### faz-12/02a-page-layout — done (4b16bb9)
+- Has: spec views.ts (checkBlocks/checkLinks, section/tabs schemas, page columns/header), model Block.span/spanMd/card, PageDef.columns/header; ui dashboard.tsx (Grid, SectionView, TabsView, PageHeader), model/dashboard.ts (SectionModel, TabsModel), text gridRows/renderDashboard; docs/site/pages.md
+- Next step uses: page-editor.ts BlockRow.group (section/tabs read-only today), blockOps/addBlockOps; VW012–VW014
+- Run: pnpm specdesk render --text examples/purchasing /p/overview
+- Decision: D-147 (width → span without alias; one nesting level)
+- Open: overview in the studio shows section/tabs as "edit in source" until 02b

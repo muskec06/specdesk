@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/03b
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-12/03c
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-12-ara.md](reports/2026-12-18-faz-12-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
@@ -35,7 +35,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-page-layout](steps/faz-12/02a-page-layout.md) | done | 4b16bb9 |
 | [02b-page-layout-studio](steps/faz-12/02b-page-layout-studio.md) | done | cdec689 |
 | [03a-data-blocks](steps/faz-12/03a-data-blocks.md) | done | b3078cc |
-| [03b-image-gallery-blocks](steps/faz-12/03b-image-gallery-blocks.md) | pending | |
+| [03b-image-gallery-blocks](steps/faz-12/03b-image-gallery-blocks.md) | done | 0108449 |
 | [03c-record-block](steps/faz-12/03c-record-block.md) | pending | |
 | [04-custom-components](steps/faz-12/04-custom-components.md) | pending | |
 | [05-visual-polish](steps/faz-12/05-visual-polish.md) | pending | |
@@ -45,6 +45,13 @@ Phase 13 — Production hardening is planned in steps/faz-13 (OIDC, scheduled ba
 metrics, several processes, upgrade path); it needs the OIDC and backup-target answers.
 
 ## Latest handoff notes
+
+### faz-12/03b-image-gallery-blocks — done (0108449)
+- Has: spec views.ts (image/gallery schemas, pictureBlock, checkTo; VW015), ui model/dashboard.ts (Picture, ImageModel, GalleryModel, pictures()), dashboard.tsx Figure, text render `alt [file]`, studio settings (images one per line, imageOps); purchasing page `catalog` + assets/catalog/*.svg
+- Next step uses: BLOCK_KINDS/BLOCK_SETTINGS/newBlock in model/page-editor.ts; addBlockOps(..., container, field); loadDashboard one() dispatch for blocks without a required object
+- Run: pnpm specdesk render --text examples/purchasing /p/catalog
+- Decision: D-149 (one picture source per block; record pictures read 50 rows, keep those with a file)
+- Open: demo seed has no item photos, so the record gallery is empty in the golden (UI test covers it)
 
 ### faz-12/03a-data-blocks — done (b3078cc)
 - Has: spec views.ts (timeline/progress/compare schemas, dataBlock), ui model/dashboard.ts (timeline(), progress(), compare(), periodRange), dashboard.tsx components, text render, studio settings; purchasing page `activity`
@@ -58,13 +65,6 @@ metrics, several processes, upgrade path); it needs the OIDC and backup-target a
 - Next step uses: addBlockOps(page, kind, object, lang, container) for new block kinds of 03; BLOCK_SETTINGS per kind
 - Run: pnpm specdesk render --text examples/purchasing /studio/page/overview
 - Open: removeBlockOps/moveBlockOps kept for the cli/agents (top level only)
-
-### faz-12/02a-page-layout — done (4b16bb9)
-- Has: spec views.ts (checkBlocks/checkLinks, section/tabs schemas, page columns/header), model Block.span/spanMd/card, PageDef.columns/header; ui dashboard.tsx (Grid, SectionView, TabsView, PageHeader), model/dashboard.ts (SectionModel, TabsModel), text gridRows/renderDashboard; docs/site/pages.md
-- Next step uses: page-editor.ts BlockRow.group (section/tabs read-only today), blockOps/addBlockOps; VW012–VW014
-- Run: pnpm specdesk render --text examples/purchasing /p/overview
-- Decision: D-147 (width → span without alias; one nesting level)
-- Open: overview in the studio shows section/tabs as "edit in source" until 02b
 
 ## Tried and dropped
 - (none)
