@@ -56,3 +56,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk render --text examples/purchasing /purchase_order
 - Decision: D-152 (widgets show values; editing stays built in)
 - Open: served UI does not load app views yet (04c); widgets are display-only
+
+### faz-12/04c-component-build — done (851431e)
+- Has: cli component-build.ts (buildComponents, serveComponents: Vite lib build, shared-module shims), server option componentsDir at /_app-components/, ui app/component-bundle.ts (shareModules in main.tsx, loadComponentBundle before first render), scaffold component [--widget], docs/site/components.md
+- Next step uses: theme tokens in views (bg-accent, rounded-sd...); e2e-ui.mjs checks the order_steps view
+- Run: pnpm specdesk scaffold component <app> <name> && pnpm specdesk serve <app> --demo
+- Decision: D-153
+- Open: studio reload does not rebuild the bundle (restart serve); musl build of the image is checked only by the nightly e2e

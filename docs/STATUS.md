@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/05c
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-18-faz-12-ara-2.md](reports/2026-12-18-faz-12-ara-2.md)
+**Next step:** faz-12/06
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-18-faz-12-ara-3.md](reports/2026-12-18-faz-12-ara-3.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
 ## Phases
@@ -42,13 +42,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04c-component-build](steps/faz-12/04c-component-build.md) | done | 851431e |
 | [05a-visual-checks](steps/faz-12/05a-visual-checks.md) | done | ca0246d |
 | [05b-visual-checklist](steps/faz-12/05b-visual-checklist.md) | done | 65fade6 |
-| [05c-chart-polish](steps/faz-12/05c-chart-polish.md) | pending | |
+| [05c-chart-polish](steps/faz-12/05c-chart-polish.md) | done | fef49d6 |
 | [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | pending | |
 
 Phase 13 — Production hardening is planned in steps/faz-13 (OIDC, scheduled backups,
 metrics, several processes, upgrade path); it needs the OIDC and backup-target answers.
 
 ## Latest handoff notes
+
+### faz-12/05c-chart-polish — done (fef49d6)
+- Has: ui app/charts.tsx (useWidth, Tip, fit; Bars/Line/Donut take w and onTip; crosshair on lines), charts.test.tsx; dashboard tab row scrolls; interim report 3 with before/after images in docs/reports/img/
+- Next step uses: node scripts/ui-visual.mjs (all screens green); docs/design-checklist.md
+- Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs --only dashboard
+- Decision: D-156
+- Open: tooltips are pointer-only (the data table serves keyboard users); month calendar cut on phones
 
 ### faz-12/05b-visual-checklist — done (65fade6)
 - Has: docs/design-checklist.md (10 items, per-screen result); tokens.css motion classes sd-fade-in/sd-pop-in/sd-slide-in (reduced-motion off); phone fixes in list.tsx, shell.tsx, dashboard.tsx, report.tsx, table-editor.tsx; ui-visual.mjs page-overflow check
@@ -63,13 +70,6 @@ metrics, several processes, upgrade path); it needs the OIDC and backup-target a
 - Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs --only form
 - Decision: D-154 (axe-core MPL-2.0, dev only)
 - Open (05b): phone top bar crowded, child table cells truncate on phone; minor axe empty-table-header on report/pivot first column
-
-### faz-12/04c-component-build — done (851431e)
-- Has: cli component-build.ts (buildComponents, serveComponents: Vite lib build, shared-module shims), server option componentsDir at /_app-components/, ui app/component-bundle.ts (shareModules in main.tsx, loadComponentBundle before first render), scaffold component [--widget], docs/site/components.md
-- Next step uses: theme tokens in views (bg-accent, rounded-sd...); e2e-ui.mjs checks the order_steps view
-- Run: pnpm specdesk scaffold component <app> <name> && pnpm specdesk serve <app> --demo
-- Decision: D-153
-- Open: studio reload does not rebuild the bundle (restart serve); musl build of the image is checked only by the nightly e2e
 
 ## Tried and dropped
 - (none)
