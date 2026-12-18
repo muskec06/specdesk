@@ -39,7 +39,7 @@ import { canonicalWorkflow, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 import { checkTranslations } from './i18n.js';
-import { COMPONENT_FILE, readComponents } from './components.js';
+import { COMPONENT_FILE, readComponents, type ComponentInfo } from './components.js';
 import { parseSize, validAccept } from './files.js';
 
 export interface SpecSource {
@@ -183,6 +183,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     extra.push({ file, line: 1, col: 1, code: 'SD040', message: 'app.yaml not found' });
   }
   checkObjects(objects, app?.def);
+  checkWidgets(objects, comps.components);
   checkHooks(objects, hookExports);
   if (app) checkJobs(app, hookExports);
   if (app) checkWebhooks(app, objects);
@@ -635,6 +636,50 @@ function exportsOf(text: string): Set<string> {
   return out;
 }
 
+/**
+ * Field widgets (faz-12/04b): a known component that takes `value` and needs no other prop,
+ * on a top-level field (the form and list views show those).
+ */
+function checkWidgets(objects: ParsedObject[], components: Map<string, ComponentInfo>): void {
+  for (const o of objects)
+    for (const f of o.fields) {
+      const src = f.src ?? o.src;
+      for (const c of f.children)
+        if ((c.def as { widget?: string }).widget !== undefined)
+          src.diag('CM004', [...c.path, 'widget'], 'widgets show top-level fields only', {
+            hint: 'put the widget on the table field, or remove it',
+            key: true,
+          });
+      const name = (f.def as { widget?: string }).widget;
+      if (name === undefined) continue;
+      const at = [...f.path, 'widget'];
+      const comp = components.get(name);
+      if (!comp) {
+        src.diag('CM001', at, `unknown component '${name}'`, {
+          hint: components.size
+            ? (didYouMean(name, [...components.keys()]) ??
+              `components: ${[...components.keys()].join(', ')}`)
+            : `add components/${name}.ts (props, text) and components/${name}.tsx (the view)`,
+        });
+        continue;
+      }
+      const extra = Object.entries(comp.props).filter(
+        ([k, s]) => !WIDGET_PROPS.has(k) && !s.optional,
+      );
+      if (!('value' in comp.props) || extra.length)
+        src.diag(
+          'CM004',
+          at,
+          !('value' in comp.props)
+            ? `component '${name}' is not a widget: its props have no value`
+            : `component '${name}' needs prop '${extra[0]![0]}', which a widget cannot give`,
+          { hint: "a widget declares value (and may use field and record): { value: 'string?' }" },
+        );
+    }
+}
+
+const WIDGET_PROPS = new Set(['value', 'field', 'record']);
+
 /** Every hook name must be an export of hooks/<object>.ts or hooks/_shared.ts (D-064). */
 function checkHooks(objects: ParsedObject[], exportsByFile: Map<string, Set<string>>): void {
   for (const o of objects) {
@@ -863,6 +908,7 @@ const FIELD_KEYS = [
   'accept',
   'multiple',
   'renamed_from',
+  'widget',
 ] as const;
 
 function canonicalField(f: ParsedField): Field {

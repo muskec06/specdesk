@@ -295,6 +295,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | CM001 | unknown component | add components/\<name\>.ts and components/\<name\>.tsx, or fix the name |
 | CM002 | broken component file | export const props = { name: 'type' } and export function text(props, data, ctx) |
 | CM003 | wrong component props | give the props the component declares, with their types |
+| CM004 | component is not a field widget | a widget component declares value: { value: 'string?' } |
 
 ## TH — TH
 

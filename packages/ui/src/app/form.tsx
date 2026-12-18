@@ -21,13 +21,39 @@ import {
   type FormViewModel,
   type TransitionModel,
 } from '../model/views.js';
+import { WidgetView } from './component-view.js';
 import { useApp } from './context.js';
 import { FileField } from './file-field.js';
 import { TableEditor } from './table-editor.js';
 import { Widget, editableField, labelClass, rowsToApi, toApi } from './widgets.js';
 
-function ReadOnly({ f }: { f: FormField }): ReactNode {
+function ReadOnly({
+  f,
+  object,
+  record,
+}: {
+  f: FormField;
+  object: string;
+  record: DocLike | undefined;
+}): ReactNode {
   const text = f.text || '—';
+  if (f.widget)
+    return (
+      <div
+        className="min-h-row py-1 text-sm"
+        id={`f-${f.name}`}
+        aria-labelledby={`f-${f.name}-label`}
+      >
+        <WidgetView
+          name={f.widget}
+          object={object}
+          field={f.name}
+          value={f.value}
+          record={record}
+          text={text}
+        />
+      </div>
+    );
   return (
     <p className="min-h-row py-1 text-sm" id={`f-${f.name}`} aria-labelledby={`f-${f.name}-label`}>
       {f.link?.href ? (
@@ -489,7 +515,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
             lang={lang}
           />
         ) : (
-          <ReadOnly f={f} />
+          <ReadOnly f={f} object={object} record={data.data?.doc} />
         )}
         {f.error ? (
           <p id={`f-${f.name}-error`} className="text-xs text-danger">

@@ -139,7 +139,7 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const t of ['list', 'form', 'kanban', 'calendar', 'master_detail', 'dashboard'])
       expect(r.stdout).toContain(t);
-    expect(r.stdout.length).toBeLessThan(2600); // +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a)
+    expect(r.stdout.length).toBeLessThan(2700); // +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b)
   });
 
   it('describes the workflow language on request', async () => {

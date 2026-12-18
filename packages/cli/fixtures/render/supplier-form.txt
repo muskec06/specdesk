@@ -9,6 +9,6 @@ Payment terms (days): 96
 Active: Yes
 actions: save
 >> Purchase Order (1) · by supplier · new
-  | Number        | Order date   | Status |       Total |
-  | PO-2027-00001 | Dec 22, 2026 | Draft  | €516,910.09 |
+  | Number        | Order date   | Status    |       Total |
+  | PO-2027-00001 | Dec 22, 2026 | 1/5 Draft | €516,910.09 |
 >> Contact (0) · by supplier · new

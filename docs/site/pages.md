@@ -117,7 +117,20 @@ When no built-in block fits, the app adds its own, the way hooks add logic:
 - `components/order_steps.tsx` default-exports the React view. It gets `props`, `data`
   (`rows`, `total`) and `ctx` (`lang`, `label()`, `format(field, value)`).
 - `check` reads both files as text: CM001 unknown component, CM002 broken component file,
-  CM003 wrong props.
+  CM003 wrong props, CM004 not a widget.
+
+### Field widgets
+
+A field can be shown by a component on forms and lists:
+
+```yaml
+status: { type: select, options: [...], readonly: true, widget: status_steps }
+```
+
+A widget component declares `value` in its props (and no other required prop). It gets
+`value`, `field` (the field name) and `record`, and its `text` replaces the formatted value
+in the text form. Widgets show values; editing still uses the built-in editor. CM004 reports
+a component that is not a widget or a widget on a table's child field.
 
 The served UI does not load app views yet (faz-12/04c); until then it shows the text form.
 

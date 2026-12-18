@@ -11,6 +11,7 @@ fields:
     label: { en: Status, tr: Durum }
     default: draft
     readonly: true
+    widget: status_steps
     index: true
     options:
       - { value: draft, label: { en: Draft, tr: Taslak } }

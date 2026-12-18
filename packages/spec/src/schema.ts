@@ -65,6 +65,8 @@ const base = {
     .regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/)
     .optional(),
   renamed_from: name.optional(),
+  /** An app component that shows the value (components/<name>.ts, faz-12/04b). */
+  widget: name.optional(),
 };
 /** min/max are inclusive, gt/lt exclusive (faz-10/04). */
 const numRange = {

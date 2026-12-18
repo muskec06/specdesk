@@ -13,7 +13,7 @@ app.yaml: app*, label, description, roles, use, currency, languages, company, th
 app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, font: system|inter|serif|mono, logo}
 object file: object*, label, description, naming, title_field, renamed_from, fields*, permissions, hooks, workflow
 fields: map of <name>: <type> | {type: <type>, ...keys}
-field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from
+field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from, widget
 type-specific keys:
   text: default, max_length, format
   longtext: default
@@ -63,7 +63,7 @@ views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | pag
   timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group}
   image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}
   record: {object, id | filter+sort+mine: true, fields, history: N} | {object, form: true, fields} (quick entry)
-  component: {name, props} = app components/<name>.ts (props: {p: 'string|number|boolean|object|string[]' ?}, text, data) + .tsx view
+  component: {name, props}: components/<name>.ts (props {p: 'string|number|boolean|object|string[]', ? optional}, text, data) + .tsx view; field widget: <name> (value, field, record)
   section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level only; phones stack
   measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query language
 query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset

@@ -14,7 +14,12 @@ import {
   type SpecModel,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
-import { componentModule, type ComponentContext, type ComponentData } from './components.js';
+import {
+  componentModule,
+  contextOf,
+  type ComponentContext,
+  type ComponentData,
+} from './components.js';
 import { formatValue, recordTitle } from './format.js';
 import {
   SourceError,
@@ -571,18 +576,7 @@ export function componentContext(
   o: ViewOptions,
 ): ComponentContext {
   const def = object ? model.objects.find((d) => d.name === object) : undefined;
-  const fmt = fmtOf(model, o, new Map());
-  return {
-    lang: o.lang,
-    ...(def ? { object: def } : {}),
-    label: (text) => (text ? label(text, o.lang) : ''),
-    format: (field, value) =>
-      def && def.fields.some((f) => f.name === field)
-        ? formatValue(fieldOf(def, field, o.lang), value, fmt)
-        : value === null || value === undefined
-          ? ''
-          : String(value),
-  };
+  return contextOf(def, fmtOf(model, o, new Map()));
 }
 
 async function componentBlock(

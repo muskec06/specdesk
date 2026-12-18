@@ -44,6 +44,8 @@ export interface Field {
   /** Attachment fields: largest file in bytes (spec `max_size`, e.g. `5MB`). */
   max_size?: number;
   multiple?: boolean;
+  /** App component that shows the value on forms and lists (faz-12/04b). */
+  widget?: string;
 }
 
 export interface ObjectDef {

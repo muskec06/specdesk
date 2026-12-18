@@ -39,6 +39,7 @@ import {
   type ListViewModel,
   type ViewTab,
 } from '../model/views.js';
+import { WidgetView } from './component-view.js';
 import { useApp } from './context.js';
 import { ImportDialog } from './import-dialog.js';
 import { FileThumb } from './file-field.js';
@@ -286,6 +287,17 @@ function CellView({
       </Link>
     );
   }
+  if (cell.widget)
+    return (
+      <WidgetView
+        name={cell.widget.name}
+        object={object}
+        field={column.field}
+        value={cell.value}
+        record={cell.widget.record}
+        text={cell.text}
+      />
+    );
   if (cell.href) {
     return (
       <Link

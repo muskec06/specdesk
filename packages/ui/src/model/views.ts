@@ -18,6 +18,7 @@ import { label, t, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
 import { stateBadge, type StateBadge, type StateTone } from './workflow.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
+import { widgetText } from './components.js';
 import {
   SourceError,
   type ApiIssue,
@@ -70,6 +71,8 @@ export interface Cell {
   href?: string;
   /** Workflow state cells: badge tone (D-074). */
   tone?: StateTone;
+  /** Shown by an app component (field `widget`, faz-12/04b); `text` is its text form. */
+  widget?: { name: string; record: DocLike | undefined };
 }
 
 export interface ListViewModel {
@@ -158,6 +161,8 @@ export interface FormField {
   readonly: boolean;
   /** A computed field (D-066): shown, never sent. */
   computed?: boolean;
+  /** App component that shows the value (faz-12/04b); `text` is its text form. */
+  widget?: string;
   value: unknown;
   text: string;
   /** `CODE message` of the first issue at this field. */
@@ -445,8 +450,19 @@ export async function loadTitles(
 
 /** @internal Shared with the other view models. */
 /** A cell of an object's field; workflow state cells carry their badge tone. */
-function objectCell(def: ObjectDef, f: Field, v: unknown, fmt: FormatOptions): Cell {
+function objectCell(
+  def: ObjectDef,
+  f: Field,
+  v: unknown,
+  fmt: FormatOptions,
+  record?: DocLike,
+): Cell {
   const c = cell(f, v, fmt);
+  const w = widgetText(def, f, v, record, fmt);
+  if (w !== undefined) {
+    c.text = w;
+    c.widget = { name: f.widget!, record };
+  }
   if (def.workflow?.field === f.name) {
     const b = stateBadge(def, v, fmt.lang);
     if (b) c.tone = b.tone;
@@ -511,7 +527,7 @@ export function listView(
       id: d.id,
       version: d.version,
       href: `/${object}/${d.id}`,
-      cells: fields.map((f) => objectCell(def, f, d[f.name], fmt)),
+      cells: fields.map((f) => objectCell(def, f, d[f.name], fmt, d)),
     })),
     total: page.total,
     limit: page.limit,
@@ -605,8 +621,9 @@ export function formView(
         required: f.required,
         readonly: !canWrite || f.readonly || f.computed !== undefined,
         value,
-        text: formatValue(f, value, fmt),
+        text: widgetText(def, f, value, doc, fmt) ?? formatValue(f, value, fmt),
       };
+      if (f.widget) ff.widget = f.widget;
       if (f.computed !== undefined) ff.computed = true;
       const err = issueAt(`${object}.${f.name}`);
       if (err) ff.error = err;

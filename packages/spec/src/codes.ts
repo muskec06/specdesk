@@ -420,6 +420,12 @@ export const CODES = {
     explain:
       "A component block's props must match the component's `props` declaration: no unknown props, every prop without '?' given, numbers as numbers, objects as names of spec objects.\nExample: props: {object: purchase_order, limit: '5'} -> props: {object: purchase_order, limit: 5}",
   },
+  CM004: {
+    title: 'component is not a field widget',
+    hint: "a widget component declares value: { value: 'string?' }",
+    explain:
+      '`widget: <name>` on a field shows its value with an app component on forms and lists. The component gets `value`, `field` (the field name) and `record`; it must declare `value` and no other required prop. Widgets go on top-level fields.\nExample: status: { type: select, widget: status_steps }',
+  },
   PK001: {
     title: 'package not found',
     hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',

@@ -4,7 +4,7 @@ Supplier*: SUP-004
 Purchase request: Grove 3
 Order date*: Jan 15, 2027
 Delivery date: —
-Status: Draft (read-only)
+Status: 1/5 Draft (read-only)
 -- Items --
 Items*: 1 row(s)
   | Item     | Quantity | Unit price | Tax rate (%) |     Amount |

@@ -5,8 +5,9 @@
  * Components read records only through `data(props)`, a list query the user must be
  * allowed to read; they never get the data source itself.
  */
-import type { I18nText, ObjectDef } from '@specdesk/spec/browser';
-import type { Lang } from '../i18n.js';
+import type { Field, I18nText, ObjectDef } from '@specdesk/spec/browser';
+import { label, type Lang } from '../i18n.js';
+import { formatValue, type FormatOptions } from './format.js';
 import type { DocLike } from './source.js';
 
 /** The records a component asked for with `data(props)`. */
@@ -50,4 +51,44 @@ export function componentModule(name: string): ComponentModule | undefined {
 /** Forgets every registered component (tests, a reloaded app). */
 export function clearComponents(): void {
   modules.clear();
+}
+
+/** Context helpers for components reading `def` (none for a component without data). */
+export function contextOf(def: ObjectDef | undefined, fmt: FormatOptions): ComponentContext {
+  return {
+    lang: fmt.lang,
+    ...(def ? { object: def } : {}),
+    label: (text) => (text ? label(text, fmt.lang) : ''),
+    format: (field, value) => {
+      const f = def?.fields.find((x) => x.name === field);
+      if (f) return formatValue(f, value, fmt);
+      return value === null || value === undefined ? '' : String(value);
+    },
+  };
+}
+
+/** Props a field widget gets (faz-12/04b). */
+export interface WidgetProps extends Record<string, unknown> {
+  value: unknown;
+  field: string;
+  record: DocLike | undefined;
+}
+
+const NO_DATA: ComponentData = { rows: [], total: 0 };
+
+/**
+ * The text of a field through its widget component, when the field has one and its module
+ * is registered; undefined otherwise (the caller formats the value itself).
+ */
+export function widgetText(
+  def: ObjectDef,
+  f: Field,
+  value: unknown,
+  record: DocLike | undefined,
+  fmt: FormatOptions,
+): string | undefined {
+  const mod = f.widget ? modules.get(f.widget) : undefined;
+  if (!mod) return undefined;
+  const props: WidgetProps = { value, field: f.name, record };
+  return mod.text(props, NO_DATA, contextOf(def, fmt));
 }

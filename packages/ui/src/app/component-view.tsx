@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ComponentType } from 'react';
 import { t } from '../i18n.js';
-import type { ComponentContext, ComponentData } from '../model/components.js';
+import {
+  contextOf,
+  type ComponentContext,
+  type ComponentData,
+  type WidgetProps,
+} from '../model/components.js';
+import type { DocLike } from '../model/source.js';
+import { fmtOf } from '../model/views.js';
 import { componentContext, type ComponentBlockModel } from '../model/dashboard.js';
 import { useApp } from './context.js';
 
@@ -42,5 +49,35 @@ export function ComponentBlock({ b, card }: { b: ComponentBlockModel; card: stri
         <pre className="text-xs whitespace-pre-wrap">{b.text}</pre>
       )}
     </section>
+  );
+}
+
+const NO_DATA: ComponentData = { rows: [], total: 0 };
+
+/** A field value shown by its widget component (faz-12/04b); `text` while no view is loaded. */
+export function WidgetView({
+  name,
+  object,
+  field,
+  value,
+  record,
+  text,
+}: {
+  name: string;
+  object: string;
+  field: string;
+  value: unknown;
+  record: DocLike | undefined;
+  text: string;
+}) {
+  const { model, lang } = useApp();
+  const View = views.get(name);
+  if (!View) return <>{text}</>;
+  const def = model.objects.find((d) => d.name === object);
+  const props: WidgetProps = { value, field, record };
+  return (
+    <span data-widget={name} className="inline-block max-w-full">
+      <View props={props} data={NO_DATA} ctx={contextOf(def, fmtOf(model, { lang }, new Map()))} />
+    </span>
   );
 }

@@ -912,3 +912,45 @@ describe('component blocks (faz-12/04a)', () => {
     ]);
   });
 });
+
+describe('field widgets (faz-12/04b)', () => {
+  const load = (fields: string) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      { path: 'objects/task.yaml', text: `object: task\nfields:\n${fields}` },
+      {
+        path: 'components/steps.ts',
+        text: "export const props = { value: 'string?' };\nexport function text() { return ''; }\n",
+      },
+      {
+        path: 'components/chart.ts',
+        text: "export const props = { object: 'object' };\nexport function text() { return ''; }\n",
+      },
+      {
+        path: 'components/needy.ts',
+        text: "export const props = { value: 'string?', size: 'number' };\nexport function text() { return ''; }\n",
+      },
+    ]);
+  it('keeps the widget of a field', () => {
+    const r = load('  state: { type: select, options: [a, b], widget: steps }\n');
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.objects[0]!.fields[0]).toMatchObject({ name: 'state', widget: 'steps' });
+  });
+  it('needs a widget component on a top-level field', () => {
+    const r = load(
+      [
+        '  a: { type: text, widget: step }',
+        '  b: { type: text, widget: chart }',
+        '  c: { type: text, widget: needy }',
+        '  d: { type: table, fields: { x: { type: text, widget: steps } } }',
+        '',
+      ].join('\n'),
+    );
+    expect(r.diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`)).toEqual([
+      "3 CM001 unknown component 'step'",
+      "4 CM004 component 'chart' is not a widget: its props have no value",
+      "5 CM004 component 'needy' needs prop 'size', which a widget cannot give",
+      '6 CM004 widgets show top-level fields only',
+    ]);
+  });
+});
