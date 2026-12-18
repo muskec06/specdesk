@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-14/01
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-14/02
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-13-faz-sonu.md](reports/2026-12-18-faz-13-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 
@@ -32,7 +32,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-release-notes](steps/faz-14/01-release-notes.md) | pending | |
+| [01-release-notes](steps/faz-14/01-release-notes.md) | done | 46e36cc |
 | [02-acceptance-recheck](steps/faz-14/02-acceptance-recheck.md) | pending | |
 | [03-security-pass](steps/faz-14/03-security-pass.md) | pending | |
 | [04-real-services](steps/faz-14/04-real-services.md) | pending | |
@@ -40,6 +40,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-14-close](steps/faz-14/06-phase-14-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-14/01-release-notes — done (46e36cc)
+- Has: CHANGELOG.md `## 0.2.0 — release candidate` (upgrade notes, breaking width→span, Phases 10-13, schema table); version 0.2.0 in packages/*/package.json; Dockerfile ARG VERSION + OCI labels; docs site brand shows VERSION (packages/docs build.ts); cli release.test.ts
+- Next step uses: scripts/bench.mjs and ui-smoke.mjs numbers, packages/evals (Sonnet subagent runs), 0.1.0 baseline in docs/reports
+- Run: npx vitest run packages/cli/src/release.test.ts
+- Decision: D-168
+- Open: CHANGELOG date to be set when the user approves the tag; 0.1.0 examples need only width→span (checked with this build)
 
 ### faz-13/06-phase-13-e2e-and-plan — done (5cb5056)
 - Has: scripts/e2e-oidc-provider.mjs (mock OIDC: discovery, JWKS, authorize, token with PKCE, /stats), deploy/e2e/replicas.yml (OIDC_*, backup every minute), scripts/e2e-replicas.sh steps 4-5; phase-end report; docs/steps/faz-14 (Release 0.2)
@@ -54,13 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/core/src/migrate/upgrade.test.ts packages/cli/src/db.test.ts
 - Decision: D-166 (check only; apply stays db apply / serve --migrate)
 - Open: no downgrades; fixture covers platform schema 1 only (later versions via ensurePlatformSchema)
-
-### faz-13/04b-replicas-example — done (1d91858, 3469909)
-- Has: deploy/replicas (compose: db, specdesk-a/b via YAML anchor, Caddy with health checks and retry; Caddyfile), scripts/e2e-replicas.sh (nightly e2e job), deploy docs "Several processes", config.test guard for compose settings; fix: component build uses its own tsconfig (image), ui-smoke and e2e-integrations follow Phase 12
-- Next step uses: core migrate (applyMigration, planMigration, MIGRATE_LOCK), platform schema versions (PLATFORM_SCHEMA_VERSION 7), backup/restore, docs/site/deploy.md "Backup, restore and upgrades"
-- Run: dockerd & then docker build --secret id=ca,src=/root/.ccr/ca-bundle.crt -t specdesk:dev . && scripts/e2e-replicas.sh (Docker works in this container)
-- Decision: D-164, D-165
-- Open: the nightly run on GitHub with these fixes is not seen yet (dispatched after push)
 
 ## Tried and dropped
 - (none)

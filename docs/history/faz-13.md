@@ -49,3 +49,10 @@ Older handoff notes of Phase 13 (moved from STATUS.md).
 | [04b-replicas-example](steps/faz-13/04b-replicas-example.md) | done | 3469909 |
 | [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | done | 64144e9 |
 | [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | done | 5cb5056 |
+
+### faz-13/04b-replicas-example — done (1d91858, 3469909)
+- Has: deploy/replicas (compose: db, specdesk-a/b via YAML anchor, Caddy with health checks and retry; Caddyfile), scripts/e2e-replicas.sh (nightly e2e job), deploy docs "Several processes", config.test guard for compose settings; fix: component build uses its own tsconfig (image), ui-smoke and e2e-integrations follow Phase 12
+- Next step uses: core migrate (applyMigration, planMigration, MIGRATE_LOCK), platform schema versions (PLATFORM_SCHEMA_VERSION 7), backup/restore, docs/site/deploy.md "Backup, restore and upgrades"
+- Run: dockerd & then docker build --secret id=ca,src=/root/.ccr/ca-bundle.crt -t specdesk:dev . && scripts/e2e-replicas.sh (Docker works in this container)
+- Decision: D-164, D-165
+- Open: the nightly run on GitHub with these fixes is not seen yet (dispatched after push)
