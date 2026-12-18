@@ -56,3 +56,10 @@ Older handoff notes of Phase 13 (moved from STATUS.md).
 - Run: dockerd & then docker build --secret id=ca,src=/root/.ccr/ca-bundle.crt -t specdesk:dev . && scripts/e2e-replicas.sh (Docker works in this container)
 - Decision: D-164, D-165
 - Open: the nightly run on GitHub with these fixes is not seen yet (dispatched after push)
+
+### faz-13/05-upgrade-path — done (64144e9)
+- Has: cli db.ts `upgradeCommand`/`UPGRADE_USAGE` (`specdesk upgrade <dir> --check`, exit 1 when pending); core fixtures/release-faz8-platform-v1.sql (real pg_dump, Phase 8) + migrate/upgrade.test.ts
+- Next step uses: `run(['upgrade', dir, '--check', '--pglite', p])`; deploy.md "Upgrading"; CHANGELOG platform schema table
+- Run: npx vitest run packages/core/src/migrate/upgrade.test.ts packages/cli/src/db.test.ts
+- Decision: D-166 (check only; apply stays db apply / serve --migrate)
+- Open: no downgrades; fixture covers platform schema 1 only (later versions via ensurePlatformSchema)

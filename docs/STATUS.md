@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-14/02
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-14/03
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-13-faz-sonu.md](reports/2026-12-18-faz-13-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 
@@ -33,13 +33,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-release-notes](steps/faz-14/01-release-notes.md) | done | 46e36cc |
-| [02-acceptance-recheck](steps/faz-14/02-acceptance-recheck.md) | pending | |
+| [02-acceptance-recheck](steps/faz-14/02-acceptance-recheck.md) | done | adbb099 |
 | [03-security-pass](steps/faz-14/03-security-pass.md) | pending | |
 | [04-real-services](steps/faz-14/04-real-services.md) | pending | |
 | [05-release-candidate](steps/faz-14/05-release-candidate.md) | pending | |
 | [06-phase-14-close](steps/faz-14/06-phase-14-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-14/02-acceptance-recheck — done (adbb099)
+- Has: docs/reports/2026-12-18-faz-14-acceptance.md (bench 0.1.0 vs 0.2.0 rc, eval); evals results 2026-12-18-sonnet-subagent-0.2.jsonl + README section; cli mcp-write.ts spec_write `replace` guard, hook_write pending line
+- Next step uses: server auth.ts, oidc.ts, limits, webhooks (SSRF guard), files routes, studio routes; app.ts headers
+- Run: npx vitest run packages/cli/src/mcp-write.test.ts packages/cli/src/mcp-data.test.ts
+- Decision: D-169
+- Open: bundle 279.8/300 KB gzip; dashboard-kpi agent replaced a page section with spec_patch set (left as is, reported); MCP tools list 4.9 KB budget is full
 
 ### faz-14/01-release-notes — done (46e36cc)
 - Has: CHANGELOG.md `## 0.2.0 — release candidate` (upgrade notes, breaking width→span, Phases 10-13, schema table); version 0.2.0 in packages/*/package.json; Dockerfile ARG VERSION + OCI labels; docs site brand shows VERSION (packages/docs build.ts); cli release.test.ts
@@ -54,13 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: scripts/e2e-replicas.sh (after dockerd and docker build -t specdesk:dev)
 - Decision: D-167
 - Open: release questions (license, GHCR/npm, docs hosting, tags) still with the user; 14/05 needs them before publishing
-
-### faz-13/05-upgrade-path — done (64144e9)
-- Has: cli db.ts `upgradeCommand`/`UPGRADE_USAGE` (`specdesk upgrade <dir> --check`, exit 1 when pending); core fixtures/release-faz8-platform-v1.sql (real pg_dump, Phase 8) + migrate/upgrade.test.ts
-- Next step uses: `run(['upgrade', dir, '--check', '--pglite', p])`; deploy.md "Upgrading"; CHANGELOG platform schema table
-- Run: npx vitest run packages/core/src/migrate/upgrade.test.ts packages/cli/src/db.test.ts
-- Decision: D-166 (check only; apply stays db apply / serve --migrate)
-- Open: no downgrades; fixture covers platform schema 1 only (later versions via ensurePlatformSchema)
 
 ## Tried and dropped
 - (none)
