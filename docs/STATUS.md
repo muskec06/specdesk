@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/04c
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-12/05
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-12-ara-2.md](reports/2026-12-18-faz-12-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
@@ -39,7 +39,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03c-record-block](steps/faz-12/03c-record-block.md) | done | 223110f |
 | [04a-component-blocks](steps/faz-12/04a-component-blocks.md) | done | 048f0eb |
 | [04b-component-widgets](steps/faz-12/04b-component-widgets.md) | done | ace1c44 |
-| [04c-component-build](steps/faz-12/04c-component-build.md) | pending | |
+| [04c-component-build](steps/faz-12/04c-component-build.md) | done | 851431e |
 | [05-visual-polish](steps/faz-12/05-visual-polish.md) | pending | |
 | [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | pending | |
 
@@ -47,6 +47,13 @@ Phase 13 — Production hardening is planned in steps/faz-13 (OIDC, scheduled ba
 metrics, several processes, upgrade path); it needs the OIDC and backup-target answers.
 
 ## Latest handoff notes
+
+### faz-12/04c-component-build — done (851431e)
+- Has: cli component-build.ts (buildComponents, serveComponents: Vite lib build, shared-module shims), server option componentsDir at /_app-components/, ui app/component-bundle.ts (shareModules in main.tsx, loadComponentBundle before first render), scaffold component [--widget], docs/site/components.md
+- Next step uses: theme tokens in views (bg-accent, rounded-sd...); e2e-ui.mjs checks the order_steps view
+- Run: pnpm specdesk scaffold component <app> <name> && pnpm specdesk serve <app> --demo
+- Decision: D-153
+- Open: studio reload does not rebuild the bundle (restart serve); musl build of the image is checked only by the nightly e2e
 
 ### faz-12/04b-component-widgets — done (ace1c44)
 - Has: spec field key `widget` (checkWidgets in load.ts; CM004), ui model/components.ts (contextOf, widgetText, WidgetProps), views.ts (FormField.widget, Cell.widget), app/component-view.tsx WidgetView used by list CellView and form ReadOnly; example purchasing components/status_steps.ts + .tsx on purchase_order.status
@@ -61,13 +68,6 @@ metrics, several processes, upgrade path); it needs the OIDC and backup-target a
 - Run: pnpm specdesk render --text examples/purchasing /p/activity
 - Decision: D-151 (two files per component; static props literal; data via one list query)
 - Open: the served UI does not load app views yet (04c); a view uses plain <a> links
-
-### faz-12/03c-record-block — done (223110f)
-- Has: spec views.ts (record schema, recordBlock; VW016), ui model/dashboard.ts (RecordBlockModel, recordBlock(), quickEntry()), app/record-block.tsx (RecordBlock, QuickEntry with Widget), text render (record/form lines), studio settings; purchasing activity page: "Largest order" and "Quick supplier"
-- Next step uses: BlockView switch in app/dashboard.tsx and renderDashboard in text/render.ts (custom components need both a UI and a text form); quickEntry(model, object, fields, o, extra)
-- Run: pnpm specdesk render --text examples/purchasing /p/activity
-- Decision: D-150 (record picking rules; quick entry only for roles that may create)
-- Open: quick entry has no tables or files (use the full form); history times are UI-only
 
 ## Tried and dropped
 - (none)

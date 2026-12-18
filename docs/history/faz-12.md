@@ -35,3 +35,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk render --text examples/purchasing /p/catalog
 - Decision: D-149 (one picture source per block; record pictures read 50 rows, keep those with a file)
 - Open: demo seed has no item photos, so the record gallery is empty in the golden (UI test covers it)
+
+### faz-12/03c-record-block — done (223110f)
+- Has: spec views.ts (record schema, recordBlock; VW016), ui model/dashboard.ts (RecordBlockModel, recordBlock(), quickEntry()), app/record-block.tsx (RecordBlock, QuickEntry with Widget), text render (record/form lines), studio settings; purchasing activity page: "Largest order" and "Quick supplier"
+- Next step uses: BlockView switch in app/dashboard.tsx and renderDashboard in text/render.ts (custom components need both a UI and a text form); quickEntry(model, object, fields, o, extra)
+- Run: pnpm specdesk render --text examples/purchasing /p/activity
+- Decision: D-150 (record picking rules; quick entry only for roles that may create)
+- Open: quick entry has no tables or files (use the full form); history times are UI-only
