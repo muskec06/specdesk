@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 13 — Üretim sertleştirme (OIDC, zamanlanmış yedek, metrikler, çok süreç, yükseltme yolu).
+Faz 14 — Sürüm 0.2 (sürüm notları, kabul ölçütleri, güvenlik, gerçek servislerle e2e, sürüm adayı).

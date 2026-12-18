@@ -29,3 +29,23 @@ Older handoff notes of Phase 13 (moved from STATUS.md).
 - Run: npx vitest run packages/server/src/tracing.test.ts
 - Decision: D-162
 - Open: job runs and outbox sends are not traced (only requests); not tried with a real collector
+
+### faz-13/04a-shared-state — done (ae0a35b)
+- Has: core platform/limits.ts (createRateStore: hit, failures, addFailure, clearFailures), tables sd_core.rate_windows + login_failures (platform schema 7, skipped by backups), migrate/store.ts MIGRATE_LOCK; server LoginLimiter/KeyRateLimiter/WriteLimiter async with an optional store (app.ts passes the shared one); multiprocess.test.ts; deploy docs "Several processes"
+- Next step uses: docker-compose.yml, Dockerfile, .github/workflows/nightly.yml (docker job), /api/v1/_health, TRUST_PROXY
+- Run: npx vitest run packages/server/src/multiprocess.test.ts
+- Decision: D-163
+- Open: concurrency is tested on PGlite (one connection); real parallel PostgreSQL connections are covered only by the CI docker job until 04b
+
+## Phase 13 — Production hardening
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-oidc-sign-in](steps/faz-13/01-oidc-sign-in.md) | done | bfd547c |
+| [02-scheduled-backups](steps/faz-13/02-scheduled-backups.md) | done | a88bad4 |
+| [03a-metrics](steps/faz-13/03a-metrics.md) | done | b5b624d |
+| [03b-tracing](steps/faz-13/03b-tracing.md) | done | 673f972 |
+| [04a-shared-state](steps/faz-13/04a-shared-state.md) | done | ae0a35b |
+| [04b-replicas-example](steps/faz-13/04b-replicas-example.md) | done | 3469909 |
+| [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | done | 64144e9 |
+| [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | done | 5cb5056 |

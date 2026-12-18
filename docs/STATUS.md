@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-13/06
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-18-faz-13-ara.md](reports/2026-12-18-faz-13-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+**Next step:** faz-14/01
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-18-faz-13-faz-sonu.md](reports/2026-12-18-faz-13-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 
 ## Phases
 
@@ -25,22 +25,28 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 10 | Spec language v2 | done |
 | 11 | Integrations | done |
 | 12 | UI flexibility | done |
-| 13 | Production hardening | active |
+| 13 | Production hardening | done |
+| 14 | Release 0.2 | active |
 
-## Phase 13 — Production hardening
+## Phase 14 — Release 0.2
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-oidc-sign-in](steps/faz-13/01-oidc-sign-in.md) | done | bfd547c |
-| [02-scheduled-backups](steps/faz-13/02-scheduled-backups.md) | done | a88bad4 |
-| [03a-metrics](steps/faz-13/03a-metrics.md) | done | b5b624d |
-| [03b-tracing](steps/faz-13/03b-tracing.md) | done | 673f972 |
-| [04a-shared-state](steps/faz-13/04a-shared-state.md) | done | ae0a35b |
-| [04b-replicas-example](steps/faz-13/04b-replicas-example.md) | done | 3469909 |
-| [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | done | 64144e9 |
-| [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | pending | |
+| [01-release-notes](steps/faz-14/01-release-notes.md) | pending | |
+| [02-acceptance-recheck](steps/faz-14/02-acceptance-recheck.md) | pending | |
+| [03-security-pass](steps/faz-14/03-security-pass.md) | pending | |
+| [04-real-services](steps/faz-14/04-real-services.md) | pending | |
+| [05-release-candidate](steps/faz-14/05-release-candidate.md) | pending | |
+| [06-phase-14-close](steps/faz-14/06-phase-14-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-13/06-phase-13-e2e-and-plan — done (5cb5056)
+- Has: scripts/e2e-oidc-provider.mjs (mock OIDC: discovery, JWKS, authorize, token with PKCE, /stats), deploy/e2e/replicas.yml (OIDC_*, backup every minute), scripts/e2e-replicas.sh steps 4-5; phase-end report; docs/steps/faz-14 (Release 0.2)
+- Next step uses: CHANGELOG.md (Unreleased + platform schema table), docs/history/faz-10..13, package.json versions, cli version.ts
+- Run: scripts/e2e-replicas.sh (after dockerd and docker build -t specdesk:dev)
+- Decision: D-167
+- Open: release questions (license, GHCR/npm, docs hosting, tags) still with the user; 14/05 needs them before publishing
 
 ### faz-13/05-upgrade-path — done (64144e9)
 - Has: cli db.ts `upgradeCommand`/`UPGRADE_USAGE` (`specdesk upgrade <dir> --check`, exit 1 when pending); core fixtures/release-faz8-platform-v1.sql (real pg_dump, Phase 8) + migrate/upgrade.test.ts
@@ -55,13 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: dockerd & then docker build --secret id=ca,src=/root/.ccr/ca-bundle.crt -t specdesk:dev . && scripts/e2e-replicas.sh (Docker works in this container)
 - Decision: D-164, D-165
 - Open: the nightly run on GitHub with these fixes is not seen yet (dispatched after push)
-
-### faz-13/04a-shared-state — done (ae0a35b)
-- Has: core platform/limits.ts (createRateStore: hit, failures, addFailure, clearFailures), tables sd_core.rate_windows + login_failures (platform schema 7, skipped by backups), migrate/store.ts MIGRATE_LOCK; server LoginLimiter/KeyRateLimiter/WriteLimiter async with an optional store (app.ts passes the shared one); multiprocess.test.ts; deploy docs "Several processes"
-- Next step uses: docker-compose.yml, Dockerfile, .github/workflows/nightly.yml (docker job), /api/v1/_health, TRUST_PROXY
-- Run: npx vitest run packages/server/src/multiprocess.test.ts
-- Decision: D-163
-- Open: concurrency is tested on PGlite (one connection); real parallel PostgreSQL connections are covered only by the CI docker job until 04b
 
 ## Tried and dropped
 - (none)
