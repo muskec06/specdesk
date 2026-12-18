@@ -42,3 +42,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk render --text examples/purchasing /p/activity
 - Decision: D-150 (record picking rules; quick entry only for roles that may create)
 - Open: quick entry has no tables or files (use the full form); history times are UI-only
+
+### faz-12/04a-component-blocks — done (048f0eb)
+- Has: spec components.ts (readComponents, checkProps, PropSpec; CM001–CM003), views.ts componentBlock, model.components; ui model/components.ts (ComponentModule, registerComponent), dashboard.ts componentBlock/componentContext, app/component-view.tsx (registerComponentView, ComponentBlock); cli components.ts loadComponents (render); example purchasing components/order_steps.ts + .tsx on the activity page
+- Next step uses: registerComponent/componentModule, componentContext(model, object, o), checkProps(spec, props, objects); components/tsconfig.json pattern (noEmit, checked by pnpm check)
+- Run: pnpm specdesk render --text examples/purchasing /p/activity
+- Decision: D-151 (two files per component; static props literal; data via one list query)
+- Open: the served UI does not load app views yet (04c); a view uses plain <a> links

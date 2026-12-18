@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/05a
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-12/05b
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-12-ara-2.md](reports/2026-12-18-faz-12-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
@@ -40,7 +40,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04a-component-blocks](steps/faz-12/04a-component-blocks.md) | done | 048f0eb |
 | [04b-component-widgets](steps/faz-12/04b-component-widgets.md) | done | ace1c44 |
 | [04c-component-build](steps/faz-12/04c-component-build.md) | done | 851431e |
-| [05a-visual-checks](steps/faz-12/05a-visual-checks.md) | pending | |
+| [05a-visual-checks](steps/faz-12/05a-visual-checks.md) | done | ca0246d |
 | [05b-visual-checklist](steps/faz-12/05b-visual-checklist.md) | pending | |
 | [05c-chart-polish](steps/faz-12/05c-chart-polish.md) | pending | |
 | [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | pending | |
@@ -49,6 +49,13 @@ Phase 13 — Production hardening is planned in steps/faz-13 (OIDC, scheduled ba
 metrics, several processes, upgrade path); it needs the OIDC and backup-target answers.
 
 ## Latest handoff notes
+
+### faz-12/05a-visual-checks — done (ca0246d)
+- Has: scripts/ui-visual.mjs (demo server, 10 screens x light/dark x 1280/390, axe-core, visual-out/summary.md, --only <screen>), nightly job ui-visual; spec theme.ts onSoft (accent passes on its soft tint); calendar cells use an sr-only date
+- Next step uses: node scripts/ui-visual.mjs after build:app; screenshots in visual-out/ (before set)
+- Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs --only form
+- Decision: D-154 (axe-core MPL-2.0, dev only)
+- Open (05b): phone top bar crowded, child table cells truncate on phone; minor axe empty-table-header on report/pivot first column
 
 ### faz-12/04c-component-build — done (851431e)
 - Has: cli component-build.ts (buildComponents, serveComponents: Vite lib build, shared-module shims), server option componentsDir at /_app-components/, ui app/component-bundle.ts (shareModules in main.tsx, loadComponentBundle before first render), scaffold component [--widget], docs/site/components.md
@@ -63,13 +70,6 @@ metrics, several processes, upgrade path); it needs the OIDC and backup-target a
 - Run: pnpm specdesk render --text examples/purchasing /purchase_order
 - Decision: D-152 (widgets show values; editing stays built in)
 - Open: served UI does not load app views yet (04c); widgets are display-only
-
-### faz-12/04a-component-blocks — done (048f0eb)
-- Has: spec components.ts (readComponents, checkProps, PropSpec; CM001–CM003), views.ts componentBlock, model.components; ui model/components.ts (ComponentModule, registerComponent), dashboard.ts componentBlock/componentContext, app/component-view.tsx (registerComponentView, ComponentBlock); cli components.ts loadComponents (render); example purchasing components/order_steps.ts + .tsx on the activity page
-- Next step uses: registerComponent/componentModule, componentContext(model, object, o), checkProps(spec, props, objects); components/tsconfig.json pattern (noEmit, checked by pnpm check)
-- Run: pnpm specdesk render --text examples/purchasing /p/activity
-- Decision: D-151 (two files per component; static props literal; data via one list query)
-- Open: the served UI does not load app views yet (04c); a view uses plain <a> links
 
 ## Tried and dropped
 - (none)
