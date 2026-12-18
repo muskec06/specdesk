@@ -22,3 +22,18 @@ Jan 15, 2027:
   - PO-2027-00002 · SUP-004 · Draft · €20,753.48
 Dec 22, 2026:
   - PO-2027-00001 · SUP-005 · Draft · €516,910.09
+row: [2] Largest order · [1] Quick supplier
+## Largest order
+record: PO-2027-00003
+  Supplier: SUP-004
+  Status: Draft
+  Order date: Feb 9, 2027
+  Total: €1,128,094.73
+  history:
+  - created
+## Quick supplier
+form: New Supplier
+  Name*:
+  Email:
+  Payment terms (days): 30
+  [Save]

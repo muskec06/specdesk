@@ -82,6 +82,22 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use three more bl
   `height` is `small`, `medium` (default) or `large`.
 - The text form prints `alt [file]` per picture, so tests and agents can see them.
 
+## One record
+
+```yaml
+- record: { object: purchase_order, sort: -grand_total, fields: [supplier, status, grand_total], history: 3 }
+- record: { object: purchase_request, mine: true, filter: status=draft }
+- record: { object: supplier, form: true, fields: [supplier_name, email] }
+```
+
+- **record** shows one record's `fields` (default: its list columns) with a link to its
+  page. It is picked by `id`, or as the first record by `sort` (default `-updated_at`) that
+  matches `filter` and, with `mine: true`, was created by the signed-in user.
+  `history: N` adds its last N changes.
+- With `form: true` the block is a small form that creates a record from `fields` (default:
+  the required fields). It shows only to roles that may create the object. Errors appear
+  at the fields; after saving, a link opens the new record.
+
 ## Sections and tabs
 
 - `section` groups blocks under a title and an optional description. It can set its own
@@ -99,6 +115,7 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use three more bl
 | VW013 | a section, a tabs block or a tab has no blocks                |
 | VW014 | a section or tabs block sits inside another section or tab    |
 | VW015 | an image or gallery has both or neither of assets and records |
+| VW016 | a record block has no way to pick the record, or two          |
 | SD010 | an unknown key, e.g. `grid:` instead of `columns:`            |
 
 ## Studio

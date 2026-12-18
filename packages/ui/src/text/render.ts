@@ -290,6 +290,27 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       if (!b.pictures.length) lines.push('(no images)');
       for (const pic of b.pictures) lines.push(`  - ${pictureLine(pic)}`);
       break;
+    case 'record':
+      lines.push(`## ${b.label}`);
+      if (b.form) {
+        lines.push(`form: ${b.form.title}`);
+        for (const f of b.form.fields)
+          lines.push(`  ${f.label}${f.required ? '*' : ''}: ${f.text}`.trimEnd());
+        lines.push('  [Save]');
+        break;
+      }
+      if (!b.title) {
+        lines.push('(no record)');
+        break;
+      }
+      lines.push(`record: ${b.title}`);
+      for (const f of b.fields) lines.push(`  ${f.label}: ${f.text}`);
+      if (b.history) {
+        lines.push('  history:');
+        for (const h of b.history)
+          lines.push(`  - ${h.what}${h.changes.length ? `: ${h.changes.join('; ')}` : ''}`);
+      }
+      break;
     case 'section': {
       const how = [
         `${b.columns} columns`,

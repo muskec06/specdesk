@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { resolve } from 'node:path';
-import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { loadSpecDir, type PageDef, type SpecModel } from '@specdesk/spec';
 import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -268,6 +268,79 @@ describe('dashboard', () => {
       },
     );
     expect(renderDashboard(vm)).toContain('  - Bolt [bolt.png]\n  - Washer [washer.png]');
+  });
+
+  it('shows a record with its changes and a quick-entry form (faz-12/03c)', async () => {
+    const src = source(['buyer']);
+    src.audit = [
+      { id: 'a1', at: '2027-01-01T10:00:00Z', user_id: 'u1', action: 'insert', changes: {} },
+      {
+        id: 'a2',
+        at: '2027-01-02T10:00:00Z',
+        user_id: 'u1',
+        action: 'update',
+        changes: { grand_total: ['900.00', '999.00'] },
+      },
+    ];
+    const user = userEvent.setup();
+    render(<App source={src} initialPath="/p/activity" />);
+    await screen.findByRole('heading', { name: 'Activity', level: 1 });
+    const largest = await screen.findByRole('region', { name: 'Largest order' });
+    // The largest total wins (sort: -grand_total).
+    expect(within(largest).getByRole('link', { name: 'PO-5' }).getAttribute('href')).toBe(
+      '/purchase_order/p5',
+    );
+    expect(within(largest).getByText('Cancelled')).toBeTruthy();
+    const changes = within(largest).getByRole('region', { name: 'History' });
+    expect(
+      within(changes)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringMatching(/changed — Total: €900\.00 → €999\.00$/),
+      expect.stringMatching(/created$/),
+    ]);
+    const quick = screen.getByRole('region', { name: 'Quick supplier' });
+    expect(within(quick).getByLabelText('Payment terms (days)')).toHaveProperty('value', '30');
+    await user.type(within(quick).getByLabelText('Name'), 'Zeta Tools');
+    await user.click(within(quick).getByRole('button', { name: 'Save' }));
+    expect(await within(quick).findByRole('status')).toHaveProperty(
+      'textContent',
+      'Saved: Zeta Tools',
+    );
+    expect(src.writes).toContain(
+      'insert supplier {"supplier_name":"Zeta Tools","payment_terms_days":30}',
+    );
+    expect(within(quick).getByLabelText('Name')).toHaveProperty('value', '');
+  });
+
+  it("picks the signed-in user's newest record and hides forms it cannot use", async () => {
+    const src = source(['requester']);
+    src.records['purchase_request'] = [
+      { ...requests[0]!, created_by: 'u2', updated_at: '2027-01-03' },
+      { ...requests[1]!, created_by: 'u1', updated_at: '2027-01-02' },
+    ];
+    const page = {
+      ...model.pages!.find((p) => p.name === 'activity')!,
+      blocks: [
+        {
+          kind: 'record',
+          span: 2,
+          spanMd: 2,
+          object: 'purchase_request',
+          mine: true,
+          fields: ['subject'],
+        },
+        { kind: 'record', span: 1, spanMd: 1, object: 'supplier', form: true },
+      ],
+    } as PageDef;
+    const vm = await loadDashboard(src, model, page, {
+      lang: 'en',
+      roles: ['requester'],
+      userId: 'u1',
+    });
+    expect(vm.blocks).toHaveLength(1);
+    expect(renderDashboard(vm)).toContain('record: Desk\n  Subject: Desk');
   });
 
   it('labels date groups by unit', () => {

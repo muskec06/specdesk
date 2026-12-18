@@ -365,6 +365,18 @@ export type Block =
       limit?: number;
     })
   | (BlockBase & {
+      kind: 'record';
+      object: string;
+      id?: string;
+      filter?: string;
+      sort?: string;
+      mine?: true;
+      fields?: string[];
+      /** A quick-entry form that creates a record. */
+      form?: true;
+      history?: number;
+    })
+  | (BlockBase & {
       kind: 'section';
       description?: I18nText;
       columns: number;

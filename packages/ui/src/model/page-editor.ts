@@ -19,6 +19,7 @@ export const BLOCK_KINDS = [
   'compare',
   'image',
   'gallery',
+  'record',
   'section',
   'tabs',
 ] as const;
@@ -95,11 +96,25 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'span_md',
     'card',
   ],
+  record: [
+    'label',
+    'object',
+    'id',
+    'filter',
+    'sort',
+    'mine',
+    'form',
+    'fields',
+    'history',
+    'span',
+    'span_md',
+    'card',
+  ],
   section: ['label', 'description', 'columns', 'collapsible', 'collapsed', 'card'],
   tabs: [],
 };
-const NUMBERS = new Set(['span', 'span_md', 'limit', 'columns']);
-const BOOLEANS = new Set(['card', 'collapsible', 'collapsed', 'band']);
+const NUMBERS = new Set(['span', 'span_md', 'limit', 'columns', 'history']);
+const BOOLEANS = new Set(['card', 'collapsible', 'collapsed', 'band', 'mine', 'form']);
 /** Comma lists in the editor, YAML lists in the file. */
 const LISTS = new Set(['fields']);
 
@@ -493,6 +508,8 @@ export function newBlock(
       return { image: { object, field, fit: 'cover' } };
     case 'gallery':
       return { gallery: { object, field, limit: 8 } };
+    case 'record':
+      return { record: { object, mine: true } };
     case 'section':
       return {
         section: {

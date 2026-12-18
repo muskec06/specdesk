@@ -55,6 +55,7 @@ export const BLOCK_KINDS = [
   'compare',
   'image',
   'gallery',
+  'record',
   'section',
   'tabs',
 ] as const;
@@ -244,6 +245,22 @@ export const BLOCK_SCHEMAS = {
     field: name.optional(),
     filter: query.optional(),
     limit: z.number().int().min(1).max(24).optional(),
+  }),
+  /** One record (faz-12/03c): picked by id, filter or the signed-in user, or a quick-entry form. */
+  record: z.strictObject({
+    ...blockCommon,
+    object: name,
+    id: z.string().min(1).optional(),
+    filter: query.optional(),
+    /** Which matching record: the first by this sort (default -updated_at). */
+    sort: z.string().min(1).optional(),
+    /** The newest record the signed-in user created. */
+    mine: z.boolean().optional(),
+    fields: z.array(name).max(12).optional(),
+    /** A small create form of `fields` instead of a record. */
+    form: z.boolean().optional(),
+    /** The record's last N changes. */
+    history: z.number().int().min(1).max(20).optional(),
   }),
   section: z.strictObject({
     label: label.optional(),
@@ -1173,6 +1190,7 @@ function checkBlock(
     if (o[k] !== undefined) out[k] = o[k];
   if (kind === 'timeline' || kind === 'progress' || kind === 'compare')
     return dataBlock(src, p, kind, o, fields, out);
+  if (kind === 'record') return recordBlock(src, p, o, fields, out);
   const dateRef = (key: string) =>
     fieldRef(src, [...p, key], o[key], fields, {
       types: ['date', 'datetime'],
@@ -1250,6 +1268,63 @@ function dataBlock(
         what: 'compare groups by a select, link or bool field',
       });
   }
+  return out as unknown as Block;
+}
+
+/** record (faz-12/03c): one way to pick the record, or a quick-entry form; shown fields. */
+function recordBlock(
+  src: SourceFile,
+  p: PathSeg[],
+  o: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+  out: Record<string, unknown>,
+): Block | undefined {
+  const pickers = (['id', 'filter', 'sort', 'mine'] as const).filter(
+    (k) => o[k] !== undefined && o[k] !== false,
+  );
+  if (o['form'] === true) {
+    const extra = [...pickers, ...(o['history'] !== undefined ? ['history'] : [])];
+    if (extra.length) {
+      src.diag('VW016', [...p, extra[0]!], `${extra[0]} does not go with form: true`, {
+        hint: 'a quick-entry form creates a new record; remove it',
+        key: true,
+      });
+      return undefined;
+    }
+  } else if (!pickers.length || (pickers.includes('id') && pickers.length > 1)) {
+    const other = pickers.find((k) => k !== 'id');
+    src.diag(
+      'VW016',
+      other ? [...p, other] : p,
+      other
+        ? `record has an id; ${other} does not apply`
+        : 'record needs id, filter, sort or mine: true',
+      { hint: 'e.g. filter: "status=open", sort: -updated_at; or form: true', key: true },
+    );
+    return undefined;
+  }
+  const form = o['form'] === true;
+  (o['fields'] as string[] | undefined)?.forEach((f, i) => {
+    const at = [...p, 'fields', i];
+    const info = fieldRef(src, at, f, fields);
+    if (!info) return;
+    if (info.type === 'table' || (form && (info.type === 'attachment' || info.type === 'system')))
+      src.diag(
+        'VW003',
+        at,
+        `'${f}' is ${info.type}; ${form ? 'a quick-entry form' : 'a record block'} cannot show it`,
+        {
+          hint: form
+            ? 'use the full form for tables and files'
+            : 'use a list or the record page for tables',
+        },
+      );
+  });
+  if (o['sort'] !== undefined) checkQuery(src, [...p, 'sort'], o['sort'] as string, 'sort', fields);
+  for (const k of ['id', 'sort', 'mine', 'history'])
+    if (o[k] !== undefined && o[k] !== false) out[k] = o[k];
+  if (o['fields'] !== undefined) out['fields'] = [...(o['fields'] as string[])];
+  if (form) out['form'] = true;
   return out as unknown as Block;
 }
 

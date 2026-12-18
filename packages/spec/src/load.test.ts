@@ -783,3 +783,56 @@ describe('picture blocks (faz-12/03b)', () => {
     ]);
   });
 });
+
+describe('record block (faz-12/03c)', () => {
+  const load = (blocks: string) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/task.yaml',
+        text: 'object: task\nfields:\n  title: { type: text, required: true }\n  due: date\n  photo: attachment\n  steps: { type: table, fields: { what: text } }\n',
+      },
+      {
+        path: 'views/_app.yaml',
+        text: `pages:\n  home:\n    type: dashboard\n    blocks:\n${blocks}`,
+      },
+    ]);
+  it('reads a picked record and a quick-entry form', () => {
+    const r = load(
+      [
+        '      - record: { object: task, filter: "due[null]=false", sort: -due, mine: true, fields: [title, due], history: 3 }',
+        '      - record: { object: task, id: abc }',
+        '      - record: { object: task, form: true, fields: [title, due] }',
+        '',
+      ].join('\n'),
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.pages![0]!.blocks).toMatchObject([
+      { kind: 'record', span: 2, filter: 'due[null]=false', sort: '-due', mine: true, history: 3 },
+      { kind: 'record', id: 'abc' },
+      { kind: 'record', form: true, fields: ['title', 'due'] },
+    ]);
+  });
+  it('needs one way to pick and fields it can show', () => {
+    const r = load(
+      [
+        '      - record: { object: task }',
+        '      - record: { object: task, id: abc, mine: true }',
+        '      - record: { object: task, form: true, history: 2 }',
+        '      - record: { object: task, mine: true, fields: [steps, nope] }',
+        '      - record: { object: task, form: true, fields: [photo] }',
+        '      - record: { object: task, sort: -size }',
+        '',
+      ].join('\n'),
+    );
+    expect(r.diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`)).toEqual([
+      '5 VW016 record needs id, filter, sort or mine: true',
+      '6 VW016 record has an id; mine does not apply',
+      '7 VW016 history does not go with form: true',
+      "8 VW003 'steps' is table; a record block cannot show it",
+      "8 VW002 unknown field 'nope'",
+      "9 VW003 'photo' is attachment; a quick-entry form cannot show it",
+      expect.stringMatching(/^10 VW00\d .*size/),
+    ]);
+  });
+});

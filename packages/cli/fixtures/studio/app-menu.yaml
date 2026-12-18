@@ -84,6 +84,18 @@ pages:
           limit: 8
           span: 3
           label: { en: Recent orders, tr: Son siparişler }
+      - record:
+          object: purchase_order
+          sort: -grand_total
+          fields: [supplier, status, order_date, grand_total]
+          history: 3
+          label: { en: Largest order, tr: En büyük sipariş }
+      - record:
+          object: supplier
+          form: true
+          fields: [supplier_name, email, payment_terms_days]
+          span: 1
+          label: { en: Quick supplier, tr: Hızlı tedarikçi }
   home:
     type: page
     label: { en: Home, tr: Ana sayfa }

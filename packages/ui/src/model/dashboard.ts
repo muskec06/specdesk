@@ -15,10 +15,21 @@ import {
 } from '@specdesk/spec/browser';
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
 import { formatValue, recordTitle } from './format.js';
-import { SourceError, type AggregateRow, type AppSource, type DataSource } from './source.js';
 import {
+  SourceError,
+  type AggregateRow,
+  type AppSource,
+  type AuditEntry,
+  type DataSource,
+  type DocLike,
+} from './source.js';
+import {
+  cell as valueCell,
+  defaultColumns,
   fieldOf,
   fmtOf,
+  formView,
+  type FormViewModel,
   linkTargets,
   loadListView,
   loadTitles,
@@ -138,6 +149,23 @@ export interface GalleryModel extends Cell {
   href?: string;
 }
 
+/** One record's fields and recent changes, or a quick-entry form (faz-12/03c). */
+export interface RecordBlockModel extends Cell {
+  kind: 'record';
+  label: string;
+  object: string;
+  /** Read mode: the record's title and page; absent when no record matches. */
+  title?: string;
+  href?: string;
+  /** `href`: a linked record's page. */
+  fields: { name: string; label: string; text: string; href?: string }[];
+  /** Newest first. Text form leaves out `at` (it changes on every run). */
+  history?: { at: string; action: AuditEntry['action']; what: string; changes: string[] }[];
+  /** Quick entry: a create form of the block's fields (`fieldNames` as written). */
+  form?: FormViewModel;
+  fieldNames?: string[];
+}
+
 export type BlockModel =
   | (Cell & { kind: 'text'; text: string })
   | KpiModel
@@ -148,6 +176,7 @@ export type BlockModel =
   | CompareModel
   | ImageModel
   | GalleryModel
+  | RecordBlockModel
   | (Cell & { kind: 'links'; links: { label: string; href: string }[] })
   /** A block that could not load: `target CODE message`. */
   | (Cell & { kind: 'error'; label: string; lines: string[] })
@@ -518,6 +547,114 @@ async function compare(
   };
 }
 
+/** Fields a quick-entry form shows by default: the required ones it can edit. */
+function entryFields(def: ObjectDef): string[] {
+  return def.fields
+    .filter(
+      (f) =>
+        f.required &&
+        !f.readonly &&
+        !f.hidden &&
+        f.computed === undefined &&
+        f.type !== 'table' &&
+        f.type !== 'attachment',
+    )
+    .map((f) => f.name);
+}
+
+/** A create form of `fields` (default: the required editable ones), in one column. */
+export function quickEntry(
+  model: SpecModel,
+  object: string,
+  fields: string[] | undefined,
+  o: ViewOptions,
+  extra: Parameters<typeof formView>[4] = {},
+): FormViewModel {
+  const names = fields ?? entryFields(objectDef(model, object));
+  const vm = formView(model, object, undefined, o, extra);
+  vm.fields = names
+    .map((n) => vm.fields.find((f) => f.name === n))
+    .filter((f): f is FormViewModel['fields'][number] => f !== undefined);
+  vm.sections = [{ kind: 'section', columns: 1, fields: vm.fields.map((f) => f.name) }];
+  return vm;
+}
+
+async function recordBlock(
+  source: DataSource,
+  model: SpecModel,
+  b: Extract<Block, { kind: 'record' }>,
+  o: ViewOptions,
+  title: string,
+): Promise<RecordBlockModel | undefined> {
+  const def = objectDef(model, b.object);
+  const base = { kind: 'record' as const, ...cell(b), label: title, object: b.object, fields: [] };
+  if (b.form) {
+    if (!can(def, o.roles, 'create')) return undefined;
+    return {
+      ...base,
+      form: quickEntry(model, b.object, b.fields, o),
+      ...(b.fields ? { fieldNames: b.fields } : {}),
+    };
+  }
+  let doc: DocLike | undefined;
+  if (b.id !== undefined) doc = await source.get(b.object, b.id);
+  else if (!b.mine || o.userId) {
+    const q = [
+      b.filter,
+      b.mine ? `created_by=${o.userId}` : '',
+      `sort=${b.sort ?? '-updated_at'}`,
+      'limit=1',
+    ]
+      .filter(Boolean)
+      .join('&');
+    doc = (await source.list(b.object, q)).rows[0];
+  }
+  if (!doc) return base;
+  const names = (b.fields ?? defaultColumns(def).slice(1)).filter(
+    (n) => fieldOf(def, n, o.lang).type !== 'table',
+  );
+  const shown = names.map((n) => fieldOf(def, n, o.lang));
+  const titles = await loadTitles(source, model, linkTargets(def, [doc], shown));
+  const fmt = fmtOf(model, o, titles);
+  const out: RecordBlockModel = {
+    ...base,
+    title: recordTitle(def, doc),
+    href: `/${b.object}/${doc.id}`,
+    fields: shown.map((f) => {
+      const c = valueCell(f, doc[f.name], fmt);
+      return {
+        name: f.name,
+        label: label(f.label, o.lang),
+        text: c.text || '—',
+        ...(c.href ? { href: c.href } : {}),
+      };
+    }),
+  };
+  if (b.history) {
+    const show = (name: string, v: unknown) =>
+      def.fields.some((f) => f.name === name)
+        ? formatValue(fieldOf(def, name, o.lang), v, fmt) || '—'
+        : String(v ?? '—');
+    const entries = (await source.history(b.object, doc.id)).slice(-b.history).reverse();
+    out.history = entries.map((e) => {
+      const tr = e.transition && def.workflow?.transitions.find((x) => x.name === e.transition);
+      return {
+        at: formatValue({ ...COUNT_FIELD, name: 'at', type: 'datetime' }, e.at, fmt),
+        action: e.action,
+        what: tr ? label(tr.label, o.lang) : t(`history.${e.action}`, o.lang),
+        changes:
+          e.action === 'update' || e.action === 'transition'
+            ? Object.entries(e.changes).map(
+                ([k, [a, z]]) =>
+                  `${label(fieldOf(def, k, o.lang).label, o.lang)}: ${show(k, a)} → ${show(k, z)}`,
+              )
+            : [],
+      };
+    });
+  }
+  return out;
+}
+
 /** The first file of an attachment value (one file or a list). */
 function firstFile(v: unknown): FileRef | undefined {
   if (Array.isArray(v)) return v.find(isFileRef);
@@ -652,6 +789,7 @@ export async function loadDashboard(
       if (b.kind === 'timeline') return await timeline(source, model, b, o, title);
       if (b.kind === 'progress') return await progress(source, model, b, o, title);
       if (b.kind === 'compare') return await compare(source, model, b, o, title);
+      if (b.kind === 'record') return await recordBlock(source, model, b, o, title);
       const query = [b.filter, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');
       const list = await loadListView(source, model, b.object, query, o, b.view ?? 'list');
       return {

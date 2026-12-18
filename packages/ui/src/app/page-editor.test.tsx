@@ -246,6 +246,28 @@ describe('picture block settings (faz-12/03b)', () => {
   });
 });
 
+describe('record block settings (faz-12/03c)', () => {
+  it('reads and writes record settings', () => {
+    const activity = pageOf(appYaml, 'activity')!;
+    const [largest, quick] = activity.blocks.slice(-2);
+    expect(largest!.settings).toMatchObject({
+      sort: '-grand_total',
+      fields: 'supplier, status, order_date, grand_total',
+      history: '3',
+    });
+    expect(quick!.settings['form']).toBe('true');
+    expect(blockOps('activity', largest!, 'history', '5')).toEqual([
+      { at: 'pages.activity.blocks.6.record.history', set: 5 },
+    ]);
+    expect(blockOps('activity', largest!, 'mine', 'true')).toEqual([
+      { at: 'pages.activity.blocks.6.record.mine', set: true },
+    ]);
+    expect(addBlockOps('activity', 'record', 'supplier')).toEqual([
+      { at: 'pages.activity.blocks.-', set: { record: { object: 'supplier', mine: true } } },
+    ]);
+  });
+});
+
 describe('page editor screen', () => {
   function setup(files: Record<string, string>, path: string) {
     const source = fakeSource({

@@ -18,6 +18,7 @@ import { SourceError } from '../model/source.js';
 import { Chart } from './charts.js';
 import { useApp } from './context.js';
 import { Markdown } from './markdown.js';
+import { RecordBlock } from './record-block.js';
 
 // Static class names so Tailwind sees them (faz-12/02): phones 1 column, tablets 2, wide N.
 const GRID_MD = ['', 'md:grid-cols-1', 'md:grid-cols-2'];
@@ -466,6 +467,8 @@ function BlockView({ b }: { b: BlockModel }) {
           )}
         </section>
       );
+    case 'record':
+      return <RecordBlock b={b} card={card} />;
     case 'section':
       return <SectionView b={b} />;
     case 'tabs':

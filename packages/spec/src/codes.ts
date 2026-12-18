@@ -396,6 +396,12 @@ export const CODES = {
     explain:
       "An `image` shows `src` (an image under the app's assets/) or the attachment `field` of an `object` (the newest record matching `filter` that has a file). A `gallery` shows `images` (assets) or that field of up to `limit` records. Use one source; `filter` and `limit` belong to records.\nExample: {image: {src: assets/cover.png, object: item}} -> {image: {src: assets/cover.png}}",
   },
+  VW016: {
+    title: 'record block without one record',
+    hint: 'pick the record by id, or by filter, sort and mine: true; or use form: true',
+    explain:
+      'A `record` block shows one record: by `id`, the first match of `filter` (by `sort`, default -updated_at) or the newest record the signed-in user created (`mine: true`). With `form: true` it is a small form that creates a record, so it takes none of these and no `history`.\nExample: {record: {object: task, id: 0193..., filter: status=open}} -> {record: {object: task, filter: status=open}}',
+  },
   PK001: {
     title: 'package not found',
     hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',

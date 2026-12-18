@@ -38,6 +38,8 @@ const CHOICES: Record<string, readonly string[]> = {
   fit: ['', 'cover', 'contain'],
   height: ['', 'small', 'medium', 'large'],
   card: FLAG,
+  mine: FLAG,
+  form: FLAG,
   collapsible: FLAG,
   collapsed: FLAG,
   band: FLAG,
