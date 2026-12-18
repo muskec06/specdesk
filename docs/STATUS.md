@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-13/04
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-13/04b
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-13-ara.md](reports/2026-12-18-faz-13-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
@@ -35,12 +35,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-scheduled-backups](steps/faz-13/02-scheduled-backups.md) | done | a88bad4 |
 | [03a-metrics](steps/faz-13/03a-metrics.md) | done | b5b624d |
 | [03b-tracing](steps/faz-13/03b-tracing.md) | done | 673f972 |
-| [04a-shared-state](steps/faz-13/04a-shared-state.md) | pending | |
+| [04a-shared-state](steps/faz-13/04a-shared-state.md) | done | ae0a35b |
 | [04b-replicas-example](steps/faz-13/04b-replicas-example.md) | pending | |
 | [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | pending | |
 | [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-13/04a-shared-state — done (ae0a35b)
+- Has: core platform/limits.ts (createRateStore: hit, failures, addFailure, clearFailures), tables sd_core.rate_windows + login_failures (platform schema 7, skipped by backups), migrate/store.ts MIGRATE_LOCK; server LoginLimiter/KeyRateLimiter/WriteLimiter async with an optional store (app.ts passes the shared one); multiprocess.test.ts; deploy docs "Several processes"
+- Next step uses: docker-compose.yml, Dockerfile, .github/workflows/nightly.yml (docker job), /api/v1/_health, TRUST_PROXY
+- Run: npx vitest run packages/server/src/multiprocess.test.ts
+- Decision: D-163
+- Open: concurrency is tested on PGlite (one connection); real parallel PostgreSQL connections are covered only by the CI docker job until 04b
 
 ### faz-13/03b-tracing — done (673f972)
 - Has: server tracing.ts (Tracer: start/enter/end/flush/close, wrapDb; parseTraceparent), app.ts `tracer` option (request span hooks, wrapped db); cli OTEL_EXPORTER_OTLP_* / OTEL_SERVICE_NAME + one Tracer per serve process, closed on shutdown; deploy docs "Tracing"
@@ -55,13 +62,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/server/src/metrics.test.ts
 - Decision: D-161
 - Open: request counters reset when the studio reloads the server (a new app instance); not scraped by a real Prometheus here
-
-### faz-13/02-scheduled-backups — done (a88bad4)
-- Has: core jobs/runner.ts `SystemJob` (option `system`, runs once, logged with tenant_id null); core backup/schedule.ts (scheduledBackup, writeBackup, pruneBackups, listBackups, backupName); cli BACKUP_DIR/BACKUP_SCHEDULE/BACKUP_KEEP + serve note; `specdesk admin backups [<dir>]`; Dockerfile/compose /backups volume; deploy docs
-- Next step uses: createJobRunner (system jobs), serve.ts notes and close path; job_runs and outbox tables as metric sources
-- Run: npx vitest run packages/core/src/backup/schedule.test.ts
-- Decision: D-160
-- Open: the Docker image with BACKUP_DIR is not tried here (no Docker in the container); a backup holds the whole database in memory per table, as admin backup always did
 
 ## Tried and dropped
 - (none)
