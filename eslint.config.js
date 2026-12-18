@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/node_modules/**',
       'coverage/**',
       'smoke-out/**',
+      'visual-out/**',
       'e2e-out/**',
       'bench-out/**',
       'docs-dist/**',

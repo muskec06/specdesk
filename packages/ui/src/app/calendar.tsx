@@ -234,7 +234,6 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
               {week.map((d) => (
                 <td
                   key={d.date}
-                  aria-label={fullDate(d.date)}
                   data-date={d.date}
                   className={cn(
                     'h-24 border border-border p-1 align-top',
@@ -252,7 +251,10 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
                   }}
                 >
                   <div className="group flex items-center gap-1">
+                    {/* The full date for screen readers; a cell label would hide its events. */}
+                    <span className="sr-only">{fullDate(d.date)}</span>
                     <span
+                      aria-hidden="true"
                       className={cn(
                         'text-xs',
                         d.today && 'rounded-full bg-accent px-1.5 text-accent-text',

@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Visual check of the main screens (faz-12/05a, nightly): `serve --demo` with sample data,
+ * every screen in light and dark at desktop and phone width, a screenshot each and an axe
+ * accessibility check. Fails on serious or critical axe issues. Output in visual-out/:
+ * <screen>-<mode>-<width>.png and summary.md. Needs `pnpm -s build` and build:app first.
+ * Usage: node scripts/ui-visual.mjs [port] [--only <screen>]
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
+
+const args = process.argv.slice(2);
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
+const port = Number(args.find((a) => /^\d+$/.test(a)) ?? 3200);
+const base = `http://127.0.0.1:${port}`;
+const out = 'visual-out';
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+const MODES = ['light', 'dark'];
+const WIDTHS = [
+  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'phone', width: 390, height: 844 },
+];
+/** Screen name → path; the form opens the first purchase order of the list. */
+const SCREENS = [
+  ['home', '/'],
+  ['list', '/purchase_order'],
+  ['form', 'first:/purchase_order'],
+  ['board', '/purchase_order/views/board'],
+  ['calendar', '/purchase_order/views/schedule'],
+  ['report', '/purchase_order/views/spend'],
+  ['dashboard', '/p/overview'],
+  ['page', '/p/activity'],
+  ['catalog', '/p/catalog'],
+].filter(([name]) => !only || name === only);
+
+mkdirSync(out, { recursive: true });
+const server = spawn(
+  'node',
+  ['packages/cli/bin/specdesk.js', 'serve', 'examples/purchasing', '--demo', '--port', `${port}`],
+  { stdio: ['ignore', 'ignore', 'inherit'] },
+);
+/** rule → {impact, help, screens} */
+const issues = new Map();
+const rows = [];
+let browser;
+try {
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${base}/api/v1/_demo`)).ok) break;
+    } catch {
+      // not up yet
+    }
+    if (i > 150) throw new Error('demo server did not start');
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  browser = await chromium.launch();
+  for (const mode of MODES) {
+    for (const size of WIDTHS) {
+      const ctx = await browser.newContext({
+        viewport: { width: size.width, height: size.height },
+        colorScheme: mode,
+        reducedMotion: 'reduce',
+      });
+      await ctx.addInitScript((theme) => {
+        globalThis.localStorage.setItem('specdesk.prefs', JSON.stringify({ lang: 'en', theme }));
+      }, mode);
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      const check = async (name) => {
+        await page.waitForLoadState('networkidle');
+        await page
+          .locator('[aria-busy="true"], .animate-spin')
+          .first()
+          .waitFor({ state: 'detached', timeout: 5000 })
+          .catch(() => undefined);
+        const file = `${name}-${mode}-${size.name}.png`;
+        await page.screenshot({ path: `${out}/${file}`, fullPage: true });
+        await page.addScriptTag({ path: axePath });
+        const r = await page.evaluate(() =>
+          globalThis.axe.run(globalThis.document, { resultTypes: ['violations'] }),
+        );
+        const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+        for (const v of r.violations) {
+          const e = issues.get(v.id) ?? {
+            impact: v.impact,
+            help: v.help,
+            screens: new Set(),
+            nodes: new Set(),
+          };
+          e.screens.add(`${name}/${mode}/${size.name}`);
+          for (const n of v.nodes.slice(0, 3)) e.nodes.add(n.target.join(' '));
+          issues.set(v.id, e);
+        }
+        rows.push([name, mode, size.name, r.violations.length, bad.length]);
+        console.log(
+          `visual: ${name} ${mode} ${size.name}: ${bad.length} serious, ${r.violations.length} total`,
+        );
+      };
+
+      if (!only || only === 'login') {
+        await page.goto(`${base}/`);
+        await page.getByRole('button', { name: 'Buyer' }).waitFor();
+        await check('login');
+      }
+      await page.goto(`${base}/`);
+      await page.getByRole('button', { name: 'Buyer' }).click();
+      await page.getByRole('heading', { level: 1 }).first().waitFor();
+      for (const [name, path] of SCREENS) {
+        if (path.startsWith('first:')) {
+          await page.goto(`${base}${path.slice(6)}`);
+          await page.getByRole('table').getByRole('link').first().click();
+          await page.getByRole('heading', { level: 1 }).first().waitFor();
+        } else {
+          await page.goto(`${base}${path}`);
+          await page.getByRole('heading', { level: 1 }).first().waitFor();
+        }
+        await check(name);
+      }
+      if (errors.length)
+        throw new Error(`page errors (${mode} ${size.name}):\n${errors.join('\n')}`);
+      await ctx.close();
+    }
+  }
+  const lines = [
+    '# Visual check',
+    '',
+    '| Screen | Mode | Width | axe issues | serious |',
+    '| --- | --- | --- | --- | --- |',
+    ...rows.map((r) => `| ${r.join(' | ')} |`),
+    '',
+    '## Issues',
+    '',
+    ...[...issues].map(
+      ([id, e]) =>
+        `- ${e.impact} ${id}: ${e.help} — ${[...e.screens].length} screen(s); e.g. ${[...e.nodes].slice(0, 3).join(', ')}`,
+    ),
+  ];
+  writeFileSync(`${out}/summary.md`, `${lines.join('\n')}\n`);
+  const serious = [...issues].filter(([, e]) => e.impact === 'serious' || e.impact === 'critical');
+  if (serious.length) {
+    for (const [id, e] of serious)
+      console.log(
+        `visual: ${e.impact} ${id}: ${e.help} (${[...e.screens].slice(0, 4).join(', ')}) ${[...e.nodes].slice(0, 3).join(', ')}`,
+      );
+    throw new Error(`${serious.length} serious accessibility rule(s) fail; see ${out}/summary.md`);
+  }
+  console.log(`visual: ok, ${rows.length} screenshots, ${issues.size} minor rule(s)`);
+} finally {
+  await browser?.close();
+  server.kill();
+}

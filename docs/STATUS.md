@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/05
+**Next step:** faz-12/05a
 **Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-12-ara-2.md](reports/2026-12-18-faz-12-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
@@ -40,7 +40,9 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04a-component-blocks](steps/faz-12/04a-component-blocks.md) | done | 048f0eb |
 | [04b-component-widgets](steps/faz-12/04b-component-widgets.md) | done | ace1c44 |
 | [04c-component-build](steps/faz-12/04c-component-build.md) | done | 851431e |
-| [05-visual-polish](steps/faz-12/05-visual-polish.md) | pending | |
+| [05a-visual-checks](steps/faz-12/05a-visual-checks.md) | pending | |
+| [05b-visual-checklist](steps/faz-12/05b-visual-checklist.md) | pending | |
+| [05c-chart-polish](steps/faz-12/05c-chart-polish.md) | pending | |
 | [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | pending | |
 
 Phase 13 — Production hardening is planned in steps/faz-13 (OIDC, scheduled backups,

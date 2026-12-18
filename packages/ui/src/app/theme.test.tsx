@@ -34,8 +34,8 @@ describe('app theme (faz-12/01)', () => {
       cleanup();
     }
     expect(seen).toEqual([
-      { accent: '#0c7a8a', bg: '#f6f7f9', radius: '12px', row: '' },
-      { accent: '#c2410c', bg: '#f8f7f5', radius: '4px', row: '32px' },
+      { accent: '#007685', bg: '#f6f7f9', radius: '12px', row: '' },
+      { accent: '#bf3e05', bg: '#f8f7f5', radius: '4px', row: '32px' },
     ]);
   });
 
@@ -48,6 +48,6 @@ describe('app theme (faz-12/01)', () => {
     const { container } = render(<App source={source} />);
     expect(await screen.findByText('Purchasing')).toBeTruthy();
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/x/assets/logo.svg');
-    expect(token('--sd-accent')).toBe('#0c7a8a');
+    expect(token('--sd-accent')).toBe('#007685');
   });
 });

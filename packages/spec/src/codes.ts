@@ -250,7 +250,7 @@ export const CODES = {
     title: 'invalid theme color',
     hint: 'use #rrggbb or a preset: blue, indigo, violet, teal, green, orange, red, pink',
     explain:
-      "app.yaml `theme.accent` is the main color of the UI: buttons, links, the selected menu item. Write a hex color (#rrggbb) or a preset name. Dark mode is derived from it.\nExample: theme: { accent: '#0c7a8a', neutral: slate, radius: large }",
+      "app.yaml `theme.accent` is the main color of the UI: buttons, links, the selected menu item. Write a hex color (#rrggbb) or a preset name. Dark mode is derived from it.\nExample: theme: { accent: '#007685', neutral: slate, radius: large }",
   },
   TH002: {
     title: 'accent contrast too low',

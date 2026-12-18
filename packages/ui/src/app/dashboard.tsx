@@ -121,7 +121,7 @@ function PageHeader({ vm }: { vm: DashboardModel }) {
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <h1 className="text-xl font-semibold">{vm.title}</h1>
       {vm.subtitle ? (
-        <p className={cn('text-sm', vm.band ? 'opacity-85' : 'text-muted')}>{vm.subtitle}</p>
+        <p className={cn('text-sm', !vm.band && 'text-muted')}>{vm.subtitle}</p>
       ) : null}
     </div>
   );

@@ -9,14 +9,14 @@ export const THEME_RADII = ['none', 'small', 'medium', 'large'] as const;
 export const THEME_DENSITIES = ['comfortable', 'compact'] as const;
 export const THEME_FONTS = ['system', 'inter', 'serif', 'mono'] as const;
 
-/** Named accents; each passes AA as text on white and under white text. */
+/** Named accents; each passes AA as text on white, under white text and on its soft tint. */
 export const THEME_ACCENTS: Record<string, string> = {
   blue: '#3b5bdb',
   indigo: '#4c4fd6',
   violet: '#7048e8',
-  teal: '#0c7a8a',
-  green: '#1f8135',
-  orange: '#c2410c',
+  teal: '#007685',
+  green: '#167b2f',
+  orange: '#bf3e05',
   red: '#c92a2a',
   pink: '#c2255c',
 };
@@ -272,15 +272,43 @@ export function accentProblem(
   return { ratio, against: worst, step: passingStep(hex, worst) };
 }
 
+/**
+ * Steps the accent (darker when `dir` is -1) until it also reads as text on its own soft
+ * tint (`mix(accent, surface, t)`): the current nav item and notices use that pair (faz-12/05a).
+ */
+function onSoft(hex: string, surface: string, t: number, dir: 1 | -1): string {
+  if (contrast(hex, mix(hex, surface, t)) >= MIN_CONTRAST) return hex;
+  let a = hex;
+  const lch = toOklch(parseHex(hex)!);
+  for (let L = lch[0]; L >= 0 && L <= 1; L += dir * 0.005) {
+    a = atLightness(lch, L);
+    if (contrast(a, mix(a, surface, t)) >= MIN_CONTRAST) return a;
+  }
+  return a;
+}
+
 export type ThemeTokens = Record<string, string>;
+
+/** Share of the accent in its soft tint (current nav item, notices). */
+const SOFT = { light: 0.12, dark: 0.22 };
 
 /** `--sd-*` values for light and dark mode (only the ones the theme changes). */
 export function themeTokens(theme: ThemeDef): { light: ThemeTokens; dark: ThemeTokens } {
   const n = NEUTRAL_STEPS[theme.neutral ?? 'gray'];
   const accent = accentHex(theme.accent) ?? THEME_ACCENTS.blue!;
-  const lightAccent = passingStep(passingStep(accent, n.light.bg), '#ffffff');
+  const lightAccent = onSoft(
+    passingStep(passingStep(accent, n.light.bg), '#ffffff'),
+    n.light.surface,
+    SOFT.light,
+    -1,
+  );
   // Dark mode: the same hue, lightened until it reads on the dark surfaces (not an inversion).
-  const darkAccent = passingStep(lightAccent, n.dark.surface2, 5, 1);
+  const darkAccent = onSoft(
+    passingStep(lightAccent, n.dark.surface2, 5, 1),
+    n.dark.surface,
+    SOFT.dark,
+    1,
+  );
   const darkInk =
     contrast(darkAccent, n.dark.bg) >= contrast(darkAccent, '#ffffff') ? n.dark.bg : '#ffffff';
   const mode = (s: NeutralSteps, a: string, ink: string, soft: number): ThemeTokens => ({
@@ -295,8 +323,8 @@ export function themeTokens(theme: ThemeDef): { light: ThemeTokens; dark: ThemeT
     '--sd-accent-soft': mix(a, s.surface, soft),
     '--sd-focus': a,
   });
-  const light = mode(n.light, lightAccent, '#ffffff', 0.12);
-  const dark = mode(n.dark, darkAccent, darkInk, 0.22);
+  const light = mode(n.light, lightAccent, '#ffffff', SOFT.light);
+  const dark = mode(n.dark, darkAccent, darkInk, SOFT.dark);
   const [r, rs] = RADII[theme.radius ?? 'medium'];
   light['--sd-radius'] = r;
   light['--sd-radius-sm'] = rs;
@@ -318,7 +346,7 @@ export function themeCss(theme: ThemeDef): string {
   return `${block(':root', light)}\n${block("[data-theme='dark']", dark)}\n`;
 }
 
-/** One-line summary, e.g. `theme: accent teal #0c7a8a, neutral slate, radius large`. */
+/** One-line summary, e.g. `theme: accent teal #007685, neutral slate, radius large`. */
 export function themeSummary(theme: ThemeDef): string {
   const parts = [
     `accent ${theme.accent ?? 'blue'}${theme.accent && THEME_ACCENTS[theme.accent] ? ` ${THEME_ACCENTS[theme.accent]}` : ''}`,

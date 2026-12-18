@@ -27,15 +27,22 @@ describe('theme', () => {
         for (const t of [light, dark]) {
           expect(contrast(t['--sd-accent']!, t['--sd-surface']!)).toBeGreaterThanOrEqual(4.5);
           expect(contrast(t['--sd-accent']!, t['--sd-accent-text']!)).toBeGreaterThanOrEqual(4.5);
+          // The current nav item and notices: accent text on its soft tint (faz-12/05a).
+          expect(contrast(t['--sd-accent']!, t['--sd-accent-soft']!)).toBeGreaterThanOrEqual(4.5);
         }
       }
     }
+    // A custom accent too, and the defaults of tokens.css.
+    for (const t of Object.values(themeTokens({ accent: '#43a0b1' })))
+      expect(contrast(t['--sd-accent']!, t['--sd-accent-soft']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#3b5bdb', '#e7ecfd')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#6d8bff', '#232b45')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('derives dark mode from the hue instead of inverting', () => {
-    const { light, dark } = themeTokens({ accent: '#0c7a8a', neutral: 'slate' });
-    expect(light['--sd-accent']).toBe('#0c7a8a');
-    expect(dark['--sd-accent']).not.toBe('#0c7a8a');
+    const { light, dark } = themeTokens({ accent: '#007685', neutral: 'slate' });
+    expect(light['--sd-accent']).toBe('#007685');
+    expect(dark['--sd-accent']).not.toBe('#007685');
     expect(contrast(dark['--sd-accent']!, dark['--sd-surface-2']!)).toBeGreaterThanOrEqual(5);
     expect(dark['--sd-bg']).toBe(NEUTRAL_STEPS.slate.dark.bg);
   });
@@ -53,7 +60,7 @@ describe('theme', () => {
     expect(css).toContain('--sd-row: 32px;');
     expect(css.split("[data-theme='dark']")[1]).not.toContain('--sd-radius');
     expect(themeSummary({ accent: 'teal', neutral: 'slate' })).toBe(
-      'theme: accent teal #0c7a8a, neutral slate, radius medium, density comfortable, font system',
+      'theme: accent teal #007685, neutral slate, radius medium, density comfortable, font system',
     );
   });
 });

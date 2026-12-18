@@ -11,6 +11,7 @@ coverage/
 .DS_Store
 .data/
 smoke-out/
+visual-out/
 e2e-out/
 bench-out/
 packages/evals/out/

@@ -66,7 +66,7 @@ dark mode. Check messages appear under the fields before you save.
 
 ```text
 [app purchasing]
-theme: accent teal #0c7a8a, neutral slate, radius large, density comfortable, font system, logo assets/logo.svg
+theme: accent teal #007685, neutral slate, radius large, density comfortable, font system, logo assets/logo.svg
 ```
 
 Per-tenant themes, custom CSS and uploaded font files are not supported.

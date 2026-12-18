@@ -60,7 +60,7 @@ describe('theme editor screen', () => {
       (preview.querySelector('[data-preview="light"]') as HTMLElement).style.getPropertyValue(
         '--sd-accent',
       );
-    expect(light()).toBe('#0c7a8a');
+    expect(light()).toBe('#007685');
 
     await userEvent.selectOptions(within(region).getByRole('combobox', { name: 'Accent' }), 'red');
     await waitFor(() => expect(light()).toBe('#c92a2a'));
