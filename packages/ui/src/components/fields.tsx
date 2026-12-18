@@ -86,7 +86,7 @@ export function Select({
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
           position="popper"
-          className="z-50 min-w-[8rem] rounded-sd-sm border border-border bg-surface shadow-lg"
+          className="sd-pop-in z-50 min-w-[8rem] rounded-sd-sm border border-border bg-surface shadow-lg"
         >
           <SelectPrimitive.Viewport className="p-1">
             {options.map((o) => (

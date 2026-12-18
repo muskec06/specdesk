@@ -18,9 +18,9 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 bg-black/40" />
+        <DialogPrimitive.Overlay className="sd-fade-in fixed inset-0 bg-black/40" />
         <DialogPrimitive.Content
-          className="fixed left-1/2 top-1/2 w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-sd border border-border bg-surface p-6 shadow-xl"
+          className="sd-pop-in fixed left-1/2 top-1/2 w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-sd border border-border bg-surface p-6 shadow-xl"
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
           <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>
@@ -51,7 +51,7 @@ export function DropdownMenu({ trigger, items }: { trigger: ReactElement; items:
       <MenuPrimitive.Portal>
         <MenuPrimitive.Content
           align="end"
-          className="z-50 min-w-[10rem] rounded-sd-sm border border-border bg-surface p-1 shadow-lg"
+          className="sd-pop-in z-50 min-w-[10rem] rounded-sd-sm border border-border bg-surface p-1 shadow-lg"
         >
           {items.map((i) => (
             <MenuPrimitive.Item
@@ -80,7 +80,7 @@ export function Tooltip({ content, children }: { content: string; children: Reac
         <TooltipPrimitive.Portal>
           <TooltipPrimitive.Content
             sideOffset={4}
-            className="z-50 rounded-sd-sm bg-text px-2 py-1 text-xs text-bg"
+            className="sd-fade-in z-50 rounded-sd-sm bg-text px-2 py-1 text-xs text-bg"
           >
             {content}
           </TooltipPrimitive.Content>

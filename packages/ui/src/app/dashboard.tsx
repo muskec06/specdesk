@@ -268,37 +268,40 @@ function BlockView({ b }: { b: BlockModel }) {
             </Link>
           </header>
           {b.list.rows.length ? (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-muted">
-                  {b.list.columns.map((c) => (
-                    <th
-                      key={c.field}
-                      className={cn('py-1 font-medium', c.align === 'right' && 'text-right')}
-                    >
-                      {c.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {b.list.rows.map((r) => (
-                  <tr key={r.id} className="border-t border-border">
-                    {r.cells.map((c, i) => (
-                      <td
-                        key={b.list.columns[i]!.field}
-                        className={cn(
-                          'py-1',
-                          b.list.columns[i]!.align === 'right' && 'text-right tabular-nums',
-                        )}
+            // A phone scrolls the table sideways instead of breaking values (faz-12/05b).
+            <div className="relative overflow-x-auto">
+              <table className="w-full text-sm whitespace-nowrap">
+                <thead>
+                  <tr className="text-left text-muted">
+                    {b.list.columns.map((c) => (
+                      <th
+                        key={c.field}
+                        className={cn('py-1 pr-3 font-medium', c.align === 'right' && 'text-right')}
                       >
-                        {i === 0 ? <Link to={r.href}>{c.text || '—'}</Link> : c.text}
-                      </td>
+                        {c.label}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {b.list.rows.map((r) => (
+                    <tr key={r.id} className="border-t border-border">
+                      {r.cells.map((c, i) => (
+                        <td
+                          key={b.list.columns[i]!.field}
+                          className={cn(
+                            'py-1 pr-3',
+                            b.list.columns[i]!.align === 'right' && 'text-right tabular-nums',
+                          )}
+                        >
+                          {i === 0 ? <Link to={r.href}>{c.text || '—'}</Link> : c.text}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <p className="text-sm text-muted">{t('dash.empty', lang)}</p>
           )}
@@ -401,7 +404,9 @@ function BlockView({ b }: { b: BlockModel }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-muted">
-                <th className="py-1 font-medium">{b.groupLabel ?? ''}</th>
+                <th className="py-1 font-medium">
+                  {b.groupLabel ?? <span className="sr-only">{t('dash.measure', lang)}</span>}
+                </th>
                 <th className="py-1 text-right font-medium">{t('dash.current', lang)}</th>
                 <th className="py-1 text-right font-medium">{t('dash.previousCol', lang)}</th>
                 <th className="py-1 text-right font-medium">{t('dash.change', lang)}</th>

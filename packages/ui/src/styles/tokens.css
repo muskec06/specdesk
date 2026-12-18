@@ -100,3 +100,38 @@ body {
   outline: 2px solid var(--sd-focus);
   outline-offset: 2px;
 }
+
+/* Motion (faz-12/05b): short enter transitions for overlays, panels and notices; none when
+   the user asks for reduced motion. Exits stay instant so closing never waits. */
+@keyframes sd-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sd-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes sd-slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.sd-fade-in {
+  animation: sd-fade-in 120ms ease-out;
+}
+.sd-pop-in {
+  animation: sd-pop-in 140ms ease-out;
+}
+.sd-slide-in {
+  animation: sd-slide-in 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sd-fade-in,
+  .sd-pop-in,
+  .sd-slide-in {
+    animation: none;
+  }
+}

@@ -139,10 +139,10 @@ export function Shell({ children }: { children: ReactNode }) {
           <button
             type="button"
             aria-label={t('action.close', lang)}
-            className="absolute inset-0 bg-black/40"
+            className="sd-fade-in absolute inset-0 bg-black/40"
             onClick={() => setDrawer(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-64 bg-surface">
+          <aside className="sd-slide-in absolute inset-y-0 left-0 w-64 bg-surface">
             <AppName name={label(model.app.label, lang)} />
             <Nav onPick={() => setDrawer(false)} />
           </aside>
@@ -154,7 +154,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Button variant="ghost" size="sm" className="md:hidden" onClick={() => setDrawer(true)}>
             {t('nav.menu', lang)}
           </Button>
-          <span className="truncate text-sm text-muted">{me.tenant?.name}</span>
+          <span className="hidden truncate text-sm text-muted sm:inline">{me.tenant?.name}</span>
           <div className="ml-auto flex items-center gap-1">
             <Button
               variant="ghost"
@@ -166,8 +166,16 @@ export function Shell({ children }: { children: ReactNode }) {
             </Button>
             <Bell />
             {langs.length > 1 ? (
-              <Button variant="ghost" size="sm" onClick={() => setLang(nextLang)} lang={nextLang}>
-                {LANG_NAMES[nextLang]}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setLang(nextLang)}
+                lang={nextLang}
+                title={LANG_NAMES[nextLang]}
+              >
+                {/* Phones get the short code: the shown text is the name, as axe asks. */}
+                <span className="sm:hidden">{nextLang.toUpperCase()}</span>
+                <span className="hidden sm:inline">{LANG_NAMES[nextLang]}</span>
               </Button>
             ) : null}
             <Button
@@ -181,7 +189,12 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="hidden px-2 text-sm sm:inline">
               {me.user.full_name ?? me.user.email}
             </span>
-            <Button variant="ghost" size="sm" onClick={() => void signOut()}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="whitespace-nowrap"
+              onClick={() => void signOut()}
+            >
               {t('action.signOut', lang)}
             </Button>
           </div>

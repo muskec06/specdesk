@@ -544,7 +544,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
             {vm.title}
           </h1>
           {vm.state ? <Badge tone={vm.state.tone}>{vm.state.label}</Badge> : null}
-          <span className="text-sm text-muted" role="status">
+          <span className="sd-fade-in text-sm text-muted" role="status">
             {dirty ? t('form.unsaved', lang) : saved ? t('form.saved', lang) : ''}
           </span>
           <div className="ml-auto flex flex-wrap gap-2">

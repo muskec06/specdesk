@@ -331,7 +331,10 @@ export function ViewTabs({ tabs }: { tabs: ViewTab[] }) {
   const { lang } = useApp();
   if (tabs.length < 2) return null;
   return (
-    <nav aria-label={t('view.tabs', lang)} className="flex gap-1 border-b border-border">
+    <nav
+      aria-label={t('view.tabs', lang)}
+      className="relative flex gap-1 overflow-x-auto border-b border-border"
+    >
       {tabs.map((tab) => (
         <NavLink
           key={tab.name}
@@ -339,7 +342,7 @@ export function ViewTabs({ tabs }: { tabs: ViewTab[] }) {
           end
           className={({ isActive }) =>
             cn(
-              '-mb-px border-b-2 px-3 py-1.5 text-sm',
+              '-mb-px shrink-0 border-b-2 px-3 py-1.5 text-sm whitespace-nowrap',
               isActive
                 ? 'border-accent text-accent'
                 : 'border-transparent text-muted hover:text-text',
@@ -515,7 +518,8 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
       <>
         <div
           className={cn(
-            'overflow-x-auto rounded-sd border border-border',
+            // relative: screen-reader-only text in cells stays inside the scroll box.
+            'relative overflow-x-auto rounded-sd border border-border',
             q.isPlaceholderData && 'opacity-60',
           )}
         >
@@ -581,7 +585,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                       <td
                         key={cell.id}
                         className={cn(
-                          'px-pad py-1',
+                          'px-pad py-1 whitespace-nowrap',
                           c?.align === 'right' && 'text-right tabular-nums',
                         )}
                         onClick={
@@ -598,7 +602,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           </table>
         </div>
         <div className="flex items-center gap-2 text-sm text-muted">
-          {selected ? null : <span>{t('list.keys', lang)}</span>}
+          {selected ? null : <span className="hidden sm:inline">{t('list.keys', lang)}</span>}
           <nav
             className="ml-auto flex items-center gap-2"
             aria-label={t('list.range', lang, { from, to, total: vm.total })}

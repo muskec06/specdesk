@@ -215,7 +215,7 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
       <p role="status" aria-live="polite" className="sr-only">
         {notice}
       </p>
-      <div className="flex gap-3 overflow-x-auto pb-2">
+      <div className="relative flex gap-3 overflow-x-auto pb-2">
         {columns.map((col) => {
           const full = col.limit !== undefined && col.cards.length > col.limit;
           const headId = `col-${col.value || 'none'}`;

@@ -44,6 +44,7 @@ const server = spawn(
 /** rule → {impact, help, screens} */
 const issues = new Map();
 const rows = [];
+const overflow = [];
 let browser;
 try {
   for (let i = 0; ; i++) {
@@ -76,6 +77,13 @@ try {
           .first()
           .waitFor({ state: 'detached', timeout: 5000 })
           .catch(() => undefined);
+        // Checklist: no screen scrolls sideways; wide tables scroll in their own box.
+        const wide = await page.evaluate(
+          () =>
+            globalThis.document.documentElement.scrollWidth -
+            globalThis.document.documentElement.clientWidth,
+        );
+        if (wide > 0) overflow.push(`${name}/${mode}/${size.name} (+${wide}px)`);
         const file = `${name}-${mode}-${size.name}.png`;
         await page.screenshot({ path: `${out}/${file}`, fullPage: true });
         await page.addScriptTag({ path: axePath });
@@ -139,6 +147,7 @@ try {
     ),
   ];
   writeFileSync(`${out}/summary.md`, `${lines.join('\n')}\n`);
+  if (overflow.length) throw new Error(`screens wider than the window: ${overflow.join(', ')}`);
   const serious = [...issues].filter(([, e]) => e.impact === 'serious' || e.impact === 'critical');
   if (serious.length) {
     for (const [id, e] of serious)

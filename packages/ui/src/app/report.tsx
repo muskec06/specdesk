@@ -92,7 +92,7 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const num = (i: number) => vm.columns[i]?.align === 'right';
   const cellClass = (i: number) =>
-    cn('px-3 py-1.5', num(i) ? 'text-right tabular-nums' : 'text-left');
+    cn('px-3 py-1.5 whitespace-nowrap', num(i) ? 'text-right tabular-nums' : 'text-left');
   const measures = vm.columns.length - vm.groups;
   const row = (i: number, lead: number) => {
     const r = vm.rows[i]!;
@@ -124,7 +124,7 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
   };
   const id = (k: string | null) => k ?? '\u0000';
   return (
-    <div className="overflow-x-auto rounded-sd border border-border bg-surface">
+    <div className="relative overflow-x-auto rounded-sd border border-border bg-surface">
       <table className="w-full text-sm" aria-label={vm.title}>
         <thead className="bg-surface-2 text-xs text-muted">
           <tr>
@@ -148,7 +148,10 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
                   });
                 return [
                   <tr key={`s-${id(s.key)}`} className="border-t border-border bg-surface-2/50">
-                    <th scope="rowgroup" className="px-3 py-1.5 text-left font-medium">
+                    <th
+                      scope="rowgroup"
+                      className="px-3 py-1.5 text-left font-medium whitespace-nowrap"
+                    >
                       <button
                         type="button"
                         className="mr-1 inline-block w-4 text-muted"
@@ -180,7 +183,11 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
           <tfoot>
             <tr className="border-t-2 border-border font-semibold">
               {vm.groups ? (
-                <th scope="row" colSpan={vm.groups} className="px-3 py-1.5 text-left">
+                <th
+                  scope="row"
+                  colSpan={vm.groups}
+                  className="px-3 py-1.5 text-left whitespace-nowrap"
+                >
                   {vm.totalLabel}
                 </th>
               ) : null}

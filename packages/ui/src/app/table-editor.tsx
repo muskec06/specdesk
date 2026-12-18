@@ -42,7 +42,7 @@ export function TableEditor({ field, def, rows, onChange, onTitle, lang }: Table
   };
   return (
     <div className="flex flex-col gap-2">
-      <div className="overflow-x-auto rounded-sd border border-border">
+      <div className="relative overflow-x-auto rounded-sd border border-border">
         <table className="w-full text-sm" aria-labelledby={`f-${field.name}-label`}>
           <thead className="bg-surface-2 text-left text-xs text-muted">
             <tr>
@@ -58,7 +58,9 @@ export function TableEditor({ field, def, rows, onChange, onTitle, lang }: Table
                   {field.table?.columns[j]?.label ?? c.name}
                 </th>
               ))}
-              <th className="w-24" />
+              <th className="w-24">
+                <span className="sr-only">{t('table.actions', lang)}</span>
+              </th>
             </tr>
           </thead>
           <tbody>

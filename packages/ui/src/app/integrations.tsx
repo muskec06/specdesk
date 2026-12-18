@@ -82,7 +82,7 @@ export function IntegrationsPage() {
       {!vm.rows.length ? (
         <EmptyState lang={lang} title={vm.empty} />
       ) : (
-        <div className="overflow-x-auto rounded-sd-sm border border-border">
+        <div className="relative overflow-x-auto rounded-sd-sm border border-border">
           <table className="w-full border-collapse text-sm" aria-label={vm.title}>
             <thead className="bg-surface-2 text-left text-xs text-muted">
               <tr>
