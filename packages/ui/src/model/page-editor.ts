@@ -8,9 +8,20 @@ import { label as i18nLabel, type Lang } from '../i18n.js';
 import type { PatchOp } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
-export const BLOCK_KINDS = ['text', 'kpi', 'chart', 'list', 'links', 'section', 'tabs'] as const;
+export const BLOCK_KINDS = [
+  'text',
+  'kpi',
+  'chart',
+  'list',
+  'links',
+  'timeline',
+  'progress',
+  'compare',
+  'section',
+  'tabs',
+] as const;
 /** Kinds allowed inside a section or tab (VW014: no nesting). */
-export const INNER_KINDS = ['text', 'kpi', 'chart', 'list', 'links'] as const;
+export const INNER_KINDS = BLOCK_KINDS.filter((k) => k !== 'section' && k !== 'tabs');
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
 /** Settings the editor shows per block kind, in order (`label` is the block title). */
@@ -31,11 +42,37 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
   ],
   list: ['label', 'object', 'view', 'filter', 'limit', 'span', 'span_md', 'card'],
   links: ['links'],
+  timeline: ['label', 'object', 'date', 'fields', 'filter', 'limit', 'span', 'span_md', 'card'],
+  progress: [
+    'label',
+    'object',
+    'measure',
+    'filter',
+    'goal',
+    'goal_filter',
+    'span',
+    'span_md',
+    'card',
+  ],
+  compare: [
+    'label',
+    'object',
+    'measure',
+    'date',
+    'period',
+    'group',
+    'filter',
+    'span',
+    'span_md',
+    'card',
+  ],
   section: ['label', 'description', 'columns', 'collapsible', 'collapsed', 'card'],
   tabs: [],
 };
 const NUMBERS = new Set(['span', 'span_md', 'limit', 'columns']);
 const BOOLEANS = new Set(['card', 'collapsible', 'collapsed', 'band']);
+/** Comma lists in the editor, YAML lists in the file. */
+const LISTS = new Set(['fields']);
 
 export interface BlockRow {
   index: number;
@@ -199,7 +236,7 @@ function rowsOf(
     } else if (kind && isMap(body)) {
       for (const key of BLOCK_SETTINGS[kind]) {
         const v = body.get(key, true);
-        settings[key] = inLang(v, lang);
+        settings[key] = isSeq(v) ? v.items.map(text).join(', ') : inLang(v, lang);
         if (isMap(v)) maps.push(key);
       }
       if (kind === 'section')
@@ -262,6 +299,17 @@ function settingOps(
     if (!/^\d+$/.test(v)) return `'${key}' must be a whole number`;
     return [{ at, set: Number(v) }];
   }
+  if (LISTS.has(key))
+    return [
+      {
+        at,
+        set: v
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean),
+      },
+    ];
+  if (key === 'goal' && /^\d+(\.\d+)?$/.test(v)) return [{ at, set: Number(v) }];
   if (BOOLEANS.has(key)) {
     if (v !== 'true' && v !== 'false') return `'${key}' is true or false`;
     return [{ at, set: v === 'true' }];
@@ -372,6 +420,12 @@ export function newBlock(kind: BlockKind, object: string, lang: Lang = 'en'): un
       return { chart: { object, chart: 'line', group: 'created_at', by: 'month' } };
     case 'list':
       return { list: { object, limit: 5 } };
+    case 'timeline':
+      return { timeline: { object, date: 'created_at', limit: 10 } };
+    case 'progress':
+      return { progress: { object, measure: 'count', goal: 10 } };
+    case 'compare':
+      return { compare: { object, date: 'created_at', period: 'month' } };
     case 'section':
       return {
         section: {

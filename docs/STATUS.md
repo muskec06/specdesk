@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/03
+**Next step:** faz-12/03a
 **Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-16-faz-11-faz-sonu.md](reports/2026-12-16-faz-11-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
@@ -34,7 +34,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-app-theme](steps/faz-12/01-app-theme.md) | done | c4d3e49 |
 | [02a-page-layout](steps/faz-12/02a-page-layout.md) | done | 4b16bb9 |
 | [02b-page-layout-studio](steps/faz-12/02b-page-layout-studio.md) | done | cdec689 |
-| [03-more-blocks](steps/faz-12/03-more-blocks.md) | pending | |
+| [03a-data-blocks](steps/faz-12/03a-data-blocks.md) | pending | |
+| [03b-media-record-blocks](steps/faz-12/03b-media-record-blocks.md) | pending | |
 | [04-custom-components](steps/faz-12/04-custom-components.md) | pending | |
 | [05-visual-polish](steps/faz-12/05-visual-polish.md) | pending | |
 | [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | pending | |

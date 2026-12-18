@@ -314,6 +314,32 @@ export type Block =
   | (BlockBase & { kind: 'list'; object: string; view?: string; filter?: string; limit?: number })
   | (BlockBase & { kind: 'links'; links: { label: I18nText; to: string }[] })
   | (BlockBase & {
+      kind: 'timeline';
+      object: string;
+      date: string;
+      fields?: string[];
+      filter?: string;
+      limit?: number;
+    })
+  | (BlockBase & {
+      kind: 'progress';
+      object: string;
+      measure: Measure;
+      filter?: string;
+      /** A number, or a measure of the same object (with `goalFilter`). */
+      goal: number | Measure;
+      goalFilter?: string;
+    })
+  | (BlockBase & {
+      kind: 'compare';
+      object: string;
+      measure: Measure;
+      filter?: string;
+      date: string;
+      period: DateUnit;
+      group?: string;
+    })
+  | (BlockBase & {
       kind: 'section';
       description?: I18nText;
       columns: number;

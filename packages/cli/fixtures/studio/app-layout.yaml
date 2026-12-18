@@ -5,6 +5,50 @@ menu:
   - group: { en: Master data, tr: Ana veriler }
     items: [supplier, contact, item]
 pages:
+  activity:
+    type: dashboard
+    label: { en: Activity, tr: Hareketler }
+    columns: 3
+    blocks:
+      - progress:
+          object: purchase_order
+          measure: count
+          filter: "status[ne]=draft"
+          goal: count
+          goal_filter: "status[ne]=cancelled"
+          label: { en: Orders past draft, tr: Taslaktan çıkan siparişler }
+      - progress:
+          object: purchase_order
+          measure: "sum:grand_total"
+          filter: "status[ne]=cancelled"
+          goal: 2000000
+          label: { en: Order value against the budget, tr: Bütçeye göre sipariş tutarı }
+      - progress:
+          object: supplier
+          measure: count
+          filter: active=true
+          goal: 10
+          label: { en: Active suppliers (goal 10), tr: Aktif tedarikçiler (hedef 10) }
+      - compare:
+          object: purchase_order
+          date: order_date
+          period: month
+          group: status
+          label: { en: Orders by status, tr: Duruma göre siparişler }
+      - compare:
+          object: purchase_order
+          measure: "sum:grand_total"
+          date: order_date
+          period: month
+          span: 1
+          label: { en: Order value, tr: Sipariş tutarı }
+      - timeline:
+          object: purchase_order
+          date: order_date
+          fields: [supplier, status, grand_total]
+          limit: 8
+          span: 3
+          label: { en: Recent orders, tr: Son siparişler }
   home:
     type: page
     label: { en: Home, tr: Ana sayfa }
@@ -71,6 +115,7 @@ pages:
         - { label: { en: New request, tr: Yeni talep }, to: /purchase_request/new }
         - { label: { en: New order, tr: Yeni sipariş }, to: /purchase_order/new }
         - { label: { en: Order schedule, tr: Sipariş takvimi }, to: /purchase_order/views/schedule }
+        - { label: { en: Activity, tr: Hareketler }, to: /p/activity }
     blocks:
       - kpi:
           object: purchase_order

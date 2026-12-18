@@ -130,7 +130,7 @@ describe('dashboard', () => {
       'Open orders',
       'Suppliers',
     ]);
-    expect(vm.actions.map((a) => a.label)).toEqual(['New order', 'Order schedule']);
+    expect(vm.actions.map((a) => a.label)).toEqual(['New order', 'Order schedule', 'Activity']);
     const text = renderDashboard(vm);
     expect(text.split('\n')[0]).toBe('[page overview] Overview');
     expect(text).toContain('# Active suppliers: 0');
@@ -170,6 +170,32 @@ describe('dashboard', () => {
     expect(
       screen.getByRole('tab', { name: 'Waiting for approval' }).getAttribute('aria-selected'),
     ).toBe('true');
+  });
+
+  it('shows progress, compare and timeline blocks (faz-12/03a)', async () => {
+    render(<App source={source(['buyer'])} initialPath="/p/activity" />);
+    await screen.findByRole('heading', { name: 'Activity', level: 1 });
+    const bar = await screen.findByRole('progressbar', { name: 'Orders past draft' });
+    // Not draft: PO-2, PO-4, PO-5 (3); goal: not cancelled (4).
+    expect(bar.getAttribute('aria-valuenow')).toBe('75');
+    expect(screen.getByRole('link', { name: /^Orders past draft/ }).textContent).toContain(
+      '3of 4 (75%)',
+    );
+    const byStatus = screen.getByRole('region', { name: 'Orders by status' });
+    const rows = within(byStatus)
+      .getAllByRole('row')
+      .map((r) => [...r.querySelectorAll('td')].map((c) => c.textContent));
+    expect(rows.slice(1)).toEqual([
+      ['Draft', '2', '0', '▲'],
+      ['Sent to supplier', '1', '1', '0%'],
+      ['Cancelled', '0', '1', '▼ -100%'],
+    ]);
+    const recent = screen.getByRole('region', { name: 'Recent orders' });
+    expect(
+      within(recent)
+        .getAllByRole('link')
+        .map((a) => a.textContent),
+    ).toEqual(['Open the list', 'PO-1', 'PO-2', 'PO-3', 'PO-4', 'PO-5']);
   });
 
   it('labels date groups by unit', () => {

@@ -41,6 +41,26 @@ pages:
 - Text and link blocks always take the full width.
 - `card: false` drops the frame around a kpi, chart or list block.
 
+## Data blocks
+
+Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use three more blocks:
+
+```yaml
+- timeline: { object: purchase_order, date: order_date, fields: [supplier, status], limit: 8 }
+- progress: { object: purchase_order, measure: count, filter: "status[ne]=draft", goal: count, goal_filter: "status[ne]=cancelled" }
+- compare: { object: purchase_order, date: order_date, period: month, group: status }
+```
+
+- **timeline** lists records by a date field, newest first, under one heading per day.
+  `fields` (up to 3) are shown after each record's title.
+- **progress** shows a measure against a goal and the percentage reached. The goal is a
+  number (`goal: 2000000`) or another measure of the same object (`goal: count`, filtered by
+  `goal_filter`). The bar turns green at 100%, uses the accent color from 50% and the
+  warning color below that.
+- **compare** puts this period next to the previous one (`period`, default `month`), with
+  the change in percent and an arrow. With `group` (a select, link or bool field) there is
+  one row per group.
+
 ## Sections and tabs
 
 - `section` groups blocks under a title and an optional description. It can set its own

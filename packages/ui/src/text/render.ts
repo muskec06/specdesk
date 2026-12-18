@@ -174,6 +174,13 @@ export function gridRows<T extends { span: number }>(blocks: T[], columns: numbe
   return rows;
 }
 
+/** ▲ +12%, ▼ -5% or — (same as the UI). */
+function changeText(r: { change?: number; direction: 'up' | 'down' | 'flat' }): string {
+  const arrow = r.direction === 'up' ? '▲' : r.direction === 'down' ? '▼' : '—';
+  if (r.direction === 'flat') return r.change === undefined ? arrow : '0%';
+  return r.change === undefined ? arrow : `${arrow} ${r.change > 0 ? '+' : ''}${r.change}%`;
+}
+
 const cellName = (b: BlockModel): string =>
   b.kind === 'text' || b.kind === 'links' || b.kind === 'tabs'
     ? b.kind
@@ -238,6 +245,31 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       break;
     case 'error':
       lines.push(`## ${b.label}`, ...b.lines.map((l) => `! ${l}`));
+      break;
+    case 'timeline':
+      lines.push(`## ${b.label}`);
+      if (!b.days.length) lines.push('(no rows)');
+      for (const d of b.days) {
+        lines.push(`${d.day}:`);
+        for (const i of d.items) lines.push(`  - ${[i.title, ...i.details].join(' · ')}`);
+      }
+      break;
+    case 'progress':
+      lines.push(`# ${b.label}: ${b.value} of ${b.goal} (${b.percent}%, ${b.tone})`);
+      break;
+    case 'compare':
+      lines.push(`## ${b.label} (this ${b.period} vs previous, ${b.measureLabel})`);
+      lines.push(
+        ...table(
+          [
+            { field: 'g', label: b.groupLabel ?? '', type: 'text', align: 'left' },
+            { field: 'c', label: 'Current', type: 'decimal', align: 'right' },
+            { field: 'p', label: 'Previous', type: 'decimal', align: 'right' },
+            { field: 'd', label: 'Change', type: 'text', align: 'right' },
+          ],
+          b.rows.map((r) => [r.label, r.current, r.previous, changeText(r)]),
+        ),
+      );
       break;
     case 'section': {
       const how = [

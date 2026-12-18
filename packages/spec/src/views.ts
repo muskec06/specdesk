@@ -44,7 +44,18 @@ export const VIEW_TYPES = [
   'print',
 ] as const;
 export const PAGE_TYPES = ['dashboard', 'page'] as const;
-export const BLOCK_KINDS = ['text', 'kpi', 'chart', 'list', 'links', 'section', 'tabs'] as const;
+export const BLOCK_KINDS = [
+  'text',
+  'kpi',
+  'chart',
+  'list',
+  'links',
+  'timeline',
+  'progress',
+  'compare',
+  'section',
+  'tabs',
+] as const;
 export const CHARTS = ['bar', 'line', 'donut'] as const;
 /** Date grouping of charts and KPI periods. */
 export const DATE_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
@@ -165,6 +176,35 @@ export const BLOCK_SCHEMAS = {
     limit: z.number().int().min(1).max(50).optional(),
   }),
   links: linkList,
+  /** Records by a date field, newest first, grouped by day (faz-12/03a). */
+  timeline: z.strictObject({
+    ...blockCommon,
+    object: name,
+    date: name,
+    /** Up to 3 fields shown after the record's title. */
+    fields: z.array(name).max(3).optional(),
+    filter: query.optional(),
+    limit: z.number().int().min(1).max(50).optional(),
+  }),
+  /** A measure against a goal: a number or another measure of the object. */
+  progress: z.strictObject({
+    ...blockCommon,
+    object: name,
+    measure: z.string(),
+    filter: query.optional(),
+    goal: z.union([z.number().positive(), z.string().min(1)]),
+    goal_filter: query.optional(),
+  }),
+  /** This period against the previous one, optionally per group. */
+  compare: z.strictObject({
+    ...blockCommon,
+    object: name,
+    measure: z.string().optional(),
+    filter: query.optional(),
+    date: name,
+    period: z.enum(DATE_UNITS).optional(),
+    group: name.optional(),
+  }),
   section: z.strictObject({
     label: label.optional(),
     description: label.optional(),
@@ -972,7 +1012,7 @@ function checkBlock(
     src.diag('VW012', [...p, 'span'], `span ${o.span} is wider than the ${columns} columns`, {
       hint: `use span 1..${columns}, or raise columns`,
     });
-  const span = Math.min(o.span ?? (kind === 'kpi' ? 1 : 2), columns);
+  const span = Math.min(o.span ?? (kind === 'kpi' || kind === 'progress' ? 1 : 2), columns);
   const out: Record<string, unknown> = {
     kind,
     span,
@@ -982,6 +1022,8 @@ function checkBlock(
   if (o.label !== undefined) out['label'] = i18n(o.label, kind);
   for (const k of ['object', 'filter', 'chart', 'group', 'by', 'view', 'limit', 'date', 'period'])
     if (o[k] !== undefined) out[k] = o[k];
+  if (kind === 'timeline' || kind === 'progress' || kind === 'compare')
+    return dataBlock(src, p, kind, o, fields, out);
   const dateRef = (key: string) =>
     fieldRef(src, [...p, key], o[key], fields, {
       types: ['date', 'datetime'],
@@ -1012,6 +1054,53 @@ function checkBlock(
     src.diag('VW006', [...p, 'view'], `unknown view '${String(o['view'])}' of ${o.object}`, {
       hint: `views: ${[...(viewNames.get(o.object) ?? [])].join(', ') || 'none (defaults only)'}`,
     });
+  return out as unknown as Block;
+}
+
+/** timeline, progress and compare (faz-12/03a): field refs, measures and the goal. */
+function dataBlock(
+  src: SourceFile,
+  p: PathSeg[],
+  kind: 'timeline' | 'progress' | 'compare',
+  o: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+  out: Record<string, unknown>,
+): Block {
+  const dates = { types: ['date', 'datetime'], what: `${kind} needs a date field` };
+  if (kind === 'timeline') {
+    fieldRef(src, [...p, 'date'], o['date'], fields, dates);
+    fieldRefs(src, [...p, 'fields'], o['fields'] as string[] | undefined, fields);
+    if (o['fields'] !== undefined) out['fields'] = [...(o['fields'] as string[])];
+  } else if (kind === 'progress') {
+    checkMeasure(src, [...p, 'measure'], o['measure'] as string, fields);
+    out['measure'] = o['measure'];
+    const goal = o['goal'];
+    if (typeof goal === 'string') checkMeasure(src, [...p, 'goal'], goal, fields);
+    else if (o['goal_filter'] !== undefined)
+      src.diag('VW004', [...p, 'goal_filter'], 'goal_filter needs a measure goal', {
+        hint: "e.g. goal: count, goal_filter: 'status[ne]=cancelled'",
+      });
+    checkQuery(
+      src,
+      [...p, 'goal_filter'],
+      o['goal_filter'] as string | undefined,
+      'filter',
+      fields,
+    );
+    out['goal'] = goal;
+    if (o['goal_filter'] !== undefined) out['goalFilter'] = o['goal_filter'];
+  } else {
+    fieldRef(src, [...p, 'date'], o['date'], fields, dates);
+    const measure = (o['measure'] as string | undefined) ?? 'count';
+    checkMeasure(src, [...p, 'measure'], measure, fields);
+    out['measure'] = measure;
+    out['period'] = o['period'] ?? 'month';
+    if (o['group'] !== undefined)
+      fieldRef(src, [...p, 'group'], o['group'], fields, {
+        types: ['select', 'link', 'bool'],
+        what: 'compare groups by a select, link or bool field',
+      });
+  }
   return out as unknown as Block;
 }
 

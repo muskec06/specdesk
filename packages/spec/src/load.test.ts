@@ -677,3 +677,54 @@ describe('page layout (faz-12/02)', () => {
     );
   });
 });
+
+describe('data blocks (faz-12/03a)', () => {
+  const task = {
+    path: 'objects/task.yaml',
+    text: 'object: task\nfields:\n  title: text\n  due: date\n  hours: decimal\n  done: bool\n',
+  };
+  const load = (blocks: string) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      task,
+      {
+        path: 'views/_app.yaml',
+        text: `pages:\n  home:\n    type: dashboard\n    blocks:\n${blocks}`,
+      },
+    ]);
+  it('reads timeline, progress and compare', () => {
+    const r = load(
+      [
+        '      - timeline: { object: task, date: due, fields: [hours], limit: 5 }',
+        '      - progress: { object: task, measure: count, filter: done=true, goal: count }',
+        '      - progress: { object: task, measure: "sum:hours", goal: 40 }',
+        '      - compare: { object: task, date: due, group: done }',
+        '',
+      ].join('\n'),
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.pages![0]!.blocks).toMatchObject([
+      { kind: 'timeline', span: 2, date: 'due', fields: ['hours'], limit: 5 },
+      { kind: 'progress', span: 1, measure: 'count', goal: 'count', filter: 'done=true' },
+      { kind: 'progress', measure: 'sum:hours', goal: 40 },
+      { kind: 'compare', span: 2, measure: 'count', period: 'month', group: 'done' },
+    ]);
+  });
+  it('checks dates, groups, measures and the goal filter', () => {
+    const r = load(
+      [
+        '      - timeline: { object: task, date: title, fields: [hrs] }',
+        '      - progress: { object: task, measure: "sum:title", goal: 3, goal_filter: done=true }',
+        '      - compare: { object: task, date: due, group: hours }',
+        '',
+      ].join('\n'),
+    );
+    expect(r.diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`)).toEqual([
+      "5 VW003 'title' is text; timeline needs a date field",
+      "5 VW002 unknown field 'hrs'",
+      expect.stringMatching(/^6 VW00\d .*title/),
+      '6 VW004 goal_filter needs a measure goal',
+      "7 VW003 'hours' is decimal; compare groups by a select, link or bool field",
+    ]);
+  });
+});

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   can,
+  type ObjectDef,
   type Block,
   type DateUnit,
   type Field,
@@ -8,11 +9,12 @@ import {
   type SpecModel,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
-import { formatValue } from './format.js';
+import { formatValue, recordTitle } from './format.js';
 import { SourceError, type AggregateRow, type DataSource } from './source.js';
 import {
   fieldOf,
   fmtOf,
+  linkTargets,
   loadListView,
   loadTitles,
   objectDef,
@@ -65,11 +67,50 @@ export interface ListBlockModel {
   href: string;
 }
 
+/** Records by day, newest first (faz-12/03a). */
+export interface TimelineModel extends Cell {
+  kind: 'timeline';
+  label: string;
+  days: { day: string; items: { title: string; href: string; details: string[] }[] }[];
+  href: string;
+}
+
+/** A measure against a goal (faz-12/03a). */
+export interface ProgressModel extends Cell {
+  kind: 'progress';
+  label: string;
+  value: string;
+  goal: string;
+  /** Rounded percent of the goal; may pass 100. */
+  percent: number;
+  tone: 'success' | 'accent' | 'warning';
+  href: string;
+}
+
+/** This period against the previous one, per group or as one row (faz-12/03a). */
+export interface CompareModel extends Cell {
+  kind: 'compare';
+  label: string;
+  period: string;
+  measureLabel: string;
+  groupLabel?: string;
+  rows: {
+    label: string;
+    current: string;
+    previous: string;
+    change?: number;
+    direction: 'up' | 'down' | 'flat';
+  }[];
+}
+
 export type BlockModel =
   | (Cell & { kind: 'text'; text: string })
   | KpiModel
   | ChartModel
   | ListBlockModel
+  | TimelineModel
+  | ProgressModel
+  | CompareModel
   | (Cell & { kind: 'links'; links: { label: string; href: string }[] })
   /** A block that could not load: `target CODE message`. */
   | (Cell & { kind: 'error'; label: string; lines: string[] })
@@ -295,6 +336,151 @@ async function chart(
   };
 }
 
+/** Query params of the period that starts at `from` on a date field. */
+function periodRange(def: ObjectDef, date: string, unit: DateUnit, from: Date): string {
+  const f = def.fields.find((x) => x.name === date);
+  const iso = (d: Date) =>
+    f?.type === 'datetime' ? d.toISOString() : d.toISOString().slice(0, 10);
+  return `${date}[gte]=${iso(from)}&${date}[lt]=${iso(addPeriods(from, unit, 1))}`;
+}
+
+async function timeline(
+  source: DataSource,
+  model: SpecModel,
+  b: Extract<Block, { kind: 'timeline' }>,
+  o: ViewOptions,
+  title: string,
+): Promise<TimelineModel> {
+  const def = objectDef(model, b.object);
+  const q = [b.filter, `sort=-${b.date}`, `limit=${b.limit ?? 10}`].filter(Boolean).join('&');
+  const rows = (await source.list(b.object, q)).rows;
+  const shown = (b.fields ?? []).map((f) => fieldOf(def, f, o.lang));
+  const titles = await loadTitles(source, model, linkTargets(def, rows, shown));
+  const fmt = fmtOf(model, o, titles);
+  const dateField = fieldOf(def, b.date, o.lang);
+  const days: TimelineModel['days'] = [];
+  for (const r of rows) {
+    const v = r[b.date];
+    const key = typeof v === 'string' ? v.slice(0, 10) : '';
+    const day = key
+      ? formatValue({ ...dateField, type: 'date' }, key, fmt)
+      : t('dash.none', o.lang);
+    let last = days[days.length - 1];
+    if (!last || last.day !== day) days.push((last = { day, items: [] }));
+    last.items.push({
+      title: recordTitle(def, r),
+      href: `/${b.object}/${r.id}`,
+      details: shown.map((f) => formatValue(f, r[f.name], fmt)).filter(Boolean),
+    });
+  }
+  return {
+    kind: 'timeline',
+    ...cell(b),
+    label: title,
+    days,
+    href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
+  };
+}
+
+async function progress(
+  source: DataSource,
+  model: SpecModel,
+  b: Extract<Block, { kind: 'progress' }>,
+  o: ViewOptions,
+  title: string,
+): Promise<ProgressModel> {
+  const def = objectDef(model, b.object);
+  const m = measureOf(b.measure);
+  const field = m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD;
+  const fmt = fmtOf(model, o, new Map());
+  const one = async (measure: string, filter?: string) =>
+    (
+      await source.aggregate(b.object, [filter, measureOf(measure).param].filter(Boolean).join('&'))
+    )[0]?.values[0] ?? null;
+  const value = Number((await one(b.measure, b.filter)) ?? 0);
+  const goal = typeof b.goal === 'number' ? b.goal : Number((await one(b.goal, b.goalFilter)) ?? 0);
+  const percent = goal > 0 ? Math.round((value / goal) * 100) : 0;
+  return {
+    kind: 'progress',
+    ...cell(b),
+    label: title,
+    value: formatValue(field, value, fmt) || '0',
+    goal:
+      formatValue(typeof b.goal === 'number' ? field : goalField(def, b.goal, o), goal, fmt) || '0',
+    percent,
+    tone: percent >= 100 ? 'success' : percent >= 50 ? 'accent' : 'warning',
+    href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
+  };
+}
+
+const goalField = (def: ObjectDef, measure: string, o: ViewOptions): Field => {
+  const m = measureOf(measure);
+  return m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD;
+};
+
+async function compare(
+  source: DataSource,
+  model: SpecModel,
+  b: Extract<Block, { kind: 'compare' }>,
+  o: ViewOptions,
+  title: string,
+): Promise<CompareModel> {
+  const def = objectDef(model, b.object);
+  const m = measureOf(b.measure);
+  const field = m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD;
+  const start = periodStart(o.now ?? new Date(), b.period);
+  const q = (from: Date) =>
+    [b.filter, periodRange(def, b.date, b.period, from), b.group ? `group=${b.group}` : '', m.param]
+      .filter(Boolean)
+      .join('&');
+  const [cur, prev] = await Promise.all([
+    source.aggregate(b.object, q(start)),
+    source.aggregate(b.object, q(addPeriods(start, b.period, -1))),
+  ]);
+  const group = b.group ? fieldOf(def, b.group, o.lang) : undefined;
+  const keys = group ? [...new Set([...cur, ...prev].map((r) => r.key))] : [null];
+  const order = group?.options?.map((x) => x.value);
+  if (order) {
+    const i = (k: string | null) => (k === null ? order.length : order.indexOf(k));
+    keys.sort((a, c) => i(a) - i(c));
+  }
+  const targets = new Map<string, Set<string>>();
+  if (group?.type === 'link' && group.to && group.to !== 'user')
+    targets.set(group.to, new Set(keys.flatMap((k) => (k ? [k] : []))));
+  const fmt = fmtOf(model, o, await loadTitles(source, model, targets));
+  const valueOf = (rows: AggregateRow[], key: string | null) =>
+    (group ? rows.find((r) => r.key === key) : rows[0])?.values[0] ?? null;
+  const text = (v: number | string | null) =>
+    v === null ? '—' : formatValue(field, v, fmt) || '0';
+  const measureLabel = m.field ? `${m.fn} ${label(field.label, o.lang)}` : t('dash.count', o.lang);
+  return {
+    kind: 'compare',
+    ...cell(b),
+    label: title,
+    period: t(`dash.period.${b.period}` as MessageKey, o.lang),
+    measureLabel,
+    ...(group ? { groupLabel: label(group.label, o.lang) } : {}),
+    rows: keys.map((key) => {
+      const c = valueOf(cur, key);
+      const p = valueOf(prev, key);
+      const dc = Number(c ?? 0);
+      const dp = Number(p ?? 0);
+      const v = group?.type === 'bool' ? key === 'true' : key;
+      return {
+        label: !group
+          ? measureLabel
+          : key === null
+            ? t('dash.none', o.lang)
+            : formatValue(group, v, fmt) || key,
+        current: text(c ?? (p === null ? null : 0)),
+        previous: text(p ?? (c === null ? null : 0)),
+        ...(dp !== 0 ? { change: Math.round(((dc - dp) / Math.abs(dp)) * 100) } : {}),
+        direction: dc > dp ? 'up' : dc < dp ? 'down' : 'flat',
+      };
+    }),
+  };
+}
+
 /** A link shows only when its target screen opens for these roles: read, or create for `/new`. */
 export function linkAllowed(model: SpecModel, to: string, roles: string[] | undefined): boolean {
   if (to.startsWith('/p/')) return true;
@@ -350,6 +536,9 @@ export async function loadDashboard(
     try {
       if (b.kind === 'kpi') return await kpi(source, model, b, o);
       if (b.kind === 'chart') return await chart(source, model, b, o);
+      if (b.kind === 'timeline') return await timeline(source, model, b, o, title);
+      if (b.kind === 'progress') return await progress(source, model, b, o, title);
+      if (b.kind === 'compare') return await compare(source, model, b, o, title);
       const query = [b.filter, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');
       const list = await loadListView(source, model, b.object, query, o, b.view ?? 'list');
       return {

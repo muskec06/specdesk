@@ -1,0 +1,24 @@
+[page activity] Activity
+grid: 3 columns
+row: [1] Orders past draft · [1] Order value against the budget · [1] Active suppliers (goal 10)
+# Orders past draft: 0 of 5 (0%, warning)
+# Order value against the budget: €1,749,614.13 of €2,000,000.00 (87%, accent)
+# Active suppliers (goal 10): 5 of 10 (50%, accent)
+row: [2] Orders by status · [1] Order value
+## Orders by status (this month vs previous, Count)
+| Status | Current | Previous |  Change |
+| Draft  |       3 |        1 | ▲ +200% |
+## Order value (this month vs previous, sum Total)
+|           |     Current |    Previous | Change |
+| sum Total | €104,609.31 | €516,910.09 | ▼ -80% |
+row: [3] Recent orders
+## Recent orders
+Feb 9, 2027:
+  - PO-2027-00003 · SUP-004 · Draft · €1,128,094.73
+Jan 31, 2027:
+  - PO-2027-00004 · SUP-002 · Draft · €36,159.30
+Jan 15, 2027:
+  - PO-2027-00005 · SUP-004 · Draft · €47,696.53
+  - PO-2027-00002 · SUP-004 · Draft · €20,753.48
+Dec 22, 2026:
+  - PO-2027-00001 · SUP-005 · Draft · €516,910.09

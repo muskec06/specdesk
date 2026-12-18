@@ -172,6 +172,13 @@ function ActionLink({ href, label, onBand }: { href: string; label: string; onBa
   );
 }
 
+/** ▲ +12%, ▼ -5%, or — when nothing changed (the arrow is not the only cue: the sign is). */
+export function changeText(r: { change?: number; direction: 'up' | 'down' | 'flat' }): string {
+  const arrow = r.direction === 'up' ? '▲' : r.direction === 'down' ? '▼' : '—';
+  if (r.direction === 'flat') return r.change === undefined ? arrow : '0%';
+  return r.change === undefined ? arrow : `${arrow} ${r.change > 0 ? '+' : ''}${r.change}%`;
+}
+
 function BlockView({ b }: { b: BlockModel }) {
   const { lang } = useApp();
   const card = 'card' in b && b.card === false ? '' : CARD;
@@ -269,6 +276,112 @@ function BlockView({ b }: { b: BlockModel }) {
       );
     case 'error':
       return <ErrorState lang={lang} title={b.label} lines={b.lines} />;
+    case 'timeline':
+      return (
+        <section className={card} aria-label={b.label}>
+          <header className="mb-2 flex items-center">
+            <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
+            <Link to={b.href} className="text-xs text-muted underline">
+              {t('dash.open', lang)}
+            </Link>
+          </header>
+          {b.days.length ? (
+            <ol className="flex flex-col gap-3">
+              {b.days.map((d) => (
+                <li key={d.day} className="flex flex-col gap-1">
+                  <span className="text-xs font-medium text-muted">{d.day}</span>
+                  <ul className="flex flex-col gap-1 border-l-2 border-border pl-3">
+                    {d.items.map((i) => (
+                      <li key={i.href} className="text-sm">
+                        <Link to={i.href}>{i.title}</Link>
+                        {i.details.length ? (
+                          <span className="text-muted"> · {i.details.join(' · ')}</span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-sm text-muted">{t('dash.empty', lang)}</p>
+          )}
+        </section>
+      );
+    case 'progress':
+      return (
+        <Link to={b.href} className={cn(card, 'flex flex-col gap-2 hover:border-accent')}>
+          <span className="text-sm text-muted">{b.label}</span>
+          <span className="flex items-baseline gap-2">
+            <span className="text-2xl font-semibold tabular-nums">{b.value}</span>
+            <span className="text-sm text-muted">
+              {t('dash.ofGoal', lang, { goal: b.goal, percent: b.percent })}
+            </span>
+          </span>
+          <span
+            role="progressbar"
+            aria-label={b.label}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.min(b.percent, 100)}
+            className="h-2 overflow-hidden rounded-full bg-surface-2"
+          >
+            <span
+              className={cn(
+                'block h-full rounded-full',
+                b.tone === 'success'
+                  ? 'bg-success'
+                  : b.tone === 'accent'
+                    ? 'bg-accent'
+                    : 'bg-warning',
+              )}
+              style={{ width: `${Math.min(b.percent, 100)}%` }}
+            />
+          </span>
+        </Link>
+      );
+    case 'compare':
+      return (
+        <section className={card} aria-label={b.label}>
+          <h2 className="mb-2 text-sm font-semibold">
+            {b.label}{' '}
+            <span className="font-normal text-muted">
+              {t('dash.vsPrevious', lang, { period: b.period })}
+            </span>
+          </h2>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-muted">
+                <th className="py-1 font-medium">{b.groupLabel ?? ''}</th>
+                <th className="py-1 text-right font-medium">{t('dash.current', lang)}</th>
+                <th className="py-1 text-right font-medium">{t('dash.previousCol', lang)}</th>
+                <th className="py-1 text-right font-medium">{t('dash.change', lang)}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {b.rows.map((r) => (
+                <tr key={r.label} className="border-t border-border">
+                  <td className="py-1">{r.label}</td>
+                  <td className="py-1 text-right font-medium tabular-nums">{r.current}</td>
+                  <td className="py-1 text-right text-muted tabular-nums">{r.previous}</td>
+                  <td
+                    className={cn(
+                      'py-1 text-right tabular-nums',
+                      r.direction === 'up'
+                        ? 'text-success'
+                        : r.direction === 'down'
+                          ? 'text-danger'
+                          : 'text-muted',
+                    )}
+                  >
+                    {changeText(r)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      );
     case 'section':
       return <SectionView b={b} />;
     case 'tabs':

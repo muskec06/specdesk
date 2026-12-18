@@ -1,7 +1,7 @@
 [page overview] Overview
 Orders, requests and suppliers at a glance
 band
-actions: New request /purchase_request/new · New order /purchase_order/new · Order schedule /purchase_order/views/schedule
+actions: New request /purchase_request/new · New order /purchase_order/new · Order schedule /purchase_order/views/schedule · Activity /p/activity
 grid: 3 columns
 row: [1] Orders this month · [1] Order value · [1] Requests to approve
 # Orders this month: 3 (this month; previous 1, +200%)

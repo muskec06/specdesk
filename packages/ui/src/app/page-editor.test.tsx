@@ -37,7 +37,7 @@ describe('page editor model', () => {
   const overview = pageOf(appYaml, 'overview')!;
 
   it('reads blocks with their settings in the language', () => {
-    expect(pageNames(appYaml)).toEqual(['home', 'overview']);
+    expect(pageNames(appYaml)).toEqual(['activity', 'home', 'overview']);
     expect(home).toMatchObject({ type: 'page', label: 'Ana sayfa', labelMap: true });
     expect(home.blocks.map((b) => b.kind)).toEqual(['text', 'links', 'kpi', 'kpi', 'list']);
     expect(home.blocks[0]!.settings['text']).toMatch(/^# Satınalma/);
@@ -180,6 +180,38 @@ describe('page editor model', () => {
   });
 });
 
+describe('data block settings (faz-12/03a)', () => {
+  it('reads and writes timeline, progress and compare settings', () => {
+    const activity = pageOf(appYaml, 'activity')!;
+    const [progress, , , compare, , timeline] = activity.blocks;
+    expect(progress!.settings).toMatchObject({
+      goal: 'count',
+      goal_filter: 'status[ne]=cancelled',
+    });
+    expect(compare!.settings).toMatchObject({
+      date: 'order_date',
+      group: 'status',
+      period: 'month',
+    });
+    expect(timeline!.settings['fields']).toBe('supplier, status, grand_total');
+    expect(blockOps('activity', timeline!, 'fields', 'status, supplier')).toEqual([
+      { at: 'pages.activity.blocks.5.timeline.fields', set: ['status', 'supplier'] },
+    ]);
+    expect(blockOps('activity', progress!, 'goal', '12.5')).toEqual([
+      { at: 'pages.activity.blocks.0.progress.goal', set: 12.5 },
+    ]);
+    expect(addBlockOps('activity', 'compare', 'item')).toEqual([
+      {
+        at: 'pages.activity.blocks.-',
+        set: { compare: { object: 'item', date: 'created_at', period: 'month' } },
+      },
+    ]);
+    expect(renderPage(activity).split('\n')[1]).toBe(
+      '  1. progress label=Orders past draft object=purchase_order measure=count filter=status[ne]=draft goal=count goal_filter=status[ne]=cancelled',
+    );
+  });
+});
+
 describe('page editor screen', () => {
   function setup(files: Record<string, string>, path: string) {
     const source = fakeSource({
@@ -246,7 +278,7 @@ describe('page editor screen', () => {
     const blocks = await screen.findByRole('region', { name: 'Blocks' });
     expect(within(blocks).getByRole('group', { name: 'Block 1 (text)' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'stock' })).toBeTruthy();
-    expect(pageNames(files['views/_app.yaml'])).toEqual(['home', 'overview', 'stock']);
+    expect(pageNames(files['views/_app.yaml'])).toEqual(['activity', 'home', 'overview', 'stock']);
   });
 
   it('builds a section and two tabs from scratch and saves them (faz-12/02b)', async () => {
