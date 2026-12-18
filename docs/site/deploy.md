@@ -28,6 +28,10 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `PASSWORD_LOGIN` | – | `true` | `false` turns password sign-in off (needs `OIDC_ISSUER`) |
 | `METRICS` | – | `false` | `true` serves Prometheus metrics at `GET /metrics` ([Monitoring](#monitoring)) |
 | `METRICS_TOKEN` | – | – | bearer token the scraper must send to `/metrics` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | – | – | OpenTelemetry collector (OTLP/HTTP); traces go to `<url>/v1/traces` ([Monitoring](#monitoring)) |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | – | – | full traces URL; wins over the endpoint |
+| `OTEL_EXPORTER_OTLP_HEADERS` | – | – | `key=value,key=value` sent to the collector (e.g. an API key); never printed |
+| `OTEL_SERVICE_NAME` | – | the app name | `service.name` of the spans |
 | `BACKUP_DIR` | – | – | turns on scheduled backups into this directory (a mounted volume) |
 | `BACKUP_SCHEDULE` | – | `0 2 * * *` | when backups run: cron, UTC |
 | `BACKUP_KEEP` | – | `7` | newest scheduled backups kept; older ones are removed |
@@ -71,6 +75,17 @@ database and are the same from every process. Every response carries an `x-reque
 header, and the JSON log line of the request has it as `reqId`; a proxy's own
 `x-request-id` (letters, digits, `._:-`, up to 64) is kept, so one id follows a request
 through both logs.
+
+### Tracing
+
+With `OTEL_EXPORTER_OTLP_ENDPOINT` (e.g. `http://otel-collector:4318`) every request becomes
+a server span named by its route (`GET /api/v1/:object`) with a client span for each
+database statement inside it (`db.statement` holds the SQL text with `$1` placeholders,
+never the values). Spans are sent every 2 seconds as OTLP/HTTP JSON, which the
+OpenTelemetry Collector, Jaeger, Grafana Tempo and most tracing services accept. A caller's
+W3C `traceparent` header is continued, and the span carries the request id
+(`specdesk.request_id`). When the collector is down spans are dropped and the server log says
+so; requests are not slowed by it.
 
 ## Demo mode
 

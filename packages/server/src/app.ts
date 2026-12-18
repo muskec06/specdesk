@@ -36,6 +36,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
 import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
 import { RequestMetrics, metricsRoute, type MetricsOptions } from './metrics.js';
+import { parseTraceparent, type Span, type Tracer } from './tracing.js';
 import { SESSION_TTL_SECONDS } from '@specdesk/core';
 import {
   API_PREFIX,
@@ -94,6 +95,8 @@ export interface ServerOptions {
   passwordLogin?: boolean;
   /** Prometheus metrics at GET /metrics (METRICS=true, faz-13/03a); off when unset. */
   metrics?: MetricsOptions;
+  /** OpenTelemetry tracing (faz-13/03b): request and database spans; off when unset. */
+  tracer?: Tracer;
 }
 
 /** A caller's request id is kept when it is short and plain; otherwise a new one is made. */
@@ -140,7 +143,8 @@ function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
 
 /** A Fastify app serving one app spec as a REST API (D-032). */
 export async function createServer(opts: ServerOptions): Promise<FastifyInstance> {
-  const { db, model } = opts;
+  const { model, tracer } = opts;
+  const db = tracer ? tracer.wrapDb(opts.db) : opts.db;
   const app = Fastify({
     logger:
       opts.logLevel && opts.logLevel !== 'silent'
@@ -187,6 +191,30 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     return o;
   };
 
+  if (tracer) {
+    const spans = new WeakMap<FastifyRequest, Span>();
+    // Callback style: the rest of the request runs inside the span's async context.
+    app.addHook('onRequest', (req, _reply, done) => {
+      const span = tracer.start(
+        req.method,
+        'server',
+        parseTraceparent(req.headers['traceparent']),
+        { 'http.request.method': req.method, 'specdesk.request_id': req.id },
+      );
+      spans.set(req, span);
+      tracer.enter(span, done);
+    });
+    app.addHook('onResponse', async (req, reply) => {
+      const span = spans.get(req);
+      if (!span) return;
+      const route = req.routeOptions.url;
+      span.name = route ? `${req.method} ${route}` : req.method;
+      span.attributes['http.response.status_code'] = reply.statusCode;
+      if (route) span.attributes['http.route'] = route;
+      if (reply.statusCode >= 500) span.error = `HTTP ${reply.statusCode}`;
+      tracer.end(span);
+    });
+  }
   app.addHook('onRequest', async (req, reply) => {
     reply.header('x-request-id', req.id);
   });

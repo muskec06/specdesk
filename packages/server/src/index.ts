@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 export { createServer, requestId, type ServerOptions } from './app.js';
 export { BUCKETS, RequestMetrics, databaseMetrics, type MetricsOptions } from './metrics.js';
+export { Tracer, parseTraceparent, type Span, type TracingOptions } from './tracing.js';
 export { API_PREFIX, APP_ASSETS, PACKAGE_ASSETS, SESSION_COOKIE } from './constants.js';
 export { toOpenApi } from './openapi.js';
 export { API_CODES, ApiError, QueryError, toHttp, type ApiCode, type ApiIssue } from './errors.js';

@@ -100,6 +100,40 @@ describe('serve settings (D-119)', () => {
     });
   });
 
+  it('reads the OpenTelemetry settings (faz-13/03b)', () => {
+    expect(serveConfig({}, {})).not.toHaveProperty('tracing');
+    const c = serveConfig(
+      {},
+      {
+        OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318/',
+        OTEL_EXPORTER_OTLP_HEADERS: 'api-key=s%3Dcret, x-team=ops',
+        OTEL_SERVICE_NAME: 'erp',
+      },
+    );
+    expect(c).toMatchObject({
+      tracing: {
+        url: 'http://collector:4318/v1/traces',
+        serviceName: 'erp',
+        headers: { 'api-key': 's=cret', 'x-team': 'ops' },
+      },
+    });
+    const text = configText(c as never);
+    expect(text).toContain('OTEL_EXPORTER_OTLP_HEADERS api-key=***,x-team=***');
+    expect(text).not.toContain('cret');
+    expect(
+      serveConfig(
+        {},
+        {
+          OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318',
+          OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'https://otel.example.com/traces',
+        },
+      ),
+    ).toMatchObject({ tracing: { url: 'https://otel.example.com/traces' } });
+    expect(serveConfig({}, { OTEL_EXPORTER_OTLP_ENDPOINT: 'collector' })).toMatchObject({
+      error: expect.stringMatching(/^invalid OTLP endpoint/),
+    });
+  });
+
   it('reads the backup schedule (faz-13/02)', () => {
     expect(serveConfig({}, { BACKUP_DIR: '/backups' })).toMatchObject({
       backup: { dir: '/backups', cron: '0 2 * * *', keep: 7 },
@@ -141,6 +175,9 @@ describe('serve settings (D-119)', () => {
       'PASSWORD_LOGIN true',
       'METRICS      false',
       'METRICS_TOKEN -',
+      'OTEL_TRACES_URL -',
+      'OTEL_EXPORTER_OTLP_HEADERS -',
+      'OTEL_SERVICE_NAME -',
       'BACKUP_DIR   -',
       'BACKUP_SCHEDULE -',
       'BACKUP_KEEP  -',

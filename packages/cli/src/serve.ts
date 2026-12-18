@@ -26,7 +26,7 @@ import {
   toPhysical,
   type Db,
 } from '@specdesk/core';
-import { createAppHost, createServer } from '@specdesk/server';
+import { Tracer, createAppHost, createServer } from '@specdesk/server';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
@@ -67,6 +67,14 @@ const usage = (message: string): CliResult => ({
   stdout: '',
   stderr: `cli ${message}\n  hint: ${SERVE_USAGE.replace('usage: ', '')}`,
 });
+
+/** Logs the first error of a background sender, then every 100th, so a down collector does not flood the log. */
+function onceLog(what: string): (e: unknown) => void {
+  let n = 0;
+  return (e) => {
+    if (n++ % 100 === 0) console.error(`${what}: ${(e as Error).message} (${n} failure(s))`);
+  };
+}
 
 export interface Serving {
   result: CliResult;
@@ -174,6 +182,16 @@ export async function serveCommand(
   const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
   const componentsDir = uiDir ? await serveComponents(dir, model, notes) : undefined;
   const files = fileStoreFor(config.filesDir, config.pglite);
+  // One tracer for the process, kept across studio reloads (faz-13/03b).
+  const tracer = config.tracing
+    ? new Tracer({
+        url: config.tracing.url,
+        serviceName: config.tracing.serviceName ?? model.app.name,
+        headers: config.tracing.headers,
+        ...(opts.version ? { serviceVersion: opts.version } : {}),
+        onError: onceLog('tracing'),
+      })
+    : undefined;
   const studioRole = parsed.values['studio-role'] ?? 'admin';
   let hooks = await loadHooks(dir, model);
   let served = model;
@@ -200,6 +218,7 @@ export async function serveCommand(
       ...(config.oidc ? { oidc: { ...config.oidc, publicUrl: config.publicUrl! } } : {}),
       ...(config.passwordLogin ? {} : { passwordLogin: false }),
       ...(config.metrics ? { metrics: config.metrics } : {}),
+      ...(tracer ? { tracer } : {}),
       ...(opts.version ? { version: opts.version } : {}),
       ...(uiDir ? { uiDir } : {}),
       ...(componentsDir ? { componentsDir } : {}),
@@ -285,6 +304,7 @@ export async function serveCommand(
   notes.push(
     uiDir ? `UI on ${address}/` : 'no UI (build it: pnpm --filter @specdesk/ui build:app)',
   );
+  if (config.tracing) notes.push(`tracing: ${config.tracing.url}`);
   if (config.metrics)
     notes.push(`metrics: ${address}/metrics${config.metrics.token ? ' (bearer token)' : ''}`);
   if (parsed.values.studio)
@@ -296,6 +316,7 @@ export async function serveCommand(
     // Graceful shutdown (D-119): drain requests and the running job, then close the pool.
     close: async (graceMs?: number) => {
       await Promise.all([runner.stop(), host.close(graceMs), mailer?.stop(), hookLoop?.stop()]);
+      await tracer?.close();
       sender?.close();
       await db.close();
     },

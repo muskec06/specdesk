@@ -31,6 +31,8 @@ export interface ServeConfig {
   backup?: { dir: string; cron: string; keep: number };
   /** GET /metrics (faz-13/03a); off unless METRICS=true. */
   metrics?: { token?: string };
+  /** OpenTelemetry traces (faz-13/03b); off when no OTLP endpoint is set. */
+  tracing?: { url: string; serviceName?: string; headers: Record<string, string> };
 }
 
 export interface OidcConfig {
@@ -86,6 +88,18 @@ export const SETTINGS: readonly Setting[] = [
   { env: 'PASSWORD_LOGIN', default: 'true', about: 'false: provider sign-in only' },
   { env: 'METRICS', default: 'false', about: 'true: Prometheus metrics at GET /metrics' },
   { env: 'METRICS_TOKEN', default: '-', about: 'bearer token the scraper must send' },
+  {
+    env: 'OTEL_EXPORTER_OTLP_ENDPOINT',
+    default: '-',
+    about: 'OTLP/HTTP collector; traces go to <url>/v1/traces',
+  },
+  {
+    env: 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT',
+    default: '-',
+    about: 'full traces URL (wins over the endpoint)',
+  },
+  { env: 'OTEL_EXPORTER_OTLP_HEADERS', default: '-', about: 'k=v,k=v sent to the collector' },
+  { env: 'OTEL_SERVICE_NAME', default: 'the app name', about: 'service.name of the spans' },
   { env: 'BACKUP_DIR', default: '-', about: 'scheduled backups go here (a mounted volume)' },
   { env: 'BACKUP_SCHEDULE', default: '0 2 * * *', about: 'cron of backups, UTC' },
   { env: 'BACKUP_KEEP', default: '7', about: 'newest backups kept; older ones removed' },
@@ -180,6 +194,22 @@ export function serveConfig(
     return { error: `invalid METRICS '${metricsOn}' (true or false)` };
   const metricsToken = pick(undefined, 'METRICS_TOKEN');
 
+  const otlpBase = pick(undefined, 'OTEL_EXPORTER_OTLP_ENDPOINT');
+  const otlpUrl =
+    pick(undefined, 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT') ??
+    (otlpBase !== undefined ? `${otlpBase.replace(/\/+$/, '')}/v1/traces` : undefined);
+  if (otlpUrl !== undefined && !/^https?:\/\/[^\s/]+/.test(otlpUrl))
+    return { error: `invalid OTLP endpoint '${otlpUrl}' (like http://collector:4318)` };
+  const otlpHeaders: Record<string, string> = {};
+  for (const part of (pick(undefined, 'OTEL_EXPORTER_OTLP_HEADERS') ?? '').split(',')) {
+    if (!part.trim()) continue;
+    const at = part.indexOf('=');
+    if (at < 1)
+      return { error: 'invalid OTEL_EXPORTER_OTLP_HEADERS (like api-key=abc,x-team=ops)' };
+    otlpHeaders[part.slice(0, at).trim()] = decodeURIComponent(part.slice(at + 1).trim());
+  }
+  const serviceName = pick(undefined, 'OTEL_SERVICE_NAME');
+
   const databaseUrl = pick(undefined, 'DATABASE_URL');
   const filesDir = pick(flags.files, 'FILES_DIR');
   return {
@@ -207,6 +237,15 @@ export function serveConfig(
     passwordLogin: pw !== 'false',
     ...(metricsOn === 'true'
       ? { metrics: metricsToken !== undefined ? { token: metricsToken } : {} }
+      : {}),
+    ...(otlpUrl !== undefined
+      ? {
+          tracing: {
+            url: otlpUrl,
+            ...(serviceName !== undefined ? { serviceName } : {}),
+            headers: otlpHeaders,
+          },
+        }
       : {}),
     ...(backupDir !== undefined
       ? { backup: { dir: backupDir, cron: backupCron, keep: Number(keepText) } }
@@ -243,6 +282,16 @@ export function configText(c: ServeConfig): string {
     ['PASSWORD_LOGIN', String(c.passwordLogin)],
     ['METRICS', String(c.metrics !== undefined)],
     ['METRICS_TOKEN', c.metrics?.token ? '***' : '-'],
+    ['OTEL_TRACES_URL', c.tracing?.url ?? '-'],
+    [
+      'OTEL_EXPORTER_OTLP_HEADERS',
+      c.tracing && Object.keys(c.tracing.headers).length
+        ? Object.keys(c.tracing.headers)
+            .map((k) => `${k}=***`)
+            .join(',')
+        : '-',
+    ],
+    ['OTEL_SERVICE_NAME', c.tracing?.serviceName ?? '-'],
     ['BACKUP_DIR', c.backup?.dir ?? '-'],
     ['BACKUP_SCHEDULE', c.backup?.cron ?? '-'],
     ['BACKUP_KEEP', c.backup ? String(c.backup.keep) : '-'],
