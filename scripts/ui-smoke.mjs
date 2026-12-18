@@ -183,7 +183,12 @@ try {
 
   await page.goto(`${base}/p/overview`);
   await page.getByRole('heading', { name: 'Overview', level: 1 }).waitFor();
-  await page.getByRole('link', { name: /^Active suppliers/ }).waitFor();
+  // Since faz-12 the supplier KPI sits in the "Suppliers" tab of the dashboard.
+  await page.getByRole('tab', { name: 'Suppliers' }).click();
+  await page
+    .getByRole('link', { name: /^Active suppliers/ })
+    .first()
+    .waitFor();
   await page.screenshot({ path: `${out}/5-dashboard.png`, fullPage: true });
   await page.goto(`${base}/`);
   await page.getByRole('heading', { name: 'Purchasing' }).waitFor();
@@ -211,7 +216,7 @@ try {
   await page.getByRole('button', { name: 'Submit for approval' }).click();
   await page
     .getByLabel('Status', { exact: true })
-    .filter({ hasText: /^Pending approval$/ })
+    .filter({ hasText: /Pending approval$/ }) // the status_steps widget adds "2 of 5: "
     .waitFor();
   await page.screenshot({ path: `${out}/7-submitted.png` });
   step('ran a transition');
@@ -255,7 +260,7 @@ try {
   await approver.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
   await approver
     .getByLabel('Status', { exact: true })
-    .filter({ hasText: /^Approved$/ })
+    .filter({ hasText: /Approved$/ })
     .waitFor();
   await approver.screenshot({ path: `${out}/9-approved.png` });
   step('notification bell and approval');

@@ -13,7 +13,7 @@ trap 'status=$?; [ $status -ne 0 ] && dc logs --tail 40 specdesk receiver; dc do
 
 # The purchasing example plus a webhook on submit.
 mkdir -p "$E2E_APP"
-cp -r examples/purchasing/{app.yaml,objects,views,hooks} "$E2E_APP"/
+cp -r examples/purchasing/{app.yaml,objects,views,hooks,components,assets} "$E2E_APP"/
 cat >> "$E2E_APP/app.yaml" <<'YAML'
 webhooks:
   e2e_receiver:

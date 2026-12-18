@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -30,6 +30,16 @@ describe('component bundle (faz-12/04c)', () => {
     expect(js).not.toMatch(/react\.production|__CLIENT_INTERNALS/);
     expect(js.length).toBeLessThan(12_000);
     expect(readFileSync(join(out, 'components.css'), 'utf8')).toMatch(/\.bg-accent\b/);
+  });
+
+  it('builds an app folder copied away from the repo (its tsconfig extends a missing file)', async () => {
+    const app = join(root, 'alone');
+    cpSync(resolve(import.meta.dirname, '../../../examples/purchasing'), app, { recursive: true });
+    expect(readFileSync(join(app, 'components', 'tsconfig.json'), 'utf8')).toContain('extends');
+    const model = (await loadSpecDir(app)).model!;
+    const out = join(root, 'alone-out');
+    expect(await buildComponents(app, model, out)).toEqual({ dir: out, css: true });
+    expect(readFileSync(join(out, 'components.js'), 'utf8')).toContain('"order_steps"');
   });
 
   it('scaffolds a component that checks, builds and registers', async () => {

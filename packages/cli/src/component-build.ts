@@ -81,6 +81,15 @@ export async function buildComponents(
   });
   const entry = join(work, 'entry.js');
   writeFileSync(entry, lines.join('\n'));
+  // Our own compiler settings: the app's tsconfig may extend a file that is not there once
+  // the app folder is mounted alone (e.g. at /app in the image), which fails the build.
+  const tsconfig = join(work, 'tsconfig.json');
+  writeFileSync(
+    tsconfig,
+    JSON.stringify({
+      compilerOptions: { jsx: 'react-jsx', target: 'ES2022', module: 'ESNext', strict: true },
+    }),
+  );
   const names = new Map<string, string[]>();
   for (const id of SHARED) names.set(id, await exportNames(id));
 
@@ -89,6 +98,7 @@ export async function buildComponents(
   await build({
     configFile: false,
     root: src,
+    tsconfig,
     logLevel: 'silent',
     mode: 'production',
     plugins: [
