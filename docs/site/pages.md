@@ -100,39 +100,8 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use three more bl
 
 ## App components
 
-When no built-in block fits, the app adds its own, the way hooks add logic:
-
-```yaml
-- component:
-    name: order_steps
-    props: { object: purchase_order, field: status, skip: [cancelled] }
-    span: 3
-```
-
-- `components/order_steps.ts` exports `props` (an object literal of type strings:
-  `string`, `number`, `boolean`, `object`, `string[]`, with `?` for optional), `text(props,
-  data, ctx)` (the text form `render --text` prints) and optionally `data(props)`, which
-  returns `{object, query}`: the records the component reads. The user must be allowed to
-  read that object, or the block is left out. Components never get the data source itself.
-- `components/order_steps.tsx` default-exports the React view. It gets `props`, `data`
-  (`rows`, `total`) and `ctx` (`lang`, `label()`, `format(field, value)`).
-- `check` reads both files as text: CM001 unknown component, CM002 broken component file,
-  CM003 wrong props, CM004 not a widget.
-
-### Field widgets
-
-A field can be shown by a component on forms and lists:
-
-```yaml
-status: { type: select, options: [...], readonly: true, widget: status_steps }
-```
-
-A widget component declares `value` in its props (and no other required prop). It gets
-`value`, `field` (the field name) and `record`, and its `text` replaces the formatted value
-in the text form. Widgets show values; editing still uses the built-in editor. CM004 reports
-a component that is not a widget or a widget on a table's child field.
-
-The served UI does not load app views yet (faz-12/04c); until then it shows the text form.
+When no built-in block fits, the app adds its own `component` block (and fields can use a
+component as a `widget`). See [App components](components.md).
 
 ## Sections and tabs
 

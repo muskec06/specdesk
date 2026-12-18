@@ -13,6 +13,7 @@ import {
 } from 'react-router';
 import { Spinner } from '../components/feedback.js';
 import { LANGS, appLangs, t, type Lang } from '../i18n.js';
+import { loadComponentBundle } from './component-bundle.js';
 import { SourceError, type AppSource, type DemoInfo, type Me } from '../model/source.js';
 import { findView } from '../model/views.js';
 import { BoardPage } from './board.js';
@@ -100,6 +101,7 @@ function Root({ source }: { source: AppSource }) {
       ]);
       // The language saved on the user wins over this browser's last choice (D-116).
       const saved = me.lang;
+      await loadComponentBundle(model);
       if (saved && (LANGS as readonly string[]).includes(saved))
         setPrefs((p) => ({ ...p, lang: saved as Lang }));
       setStatus({ kind: 'in', me, model, demo });

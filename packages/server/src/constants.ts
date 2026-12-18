@@ -6,3 +6,5 @@ export const API_PREFIX = '/api/v1';
 export const APP_ASSETS = '/_app-assets';
 /** URL prefix of package assets: /_pkg-assets/<package>/<file> (faz-10/05). */
 export const PACKAGE_ASSETS = '/_pkg-assets';
+/** The app's bundled component views (faz-12/04c, D-153). */
+export const APP_COMPONENTS = '/_app-components';

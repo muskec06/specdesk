@@ -32,6 +32,7 @@ import type { CliResult } from './index.js';
 import { configText, redactUrl, serveConfig } from './config.js';
 import { smtpSender, startLoop, startMailer } from './mail.js';
 import { serveDemo } from './demo.js';
+import { serveComponents } from './component-build.js';
 import { createStudioBackend } from './studio.js';
 
 export const SERVE_USAGE =
@@ -119,8 +120,10 @@ export async function serveCommand(
       return { result: { code: 1, stdout: lines.join('\n'), stderr: '' } };
     }
     const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
+    const componentsDir = uiDir ? await serveComponents(dir, loaded.model, []) : undefined;
     return serveDemo(dir, loaded.model, config, {
       resetMinutes: minutes,
+      ...(componentsDir ? { componentsDir } : {}),
       ...(opts.version ? { version: opts.version } : {}),
       ...(uiDir ? { uiDir } : {}),
     });
@@ -168,6 +171,7 @@ export async function serveCommand(
   }
 
   const uiDir = parsed.values['api-only'] ? undefined : builtUiDir();
+  const componentsDir = uiDir ? await serveComponents(dir, model, notes) : undefined;
   const files = fileStoreFor(config.filesDir, config.pglite);
   const studioRole = parsed.values['studio-role'] ?? 'admin';
   let hooks = await loadHooks(dir, model);
@@ -194,6 +198,7 @@ export async function serveCommand(
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,
       ...(opts.version ? { version: opts.version } : {}),
       ...(uiDir ? { uiDir } : {}),
+      ...(componentsDir ? { componentsDir } : {}),
       ...(existsSync(join(dir, 'assets')) ? { assetsDir: resolve(dir, 'assets') } : {}),
       packageAssets: packageAssets(dir),
       ...(parsed.values.studio

@@ -45,6 +45,7 @@ usage: specdesk scaffold app <dir> [--roles a,b]
   e.g. "code:text!,qty:decimal,supplier:link>supplier!,status:select=draft|done"
        specdesk scaffold hook <dir> <object> <event> <name>
        specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]
+       specdesk scaffold component <dir> <name> [--widget]
 ```
 
 ## package, add

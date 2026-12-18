@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { SpecModel } from '@specdesk/spec/browser';
+
+/** Where `specdesk serve` publishes the app's component bundle (D-153). */
+export const COMPONENTS_BASE = '/_app-components/';
+
+interface Shared {
+  modules: Record<string, unknown>;
+}
+const g = globalThis as { __specdesk?: Shared };
+
+/**
+ * Hands React and @specdesk/ui to the component bundle (faz-12/04c): it imports them from
+ * here, so app views share the UI's React (hooks, context) instead of carrying a copy.
+ */
+export function shareModules(modules: Record<string, unknown>): void {
+  g.__specdesk = { modules };
+}
+
+let loading: Promise<void> | undefined;
+
+/**
+ * Loads components.js (and its CSS) once when the app has component views; the bundle
+ * registers each module and view. A failed load is reported and the text form is shown.
+ */
+export function loadComponentBundle(model: SpecModel, base = COMPONENTS_BASE): Promise<void> {
+  if (!g.__specdesk || !model.components?.some((c) => c.view)) return Promise.resolve();
+  loading ??= (async () => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = `${base}components.css`;
+    document.head.append(link);
+    await import(/* @vite-ignore */ `${base}components.js`);
+  })().catch((e: unknown) => {
+    console.warn(`app components did not load: ${e instanceof Error ? e.message : String(e)}`);
+  });
+  return loading;
+}

@@ -26,13 +26,21 @@ describe('specdesk serve', () => {
     const s = await serveCommand([EXAMPLE, '--pglite', data, '--port', '0', '--migrate']);
     try {
       expect(s.result.code).toBe(0);
-      const [first, second, third] = s.result.stdout.split('\n');
+      const lines = s.result.stdout.split('\n');
+      const [first, second] = lines;
+      // The app's component views are bundled when the UI is built (faz-12/04c).
+      const third = lines.find((l) => !l.startsWith('components: ') && l !== first && l !== second);
       expect(first).toMatch(
         /^serving purchasing \(5 objects\) on http:\/\/127\.0\.0\.1:\d+\/api\/v1$/,
       );
       expect(second).toBe('8 change(s) applied');
       expect(third).toMatch(/^(UI on http|no UI)/);
       const base = first!.split(' on ')[1]!;
+      if (third!.startsWith('UI on')) {
+        expect(lines).toContain('components: 2 view(s)');
+        const js = await fetch(`${base.replace('/api/v1', '')}/_app-components/components.js`);
+        expect(js.status).toBe(200);
+      }
       const r = await fetch(`${base}/item`);
       expect(r.status).toBe(401);
       expect(await r.json()).toMatchObject({ errors: [{ code: 'AU001' }] });

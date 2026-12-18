@@ -34,7 +34,13 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
 import { SESSION_TTL_SECONDS } from '@specdesk/core';
-import { API_PREFIX, APP_ASSETS, PACKAGE_ASSETS, SESSION_COOKIE } from './constants.js';
+import {
+  API_PREFIX,
+  APP_ASSETS,
+  APP_COMPONENTS,
+  PACKAGE_ASSETS,
+  SESSION_COOKIE,
+} from './constants.js';
 import { ApiError, QueryError, toHttp } from './errors.js';
 import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
@@ -77,6 +83,8 @@ export interface ServerOptions {
   assetsDir?: string;
   /** assets/ folders of used packages, served at /_pkg-assets/<name>/ (faz-10/05). */
   packageAssets?: { name: string; dir: string }[];
+  /** Bundled component views (components.js/.css), served at /_app-components/; off when unset. */
+  componentsDir?: string;
 }
 
 declare module 'fastify' {
@@ -202,6 +210,17 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       },
     });
   }
+  if (opts.componentsDir) {
+    // The app's own code, built by `specdesk serve` from components/ (D-153).
+    await app.register(fastifyStatic, {
+      root: resolve(opts.componentsDir),
+      prefix: `${APP_COMPONENTS}/`,
+      decorateReply: false,
+      index: false,
+      dotfiles: 'deny',
+      allowedPath: (path) => /^\/?components\.(js|css)$/.test(path),
+    });
+  }
   app.setNotFoundHandler((req, reply) => {
     // Client-side routes of the UI: any other GET outside the API gets the app page.
     if (
@@ -209,7 +228,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       req.method === 'GET' &&
       !req.url.startsWith(`${API_PREFIX}/`) &&
       !req.url.startsWith(`${APP_ASSETS}/`) &&
-      !req.url.startsWith(`${PACKAGE_ASSETS}/`)
+      !req.url.startsWith(`${PACKAGE_ASSETS}/`) &&
+      !req.url.startsWith(`${APP_COMPONENTS}/`)
     ) {
       return reply.type('text/html').sendFile('index.html');
     }

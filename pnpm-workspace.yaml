@@ -1,3 +1,9 @@
 packages:
   - packages/*
   - examples/*
+# The image builds on glibc and runs on Alpine (musl): install both native builds of
+# Vite's bundler and Tailwind, which `serve` uses to bundle app components (faz-12/04c).
+supportedArchitectures:
+  os: [current]
+  cpu: [current]
+  libc: [glibc, musl]

@@ -185,3 +185,4 @@ export {
   registerComponentView,
   type ComponentViewProps,
 } from './app/component-view.js';
+export { COMPONENTS_BASE, loadComponentBundle, shareModules } from './app/component-bundle.js';

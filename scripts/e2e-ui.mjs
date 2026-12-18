@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Browser part of the container check (faz-9/08c): sign in to a running specdesk (the compose
- * example), create a supplier through the form, find it in the list, open the dashboard.
+ * example), create a supplier through the form, find it in the list, open the dashboard and
+ * the app's own components.
  * Screenshots go to e2e-out/. Usage: node scripts/e2e-ui.mjs <base-url> <email> <password>
  */
 import { mkdirSync } from 'node:fs';
@@ -35,7 +36,12 @@ try {
   await page.goto(`${base}/p/overview`);
   await page.getByRole('heading', { level: 1 }).first().waitFor();
   await page.screenshot({ path: `${out}/3-dashboard.png` });
-  console.log('e2e ui ok: sign in, create through the form, list, dashboard');
+
+  // An app component (faz-12/04c): the order_steps view, not its text form.
+  await page.goto(`${base}/p/activity`);
+  await page.locator('ol a[href*="status="]').first().waitFor();
+  await page.screenshot({ path: `${out}/4-components.png` });
+  console.log('e2e ui ok: sign in, create through the form, list, dashboard, app components');
 } catch (e) {
   await page.screenshot({ path: `${out}/failed.png` });
   throw e;

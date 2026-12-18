@@ -12,7 +12,7 @@ The spec is the only source: never hand-write tables, routes or screens.
 - hooks/<object>.ts: exported functions named in the spec; hooks/_jobs.ts, hooks/_shared.ts
 
 ## Loop
-1. scaffold (app, object, hook, workflow) or read: schema, objects
+1. scaffold or read: schema, objects
 2. edit: spec_patch for small changes, spec_write for whole files (empty yaml deletes one),
    hook_write for hooks. A new app has a sample `note` object: change it, or delete
    objects/note.yaml (its view and menu entry go with it)
@@ -22,14 +22,14 @@ The spec is the only source: never hand-write tables, routes or screens.
 
 ## MCP tools (specdesk mcp <dir> [--pglite <path>] [--user <email>])
 - read: schema [views|workflow], check, objects [object], render <route>, explain [code]
-- write: scaffold, add_package, spec_write, spec_patch, hook_write (the last three accept dry_run)
+- write: scaffold, add_package, spec_write, spec_patch, hook_write (last three: dry_run)
 - database: db_plan, db_apply, data (list|get|insert|update|transition|import)
 Without --user, db_apply on PGlite creates agent@example.com with every role.
 
 ## CLI (same functions)
 specdesk check <dir> | schema [views|workflow] | explain [code]
 specdesk scaffold app <dir> | object <dir> <name> --fields "..." | hook <dir> <object> <event> <name>
-specdesk scaffold workflow <dir> <object> --states a,b,c
+specdesk scaffold workflow <dir> <object> --states a,b,c | component <dir> <name> [--widget]
 specdesk db plan|apply <dir> --pglite <path> | render --text <dir> <route> | serve <dir> | mcp <dir>
 specdesk print <dir> <object> <id> --out f.pdf | i18n export|import <dir> --lang tr (app.yaml languages)
 

@@ -70,7 +70,7 @@ export async function serveDemo(
   dir: string,
   model: SpecModel,
   config: ServeConfig,
-  opts: { version?: string; uiDir?: string; resetMinutes: number },
+  opts: { version?: string; uiDir?: string; componentsDir?: string; resetMinutes: number },
 ): Promise<Serving> {
   let data = await seedDemo(model);
   const hooks = await loadHooks(dir, model);
@@ -89,6 +89,7 @@ export async function serveDemo(
       demo: { tenantId: data.tenantId, users: data.users, resetsAt: () => nextReset },
       ...(opts.version ? { version: opts.version } : {}),
       ...(opts.uiDir ? { uiDir: opts.uiDir } : {}),
+      ...(opts.componentsDir ? { componentsDir: opts.componentsDir } : {}),
       ...(existsSync(join(dir, 'assets')) ? { assetsDir: resolve(dir, 'assets') } : {}),
       packageAssets: packageAssets(dir),
     }),

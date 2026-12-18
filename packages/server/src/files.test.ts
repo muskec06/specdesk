@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   applyMigration,
@@ -269,5 +272,26 @@ describe('app assets', () => {
     ).toBe(404);
     await server.close();
     await db2.close();
+  });
+});
+
+describe('app components', () => {
+  it('serves the built bundle and nothing else from its folder (faz-12/04c)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'specdesk-cserve-'));
+    writeFileSync(join(dir, 'components.js'), 'export {};');
+    writeFileSync(join(dir, 'entry.js'), 'export {};');
+    const loaded = await loadSpecDir(
+      fileURLToPath(new URL('../../../examples/purchasing', import.meta.url)),
+    );
+    const db2 = await testDb();
+    const server = await createServer({ db: db2, model: loaded.model!, componentsDir: dir });
+    const js = await server.inject({ method: 'GET', url: '/_app-components/components.js' });
+    expect(js.statusCode).toBe(200);
+    expect(js.headers['content-type']).toMatch(/javascript/);
+    for (const url of ['/_app-components/entry.js', '/_app-components/components.css'])
+      expect((await server.inject({ method: 'GET', url })).statusCode).toBe(404);
+    await server.close();
+    await db2.close();
+    rmSync(dir, { recursive: true, force: true });
   });
 });

@@ -19,6 +19,7 @@ export const SCAFFOLD_USAGE = [
   '  e.g. "code:text!,qty:decimal,supplier:link>supplier!,status:select=draft|done"',
   '       specdesk scaffold hook <dir> <object> <event> <name>',
   '       specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]',
+  '       specdesk scaffold component <dir> <name> [--widget]',
 ].join('\n');
 
 const NAME = /^[a-z][a-z0-9_]{0,62}$/;
@@ -319,6 +320,68 @@ async function scaffoldWorkflow(dir: string, object: string, states: string[], f
   return { ...r, stdout: `wrote objects/${object}.yaml (workflow on ${field})\n${r.stdout}` };
 }
 
+/** components/<name>.ts: props and the text form (faz-12/04c). */
+export function componentModuleStub(name: string, widget: boolean): string {
+  const [props, iface, body] = widget
+    ? [
+        "{ value: 'string?' }",
+        '  value?: string;\n  field: string;\n  record: Record<string, unknown>;',
+        "  return p.value ?? '';",
+      ]
+    : ["{ title: 'string' }", '  title: string;', '  return p.title;'];
+  return [
+    "import type { ComponentContext } from '@specdesk/ui';",
+    '',
+    widget
+      ? `/** Field widget ${name}: shows one value (use it with widget: ${name} on a field). */`
+      : `/** Page block ${name}: props come from the block, optional data() reads records. */`,
+    `export const props = ${props} as const;`,
+    '',
+    `export interface Props {\n${iface}\n}`,
+    '',
+    '/** The text form: what render --text, tests and agents read. */',
+    'export function text(p: Props, _data: unknown, _ctx: ComponentContext): string {',
+    body,
+    '}',
+    '',
+  ].join('\n');
+}
+
+/** components/<name>.tsx: the React view; it reuses the module's logic. */
+export function componentViewStub(name: string, widget: boolean): string {
+  const tag = widget ? 'span' : 'p';
+  const cls = widget ? 'font-medium' : 'text-lg font-semibold';
+  const fn = name.replace(/(^|_)([a-z0-9])/g, (_m, _s: string, c: string) => c.toUpperCase());
+  return [
+    "import type { ComponentViewProps } from '@specdesk/ui';",
+    `import { text, type Props } from './${name}.js';`,
+    '',
+    `export default function ${fn}({ props, data, ctx }: ComponentViewProps<Props>) {`,
+    `  return <${tag} className="${cls}">{text(props, data, ctx)}</${tag}>;`,
+    '}',
+    '',
+  ].join('\n');
+}
+
+async function scaffoldComponent(dir: string, name: string, widget: boolean) {
+  if (!NAME.test(name)) return usage(`bad component name '${name}' (lower_snake_case)`);
+  if (!existsSync(join(dir, 'app.yaml'))) return usage(`no app.yaml in '${dir}'`);
+  const base = join(dir, 'components', name);
+  if (existsSync(`${base}.ts`) || existsSync(`${base}.tsx`))
+    return usage(`component '${name}' already exists; edit components/${name}.ts`);
+  await mkdir(join(dir, 'components'), { recursive: true });
+  await writeFile(`${base}.ts`, componentModuleStub(name, widget));
+  await writeFile(`${base}.tsx`, componentViewStub(name, widget));
+  const r = await checkDir(dir);
+  const use = widget
+    ? `use it: widget: ${name} on a field`
+    : `use it: - component: { name: ${name}, props: { title: Hello } } in a page`;
+  return {
+    ...r,
+    stdout: `wrote components/${name}.ts, components/${name}.tsx; ${use}\n${r.stdout}`,
+  };
+}
+
 export async function scaffoldCommand(args: readonly string[]): Promise<CliResult> {
   let parsed;
   try {
@@ -330,6 +393,7 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
         fields: { type: 'string' },
         states: { type: 'string' },
         field: { type: 'string' },
+        widget: { type: 'boolean' },
       },
     });
   } catch (e) {
@@ -351,7 +415,11 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
     const states = v.states.split(',').map((x) => x.trim());
     return scaffoldWorkflow(p[1]!, p[2]!, states, v.field ?? 'status');
   }
+  if (p[0] === 'component' && p.length === 3)
+    return scaffoldComponent(p[1]!, p[2]!, v.widget ?? false);
   return usage(
-    p[0] ? `bad scaffold command '${p.join(' ')}'` : 'scaffold needs app, object, hook or workflow',
+    p[0]
+      ? `bad scaffold command '${p.join(' ')}'`
+      : 'scaffold needs app, object, hook, workflow or component',
   );
 }
