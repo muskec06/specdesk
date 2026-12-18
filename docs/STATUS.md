@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-13/01 (after the user approves Phase 13)
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-13/02
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-12-faz-sonu.md](reports/2026-12-18-faz-12-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
@@ -31,17 +31,22 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-oidc-sign-in](steps/faz-13/01-oidc-sign-in.md) | pending | |
+| [01-oidc-sign-in](steps/faz-13/01-oidc-sign-in.md) | done | bfd547c |
 | [02-scheduled-backups](steps/faz-13/02-scheduled-backups.md) | pending | |
 | [03-metrics-and-tracing](steps/faz-13/03-metrics-and-tracing.md) | pending | |
 | [04-multi-process](steps/faz-13/04-multi-process.md) | pending | |
 | [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | pending | |
 | [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | pending | |
 
-Open before 02: backup target (mounted directory, default, or an S3-compatible service).
-OIDC is built and tested against a mock provider; the provider to document first is open.
 
 ## Latest handoff notes
+
+### faz-13/01-oidc-sign-in — done (bfd547c)
+- Has: server oidc.ts (OidcClient: discovery, JWKS, verifyIdToken; oidcRoutes /_auth/oidc/start|callback; safeNext), codes AU008-AU010, /_brand `sso`/`password`; core platform.listTenants; cli OIDC_* and PASSWORD_LOGIN settings + serve note; ui login "Sign in with <name>", `?sso_error=` message, source.ssoUrl; docs/site/sign-in.md
+- Next step uses: cli config.ts (SETTINGS, serveConfig) for BACKUP_DIR; core backup/ (createBackup); serve.ts job/timer wiring
+- Run: npx vitest run packages/server/src/oidc.test.ts
+- Decision: D-158 (Phase 13 go-ahead, backup target, Keycloak example), D-159 (OIDC design)
+- Open: not tried against a real provider (only the mock); a user in several tenants lands in the first unless start gets `tenant`
 
 ### faz-12/06-phase-12-e2e-and-plan — done (11ffbf5)
 - Has: evals task theme-layout (+ replay; results 2026-12-18-sonnet-subagent-theme.jsonl, 6/6); VW007 names the fix for settings beside a block kind; schema views compacted (2586, budget 2600); ui-visual CONTENT checks of the themed example; phase-end report
@@ -56,13 +61,6 @@ OIDC is built and tested against a mock provider; the provider to document first
 - Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs --only dashboard
 - Decision: D-156
 - Open: tooltips are pointer-only (the data table serves keyboard users); month calendar cut on phones
-
-### faz-12/05b-visual-checklist — done (65fade6)
-- Has: docs/design-checklist.md (10 items, per-screen result); tokens.css motion classes sd-fade-in/sd-pop-in/sd-slide-in (reduced-motion off); phone fixes in list.tsx, shell.tsx, dashboard.tsx, report.tsx, table-editor.tsx; ui-visual.mjs page-overflow check
-- Next step uses: node scripts/ui-visual.mjs --only report|dashboard for chart screenshots; before set of 05a is the nightly artifact
-- Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs
-- Decision: D-155
-- Open: month calendar events cut on phone; example logo text unreadable on dark sidebar; chart label size (05c)
 
 ## Tried and dropped
 - (none)

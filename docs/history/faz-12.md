@@ -88,3 +88,10 @@ Old handoff notes moved out of STATUS.md.
 | [05b-visual-checklist](steps/faz-12/05b-visual-checklist.md) | done | 65fade6 |
 | [05c-chart-polish](steps/faz-12/05c-chart-polish.md) | done | fef49d6 |
 | [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | done | 11ffbf5 |
+
+### faz-12/05b-visual-checklist — done (65fade6)
+- Has: docs/design-checklist.md (10 items, per-screen result); tokens.css motion classes sd-fade-in/sd-pop-in/sd-slide-in (reduced-motion off); phone fixes in list.tsx, shell.tsx, dashboard.tsx, report.tsx, table-editor.tsx; ui-visual.mjs page-overflow check
+- Next step uses: node scripts/ui-visual.mjs --only report|dashboard for chart screenshots; before set of 05a is the nightly artifact
+- Run: pnpm -s --filter @specdesk/ui build:app && node scripts/ui-visual.mjs
+- Decision: D-155
+- Open: month calendar events cut on phone; example logo text unreadable on dark sidebar; chart label size (05c)
