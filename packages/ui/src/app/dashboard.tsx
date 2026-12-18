@@ -85,7 +85,11 @@ function TabsView({ b, columns }: { b: TabsModel; columns: number }) {
   };
   return (
     <div className="flex flex-col gap-3">
-      <div role="tablist" className="flex gap-1 border-b border-border" onKeyDown={onKey}>
+      <div
+        role="tablist"
+        className="relative flex gap-1 overflow-x-auto border-b border-border"
+        onKeyDown={onKey}
+      >
         {b.tabs.map((t, i) => (
           <button
             key={i}
@@ -97,7 +101,7 @@ function TabsView({ b, columns }: { b: TabsModel; columns: number }) {
             tabIndex={i === active ? 0 : -1}
             onClick={() => setActive(i)}
             className={cn(
-              '-mb-px border-b-2 px-3 py-1.5 text-sm',
+              '-mb-px shrink-0 border-b-2 px-3 py-1.5 text-sm whitespace-nowrap',
               i === active
                 ? 'border-accent font-medium text-accent'
                 : 'border-transparent text-muted hover:text-text',
