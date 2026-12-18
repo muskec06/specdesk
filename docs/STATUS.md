@@ -53,7 +53,7 @@ metrics, several processes, upgrade path); it needs the OIDC and backup-target a
 - Next step uses: registerComponent / registerComponentView (the served bundle must call both per components/<name>), loadComponents(dir, model) in cli/components.ts
 - Run: pnpm specdesk render --text examples/purchasing /purchase_order
 - Decision: D-152 (widgets show values; editing stays built in)
-- Open: table fields cannot take a widget (schema says all types; table schema lacks it)
+- Open: served UI does not load app views yet (04c); widgets are display-only
 
 ### faz-12/04a-component-blocks — done (048f0eb)
 - Has: spec components.ts (readComponents, checkProps, PropSpec; CM001–CM003), views.ts componentBlock, model.components; ui model/components.ts (ComponentModule, registerComponent), dashboard.ts componentBlock/componentContext, app/component-view.tsx (registerComponentView, ComponentBlock); cli components.ts loadComponents (render); example purchasing components/order_steps.ts + .tsx on the activity page
