@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-13/03b
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-18-faz-12-faz-sonu.md](reports/2026-12-18-faz-12-faz-sonu.md)
+**Next step:** faz-13/04
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-18-faz-13-ara.md](reports/2026-12-18-faz-13-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
 ## Phases
@@ -34,12 +34,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-oidc-sign-in](steps/faz-13/01-oidc-sign-in.md) | done | bfd547c |
 | [02-scheduled-backups](steps/faz-13/02-scheduled-backups.md) | done | a88bad4 |
 | [03a-metrics](steps/faz-13/03a-metrics.md) | done | b5b624d |
-| [03b-tracing](steps/faz-13/03b-tracing.md) | pending | |
+| [03b-tracing](steps/faz-13/03b-tracing.md) | done | 673f972 |
 | [04-multi-process](steps/faz-13/04-multi-process.md) | pending | |
 | [05-upgrade-path](steps/faz-13/05-upgrade-path.md) | pending | |
 | [06-phase-13-e2e-and-plan](steps/faz-13/06-phase-13-e2e-and-plan.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-13/03b-tracing — done (673f972)
+- Has: server tracing.ts (Tracer: start/enter/end/flush/close, wrapDb; parseTraceparent), app.ts `tracer` option (request span hooks, wrapped db); cli OTEL_EXPORTER_OTLP_* / OTEL_SERVICE_NAME + one Tracer per serve process, closed on shutdown; deploy docs "Tracing"
+- Next step uses: serve.ts (runner, mailer, hook loop, close path), job leases (core jobs/runner.ts), outbox leases, LoginLimiter/KeyRateLimiter (in-memory, per process)
+- Run: npx vitest run packages/server/src/tracing.test.ts
+- Decision: D-162
+- Open: job runs and outbox sends are not traced (only requests); not tried with a real collector
 
 ### faz-13/03a-metrics — done (b5b624d)
 - Has: server metrics.ts (RequestMetrics, databaseMetrics, metricsRoute; BUCKETS), app.ts `requestId` + genReqId + x-request-id header + onResponse observer; core Db.stats() (pg pool counts, PoolStats); cli METRICS / METRICS_TOKEN + serve note; deploy docs "Monitoring"
@@ -54,13 +61,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/core/src/backup/schedule.test.ts
 - Decision: D-160
 - Open: the Docker image with BACKUP_DIR is not tried here (no Docker in the container); a backup holds the whole database in memory per table, as admin backup always did
-
-### faz-13/01-oidc-sign-in — done (bfd547c)
-- Has: server oidc.ts (OidcClient: discovery, JWKS, verifyIdToken; oidcRoutes /_auth/oidc/start|callback; safeNext), codes AU008-AU010, /_brand `sso`/`password`; core platform.listTenants; cli OIDC_* and PASSWORD_LOGIN settings + serve note; ui login "Sign in with <name>", `?sso_error=` message, source.ssoUrl; docs/site/sign-in.md
-- Next step uses: cli config.ts (SETTINGS, serveConfig) for BACKUP_DIR; core backup/ (createBackup); serve.ts job/timer wiring
-- Run: npx vitest run packages/server/src/oidc.test.ts
-- Decision: D-158 (Phase 13 go-ahead, backup target, Keycloak example), D-159 (OIDC design)
-- Open: not tried against a real provider (only the mock); a user in several tenants lands in the first unless start gets `tenant`
 
 ## Tried and dropped
 - (none)
