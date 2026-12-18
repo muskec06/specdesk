@@ -22,7 +22,7 @@ const read = (p: string) => readFileSync(join(dir, p), 'utf8');
 
 beforeAll(async () => {
   dir = join(mkdtempSync(join(tmpdir(), 'specdesk-mcp-')), 'app');
-  for (const p of ['app.yaml', 'objects', 'views', 'hooks'])
+  for (const p of ['app.yaml', 'objects', 'views', 'hooks', 'components'])
     cpSync(join(EXAMPLE, p), join(dir, p), {
       recursive: true,
       filter: (f) => !f.endsWith('tsconfig.json'), // extends a path of the repo

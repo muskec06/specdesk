@@ -836,3 +836,79 @@ describe('record block (faz-12/03c)', () => {
     ]);
   });
 });
+
+describe('component blocks (faz-12/04a)', () => {
+  const comp = (text: string) => ({ path: 'components/steps.ts', text });
+  const good = [
+    "export const props = { object: 'object', field: 'string', skip: 'string[]?', size: 'number?' } as const;",
+    'export function data(p) { return { object: p.object }; }',
+    'export function text() { return "x"; }',
+  ].join('\n');
+  const load = (blocks: string, files = [comp(good), { path: 'components/steps.tsx', text: '' }]) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      { path: 'objects/task.yaml', text: 'object: task\nfields:\n  title: text\n' },
+      ...files,
+      {
+        path: 'views/_app.yaml',
+        text: `pages:\n  home:\n    type: dashboard\n    blocks:\n${blocks}`,
+      },
+    ]);
+  it('reads components and checks block props', () => {
+    const r = load(
+      '      - component: { name: steps, props: { object: task, field: title, size: 3 }, span: 4 }\n',
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.components).toEqual([
+      {
+        name: 'steps',
+        props: {
+          object: { type: 'object', optional: false },
+          field: { type: 'string', optional: false },
+          skip: { type: 'string[]', optional: true },
+          size: { type: 'number', optional: true },
+        },
+        data: true,
+        view: true,
+      },
+    ]);
+    expect(r.model!.pages![0]!.blocks[0]).toEqual({
+      kind: 'component',
+      span: 4,
+      spanMd: 2,
+      name: 'steps',
+      props: { object: 'task', field: 'title', size: 3 },
+    });
+  });
+  it('reports unknown components and wrong props', () => {
+    const r = load(
+      [
+        '      - component: { name: step }',
+        '      - component: { name: steps, props: { object: nope, size: "3", color: red } }',
+        '',
+      ].join('\n'),
+    );
+    expect(r.diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`)).toEqual([
+      "5 CM001 unknown component 'step'",
+      "6 CM003 missing prop 'field' (string)",
+      "6 CM003 unknown object 'nope' in prop 'object'",
+      "6 CM003 prop 'size' must be number",
+      "6 CM003 unknown prop 'color'; props: object, field, skip, size",
+    ]);
+  });
+  it('reports broken component files', () => {
+    const r = load('      - text: hi\n', [
+      { path: 'components/a.ts', text: 'export const props = {};\n' },
+      {
+        path: 'components/b.ts',
+        text: "export const props = { n: 'int' };\nexport function text() {}\n",
+      },
+      { path: 'components/c.tsx', text: '' },
+    ]);
+    expect(r.diagnostics.map((d) => `${d.file} ${d.line} ${d.code} ${d.message}`)).toEqual([
+      "components/a.ts 1 CM002 component 'a' does not export text",
+      "components/b.ts 1 CM002 prop 'n' has unknown type 'int'",
+      "components/c.tsx 1 CM002 component 'c' has a view but no components/c.ts",
+    ]);
+  });
+});

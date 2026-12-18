@@ -3,12 +3,19 @@ import { resolve } from 'node:path';
 import { loadSpecDir, type PageDef, type SpecModel } from '@specdesk/spec';
 import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { ComponentType } from 'react';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addPeriods, loadDashboard, periodLabel, periodStart } from '../model/dashboard.js';
 import type { DocLike } from '../model/source.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { renderDashboard } from '../text/render.js';
 import { App } from './app.js';
+import {
+  clearComponentViews,
+  registerComponentView,
+  type ComponentViewProps,
+} from './component-view.js';
+import { clearComponents, registerComponent, type ComponentModule } from '../model/components.js';
 
 let model: SpecModel;
 
@@ -341,6 +348,50 @@ describe('dashboard', () => {
     });
     expect(vm.blocks).toHaveLength(1);
     expect(renderDashboard(vm)).toContain('record: Desk\n  Subject: Desk');
+  });
+
+  it('renders an app component block with its view and text (faz-12/04a)', async () => {
+    // A path in a variable: the type check of this package stays out of the example's files.
+    const dir = '../../../../examples/purchasing/components/order_steps';
+    const mod = (await import(`${dir}.ts`)) as ComponentModule;
+    const view = ((await import(`${dir}.tsx`)) as { default: ComponentType<ComponentViewProps> })
+      .default;
+    const page = model.pages!.find((p) => p.name === 'activity')!;
+    // Without the module the block says so; without the view it shows the text form.
+    clearComponents();
+    let vm = await loadDashboard(source(['buyer']), model, page, { lang: 'en', roles: ['buyer'] });
+    expect(renderDashboard(vm)).toContain('(component order_steps is not loaded)');
+    registerComponent('order_steps', mod);
+    vm = await loadDashboard(source(['buyer']), model, page, { lang: 'en', roles: ['buyer'] });
+    expect(renderDashboard(vm)).toContain(
+      '## Order pipeline\nDraft 2 → Pending approval 0 → Approved 0 → Sent to supplier 2 → Received 0',
+    );
+    // A role that may not read orders does not get the block, like built-in ones.
+    const hidden = {
+      ...model,
+      objects: model.objects.map((o) =>
+        o.name === 'purchase_order' ? { ...o, permissions: {} } : o,
+      ),
+    };
+    vm = await loadDashboard(source(['buyer']), hidden, page, { lang: 'en', roles: ['buyer'] });
+    expect(vm.blocks.some((b) => b.kind === 'component')).toBe(false);
+
+    registerComponentView('order_steps', view);
+    render(<App source={source(['buyer'])} initialPath="/p/activity" />);
+    const block = await screen.findByRole('region', { name: 'Order pipeline' });
+    expect(
+      within(block)
+        .getAllByRole('link')
+        .map((a) => `${a.textContent} ${a.getAttribute('href')}`),
+    ).toEqual([
+      'Draft2 /purchase_order?status=draft',
+      'Pending approval0 /purchase_order?status=pending_approval',
+      'Approved0 /purchase_order?status=approved',
+      'Sent to supplier2 /purchase_order?status=sent',
+      'Received0 /purchase_order?status=received',
+    ]);
+    clearComponents();
+    clearComponentViews();
   });
 
   it('labels date groups by unit', () => {

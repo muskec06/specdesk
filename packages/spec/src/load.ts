@@ -39,6 +39,7 @@ import { canonicalWorkflow, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 import { checkTranslations } from './i18n.js';
+import { COMPONENT_FILE, readComponents } from './components.js';
 import { parseSize, validAccept } from './files.js';
 
 export interface SpecSource {
@@ -90,15 +91,17 @@ const DATE_TOKENS = new Set(['YYYY', 'YY', 'MM', 'DD']);
 /** Loads, validates and normalizes a set of spec files. Pure: no file system access. */
 export function loadSpec(sources: readonly SpecSource[], opts: { root?: string } = {}): LoadResult {
   const isHook = (p: string) => HOOK_FILE.test(p);
+  const isComponent = (p: string) => COMPONENT_FILE.test(p);
   const pkgOf = new Map<SourceFile, string>();
   const files = sources
-    .filter((s) => !isHook(s.path))
+    .filter((s) => !isHook(s.path) && !isComponent(s.path))
     .map((s) => {
       const f = new SourceFile(s.path, s.text);
       if (s.package !== undefined) pkgOf.set(f, s.package);
       return f;
     });
-  const extra: Diagnostic[] = [];
+  const comps = readComponents(sources.filter((s) => isComponent(s.path)));
+  const extra: Diagnostic[] = [...comps.diagnostics];
   const hookExports = new Map<string, Set<string>>();
   for (const s of sources.filter((x) => isHook(x.path))) {
     const stem = HOOK_FILE.exec(s.path)![1]!;
@@ -185,7 +188,12 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   if (app) checkWebhooks(app, objects);
   if (app) checkTheme(app);
   if (app) checkDbNames(app, objects);
-  const views = parseViews(viewFiles, appViewFiles, objectFields(objects.map(fieldsOf)));
+  const views = parseViews(
+    viewFiles,
+    appViewFiles,
+    objectFields(objects.map(fieldsOf)),
+    comps.components,
+  );
 
   const diagnostics = sortDiagnostics([...extra, ...files.flatMap((f) => f.diagnostics)]);
   if (diagnostics.length > 0 || !app) return { diagnostics };
@@ -193,6 +201,13 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   if (views.views.length) model.views = views.views;
   if (views.menu) model.menu = views.menu;
   if (views.pages) model.pages = views.pages;
+  if (comps.components.size)
+    model.components = [...comps.components.values()].map((c) => ({
+      name: c.name,
+      props: c.props,
+      data: c.data,
+      view: c.view,
+    }));
   const languages = model.app.languages;
   const warnings = languages ? sortDiagnostics(checkTranslations(files, languages)) : [];
   return warnings.length ? { diagnostics, model, warnings } : { diagnostics, model };

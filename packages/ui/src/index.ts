@@ -172,3 +172,16 @@ export {
   type IntegrationRow,
   type IntegrationsViewModel,
 } from './model/integrations.js';
+export {
+  clearComponents,
+  componentModule,
+  registerComponent,
+  type ComponentContext,
+  type ComponentData,
+  type ComponentModule,
+} from './model/components.js';
+export {
+  clearComponentViews,
+  registerComponentView,
+  type ComponentViewProps,
+} from './app/component-view.js';

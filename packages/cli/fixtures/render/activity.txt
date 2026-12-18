@@ -1,5 +1,8 @@
 [page activity] Activity
 grid: 3 columns
+row: [3] Order pipeline
+## Order pipeline
+Draft 5 → Pending approval 0 → Approved 0 → Sent to supplier 0 → Received 0
 row: [1] Orders past draft · [1] Order value against the budget · [1] Active suppliers (goal 10)
 # Orders past draft: 0 of 5 (0%, warning)
 # Order value against the budget: €1,749,614.13 of €2,000,000.00 (87%, accent)

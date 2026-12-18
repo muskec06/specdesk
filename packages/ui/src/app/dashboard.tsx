@@ -17,6 +17,7 @@ import {
 import { SourceError } from '../model/source.js';
 import { Chart } from './charts.js';
 import { useApp } from './context.js';
+import { ComponentBlock } from './component-view.js';
 import { Markdown } from './markdown.js';
 import { RecordBlock } from './record-block.js';
 
@@ -469,6 +470,8 @@ function BlockView({ b }: { b: BlockModel }) {
       );
     case 'record':
       return <RecordBlock b={b} card={card} />;
+    case 'component':
+      return <ComponentBlock b={b} card={card} />;
     case 'section':
       return <SectionView b={b} />;
     case 'tabs':

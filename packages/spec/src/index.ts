@@ -50,3 +50,4 @@ export {
   type Side,
 } from './measure.js';
 export * from './theme.js';
+export { checkProps, PROP_TYPES, readComponents, type ComponentInfo } from './components.js';

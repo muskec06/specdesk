@@ -91,6 +91,7 @@ export function viewsSummary(): string {
     '  timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group}',
     '  image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}',
     '  record: {object, id | filter+sort+mine: true, fields, history: N} | {object, form: true, fields} (quick entry)',
+    "  component: {name, props} = app components/<name>.ts (props: {p: 'string|number|boolean|object|string[]' ?}, text, data) + .tsx view",
     '  section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level only; phones stack',
     `  measure: count | sum|avg|min|max:<number field>; period/by: ${DATE_UNITS.join('|')}; filter/sort: query language`,
     QUERY_SYNTAX,

@@ -30,7 +30,7 @@ beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'specdesk-mcpdata-'));
   dir = join(root, 'app');
   pglite = join(root, 'db');
-  for (const p of ['app.yaml', 'objects', 'views', 'hooks'])
+  for (const p of ['app.yaml', 'objects', 'views', 'hooks', 'components'])
     cpSync(join(EXAMPLE, p), join(dir, p), {
       recursive: true,
       filter: (f) => !f.endsWith('tsconfig.json'), // extends a path of the repo

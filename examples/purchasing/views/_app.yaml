@@ -43,6 +43,11 @@ pages:
     label: { en: Activity, tr: Hareketler }
     columns: 3
     blocks:
+      - component:
+          name: order_steps
+          props: { object: purchase_order, field: status, skip: [cancelled] }
+          span: 3
+          label: { en: Order pipeline, tr: Sipariş akışı }
       - progress:
           object: purchase_order
           measure: count

@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * App components (faz-12/04a): `components/<name>.ts` declares `props` and `text`, and
+ * `components/<name>.tsx` the React view. The spec reads them as text (no import), so
+ * `check` works without running app code; the props object must be a literal of type strings.
+ */
+import type { Diagnostic } from './diagnostics.js';
+
+export const PROP_TYPES = ['string', 'number', 'boolean', 'object', 'string[]'] as const;
+export type PropType = (typeof PROP_TYPES)[number];
+
+export interface PropSpec {
+  type: PropType;
+  optional: boolean;
+}
+
+/** A component the app defines, as `check` reads it. */
+export interface ComponentInfo {
+  name: string;
+  /** components/<name>.ts */
+  path: string;
+  props: Record<string, PropSpec>;
+  /** Exports `data(props)`: the records it reads. */
+  data: boolean;
+  /** components/<name>.tsx exists. */
+  view: boolean;
+}
+
+export const COMPONENT_FILE = /(?:^|[\\/])components[\\/]([A-Za-z0-9_]+)\.(tsx?)$/;
+const NAME = /^[a-z][a-z0-9_]*$/;
+
+const lineAt = (text: string, index: number) => text.slice(0, index).split('\n').length;
+
+function exported(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of text.matchAll(
+    /^export\s+(?:async\s+)?(?:function\s*\*?|const|let)\s+([A-Za-z_][A-Za-z0-9_]*)/gm,
+  ))
+    out.add(m[1]!);
+  return out;
+}
+
+/** The `export const props = {...}` literal: `name: 'type'` entries, one level deep. */
+function propsOf(
+  text: string,
+): { props: Record<string, PropSpec> } | { error: string; line: number } {
+  const m = /^export\s+const\s+props\s*(?::[^=]+)?=\s*\{/m.exec(text);
+  if (!m) return { error: "no 'export const props = {...}'", line: 1 };
+  const start = m.index + m[0].length;
+  const end = text.indexOf('}', start);
+  const line = lineAt(text, m.index);
+  if (end < 0) return { error: 'props has no closing brace', line };
+  const body = text
+    .slice(start, end)
+    .replace(/\/\/[^\n]*/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const props: Record<string, PropSpec> = {};
+  for (const raw of body.split(/[,\n]/)) {
+    const entry = raw.trim();
+    if (!entry) continue;
+    const e = /^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(['"])([^'"]+)\2$/.exec(entry);
+    if (!e) return { error: `props entry '${entry}' is not name: 'type'`, line };
+    const optional = e[3]!.endsWith('?');
+    const type = optional ? e[3]!.slice(0, -1) : e[3]!;
+    if (!(PROP_TYPES as readonly string[]).includes(type))
+      return { error: `prop '${e[1]}' has unknown type '${e[3]}'`, line };
+    props[e[1]!] = { type: type as PropType, optional };
+  }
+  return { props };
+}
+
+/** Components of an app from its components/ files, with CM002 for broken ones. */
+export function readComponents(sources: readonly { path: string; text: string }[]): {
+  components: Map<string, ComponentInfo>;
+  diagnostics: Diagnostic[];
+} {
+  const components = new Map<string, ComponentInfo>();
+  const diagnostics: Diagnostic[] = [];
+  const bad = (file: string, line: number, message: string, hint: string) =>
+    diagnostics.push({ file, line, col: 1, code: 'CM002', message, hint });
+  const files = sources
+    .map((s) => ({ ...s, m: COMPONENT_FILE.exec(s.path) }))
+    .filter((s) => s.m !== null);
+  const views = new Set(files.filter((f) => f.m![2] === 'tsx').map((f) => f.m![1]!));
+  for (const f of files) {
+    const name = f.m![1]!;
+    if (f.m![2] === 'tsx') {
+      if (!files.some((g) => g.m![1] === name && g.m![2] === 'ts'))
+        bad(
+          f.path,
+          1,
+          `component '${name}' has a view but no components/${name}.ts`,
+          'add components/<name>.ts with props and text (the text form of every screen)',
+        );
+      continue;
+    }
+    if (!NAME.test(name)) {
+      bad(
+        f.path,
+        1,
+        `component name '${name}' is not snake_case`,
+        'rename the file, e.g. order_steps.ts',
+      );
+      continue;
+    }
+    const names = exported(f.text);
+    if (!names.has('text')) {
+      bad(
+        f.path,
+        1,
+        `component '${name}' does not export text`,
+        'export function text(props, data, ctx): string — what render --text prints',
+      );
+      continue;
+    }
+    const p = propsOf(f.text);
+    if ('error' in p) {
+      bad(
+        f.path,
+        p.line,
+        p.error,
+        "e.g. export const props = { object: 'object', limit: 'number?' }",
+      );
+      continue;
+    }
+    components.set(name, {
+      name,
+      path: f.path,
+      props: p.props,
+      data: names.has('data'),
+      view: views.has(name),
+    });
+  }
+  return { components, diagnostics };
+}
+
+/** Problems of block props against a component's declaration: [prop or '', message]. */
+export function checkProps(
+  spec: Record<string, PropSpec>,
+  props: Record<string, unknown>,
+  objects: { has(name: string): boolean },
+): [string, string][] {
+  const out: [string, string][] = [];
+  for (const [k, v] of Object.entries(props)) {
+    const s = spec[k];
+    if (!s) {
+      out.push([k, `unknown prop '${k}'; props: ${Object.keys(spec).join(', ') || 'none'}`]);
+      continue;
+    }
+    const ok =
+      s.type === 'string[]'
+        ? Array.isArray(v) && v.every((x) => typeof x === 'string')
+        : s.type === 'object'
+          ? typeof v === 'string'
+          : typeof v === s.type;
+    if (!ok)
+      out.push([k, `prop '${k}' must be ${s.type === 'object' ? 'an object name' : s.type}`]);
+    else if (s.type === 'object' && !objects.has(v as string))
+      out.push([k, `unknown object '${String(v)}' in prop '${k}'`]);
+  }
+  for (const [k, s] of Object.entries(spec))
+    if (!s.optional && !(k in props)) out.push(['', `missing prop '${k}' (${s.type})`]);
+  return out;
+}

@@ -196,7 +196,7 @@ const cellName = (b: BlockModel): string =>
     ? b.kind
     : b.kind === 'section'
       ? `section ${b.label ?? ''}`.trim()
-      : (b.label ?? b.kind);
+      : (b.label ?? (b.kind === 'component' ? b.name : b.kind));
 
 /**
  * Text form of a dashboard page (D-059): header, then per grid row a `row:` line of
@@ -310,6 +310,14 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
         for (const h of b.history)
           lines.push(`  - ${h.what}${h.changes.length ? `: ${h.changes.join('; ')}` : ''}`);
       }
+      break;
+    case 'component':
+      if (b.label) lines.push(`## ${b.label}`);
+      lines.push(
+        ...(b.missing
+          ? [`(component ${b.name} is not loaded)`]
+          : b.text.replace(/\s+$/, '').split('\n')),
+      );
       break;
     case 'section': {
       const how = [

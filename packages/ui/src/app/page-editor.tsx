@@ -236,11 +236,13 @@ function AddBlock({
           className="w-48"
         >
           <option value="">{t('studio.blockObject', lang)}</option>
-          {ed.objects.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
+          {(kind === 'component' ? (model.components ?? []).map((c) => c.name) : ed.objects).map(
+            (o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ),
+          )}
         </NativeSelect>
       )}
       <Button
@@ -304,6 +306,7 @@ function ItemButtons({
 
 function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number: string }) {
   const { lang, objects } = ed;
+  const components = (useApp().model.components ?? []).map((c) => c.name);
   const name = t('studio.blockN', lang, { n: number, kind: block.kind || '?' });
   const onSet = (key: string, value: string) => ed.add(blockOps(ed.page, block, key, value, lang));
   return (
@@ -345,7 +348,12 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
                   />
                 </label>
               );
-            const choices = key === 'object' ? objects : CHOICES[key];
+            const choices =
+              key === 'object'
+                ? objects
+                : key === 'name' && block.kind === 'component'
+                  ? components
+                  : CHOICES[key];
             return (
               <label key={key} className="flex flex-col gap-1">
                 {key}

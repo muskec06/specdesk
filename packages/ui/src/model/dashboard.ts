@@ -14,6 +14,7 @@ import {
   type SpecModel,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
+import { componentModule, type ComponentContext, type ComponentData } from './components.js';
 import { formatValue, recordTitle } from './format.js';
 import {
   SourceError,
@@ -166,6 +167,21 @@ export interface RecordBlockModel extends Cell {
   fieldNames?: string[];
 }
 
+/** An app component (faz-12/04a): its props, the records it read and its text form. */
+export interface ComponentBlockModel extends Cell {
+  kind: 'component';
+  name: string;
+  label?: string;
+  props: Record<string, unknown>;
+  data: ComponentData;
+  /** The object `data(props)` read. */
+  object?: string;
+  /** The component's text form; empty when its module is not loaded. */
+  text: string;
+  /** No module registered under `name` (the UI shows a notice). */
+  missing?: true;
+}
+
 export type BlockModel =
   | (Cell & { kind: 'text'; text: string })
   | KpiModel
@@ -177,6 +193,7 @@ export type BlockModel =
   | ImageModel
   | GalleryModel
   | RecordBlockModel
+  | ComponentBlockModel
   | (Cell & { kind: 'links'; links: { label: string; href: string }[] })
   /** A block that could not load: `target CODE message`. */
   | (Cell & { kind: 'error'; label: string; lines: string[] })
@@ -547,6 +564,61 @@ async function compare(
   };
 }
 
+/** Context helpers of a component for one object (see ComponentContext). */
+export function componentContext(
+  model: SpecModel,
+  object: string | undefined,
+  o: ViewOptions,
+): ComponentContext {
+  const def = object ? model.objects.find((d) => d.name === object) : undefined;
+  const fmt = fmtOf(model, o, new Map());
+  return {
+    lang: o.lang,
+    ...(def ? { object: def } : {}),
+    label: (text) => (text ? label(text, o.lang) : ''),
+    format: (field, value) =>
+      def && def.fields.some((f) => f.name === field)
+        ? formatValue(fieldOf(def, field, o.lang), value, fmt)
+        : value === null || value === undefined
+          ? ''
+          : String(value),
+  };
+}
+
+async function componentBlock(
+  source: DataSource,
+  model: SpecModel,
+  b: Extract<Block, { kind: 'component' }>,
+  o: ViewOptions,
+  readable: (object: string) => boolean,
+): Promise<ComponentBlockModel | undefined> {
+  const base = {
+    kind: 'component' as const,
+    ...cell(b),
+    name: b.name,
+    ...(b.label ? { label: label(b.label, o.lang) } : {}),
+    props: b.props,
+  };
+  const mod = componentModule(b.name);
+  if (!mod) return { ...base, data: { rows: [], total: 0 }, text: '', missing: true };
+  const want = mod.data?.(b.props as never);
+  // The same rule as built-in blocks: a block over an object the user cannot read is left out.
+  if (want && !model.objects.some((d) => d.name === want.object))
+    throw new Error(`${b.name}: data() reads unknown object '${want.object}'`);
+  if (want && !readable(want.object)) return undefined;
+  const page = want ? await source.list(want.object, want.query ?? '') : undefined;
+  const data: ComponentData = page
+    ? { rows: page.rows, total: page.total }
+    : { rows: [], total: 0 };
+  const ctx = componentContext(model, want?.object, o);
+  return {
+    ...base,
+    data,
+    ...(want ? { object: want.object } : {}),
+    text: mod.text(b.props as never, data, ctx),
+  };
+}
+
 /** Fields a quick-entry form shows by default: the required ones it can edit. */
 function entryFields(def: ObjectDef): string[] {
   return def.fields
@@ -770,6 +842,14 @@ export async function loadDashboard(
           .filter((l) => linkAllowed(model, l.to, o.roles))
           .map((l) => ({ label: label(l.label, o.lang), href: l.to })),
       };
+    if (b.kind === 'component') {
+      try {
+        return await componentBlock(source, model, b, o, readable);
+      } catch (e) {
+        const title = b.label ? label(b.label, o.lang) : b.name;
+        return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };
+      }
+    }
     if (b.kind === 'image' || b.kind === 'gallery') {
       if (b.object !== undefined && !readable(b.object)) return undefined;
       try {

@@ -20,6 +20,7 @@ import {
   type Db,
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir, themeSummary, type SpecModel } from '@specdesk/spec';
+import { loadComponents } from './components.js';
 import {
   SourceError,
   createRecordSource,
@@ -159,6 +160,7 @@ export async function renderCommand(
     lines.push(`spec has ${diagnostics.length} error(s); run specdesk check`);
     return { code: 1, stdout: lines.join('\n'), stderr: '' };
   }
+  await loadComponents(dir, model, { fresh: true });
   if (v.as !== undefined && !model.app.roles.includes(v.as)) {
     return usage(`unknown role '${v.as}'; roles: ${model.app.roles.join(', ')}`);
   }

@@ -201,3 +201,11 @@ export {
   renderMenu,
   type MenuGroupRow,
 } from '../model/menu-editor.js';
+export {
+  clearComponents,
+  componentModule,
+  registerComponent,
+  type ComponentContext,
+  type ComponentData,
+  type ComponentModule,
+} from '../model/components.js';

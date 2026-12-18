@@ -16,13 +16,14 @@ import { isPlainObject } from './util.js';
 
 const YAML_RE = /\.ya?ml$/;
 
-/** objects/*.yaml, views/*.yaml and hooks/*.ts of an app or package folder, sorted. */
+/** objects/*.yaml, views/*.yaml, hooks/*.ts and components/*.ts(x) of an app or package folder, sorted. */
 async function specFiles(dir: string): Promise<string[]> {
   const paths: string[] = [];
   for (const [sub, re] of [
     ['objects', YAML_RE],
     ['views', YAML_RE],
     ['hooks', /\.ts$/],
+    ['components', /\.tsx?$/],
   ] as const) {
     const at = join(dir, sub);
     if (!existsSync(at)) continue;

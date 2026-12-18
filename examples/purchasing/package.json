@@ -16,5 +16,10 @@
     "@specdesk/core": "workspace:*",
     "@specdesk/spec": "workspace:*",
     "@specdesk/server": "workspace:*"
+  },
+  "devDependencies": {
+    "@specdesk/ui": "workspace:*",
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1"
   }
 }

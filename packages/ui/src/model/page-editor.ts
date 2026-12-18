@@ -20,6 +20,7 @@ export const BLOCK_KINDS = [
   'image',
   'gallery',
   'record',
+  'component',
   'section',
   'tabs',
 ] as const;
@@ -110,6 +111,7 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'span_md',
     'card',
   ],
+  component: ['label', 'name', 'span', 'span_md', 'card'],
   section: ['label', 'description', 'columns', 'collapsible', 'collapsed', 'card'],
   tabs: [],
 };
@@ -510,6 +512,9 @@ export function newBlock(
       return { gallery: { object, field, limit: 8 } };
     case 'record':
       return { record: { object, mine: true } };
+    case 'component':
+      // `object` carries the component name here; props are written in the YAML source.
+      return { component: { name: object } };
     case 'section':
       return {
         section: {
@@ -537,6 +542,7 @@ export function addBlockOps(
   /** The object's attachment field, for image and gallery. */
   field?: string,
 ): PatchOp[] | string {
+  if (kind === 'component' && !object) return 'pick a component';
   if (!['text', 'links', 'section', 'tabs'].includes(kind) && !object)
     return `pick an object for the ${kind}`;
   if (container !== `pages.${page}.blocks` && (kind === 'section' || kind === 'tabs'))

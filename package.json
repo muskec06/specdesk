@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "check": "tsc -b --pretty false && eslint . --quiet && prettier --check . --log-level warn",
+    "check": "tsc -b --pretty false && tsc -p examples/purchasing/components --pretty false && eslint . --quiet && prettier --check . --log-level warn",
     "test": "vitest run --reporter=dot",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

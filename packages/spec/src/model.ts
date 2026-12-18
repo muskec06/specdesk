@@ -148,6 +148,8 @@ export interface SpecModel {
   pages?: PageDef[];
   /** Packages the app uses (D-125), as resolved from app.yaml `use`. */
   packages?: { name: string; version: string }[];
+  /** App components (components/<name>.ts, faz-12/04a): declared props, data, a view. */
+  components?: { name: string; props: Record<string, PropSpec>; data: boolean; view: boolean }[];
 }
 
 /** Common keys of a view of one object (views/<object>.yaml, D-052). */
@@ -280,6 +282,9 @@ export type DateUnit = 'day' | 'week' | 'month' | 'quarter' | 'year';
 /** `count`, or `sum|avg|min|max:<field>`. */
 export type Measure = string;
 
+export type { PropSpec, PropType } from './components.js';
+import type { PropSpec } from './components.js';
+
 export type ImageFit = 'cover' | 'contain';
 export type ImageHeight = 'small' | 'medium' | 'large';
 
@@ -375,6 +380,12 @@ export type Block =
       /** A quick-entry form that creates a record. */
       form?: true;
       history?: number;
+    })
+  | (BlockBase & {
+      kind: 'component';
+      /** components/<name>.ts of the app. */
+      name: string;
+      props: Record<string, unknown>;
     })
   | (BlockBase & {
       kind: 'section';

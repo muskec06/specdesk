@@ -183,7 +183,7 @@ describe('page editor model', () => {
 describe('data block settings (faz-12/03a)', () => {
   it('reads and writes timeline, progress and compare settings', () => {
     const activity = pageOf(appYaml, 'activity')!;
-    const [progress, , , compare, , timeline] = activity.blocks;
+    const [, progress, , , compare, , timeline] = activity.blocks;
     expect(progress!.settings).toMatchObject({
       goal: 'count',
       goal_filter: 'status[ne]=cancelled',
@@ -195,10 +195,10 @@ describe('data block settings (faz-12/03a)', () => {
     });
     expect(timeline!.settings['fields']).toBe('supplier, status, grand_total');
     expect(blockOps('activity', timeline!, 'fields', 'status, supplier')).toEqual([
-      { at: 'pages.activity.blocks.5.timeline.fields', set: ['status', 'supplier'] },
+      { at: 'pages.activity.blocks.6.timeline.fields', set: ['status', 'supplier'] },
     ]);
     expect(blockOps('activity', progress!, 'goal', '12.5')).toEqual([
-      { at: 'pages.activity.blocks.0.progress.goal', set: 12.5 },
+      { at: 'pages.activity.blocks.1.progress.goal', set: 12.5 },
     ]);
     expect(addBlockOps('activity', 'compare', 'item')).toEqual([
       {
@@ -206,8 +206,8 @@ describe('data block settings (faz-12/03a)', () => {
         set: { compare: { object: 'item', date: 'created_at', period: 'month' } },
       },
     ]);
-    expect(renderPage(activity).split('\n')[1]).toBe(
-      '  1. progress label=Orders past draft object=purchase_order measure=count filter=status[ne]=draft goal=count goal_filter=status[ne]=cancelled',
+    expect(renderPage(activity).split('\n')[2]).toBe(
+      '  2. progress label=Orders past draft object=purchase_order measure=count filter=status[ne]=draft goal=count goal_filter=status[ne]=cancelled',
     );
   });
 });
@@ -257,13 +257,27 @@ describe('record block settings (faz-12/03c)', () => {
     });
     expect(quick!.settings['form']).toBe('true');
     expect(blockOps('activity', largest!, 'history', '5')).toEqual([
-      { at: 'pages.activity.blocks.6.record.history', set: 5 },
+      { at: 'pages.activity.blocks.7.record.history', set: 5 },
     ]);
     expect(blockOps('activity', largest!, 'mine', 'true')).toEqual([
-      { at: 'pages.activity.blocks.6.record.mine', set: true },
+      { at: 'pages.activity.blocks.7.record.mine', set: true },
     ]);
     expect(addBlockOps('activity', 'record', 'supplier')).toEqual([
       { at: 'pages.activity.blocks.-', set: { record: { object: 'supplier', mine: true } } },
+    ]);
+  });
+});
+
+describe('component block settings (faz-12/04a)', () => {
+  it('reads the component name and adds a component block', () => {
+    const activity = pageOf(appYaml, 'activity')!;
+    expect(activity.blocks[0]!.settings).toMatchObject({ name: 'order_steps', span: '3' });
+    expect(renderPage(activity).split('\n')[1]).toBe(
+      '  1. component label=Order pipeline name=order_steps span=3',
+    );
+    expect(addBlockOps('activity', 'component', '')).toBe('pick a component');
+    expect(addBlockOps('activity', 'component', 'order_steps')).toEqual([
+      { at: 'pages.activity.blocks.-', set: { component: { name: 'order_steps' } } },
     ]);
   });
 });

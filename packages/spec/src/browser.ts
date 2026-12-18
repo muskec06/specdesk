@@ -43,3 +43,4 @@ export {
   type Side,
 } from './measure.js';
 export * from './theme.js';
+export { checkProps, PROP_TYPES } from './components.js';

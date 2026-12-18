@@ -4,6 +4,7 @@
  * (`menu:`, `pages:`). Parsed with positions, checked against the objects, made canonical.
  */
 import { z } from 'zod';
+import { checkProps, type ComponentInfo } from './components.js';
 import { parseWith } from './issues.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
@@ -56,6 +57,7 @@ export const BLOCK_KINDS = [
   'image',
   'gallery',
   'record',
+  'component',
   'section',
   'tabs',
 ] as const;
@@ -262,6 +264,12 @@ export const BLOCK_SCHEMAS = {
     /** The record's last N changes. */
     history: z.number().int().min(1).max(20).optional(),
   }),
+  /** An app component (faz-12/04a): components/<name>.ts and .tsx. */
+  component: z.strictObject({
+    ...blockCommon,
+    name,
+    props: z.record(z.string(), z.unknown()).optional(),
+  }),
   section: z.strictObject({
     label: label.optional(),
     description: label.optional(),
@@ -355,6 +363,7 @@ export function parseViews(
   objectFiles: { src: SourceFile; data: Record<string, unknown>; pkg?: string }[],
   appFiles: { src: SourceFile; data: Record<string, unknown> }[],
   objects: ObjectFields,
+  components: Map<string, ComponentInfo> = new Map(),
 ): ParsedViews {
   const views: ViewDef[] = [];
   const seen = new Map<string, { path: string; pkg: string | undefined }>();
@@ -449,7 +458,7 @@ export function parseViews(
     const p = parseWith(app.src, pageSchema, raw, at, () => Object.keys(pageSchema.shape));
     if (!p) continue;
     const columns = p.columns ?? 4;
-    const ctx: BlockCtx = { src: app.src, objects, viewNames, pages: pageNames };
+    const ctx: BlockCtx = { src: app.src, objects, viewNames, pages: pageNames, components };
     const blocks = checkBlocks(ctx, [...at, 'blocks'], p.blocks, columns, 0);
     const page: PageDef = {
       name: pname,
@@ -929,6 +938,7 @@ interface BlockCtx {
   objects: ObjectFields;
   viewNames: Map<string, Set<string>>;
   pages: Set<string>;
+  components: Map<string, ComponentInfo>;
 }
 
 /** Blocks of a page, section or tab on a grid of `columns`; `depth` 1 = inside a group. */
@@ -969,6 +979,61 @@ function checkTo(ctx: BlockCtx, at: PathSeg[], to: string): string {
       hint: 'use /<object>[/new|?query] or /p/<page>',
     });
   return to;
+}
+
+/** component (faz-12/04a): a known app component and props that match its declaration. */
+function componentBlock(
+  ctx: BlockCtx,
+  p: PathSeg[],
+  o: { name: string; props?: Record<string, unknown> } & Record<string, unknown>,
+  columns: number,
+): Block | undefined {
+  const { src } = ctx;
+  const c = ctx.components.get(o.name);
+  if (!c) {
+    src.diag('CM001', [...p, 'name'], `unknown component '${o.name}'`, {
+      hint: ctx.components.size
+        ? hintFor(o.name, ctx.components.keys(), 'components')
+        : `add components/${o.name}.ts (props, text) and components/${o.name}.tsx (the view)`,
+    });
+    return undefined;
+  }
+  const props = o.props ?? {};
+  for (const [k, message] of checkProps(c.props, props, ctx.objects))
+    src.diag(
+      'CM003',
+      k ? [...p, 'props', k] : o.props ? [...p, 'props'] : [...p, 'name'],
+      message,
+      {
+        hint: `props of ${o.name}: ${
+          Object.entries(c.props)
+            .map(([n, s]) => `${n}: ${s.type}${s.optional ? '?' : ''}`)
+            .join(', ') || 'none'
+        }`,
+        key: k !== '',
+      },
+    );
+  if (o['span'] !== undefined && (o['span'] as number) > columns)
+    src.diag(
+      'VW012',
+      [...p, 'span'],
+      `span ${String(o['span'])} is wider than the ${columns} columns`,
+      {
+        hint: `use span 1..${columns}, or raise columns`,
+      },
+    );
+  const span = Math.min((o['span'] as number | undefined) ?? 2, columns);
+  const out: Record<string, unknown> = {
+    kind: 'component',
+    span,
+    spanMd: Math.min((o['span_md'] as number | undefined) ?? span, 2, columns),
+    name: o.name,
+    props: { ...props },
+  };
+  if (o['card'] === false) out['card'] = false;
+  if (o['label'] !== undefined)
+    out['label'] = i18n(o['label'] as Parameters<typeof i18n>[0], o.name);
+  return out as unknown as Block;
 }
 
 /** image and gallery (faz-12/03b): assets, or an attachment field of records. */
@@ -1157,6 +1222,13 @@ function checkBlock(
       }),
     };
   }
+  if (kind === 'component')
+    return componentBlock(
+      ctx,
+      p,
+      b as { name: string; props?: Record<string, unknown> } & Record<string, unknown>,
+      columns,
+    );
   if (kind === 'image' || kind === 'gallery')
     return pictureBlock(ctx, p, kind, b as Record<string, unknown>, columns, raw);
   const o = b as Record<string, unknown> & {

@@ -98,6 +98,29 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use three more bl
   the required fields). It shows only to roles that may create the object. Errors appear
   at the fields; after saving, a link opens the new record.
 
+## App components
+
+When no built-in block fits, the app adds its own, the way hooks add logic:
+
+```yaml
+- component:
+    name: order_steps
+    props: { object: purchase_order, field: status, skip: [cancelled] }
+    span: 3
+```
+
+- `components/order_steps.ts` exports `props` (an object literal of type strings:
+  `string`, `number`, `boolean`, `object`, `string[]`, with `?` for optional), `text(props,
+  data, ctx)` (the text form `render --text` prints) and optionally `data(props)`, which
+  returns `{object, query}`: the records the component reads. The user must be allowed to
+  read that object, or the block is left out. Components never get the data source itself.
+- `components/order_steps.tsx` default-exports the React view. It gets `props`, `data`
+  (`rows`, `total`) and `ctx` (`lang`, `label()`, `format(field, value)`).
+- `check` reads both files as text: CM001 unknown component, CM002 broken component file,
+  CM003 wrong props.
+
+The served UI does not load app views yet (faz-12/04c); until then it shows the text form.
+
 ## Sections and tabs
 
 - `section` groups blocks under a title and an optional description. It can set its own

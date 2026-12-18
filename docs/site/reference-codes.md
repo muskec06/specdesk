@@ -288,6 +288,14 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PK006 | extend of an unknown object | extend an object that exists (usually one from a package) |
 | PK007 | extension field already defined | give the new field another name |
 
+## CM — CM
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| CM001 | unknown component | add components/\<name\>.ts and components/\<name\>.tsx, or fix the name |
+| CM002 | broken component file | export const props = { name: 'type' } and export function text(props, data, ctx) |
+| CM003 | wrong component props | give the props the component declares, with their types |
+
 ## TH — TH
 
 | Code | Meaning | Hint |

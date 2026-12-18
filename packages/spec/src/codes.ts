@@ -402,6 +402,24 @@ export const CODES = {
     explain:
       'A `record` block shows one record: by `id`, the first match of `filter` (by `sort`, default -updated_at) or the newest record the signed-in user created (`mine: true`). With `form: true` it is a small form that creates a record, so it takes none of these and no `history`.\nExample: {record: {object: task, id: 0193..., filter: status=open}} -> {record: {object: task, filter: status=open}}',
   },
+  CM001: {
+    title: 'unknown component',
+    hint: 'add components/<name>.ts and components/<name>.tsx, or fix the name',
+    explain:
+      'A `component` block names an app component: components/<name>.ts declares its props and its text form, components/<name>.tsx its React view.\nExample: {component: {name: order_steps, props: {object: purchase_order}}}',
+  },
+  CM002: {
+    title: 'broken component file',
+    hint: "export const props = { name: 'type' } and export function text(props, data, ctx)",
+    explain:
+      "components/<name>.ts must export `props`, an object literal of type strings (string, number, boolean, object, string[]; '?' for optional), and `text(props, data, ctx)`, the text form `render --text` prints. `data(props)` returning {object, query} is optional. A .tsx view needs its .ts file.\nExample: export const props = { object: 'object', limit: 'number?' }",
+  },
+  CM003: {
+    title: 'wrong component props',
+    hint: 'give the props the component declares, with their types',
+    explain:
+      "A component block's props must match the component's `props` declaration: no unknown props, every prop without '?' given, numbers as numbers, objects as names of spec objects.\nExample: props: {object: purchase_order, limit: '5'} -> props: {object: purchase_order, limit: 5}",
+  },
   PK001: {
     title: 'package not found',
     hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',
