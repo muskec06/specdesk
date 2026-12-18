@@ -25,6 +25,8 @@ import {
   addSectionOps,
   blockOps,
   pageOf,
+  pageOps,
+  tabOps,
   addTransitionOps,
   finalOps,
   formLayout,
@@ -486,6 +488,54 @@ describe('page block writes', () => {
     });
     const info = pageOf(bad.text, 'overview', 'en', bad.diagnostics)!;
     expect(info.blocks[0]!.problems.map((p) => p.code)).toEqual(['VW007']);
+    writeFileSync(join(dir, path), original);
+  }, 30_000);
+});
+
+describe('page layout writes (faz-12/02b)', () => {
+  it('adds columns, a section with blocks and tabs (golden) and dumps them', async () => {
+    const path = 'views/_app.yaml';
+    const original = read(path);
+    writeFileSync(join(dir, path), readFileSync(join(APP, path), 'utf8'));
+    const be = createStudioBackend(dir);
+    const home = pageOf(read(path), 'home')!;
+    const first = [
+      ...(pageOps(home, 'columns', '3') as PatchOp[]),
+      ...(blockOps('home', home.blocks[4]!, 'span', '3') as PatchOp[]),
+      ...(pageOps(home, 'subtitle', 'Start here') as PatchOp[]),
+      ...(addBlockOps('home', 'section', '') as PatchOp[]),
+      ...(addBlockOps('home', 'tabs', '') as PatchOp[]),
+    ];
+    const dry = await be.patch(path, first, { dryRun: true });
+    const page = pageOf(dry.text, 'home')!;
+    const [section, tabs] = page.blocks.slice(-2);
+    const ops = [
+      ...first,
+      ...(addBlockOps('home', 'kpi', 'item', 'en', `${section!.path}.section.blocks`) as PatchOp[]),
+      ...(blockOps('home', section!, 'label', 'Stock') as PatchOp[]),
+      ...(tabOps(tabs!, 'add') as PatchOp[]),
+      ...(tabOps(tabs!, 'rename', 0, 'Open') as PatchOp[]),
+    ];
+    const r = await be.patch(path, ops, { dryRun: false, base: tagOf(read(path)) });
+    expect(r.diagnostics).toEqual([]);
+    const file = join(GOLDEN, 'app-layout.yaml');
+    if (process.env['UPDATE_GOLDEN']) writeFileSync(file, read(path));
+    expect(read(path)).toBe(readFileSync(file, 'utf8'));
+    const dump = await run(['render', '--text', dir, '/studio/page/home']);
+    expect(dump.stdout).toContain(
+      [
+        '  6. section label=Stock',
+        '     1. text "New text"',
+        '     2. kpi label=Count object=item measure=count',
+        '  7. tabs (2)',
+        '     tab 1 "Open"',
+        '       1. text "New text"',
+        '     tab 2 "Tab 2"',
+      ].join('\n'),
+    );
+    const page2 = await run(['render', '--text', dir, '/p/home']);
+    expect(page2.stdout).toContain('grid: 3 columns');
+    expect(page2.stdout).toContain('=== tab: Open ===');
     writeFileSync(join(dir, path), original);
   }, 30_000);
 });

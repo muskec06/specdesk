@@ -178,11 +178,16 @@ export {
   newPageOps,
   pageNames,
   pageOf,
+  moveRowOps,
+  pageOps,
   removeBlockOps,
+  removeRowOps,
   renderPage,
+  tabOps,
   type BlockKind,
   type BlockRow,
   type PageInfo,
+  type TabRow,
 } from '../model/page-editor.js';
 export {
   addGroupOps,

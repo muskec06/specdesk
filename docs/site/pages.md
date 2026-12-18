@@ -59,6 +59,19 @@ pages:
 | VW014 | a section or tabs block sits inside another section or tab    |
 | SD010 | an unknown key, e.g. `grid:` instead of `columns:`            |
 
+## Studio
+
+The studio page editor (**Pages → <page>**) edits the layout too:
+
+- **Page layout** sets the columns, subtitle, band, cover and header actions. Actions are
+  written as `label | /route` lines.
+- Each kpi, chart and list card has `span`, `span_md` and `card`.
+- A section card shows its settings and the blocks inside it, with its own **Add block**.
+- A tabs card lists its tabs. Each tab can be renamed, moved, removed and given blocks, and
+  **Add tab** appends a new one.
+- Check messages appear on the card they concern, and the preview shows the page's text
+  form.
+
 ## Text form
 
 `specdesk render --text <app> /p/<page>` prints the header, then one `row:` line per grid

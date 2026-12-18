@@ -4,29 +4,50 @@ import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t, type Lang } from '../i18n.js';
+import type { PatchOp } from '../model/object-editor.js';
 import {
   BLOCK_KINDS,
   BLOCK_SETTINGS,
+  INNER_KINDS,
   addBlockOps,
   blockOps,
-  moveBlockOps,
+  moveRowOps,
   pageOf,
-  removeBlockOps,
+  pageOps,
+  removeRowOps,
+  tabOps,
   type BlockKind,
   type BlockRow,
+  type PageInfo,
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
 import { MenuButton } from './menu-editor.js';
 import { useStudioDraft } from './studio-draft.js';
 
+const UNITS = ['', 'day', 'week', 'month', 'quarter', 'year'];
+const FLAG = ['', 'true', 'false'];
 const CHOICES: Record<string, readonly string[]> = {
   chart: ['bar', 'line', 'donut'],
-  period: ['', 'day', 'week', 'month', 'quarter', 'year'],
-  by: ['', 'day', 'week', 'month', 'quarter', 'year'],
+  period: UNITS,
+  by: UNITS,
   span: ['', '1', '2', '3', '4'],
+  span_md: ['', '1', '2'],
+  columns: ['', '1', '2', '3', '4'],
+  card: FLAG,
+  collapsible: FLAG,
+  collapsed: FLAG,
+  band: FLAG,
 };
+
+/** What every block card needs to turn edits into ops (faz-12/02b). */
+interface Editing {
+  page: string;
+  lang: Lang;
+  objects: string[];
+  add: (ops: PatchOp[] | string) => void;
+}
 
 /** Blocks of one dashboard or page (Phase 7/07a), with a text preview of `/p/<page>`. */
 export function PageEditor({
@@ -40,8 +61,6 @@ export function PageEditor({
 }) {
   const { source, lang, model } = useApp();
   const d = useStudioDraft(path, checked);
-  const [kind, setKind] = useState<BlockKind>('kpi');
-  const [object, setObject] = useState('');
   const route = `/p/${page}`;
   const preview = useQuery({
     queryKey: ['studio', 'preview', path, d.file.data?.tag, JSON.stringify(d.ops), route],
@@ -52,7 +71,7 @@ export function PageEditor({
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
   const info = pageOf(d.text ?? '', page, lang, d.diagnostics);
-  const objects = model.objects.map((o) => o.name);
+  const ed: Editing = { page, lang, objects: model.objects.map((o) => o.name), add: d.add };
 
   return (
     <section aria-label={t('studio.blocks', lang)} className="flex flex-col gap-3">
@@ -64,59 +83,9 @@ export function PageEditor({
       {!info ? (
         <p className="text-sm text-danger">{t('studio.noPage', lang, { name: page })}</p>
       ) : (
-        <fieldset disabled={d.pendingCheck} className="contents">
-          <ol className="flex flex-col gap-2" key={d.version}>
-            {info.blocks.map((b) => (
-              <BlockCard
-                key={b.index}
-                block={b}
-                objects={objects}
-                onSet={(key, value) => d.add(blockOps(page, b, key, value, lang))}
-                onMove={(by) => d.add(moveBlockOps(page, b.index, by))}
-                onRemove={() => d.add(removeBlockOps(page, info, b.index))}
-              />
-            ))}
-          </ol>
-          <div
-            role="group"
-            aria-label={t('studio.newBlock', lang)}
-            className="flex flex-wrap items-center gap-2"
-          >
-            <NativeSelect
-              aria-label={t('studio.blockKind', lang)}
-              value={kind}
-              onChange={(e) => setKind(e.target.value as BlockKind)}
-              className="w-32"
-            >
-              {BLOCK_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </NativeSelect>
-            {kind === 'text' || kind === 'links' ? null : (
-              <NativeSelect
-                aria-label={t('studio.blockObject', lang)}
-                value={object}
-                onChange={(e) => setObject(e.target.value)}
-                className="w-48"
-              >
-                <option value="">{t('studio.blockObject', lang)}</option>
-                {objects.map((o) => (
-                  <option key={o} value={o}>
-                    {o}
-                  </option>
-                ))}
-              </NativeSelect>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => d.add(addBlockOps(page, kind, object, lang))}
-            >
-              {t('studio.addBlock', lang)}
-            </Button>
-          </div>
+        <fieldset disabled={d.pendingCheck} className="contents" key={d.version}>
+          <PageSettings info={info} ed={ed} />
+          <BlockList rows={info.blocks} ed={ed} container={`pages.${page}.blocks`} />
         </fieldset>
       )}
       {source.studioPreview ? (
@@ -136,24 +105,197 @@ export function PageEditor({
   );
 }
 
-function BlockCard({
-  block,
-  objects,
-  onSet,
+/** Columns and header of the page (faz-12/02b). */
+function PageSettings({ info, ed }: { info: PageInfo; ed: Editing }) {
+  const { lang } = ed;
+  const set = (key: string, value: string) => ed.add(pageOps(info, key, value, lang));
+  const name = t('studio.pageLayout', lang);
+  return (
+    <div
+      role="group"
+      aria-label={name}
+      className="flex flex-wrap gap-3 rounded-sd-sm border border-border p-2 text-sm"
+    >
+      {(['columns', 'band'] as const).map((key) => (
+        <label key={key} className="flex flex-col gap-1">
+          {key}
+          <NativeSelect
+            aria-label={`${name} ${key}`}
+            value={info.settings[key] ?? ''}
+            onChange={(e) => set(key, e.target.value)}
+            className="w-24"
+          >
+            {CHOICES[key]!.map((c) => (
+              <option key={c} value={c}>
+                {c || '—'}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      ))}
+      {(['subtitle', 'cover'] as const).map((key) => (
+        <label key={key} className="flex flex-col gap-1">
+          {key}
+          <Input
+            aria-label={`${name} ${key}`}
+            defaultValue={info.settings[key] ?? ''}
+            placeholder={key === 'cover' ? 'assets/cover.jpg' : ''}
+            onBlur={(e) => set(key, e.target.value)}
+            className="w-56"
+          />
+        </label>
+      ))}
+      <label className="flex w-full flex-col gap-1">
+        actions
+        <textarea
+          aria-label={`${name} actions`}
+          defaultValue={info.settings['actions'] ?? ''}
+          placeholder="New order | /purchase_order/new"
+          rows={2}
+          onBlur={(e) => set('actions', e.target.value)}
+          className="rounded-sd-sm border border-border bg-surface p-2 font-mono text-xs"
+        />
+      </label>
+    </div>
+  );
+}
+
+/** A list of blocks (the page's, a section's or a tab's) and the form that adds one. */
+function BlockList({
+  rows,
+  ed,
+  container,
+  owner,
+}: {
+  rows: BlockRow[];
+  ed: Editing;
+  container: string;
+  /** Name of the section or tab that holds the list; none at the top. */
+  owner?: { name: string; number: string };
+}) {
+  return (
+    <>
+      <ol className="flex flex-col gap-2">
+        {rows.map((b) => (
+          <BlockCard
+            key={b.index}
+            block={b}
+            ed={ed}
+            number={owner ? `${owner.number}.${b.index + 1}` : String(b.index + 1)}
+          />
+        ))}
+      </ol>
+      <AddBlock ed={ed} container={container} owner={owner?.name} />
+    </>
+  );
+}
+
+function AddBlock({
+  ed,
+  container,
+  owner,
+}: {
+  ed: Editing;
+  container: string;
+  owner?: string | undefined;
+}) {
+  const { lang } = ed;
+  const kinds: readonly BlockKind[] = owner ? INNER_KINDS : BLOCK_KINDS;
+  const [kind, setKind] = useState<BlockKind>('kpi');
+  const [object, setObject] = useState('');
+  // Nested forms carry their owner's name so every control has a name of its own.
+  const named = (s: string) => (owner ? `${owner} ${s}` : s);
+  return (
+    <div
+      role="group"
+      aria-label={named(t('studio.newBlock', lang))}
+      className="flex flex-wrap items-center gap-2"
+    >
+      <NativeSelect
+        aria-label={named(t('studio.blockKind', lang))}
+        value={kind}
+        onChange={(e) => setKind(e.target.value as BlockKind)}
+        className="w-32"
+      >
+        {kinds.map((k) => (
+          <option key={k} value={k}>
+            {k}
+          </option>
+        ))}
+      </NativeSelect>
+      {['text', 'links', 'section', 'tabs'].includes(kind) ? null : (
+        <NativeSelect
+          aria-label={named(t('studio.blockObject', lang))}
+          value={object}
+          onChange={(e) => setObject(e.target.value)}
+          className="w-48"
+        >
+          <option value="">{t('studio.blockObject', lang)}</option>
+          {ed.objects.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </NativeSelect>
+      )}
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-label={named(t('studio.addBlock', lang))}
+        onClick={() => ed.add(addBlockOps(ed.page, kind, object, lang, container))}
+      >
+        {t('studio.addBlock', lang)}
+      </Button>
+    </div>
+  );
+}
+
+/** Up, down and remove buttons named after their item. */
+function ItemButtons({
+  name,
+  lang,
   onMove,
   onRemove,
 }: {
-  block: BlockRow;
-  objects: string[];
-  onSet: (key: string, value: string) => void;
+  name: string;
+  lang: Lang;
   onMove: (by: number) => void;
   onRemove: () => void;
 }) {
-  const { lang } = useApp();
-  const name = t('studio.blockN', lang, {
-    n: block.index + 1,
-    kind: block.kind || block.group?.kind || '?',
-  });
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={`${name} ${t('studio.up', lang)}`}
+        onClick={() => onMove(-1)}
+      >
+        ↑
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={`${name} ${t('studio.down', lang)}`}
+        onClick={() => onMove(1)}
+      >
+        ↓
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={`${name} ${t('studio.remove', lang)}`}
+        onClick={onRemove}
+      >
+        ×
+      </Button>
+    </>
+  );
+}
+
+function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number: string }) {
+  const { lang, objects } = ed;
+  const name = t('studio.blockN', lang, { n: number, kind: block.kind || '?' });
+  const onSet = (key: string, value: string) => ed.add(blockOps(ed.page, block, key, value, lang));
   return (
     <li
       role="group"
@@ -162,30 +304,12 @@ function BlockCard({
     >
       <div className="flex items-center gap-1">
         <span className="flex-1 font-medium">{name}</span>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`${name} ${t('studio.up', lang)}`}
-          onClick={() => onMove(-1)}
-        >
-          ↑
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`${name} ${t('studio.down', lang)}`}
-          onClick={() => onMove(1)}
-        >
-          ↓
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`${name} ${t('studio.remove', lang)}`}
-          onClick={onRemove}
-        >
-          ×
-        </Button>
+        <ItemButtons
+          name={name}
+          lang={lang}
+          onMove={(by) => ed.add(moveRowOps(block, by))}
+          onRemove={() => ed.add(removeRowOps(block))}
+        />
       </div>
       {block.problems.map((p, i) => (
         <p key={i} className="text-danger">
@@ -193,7 +317,7 @@ function BlockCard({
           <span className="text-muted">{p.hint}</span>
         </p>
       ))}
-      {block.kind ? (
+      {block.kind && block.kind !== 'tabs' ? (
         <div className="flex flex-wrap gap-3">
           {BLOCK_SETTINGS[block.kind].map((key) => {
             const label = `${name} ${key}`;
@@ -234,19 +358,82 @@ function BlockCard({
                     aria-label={label}
                     defaultValue={value}
                     onBlur={(e) => onSet(key, e.target.value)}
-                    className={key === 'label' || key === 'filter' ? 'w-56' : 'w-36'}
+                    className={
+                      key === 'label' || key === 'filter' || key === 'description' ? 'w-56' : 'w-36'
+                    }
                   />
                 )}
               </label>
             );
           })}
         </div>
-      ) : block.group ? (
-        <p className="text-muted">
-          {block.group.label ? `${block.group.label} · ` : ''}
-          {t('studio.groupInSource', lang, { n: block.group.count })}
-        </p>
       ) : null}
+      {block.children ? (
+        <div className="flex flex-col gap-2 border-l-2 border-border pl-3">
+          <BlockList
+            rows={block.children}
+            ed={ed}
+            container={`${block.path}.section.blocks`}
+            owner={{ name, number }}
+          />
+        </div>
+      ) : null}
+      {block.tabs ? <TabsEditor block={block} ed={ed} name={name} number={number} /> : null}
     </li>
+  );
+}
+
+function TabsEditor({
+  block,
+  ed,
+  name,
+  number,
+}: {
+  block: BlockRow;
+  ed: Editing;
+  name: string;
+  number: string;
+}) {
+  const { lang } = ed;
+  return (
+    <div className="flex flex-col gap-2 border-l-2 border-border pl-3">
+      {block.tabs!.map((tab) => {
+        const tabName = t('studio.tabN', lang, { block: number, n: tab.index + 1 });
+        return (
+          <div key={tab.index} role="group" aria-label={tabName} className="flex flex-col gap-2">
+            <div className="flex items-center gap-1">
+              <Input
+                aria-label={`${tabName} ${t('studio.tabLabel', lang)}`}
+                defaultValue={tab.label}
+                onBlur={(e) => ed.add(tabOps(block, 'rename', tab.index, e.target.value, lang))}
+                className="w-48"
+              />
+              <span className="flex-1" />
+              <ItemButtons
+                name={tabName}
+                lang={lang}
+                onMove={(by) => ed.add(tabOps(block, by < 0 ? 'up' : 'down', tab.index))}
+                onRemove={() => ed.add(tabOps(block, 'remove', tab.index))}
+              />
+            </div>
+            <BlockList
+              rows={tab.blocks}
+              ed={ed}
+              container={`${tab.path}.blocks`}
+              owner={{ name: tabName, number: `${number}.${tab.index + 1}` }}
+            />
+          </div>
+        );
+      })}
+      <Button
+        variant="secondary"
+        size="sm"
+        className="self-start"
+        aria-label={`${name} ${t('studio.addTab', lang)}`}
+        onClick={() => ed.add(tabOps(block, 'add', 0, '', lang))}
+      >
+        {t('studio.addTab', lang)}
+      </Button>
+    </div>
   );
 }

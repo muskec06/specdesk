@@ -12,8 +12,11 @@ import {
   newPageOps,
   pageNames,
   pageOf,
+  pageOps,
   removeBlockOps,
+  removeRowOps,
   renderPage,
+  tabOps,
 } from '../model/page-editor.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
@@ -127,7 +130,53 @@ describe('page editor model', () => {
       '  5. unknown ?',
       `    ! ${line} VW007 unknown block 'lst'`,
     ]);
-    expect(renderPage(overview).split('\n')[0]).toBe('page overview: dashboard "Overview"');
+    expect(renderPage(overview).split('\n')[0]).toMatch(
+      /^page overview: dashboard "Overview" columns=3 subtitle=Orders, requests/,
+    );
+  });
+
+  it('reads sections and tabs and edits the layout (faz-12/02b)', () => {
+    const [, , , section, tabs] = overview.blocks;
+    expect(section!.children!.map((c) => [c.path, c.settings['span']])).toEqual([
+      ['pages.overview.blocks.3.section.blocks.0', '2'],
+      ['pages.overview.blocks.3.section.blocks.1', '1'],
+    ]);
+    expect(tabs!.tabs!.map((t) => [t.label, t.blocks.length])).toEqual([
+      ['Waiting for approval', 1],
+      ['Open orders', 1],
+      ['Suppliers', 2],
+    ]);
+    expect(blockOps('overview', section!, 'collapsed', 'true')).toEqual([
+      { at: 'pages.overview.blocks.3.section.collapsed', set: true },
+    ]);
+    expect(blockOps('overview', section!.children![1]!, 'span_md', '2')).toEqual([
+      { at: 'pages.overview.blocks.3.section.blocks.1.chart.span_md', set: 2 },
+    ]);
+    expect(blockOps('overview', section!, 'card', 'yes')).toMatch(/true or false/);
+    expect(tabOps(tabs!, 'rename', 1, 'Orders', 'tr')).toEqual([
+      { at: 'pages.overview.blocks.4.tabs.1.label.tr', set: 'Orders' },
+    ]);
+    expect(tabOps(tabs!, 'add')).toEqual([
+      {
+        at: 'pages.overview.blocks.4.tabs.-',
+        set: { label: 'Tab 4', blocks: [{ text: 'New text' }] },
+      },
+    ]);
+    expect(tabOps(tabs!, 'down', 0)).toEqual([{ at: 'pages.overview.blocks.4.tabs.0', move: 1 }]);
+    expect(removeRowOps(tabs!.tabs![0]!.blocks[0]!)).toMatch(/needs a block/);
+    expect(
+      addBlockOps('overview', 'tabs', '', 'en', 'pages.overview.blocks.3.section.blocks'),
+    ).toMatch(/top of the page/);
+    expect(pageOps(overview, 'columns', '2')).toEqual([{ at: 'pages.overview.columns', set: 2 }]);
+    expect(pageOps(overview, 'subtitle', 'Hi', 'tr')).toEqual([
+      { at: 'pages.overview.header.subtitle.tr', set: 'Hi' },
+    ]);
+    expect(pageOps(home, 'band', 'true')).toEqual([
+      { at: 'pages.home.header', set: { band: true } },
+    ]);
+    expect(pageOps(home, 'actions', 'New | /item/new')).toEqual([
+      { at: 'pages.home.header', set: { actions: [{ label: 'New', to: '/item/new' }] } },
+    ]);
   });
 });
 
@@ -198,5 +247,83 @@ describe('page editor screen', () => {
     expect(within(blocks).getByRole('group', { name: 'Block 1 (text)' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'stock' })).toBeTruthy();
     expect(pageNames(files['views/_app.yaml'])).toEqual(['home', 'overview', 'stock']);
+  });
+
+  it('builds a section and two tabs from scratch and saves them (faz-12/02b)', async () => {
+    const start = 'pages:\n  start:\n    type: dashboard\n    blocks:\n      - text: Hello\n';
+    const files = { 'views/_app.yaml': start };
+    setup(files, '/studio/page/start');
+    const blocks = await screen.findByRole('region', { name: 'Blocks' });
+    const ready = () =>
+      waitFor(() =>
+        expect(within(blocks).getByRole('button', { name: 'Add block' })).toHaveProperty(
+          'disabled',
+          false,
+        ),
+      );
+    await userEvent.selectOptions(
+      within(blocks).getByRole('combobox', { name: 'Page layout columns' }),
+      '3',
+    );
+    await ready();
+    await userEvent.selectOptions(
+      within(blocks).getByRole('combobox', { name: 'Block kind' }),
+      'section',
+    );
+    await userEvent.click(within(blocks).getByRole('button', { name: 'Add block' }));
+    const section = await within(blocks).findByRole('group', { name: 'Block 2 (section)' });
+    expect(within(section).getByRole('group', { name: 'Block 2.1 (text)' })).toBeTruthy();
+    await ready();
+    await userEvent.selectOptions(
+      within(section).getByRole('combobox', { name: 'Block 2 (section) Block kind' }),
+      'kpi',
+    );
+    await userEvent.selectOptions(
+      within(section).getByRole('combobox', { name: 'Block 2 (section) Object…' }),
+      'item',
+    );
+    await userEvent.click(
+      within(section).getByRole('button', { name: 'Block 2 (section) Add block' }),
+    );
+    expect(await within(blocks).findByRole('group', { name: 'Block 2.2 (kpi)' })).toBeTruthy();
+    await ready();
+    await userEvent.selectOptions(
+      within(blocks).getByRole('combobox', { name: 'Block kind' }),
+      'tabs',
+    );
+    await userEvent.click(within(blocks).getByRole('button', { name: 'Add block' }));
+    const tabs = await within(blocks).findByRole('group', { name: 'Block 3 (tabs)' });
+    await ready();
+    await userEvent.click(within(tabs).getByRole('button', { name: 'Block 3 (tabs) Add tab' }));
+    const tab2 = await within(blocks).findByRole('group', { name: 'Block 3 tab 2' });
+    await ready();
+    const label = within(tab2).getByRole('textbox', { name: 'Block 3 tab 2 label' });
+    await userEvent.clear(label);
+    await userEvent.type(label, 'Items');
+    await userEvent.tab();
+    await waitFor(() =>
+      expect(within(blocks).getByLabelText('Preview').textContent).toContain('tab 2 "Items"'),
+    );
+    await waitFor(() =>
+      expect(within(blocks).getByRole('button', { name: 'Save' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+    await userEvent.click(within(blocks).getByRole('button', { name: 'Save' }));
+    expect(await within(blocks).findByText('Saved.')).toBeTruthy();
+    const page = pageOf(files['views/_app.yaml'], 'start')!;
+    expect(page.settings['columns']).toBe('3');
+    expect(renderPage(page).split('\n').slice(1)).toEqual([
+      '  1. text "Hello"',
+      '  2. section label=New section',
+      '     1. text "New text"',
+      '     2. kpi label=Count object=item measure=count',
+      '  3. tabs (2)',
+      '     tab 1 "Tab 1"',
+      '       1. text "New text"',
+      '     tab 2 "Items"',
+      '       1. text "New text"',
+    ]);
   });
 });

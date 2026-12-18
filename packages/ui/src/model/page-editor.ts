@@ -8,18 +8,34 @@ import { label as i18nLabel, type Lang } from '../i18n.js';
 import type { PatchOp } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
-export const BLOCK_KINDS = ['text', 'kpi', 'chart', 'list', 'links'] as const;
+export const BLOCK_KINDS = ['text', 'kpi', 'chart', 'list', 'links', 'section', 'tabs'] as const;
+/** Kinds allowed inside a section or tab (VW014: no nesting). */
+export const INNER_KINDS = ['text', 'kpi', 'chart', 'list', 'links'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
 /** Settings the editor shows per block kind, in order (`label` is the block title). */
 export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
   text: ['text'],
-  kpi: ['label', 'object', 'measure', 'filter', 'date', 'period', 'span'],
-  chart: ['label', 'object', 'chart', 'group', 'by', 'measure', 'filter', 'span'],
-  list: ['label', 'object', 'view', 'filter', 'limit', 'span'],
+  kpi: ['label', 'object', 'measure', 'filter', 'date', 'period', 'span', 'span_md', 'card'],
+  chart: [
+    'label',
+    'object',
+    'chart',
+    'group',
+    'by',
+    'measure',
+    'filter',
+    'span',
+    'span_md',
+    'card',
+  ],
+  list: ['label', 'object', 'view', 'filter', 'limit', 'span', 'span_md', 'card'],
   links: ['links'],
+  section: ['label', 'description', 'columns', 'collapsible', 'collapsed', 'card'],
+  tabs: [],
 };
-const NUMBERS = new Set(['span', 'limit']);
+const NUMBERS = new Set(['span', 'span_md', 'limit', 'columns']);
+const BOOLEANS = new Set(['card', 'collapsible', 'collapsed', 'band']);
 
 export interface BlockRow {
   index: number;
@@ -32,8 +48,22 @@ export interface BlockRow {
   line: number;
   endLine: number;
   problems: StudioDiagnostic[];
-  /** A section or tabs block (faz-12/02): shown, moved and removed, edited in the source. */
-  group?: { kind: 'section' | 'tabs'; label: string; count: number };
+  /** Patch path of the block, e.g. `pages.home.blocks.3.section.blocks.0` (faz-12/02b). */
+  path: string;
+  /** Blocks in the same list (to refuse removing the last one). */
+  siblings: number;
+  /** Blocks of a section. */
+  children?: BlockRow[];
+  /** Tabs of a tabs block. */
+  tabs?: TabRow[];
+}
+
+export interface TabRow {
+  index: number;
+  path: string;
+  label: string;
+  labelMap: boolean;
+  blocks: BlockRow[];
 }
 
 export interface PageInfo {
@@ -41,8 +71,15 @@ export interface PageInfo {
   type: string;
   label: string;
   labelMap: boolean;
+  /** Page settings as text: columns, subtitle, band, cover, actions (`label | to` lines). */
+  settings: Record<string, string>;
+  /** Settings whose value is a language map (subtitle, actions.<n>). */
+  maps: string[];
   blocks: BlockRow[];
 }
+
+/** Page settings the editor shows (faz-12/02b). */
+export const PAGE_SETTINGS = ['columns', 'subtitle', 'band', 'cover', 'actions'] as const;
 
 const text = (n: unknown): string =>
   isScalar(n) && n.value !== null && n.value !== undefined ? String(n.value) : '';
@@ -66,79 +103,125 @@ export function pageOf(
   const doc = parseDocument(source, { lineCounter: lc });
   const page = doc.getIn(['pages', name], true);
   if (!isMap(page)) return undefined;
-  const blocks = page.get('blocks', true);
-  const rows: BlockRow[] = [];
-  if (isSeq(blocks))
-    blocks.items.forEach((b, index) => {
-      const node = b as Node;
-      const start = node.range?.[0] ?? 0;
-      const end = node.range?.[1] ?? start;
-      const line = lc.linePos(start).line;
-      const endLine = Math.max(line, lc.linePos(Math.max(start, end - 1)).line);
-      const keys = isMap(b) ? b.items.map((p) => text(p.key)) : [];
-      const kind =
-        keys.length === 1 && (BLOCK_KINDS as readonly string[]).includes(keys[0]!)
-          ? (keys[0] as BlockKind)
-          : '';
-      const settings: Record<string, string> = {};
-      const maps: string[] = [];
-      const body = kind && isMap(b) ? b.get(kind, true) : undefined;
-      if (kind === 'text') {
-        settings['text'] = inLang(body, lang);
-        if (isMap(body)) maps.push('text');
-      } else if (kind === 'links') {
-        const items = isSeq(body) ? body.items : [];
-        settings['links'] = items
-          .map((l) =>
-            isMap(l) ? `${inLang(l.get('label', true), lang)} | ${text(l.get('to', true))}` : '',
-          )
-          .join('\n');
-        items.forEach((l, j) => {
-          if (isMap(l) && isMap(l.get('label', true))) maps.push(`links.${j}`);
-        });
-      } else if (kind && isMap(body)) {
-        for (const key of BLOCK_SETTINGS[kind]) {
-          const v = body.get(key, true);
-          settings[key] = inLang(v, lang);
-          if (isMap(v)) maps.push(key);
-        }
-      }
-      const row: BlockRow = {
-        index,
-        kind,
-        settings,
-        maps,
-        line,
-        endLine,
-        problems: diagnostics.filter((d) => d.line >= line && d.line <= endLine),
-      };
-      const g = keys.length === 1 && isMap(b) ? b.get(keys[0]!, true) : undefined;
-      if (keys[0] === 'section' && isMap(g)) {
-        const inner = g.get('blocks', true);
-        row.group = {
-          kind: 'section',
-          label: inLang(g.get('label', true), lang),
-          count: isSeq(inner) ? inner.items.length : 0,
-        };
-      } else if (keys[0] === 'tabs' && isSeq(g)) {
-        row.group = {
-          kind: 'tabs',
-          label: g.items
-            .map((x) => (isMap(x) ? inLang(x.get('label', true), lang) : ''))
-            .join(' | '),
-          count: g.items.length,
-        };
-      }
-      rows.push(row);
-    });
+  const rows = rowsOf(page.get('blocks', true), `pages.${name}.blocks`, lang, diagnostics, lc);
+  const settings: Record<string, string> = { columns: text(page.get('columns', true)) };
+  const maps: string[] = [];
+  const header = page.get('header', true);
+  if (isMap(header)) {
+    const sub = header.get('subtitle', true);
+    settings['subtitle'] = inLang(sub, lang);
+    if (isMap(sub)) maps.push('subtitle');
+    settings['band'] = text(header.get('band', true));
+    settings['cover'] = text(header.get('cover', true));
+    const actions = header.get('actions', true);
+    settings['actions'] = linkLines(actions, lang, 'actions', maps);
+  }
   const lbl = page.get('label', true);
   return {
     name,
     type: text(page.get('type', true)),
     label: inLang(lbl, lang) || name,
     labelMap: isMap(lbl),
+    settings,
+    maps,
     blocks: rows,
   };
+}
+
+/** `label | to` lines of a links list; language-map labels are noted in `maps`. */
+function linkLines(node: unknown, lang: Lang, key: string, maps: string[]): string {
+  const items = isSeq(node) ? node.items : [];
+  items.forEach((l, j) => {
+    if (isMap(l) && isMap(l.get('label', true))) maps.push(`${key}.${j}`);
+  });
+  return items
+    .map((l) =>
+      isMap(l) ? `${inLang(l.get('label', true), lang)} | ${text(l.get('to', true))}` : '',
+    )
+    .join('\n');
+}
+
+/** Rows of a blocks list at `base` (a patch path), sections and tabs with their own rows. */
+function rowsOf(
+  blocks: unknown,
+  base: string,
+  lang: Lang,
+  diagnostics: StudioDiagnostic[],
+  lc: LineCounter,
+): BlockRow[] {
+  const rows: BlockRow[] = [];
+  if (!isSeq(blocks)) return rows;
+  const count = blocks.items.length;
+  blocks.items.forEach((b, index) => {
+    const node = b as Node;
+    const start = node.range?.[0] ?? 0;
+    const end = node.range?.[1] ?? start;
+    const line = lc.linePos(start).line;
+    const endLine = Math.max(line, lc.linePos(Math.max(start, end - 1)).line);
+    const keys = isMap(b) ? b.items.map((p) => text(p.key)) : [];
+    const kind =
+      keys.length === 1 && (BLOCK_KINDS as readonly string[]).includes(keys[0]!)
+        ? (keys[0] as BlockKind)
+        : '';
+    const settings: Record<string, string> = {};
+    const maps: string[] = [];
+    const body = kind && isMap(b) ? b.get(kind, true) : undefined;
+    const path = `${base}.${index}`;
+    const row: BlockRow = {
+      index,
+      kind,
+      settings,
+      maps,
+      line,
+      endLine,
+      problems: [],
+      path,
+      siblings: count,
+    };
+    if (kind === 'text') {
+      settings['text'] = inLang(body, lang);
+      if (isMap(body)) maps.push('text');
+    } else if (kind === 'links') {
+      settings['links'] = linkLines(body, lang, 'links', maps);
+    } else if (kind === 'tabs') {
+      row.tabs = (isSeq(body) ? body.items : []).map((tab, j) => {
+        const lbl = isMap(tab) ? tab.get('label', true) : undefined;
+        return {
+          index: j,
+          path: `${path}.tabs.${j}`,
+          label: inLang(lbl, lang),
+          labelMap: isMap(lbl),
+          blocks: isMap(tab)
+            ? rowsOf(tab.get('blocks', true), `${path}.tabs.${j}.blocks`, lang, diagnostics, lc)
+            : [],
+        };
+      });
+    } else if (kind && isMap(body)) {
+      for (const key of BLOCK_SETTINGS[kind]) {
+        const v = body.get(key, true);
+        settings[key] = inLang(v, lang);
+        if (isMap(v)) maps.push(key);
+      }
+      if (kind === 'section')
+        row.children = rowsOf(
+          body.get('blocks', true),
+          `${path}.section.blocks`,
+          lang,
+          diagnostics,
+          lc,
+        );
+    }
+    // Messages go to the innermost row that holds their line.
+    const inner = [...(row.children ?? []), ...(row.tabs ?? []).flatMap((t) => t.blocks)];
+    row.problems = diagnostics.filter(
+      (d) =>
+        d.line >= line &&
+        d.line <= endLine &&
+        !inner.some((r) => d.line >= r.line && d.line <= r.endLine),
+    );
+    rows.push(row);
+  });
+  return rows;
 }
 
 const bat = (page: string, i: number, rest = '') => `pages.${page}.blocks.${i}${rest}`;
@@ -151,57 +234,127 @@ export function blockOps(
   value: string,
   lang: Lang = 'en',
 ): PatchOp[] | string {
-  if (!row.kind) return 'fix the block in the YAML source first';
+  if (!row.kind || row.kind === 'tabs') return 'fix the block in the YAML source first';
+  void page;
   const v = key === 'text' || key === 'links' ? value.replace(/\s+$/, '') : value.trim();
   if (v === (row.settings[key] ?? '').replace(/\s+$/, '')) return [];
   if (row.kind === 'text') {
     if (!v) return 'a text block needs text';
-    return [
-      { at: bat(page, row.index, row.maps.includes('text') ? `.text.${lang}` : '.text'), set: v },
-    ];
+    return [{ at: `${row.path}${row.maps.includes('text') ? `.text.${lang}` : '.text'}`, set: v }];
   }
-  if (row.kind === 'links') return linkOps(page, row, v, lang);
-  const at = bat(page, row.index, `.${row.kind}.${key}`);
+  if (row.kind === 'links') {
+    if (!v) return 'a links block needs a link';
+    return linkOps(`${row.path}.links`, row.settings['links'] ?? '', v, row.maps, 'links', lang);
+  }
+  return settingOps(`${row.path}.${row.kind}.${key}`, key, v, row.maps.includes(key), lang);
+}
+
+/** One setting: '' removes it, numbers and true/false are typed, maps set this language. */
+function settingOps(
+  at: string,
+  key: string,
+  v: string,
+  map: boolean,
+  lang: Lang,
+): PatchOp[] | string {
   if (!v) return [{ at, remove: true }];
   if (NUMBERS.has(key)) {
     if (!/^\d+$/.test(v)) return `'${key}' must be a whole number`;
     return [{ at, set: Number(v) }];
   }
-  return [{ at: row.maps.includes(key) ? `${at}.${lang}` : at, set: v }];
+  if (BOOLEANS.has(key)) {
+    if (v !== 'true' && v !== 'false') return `'${key}' is true or false`;
+    return [{ at, set: v === 'true' }];
+  }
+  return [{ at: map ? `${at}.${lang}` : at, set: v }];
 }
 
-/** Links written as `label | to` lines: per changed line, appended and dropped items. */
-function linkOps(page: string, row: BlockRow, value: string, lang: Lang): PatchOp[] | string {
-  const parse = (s: string) =>
-    s
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .map((l) => {
-        const i = l.lastIndexOf('|');
-        return i < 0
-          ? { label: l, to: '' }
-          : { label: l.slice(0, i).trim(), to: l.slice(i + 1).trim() };
-      });
-  const next = parse(value);
-  const cur = parse(row.settings['links'] ?? '');
-  if (!next.length) return 'a links block needs a link';
-  const bad = next.find((l) => !l.label || !l.to);
-  if (bad) return `write each link as 'label | /route'`;
-  const at = (j: number, rest = '') => bat(page, row.index, `.links.${j}${rest}`);
+/** Ops for one page setting (faz-12/02b): columns and the header. */
+export function pageOps(
+  info: PageInfo,
+  key: string,
+  value: string,
+  lang: Lang = 'en',
+): PatchOp[] | string {
+  const v = key === 'actions' ? value.replace(/\s+$/, '') : value.trim();
+  if (v === (info.settings[key] ?? '').replace(/\s+$/, '')) return [];
+  const page = `pages.${info.name}`;
+  if (key === 'columns') return settingOps(`${page}.columns`, key, v, false, lang);
+  const hasHeader = ['subtitle', 'band', 'cover', 'actions'].some((k) => info.settings[k]);
+  const left = ['subtitle', 'band', 'cover', 'actions'].filter(
+    (k) => k !== key && info.settings[k],
+  );
+  if (!v && !left.length) return [{ at: `${page}.header`, remove: true }];
+  if (key === 'actions') {
+    if (!v) return [{ at: `${page}.header.actions`, remove: true }];
+    if (!hasHeader || !info.settings['actions']) {
+      const items = parseLinks(v);
+      if (typeof items === 'string') return items;
+      return [
+        {
+          at: hasHeader ? `${page}.header.actions` : `${page}.header`,
+          set: hasHeader ? items : { actions: items },
+        },
+      ];
+    }
+    return linkOps(
+      `${page}.header.actions`,
+      info.settings['actions'] ?? '',
+      v,
+      info.maps,
+      'actions',
+      lang,
+    );
+  }
+  if (!hasHeader) {
+    const one = settingOps('x', key, v, false, lang);
+    if (typeof one === 'string') return one;
+    return [{ at: `${page}.header`, set: { [key]: one[0]!.set } }];
+  }
+  return settingOps(`${page}.header.${key}`, key, v, info.maps.includes(key), lang);
+}
+
+function parseLinks(value: string): { label: string; to: string }[] | string {
+  const next = value
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const i = l.lastIndexOf('|');
+      return i < 0
+        ? { label: l, to: '' }
+        : { label: l.slice(0, i).trim(), to: l.slice(i + 1).trim() };
+    });
+  if (next.find((l) => !l.label || !l.to)) return `write each link as 'label | /route'`;
+  return next;
+}
+
+/** Links written as `label | to` lines at `at`: per changed line, appended and dropped items. */
+function linkOps(
+  at: string,
+  current: string,
+  value: string,
+  maps: string[],
+  key: string,
+  lang: Lang,
+): PatchOp[] | string {
+  const next = parseLinks(value);
+  if (typeof next === 'string') return next;
+  const cur = parseLinks(current);
+  const was = typeof cur === 'string' ? [] : cur;
   const ops: PatchOp[] = [];
   next.forEach((l, j) => {
-    const c = cur[j];
-    if (!c) return ops.push({ at: bat(page, row.index, '.links.-'), set: l });
+    const c = was[j];
+    if (!c) return ops.push({ at: `${at}.-`, set: l });
     // Labels of existing links are often language maps: set this language only.
     if (l.label !== c.label)
       ops.push({
-        at: at(j, row.maps.includes(`links.${j}`) ? `.label.${lang}` : '.label'),
+        at: `${at}.${j}${maps.includes(`${key}.${j}`) ? `.label.${lang}` : '.label'}`,
         set: l.label,
       });
-    if (l.to !== c.to) ops.push({ at: at(j, '.to'), set: l.to });
+    if (l.to !== c.to) ops.push({ at: `${at}.${j}.to`, set: l.to });
   });
-  for (let j = cur.length - 1; j >= next.length; j--) ops.push({ at: at(j), remove: true });
+  for (let j = was.length - 1; j >= next.length; j--) ops.push({ at: `${at}.${j}`, remove: true });
   return ops;
 }
 
@@ -219,17 +372,70 @@ export function newBlock(kind: BlockKind, object: string, lang: Lang = 'en'): un
       return { chart: { object, chart: 'line', group: 'created_at', by: 'month' } };
     case 'list':
       return { list: { object, limit: 5 } };
+    case 'section':
+      return {
+        section: {
+          label: title('New section', 'Yeni bölüm'),
+          blocks: [newBlock('text', '', lang)],
+        },
+      };
+    case 'tabs':
+      return { tabs: [newTab(1, lang)] };
   }
 }
+
+const newTab = (n: number, lang: Lang) => ({
+  label: lang === 'tr' ? `Sekme ${n}` : `Tab ${n}`,
+  blocks: [newBlock('text', '', lang)],
+});
 
 export function addBlockOps(
   page: string,
   kind: BlockKind,
   object: string,
   lang: Lang = 'en',
+  /** Blocks list to add to (a section's or tab's); default: the page's. */
+  container = `pages.${page}.blocks`,
 ): PatchOp[] | string {
-  if (kind !== 'text' && kind !== 'links' && !object) return `pick an object for the ${kind}`;
-  return [{ at: `pages.${page}.blocks.-`, set: newBlock(kind, object, lang) }];
+  if (!['text', 'links', 'section', 'tabs'].includes(kind) && !object)
+    return `pick an object for the ${kind}`;
+  if (container !== `pages.${page}.blocks` && (kind === 'section' || kind === 'tabs'))
+    return 'sections and tabs go at the top of the page';
+  return [{ at: `${container}.-`, set: newBlock(kind, object, lang) }];
+}
+
+/** Remove a block anywhere; the last block of a list stays. */
+export const removeRowOps = (row: BlockRow): PatchOp[] | string =>
+  row.siblings > 1 ? [{ at: row.path, remove: true }] : 'a page, section or tab needs a block';
+
+export const moveRowOps = (row: BlockRow, by: number): PatchOp[] => [{ at: row.path, move: by }];
+
+/** Tabs of a tabs block (faz-12/02b). */
+export function tabOps(
+  row: BlockRow,
+  action: 'add' | 'remove' | 'up' | 'down' | 'rename',
+  index = 0,
+  value = '',
+  lang: Lang = 'en',
+): PatchOp[] | string {
+  const tabs = row.tabs ?? [];
+  const at = `${row.path}.tabs`;
+  switch (action) {
+    case 'add':
+      return [{ at: `${at}.-`, set: newTab(tabs.length + 1, lang) }];
+    case 'remove':
+      return tabs.length > 1 ? [{ at: `${at}.${index}`, remove: true }] : 'tabs need a tab';
+    case 'up':
+    case 'down':
+      return [{ at: `${at}.${index}`, move: action === 'up' ? -1 : 1 }];
+    case 'rename': {
+      const v = value.trim();
+      const tab = tabs[index];
+      if (!tab || v === tab.label) return [];
+      if (!v) return 'a tab needs a label';
+      return [{ at: `${at}.${index}.label${tab.labelMap ? `.${lang}` : ''}`, set: v }];
+    }
+  }
 }
 
 export const removeBlockOps = (page: string, info: PageInfo, i: number): PatchOp[] | string =>
@@ -254,27 +460,36 @@ export function newPageOps(
   return [{ at: `pages.${n}`, set: { type, blocks: [newBlock('text', '', lang)] } }];
 }
 
-/** Text form of a page in the editor (D-044). */
+/** Text form of a page in the editor (D-044); sections and tabs indent their blocks. */
 export function renderPage(info: PageInfo): string {
-  const lines = [`page ${info.name}: ${info.type} "${info.label}"`];
-  for (const b of info.blocks) {
+  const set = PAGE_SETTINGS.filter((k) => info.settings[k]).map((k) =>
+    k === 'actions'
+      ? `actions=${info.settings[k]!.split('\n').join(' · ')}`
+      : `${k}=${info.settings[k]}`,
+  );
+  const lines = [
+    `page ${info.name}: ${info.type} "${info.label}"${set.length ? ` ${set.join(' ')}` : ''}`,
+  ];
+  const row = (b: BlockRow, pad: string) => {
     const s = b.settings;
     let what: string;
     if (b.kind === 'text') what = JSON.stringify(s['text']!.split('\n')[0]);
     else if (b.kind === 'links') what = s['links']!.split('\n').join(' · ');
+    else if (b.kind === 'tabs') what = `(${b.tabs?.length ?? 0})`;
     else if (b.kind)
       what = BLOCK_SETTINGS[b.kind]
         .filter((k) => s[k])
         .map((k) => `${k}=${s[k]}`)
         .join(' ');
-    else if (b.group)
-      what =
-        b.group.kind === 'section'
-          ? `"${b.group.label}" (${b.group.count} blocks; edit in source)`
-          : `${b.group.label} (${b.group.count} tabs; edit in source)`;
     else what = '?';
-    lines.push(`  ${b.index + 1}. ${b.kind || b.group?.kind || 'unknown'} ${what}`);
-    for (const p of b.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
-  }
+    lines.push(`${pad}${b.index + 1}. ${b.kind || 'unknown'} ${what}`.trimEnd());
+    for (const p of b.problems) lines.push(`${pad}  ! ${p.line} ${p.code} ${p.message}`);
+    for (const c of b.children ?? []) row(c, `${pad}   `);
+    for (const t of b.tabs ?? []) {
+      lines.push(`${pad}   tab ${t.index + 1} "${t.label}"`);
+      for (const c of t.blocks) row(c, `${pad}     `);
+    }
+  };
+  for (const b of info.blocks) row(b, '  ');
   return lines.join('\n');
 }
