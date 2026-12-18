@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-12/03c
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-12/04
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-18-faz-12-ara.md](reports/2026-12-18-faz-12-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
@@ -36,7 +36,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-page-layout-studio](steps/faz-12/02b-page-layout-studio.md) | done | cdec689 |
 | [03a-data-blocks](steps/faz-12/03a-data-blocks.md) | done | b3078cc |
 | [03b-image-gallery-blocks](steps/faz-12/03b-image-gallery-blocks.md) | done | 0108449 |
-| [03c-record-block](steps/faz-12/03c-record-block.md) | pending | |
+| [03c-record-block](steps/faz-12/03c-record-block.md) | done | 223110f |
 | [04-custom-components](steps/faz-12/04-custom-components.md) | pending | |
 | [05-visual-polish](steps/faz-12/05-visual-polish.md) | pending | |
 | [06-phase-12-e2e-and-plan](steps/faz-12/06-phase-12-e2e-and-plan.md) | pending | |
@@ -45,6 +45,13 @@ Phase 13 — Production hardening is planned in steps/faz-13 (OIDC, scheduled ba
 metrics, several processes, upgrade path); it needs the OIDC and backup-target answers.
 
 ## Latest handoff notes
+
+### faz-12/03c-record-block — done (223110f)
+- Has: spec views.ts (record schema, recordBlock; VW016), ui model/dashboard.ts (RecordBlockModel, recordBlock(), quickEntry()), app/record-block.tsx (RecordBlock, QuickEntry with Widget), text render (record/form lines), studio settings; purchasing activity page: "Largest order" and "Quick supplier"
+- Next step uses: BlockView switch in app/dashboard.tsx and renderDashboard in text/render.ts (custom components need both a UI and a text form); quickEntry(model, object, fields, o, extra)
+- Run: pnpm specdesk render --text examples/purchasing /p/activity
+- Decision: D-150 (record picking rules; quick entry only for roles that may create)
+- Open: quick entry has no tables or files (use the full form); history times are UI-only
 
 ### faz-12/03b-image-gallery-blocks — done (0108449)
 - Has: spec views.ts (image/gallery schemas, pictureBlock, checkTo; VW015), ui model/dashboard.ts (Picture, ImageModel, GalleryModel, pictures()), dashboard.tsx Figure, text render `alt [file]`, studio settings (images one per line, imageOps); purchasing page `catalog` + assets/catalog/*.svg
@@ -59,12 +66,6 @@ metrics, several processes, upgrade path); it needs the OIDC and backup-target a
 - Run: pnpm specdesk render --text examples/purchasing /p/activity
 - Decision: D-148 (compare period on the block; progress tone thresholds)
 - Open: timeline text form prints no record links (ids differ per run)
-
-### faz-12/02b-page-layout-studio — done (cdec689)
-- Has: ui model/page-editor.ts (BlockRow.path/siblings/children/tabs, TabRow, pageOps, tabOps, removeRowOps, moveRowOps, INNER_KINDS, PAGE_SETTINGS), app/page-editor.tsx (PageSettings, BlockList, AddBlock, TabsEditor); cli golden fixtures/studio/app-layout.yaml
-- Next step uses: addBlockOps(page, kind, object, lang, container) for new block kinds of 03; BLOCK_SETTINGS per kind
-- Run: pnpm specdesk render --text examples/purchasing /studio/page/overview
-- Open: removeBlockOps/moveBlockOps kept for the cli/agents (top level only)
 
 ## Tried and dropped
 - (none)

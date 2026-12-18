@@ -15,3 +15,9 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk render --text examples/purchasing /p/overview
 - Decision: D-147 (width → span without alias; one nesting level)
 - Open: overview in the studio shows section/tabs as "edit in source" until 02b
+
+### faz-12/02b-page-layout-studio — done (cdec689)
+- Has: ui model/page-editor.ts (BlockRow.path/siblings/children/tabs, TabRow, pageOps, tabOps, removeRowOps, moveRowOps, INNER_KINDS, PAGE_SETTINGS), app/page-editor.tsx (PageSettings, BlockList, AddBlock, TabsEditor); cli golden fixtures/studio/app-layout.yaml
+- Next step uses: addBlockOps(page, kind, object, lang, container) for new block kinds of 03; BLOCK_SETTINGS per kind
+- Run: pnpm specdesk render --text examples/purchasing /studio/page/overview
+- Open: removeBlockOps/moveBlockOps kept for the cli/agents (top level only)
