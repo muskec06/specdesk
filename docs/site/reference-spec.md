@@ -58,8 +58,9 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime
   print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | {measure, label}]; table.field: child rows; sort: group|measure
-views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, blocks: [..]}} at /p/<name>
-  blocks (one key each; label, width 1..4 inside it): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, limit} | links: [{label, to}]
+views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>
+  blocks (one key each; label, span, span_md (tablet, of 2), card: false inside it): text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, limit} | links: [{label, to}]
+  section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level only; phones stack
   measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query language
 query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset
 ```

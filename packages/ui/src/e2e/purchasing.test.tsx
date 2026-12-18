@@ -186,6 +186,7 @@ describe('purchasing flow over HTTP', () => {
 
     await userEvent.click(within(nav()).getByRole('link', { name: 'Overview' }));
     await screen.findByRole('heading', { name: 'Overview', level: 1 });
+    await userEvent.click(await screen.findByRole('tab', { name: 'Suppliers' }));
     expect((await screen.findByRole('link', { name: /^Active suppliers/ })).textContent).toBe(
       'Active suppliers2',
     );

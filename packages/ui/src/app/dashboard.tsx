@@ -1,21 +1,180 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { PageDef } from '@specdesk/spec/browser';
 import { useQuery } from '@tanstack/react-query';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../cn.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n.js';
-import { loadDashboard, type BlockModel } from '../model/dashboard.js';
+import {
+  loadDashboard,
+  type BlockModel,
+  type DashboardModel,
+  type SectionModel,
+  type TabsModel,
+} from '../model/dashboard.js';
 import { SourceError } from '../model/source.js';
 import { Chart } from './charts.js';
 import { useApp } from './context.js';
 import { Markdown } from './markdown.js';
 
-const SPAN = ['', 'md:col-span-1', 'md:col-span-2', 'md:col-span-3', 'md:col-span-4'];
+// Static class names so Tailwind sees them (faz-12/02): phones 1 column, tablets 2, wide N.
+const GRID_MD = ['', 'md:grid-cols-1', 'md:grid-cols-2'];
+const GRID_LG = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4'];
+const SPAN_MD = ['', 'md:col-span-1', 'md:col-span-2'];
+const SPAN_LG = ['', 'lg:col-span-1', 'lg:col-span-2', 'lg:col-span-3', 'lg:col-span-4'];
+const CARD = 'rounded-sd border border-border bg-surface p-pad';
+
+/** A grid of `columns` on wide screens; each cell takes its span. */
+export function Grid({ columns, blocks }: { columns: number; blocks: BlockModel[] }) {
+  return (
+    <div
+      data-columns={columns}
+      className={cn('grid grid-cols-1 gap-3', GRID_MD[Math.min(columns, 2)], GRID_LG[columns])}
+    >
+      {blocks.map((b, i) => (
+        <div key={i} className={cn('col-span-1 min-w-0', SPAN_MD[b.spanMd], SPAN_LG[b.span])}>
+          <BlockView b={b} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SectionView({ b }: { b: SectionModel }) {
+  const head = (
+    <>
+      {b.label ? <span className="font-semibold">{b.label}</span> : null}
+      {b.description ? (
+        <span className="block text-sm font-normal text-muted">{b.description}</span>
+      ) : null}
+    </>
+  );
+  const grid = <Grid columns={b.columns} blocks={b.blocks} />;
+  const frame = cn('flex flex-col gap-3', b.framed && CARD);
+  if (b.collapsible)
+    return (
+      <details open={!b.collapsed} className={frame} aria-label={b.label}>
+        <summary className="cursor-pointer">{head}</summary>
+        {grid}
+      </details>
+    );
+  return (
+    <section aria-label={b.label} className={frame}>
+      {b.label || b.description ? <h2>{head}</h2> : null}
+      {grid}
+    </section>
+  );
+}
+
+let tabsSeq = 0;
+
+function TabsView({ b, columns }: { b: TabsModel; columns: number }) {
+  const [active, setActive] = useState(0);
+  const [id] = useState(() => `sd-tabs-${++tabsSeq}`);
+  const onKey = (e: KeyboardEvent) => {
+    const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!by) return;
+    e.preventDefault();
+    const next = (active + by + b.tabs.length) % b.tabs.length;
+    setActive(next);
+    document.getElementById(`${id}-tab-${next}`)?.focus();
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <div role="tablist" className="flex gap-1 border-b border-border" onKeyDown={onKey}>
+        {b.tabs.map((t, i) => (
+          <button
+            key={i}
+            id={`${id}-tab-${i}`}
+            type="button"
+            role="tab"
+            aria-selected={i === active}
+            aria-controls={`${id}-panel`}
+            tabIndex={i === active ? 0 : -1}
+            onClick={() => setActive(i)}
+            className={cn(
+              '-mb-px border-b-2 px-3 py-1.5 text-sm',
+              i === active
+                ? 'border-accent font-medium text-accent'
+                : 'border-transparent text-muted hover:text-text',
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${active}`}>
+        <Grid columns={columns} blocks={b.tabs[active]!.blocks} />
+      </div>
+    </div>
+  );
+}
+
+/** Title, subtitle, cover or accent band, and action buttons of a page (faz-12/02). */
+function PageHeader({ vm }: { vm: DashboardModel }) {
+  const { source } = useApp();
+  const title = (
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <h1 className="text-xl font-semibold">{vm.title}</h1>
+      {vm.subtitle ? (
+        <p className={cn('text-sm', vm.band ? 'opacity-85' : 'text-muted')}>{vm.subtitle}</p>
+      ) : null}
+    </div>
+  );
+  const actions: ReactNode = vm.actions.length ? (
+    <nav aria-label={vm.title} className="flex flex-wrap gap-2">
+      {vm.actions.map((l) => (
+        <ActionLink key={l.href} href={l.href} label={l.label} onBand={vm.band ?? false} />
+      ))}
+    </nav>
+  ) : null;
+  return (
+    <header className="flex flex-col gap-3">
+      {vm.cover && source.assetUrl ? (
+        <img
+          src={source.assetUrl(vm.cover)}
+          alt=""
+          className="h-36 w-full rounded-sd object-cover"
+        />
+      ) : null}
+      <div
+        className={cn(
+          'flex flex-wrap items-end gap-3',
+          vm.band && 'rounded-sd bg-accent p-pad text-accent-text',
+        )}
+      >
+        {title}
+        {actions}
+      </div>
+    </header>
+  );
+}
+
+function ActionLink({ href, label, onBand }: { href: string; label: string; onBand: boolean }) {
+  const primary = /\/new(\?|$)/.test(href);
+  return (
+    <Link
+      to={href}
+      className={cn(
+        'rounded-sd border px-3 py-1.5 text-sm',
+        onBand
+          ? primary
+            ? 'border-accent-text bg-accent-text text-accent'
+            : 'border-accent-text/60 hover:border-accent-text'
+          : primary
+            ? 'border-accent bg-accent text-accent-text'
+            : 'border-border bg-surface hover:border-accent',
+      )}
+    >
+      {label}
+    </Link>
+  );
+}
 
 function BlockView({ b }: { b: BlockModel }) {
   const { lang } = useApp();
-  const card = 'rounded-sd border border-border bg-surface p-pad';
+  const card = 'card' in b && b.card === false ? '' : CARD;
   switch (b.kind) {
     case 'text':
       return <Markdown text={b.text} />;
@@ -110,10 +269,14 @@ function BlockView({ b }: { b: BlockModel }) {
       );
     case 'error':
       return <ErrorState lang={lang} title={b.label} lines={b.lines} />;
+    case 'section':
+      return <SectionView b={b} />;
+    case 'tabs':
+      return <TabsView b={b} columns={b.span} />;
   }
 }
 
-/** A dashboard page (`/p/<name>`, D-059): blocks on a 4-column grid. */
+/** A dashboard page (`/p/<name>`, D-059): header and blocks on the page grid (faz-12/02). */
 export function DashboardPage({ page }: { page: PageDef }) {
   const { model, source, me, lang } = useApp();
   const q = useQuery({
@@ -131,15 +294,9 @@ export function DashboardPage({ page }: { page: PageDef }) {
     );
   if (!q.data) return <Spinner label={t('state.loading', lang)} />;
   return (
-    <section className="flex flex-col gap-3">
-      <h1 className="text-xl font-semibold">{q.data.title}</h1>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-        {q.data.blocks.map((b, i) => (
-          <div key={i} className={SPAN[b.width] ?? SPAN[4]}>
-            <BlockView b={b} />
-          </div>
-        ))}
-      </div>
+    <section className="flex flex-col gap-4">
+      <PageHeader vm={q.data} />
+      <Grid columns={q.data.columns} blocks={q.data.blocks} />
     </section>
   );
 }

@@ -14,12 +14,12 @@ export type BlockKind = (typeof BLOCK_KINDS)[number];
 /** Settings the editor shows per block kind, in order (`label` is the block title). */
 export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
   text: ['text'],
-  kpi: ['label', 'object', 'measure', 'filter', 'date', 'period', 'width'],
-  chart: ['label', 'object', 'chart', 'group', 'by', 'measure', 'filter', 'width'],
-  list: ['label', 'object', 'view', 'filter', 'limit', 'width'],
+  kpi: ['label', 'object', 'measure', 'filter', 'date', 'period', 'span'],
+  chart: ['label', 'object', 'chart', 'group', 'by', 'measure', 'filter', 'span'],
+  list: ['label', 'object', 'view', 'filter', 'limit', 'span'],
   links: ['links'],
 };
-const NUMBERS = new Set(['width', 'limit']);
+const NUMBERS = new Set(['span', 'limit']);
 
 export interface BlockRow {
   index: number;
@@ -32,6 +32,8 @@ export interface BlockRow {
   line: number;
   endLine: number;
   problems: StudioDiagnostic[];
+  /** A section or tabs block (faz-12/02): shown, moved and removed, edited in the source. */
+  group?: { kind: 'section' | 'tabs'; label: string; count: number };
 }
 
 export interface PageInfo {
@@ -101,7 +103,7 @@ export function pageOf(
           if (isMap(v)) maps.push(key);
         }
       }
-      rows.push({
+      const row: BlockRow = {
         index,
         kind,
         settings,
@@ -109,7 +111,25 @@ export function pageOf(
         line,
         endLine,
         problems: diagnostics.filter((d) => d.line >= line && d.line <= endLine),
-      });
+      };
+      const g = keys.length === 1 && isMap(b) ? b.get(keys[0]!, true) : undefined;
+      if (keys[0] === 'section' && isMap(g)) {
+        const inner = g.get('blocks', true);
+        row.group = {
+          kind: 'section',
+          label: inLang(g.get('label', true), lang),
+          count: isSeq(inner) ? inner.items.length : 0,
+        };
+      } else if (keys[0] === 'tabs' && isSeq(g)) {
+        row.group = {
+          kind: 'tabs',
+          label: g.items
+            .map((x) => (isMap(x) ? inLang(x.get('label', true), lang) : ''))
+            .join(' | '),
+          count: g.items.length,
+        };
+      }
+      rows.push(row);
     });
   const lbl = page.get('label', true);
   return {
@@ -247,8 +267,13 @@ export function renderPage(info: PageInfo): string {
         .filter((k) => s[k])
         .map((k) => `${k}=${s[k]}`)
         .join(' ');
+    else if (b.group)
+      what =
+        b.group.kind === 'section'
+          ? `"${b.group.label}" (${b.group.count} blocks; edit in source)`
+          : `${b.group.label} (${b.group.count} tabs; edit in source)`;
     else what = '?';
-    lines.push(`  ${b.index + 1}. ${b.kind || 'unknown'} ${what}`);
+    lines.push(`  ${b.index + 1}. ${b.kind || b.group?.kind || 'unknown'} ${what}`);
     for (const p of b.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
   }
   return lines.join('\n');

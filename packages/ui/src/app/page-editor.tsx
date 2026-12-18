@@ -25,7 +25,7 @@ const CHOICES: Record<string, readonly string[]> = {
   chart: ['bar', 'line', 'donut'],
   period: ['', 'day', 'week', 'month', 'quarter', 'year'],
   by: ['', 'day', 'week', 'month', 'quarter', 'year'],
-  width: ['', '1', '2', '3', '4'],
+  span: ['', '1', '2', '3', '4'],
 };
 
 /** Blocks of one dashboard or page (Phase 7/07a), with a text preview of `/p/<page>`. */
@@ -150,7 +150,10 @@ function BlockCard({
   onRemove: () => void;
 }) {
   const { lang } = useApp();
-  const name = t('studio.blockN', lang, { n: block.index + 1, kind: block.kind || '?' });
+  const name = t('studio.blockN', lang, {
+    n: block.index + 1,
+    kind: block.kind || block.group?.kind || '?',
+  });
   return (
     <li
       role="group"
@@ -238,6 +241,11 @@ function BlockCard({
             );
           })}
         </div>
+      ) : block.group ? (
+        <p className="text-muted">
+          {block.group.label ? `${block.group.label} · ` : ''}
+          {t('studio.groupInSource', lang, { n: block.group.count })}
+        </p>
       ) : null}
     </li>
   );

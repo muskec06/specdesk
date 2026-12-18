@@ -11,6 +11,6 @@ pages:
       - kpi: { object: purchase_order, measure: count, filter: status=draft, label: Drafts }
       - kpi: { object: purchase_order, measure: "sum:total" }
       - chart: { object: purchase_order, chart: bar, group: status }
-      - list: { object: purchase_order, view: list, limit: 5, width: 4 }
+      - list: { object: purchase_order, view: list, limit: 5, span: 4 }
       - links:
           - { label: New order, to: /purchase_order/new }

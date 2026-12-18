@@ -139,7 +139,7 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const t of ['list', 'form', 'kanban', 'calendar', 'master_detail', 'dashboard'])
       expect(r.stdout).toContain(t);
-    expect(r.stdout.length).toBeLessThan(1800); // +100 for report conditions and sides (faz-10/02)
+    expect(r.stdout.length).toBeLessThan(2050); // +250 for page layout (faz-12/02)
   });
 
   it('describes the workflow language on request', async () => {

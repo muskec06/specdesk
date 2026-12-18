@@ -22,7 +22,9 @@ import {
 
 export interface KpiModel {
   kind: 'kpi';
-  width: number;
+  span: number;
+  spanMd: number;
+  card?: false;
   label: string;
   /** Formatted like the measured field. */
   value: string;
@@ -43,7 +45,9 @@ export interface ChartPoint {
 
 export interface ChartModel {
   kind: 'chart';
-  width: number;
+  span: number;
+  spanMd: number;
+  card?: false;
   label: string;
   chart: 'bar' | 'line' | 'donut';
   groupLabel: string;
@@ -53,27 +57,68 @@ export interface ChartModel {
 
 export interface ListBlockModel {
   kind: 'list';
-  width: number;
+  span: number;
+  spanMd: number;
+  card?: false;
   label: string;
   list: ListViewModel;
   href: string;
 }
 
 export type BlockModel =
-  | { kind: 'text'; width: number; text: string }
+  | (Cell & { kind: 'text'; text: string })
   | KpiModel
   | ChartModel
   | ListBlockModel
-  | { kind: 'links'; width: number; links: { label: string; href: string }[] }
+  | (Cell & { kind: 'links'; links: { label: string; href: string }[] })
   /** A block that could not load: `target CODE message`. */
-  | { kind: 'error'; width: number; label: string; lines: string[] };
+  | (Cell & { kind: 'error'; label: string; lines: string[] })
+  | SectionModel
+  | TabsModel;
+
+/** Where a block sits on the grid (faz-12/02). */
+export interface Cell {
+  span: number;
+  spanMd: number;
+  card?: false;
+}
+
+export interface SectionModel extends Cell {
+  kind: 'section';
+  label?: string;
+  description?: string;
+  columns: number;
+  collapsible: boolean;
+  collapsed: boolean;
+  /** A card frame around the whole section. */
+  framed: boolean;
+  blocks: BlockModel[];
+}
+
+export interface TabsModel extends Cell {
+  kind: 'tabs';
+  tabs: { label: string; blocks: BlockModel[] }[];
+}
 
 export interface DashboardModel {
   kind: 'dashboard';
   name: string;
   title: string;
+  /** Grid columns on wide screens. */
+  columns: number;
+  subtitle?: string;
+  cover?: string;
+  band?: boolean;
+  /** Header buttons the user's roles can open. */
+  actions: { label: string; href: string }[];
   blocks: BlockModel[];
 }
+
+const cell = (b: Block): Cell => ({
+  span: b.span,
+  spanMd: b.spanMd,
+  ...(b.card === false ? { card: false as const } : {}),
+});
 
 /** First day of the period that holds `d` (UTC; weeks start on Monday). */
 export function periodStart(d: Date, unit: DateUnit): Date {
@@ -163,7 +208,7 @@ async function kpi(
   const base = [b.filter, m.param].filter(Boolean).join('&');
   const out: KpiModel = {
     kind: 'kpi',
-    width: b.width,
+    ...cell(b),
     label: b.label
       ? label(b.label, o.lang)
       : `${label(def.label, o.lang)} · ${m.field ? `${m.fn} ${label(field.label, o.lang)}` : t('dash.count', o.lang)}`,
@@ -231,7 +276,7 @@ async function chart(
   };
   return {
     kind: 'chart',
-    width: b.width,
+    ...cell(b),
     label: b.label
       ? label(b.label, o.lang)
       : `${label(def.label, o.lang)} · ${label(group.label, o.lang)}`,
@@ -266,42 +311,73 @@ export async function loadDashboard(
   o: ViewOptions,
 ): Promise<DashboardModel> {
   const readable = (object: string) => can(objectDef(model, object), o.roles, 'read');
-  const blocks = await Promise.all(
-    page.blocks.map(async (b): Promise<BlockModel | undefined> => {
-      if (b.kind === 'text') return { kind: 'text', width: b.width, text: label(b.text, o.lang) };
-      if (b.kind === 'links')
-        return {
-          kind: 'links',
-          width: b.width,
-          links: b.links
-            .filter((l) => linkAllowed(model, l.to, o.roles))
-            .map((l) => ({ label: label(l.label, o.lang), href: l.to })),
-        };
-      if (!readable(b.object)) return undefined;
-      const title = b.label
-        ? label(b.label, o.lang)
-        : label(objectDef(model, b.object).label, o.lang);
-      try {
-        if (b.kind === 'kpi') return await kpi(source, model, b, o);
-        if (b.kind === 'chart') return await chart(source, model, b, o);
-        const query = [b.filter, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');
-        const list = await loadListView(source, model, b.object, query, o, b.view ?? 'list');
-        return {
-          kind: 'list',
-          width: b.width,
-          label: title,
-          list,
-          href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
-        };
-      } catch (e) {
-        return { kind: 'error', width: b.width, label: title, lines: errorLines(e) };
-      }
-    }),
-  );
+  const one = async (b: Block): Promise<BlockModel | undefined> => {
+    if (b.kind === 'section') {
+      const blocks = await many(b.blocks);
+      if (!blocks.length) return undefined;
+      return {
+        kind: 'section',
+        ...cell(b),
+        ...(b.label ? { label: label(b.label, o.lang) } : {}),
+        ...(b.description ? { description: label(b.description, o.lang) } : {}),
+        columns: b.columns,
+        collapsible: b.collapsible ?? false,
+        collapsed: b.collapsed ?? false,
+        framed: b.card ?? false,
+        blocks,
+      };
+    }
+    if (b.kind === 'tabs') {
+      const tabs = await Promise.all(
+        b.tabs.map(async (t) => ({ label: label(t.label, o.lang), blocks: await many(t.blocks) })),
+      );
+      const shown = tabs.filter((t) => t.blocks.length);
+      return shown.length ? { kind: 'tabs', ...cell(b), tabs: shown } : undefined;
+    }
+    if (b.kind === 'text') return { kind: 'text', ...cell(b), text: label(b.text, o.lang) };
+    if (b.kind === 'links')
+      return {
+        kind: 'links',
+        ...cell(b),
+        links: b.links
+          .filter((l) => linkAllowed(model, l.to, o.roles))
+          .map((l) => ({ label: label(l.label, o.lang), href: l.to })),
+      };
+    if (!readable(b.object)) return undefined;
+    const title = b.label
+      ? label(b.label, o.lang)
+      : label(objectDef(model, b.object).label, o.lang);
+    try {
+      if (b.kind === 'kpi') return await kpi(source, model, b, o);
+      if (b.kind === 'chart') return await chart(source, model, b, o);
+      const query = [b.filter, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');
+      const list = await loadListView(source, model, b.object, query, o, b.view ?? 'list');
+      return {
+        kind: 'list',
+        ...cell(b),
+        label: title,
+        list,
+        href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
+      };
+    } catch (e) {
+      return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };
+    }
+  };
+  const many = async (bs: Block[]): Promise<BlockModel[]> =>
+    (await Promise.all(bs.map(one))).filter((b): b is BlockModel => b !== undefined);
+  const blocks = await many(page.blocks);
+  const h = page.header;
   return {
     kind: 'dashboard',
     name: page.name,
     title: label(page.label, o.lang),
-    blocks: blocks.filter((b): b is BlockModel => b !== undefined),
+    columns: page.columns,
+    ...(h?.subtitle ? { subtitle: label(h.subtitle, o.lang) } : {}),
+    ...(h?.cover ? { cover: h.cover } : {}),
+    ...(h?.band ? { band: true } : {}),
+    actions: (h?.actions ?? [])
+      .filter((l) => linkAllowed(model, l.to, o.roles))
+      .map((l) => ({ label: label(l.label, o.lang), href: l.to })),
+    blocks,
   };
 }

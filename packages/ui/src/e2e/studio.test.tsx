@@ -106,14 +106,14 @@ describe('studio flow over HTTP', () => {
       'book',
     );
     await userEvent.click(within(blocks).getByRole('button', { name: 'Add block' }));
-    const kpi = await within(blocks).findByRole('group', { name: 'Block 9 (kpi)' });
+    const kpi = await within(blocks).findByRole('group', { name: 'Block 6 (kpi)' });
     await waitFor(() =>
-      expect(within(kpi).getByRole('textbox', { name: 'Block 9 (kpi) label' })).toHaveProperty(
+      expect(within(kpi).getByRole('textbox', { name: 'Block 6 (kpi) label' })).toHaveProperty(
         'disabled',
         false,
       ),
     );
-    const label = within(kpi).getByRole('textbox', { name: 'Block 9 (kpi) label' });
+    const label = within(kpi).getByRole('textbox', { name: 'Block 6 (kpi) label' });
     await userEvent.clear(label);
     await userEvent.type(label, 'Books');
     await userEvent.tab();

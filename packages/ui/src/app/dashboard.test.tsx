@@ -2,6 +2,7 @@
 import { resolve } from 'node:path';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addPeriods, loadDashboard, periodLabel, periodStart } from '../model/dashboard.js';
 import type { DocLike } from '../model/source.js';
@@ -93,7 +94,7 @@ describe('dashboard', () => {
     expect(within(status).getByRole('img').getAttribute('aria-label')).toBe(
       'Orders by status: Draft 2, Sent to supplier 2, Cancelled 1',
     );
-    const waiting = screen.getByRole('region', { name: 'Waiting for approval' });
+    const waiting = screen.getByRole('region', { name: 'Requests to approve' });
     expect(within(waiting).getByRole('link', { name: 'PR-1' })).toBeTruthy();
     expect(within(waiting).queryByText('Desk')).toBeNull();
     expect(screen.getByRole('link', { name: 'New order' }).getAttribute('href')).toBe(
@@ -121,14 +122,54 @@ describe('dashboard', () => {
     expect(vm.blocks.map((b) => ('label' in b ? b.label : b.kind))).toEqual([
       'Orders this month',
       'Order value',
-      'Active suppliers',
-      'Orders by status',
-      'Orders per month',
-      'links',
+      'Trends',
+      'tabs',
     ]);
+    const tabs = vm.blocks[3]!;
+    expect(tabs.kind === 'tabs' && tabs.tabs.map((t) => t.label)).toEqual([
+      'Open orders',
+      'Suppliers',
+    ]);
+    expect(vm.actions.map((a) => a.label)).toEqual(['New order', 'Order schedule']);
     const text = renderDashboard(vm);
     expect(text.split('\n')[0]).toBe('[page overview] Overview');
     expect(text).toContain('# Active suppliers: 0');
+  });
+
+  it('lays blocks out on the page grid, stacks them on phones and switches tabs', async () => {
+    const { container } = render(<App source={source(['buyer'])} initialPath="/p/overview" />);
+    await screen.findByRole('link', { name: /^Orders this month/ });
+    expect(screen.getByText('Orders, requests and suppliers at a glance')).toBeTruthy();
+    const grid = container.querySelector('[data-columns="3"]')!;
+    // One column on phones, two on tablets, three on wide screens.
+    expect(grid.className).toContain('grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3');
+    const cells = [...grid.children].map((c) => c.className);
+    expect(cells.slice(0, 3)).toEqual(
+      Array(3).fill('col-span-1 min-w-0 md:col-span-1 lg:col-span-1'),
+    );
+    expect(cells[3]).toBe('col-span-1 min-w-0 md:col-span-2 lg:col-span-3');
+    const trends = screen.getByRole('region', { name: 'Trends' });
+    expect(within(trends).getByText('Purchase orders by status and by month')).toBeTruthy();
+
+    const tabs = screen
+      .getAllByRole('tab')
+      .map((t) => [t.textContent, t.getAttribute('aria-selected')]);
+    expect(tabs).toEqual([
+      ['Waiting for approval', 'true'],
+      ['Open orders', 'false'],
+      ['Suppliers', 'false'],
+    ]);
+    const panel = screen.getByRole('tabpanel');
+    expect(within(panel).getByRole('link', { name: 'PR-1' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('tab', { name: 'Suppliers' }));
+    expect(
+      within(screen.getByRole('tabpanel')).getByRole('link', { name: /^Active suppliers/ }),
+    ).toBeTruthy();
+    screen.getByRole('tab', { name: 'Suppliers' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(
+      screen.getByRole('tab', { name: 'Waiting for approval' }).getAttribute('aria-selected'),
+    ).toBe('true');
   });
 
   it('labels date groups by unit', () => {

@@ -62,7 +62,8 @@ describe('specdesk render --text', () => {
       const text = r.stdout + '\n';
       if (UPDATE || !existsSync(file)) writeFileSync(file, text);
       expect(text).toBe(readFileSync(file, 'utf8'));
-      expect(text.split('\n').length).toBeLessThan(45);
+      // 45 → 70: the overview dashboard has a header, a section and three tabs (faz-12/02).
+      expect(text.split('\n').length).toBeLessThan(70);
     },
     30_000,
   );

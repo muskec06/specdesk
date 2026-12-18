@@ -4,7 +4,7 @@
   args:
     path: views/_app.yaml
     ops:
-      - at: pages.overview.blocks.8
+      - at: pages.overview.blocks.5
         set:
           {
             kpi:

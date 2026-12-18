@@ -281,8 +281,12 @@ export type DateUnit = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export type Measure = string;
 
 interface BlockBase {
-  /** Grid columns out of 4. */
-  width: number;
+  /** Grid cells out of the page's (or section's) columns on wide screens (faz-12/02). */
+  span: number;
+  /** Cells out of 2 on tablets; phones stack every block. */
+  spanMd: number;
+  /** false: no card frame (kpi, chart and list blocks have one by default). */
+  card?: boolean;
   label?: I18nText;
 }
 
@@ -308,12 +312,32 @@ export type Block =
       filter?: string;
     })
   | (BlockBase & { kind: 'list'; object: string; view?: string; filter?: string; limit?: number })
-  | (BlockBase & { kind: 'links'; links: { label: I18nText; to: string }[] });
+  | (BlockBase & { kind: 'links'; links: { label: I18nText; to: string }[] })
+  | (BlockBase & {
+      kind: 'section';
+      description?: I18nText;
+      columns: number;
+      collapsible?: boolean;
+      collapsed?: boolean;
+      blocks: Block[];
+    })
+  | (BlockBase & { kind: 'tabs'; tabs: { label: I18nText; blocks: Block[] }[] });
 
 /** An app page (views/_app.yaml `pages`), at `/p/<name>`. */
 export interface PageDef {
   name: string;
   type: 'dashboard' | 'page';
   label: I18nText;
+  /** Grid columns on wide screens, 1..4 (faz-12/02). */
+  columns: number;
+  header?: PageHeader;
   blocks: Block[];
+}
+
+/** Page header (faz-12/02): subtitle, cover image or accent band, action buttons. */
+export interface PageHeader {
+  subtitle?: I18nText;
+  cover?: string;
+  band?: boolean;
+  actions?: { label: I18nText; to: string }[];
 }

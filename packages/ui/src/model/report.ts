@@ -262,7 +262,8 @@ export async function loadReportView(
         }));
     vm.chartModel = {
       kind: 'chart',
-      width: 4,
+      span: 4,
+      spanMd: 2,
       label: vm.title,
       chart: v.chart,
       groupLabel: vm.columns[0]?.label ?? '',

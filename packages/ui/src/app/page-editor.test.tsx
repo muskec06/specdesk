@@ -46,7 +46,7 @@ describe('page editor model', () => {
       object: 'purchase_request',
       measure: 'count',
       filter: 'status=submitted',
-      width: '',
+      span: '',
     });
     expect(home.blocks[2]!.maps).toEqual(['label']);
     expect(home.blocks[1]!.maps).toEqual(['links.0', 'links.1', 'links.2']);
@@ -58,10 +58,10 @@ describe('page editor model', () => {
     expect(blockOps('home', kpi, 'label', 'Onaylanacaklar', 'tr')).toEqual([
       { at: 'pages.home.blocks.2.kpi.label.tr', set: 'Onaylanacaklar' },
     ]);
-    expect(blockOps('home', kpi, 'width', '2')).toEqual([
-      { at: 'pages.home.blocks.2.kpi.width', set: 2 },
+    expect(blockOps('home', kpi, 'span', '2')).toEqual([
+      { at: 'pages.home.blocks.2.kpi.span', set: 2 },
     ]);
-    expect(blockOps('home', kpi, 'width', 'x')).toMatch(/whole number/);
+    expect(blockOps('home', kpi, 'span', 'x')).toMatch(/whole number/);
     expect(blockOps('home', kpi, 'filter', '')).toEqual([
       { at: 'pages.home.blocks.2.kpi.filter', remove: true },
     ]);
@@ -156,20 +156,20 @@ describe('page editor screen', () => {
       'item',
     );
     await userEvent.click(within(blocks).getByRole('button', { name: 'Add block' }));
-    const kpi = await within(blocks).findByRole('group', { name: 'Block 9 (kpi)' });
+    const kpi = await within(blocks).findByRole('group', { name: 'Block 6 (kpi)' });
     await waitFor(() =>
-      expect(within(kpi).getByRole('textbox', { name: 'Block 9 (kpi) label' })).toHaveProperty(
+      expect(within(kpi).getByRole('textbox', { name: 'Block 6 (kpi) label' })).toHaveProperty(
         'disabled',
         false,
       ),
     );
-    const label = within(kpi).getByRole('textbox', { name: 'Block 9 (kpi) label' });
+    const label = within(kpi).getByRole('textbox', { name: 'Block 6 (kpi) label' });
     await userEvent.clear(label);
     await userEvent.type(label, 'Items');
     await userEvent.tab();
     await waitFor(() =>
       expect(within(blocks).getByLabelText('Preview').textContent).toContain(
-        '9. kpi label=Items object=item measure=count',
+        '6. kpi label=Items object=item measure=count',
       ),
     );
     expect(files['views/_app.yaml']).toBe(appYaml);
@@ -181,7 +181,7 @@ describe('page editor screen', () => {
     );
     await userEvent.click(within(blocks).getByRole('button', { name: 'Save' }));
     expect(await within(blocks).findByText('Saved.')).toBeTruthy();
-    expect(pageOf(files['views/_app.yaml'], 'overview')!.blocks[8]!.settings).toMatchObject({
+    expect(pageOf(files['views/_app.yaml'], 'overview')!.blocks[5]!.settings).toMatchObject({
       label: 'Items',
       object: 'item',
       measure: 'count',

@@ -1,6 +1,9 @@
 [page overview] Overview
+grid: 4 columns
+row: [1] Draft moves · [1] Items
 # Draft moves: 5
 # Items: 5
+row: [4] Moves per month
 ## Moves per month (bar, Count)
 | Date     | Count |
 | Jan 2027 |     3 |

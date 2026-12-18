@@ -1,11 +1,16 @@
 [page home] Ana sayfa
+grid: 4 columns
+row: [4] text
 == Satınalma
 Bir talep açın, onaylatın, ardından siparişe dönüştürün.
 - Sizi bekleyen talepler: onaylar (/purchase_request?status=submitted)
 - Siparişler ve teslim tarihleri: takvim (/purchase_order/views/schedule)
+row: [4] links
 links: Genel bakış /p/overview
+row: [1] Onay bekleyen talepler · [1] Bu ayki siparişler
 # Onay bekleyen talepler: 0
 # Bu ayki siparişler: 3 (this ay; previous 1, +200%)
+row: [4] Son talepler
 ## Son talepler
 [list purchase_request] 5 of 5
 | Numara        | Konu    | Talep tarihi | İhtiyaç tarihi | Durum  | Tahmini toplam |

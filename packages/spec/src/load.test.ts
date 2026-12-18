@@ -604,3 +604,76 @@ describe('theme (faz-12/01)', () => {
     expect(lines('  radius: huge\n')[0]).toMatch(/^app\.yaml:3 SD013/);
   });
 });
+
+describe('page layout (faz-12/02)', () => {
+  const task = { path: 'objects/task.yaml', text: 'object: task\nfields:\n  title: text\n' };
+  const load = (page: string) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      task,
+      { path: 'views/_app.yaml', text: `pages:\n  home:\n    type: dashboard\n${page}` },
+    ]);
+  it('reads columns, header, spans, sections and tabs', () => {
+    const r = load(
+      [
+        '    columns: 3',
+        '    header: { subtitle: Hi, band: true, actions: [{ label: New, to: /task/new }] }',
+        '    blocks:',
+        '      - kpi: { object: task, measure: count, span_md: 2 }',
+        '      - chart: { object: task, chart: bar, group: title, card: false }',
+        '      - section:',
+        '          label: More',
+        '          columns: 2',
+        '          collapsed: true',
+        '          blocks: [{ list: { object: task, span: 2 } }]',
+        '      - tabs:',
+        '          - { label: A, blocks: [{ list: { object: task } }] }',
+        '',
+      ].join('\n'),
+    );
+    expect(r.diagnostics).toEqual([]);
+    const page = r.model!.pages![0]!;
+    expect(page.columns).toBe(3);
+    expect(page.header).toEqual({
+      subtitle: { en: 'Hi' },
+      band: true,
+      actions: [{ label: { en: 'New' }, to: '/task/new' }],
+    });
+    const [kpi, chart, section, tabs] = page.blocks;
+    expect([kpi!.span, kpi!.spanMd, chart!.span, chart!.card]).toEqual([1, 2, 2, false]);
+    expect(section).toMatchObject({
+      kind: 'section',
+      span: 3,
+      columns: 2,
+      collapsible: true,
+      collapsed: true,
+      blocks: [{ kind: 'list', span: 2, spanMd: 2 }],
+    });
+    expect(tabs).toMatchObject({ kind: 'tabs', span: 3, tabs: [{ label: { en: 'A' } }] });
+  });
+  it('reports wide spans, empty groups, nesting and unknown keys', () => {
+    const codes = (page: string) =>
+      load(page).diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`);
+    expect(
+      codes(
+        [
+          '    columns: 2',
+          '    blocks:',
+          '      - list: { object: task, span: 3 }',
+          '      - section: { blocks: [] }',
+          '      - tabs: [{ label: A, blocks: [] }]',
+          '      - section: { blocks: [{ tabs: [{ label: B, blocks: [{ list: { object: task } }] }] }] }',
+          '',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      '6 VW012 span 3 is wider than the 2 columns',
+      '7 VW013 empty section',
+      '8 VW013 empty tab',
+      '9 VW014 tabs inside a section or tab',
+    ]);
+    expect(codes('    grid: 2\n    blocks: [{ list: { object: task } }]\n')[0]).toMatch(
+      /^4 SD010 unknown key 'grid'/,
+    );
+  });
+});

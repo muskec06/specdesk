@@ -32,7 +32,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-app-theme](steps/faz-12/01-app-theme.md) | done | c4d3e49 |
-| [02-page-layout](steps/faz-12/02-page-layout.md) | pending | |
+| [02a-page-layout](steps/faz-12/02a-page-layout.md) | pending | |
+| [02b-page-layout-studio](steps/faz-12/02b-page-layout-studio.md) | pending | |
 | [03-more-blocks](steps/faz-12/03-more-blocks.md) | pending | |
 | [04-custom-components](steps/faz-12/04-custom-components.md) | pending | |
 | [05-visual-polish](steps/faz-12/05-visual-polish.md) | pending | |

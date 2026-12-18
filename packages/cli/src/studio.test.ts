@@ -456,9 +456,9 @@ describe('page block writes', () => {
     const home = pageOf(read(path), 'home', 'tr')!;
     const ops = [
       ...(addBlockOps('overview', 'kpi', 'item') as PatchOp[]),
-      { at: 'pages.overview.blocks.8.kpi.label', set: 'Items' },
-      { at: 'pages.overview.blocks.8.kpi.filter', set: 'active=true' },
-      ...(blockOps('home', home.blocks[2]!, 'width', '2') as PatchOp[]),
+      { at: 'pages.overview.blocks.5.kpi.label', set: 'Items' },
+      { at: 'pages.overview.blocks.5.kpi.filter', set: 'active=true' },
+      ...(blockOps('home', home.blocks[2]!, 'span', '2') as PatchOp[]),
       ...(blockOps(
         'home',
         home.blocks[1]!,
@@ -477,7 +477,7 @@ describe('page block writes', () => {
     expect(read(path)).toBe(readFileSync(file, 'utf8'));
     const dump = await run(['render', '--text', dir, '/studio/page/overview']);
     expect(dump.stdout).toContain(
-      '  9. kpi label=Items object=item measure=count filter=active=true',
+      '  6. kpi label=Items object=item measure=count filter=active=true',
     );
 
     // A block with an unknown kind: the check message lands on that block.

@@ -44,7 +44,7 @@ export const VIEW_TYPES = [
   'print',
 ] as const;
 export const PAGE_TYPES = ['dashboard', 'page'] as const;
-export const BLOCK_KINDS = ['text', 'kpi', 'chart', 'list', 'links'] as const;
+export const BLOCK_KINDS = ['text', 'kpi', 'chart', 'list', 'links', 'section', 'tabs'] as const;
 export const CHARTS = ['bar', 'line', 'donut'] as const;
 /** Date grouping of charts and KPI periods. */
 export const DATE_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
@@ -130,7 +130,14 @@ export const VIEW_SCHEMAS = {
   }),
 } as const;
 
-const blockCommon = { width: z.number().int().min(1).max(4).optional(), label: label.optional() };
+/** Grid cells (faz-12/02): `span` out of the page columns, `span_md` out of 2 on tablets. */
+const blockCommon = {
+  span: z.number().int().min(1).max(4).optional(),
+  span_md: z.number().int().min(1).max(2).optional(),
+  card: z.boolean().optional(),
+  label: label.optional(),
+};
+const linkList = z.array(z.strictObject({ label, to: z.string().min(1) })).min(1);
 export const BLOCK_SCHEMAS = {
   text: label,
   kpi: z.strictObject({
@@ -157,7 +164,18 @@ export const BLOCK_SCHEMAS = {
     filter: query.optional(),
     limit: z.number().int().min(1).max(50).optional(),
   }),
-  links: z.array(z.strictObject({ label, to: z.string().min(1) })).min(1),
+  links: linkList,
+  section: z.strictObject({
+    label: label.optional(),
+    description: label.optional(),
+    /** Columns inside the section; default: the page's. */
+    columns: z.number().int().min(1).max(4).optional(),
+    collapsible: z.boolean().optional(),
+    collapsed: z.boolean().optional(),
+    card: z.boolean().optional(),
+    blocks: z.array(z.unknown()),
+  }),
+  tabs: z.array(z.strictObject({ label, blocks: z.array(z.unknown()) })),
 } as const;
 
 const objectViewsSchema = z.strictObject({
@@ -171,6 +189,22 @@ const appViewsSchema = z.strictObject({
 const pageSchema = z.strictObject({
   type: z.enum(PAGE_TYPES),
   label: label.optional(),
+  /** Grid columns on wide screens (faz-12/02); 2 on tablets, 1 on phones. */
+  columns: z.number().int().min(1).max(4).optional(),
+  header: z
+    .strictObject({
+      subtitle: label.optional(),
+      /** Image under the app's assets/ across the top of the page. */
+      cover: z
+        .string()
+        .regex(/^assets\/(?!.*\.\.)[A-Za-z0-9_./-]+\.(png|jpe?g|svg|webp)$/)
+        .optional(),
+      /** An accent-colored band behind the title. */
+      band: z.boolean().optional(),
+      /** Buttons in the header: /<object>/new is a primary button. */
+      actions: linkList.optional(),
+    })
+    .optional(),
   blocks: z.array(z.unknown()).min(1),
 });
 
@@ -317,12 +351,26 @@ export function parseViews(
     }
     const p = parseWith(app.src, pageSchema, raw, at, () => Object.keys(pageSchema.shape));
     if (!p) continue;
-    const blocks: Block[] = [];
-    p.blocks.forEach((b, i) => {
-      const blk = checkBlock(app.src, [...at, 'blocks', i], b, objects, viewNames, pageNames);
-      if (blk) blocks.push(blk);
-    });
-    pages.push({ name: pname, type: p.type, label: i18n(p.label, pname), blocks });
+    const columns = p.columns ?? 4;
+    const ctx: BlockCtx = { src: app.src, objects, viewNames, pages: pageNames };
+    const blocks = checkBlocks(ctx, [...at, 'blocks'], p.blocks, columns, 0);
+    const page: PageDef = {
+      name: pname,
+      type: p.type,
+      label: i18n(p.label, pname),
+      columns,
+      blocks,
+    };
+    if (p.header) {
+      const h: NonNullable<PageDef['header']> = {};
+      if (p.header.subtitle !== undefined) h.subtitle = i18n(p.header.subtitle, 'subtitle');
+      if (p.header.cover !== undefined) h.cover = p.header.cover;
+      if (p.header.band) h.band = true;
+      if (p.header.actions)
+        h.actions = checkLinks(ctx, [...at, 'header', 'actions'], p.header.actions);
+      page.header = h;
+    }
+    pages.push(page);
   }
   if (def.menu) {
     const seen = new Set<string>();
@@ -779,14 +827,56 @@ function checkMeasure(
   return m;
 }
 
+interface BlockCtx {
+  src: SourceFile;
+  objects: ObjectFields;
+  viewNames: Map<string, Set<string>>;
+  pages: Set<string>;
+}
+
+/** Blocks of a page, section or tab on a grid of `columns`; `depth` 1 = inside a group. */
+function checkBlocks(
+  ctx: BlockCtx,
+  at: PathSeg[],
+  raw: unknown[],
+  columns: number,
+  depth: number,
+): Block[] {
+  const out: Block[] = [];
+  raw.forEach((b, i) => {
+    const blk = checkBlock(ctx, [...at, i], b, columns, depth);
+    if (blk) out.push(blk);
+  });
+  return out;
+}
+
+function checkLinks(
+  ctx: BlockCtx,
+  at: PathSeg[],
+  raw: { label: unknown; to: string }[],
+): { label: I18nText; to: string }[] {
+  return raw.map((l, i) => {
+    const to = l.to;
+    const target = to.replace(/^\//, '').split(/[/?]/)[0] ?? '';
+    const ok = to.startsWith('/p/')
+      ? ctx.pages.has(to.slice(3).split(/[/?]/)[0]!)
+      : ctx.objects.has(target);
+    if (!ok)
+      ctx.src.diag('VW006', [...at, i, 'to'], `unknown link target '${to}'`, {
+        hint: 'use /<object>[/new|?query] or /p/<page>',
+      });
+    return { label: i18n(l.label as Parameters<typeof i18n>[0], 'link'), to };
+  });
+}
+
 function checkBlock(
-  src: SourceFile,
+  ctx: BlockCtx,
   at: PathSeg[],
   raw: unknown,
-  objects: ObjectFields,
-  viewNames: Map<string, Set<string>>,
-  pages: Set<string>,
+  columns: number,
+  depth: number,
 ): Block | undefined {
+  const { src, objects, viewNames } = ctx;
   const kind =
     isPlainObject(raw) && Object.keys(raw).length === 1 ? Object.keys(raw)[0]! : undefined;
   if (!kind || !(BLOCK_KINDS as readonly string[]).includes(kind)) {
@@ -802,27 +892,74 @@ function checkBlock(
     return undefined;
   }
   const p: PathSeg[] = [...at, kind];
+  if ((kind === 'section' || kind === 'tabs') && depth > 0) {
+    src.diag('VW014', [...at, kind], `${kind} inside a section or tab`, {
+      hint: 'put sections and tabs at the top of the page blocks',
+      key: true,
+    });
+    return undefined;
+  }
   const schema = BLOCK_SCHEMAS[kind as keyof typeof BLOCK_SCHEMAS];
-  const keys = 'shape' in schema ? Object.keys(schema.shape) : [];
+  const keys =
+    'shape' in schema
+      ? Object.keys(schema.shape)
+      : kind === 'tabs' || kind === 'links'
+        ? ['label', kind === 'tabs' ? 'blocks' : 'to']
+        : [];
   const b = parseWith(src, schema, (raw as Record<string, unknown>)[kind], p, () => keys);
   if (b === undefined) return undefined;
-  if (kind === 'text') return { kind: 'text', width: 4, text: i18n(b as string, 'text') };
-  if (kind === 'links') {
-    const links = (b as { label: string; to: string }[]).map((l, i) => {
-      const to = l.to;
-      const target = to.replace(/^\//, '').split(/[/?]/)[0] ?? '';
-      const ok = to.startsWith('/p/')
-        ? pages.has(to.slice(3).split(/[/?]/)[0]!)
-        : objects.has(target);
-      if (!ok)
-        src.diag('VW006', [...p, i, 'to'], `unknown link target '${to}'`, {
-          hint: 'use /<object>[/new|?query] or /p/<page>',
-        });
-      return { label: i18n(l.label, 'link'), to };
+  const full = { span: columns, spanMd: Math.min(columns, 2) };
+  if (kind === 'text') return { kind: 'text', ...full, text: i18n(b as string, 'text') };
+  if (kind === 'links')
+    return {
+      kind: 'links',
+      ...full,
+      links: checkLinks(ctx, p, b as { label: unknown; to: string }[]),
+    };
+  const empty = (where: PathSeg[], what: string) =>
+    src.diag('VW013', where, `empty ${what}`, {
+      hint: `add blocks to the ${what}, or remove it`,
+      key: true,
     });
-    return { kind: 'links', width: 4, links };
+  if (kind === 'section') {
+    const s = b as z.infer<(typeof BLOCK_SCHEMAS)['section']>;
+    const inner = s.columns ?? columns;
+    if (!s.blocks.length) empty(p, 'section');
+    const out: Block = {
+      kind: 'section',
+      ...full,
+      columns: inner,
+      blocks: checkBlocks(ctx, [...p, 'blocks'], s.blocks, inner, depth + 1),
+    };
+    if (s.label !== undefined) out.label = i18n(s.label, 'section');
+    if (s.description !== undefined) out.description = i18n(s.description, 'description');
+    if (s.collapsible || s.collapsed) out.collapsible = true;
+    if (s.collapsed) out.collapsed = true;
+    if (s.card) out.card = true;
+    return out;
   }
-  const o = b as Record<string, unknown> & { object: string; width?: number; label?: string };
+  if (kind === 'tabs') {
+    const tabs = b as z.infer<(typeof BLOCK_SCHEMAS)['tabs']>;
+    if (!tabs.length) empty(p, 'tabs');
+    return {
+      kind: 'tabs',
+      ...full,
+      tabs: tabs.map((tab, i) => {
+        if (!tab.blocks.length) empty([...p, i], 'tab');
+        return {
+          label: i18n(tab.label, `tab ${i + 1}`),
+          blocks: checkBlocks(ctx, [...p, i, 'blocks'], tab.blocks, columns, depth + 1),
+        };
+      }),
+    };
+  }
+  const o = b as Record<string, unknown> & {
+    object: string;
+    span?: number;
+    span_md?: number;
+    card?: boolean;
+    label?: string;
+  };
   const fields = objects.get(o.object);
   if (!fields) {
     src.diag('VW001', [...p, 'object'], `unknown object '${o.object}'`, {
@@ -831,7 +968,17 @@ function checkBlock(
     return undefined;
   }
   checkQuery(src, [...p, 'filter'], o['filter'] as string | undefined, 'filter', fields);
-  const out: Record<string, unknown> = { kind, width: o.width ?? (kind === 'kpi' ? 1 : 2) };
+  if (o.span !== undefined && o.span > columns)
+    src.diag('VW012', [...p, 'span'], `span ${o.span} is wider than the ${columns} columns`, {
+      hint: `use span 1..${columns}, or raise columns`,
+    });
+  const span = Math.min(o.span ?? (kind === 'kpi' ? 1 : 2), columns);
+  const out: Record<string, unknown> = {
+    kind,
+    span,
+    spanMd: Math.min(o.span_md ?? span, 2, columns),
+  };
+  if (o.card === false) out['card'] = false;
   if (o.label !== undefined) out['label'] = i18n(o.label, kind);
   for (const k of ['object', 'filter', 'chart', 'group', 'by', 'view', 'limit', 'date', 'period'])
     if (o[k] !== undefined) out[k] = o[k];

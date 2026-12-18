@@ -3,7 +3,7 @@ import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
 import type { BoardViewModel } from '../model/board.js';
 import type { CalendarViewModel } from '../model/calendar.js';
-import type { DashboardModel } from '../model/dashboard.js';
+import type { BlockModel, DashboardModel } from '../model/dashboard.js';
 import type { PrintViewModel } from '../model/print.js';
 import type { ReportViewModel } from '../model/report.js';
 import { markdownLines } from '../model/markdown.js';
@@ -159,48 +159,107 @@ export function renderBoard(vm: BoardViewModel): string {
   return lines.join('\n');
 }
 
-/** Text form of a dashboard page (D-059): KPI lines, chart data as tables, mini lists. */
+/** Rows of a grid: blocks flow left to right and wrap when the next span does not fit. */
+export function gridRows<T extends { span: number }>(blocks: T[], columns: number): T[][] {
+  const rows: T[][] = [];
+  let used = columns;
+  for (const b of blocks) {
+    if (used + b.span > columns) {
+      rows.push([]);
+      used = 0;
+    }
+    rows[rows.length - 1]!.push(b);
+    used += b.span;
+  }
+  return rows;
+}
+
+const cellName = (b: BlockModel): string =>
+  b.kind === 'text' || b.kind === 'links' || b.kind === 'tabs'
+    ? b.kind
+    : b.kind === 'section'
+      ? `section ${b.label ?? ''}`.trim()
+      : b.label;
+
+/**
+ * Text form of a dashboard page (D-059): header, then per grid row a `row:` line of
+ * `[span]` cells (faz-12/02) and the blocks' content: KPI lines, chart tables, mini lists.
+ */
 export function renderDashboard(vm: DashboardModel): string {
   const lines = [`[page ${vm.name}] ${vm.title}`];
-  for (const b of vm.blocks) {
-    switch (b.kind) {
-      case 'text':
-        lines.push(...markdownLines(b.text));
-        break;
-      case 'kpi': {
-        const prev =
-          b.previous === undefined
-            ? ''
-            : ` (this ${b.period}; previous ${b.previous}${b.change === undefined ? '' : `, ${b.change > 0 ? '+' : ''}${b.change}%`})`;
-        lines.push(`# ${b.label}: ${b.value}${prev}`);
-        break;
-      }
-      case 'chart':
-        lines.push(`## ${b.label} (${b.chart}, ${b.measureLabel})`);
-        if (!b.points.length) lines.push('(no data)');
-        else
-          lines.push(
-            ...table(
-              [
-                { field: 'key', label: b.groupLabel, type: 'text', align: 'left' },
-                { field: 'value', label: b.measureLabel, type: 'decimal', align: 'right' },
-              ],
-              b.points.map((p) => [p.label, p.text]),
-            ),
-          );
-        break;
-      case 'list':
-        lines.push(`## ${b.label}`, renderList(b.list));
-        break;
-      case 'links':
-        lines.push(`links: ${b.links.map((l) => `${l.label} ${l.href}`).join(' · ')}`);
-        break;
-      case 'error':
-        lines.push(`## ${b.label}`, ...b.lines.map((l) => `! ${l}`));
-        break;
-    }
-  }
+  if (vm.subtitle) lines.push(vm.subtitle);
+  if (vm.cover || vm.band) lines.push(vm.cover ? `cover ${vm.cover}` : 'band');
+  if (vm.actions.length)
+    lines.push(`actions: ${vm.actions.map((l) => `${l.label} ${l.href}`).join(' · ')}`);
+  lines.push(`grid: ${vm.columns} columns`);
+  dashboardGrid(lines, vm.blocks, vm.columns);
   return lines.join('\n');
+}
+
+function dashboardGrid(lines: string[], blocks: BlockModel[], columns: number): void {
+  for (const row of gridRows(blocks, columns)) {
+    lines.push(`row: ${row.map((b) => `[${b.span}] ${cellName(b)}`).join(' · ')}`);
+    for (const b of row) dashboardBlock(lines, b);
+  }
+}
+
+function dashboardBlock(lines: string[], b: BlockModel): void {
+  switch (b.kind) {
+    case 'text':
+      lines.push(...markdownLines(b.text));
+      break;
+    case 'kpi': {
+      const prev =
+        b.previous === undefined
+          ? ''
+          : ` (this ${b.period}; previous ${b.previous}${b.change === undefined ? '' : `, ${b.change > 0 ? '+' : ''}${b.change}%`})`;
+      lines.push(`# ${b.label}: ${b.value}${prev}`);
+      break;
+    }
+    case 'chart':
+      lines.push(`## ${b.label} (${b.chart}, ${b.measureLabel})`);
+      if (!b.points.length) lines.push('(no data)');
+      else
+        lines.push(
+          ...table(
+            [
+              { field: 'key', label: b.groupLabel, type: 'text', align: 'left' },
+              { field: 'value', label: b.measureLabel, type: 'decimal', align: 'right' },
+            ],
+            b.points.map((p) => [p.label, p.text]),
+          ),
+        );
+      break;
+    case 'list':
+      lines.push(`## ${b.label}`, renderList(b.list));
+      break;
+    case 'links':
+      lines.push(`links: ${b.links.map((l) => `${l.label} ${l.href}`).join(' · ')}`);
+      break;
+    case 'error':
+      lines.push(`## ${b.label}`, ...b.lines.map((l) => `! ${l}`));
+      break;
+    case 'section': {
+      const how = [
+        `${b.columns} columns`,
+        b.collapsible ? (b.collapsed ? 'collapsed' : 'collapsible') : '',
+        b.framed ? 'card' : '',
+      ].filter(Boolean);
+      lines.push(`== ${b.label ?? 'section'} (${how.join(', ')}) ==`);
+      if (b.description) lines.push(b.description);
+      dashboardGrid(lines, b.blocks, b.columns);
+      lines.push('== end ==');
+      break;
+    }
+    case 'tabs':
+      lines.push(`tabs: ${b.tabs.map((t) => t.label).join(' | ')}`);
+      for (const t of b.tabs) {
+        lines.push(`=== tab: ${t.label} ===`);
+        dashboardGrid(lines, t.blocks, b.span);
+      }
+      lines.push('=== end tabs ===');
+      break;
+  }
 }
 
 /** Text form of a calendar (D-060): the days that have records, one line per record. */

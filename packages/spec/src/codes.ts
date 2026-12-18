@@ -372,6 +372,24 @@ export const CODES = {
     explain:
       "Each menu item appears once. 'scaffold object' adds the new object to the last menu group, so adding it again by hand lists it twice.\nExample: 'items: [book, loan, loan]' -> 'items: [book, loan]'",
   },
+  VW012: {
+    title: 'block wider than the grid',
+    hint: 'lower span, or raise the columns of the page or section',
+    explain:
+      "A page has `columns` (1..4, default 4) on wide screens; a section may set its own. A block's `span` is how many of them it takes; it cannot be more than there are. Tablets use 2 columns (`span_md`), phones stack every block.\nExample: columns: 3 with span: 4 -> span: 3",
+  },
+  VW013: {
+    title: 'empty layout group',
+    hint: 'add blocks, or remove the section or tab',
+    explain:
+      'A `section`, a `tabs` block and each tab need at least one block to show.\nExample: tabs: [{label: Open, blocks: [{list: {object: purchase_order}}]}]',
+  },
+  VW014: {
+    title: 'layout nested too deep',
+    hint: 'put sections and tabs at the top of the page blocks',
+    explain:
+      'Sections and tabs group the blocks of a page; they do not nest inside each other (one level keeps pages readable on phones and in the text form).\nExample: blocks: [{section: {...}}, {tabs: [...]}]',
+  },
   PK001: {
     title: 'package not found',
     hint: 'put the package in <app>/packages/<name>/ or install it into node_modules',

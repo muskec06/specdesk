@@ -1,18 +1,56 @@
 [page overview] Overview
+Orders, requests and suppliers at a glance
+band
+actions: New request /purchase_request/new · New order /purchase_order/new · Order schedule /purchase_order/views/schedule
+grid: 3 columns
+row: [1] Orders this month · [1] Order value · [1] Requests to approve
 # Orders this month: 3 (this month; previous 1, +200%)
 # Order value: €1,749,614.13
 # Requests to approve: 0
-# Active suppliers: 5
-## Orders by status (bar, Count)
-| Status | Count |
-| Draft  |     5 |
+row: [3] section Trends
+== Trends (3 columns) ==
+Purchase orders by status and by month
+row: [2] Orders per month · [1] Orders by status
 ## Orders per month (line, Count)
 | Order date | Count |
 | Dec 2026   |     1 |
 | Jan 2027   |     3 |
 | Feb 2027   |     1 |
-## Waiting for approval
+## Orders by status (donut, Count)
+| Status | Count |
+| Draft  |     5 |
+== end ==
+row: [3] tabs
+tabs: Waiting for approval | Open orders | Suppliers
+=== tab: Waiting for approval ===
+row: [3] Requests to approve
+## Requests to approve
 [list purchase_request] 0 of 0 · filter status=submitted
 (no rows)
 actions: new
-links: New request /purchase_request/new · New order /purchase_order/new
+=== tab: Open orders ===
+row: [3] Latest orders
+## Latest orders
+[list purchase_order] 5 of 5 · sort -order_date,record_name · filter status[ne]=cancelled
+| Number        | Supplier | Order date   | Delivery date | Status |         Total |
+| PO-2027-00003 | SUP-004  | Feb 9, 2027  |               | Draft  | €1,128,094.73 |
+| PO-2027-00004 | SUP-002  | Jan 31, 2027 |               | Draft  |    €36,159.30 |
+| PO-2027-00002 | SUP-004  | Jan 15, 2027 | Jan 21, 2027  | Draft  |    €20,753.48 |
+| PO-2027-00005 | SUP-004  | Jan 15, 2027 |               | Draft  |    €47,696.53 |
+| PO-2027-00001 | SUP-005  | Dec 22, 2026 | Jan 21, 2027  | Draft  |   €516,910.09 |
+actions: new
+selection: delete, set supplier|request|order_date|delivery_date
+=== tab: Suppliers ===
+row: [1] Active suppliers · [2] Active suppliers
+# Active suppliers: 5
+## Active suppliers
+[list supplier] 5 of 5 · filter active=true
+| Number    | Name    | Tax ID  | Email | Phone            | Website                        | Payment terms (days) |
+| SUP-00005 | SUP-005 |         |       | +90 555 000 1004 |                                |                   96 |
+| SUP-00004 | SUP-004 | TAX-004 |       | +90 555 000 1003 |                                |                  338 |
+| SUP-00003 | SUP-003 | TAX-003 |       | +90 555 000 1002 | https://example.com/supplier/3 |                   30 |
+| SUP-00002 | SUP-002 | TAX-002 |       |                  | https://example.com/supplier/2 |                   30 |
+| SUP-00001 | SUP-001 | TAX-001 |       | +90 555 000 1000 | https://example.com/supplier/1 |                   30 |
+actions: new
+selection: set active
+=== end tabs ===

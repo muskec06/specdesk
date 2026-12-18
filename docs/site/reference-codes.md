@@ -60,6 +60,9 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | VW009 | report reads a wrong child table | use \<table\>.\<field\> of one table field |
 | VW010 | wrong signed or sided report measure | minus and a\|-b groups work with sum and count |
 | VW011 | menu item listed twice | remove the second entry; scaffold already adds a new object to the menu |
+| VW012 | block wider than the grid | lower span, or raise the columns of the page or section |
+| VW013 | empty layout group | add blocks, or remove the section or tab |
+| VW014 | layout nested too deep | put sections and tabs at the top of the page blocks |
 
 ## WF — Workflows
 

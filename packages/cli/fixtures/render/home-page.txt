@@ -1,11 +1,16 @@
 [page home] Home
+grid: 4 columns
+row: [4] text
 == Purchasing
 Raise a request, get it approved, then turn it into an order.
 - Requests waiting for you: approvals (/purchase_request?status=submitted)
 - Orders and their delivery dates: schedule (/purchase_order/views/schedule)
+row: [4] links
 links: New request /purchase_request/new · Urgent request /purchase_request/new?reason=Urgent · Overview /p/overview
+row: [1] Requests to approve · [1] Orders this month
 # Requests to approve: 0
 # Orders this month: 3 (this month; previous 1, +200%)
+row: [4] Latest requests
 ## Latest requests
 [list purchase_request] 5 of 5
 | Number        | Subject | Request date | Needed by    | Status | Estimated total |

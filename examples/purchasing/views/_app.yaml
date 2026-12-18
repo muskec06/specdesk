@@ -38,11 +38,21 @@ pages:
       - list:
           object: purchase_request
           limit: 5
-          width: 4
+          span: 4
           label: { en: Latest requests, tr: Son talepler }
   overview:
     type: dashboard
     label: { en: Overview, tr: Genel bakış }
+    columns: 3
+    header:
+      subtitle:
+        en: Orders, requests and suppliers at a glance
+        tr: Siparişler, talepler ve tedarikçiler bir bakışta
+      band: true
+      actions:
+        - { label: { en: New request, tr: Yeni talep }, to: /purchase_request/new }
+        - { label: { en: New order, tr: Yeni sipariş }, to: /purchase_order/new }
+        - { label: { en: Order schedule, tr: Sipariş takvimi }, to: /purchase_order/views/schedule }
     blocks:
       - kpi:
           object: purchase_order
@@ -60,28 +70,50 @@ pages:
           measure: count
           filter: status=submitted
           label: { en: Requests to approve, tr: Onay bekleyen talepler }
-      - kpi:
-          object: supplier
-          measure: count
-          filter: active=true
-          label: { en: Active suppliers, tr: Aktif tedarikçiler }
-      - chart:
-          object: purchase_order
-          chart: bar
-          group: status
-          label: { en: Orders by status, tr: Duruma göre siparişler }
-      - chart:
-          object: purchase_order
-          chart: line
-          group: order_date
-          by: month
-          label: { en: Orders per month, tr: Aylık siparişler }
-      - list:
-          object: purchase_request
-          filter: status=submitted
-          limit: 5
-          width: 4
-          label: { en: Waiting for approval, tr: Onay bekleyenler }
-      - links:
-          - { label: { en: New request, tr: Yeni talep }, to: /purchase_request/new }
-          - { label: { en: New order, tr: Yeni sipariş }, to: /purchase_order/new }
+      - section:
+          label: { en: Trends, tr: Eğilimler }
+          description: { en: Purchase orders by status and by month, tr: Duruma ve aya göre satınalma siparişleri }
+          blocks:
+            - chart:
+                object: purchase_order
+                chart: line
+                group: order_date
+                by: month
+                span: 2
+                label: { en: Orders per month, tr: Aylık siparişler }
+            - chart:
+                object: purchase_order
+                chart: donut
+                group: status
+                span: 1
+                label: { en: Orders by status, tr: Duruma göre siparişler }
+      - tabs:
+          - label: { en: Waiting for approval, tr: Onay bekleyenler }
+            blocks:
+              - list:
+                  object: purchase_request
+                  filter: status=submitted
+                  limit: 5
+                  span: 3
+                  label: { en: Requests to approve, tr: Onay bekleyen talepler }
+          - label: { en: Open orders, tr: Açık siparişler }
+            blocks:
+              - list:
+                  object: purchase_order
+                  filter: "status[ne]=cancelled"
+                  limit: 5
+                  span: 3
+                  label: { en: Latest orders, tr: Son siparişler }
+          - label: { en: Suppliers, tr: Tedarikçiler }
+            blocks:
+              - kpi:
+                  object: supplier
+                  measure: count
+                  filter: active=true
+                  label: { en: Active suppliers, tr: Aktif tedarikçiler }
+              - list:
+                  object: supplier
+                  filter: active=true
+                  limit: 5
+                  span: 2
+                  label: { en: Active suppliers, tr: Aktif tedarikçiler }
