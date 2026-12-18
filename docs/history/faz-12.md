@@ -49,3 +49,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk render --text examples/purchasing /p/activity
 - Decision: D-151 (two files per component; static props literal; data via one list query)
 - Open: the served UI does not load app views yet (04c); a view uses plain <a> links
+
+### faz-12/04b-component-widgets — done (ace1c44)
+- Has: spec field key `widget` (checkWidgets in load.ts; CM004), ui model/components.ts (contextOf, widgetText, WidgetProps), views.ts (FormField.widget, Cell.widget), app/component-view.tsx WidgetView used by list CellView and form ReadOnly; example purchasing components/status_steps.ts + .tsx on purchase_order.status
+- Next step uses: registerComponent / registerComponentView (the served bundle must call both per components/<name>), loadComponents(dir, model) in cli/components.ts
+- Run: pnpm specdesk render --text examples/purchasing /purchase_order
+- Decision: D-152 (widgets show values; editing stays built in)
+- Open: served UI does not load app views yet (04c); widgets are display-only
