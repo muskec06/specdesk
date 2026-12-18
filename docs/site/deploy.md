@@ -82,7 +82,8 @@ What to copy into your own setup:
   answer; a replica answers only after its migration is done. Caddy's `lb_try_duration`
   retries a request on the other replica while one restarts.
 - Scrape `/metrics` of each replica, not through the proxy: request counters are per
-  process. The nightly `scripts/e2e-replicas.sh` runs this example end to end.
+  process. The nightly `scripts/e2e-replicas.sh` runs this example end to end, with
+  `deploy/e2e/replicas.yml` adding a mock OIDC provider and a backup every minute.
 
 ## Monitoring
 
