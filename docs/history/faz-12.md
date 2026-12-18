@@ -28,3 +28,10 @@ Old handoff notes moved out of STATUS.md.
 - Run: pnpm specdesk render --text examples/purchasing /p/activity
 - Decision: D-148 (compare period on the block; progress tone thresholds)
 - Open: timeline text form prints no record links (ids differ per run)
+
+### faz-12/03b-image-gallery-blocks — done (0108449)
+- Has: spec views.ts (image/gallery schemas, pictureBlock, checkTo; VW015), ui model/dashboard.ts (Picture, ImageModel, GalleryModel, pictures()), dashboard.tsx Figure, text render `alt [file]`, studio settings (images one per line, imageOps); purchasing page `catalog` + assets/catalog/*.svg
+- Next step uses: BLOCK_KINDS/BLOCK_SETTINGS/newBlock in model/page-editor.ts; addBlockOps(..., container, field); loadDashboard one() dispatch for blocks without a required object
+- Run: pnpm specdesk render --text examples/purchasing /p/catalog
+- Decision: D-149 (one picture source per block; record pictures read 50 rows, keep those with a file)
+- Open: demo seed has no item photos, so the record gallery is empty in the golden (UI test covers it)
