@@ -117,6 +117,9 @@ W3C `traceparent` header is continued, and the span carries the request id
 (`specdesk.request_id`). When the collector is down spans are dropped and the server log says
 so; requests are not slowed by it.
 
+A nightly test (`scripts/e2e-services.sh`, settings in `deploy/e2e/`) runs the compose example
+with Prometheus 3 scraping `/metrics` with `METRICS_TOKEN` and Jaeger receiving the traces.
+
 ## Demo mode
 
 `specdesk serve <app-dir> --demo` runs a public demo: an in-memory database filled with

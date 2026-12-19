@@ -36,7 +36,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-acceptance-recheck](steps/faz-14/02-acceptance-recheck.md) | done | adbb099 |
 | [03a-security-review](steps/faz-14/03a-security-review.md) | done | 11591c8 |
 | [03b-headers-and-audit](steps/faz-14/03b-headers-and-audit.md) | done | f15def2 |
-| [04-real-services](steps/faz-14/04-real-services.md) | pending | |
+| [04a-real-services](steps/faz-14/04a-real-services.md) | pending | |
+| [04b-trace-jobs-outbox](steps/faz-14/04b-trace-jobs-outbox.md) | pending | |
 | [05-release-candidate](steps/faz-14/05-release-candidate.md) | pending | |
 | [06-phase-14-close](steps/faz-14/06-phase-14-close.md) | pending | |
 

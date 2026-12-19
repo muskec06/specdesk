@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Real-services e2e (faz-14/04a), on top of the root docker-compose.yml: Keycloak as the
+# identity provider, Prometheus scraping /metrics and Jaeger receiving OTLP traces. Test-only passwords; never use these settings in production.
+#   docker compose -f docker-compose.yml -f deploy/e2e/services.yml up
+services:
+  specdesk:
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    environment:
+      PUBLIC_URL: http://127.0.0.1:8080
+      # The browser reaches Keycloak as keycloak:8180 too (host resolver rule in the script).
+      OIDC_ISSUER: http://keycloak:8180/realms/e2e
+      OIDC_CLIENT_ID: specdesk-e2e
+      OIDC_CLIENT_SECRET: e2e-keycloak-secret
+      OIDC_NAME: Keycloak
+      METRICS: 'true'
+      METRICS_TOKEN: e2e-metrics-token
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: specdesk-e2e
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command:
+      - start-dev
+      - --import-realm
+      - --http-port=8180
+      - --hostname=http://keycloak:8180
+      - --health-enabled=true
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: e2e-admin
+    volumes:
+      - ./deploy/e2e/keycloak-realm.json:/opt/keycloak/data/import/e2e-realm.json:ro
+    ports:
+      - '8180:8180'
+    healthcheck:
+      # The image has no curl or wget: bash's /dev/tcp asks the management port.
+      test:
+        - CMD-SHELL
+        - exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q UP <&3
+      interval: 3s
+      retries: 60
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    volumes:
+      - ./deploy/e2e/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - '9090:9090'
+  # Receives OTLP over HTTP and answers trace queries on 16686.
+  jaeger:
+    image: jaegertracing/all-in-one:1.64.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: 'true'
+    ports:
+      - '16686:16686'

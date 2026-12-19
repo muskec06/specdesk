@@ -36,7 +36,8 @@ environment or a secret store, never in the app folder.
 4. Copy the secret from **Credentials** into `OIDC_CLIENT_SECRET`.
 5. `OIDC_ISSUER` is `https://<keycloak host>/realms/<realm>`.
 
-Other providers work the same way: their issuer URL is the address that serves
+Each night a test signs in through Keycloak 26 in a browser with this setup (realm export in
+`deploy/e2e/keycloak-realm.json`). Other providers work the same way: their issuer URL is the address that serves
 `/.well-known/openid-configuration`.
 
 ## Who may sign in

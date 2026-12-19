@@ -1,0 +1,29 @@
+{
+  "realm": "e2e",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "specdesk-e2e",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "e2e-keycloak-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://127.0.0.1:8080/api/v1/_auth/oidc/callback"],
+      "webOrigins": ["http://127.0.0.1:8080"],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "username": "kc-user",
+      "email": "kc@example.test",
+      "emailVerified": true,
+      "firstName": "Kay",
+      "lastName": "Cloak",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "kc-password-1", "temporary": false }]
+    }
+  ]
+}
