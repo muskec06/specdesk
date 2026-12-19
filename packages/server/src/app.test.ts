@@ -4,7 +4,7 @@ import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@sp
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createServer } from './app.js';
+import { UI_CSP, createServer } from './app.js';
 
 let db: Db;
 let app: FastifyInstance;
@@ -231,6 +231,19 @@ describe('serving the UI', () => {
       expect(api.statusCode).toBe(401);
       const missing = await ui.inject({ method: 'GET', url: '/api/v1/_auth/nope' });
       expect(missing.headers['content-type']).toContain('application/json');
+      // faz-14/03b: pages get the UI policy; every answer gets nosniff and a referrer policy.
+      for (const page of [home, route]) {
+        expect(page.headers['content-security-policy']).toBe(UI_CSP);
+        expect(page.headers['x-frame-options']).toBe('DENY');
+      }
+      expect(UI_CSP).toContain("script-src 'self';");
+      expect(UI_CSP).toContain("frame-ancestors 'none'");
+      for (const r of [home, js, api, missing]) {
+        expect(r.headers['x-content-type-options']).toBe('nosniff');
+        expect(r.headers['referrer-policy']).toBe('same-origin');
+      }
+      expect(js.headers['content-security-policy']).toBeUndefined();
+      expect(api.headers['content-security-policy']).toBeUndefined();
     } finally {
       await ui.close();
     }

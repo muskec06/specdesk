@@ -76,3 +76,8 @@ The browser session is an `HttpOnly`, `SameSite=Lax` cookie (`Secure` behind HTT
 it came from another site (`Sec-Fetch-Site`, or an `Origin` that is not this server's host), so
 a page on another site cannot act as a signed-in user. Scripts and integrations send their key
 as `Authorization: Bearer` and are not affected.
+
+Pages of the app are served with a Content-Security-Policy (scripts, requests and fonts from
+this server only; no framing) and every answer with `X-Content-Type-Options: nosniff` and
+`Referrer-Policy: same-origin`. App components are served from the same server, so they fit
+the policy; code that loads scripts from elsewhere is blocked.

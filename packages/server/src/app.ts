@@ -145,6 +145,23 @@ export function crossSiteWrite(req: FastifyRequest): boolean {
   }
 }
 
+/**
+ * Policy of the served UI pages (faz-14/03b): code, styles, fonts and requests from this server
+ * only; inline styles for the theme and React style props; no framing, plugins or foreign forms.
+ */
+export const UI_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 /** Version from the body or an `If-Match: "<n>"` header. */
 function versionOf(req: FastifyRequest, body: Record<string, unknown>): number | undefined {
   if (typeof body['version'] === 'number') return body['version'];
@@ -193,6 +210,19 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
               ? (_addr: string, hop: number) => hop < (opts.trustProxy as number)
               : opts.trustProxy,
         }),
+  });
+  // Every answer: no MIME sniffing, no referrer to other sites; pages get the UI policy.
+  app.addHook('onSend', async (_req, reply, payload) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'same-origin');
+    if (
+      !reply.hasHeader('content-security-policy') &&
+      String(reply.getHeader('content-type') ?? '').startsWith('text/html')
+    ) {
+      reply.header('content-security-policy', UI_CSP);
+      reply.header('x-frame-options', 'DENY');
+    }
+    return payload;
   });
   const notifier = createNotifier(
     opts.emailOutbox ? [inAppChannel, emailOutboxChannel] : [inAppChannel],

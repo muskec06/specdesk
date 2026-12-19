@@ -19,6 +19,18 @@ jobs:
       - run: pnpm -s docs:build
       - uses: actions/upload-artifact@v4
         with: { name: docs-site, path: docs-dist, retention-days: 14 }
+  deps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # Known advisories that do not apply go in package.json pnpm.auditConfig.ignoreGhsas,
+      # each with a DECISIONS.md line (faz-14/03b).
+      - run: pnpm audit --prod --audit-level high
+      - run: node scripts/licenses.mjs
   docker:
     runs-on: ubuntu-latest
     steps:

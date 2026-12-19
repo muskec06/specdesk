@@ -7,7 +7,7 @@
  * Usage: node scripts/ui-visual.mjs [port] [--only <screen>]
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 
@@ -16,7 +16,10 @@ const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefi
 const port = Number(args.find((a) => /^\d+$/.test(a)) ?? 3200);
 const base = `http://127.0.0.1:${port}`;
 const out = 'visual-out';
-const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+const axeSource = readFileSync(
+  createRequire(import.meta.url).resolve('axe-core/axe.min.js'),
+  'utf8',
+);
 const MODES = ['light', 'dark'];
 const WIDTHS = [
   { name: 'desktop', width: 1280, height: 800 },
@@ -109,6 +112,8 @@ try {
       const page = await ctx.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
+      // A blocked script, style or request shows up as a console error (faz-14/03b).
+      page.on('console', (m) => /Content.Security.Policy/i.test(m.text()) && errors.push(m.text()));
       const check = async (name) => {
         await page.waitForLoadState('networkidle');
         await page
@@ -125,7 +130,8 @@ try {
         if (wide > 0) overflow.push(`${name}/${mode}/${size.name} (+${wide}px)`);
         const file = `${name}-${mode}-${size.name}.png`;
         await page.screenshot({ path: `${out}/${file}`, fullPage: true });
-        await page.addScriptTag({ path: axePath });
+        // evaluate is not a page script, so the UI's CSP (script-src 'self') allows it.
+        await page.evaluate(axeSource);
         const r = await page.evaluate(() =>
           globalThis.axe.run(globalThis.document, { resultTypes: ['violations'] }),
         );

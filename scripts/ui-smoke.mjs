@@ -70,6 +70,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // A blocked script, style or request shows up as a console error (faz-14/03b).
+  page.on('console', (m) => /Content.Security.Policy/i.test(m.text()) && errors.push(m.text()));
 
   await page.goto(`${base}/`);
   await page.getByLabel('Email').fill('bob@example.com');
@@ -244,6 +246,8 @@ try {
 
   const approver = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   approver.on('pageerror', (e) => errors.push(e.message));
+  // A blocked script, style or request shows up as a console error (faz-14/03b).
+  approver.on('console', (m) => /Content.Security.Policy/i.test(m.text()) && errors.push(m.text()));
   await approver.goto(`${base}/`);
   await approver.getByLabel('Email').fill('ada@example.com');
   await approver.getByLabel('Password').fill('smoke-password');
@@ -293,6 +297,8 @@ try {
   }
   const visitor = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   visitor.on('pageerror', (e) => errors.push(e.message));
+  // A blocked script, style or request shows up as a console error (faz-14/03b).
+  visitor.on('console', (m) => /Content.Security.Policy/i.test(m.text()) && errors.push(m.text()));
   await visitor.goto(`${demoBase}/`);
   await visitor.getByRole('button', { name: 'Buyer' }).click();
   await visitor.getByRole('heading', { name: 'Home', level: 1 }).waitFor();
