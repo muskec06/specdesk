@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-14/06
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-19-faz-14-ara.md](reports/2026-12-19-faz-14-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
+**Next step:** faz-15/01
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
 ## Phases
 
@@ -26,22 +26,28 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 11 | Integrations | done |
 | 12 | UI flexibility | done |
 | 13 | Production hardening | done |
-| 14 | Release 0.2 | active |
+| 14 | Release 0.2 | done |
+| 15 | Collaboration | active |
 
-## Phase 14 — Release 0.2
+## Phase 15 — Collaboration
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-release-notes](steps/faz-14/01-release-notes.md) | done | 46e36cc |
-| [02-acceptance-recheck](steps/faz-14/02-acceptance-recheck.md) | done | adbb099 |
-| [03a-security-review](steps/faz-14/03a-security-review.md) | done | 11591c8 |
-| [03b-headers-and-audit](steps/faz-14/03b-headers-and-audit.md) | done | f15def2 |
-| [04a-real-services](steps/faz-14/04a-real-services.md) | done | cda6141 |
-| [04b-trace-jobs-outbox](steps/faz-14/04b-trace-jobs-outbox.md) | done | cb690f1 |
-| [05-release-candidate](steps/faz-14/05-release-candidate.md) | done | 774682a |
-| [06-phase-14-close](steps/faz-14/06-phase-14-close.md) | pending | |
+| [01-comments](steps/faz-15/01-comments.md) | pending | |
+| [02-assignments](steps/faz-15/02-assignments.md) | pending | |
+| [03-activity-timeline](steps/faz-15/03-activity-timeline.md) | pending | |
+| [04-live-updates](steps/faz-15/04-live-updates.md) | pending | |
+| [05-agent-tools](steps/faz-15/05-agent-tools.md) | pending | |
+| [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-14/06-phase-14-close — done (see log)
+- Has: docs/reports/2026-12-19-faz-14-faz-sonu.md; docs/steps/faz-15/01..06; PROJECT.md roadmap Phase 15; D-175
+- Next step uses: core platform/schema.ts (PLATFORM_SCHEMA_VERSION 7 → 8), data/audit.ts, notify (inbox, outbox), server routes, ui record form
+- Run: pnpm test
+- Decision: D-175 (Phase 15 = collaboration; alternatives listed in PROJECT.md)
+- Open: release decisions (docs/RELEASE.md) still with the user
 
 ### faz-14/05-release-candidate — done (774682a)
 - Has: .github/workflows/release.yml (build job = dry run on main/by hand and tag build; tag-only publish job), scripts/sbom.mjs (CycloneDX, in the image), scripts/e2e-release.sh (0.1.0 → 0.2.0 upgrade on fresh clones, quick start from nothing), docs/RELEASE.md (checklist, user decisions).
@@ -50,19 +56,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-174.
 - Open: publishing waits for the user's answers (license, registry, npm, docs hosting, tag). CLI tarball is linux-x64 only (native bindings).
 
+
 ### faz-14/04b-trace-jobs-outbox — done (cb690f1)
 - Has: core db/trace.ts (`Trace`), runner + drainChannel `trace` option, WebhookOptions.traceparent; server Tracer.trace / traceparent(); serve wires them with tracer.wrapDb.
 - Next step uses: spans `job <name>`, `send email|webhook`; e2e-services.sh checks `job sd:backup` in Jaeger.
 - Run: npx vitest run packages/server/src/tracing.test.ts; scripts/e2e-services.sh (Docker)
 - Decision: D-173 (core stays tracer-free; one span per job run / send).
 - Open: none.
-
-### faz-14/04a-real-services — done (cda6141)
-- Has: deploy/e2e/services.yml (keycloak 26 start-dev + realm import, prometheus 3, jaeger 1.64), keycloak-realm.json, prometheus.yml; scripts/e2e-services.sh (nightly e2e job) + scripts/e2e-sso.mjs (Playwright, host rule keycloak→127.0.0.1); docs sign-in.md, deploy.md
-- Next step uses: server tracing.ts (Tracer.start/enter/end, wrapDb), core jobs/runner.ts (runSystem, scheduled), core notify/outbox drain + webhook.ts (headers), e2e-services.sh Jaeger check (check_traces)
-- Run: scripts/e2e-services.sh (after dockerd and docker build -t specdesk:dev)
-- Decision: D-172
-- Open: otel/opentelemetry-collector image did not start here (binary wants a missing loader); Jaeger used instead
 
 ## Tried and dropped
 - (none)

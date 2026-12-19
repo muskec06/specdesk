@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–13 done, Phase 14 in docs/steps/faz-14)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–14 done, Phase 15 in docs/steps/faz-15)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -99,6 +99,11 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Phase 14 — Release 0.2:** release notes and version, product acceptance re-check
   (speed, eval), a security pass, OIDC/metrics/tracing against real open-source servers in
   the nightly e2e, a release candidate build. Publishing waits for the user's decisions.
+- **Phase 15 — Collaboration (D-175):** comments with mentions, assignments with due dates,
+  one activity timeline per record, live updates across server processes, the same actions
+  for agents. Other candidates, for later or instead: search and saved views (full-text
+  search, per-user views, bulk edit, import UI), mobile/offline (installable PWA), a third
+  reference app (helpdesk or CRM) with a weaker-model eval.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,
