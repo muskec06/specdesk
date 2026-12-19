@@ -63,3 +63,10 @@ Older handoff notes of Phase 13 (moved from STATUS.md).
 - Run: npx vitest run packages/core/src/migrate/upgrade.test.ts packages/cli/src/db.test.ts
 - Decision: D-166 (check only; apply stays db apply / serve --migrate)
 - Open: no downgrades; fixture covers platform schema 1 only (later versions via ensurePlatformSchema)
+
+### faz-13/06-phase-13-e2e-and-plan — done (5cb5056)
+- Has: scripts/e2e-oidc-provider.mjs (mock OIDC: discovery, JWKS, authorize, token with PKCE, /stats), deploy/e2e/replicas.yml (OIDC_*, backup every minute), scripts/e2e-replicas.sh steps 4-5; phase-end report; docs/steps/faz-14 (Release 0.2)
+- Next step uses: CHANGELOG.md (Unreleased + platform schema table), docs/history/faz-10..13, package.json versions, cli version.ts
+- Run: scripts/e2e-replicas.sh (after dockerd and docker build -t specdesk:dev)
+- Decision: D-167
+- Open: release questions (license, GHCR/npm, docs hosting, tags) still with the user; 14/05 needs them before publishing
