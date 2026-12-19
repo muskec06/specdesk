@@ -23,6 +23,7 @@ x-specdesk-event: purchase_order.approve
 x-specdesk-delivery: 01a27e6d-…          # the same on every retry
 x-specdesk-timestamp: 1797408000
 x-specdesk-signature: sha256=5d1c…
+traceparent: 00-4bf9…-00f0…-01           # only with tracing on (see Deploy)
 
 {"id":"01a27e6d-…","event":"purchase_order.approve","app":"purchasing","tenant":"…",
  "object":"purchase_order","record_id":"…","version":3,"record":{…}}

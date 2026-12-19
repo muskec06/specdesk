@@ -87,6 +87,8 @@ export interface WebhookOptions extends DrainOptions {
   /** Seconds before a request is abandoned (default 10). */
   timeoutSeconds?: number;
   fetch?: typeof fetch;
+  /** The W3C `traceparent` of the current send span, sent along (faz-14/04b). */
+  traceparent?: () => string | undefined;
 }
 
 async function checkHost(url: URL): Promise<void> {
@@ -139,6 +141,8 @@ export function drainWebhooks(
         'x-specdesk-delivery': r.id,
         'x-specdesk-timestamp': timestamp,
       };
+      const traceparent = opts.traceparent?.();
+      if (traceparent) headers['traceparent'] = traceparent;
       if (w.secretEnv) {
         const secret = env[w.secretEnv];
         if (!secret) throw new PermanentError(`${w.secretEnv} is not set (webhook ${w.name})`);

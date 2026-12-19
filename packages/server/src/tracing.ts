@@ -163,6 +163,37 @@ export class Tracer {
     await this.flush();
   }
 
+  /**
+   * Runs background work (a job run, an outbox send) in a span, a root span outside a
+   * request; `error` names a
+   * failure the work returned. The core `Trace` hook (faz-14/04b).
+   */
+  trace = async <T>(
+    name: string,
+    attributes: Record<string, Attr>,
+    run: () => Promise<T>,
+    error?: (result: T) => string | undefined,
+  ): Promise<T> => {
+    const span = this.start(name, 'internal', undefined, attributes);
+    try {
+      const result = await this.enter(span, run);
+      const failed = error?.(result);
+      if (failed) span.error = failed.split('\n')[0]!;
+      return result;
+    } catch (e) {
+      span.error = (e instanceof Error ? e.message : String(e)).split('\n')[0]!;
+      throw e;
+    } finally {
+      this.end(span);
+    }
+  };
+
+  /** The W3C `traceparent` of the current span, for an outgoing request. */
+  traceparent(): string | undefined {
+    const s = this.current();
+    return s ? `00-${s.traceId}-${s.spanId}-01` : undefined;
+  }
+
   /** Wraps a database so each statement inside a request becomes a client span. */
   wrapDb(db: Db): Db {
     const statement = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 1000);

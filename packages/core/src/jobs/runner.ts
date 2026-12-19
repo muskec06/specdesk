@@ -8,6 +8,7 @@
 import { nextRun, parseCron, type JobDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
+import type { Trace } from '../db/trace.js';
 import { createRecordService, type Ctx } from '../data/records.js';
 import { uuidv7 } from '../data/uuid.js';
 import type { HookRecords, Hooks } from '../hooks/types.js';
@@ -71,6 +72,8 @@ export interface JobRunnerOptions {
   notifier?: Notifier;
   /** Time source (tests pass a fake clock). */
   clock?: () => Date;
+  /** Wraps each job run (one per tenant) and system job run in a span (faz-14/04b). */
+  trace?: Trace;
   /** Lease holder name; unique per process. */
   owner?: string;
   /** How long a lease is held at most. */
@@ -85,6 +88,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
   const leaseMs = o.leaseMs ?? 10 * 60_000;
   const app = o.model.app.name;
   const notifier = o.notifier ?? createNotifier();
+  const trace: Trace = o.trace ?? ((_name, _attributes, run) => run());
   const defs = new Map((o.model.app.jobs ?? []).map((j) => [j.name, j]));
   let timer: ReturnType<typeof setInterval> | undefined;
   let running: Promise<void> | undefined;
@@ -131,37 +135,54 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
     );
     const out: JobRun[] = [];
     for (const { id: tenantId } of tenants) {
-      const started = Date.now();
-      let error: string | undefined;
-      let attempts = 0;
-      for (; attempts < 2;) {
-        attempts++;
-        try {
-          await once(def, tenantId, now);
-          error = undefined;
-          break;
-        } catch (e) {
-          error = firstLine(e);
-        }
-      }
-      const run: JobRun = {
-        job: def.name,
-        tenantId,
-        status: error === undefined ? 'ok' : 'failed',
-        attempts,
-      };
-      if (error !== undefined) run.error = error;
-      await o.db.query(sql`INSERT INTO sd_core.job_runs
-        (id, app, name, tenant_id, started_at, duration_ms, status, attempts, error)
-        VALUES (${uuidv7()}, ${app}, ${def.name}, ${tenantId}, ${now.toISOString()},
-          ${Date.now() - started}, ${run.status}, ${attempts}, ${error ?? null})`);
+      const run = await trace(
+        `job ${def.name}`,
+        { 'specdesk.job': def.name, 'specdesk.tenant_id': tenantId },
+        async () => {
+          const started = Date.now();
+          let error: string | undefined;
+          let attempts = 0;
+          for (; attempts < 2;) {
+            attempts++;
+            try {
+              await once(def, tenantId, now);
+              error = undefined;
+              break;
+            } catch (e) {
+              error = firstLine(e);
+            }
+          }
+          const run: JobRun = {
+            job: def.name,
+            tenantId,
+            status: error === undefined ? 'ok' : 'failed',
+            attempts,
+          };
+          if (error !== undefined) run.error = error;
+          await o.db.query(sql`INSERT INTO sd_core.job_runs
+            (id, app, name, tenant_id, started_at, duration_ms, status, attempts, error)
+            VALUES (${uuidv7()}, ${app}, ${def.name}, ${tenantId}, ${now.toISOString()},
+              ${Date.now() - started}, ${run.status}, ${attempts}, ${error ?? null})`);
+          return run;
+        },
+        (r) => r.error,
+      );
       out.push(run);
     }
     return out;
   }
 
   /** A system job: one attempt plus one retry, logged without a tenant. */
-  async function runSystem(job: SystemJob, now: Date): Promise<JobRun[]> {
+  function runSystem(job: SystemJob, now: Date): Promise<JobRun[]> {
+    return trace(
+      `job ${job.name}`,
+      { 'specdesk.job': job.name },
+      () => runSystemOnce(job, now),
+      (r) => r[0]?.error,
+    );
+  }
+
+  async function runSystemOnce(job: SystemJob, now: Date): Promise<JobRun[]> {
     const started = Date.now();
     let error: string | undefined;
     let attempts = 0;

@@ -242,15 +242,19 @@ export async function serveCommand(
   // Scheduled jobs (D-078): every serve process ticks; the lease lets one run a due job.
   // Scheduled backups (faz-13/02) are a system job: the same lease, one process writes.
   const backup = config.backup;
+  // Background work runs in its own spans, with its statements inside (faz-14/04b).
+  const workDb = tracer ? tracer.wrapDb(db) : db;
+  const trace = tracer ? { trace: tracer.trace } : {};
   const runner = createJobRunner({
-    db,
+    db: workDb,
+    ...trace,
     model,
     jobs: await loadJobs(dir, model),
     hooks,
     ...(backup
       ? {
           system: [
-            scheduledBackup(db, model, {
+            scheduledBackup(workDb, model, {
               ...backup,
               files,
               ...(opts.version ? { specdesk: opts.version } : {}),
@@ -269,7 +273,8 @@ export async function serveCommand(
   // Notification emails (faz-11/01): queued in the outbox, sent by every serve process.
   const sender = config.mail ? smtpSender(config.mail) : undefined;
   const mailer = sender
-    ? startMailer(db, sender, {
+    ? startMailer(workDb, sender, {
+        ...trace,
         ...(config.publicUrl ? { publicUrl: config.publicUrl } : {}),
         onError: (e) => console.error(`mail: ${(e as Error).message}`),
       })
@@ -278,8 +283,10 @@ export async function serveCommand(
   const hookLoop = model.app.webhooks?.length
     ? startLoop(
         () =>
-          drainWebhooks(db, model, {
+          drainWebhooks(workDb, model, {
             env,
+            ...trace,
+            ...(tracer ? { traceparent: () => tracer.traceparent() } : {}),
             allowPrivate: config.webhookAllowPrivate ?? false,
           }),
         { onError: (e) => console.error(`webhooks: ${(e as Error).message}`) },

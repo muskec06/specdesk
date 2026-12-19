@@ -43,4 +43,19 @@ sys.exit(0 if server and inside else 1)
 for _ in $(seq 1 30); do traces | check_traces && break; sleep 2; done
 traces | check_traces
 echo "services: Jaeger received request spans with database spans inside"
-echo "e2e services ok: Keycloak sign-in, Prometheus scrape, OTLP traces"
+
+# 4. A scheduled job run (the minutely backup) is a root span with its statements inside.
+check_job() {
+  python3 -c '
+import json, sys
+spans = [s for t in json.load(sys.stdin)["data"] for s in t["spans"]]
+jobs = {s["spanID"] for s in spans if s["operationName"] == "job sd:backup"}
+inside = [s for s in spans if any(r["spanID"] in jobs for r in s["references"])]
+sys.exit(0 if jobs and inside else 1)
+'
+}
+job_traces() { curl -fsS "http://127.0.0.1:16686/api/traces?service=specdesk-e2e&operation=job%20sd%3Abackup&limit=5"; }
+for _ in $(seq 1 60); do job_traces | check_job && break; sleep 3; done
+job_traces | check_job
+echo "services: Jaeger received a backup job span with database spans inside"
+echo "e2e services ok: Keycloak sign-in, Prometheus scrape, OTLP traces, job spans"

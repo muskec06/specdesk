@@ -6,6 +6,7 @@
  */
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
+import type { Trace } from '../db/trace.js';
 
 export interface MailMessage {
   to: string;
@@ -46,6 +47,8 @@ export interface DrainOptions {
   backoff?: (attempt: number) => number;
   /** Rows per call (default 20). */
   batch?: number;
+  /** Wraps each send in a span (faz-14/04b). */
+  trace?: Trace;
 }
 
 export interface DrainResult {
@@ -90,7 +93,23 @@ export async function drainChannel(
     RETURNING *`);
   const out: DrainResult = { sent: 0, retried: 0, failed: 0 };
   // Oldest first, so a receiver sees the events of one record in order.
+  const trace: Trace = opts.trace ?? ((_name, _attributes, run) => run());
   for (const r of [...rows].sort((a, b) => a.id.localeCompare(b.id))) {
+    await trace(
+      `send ${channel}`,
+      {
+        'specdesk.outbox.channel': channel,
+        'specdesk.outbox.id': r.id,
+        'specdesk.outbox.attempt': r.attempts + 1,
+      },
+      () => send(r),
+      (error) => error,
+    );
+  }
+  return out;
+
+  /** Delivers one row and records the outcome; returns the error, if any. */
+  async function send(r: OutboxRow): Promise<string | undefined> {
     try {
       const response = (await deliver(r)) ?? null;
       await db.query(sql`UPDATE sd_core.outbox
@@ -98,6 +117,7 @@ export async function drainChannel(
           last_error = NULL, response = ${response}
         WHERE id = ${r.id}`);
       out.sent++;
+      return undefined;
     } catch (e) {
       const attempts = r.attempts + 1;
       const error = (e instanceof Error ? e.message : String(e)).slice(0, 500);
@@ -110,9 +130,9 @@ export async function drainChannel(
         WHERE id = ${r.id}`);
       if (done) out.failed++;
       else out.retried++;
+      return error;
     }
   }
-  return out;
 }
 
 /** Sends the due email rows once. */

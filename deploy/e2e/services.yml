@@ -20,6 +20,10 @@ services:
       METRICS_TOKEN: e2e-metrics-token
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
       OTEL_SERVICE_NAME: specdesk-e2e
+      # A backup every minute gives the trace check a job run (faz-14/04b).
+      BACKUP_DIR: /data/backups
+      BACKUP_SCHEDULE: '* * * * *'
+      BACKUP_KEEP: '2'
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     command:

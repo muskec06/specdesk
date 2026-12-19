@@ -2,7 +2,17 @@
 import { createServer as httpServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { applyMigration, createPlatform, sql, testDb, toPhysical, type Db } from '@specdesk/core';
+import {
+  applyMigration,
+  createJobRunner,
+  createPlatform,
+  createRecordService,
+  drainWebhooks,
+  sql,
+  testDb,
+  toPhysical,
+  type Db,
+} from '@specdesk/core';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -29,6 +39,7 @@ const attr = (s: OtlpSpan, key: string) => {
 let db: Db;
 let model: SpecModel;
 let token = '';
+let ctx = { tenantId: '', userId: '', roles: ['buyer'] };
 let tracer: Tracer;
 let app: FastifyInstance;
 
@@ -53,6 +64,7 @@ beforeAll(async () => {
   const t = await pf.createTenant('Acme');
   const u = await pf.createUser({ email: 'ann@x.test', password: 'pw-ann-123' });
   await pf.addMember(t.id, u.id, ['buyer']);
+  ctx = { tenantId: t.id, userId: u.id, roles: ['buyer'] };
   token = (await pf.issueToken(t.id, u.id, { kind: 'session' })).token;
   tracer = new Tracer({
     url,
@@ -135,6 +147,95 @@ describe('tracing (faz-13/03b)', () => {
     await t.close();
     expect(t.dropped).toBe(1);
     expect(errors).toHaveLength(1);
+  });
+
+  it('traces job runs with their statements and marks a failed run (faz-14/04b)', async () => {
+    received.length = 0;
+    const work = tracer.wrapDb(db);
+    let now = Date.now();
+    const runner = createJobRunner({
+      db: work,
+      model,
+      jobs: new Map(),
+      trace: tracer.trace,
+      system: [
+        {
+          name: 'sd:ok',
+          cron: '* * * * *',
+          run: async () => void (await work.query(sql`SELECT 7`)),
+        },
+        {
+          name: 'sd:bad',
+          cron: '* * * * *',
+          run: () => Promise.reject(new Error('disk full\nmore')),
+        },
+      ],
+      clock: () => new Date(now),
+    });
+    await runner.tick(); // registers both jobs, due next minute
+    now += 120_000;
+    const runs = await runner.tick();
+    expect(runs.map((r) => r.status)).toEqual(['ok', 'failed']);
+    await tracer.flush();
+    const all = spans();
+    const ok = all.find((s) => s.name === 'job sd:ok')!;
+    const bad = all.find((s) => s.name === 'job sd:bad')!;
+    expect(ok.parentSpanId).toBeUndefined();
+    expect(ok.kind).toBe(1);
+    expect(ok.status.code).toBe(0);
+    expect(attr(ok, 'specdesk.job')).toBe('sd:ok');
+    const inside = all.filter((s) => s.parentSpanId === ok.spanId);
+    expect(inside.map((s) => attr(s, 'db.statement'))).toContain('SELECT 7');
+    expect(inside.some((s) => /INSERT INTO sd_core\.job_runs/.test(attr(s, 'db.statement')))).toBe(
+      true,
+    );
+    expect(bad.status).toEqual({ code: 2, message: 'disk full' });
+    // The lease statements of the tick run outside any job: no spans.
+    expect(all.some((s) => /UPDATE sd_core\.jobs/.test(attr(s, 'db.statement') ?? ''))).toBe(false);
+  });
+
+  it('traces webhook sends and sends traceparent along (faz-14/04b)', async () => {
+    const hits: Record<string, unknown>[] = [];
+    let status = 503;
+    const receiver = httpServer((req, res) => {
+      hits.push(req.headers);
+      req.resume();
+      req.on('end', () => res.writeHead(status).end());
+    });
+    await new Promise<void>((r) => receiver.listen(0, '127.0.0.1', r));
+    const m: SpecModel = {
+      ...model,
+      app: {
+        ...model.app,
+        webhooks: [{ name: 'erp', url: '${ERP_URL}/po', on: ['supplier.insert'] }],
+      },
+    };
+    await createRecordService(db, m).insert(ctx, 'supplier', { supplier_name: 'Traced' });
+    const opts = {
+      env: { ERP_URL: `http://127.0.0.1:${(receiver.address() as AddressInfo).port}` },
+      allowPrivate: true,
+      backoff: () => 0,
+      trace: tracer.trace,
+      traceparent: () => tracer.traceparent(),
+    };
+    received.length = 0;
+    expect(await drainWebhooks(tracer.wrapDb(db), m, opts)).toMatchObject({ retried: 1 });
+    status = 200;
+    expect(await drainWebhooks(tracer.wrapDb(db), m, opts)).toMatchObject({ sent: 1 });
+    await new Promise((r) => receiver.close(r));
+    await tracer.flush();
+    const [s1, s2] = spans().filter((s) => s.name === 'send webhook') as [OtlpSpan, OtlpSpan];
+    const sends = [s1, s2];
+    expect(spans().filter((s) => s.name === 'send webhook')).toHaveLength(2);
+    expect(s1.status).toEqual({ code: 2, message: '503' });
+    expect(s2.status.code).toBe(0);
+    expect(attr(s2, 'specdesk.outbox.attempt')).toBe('2');
+    for (const [i, s] of sends.entries())
+      expect(hits[i]!['traceparent']).toBe(`00-${s.traceId}-${s.spanId}-01`);
+    const statements = spans()
+      .filter((s) => s.parentSpanId === s2.spanId)
+      .map((s) => attr(s, 'db.statement'));
+    expect(statements.some((t) => /UPDATE sd_core\.outbox/.test(t))).toBe(true);
   });
 
   it('reads W3C traceparent', () => {

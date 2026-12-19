@@ -117,8 +117,16 @@ W3C `traceparent` header is continued, and the span carries the request id
 (`specdesk.request_id`). When the collector is down spans are dropped and the server log says
 so; requests are not slowed by it.
 
+Background work is traced too. Each scheduled job run is a root span `job <name>` (one per
+tenant for app jobs, with `specdesk.job` and `specdesk.tenant_id`; `job sd:backup` for
+scheduled backups), and each outbox delivery is a span `send email` or `send webhook`
+(`specdesk.outbox.id`, `specdesk.outbox.attempt`). Their database statements are inside, and a
+failed run or delivery is marked as an error with its first line. An outgoing webhook carries
+the send span's `traceparent`, so the receiver can continue the trace.
+
 A nightly test (`scripts/e2e-services.sh`, settings in `deploy/e2e/`) runs the compose example
-with Prometheus 3 scraping `/metrics` with `METRICS_TOKEN` and Jaeger receiving the traces.
+with Prometheus 3 scraping `/metrics` with `METRICS_TOKEN` and Jaeger receiving the traces,
+a minutely backup's job span included.
 
 ## Demo mode
 
