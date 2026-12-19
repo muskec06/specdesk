@@ -68,3 +68,11 @@ browser returns to the login page with "Sign-in with the identity provider faile
 server log names the check (`oidc: id_token is for another client (aud)`).
 
 Not supported yet: SAML, SCIM provisioning and roles from provider groups.
+
+## Sessions and other sites
+
+The browser session is an `HttpOnly`, `SameSite=Lax` cookie (`Secure` behind HTTPS). A write
+(POST, PUT, PATCH, DELETE) signed by that cookie is refused with `AU011` when the browser says
+it came from another site (`Sec-Fetch-Site`, or an `Origin` that is not this server's host), so
+a page on another site cannot act as a signed-in user. Scripts and integrations send their key
+as `Authorization: Bearer` and are not affected.

@@ -147,9 +147,18 @@ describe('outgoing webhooks (faz-11/02)', () => {
       '::1',
       'fd00::1',
       '::ffff:10.0.0.1',
+      '::ffff:7f00:1', // 127.0.0.1 as hex groups (faz-14/03a)
+      '[::ffff:a9fe:a9fe]', // 169.254.169.254
+      '64:ff9b::a00:1', // 10.0.0.1 through NAT64
     ])
       expect(isPrivateAddress(ip), ip).toBe(true);
-    for (const ip of ['8.8.8.8', '172.32.0.1', '2606:4700::1111'])
+    for (const ip of [
+      '8.8.8.8',
+      '172.32.0.1',
+      '2606:4700::1111',
+      '::ffff:808:808',
+      '64:ff9b::808:808',
+    ])
       expect(isPrivateAddress(ip), ip).toBe(false);
   });
 });

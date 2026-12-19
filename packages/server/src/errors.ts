@@ -52,6 +52,11 @@ export const API_CODES = {
     title: 'no account for this identity',
     hint: 'an admin adds the user, or sets OIDC_AUTO_CREATE to a role',
   },
+  AU011: {
+    status: 403,
+    title: 'cross-site request with the session cookie',
+    hint: 'call the API from the app itself, or send the token as Authorization: Bearer',
+  },
   AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
   AP002: {
     status: 428,
@@ -146,10 +151,18 @@ export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
   if (e instanceof QueryError) return { status: 422, errors: e.issues };
   if (e instanceof HookFailure)
     return { status: 422, errors: [{ target: e.target, code: e.code, message: e.detail }] };
+  // The hook's own message can name tables or paths: it goes to the log, not to the client.
   if (e instanceof HookError)
     return {
       status: 500,
-      errors: [{ target: e.object, code: 'AP501', message: e.message, hint: API_CODES.AP501.hint }],
+      errors: [
+        {
+          target: e.object,
+          code: 'AP501',
+          message: `hook ${e.hook} (${e.object} ${e.event}) failed`,
+          hint: API_CODES.AP501.hint,
+        },
+      ],
     };
   if (e instanceof DataError) {
     return {

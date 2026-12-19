@@ -52,9 +52,9 @@ type Res = { status: number; body: Record<string, any>; headers: Record<string, 
 async function call(
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   url: string,
-  opts: { token?: string; body?: unknown; cookie?: string } = {},
+  opts: { token?: string; body?: unknown; cookie?: string; headers?: Record<string, string> } = {},
 ): Promise<Res> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...opts.headers };
   if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
   if (opts.cookie) headers['cookie'] = opts.cookie;
   const r = await app.inject({
@@ -70,6 +70,45 @@ const login = (email: string, password: string, tenant?: string) =>
   call('POST', '/_auth/login', { body: { email, password, ...(tenant ? { tenant } : {}) } });
 
 describe('auth endpoints', () => {
+  it('refuses cookie-signed writes from another site (faz-14/03a)', async () => {
+    const r = await login('ann@x.test', 'correct horse');
+    const cookie = `sd_session=${r.body.data.token as string}`;
+    const body = { supplier_name: 'Cross Site' };
+    for (const headers of [
+      { 'sec-fetch-site': 'cross-site' },
+      { 'sec-fetch-site': 'same-site' },
+      { origin: 'https://evil.example' },
+      { origin: 'null' },
+    ]) {
+      const w = await call('POST', '/supplier', { cookie, body, headers });
+      expect(err(w), JSON.stringify(headers)).toBe('403 AU011 this request came from another site');
+    }
+    // Same origin, reads, and bearer tokens pass.
+    const same = await call('POST', '/supplier', {
+      cookie,
+      body,
+      headers: { 'sec-fetch-site': 'same-origin', origin: 'https://evil.example' },
+    });
+    expect(same.status, JSON.stringify(same.body)).toBe(201);
+    const host = await call('POST', '/supplier', {
+      cookie,
+      body: { supplier_name: 'Same Host' },
+      headers: { origin: 'http://localhost:80', host: 'localhost:80' },
+    });
+    expect(host.status).toBe(201);
+    const read = await call('GET', '/supplier', {
+      cookie,
+      headers: { 'sec-fetch-site': 'cross-site' },
+    });
+    expect(read.status).toBe(200);
+    const bearer = await call('POST', '/supplier', {
+      token: r.body.data.token as string,
+      body: { supplier_name: 'Bearer' },
+      headers: { 'sec-fetch-site': 'cross-site' },
+    });
+    expect(bearer.status).toBe(201);
+  });
+
   it('logs in with a session cookie and token, then logs out', async () => {
     const r = await login('ANN@x.test', 'correct horse');
     expect(r.status).toBe(200);

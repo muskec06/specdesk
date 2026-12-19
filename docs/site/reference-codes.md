@@ -225,6 +225,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AU008 | password sign-in is off | sign in with the identity provider (PASSWORD_LOGIN=false) |
 | AU009 | provider sign-in failed | try again; the server log names the failed check |
 | AU010 | no account for this identity | an admin adds the user, or sets OIDC_AUTO_CREATE to a role |
+| AU011 | cross-site request with the session cookie | call the API from the app itself, or send the token as Authorization: Bearer |
 
 ## AP — API
 

@@ -123,6 +123,28 @@ function tokenOf(req: FastifyRequest): string | undefined {
   return undefined;
 }
 
+const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/**
+ * A write signed by the session cookie but sent from another site (faz-14/03a): browsers
+ * say so in Sec-Fetch-Site; older ones only send Origin. Bearer tokens are never sent by a
+ * browser on its own, so they are not checked.
+ */
+export function crossSiteWrite(req: FastifyRequest): boolean {
+  if (!UNSAFE.has(req.method) || req.headers.authorization?.startsWith('Bearer ')) return false;
+  if (!(req.headers.cookie ?? '').includes(`${SESSION_COOKIE}=`)) return false;
+  const site = req.headers['sec-fetch-site'];
+  if (typeof site === 'string') return site !== 'same-origin' && site !== 'none';
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  try {
+    // URL drops a default port (:80, :443) on both sides.
+    return new URL(origin).host !== new URL(`${req.protocol}://${req.host}`).host;
+  } catch {
+    return true;
+  }
+}
+
 /** Version from the body or an `If-Match: "<n>"` header. */
 function versionOf(req: FastifyRequest, body: Record<string, unknown>): number | undefined {
   if (typeof body['version'] === 'number') return body['version'];
@@ -307,6 +329,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   await app.register(
     async (api) => {
       api.addHook('onRequest', async (req, reply) => {
+        if (crossSiteWrite(req))
+          throw new ApiError('cookie', 'AU011', 'this request came from another site');
         if (PUBLIC_ROUTES.has(req.routeOptions.url?.slice(API_PREFIX.length) ?? '')) return;
         const token = tokenOf(req);
         const ctx = token ? await platform.resolveToken(token) : undefined;

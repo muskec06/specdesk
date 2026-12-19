@@ -56,7 +56,13 @@ export function webhookSignature(secret: string, timestamp: string, body: string
 
 /** Loopback, private, link-local and other non-public addresses. */
 export function isPrivateAddress(ip: string): boolean {
-  const v = ip.toLowerCase().replace(/^::ffff:/, '');
+  let v = ip.toLowerCase().replace(/^\[|\]$/g, '');
+  // IPv4 inside IPv6 (mapped ::ffff:, NAT64 64:ff9b::), dotted or as two hex groups.
+  const m = /^(?:::ffff:|64:ff9b::)(?:0:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v);
+  if (m) {
+    const n = (parseInt(m[1]!, 16) << 16) | parseInt(m[2]!, 16);
+    v = [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
+  } else v = v.replace(/^(?:::ffff:|64:ff9b::)/, '');
   if (isIP(v) === 4) {
     const [a = 0, b = 0] = v.split('.').map(Number);
     return (
