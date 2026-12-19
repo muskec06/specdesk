@@ -5,7 +5,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 **Next step:** faz-14/03b
 **Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-18-faz-13-faz-sonu.md](reports/2026-12-18-faz-13-faz-sonu.md)
+**Last report:** [reports/2026-12-19-faz-14-ara.md](reports/2026-12-19-faz-14-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 
 ## Phases
@@ -35,7 +35,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-release-notes](steps/faz-14/01-release-notes.md) | done | 46e36cc |
 | [02-acceptance-recheck](steps/faz-14/02-acceptance-recheck.md) | done | adbb099 |
 | [03a-security-review](steps/faz-14/03a-security-review.md) | done | 11591c8 |
-| [03b-headers-and-audit](steps/faz-14/03b-headers-and-audit.md) | pending | |
+| [03b-headers-and-audit](steps/faz-14/03b-headers-and-audit.md) | done | f15def2 |
 | [04-real-services](steps/faz-14/04-real-services.md) | pending | |
 | [05-release-candidate](steps/faz-14/05-release-candidate.md) | pending | |
 | [06-phase-14-close](steps/faz-14/06-phase-14-close.md) | pending | |
