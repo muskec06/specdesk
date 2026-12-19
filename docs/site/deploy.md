@@ -168,6 +168,11 @@ specdesk upgrades an older database; an older specdesk refuses a newer database 
 changes nothing. Downgrades are not supported: go back by restoring a backup made by the older
 release.
 
+Upgrading from 0.1.0 is checked before each release: the 0.1.0 compose example, with data,
+started again by the new release's quick start keeps its data and sign-ins
+(`scripts/e2e-release.sh`). Each image carries its bill of materials (production
+dependencies, CycloneDX) at `/opt/specdesk/sbom.cdx.json`.
+
 1. Check what would change, with the new release and the app folder:
    `specdesk upgrade <app-dir> --check` (`--pglite <path>` or `DATABASE_URL`). It prints the
    platform schema found and the current one, the app migrations still to apply and how many are

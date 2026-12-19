@@ -12,6 +12,7 @@ RUN --mount=type=secret,id=ca,required=false \
   && pnpm -s build \
   && pnpm -s --filter @specdesk/ui build:app \
   && pnpm --filter @specdesk/cli deploy --legacy --prod /out \
+  && node scripts/sbom.mjs /out/sbom.cdx.json \
   && cd /out/node_modules/.pnpm \
   && find . -path '*@specdesk*' \( -name '*.test.*' -o -name '*.map' \) -delete \
   && find dejavu-fonts-ttf@*/node_modules/dejavu-fonts-ttf/ttf -type f \
@@ -20,9 +21,15 @@ RUN --mount=type=secret,id=ca,required=false \
 FROM node:22-alpine
 # Kept equal to packages/*/package.json by packages/cli/src/release.test.ts.
 ARG VERSION=0.2.0
+# Set by the release workflow (faz-14/05): the commit and the repository URL.
+ARG REVISION=unknown
+ARG SOURCE=
 LABEL org.opencontainers.image.title="specdesk" \
   org.opencontainers.image.version="${VERSION}" \
+  org.opencontainers.image.revision="${REVISION}" \
+  org.opencontainers.image.source="${SOURCE}" \
   org.opencontainers.image.licenses="AGPL-3.0-or-later"
+# The production dependencies as CycloneDX: /opt/specdesk/sbom.cdx.json.
 ENV NODE_ENV=production PORT=8080 HOST=0.0.0.0 FILES_DIR=/data/files
 WORKDIR /opt/specdesk
 COPY --from=build /out ./

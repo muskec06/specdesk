@@ -1,41 +1,105 @@
 name: release
-# Runs only when a version tag (v0.1.0, ...) is pushed. It checks, builds the docs site and
-# makes a GitHub release with the CHANGELOG section. Publishing the image to GHCR stays off
-# until the repository variable PUBLISH_IMAGE is 'true' (an outside service: user decision,
-# D-132). npm publishing is not part of this workflow yet.
+# The release build (faz-14/05). On a version tag (v0.2.0, ...) it builds and checks
+# everything and makes a GitHub release with the CHANGELOG section. On main (when release
+# files change) and by hand it is a dry run: the same build and checks, nothing published.
+# Publishing the image to GHCR stays off until the repository variable PUBLISH_IMAGE is
+# 'true'; npm publishing is not part of it (user decisions, D-132, docs/RELEASE.md).
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths:
+      - Dockerfile
+      - docker-compose.yml
+      - CHANGELOG.md
+      - '**/package.json'
+      - pnpm-lock.yaml
+      - scripts/sbom.mjs
+      - scripts/e2e-release.sh
+      - .github/workflows/release.yml
+  workflow_dispatch:
 permissions:
-  contents: write
-  packages: write
+  contents: read
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # e2e-release.sh builds the 0.1.0 commit too
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test
-      - name: Version matches the tag
-        run: test "v$(node -p "require('./packages/cli/package.json').version")" = "$GITHUB_REF_NAME"
-      - run: pnpm -s docs:build
-      - run: tar -czf docs-site.tar.gz docs-dist
+      - name: Version
+        id: v
+        run: |
+          v=$(node -p "require('./packages/cli/package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          grep -q "^## $v " CHANGELOG.md
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "v$v" = "$GITHUB_REF_NAME"; fi
+      - name: Docs site
+        run: pnpm -s docs:build && tar -czf docs-site.tar.gz docs-dist
+      - name: Image (version labels, SBOM inside)
+        run: |
+          docker build -q -t specdesk:dev -t "specdesk:${{ steps.v.outputs.version }}" \
+            --build-arg VERSION=${{ steps.v.outputs.version }} \
+            --build-arg REVISION=$GITHUB_SHA \
+            --build-arg SOURCE=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY .
+          docker image inspect specdesk:dev --format '{{json .Config.Labels}}' |
+            grep -q "\"org.opencontainers.image.version\":\"${{ steps.v.outputs.version }}\""
+          test "$(docker run --rm specdesk:dev --version)" = "${{ steps.v.outputs.version }}"
+      - name: SBOM and CLI package from the image
+        run: |
+          v=${{ steps.v.outputs.version }}
+          c=$(docker create specdesk:dev)
+          docker cp "$c:/opt/specdesk/sbom.cdx.json" "specdesk-$v.sbom.cdx.json"
+          mkdir pkg && docker cp "$c:/opt/specdesk" "pkg/specdesk-$v"
+          docker rm "$c" >/dev/null
+          tar -czf "specdesk-cli-$v-linux-x64.tar.gz" -C pkg "specdesk-$v"
+          test "$(node "pkg/specdesk-$v/bin/specdesk.js" --version)" = "$v"
+          node -e "const b=require('./specdesk-$v.sbom.cdx.json'); if (b.components.length < 100) process.exit(1)"
+      - name: Clean machine (quick start) and upgrade from 0.1.0
+        run: scripts/e2e-release.sh
       - name: Release notes from CHANGELOG.md
         run: |
-          awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          awk -v v="${{ steps.v.outputs.version }}" '$0 ~ "^## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           test -s notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ steps.v.outputs.version }}
+          path: |
+            docs-site.tar.gz
+            specdesk-*.tar.gz
+            specdesk-*.sbom.cdx.json
+            notes.md
+          retention-days: 14
+  publish:
+    # Only on a version tag; a dry run stops after `build`.
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'release-*', merge-multiple: true }
       - env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "$GITHUB_REF_NAME" docs-site.tar.gz --title "specdesk $GITHUB_REF_NAME" --notes-file notes.md
+        run: |
+          gh release create "$GITHUB_REF_NAME" docs-site.tar.gz specdesk-*.tar.gz specdesk-*.sbom.cdx.json \
+            --title "specdesk $GITHUB_REF_NAME" --notes-file notes.md
       - name: Image to GHCR (only when PUBLISH_IMAGE is 'true')
         if: vars.PUBLISH_IMAGE == 'true'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
+          v=${GITHUB_REF_NAME#v}
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build -t "$image:${GITHUB_REF_NAME#v}" -t "$image:latest" .
-          docker push "$image:${GITHUB_REF_NAME#v}"
+          docker build -t "$image:$v" -t "$image:latest" --build-arg VERSION=$v \
+            --build-arg REVISION=$GITHUB_SHA --build-arg SOURCE=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY .
+          docker push "$image:$v"
           docker push "$image:latest"

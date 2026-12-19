@@ -27,4 +27,12 @@ describe('release', () => {
     const missing = SETTINGS.map((s) => s.env).filter((env) => !changelog.includes(`\`${env}\``));
     expect(missing).toEqual([]);
   });
+
+  it('publishes only from a version tag and ships the SBOM in the image (faz-14/05)', () => {
+    const wf = read('.github/workflows/release.yml');
+    const publish = wf.slice(wf.indexOf('\n  publish:'));
+    expect(publish).toContain("if: github.ref_type == 'tag'");
+    expect(wf.slice(0, wf.indexOf('\n  publish:'))).not.toMatch(/gh release create|docker push/);
+    expect(read('Dockerfile')).toContain('node scripts/sbom.mjs /out/sbom.cdx.json');
+  });
 });
