@@ -23,3 +23,10 @@ Older handoff notes of Phase 14 (moved from STATUS.md).
 - Run: npx vitest run packages/server/src/auth.test.ts packages/server/src/errors.test.ts
 - Decision: D-170 (incl. accepted risks: DNS rebinding for webhooks, studio hook writes)
 - Open: dashboard-kpi agent overwrite via spec_patch set (faz-14/02) not changed: the patch names the replaced path
+
+### faz-14/03b-headers-and-audit — done (f15def2)
+- Has: server app.ts `UI_CSP` + onSend hook (CSP and X-Frame-Options on HTML; nosniff, Referrer-Policy on all); ui-smoke/ui-visual fail on CSP console errors (axe via evaluate); scripts/licenses.mjs; ci.yml job `deps` (pnpm audit --prod --audit-level high, licenses); interim report 2026-12-19-faz-14-ara.md
+- Next step uses: deploy/e2e/replicas.yml, scripts/e2e-replicas.sh, e2e-oidc-provider.mjs (to swap for Keycloak), server tracing.ts (jobs/outbox spans), metrics.ts
+- Run: node scripts/licenses.mjs && pnpm audit --prod --audit-level high
+- Decision: D-171
+- Open: audit depends on the npm registry being up (a CI outage shows as red deps job)

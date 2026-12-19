@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-14/05
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-14/06
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-ara.md](reports/2026-12-19-faz-14-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 
@@ -38,10 +38,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03b-headers-and-audit](steps/faz-14/03b-headers-and-audit.md) | done | f15def2 |
 | [04a-real-services](steps/faz-14/04a-real-services.md) | done | cda6141 |
 | [04b-trace-jobs-outbox](steps/faz-14/04b-trace-jobs-outbox.md) | done | cb690f1 |
-| [05-release-candidate](steps/faz-14/05-release-candidate.md) | pending | |
+| [05-release-candidate](steps/faz-14/05-release-candidate.md) | done | 774682a |
 | [06-phase-14-close](steps/faz-14/06-phase-14-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-14/05-release-candidate — done (774682a)
+- Has: .github/workflows/release.yml (build job = dry run on main/by hand and tag build; tag-only publish job), scripts/sbom.mjs (CycloneDX, in the image), scripts/e2e-release.sh (0.1.0 → 0.2.0 upgrade on fresh clones, quick start from nothing), docs/RELEASE.md (checklist, user decisions).
+- Next step uses: docs/RELEASE.md decision table; release dry-run result in Actions.
+- Run: scripts/e2e-release.sh (Docker; SPECDESK_BUILD_CA behind a proxy)
+- Decision: D-174.
+- Open: publishing waits for the user's answers (license, registry, npm, docs hosting, tag). CLI tarball is linux-x64 only (native bindings).
 
 ### faz-14/04b-trace-jobs-outbox — done (cb690f1)
 - Has: core db/trace.ts (`Trace`), runner + drainChannel `trace` option, WebhookOptions.traceparent; server Tracer.trace / traceparent(); serve wires them with tracer.wrapDb.
@@ -56,13 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: scripts/e2e-services.sh (after dockerd and docker build -t specdesk:dev)
 - Decision: D-172
 - Open: otel/opentelemetry-collector image did not start here (binary wants a missing loader); Jaeger used instead
-
-### faz-14/03b-headers-and-audit — done (f15def2)
-- Has: server app.ts `UI_CSP` + onSend hook (CSP and X-Frame-Options on HTML; nosniff, Referrer-Policy on all); ui-smoke/ui-visual fail on CSP console errors (axe via evaluate); scripts/licenses.mjs; ci.yml job `deps` (pnpm audit --prod --audit-level high, licenses); interim report 2026-12-19-faz-14-ara.md
-- Next step uses: deploy/e2e/replicas.yml, scripts/e2e-replicas.sh, e2e-oidc-provider.mjs (to swap for Keycloak), server tracing.ts (jobs/outbox spans), metrics.ts
-- Run: node scripts/licenses.mjs && pnpm audit --prod --audit-level high
-- Decision: D-171
-- Open: audit depends on the npm registry being up (a CI outage shows as red deps job)
 
 ## Tried and dropped
 - (none)
