@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** An in-memory AppSource for UI tests: canned records, simple eq filters, sort and paging. */
-import { acceptsFile, formatSize, type SpecModel } from '@specdesk/spec/browser';
+import { acceptsFile, formatSize, searchFields, type SpecModel } from '@specdesk/spec/browser';
 import { isSeq, parseDocument, type Scalar, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
 import type {
@@ -114,11 +114,26 @@ const SKIP = new Set([
   'min',
   'max',
   '_assigned',
+  'q',
 ]);
 
-/** Rows matching the filter parameters (eq, ne, in, like, gt/gte/lt/lte as text). */
-function filtered(rows: DocLike[], p: URLSearchParams): DocLike[] {
+/**
+ * Rows matching the filter parameters (eq, ne, in, like, gt/gte/lt/lte as text) and `q=`
+ * like the server (D-186): every word in one of `search` fields, no case; title starts first.
+ */
+function filtered(rows: DocLike[], p: URLSearchParams, search: string[] = []): DocLike[] {
   let out = [...rows];
+  const words = (p.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length) {
+    const low = (r: DocLike, f: string) => String(r[f] ?? '').toLowerCase();
+    out = out.filter((r) => words.every((w) => search.some((f) => low(r, f).includes(w))));
+    const phrase = words.join(' ');
+    const rank = (r: DocLike) => {
+      const t = low(r, search[0] ?? '');
+      return t.startsWith(phrase) ? 0 : t.includes(phrase) ? 1 : 2;
+    };
+    if (!p.has('sort')) out.sort((a, b) => rank(a) - rank(b));
+  }
   for (const [k, v] of p) {
     if (SKIP.has(k)) continue;
     const [, field = k, op = 'eq'] = /^(\w+)\[(\w+)\]$/.exec(k) ?? [];
@@ -286,6 +301,10 @@ export function fakeSource(o: FakeOptions): FakeSource {
   };
 
   const records = o.records ?? {};
+  const searchOf = (object: string): string[] => {
+    const def = o.model.objects.find((d) => d.name === object);
+    return def ? searchFields(def) : [];
+  };
   const me = (): Me => ({
     user: fakeUser,
     tenant_id: 't1',
@@ -469,7 +488,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
       src.calls.push(`${object}?${query}`);
       if (src.listError) return Promise.reject(src.listError);
       const p = new URLSearchParams(query);
-      let rows = filtered(records[object] ?? [], p);
+      let rows = filtered(records[object] ?? [], p, searchOf(object));
       if (p.get('_assigned') === 'me')
         rows = rows.filter((r) =>
           (src.assignmentStore[`${object}/${r.id}`] ?? []).some(
@@ -494,7 +513,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     aggregate(object, query) {
       src.calls.push(`${object}/_aggregate?${query}`);
       const p = new URLSearchParams(query);
-      const rows = filtered(records[object] ?? [], p);
+      const rows = filtered(records[object] ?? [], p, searchOf(object));
       const measures = [...p].filter(([k]) => ['count', 'sum', 'avg', 'min', 'max'].includes(k));
       if (!measures.length) measures.push(['count', '']);
       const group = p.get('group');

@@ -8,6 +8,8 @@ import {
   pageQuery,
   parseFilters,
   removeFilter,
+  searchOf,
+  setSearch,
   sortOf,
   toggleSort,
 } from './filters.js';
@@ -30,6 +32,15 @@ describe('list query helpers', () => {
     expect(parseFilters(q2)[1]).toEqual({ field: 'notes', op: 'like', value: 'rush job' });
     expect(removeFilter(q2, 0)).toBe('sort=a&notes[like]=rush+job');
     expect(removeFilter(q2)).toBe('sort=a');
+  });
+
+  it('reads and writes the search, back to the first page (faz-16/01b)', () => {
+    const q = 'status=draft&q=steel+bolt&offset=50';
+    expect(parseFilters(q)).toEqual([{ field: 'status', op: 'eq', value: 'draft' }]);
+    expect(searchOf(q)).toBe('steel bolt');
+    expect(setSearch(q, ' nut ')).toBe('status=draft&q=nut');
+    expect(setSearch(q, '  ')).toBe('status=draft');
+    expect(removeFilter(q)).toBe('q=steel+bolt');
   });
 
   it('cycles the sort of one column', () => {

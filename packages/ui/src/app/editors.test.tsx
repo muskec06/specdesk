@@ -66,7 +66,7 @@ const options = () =>
     .map((o) => o.textContent);
 
 describe('link picker', () => {
-  it('searches the title field and picks with the keyboard', async () => {
+  it('searches the search fields and picks with the keyboard', async () => {
     const source = setup('/item/i1');
     await screen.findByRole('heading', { name: 'Bolt M10' });
     const box = screen.getByRole('combobox', { name: 'Default supplier' });
@@ -74,7 +74,7 @@ describe('link picker', () => {
     await waitFor(() => expect(options()).toEqual(['Acme ToolsSUP-00001', 'Bolt & CoSUP-00002']));
     await userEvent.type(box, 'bolt');
     await waitFor(() => expect(options()).toEqual(['Bolt & CoSUP-00002']));
-    expect(source.calls).toContain('supplier?supplier_name[like]=bolt&limit=10');
+    expect(source.calls).toContain('supplier?q=bolt&limit=10');
     await userEvent.keyboard('{Enter}');
     expect(box).toHaveProperty('value', 'Bolt & Co');
     expect(box.getAttribute('aria-expanded')).toBe('false');
@@ -122,7 +122,11 @@ describe('link picker', () => {
   });
 
   it('builds search queries', () => {
-    expect(pickQuery('supplier_name', ' a&b ')).toBe('supplier_name[like]=a%26b&limit=10');
+    const supplier = model.objects.find((o) => o.name === 'supplier')!;
+    expect(pickQuery(supplier, ' a&b ')).toBe('q=a%26b&limit=10');
+    const bare = { ...supplier, fields: [], title_field: 'code' };
+    Reflect.deleteProperty(bare, 'naming');
+    expect(pickQuery(bare, 'x', 'active=true')).toBe('active=true&code[like]=x&limit=10');
     expect(pickQuery(undefined, '')).toBe('limit=10');
   });
 });

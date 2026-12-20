@@ -15,7 +15,7 @@ export interface Filter {
   value: string;
 }
 
-const RESERVED_KEYS = new Set(['sort', 'limit', 'offset']);
+const RESERVED_KEYS = new Set(['sort', 'limit', 'offset', 'q']);
 /** Not filters: paging, sort and view state of the page (`_at`, `_mode`, ...). */
 const RESERVED = { has: (k: string) => RESERVED_KEYS.has(k) || k.startsWith('_') };
 const ORDERED: FilterOp[] = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'null'];
@@ -85,6 +85,20 @@ export function removeFilter(query: string, index?: number): string {
     next.append(k, v);
   }
   return text(next);
+}
+
+/** The words of `q=` (faz-16/01b), as typed. */
+export function searchOf(query: string): string {
+  return params(query).get('q') ?? '';
+}
+
+/** Sets or clears `q=` and goes back to the first page; blanks only clear it. */
+export function setSearch(query: string, words: string): string {
+  const p = params(query);
+  p.delete('offset');
+  if (words.trim()) p.set('q', words.trim());
+  else p.delete('q');
+  return text(p);
 }
 
 /** The list shows only records with an open assignment for the user (`_assigned=me`). */

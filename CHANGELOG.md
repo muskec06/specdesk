@@ -26,6 +26,8 @@ Phase 16 (search and views):
 - `q=<words>` on lists, exports and aggregates: every word in one of the object's search
   fields (`search: [fields]`, default record name, title and text fields), best title
   matches first unless sorted.
+- A search box above every list (`/` focuses it, Esc clears it); link pickers search with
+  `q=` too.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

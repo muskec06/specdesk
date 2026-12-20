@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { searchFields, type ObjectDef } from '@specdesk/spec/browser';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
@@ -39,13 +40,13 @@ export interface LinkPickerProps {
 export const PICK_LIMIT = 10;
 
 /**
- * The query a picker search sends: the link field's filter, then `like` on the title field
- * (or record number).
+ * The query a picker search sends: the link field's filter, then `q=` over the target's
+ * search fields (faz-16/01b), or `like` on the title field (or record number) without any.
  */
-export function pickQuery(titleField: string | undefined, search: string, filter?: string): string {
+export function pickQuery(def: ObjectDef | undefined, search: string, filter?: string): string {
   const s = search.trim();
-  const key = titleField ?? 'record_name';
-  const parts = [filter, s ? `${key}[like]=${encodeURIComponent(s)}` : '', `limit=${PICK_LIMIT}`];
+  const key = def && searchFields(def).length ? 'q' : `${def?.title_field ?? 'record_name'}[like]`;
+  const parts = [filter, s ? `${key}=${encodeURIComponent(s)}` : '', `limit=${PICK_LIMIT}`];
   return parts.filter(Boolean).join('&');
 }
 
@@ -82,7 +83,7 @@ export function LinkPicker({
           .slice(0, PICK_LIMIT)
           .map((m) => ({ id: m.id, title: m.full_name ?? m.email, sub: m.email }));
       }
-      const page = await source.list(target, pickQuery(def?.title_field, query, filter));
+      const page = await source.list(target, pickQuery(def, query, filter));
       return page.rows.map((d) => {
         const title = recordTitle(def, d);
         return { id: d.id, title, sub: title === d.record_name ? undefined : d.record_name };

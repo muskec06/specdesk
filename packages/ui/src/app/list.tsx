@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { can, type Field, type ObjectDef } from '@specdesk/spec/browser';
+import { can, searchFields, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   flexRender,
@@ -23,6 +23,8 @@ import {
   pageQuery,
   parseFilters,
   removeFilter,
+  searchOf,
+  setSearch,
   sortOf,
   toggleAssigned,
   toggleSort,
@@ -70,6 +72,67 @@ function valueText(field: Field | undefined, f: Filter, lang: Lang): string {
       .join(', ');
   }
   return f.value;
+}
+
+/**
+ * Search box of a list (faz-16/01b): `q=` in the URL after a short pause; `/` focuses it,
+ * Enter searches at once, Esc clears it.
+ */
+export function SearchBox({
+  query,
+  onChange,
+}: {
+  query: string;
+  onChange: (query: string) => void;
+}) {
+  const { lang } = useApp();
+  const current = searchOf(query);
+  const [text, setText] = useState(current);
+  const ref = useRef<HTMLInputElement>(null);
+  const latest = useRef({ query, onChange });
+  latest.current = { query, onChange };
+  useEffect(() => setText(current), [current]);
+  useEffect(() => {
+    if (text.trim() === current.trim()) return;
+    const id = setTimeout(
+      () => latest.current.onChange(setSearch(latest.current.query, text)),
+      250,
+    );
+    return () => clearTimeout(id);
+  }, [text, current]);
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === '/' && !typing(e)) {
+        e.preventDefault();
+        ref.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return (
+    <Input
+      ref={ref}
+      type="search"
+      role="searchbox"
+      className="w-56"
+      value={text}
+      placeholder={t('list.search', lang)}
+      aria-label={t('list.search', lang)}
+      aria-keyshortcuts="/"
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          onChange(setSearch(query, text));
+        } else if (e.key === 'Escape' && text) {
+          e.preventDefault();
+          setText('');
+          onChange(setSearch(query, ''));
+        }
+      }}
+    />
+  );
 }
 
 export function FilterBar({
@@ -478,7 +541,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   };
 
   const selected = Object.keys(selection).length;
-  const filtered = parseFilters(query).length > 0;
+  const filtered = parseFilters(query).length > 0 || searchOf(query) !== '';
   let body;
   if (q.isPending) body = <Skeleton />;
   else if (q.isError) {
@@ -496,7 +559,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
         lang={lang}
         title={t('list.noMatch', lang)}
         action={
-          <Button size="sm" onClick={() => go(removeFilter(query))}>
+          <Button size="sm" onClick={() => go(setSearch(removeFilter(query), ''))}>
             {t('list.clearFilters', lang)}
           </Button>
         }
@@ -647,6 +710,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
       </header>
       <ViewTabs tabs={tabs} />
       <div className="flex flex-wrap items-start gap-2">
+        {searchFields(def).length ? <SearchBox query={query} onChange={go} /> : null}
         <div className="flex-1">
           <FilterBar def={def} query={query} onChange={go} />
         </div>

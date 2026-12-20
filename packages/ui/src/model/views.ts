@@ -95,6 +95,8 @@ export interface ListViewModel {
   sort: string[];
   /** Filter parameters as written, e.g. `status=draft`. */
   filters: string[];
+  /** The words of `q=` (faz-16/01b). */
+  search?: string;
   canCreate: boolean;
   /** Some selected rows may be deleted (row access is checked per row by the API). */
   canDelete: boolean;
@@ -592,7 +594,8 @@ export function listView(
   );
   const filters: string[] = [];
   for (const [k, v] of params)
-    if (!['sort', 'limit', 'offset'].includes(k)) filters.push(`${k}=${v}`);
+    if (!['sort', 'limit', 'offset', 'q'].includes(k)) filters.push(`${k}=${v}`);
+  const search = params.get('q')?.trim();
   return {
     kind: 'list',
     object,
@@ -614,6 +617,7 @@ export function listView(
     offset: page.offset,
     sort: (params.get('sort') ?? '').split(',').filter(Boolean),
     filters,
+    ...(search ? { search } : {}),
     canCreate: can(def, o.roles, 'create'),
     canDelete: can(def, o.roles, 'delete'),
     bulk: can(def, o.roles, 'update')

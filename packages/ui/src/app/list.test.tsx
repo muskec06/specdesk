@@ -143,6 +143,44 @@ describe('list view', () => {
     await waitFor(() => expect(range()).toBe('1–50 of 60'));
   });
 
+  it('searches from the box: / focuses, typing waits, Esc clears (faz-16/01b)', async () => {
+    const source = setup('/supplier');
+    await waitFor(() => expect(dataRows()).toHaveLength(2));
+    await userEvent.keyboard('/');
+    const box = screen.getByRole('searchbox', { name: 'Search (/)' });
+    expect(document.activeElement).toBe(box);
+    await userEvent.type(box, 'BOLT');
+    await waitFor(() => expect(lastCall(source)).toBe('supplier?q=BOLT'));
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+    expect(cellTexts(dataRows()[0]!).join(' ')).toContain('Bolt & Co');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(lastCall(source)).toBe('supplier?'));
+    await waitFor(() => expect(dataRows()).toHaveLength(2));
+  });
+
+  it('renders the search as text', async () => {
+    const source = fakeSource({ model, roles: ['buyer'], records: { supplier: suppliers } });
+    const vm = await loadListView(source, model, 'supplier', 'q=acme&status=x', {
+      lang: 'en',
+      roles: ['buyer'],
+      userId: fakeUser.id,
+    });
+    expect(renderList(vm).split('\n')[0]).toBe(
+      '[list supplier] 0 of 0 · search "acme" · filter status=x',
+    );
+  });
+
+  it('keeps the search in the URL, clears it with the filters when nothing matches', async () => {
+    const source = setup('/supplier?q=sup-00001');
+    await waitFor(() => expect(dataRows()).toHaveLength(1));
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('sup-00001');
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await userEvent.type(screen.getByRole('searchbox'), 'nothing{Enter}');
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Clear filters' }))[0]!);
+    await waitFor(() => expect(lastCall(source)).toBe('supplier?'));
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('');
+  });
+
   it('offers typed value editors per field type', async () => {
     setup('/purchase_order');
     await waitFor(() => expect(dataRows()).toHaveLength(50));

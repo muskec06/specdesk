@@ -37,6 +37,7 @@ export function renderList(vm: ListViewModel): string {
   const head = [`[list ${vm.object}] ${range} of ${vm.total}`];
   if (vm.view) head.push(`view ${vm.view}`);
   if (vm.sort.length) head.push(`sort ${vm.sort.join(',')}`);
+  if (vm.search) head.push(`search "${vm.search}"`);
   if (vm.filters.length) head.push(`filter ${vm.filters.join('&')}`);
   if (vm.saved.length)
     head.push(
