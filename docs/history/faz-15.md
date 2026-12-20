@@ -36,3 +36,10 @@ Older handoff notes of Phase 15 (moved from STATUS.md).
 - Run: `npx vitest run packages/ui/src/app/assignments.test.tsx`
 - Decision: canAssign = vm.canSave (client hint; the server decides); palette "<object> assigned to me" is the menu entry
 - Open: no cross-object "my work" page (needs an API listing a user's assignments; later)
+
+### faz-15/03a-timeline-api — done (9009a62)
+- Has: core data/timeline.ts (createTimeline record/object, visibleChanges, TIMELINE_LIMIT), records.ts exports physicalOf, PL023 bad cursor; server routes `/:object/:id/_timeline`, `/:object/_timeline`; OpenAPI TimelineEvent; docs/site/timeline.md
+- Next step uses: GET …/_timeline?limit&before → {data: TimelineEvent[{id, at, kind, record_id, user, transition?, changes?, body?, assignee?, due_date?}], next}
+- Run: `npx vitest run packages/core/src/data/timeline.test.ts packages/server/src/timeline.test.ts`
+- Decision: D-179 (SQL union, µs cursor, hidden fields as the visibility rule)
+- Open: step 03 split into 03a/03b; UI, text render and page block are 03b

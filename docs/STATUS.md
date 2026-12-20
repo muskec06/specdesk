@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-15/04b-live-ui
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-15/05-agent-proposals
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
@@ -41,11 +41,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-timeline-api](steps/faz-15/03a-timeline-api.md) | done | 9009a62 |
 | [03b-timeline-ui](steps/faz-15/03b-timeline-ui.md) | done | 6e9cbb6 |
 | [04a-live-server](steps/faz-15/04a-live-server.md) | done | 1c01a1b |
-| [04b-live-ui](steps/faz-15/04b-live-ui.md) | pending | |
+| [04b-live-ui](steps/faz-15/04b-live-ui.md) | done | 1b265ea |
 | [05-agent-proposals](steps/faz-15/05-agent-proposals.md) | pending | |
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-15/04b-live-ui — done (1b265ea)
+- Has: ui model/source.ts (`LiveChange`, `LiveHandlers`, `DataSource.live`, `liveStream` with reopen backoff), model/live.ts (`liveKeys`, `batcher`, `createLiveBus`), app.tsx subscription (batched invalidation, refetch all on reconnect), form.tsx remote-change notice; fake source `live`/`emitLive`/`reopenLive`.
+- Next step uses: `useApp().live?.on(fn)` for per-record changes; `liveKeys(e)` to extend what a change refreshes.
+- Run: `npx vitest run packages/ui/src/model/live.test.ts packages/ui/src/app/activity.test.tsx`; `scripts/e2e-replicas.sh` (Docker).
+- Decision: D-182 (one stream per tab, cookie only; forms never invalidated, notice when dirty).
+- Open: no live updates with token auth (EventSource cannot send headers).
 
 ### faz-15/04a-live-server — done (1c01a1b)
 - Has: core db Db.listen (pglite native; pg listenOn with reconnect), live/live.ts (publishLive, createLiveHub, maySee, LIVE_CHANNEL); announcements in records audit, comments, assignments (record-access announce); server GET /api/v1/_live (SSE, keep-alive, ServerOptions live/liveHeartbeat); docs/site/live.md
@@ -60,13 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/app/activity.test.tsx`
 - Decision: D-180 (block named activity; History only as fallback; sample audit times = SAMPLE_NOW)
 - Open: none
-
-### faz-15/03a-timeline-api — done (9009a62)
-- Has: core data/timeline.ts (createTimeline record/object, visibleChanges, TIMELINE_LIMIT), records.ts exports physicalOf, PL023 bad cursor; server routes `/:object/:id/_timeline`, `/:object/_timeline`; OpenAPI TimelineEvent; docs/site/timeline.md
-- Next step uses: GET …/_timeline?limit&before → {data: TimelineEvent[{id, at, kind, record_id, user, transition?, changes?, body?, assignee?, due_date?}], next}
-- Run: `npx vitest run packages/core/src/data/timeline.test.ts packages/server/src/timeline.test.ts`
-- Decision: D-179 (SQL union, µs cursor, hidden fields as the visibility rule)
-- Open: step 03 split into 03a/03b; UI, text render and page block are 03b
 
 ## Tried and dropped
 - (none)
