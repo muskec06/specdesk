@@ -34,6 +34,7 @@ import {
 } from './aggregate.js';
 import { diffRecords, readAudit, writeAudit, type AuditAction, type AuditEntry } from './audit.js';
 import { DataError } from './errors.js';
+import { publishLive } from '../live/live.js';
 import { recordName } from './naming.js';
 import {
   LIST_LIMIT,
@@ -186,6 +187,16 @@ export function createRecordService(
       action,
       ...(transition === undefined ? {} : { transition }),
       changes: diffRecords(info(object).def, before, after),
+    });
+    await publishLive(tx, {
+      tenant: ctx.tenantId,
+      app,
+      object,
+      id: recordId,
+      kind: 'record',
+      action: transition ?? action,
+      by: ctx.userId ?? null,
+      owner: ((after ?? before)?.['created_by'] as string | undefined) ?? null,
     });
     // Webhooks (faz-11/02) are queued with the change: sent only if it commits.
     if (model.app.webhooks?.length)

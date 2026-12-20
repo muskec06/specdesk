@@ -1052,6 +1052,43 @@
         }
       }
     },
+    "/_live": {
+      "get": {
+        "operationId": "live_updates",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Server-Sent Events of changes you may read (faz-15/04a)",
+        "description": "Each `change` event carries {object, id, kind: record|comment|assignment, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything.",
+        "responses": {
+          "200": {
+            "description": "Event stream",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/_notifications/count": {
       "get": {
         "operationId": "count_notifications",

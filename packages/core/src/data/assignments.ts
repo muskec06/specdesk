@@ -12,6 +12,7 @@ import {
   readableRecord,
   recordTitle,
   userName,
+  announce,
 } from './record-access.js';
 import type { Ctx } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
@@ -174,6 +175,7 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
           },
           ctx.userId,
         );
+        await announce(tx, model, ctx, def, doc, id, 'assignment', 'add');
         return toAssignment(ctx, (await tx.query<Row>(select(sql`a.id = ${aid}`)))[0]!);
       });
     },
@@ -202,6 +204,7 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
         if (patch.done && !r.done_at)
           await tx.query(sql`UPDATE sd_core.assignments SET done_at = clock_timestamp(),
             done_by = ${ctx.userId ?? null} WHERE id = ${r.id}`);
+        await announce(tx, model, ctx, def, doc, id, 'assignment', patch.done ? 'done' : 'edit');
         return toAssignment(ctx, (await tx.query<Row>(select(sql`a.id = ${r.id}`)))[0]!);
       });
     },
@@ -216,6 +219,7 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
         await tx.query(
           sql`UPDATE sd_core.assignments SET removed_at = clock_timestamp() WHERE id = ${r.id}`,
         );
+        await announce(tx, model, ctx, def, doc, id, 'assignment', 'remove');
       });
     },
   };

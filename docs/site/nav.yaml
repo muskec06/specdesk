@@ -14,6 +14,7 @@
 - comments.md
 - assignments.md
 - timeline.md
+- live.md
 - integrations.md
 - demo.md
 # Generated from the sources (D-122): UPDATE_GOLDEN=1 pnpm test reference

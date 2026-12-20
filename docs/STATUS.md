@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-15/04-live-updates
+**Next step:** faz-15/04a-live-server
 **Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
@@ -40,7 +40,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-assignments-ui](steps/faz-15/02b-assignments-ui.md) | done | 005c459 |
 | [03a-timeline-api](steps/faz-15/03a-timeline-api.md) | done | 9009a62 |
 | [03b-timeline-ui](steps/faz-15/03b-timeline-ui.md) | done | 6e9cbb6 |
-| [04-live-updates](steps/faz-15/04-live-updates.md) | pending | |
+| [04a-live-server](steps/faz-15/04a-live-server.md) | pending | |
+| [04b-live-ui](steps/faz-15/04b-live-ui.md) | pending | |
 | [05-agent-proposals](steps/faz-15/05-agent-proposals.md) | pending | |
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 

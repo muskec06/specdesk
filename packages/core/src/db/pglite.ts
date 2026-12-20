@@ -3,7 +3,14 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PGlite, type Transaction } from '@electric-sql/pglite';
 import type { Sql } from './sql.js';
-import { TYPE_PARSERS, closeInTx, withSavepoint, type Db, type Row } from './types.js';
+import {
+  TYPE_PARSERS,
+  checkChannel,
+  closeInTx,
+  withSavepoint,
+  type Db,
+  type Row,
+} from './types.js';
 
 type Runner = Pick<PGlite, 'query' | 'exec'> | Transaction;
 
@@ -20,10 +27,16 @@ export async function createPgliteDb(dataDir?: string): Promise<Db> {
   return wrap(pg, {
     transaction: (fn) => pg.transaction((tx) => fn(wrapTx(tx, 0))),
     close: () => pg.close(),
+    async listen(channel, on) {
+      const stop = await pg.listen(checkChannel(channel), on);
+      return async () => {
+        await stop();
+      };
+    },
   });
 }
 
-function wrap(runner: Runner, rest: Pick<Db, 'transaction' | 'close'>): Db {
+function wrap(runner: Runner, rest: Pick<Db, 'transaction' | 'close' | 'listen'>): Db {
   return {
     async query<R extends Row = Row>(q: Sql): Promise<R[]> {
       const res = await runner.query<R>(q.text, [...q.values]);

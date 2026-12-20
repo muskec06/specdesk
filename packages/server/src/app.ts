@@ -32,6 +32,9 @@ import {
   type Db,
   type Doc,
   type TokenKind,
+  createLiveHub,
+  maySee,
+  type LiveHub,
 } from '@specdesk/core';
 import type { ObjectDef, SpecModel } from '@specdesk/spec';
 import { Readable } from 'node:stream';
@@ -101,6 +104,10 @@ export interface ServerOptions {
   metrics?: MetricsOptions;
   /** OpenTelemetry tracing (faz-13/03b): request and database spans; off when unset. */
   tracer?: Tracer;
+  /** Live update fan-out (faz-15/04a); one per server, listening on `db`, by default. */
+  live?: LiveHub;
+  /** Seconds between SSE keep-alive comments (default 25). */
+  liveHeartbeat?: number;
 }
 
 /** A caller's request id is kept when it is short and plain; otherwise a new one is made. */
@@ -242,6 +249,13 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const comments = createComments(db, model, { notifier });
   const assignments = createAssignments(db, model, { notifier });
   const timeline = createTimeline(db, model);
+  const live = opts.live ?? createLiveHub(opts.db);
+  /** Open SSE streams, ended when the server closes. */
+  const streams = new Set<() => void>();
+  app.addHook('onClose', async () => {
+    for (const end of streams) end();
+    if (!opts.live) await live.close();
+  });
   const files = opts.files ? createFileService(model, records, opts.files) : undefined;
   const objects = new Map(model.objects.map((o) => [o.name, o]));
   const object = (name: string) => {
@@ -458,6 +472,44 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           };
         },
       );
+      // Live updates (faz-15/04a): Server-Sent Events, ids only; the client refetches.
+      api.get('/_live', async (req, reply) => {
+        if (!live.available)
+          return reply.code(404).send({
+            errors: [{ target: '_live', code: 'AP003', message: 'live updates are off' }],
+          });
+        const ctx = req.ctx;
+        const raw = reply.raw;
+        let n = 0;
+        const off = await live.subscribe((e) => {
+          if (!maySee(model, ctx, e)) return;
+          const data = { object: e.object, id: e.id, kind: e.kind, action: e.action, by: e.by };
+          raw.write(`id: ${++n}\nevent: change\ndata: ${JSON.stringify(data)}\n\n`);
+        });
+        reply.hijack();
+        raw.writeHead(200, {
+          'content-type': 'text/event-stream; charset=utf-8',
+          'cache-control': 'no-cache, no-transform',
+          connection: 'keep-alive',
+          'x-accel-buffering': 'no',
+          'x-request-id': String(req.id),
+        });
+        // Clients reconnect after 3 s; a reconnect means "refetch what you show".
+        raw.write('retry: 3000\n: connected\n\n');
+        const beat = setInterval(() => raw.write(': ping\n\n'), (opts.liveHeartbeat ?? 25) * 1000);
+        beat.unref();
+        const close = () => {
+          clearInterval(beat);
+          off();
+          streams.delete(end);
+        };
+        const end = () => {
+          close();
+          raw.end();
+        };
+        streams.add(end);
+        req.raw.on('close', close);
+      });
       api.get('/_notifications/count', async (req) => ({
         data: { unread: await inbox.unread(req.ctx) },
       }));

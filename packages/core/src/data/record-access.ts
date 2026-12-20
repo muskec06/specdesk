@@ -3,6 +3,7 @@
 import { access, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
+import { publishLive } from '../live/live.js';
 import { DataError } from './errors.js';
 import { createRecordService, type Ctx } from './records.js';
 import { isUuid } from './uuid.js';
@@ -71,4 +72,27 @@ export async function userName(tx: Db, userId: string | undefined): Promise<stri
     sql`SELECT coalesce(full_name, email) AS name FROM sd_core.users WHERE id = ${userId}`,
   );
   return r?.name;
+}
+
+/** Announces a comment or assignment change of a record to live clients (faz-15/04a). */
+export function announce(
+  tx: Db,
+  model: SpecModel,
+  ctx: Ctx,
+  def: ObjectDef,
+  doc: Record<string, unknown>,
+  id: string,
+  kind: 'comment' | 'assignment',
+  action: string,
+): Promise<void> {
+  return publishLive(tx, {
+    tenant: ctx.tenantId,
+    app: model.app.name,
+    object: def.name,
+    id,
+    kind,
+    action,
+    by: ctx.userId ?? null,
+    owner: (doc['created_by'] as string | undefined) ?? null,
+  });
 }

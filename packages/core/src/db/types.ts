@@ -18,6 +18,17 @@ export interface Db {
   close(): Promise<void>;
   /** Connection pool counts (PostgreSQL); unset for in-process databases. */
   stats?(): PoolStats;
+  /**
+   * Calls `on` with the payload of each NOTIFY on `channel` (sent on commit); resolves to a
+   * function that stops listening (faz-15/04a). Unset where notifications are not available.
+   */
+  listen?(channel: string, on: (payload: string) => void): Promise<() => Promise<void>>;
+}
+
+/** Channel names LISTEN accepts without quoting. */
+export function checkChannel(channel: string): string {
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(channel)) throw new Error(`bad channel name '${channel}'`);
+  return channel;
 }
 
 export interface PoolStats {

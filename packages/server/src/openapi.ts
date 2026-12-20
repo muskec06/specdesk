@@ -905,6 +905,22 @@ const NOTIFICATION_PATHS: Json = {
       },
     },
   },
+  '/_live': {
+    get: {
+      operationId: 'live_updates',
+      tags: ['notifications'],
+      summary: 'Server-Sent Events of changes you may read (faz-15/04a)',
+      description:
+        'Each `change` event carries {object, id, kind: record|comment|assignment, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything.',
+      responses: {
+        '200': {
+          description: 'Event stream',
+          content: { 'text/event-stream': { schema: { type: 'string' } } },
+        },
+        ...ERRORS,
+      },
+    },
+  },
   '/_notifications/count': {
     get: {
       operationId: 'count_notifications',

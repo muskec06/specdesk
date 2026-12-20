@@ -219,6 +219,7 @@ export class Tracer {
         spanned('db.transaction', '', () => d.transaction((tx) => fn(wrap(tx)))),
       close: () => d.close(),
       ...(d.stats ? { stats: () => d.stats!() } : {}),
+      ...(d.listen ? { listen: d.listen.bind(d) } : {}),
     });
     return wrap(db);
   }

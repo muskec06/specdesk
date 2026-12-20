@@ -5,7 +5,13 @@ import type { Db } from '../db/types.js';
 import { createNotifier, type Notifier } from '../notify/notify.js';
 import { PlatformError } from '../platform/service.js';
 import { DataError } from './errors.js';
-import { memberWhoCanRead, readableRecord, recordTitle, userName } from './record-access.js';
+import {
+  announce,
+  memberWhoCanRead,
+  readableRecord,
+  recordTitle,
+  userName,
+} from './record-access.js';
 import type { Ctx } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
 
@@ -154,7 +160,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
       const def = objectOf(object);
       const text = cleanBody(body);
       return db.transaction(async (tx) => {
-        await readable(tx, ctx, def, id);
+        const doc = await readable(tx, ctx, def, id);
         const ids = await mentioned(tx, ctx, def, id, text);
         const cid = uuidv7();
         await tx.query(sql`INSERT INTO sd_core.comments
@@ -162,6 +168,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
           VALUES (${cid}, ${ctx.tenantId}, ${app}, ${def.name}, ${id}, ${ctx.userId ?? null},
             ${text}, ${ids}::uuid[])`);
         await notifyMentions(tx, ctx, def, id, ids);
+        await announce(tx, model, ctx, def, doc, id, 'comment', 'add');
         return toComment(ctx, (await tx.query<Row>(select(sql`c.id = ${cid}`)))[0]!);
       });
     },
@@ -171,7 +178,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
       const def = objectOf(object);
       const text = cleanBody(body);
       return db.transaction(async (tx) => {
-        await readable(tx, ctx, def, id);
+        const doc = await readable(tx, ctx, def, id);
         const r = await own(tx, ctx, def, id, commentId);
         if (!ctx.userId || r.author_id !== ctx.userId)
           throw new PlatformError('comment', 'PL016', 'only the author edits a comment');
@@ -183,6 +190,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
           edited_at = clock_timestamp() WHERE id = ${r.id}`);
         const fresh = ids.filter((u) => !(before?.mentions ?? []).includes(u));
         await notifyMentions(tx, ctx, def, id, fresh);
+        await announce(tx, model, ctx, def, doc, id, 'comment', 'edit');
         return toComment(ctx, (await tx.query<Row>(select(sql`c.id = ${r.id}`)))[0]!);
       });
     },
@@ -190,7 +198,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
     /** The author, or a role that may delete the record, deletes (kept, marked deleted). */
     async remove(ctx: Ctx, object: string, id: string, commentId: string): Promise<void> {
       const def = objectOf(object);
-      await readable(db, ctx, def, id);
+      const doc = await readable(db, ctx, def, id);
       const r = await own(db, ctx, def, id, commentId);
       const author = !!ctx.userId && r.author_id === ctx.userId;
       if (!author && !(ctx.roles === undefined || can(def, ctx.roles, 'delete')))
@@ -199,9 +207,12 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
           'PL016',
           `only its author or a role that may delete ${def.name} deletes a comment`,
         );
-      await db.query(
-        sql`UPDATE sd_core.comments SET deleted_at = clock_timestamp() WHERE id = ${r.id}`,
-      );
+      await db.transaction(async (tx) => {
+        await tx.query(
+          sql`UPDATE sd_core.comments SET deleted_at = clock_timestamp() WHERE id = ${r.id}`,
+        );
+        await announce(tx, model, ctx, def, doc, id, 'comment', 'remove');
+      });
     },
   };
 }

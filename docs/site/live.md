@@ -1,0 +1,48 @@
+# Live updates
+
+When someone saves a record, comments or changes an assignment, every signed-in user who may
+read that record hears about it at once. Nothing is needed in the spec.
+
+## How it works
+
+1. The write announces itself in its own transaction with PostgreSQL `NOTIFY` on the channel
+   `specdesk_live`. PostgreSQL sends it only on commit, so a rolled back write announces
+   nothing. PGlite does the same inside its process.
+2. Each server process holds one `LISTEN` connection and fans the announcements out to its
+   open event streams. With several replicas on one database, a write on one replica reaches
+   the users connected to the others.
+3. A stream only carries changes its user may read: same tenant and app, read permission on
+   the object, and for roles that read only their own rows, only those rows. API keys limited
+   to some objects hear only about those.
+
+An announcement holds ids only. The client fetches what it shows again, through the normal
+permission checks.
+
+## API
+
+```http
+GET /api/v1/_live        Accept: text/event-stream
+```
+
+```text
+retry: 3000
+: connected
+
+id: 1
+event: change
+data: {"object":"purchase_request","id":"0193…","kind":"record","action":"submit","by":"0192…"}
+```
+
+- `kind` is `record`, `comment` or `assignment`.
+- `action` is `insert`, `update` or `delete`, a transition name, or for comments and
+  assignments `add`, `edit`, `done` or `remove`.
+- `by` is the user who made the change. Lines starting with `:` are keep-alives, sent every
+  25 seconds.
+- A stream that drops should reconnect (browsers do it after `retry`) and fetch everything
+  it shows, since changes made during the gap are not replayed.
+
+## Behind a proxy
+
+Event streams are long-lived responses. The server sends `X-Accel-Buffering: no`, which
+turns off response buffering in nginx. Proxies must not cut idle responses shorter than about
+a minute; the keep-alives keep a quiet stream busy.
