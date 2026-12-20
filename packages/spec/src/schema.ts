@@ -243,6 +243,8 @@ export const objectSchema = z.strictObject({
     )
     .optional(),
   workflow: workflowSchema.optional(),
+  /** Comments on records (faz-15/01a); on unless false. */
+  comments: z.boolean().optional(),
 });
 export type ObjectInput = z.infer<typeof objectSchema>;
 

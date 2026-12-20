@@ -44,6 +44,10 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | DELETE | `/api/v1/contact/{id}` | Delete a Contact record |
 | GET | `/api/v1/contact/{id}/history` | Change history of a Contact record, newest first |
 | GET | `/api/v1/contact/{id}/pdf` | A Contact record as PDF |
+| GET | `/api/v1/contact/{id}/_comments` | Comments on a Contact record, oldest first |
+| POST | `/api/v1/contact/{id}/_comments` | Comment on a Contact record (read permission) |
+| PATCH | `/api/v1/contact/{id}/_comments/{comment}` | Edit an own comment |
+| DELETE | `/api/v1/contact/{id}/_comments/{comment}` | Delete an own comment (any, with delete permission on the record) |
 | GET | `/api/v1/item/_aggregate` | Count and sum Item records, optionally per group |
 | GET | `/api/v1/item` | List Item records |
 | POST | `/api/v1/item` | Create a Item record |
@@ -52,6 +56,10 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | DELETE | `/api/v1/item/{id}` | Delete a Item record |
 | GET | `/api/v1/item/{id}/history` | Change history of a Item record, newest first |
 | GET | `/api/v1/item/{id}/pdf` | A Item record as PDF |
+| GET | `/api/v1/item/{id}/_comments` | Comments on a Item record, oldest first |
+| POST | `/api/v1/item/{id}/_comments` | Comment on a Item record (read permission) |
+| PATCH | `/api/v1/item/{id}/_comments/{comment}` | Edit an own comment |
+| DELETE | `/api/v1/item/{id}/_comments/{comment}` | Delete an own comment (any, with delete permission on the record) |
 | GET | `/api/v1/purchase_order/_aggregate` | Count and sum Purchase Order records, optionally per group |
 | GET | `/api/v1/purchase_order` | List Purchase Order records |
 | POST | `/api/v1/purchase_order` | Create a Purchase Order record |
@@ -62,6 +70,10 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/purchase_order/{id}/pdf` | A Purchase Order record as PDF |
 | GET | `/api/v1/purchase_order/{id}/_transitions` | Transitions of a Purchase Order record from its current status, with blockers |
 | POST | `/api/v1/purchase_order/{id}/_transition/{name}` | Run a workflow transition on a Purchase Order record (needs its version) |
+| GET | `/api/v1/purchase_order/{id}/_comments` | Comments on a Purchase Order record, oldest first |
+| POST | `/api/v1/purchase_order/{id}/_comments` | Comment on a Purchase Order record (read permission) |
+| PATCH | `/api/v1/purchase_order/{id}/_comments/{comment}` | Edit an own comment |
+| DELETE | `/api/v1/purchase_order/{id}/_comments/{comment}` | Delete an own comment (any, with delete permission on the record) |
 | GET | `/api/v1/purchase_request/_aggregate` | Count and sum Purchase Request records, optionally per group |
 | GET | `/api/v1/purchase_request` | List Purchase Request records |
 | POST | `/api/v1/purchase_request` | Create a Purchase Request record |
@@ -72,6 +84,10 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/purchase_request/{id}/pdf` | A Purchase Request record as PDF |
 | GET | `/api/v1/purchase_request/{id}/_transitions` | Transitions of a Purchase Request record from its current status, with blockers |
 | POST | `/api/v1/purchase_request/{id}/_transition/{name}` | Run a workflow transition on a Purchase Request record (needs its version) |
+| GET | `/api/v1/purchase_request/{id}/_comments` | Comments on a Purchase Request record, oldest first |
+| POST | `/api/v1/purchase_request/{id}/_comments` | Comment on a Purchase Request record (read permission) |
+| PATCH | `/api/v1/purchase_request/{id}/_comments/{comment}` | Edit an own comment |
+| DELETE | `/api/v1/purchase_request/{id}/_comments/{comment}` | Delete an own comment (any, with delete permission on the record) |
 | GET | `/api/v1/supplier/_aggregate` | Count and sum Supplier records, optionally per group |
 | GET | `/api/v1/supplier` | List Supplier records |
 | POST | `/api/v1/supplier` | Create a Supplier record |
@@ -80,3 +96,7 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | DELETE | `/api/v1/supplier/{id}` | Delete a Supplier record |
 | GET | `/api/v1/supplier/{id}/history` | Change history of a Supplier record, newest first |
 | GET | `/api/v1/supplier/{id}/pdf` | A Supplier record as PDF |
+| GET | `/api/v1/supplier/{id}/_comments` | Comments on a Supplier record, oldest first |
+| POST | `/api/v1/supplier/{id}/_comments` | Comment on a Supplier record (read permission) |
+| PATCH | `/api/v1/supplier/{id}/_comments/{comment}` | Edit an own comment |
+| DELETE | `/api/v1/supplier/{id}/_comments/{comment}` | Delete an own comment (any, with delete permission on the record) |

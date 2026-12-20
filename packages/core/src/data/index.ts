@@ -89,3 +89,10 @@ export {
   type ImportOptions,
   type ImportResult,
 } from './import.js';
+export {
+  COMMENT_MAX,
+  createComments,
+  mentionsIn,
+  type Comment,
+  type Comments,
+} from './comments.js';

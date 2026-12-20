@@ -210,6 +210,10 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL012 | no such integration | list them with 'specdesk admin integration list' |
 | PL013 | integration exists | rotate its key with 'specdesk admin integration rotate' |
 | PL014 | invalid rate limit | give requests per minute, e.g. --rate 120 |
+| PL015 | comment not found | list the comments of the record |
+| PL016 | may not change the comment | only its author edits a comment; its author or a role that may delete the record deletes it |
+| PL017 | mentioned person cannot read the record | mention a member who may read it, or write the name without @ |
+| PL018 | comments are off | the object has comments: false in its spec |
 
 ## AU — Authentication
 

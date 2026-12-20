@@ -973,6 +973,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       if (o.def.naming !== undefined) def.naming = o.def.naming;
       if (o.def.title_field !== undefined) def.title_field = o.def.title_field;
       if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;
+      if (o.def.comments === false) def.comments = false;
       return def;
     });
   const roles = app.roles ?? [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();

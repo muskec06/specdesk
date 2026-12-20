@@ -389,6 +389,83 @@ function objectPaths(o: ObjectDef): [string, Json][] {
       },
     ],
     ...workflowPaths(o, name, label, tag),
+    ...commentPaths(o, label, tag),
+  ];
+}
+
+/** Comment routes (faz-15/01a) unless the object has `comments: false`. */
+function commentPaths(o: ObjectDef, label: string, tag: string[]): [string, Json][] {
+  if (o.comments === false) return [];
+  const one = json({ type: 'object', properties: { data: ref('Comment') } });
+  const body: Json = {
+    required: true,
+    content: {
+      'application/json': {
+        schema: {
+          type: 'object',
+          required: ['body'],
+          properties: {
+            body: {
+              type: 'string',
+              maxLength: 5000,
+              description: '`@email` mentions notify members who may read the record',
+            },
+          },
+        },
+      },
+    },
+  };
+  const COMMENT: Json = {
+    name: 'comment',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  };
+  return [
+    [
+      `/${o.name}/{id}/_comments`,
+      {
+        parameters: [ID_PARAM],
+        get: {
+          operationId: `comments_${o.name}`,
+          tags: tag,
+          summary: `Comments on a ${label} record, oldest first`,
+          responses: {
+            '200': json({
+              type: 'object',
+              properties: { data: { type: 'array', items: ref('Comment') } },
+            }),
+            ...ERRORS,
+          },
+        },
+        post: {
+          operationId: `comment_${o.name}`,
+          tags: tag,
+          summary: `Comment on a ${label} record (read permission)`,
+          requestBody: body,
+          responses: { '201': { ...one, description: 'Created' }, ...ERRORS },
+        },
+      },
+    ],
+    [
+      `/${o.name}/{id}/_comments/{comment}`,
+      {
+        parameters: [ID_PARAM, COMMENT],
+        patch: {
+          operationId: `edit_comment_${o.name}`,
+          tags: tag,
+          summary: 'Edit an own comment',
+          requestBody: body,
+          responses: { '200': one, ...ERRORS },
+        },
+        delete: {
+          operationId: `delete_comment_${o.name}`,
+          tags: tag,
+          summary: 'Delete an own comment (any, with delete permission on the record)',
+          responses: { '204': { description: 'Deleted' }, ...ERRORS },
+        },
+      },
+    ],
   ];
 }
 
@@ -844,6 +921,27 @@ export function toOpenApi(model: SpecModel): Json {
             },
           },
         },
+      },
+    },
+    Comment: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        object: { type: 'string' },
+        record_id: { type: 'string', format: 'uuid' },
+        author: {
+          type: ['object', 'null'],
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            email: { type: 'string' },
+            name: { type: ['string', 'null'] },
+          },
+        },
+        body: { type: 'string' },
+        mentions: { type: 'array', items: { type: 'string' }, description: 'emails' },
+        created_at: { type: 'string', format: 'date-time' },
+        edited_at: { type: ['string', 'null'], format: 'date-time' },
+        mine: { type: 'boolean', description: 'written by the caller' },
       },
     },
     AuditEntry: {

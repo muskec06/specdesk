@@ -9,6 +9,7 @@ import {
   type Hooks,
   type PdfRenderer,
   createSavedFilters,
+  createComments,
   createFileService,
   type FileStore,
   createInbox,
@@ -236,6 +237,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const inbox = createInbox(db);
   const platform = createPlatform(db);
   const filters = createSavedFilters(db, model);
+  const comments = createComments(db, model, { notifier });
   const files = opts.files ? createFileService(model, records, opts.files) : undefined;
   const objects = new Map(model.objects.map((o) => [o.name, o]));
   const object = (name: string) => {
@@ -747,6 +749,36 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             version,
           );
           return sendDoc(reply, doc);
+        },
+      );
+
+      // Comments on a record (faz-15/01a).
+      type CommentParams = { object: string; id: string; comment: string };
+      api.get<{ Params: { object: string; id: string } }>('/:object/:id/_comments', async (req) => {
+        const def = object(req.params.object);
+        return { data: await comments.list(req.ctx, def.name, req.params.id) };
+      });
+      api.post<{ Params: { object: string; id: string } }>(
+        '/:object/:id/_comments',
+        async (req, reply) => {
+          const def = object(req.params.object);
+          const c = await comments.add(req.ctx, def.name, req.params.id, bodyObject(req)['body']);
+          return reply.code(201).send({ data: c });
+        },
+      );
+      api.patch<{ Params: CommentParams }>('/:object/:id/_comments/:comment', async (req) => {
+        const def = object(req.params.object);
+        const p = req.params;
+        return {
+          data: await comments.edit(req.ctx, def.name, p.id, p.comment, bodyObject(req)['body']),
+        };
+      });
+      api.delete<{ Params: CommentParams }>(
+        '/:object/:id/_comments/:comment',
+        async (req, reply) => {
+          const def = object(req.params.object);
+          await comments.remove(req.ctx, def.name, req.params.id, req.params.comment);
+          return reply.code(204).send();
         },
       );
 

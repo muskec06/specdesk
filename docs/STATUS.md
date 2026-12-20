@@ -34,7 +34,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [00-agents-read-real-data](steps/faz-15/00-agents-read-real-data.md) | done | c987e19 |
-| [01-comments](steps/faz-15/01-comments.md) | pending | |
+| [01a-comments-api](steps/faz-15/01a-comments-api.md) | pending | |
+| [01b-comments-ui](steps/faz-15/01b-comments-ui.md) | pending | |
 | [02-assignments](steps/faz-15/02-assignments.md) | pending | |
 | [03-activity-timeline](steps/faz-15/03-activity-timeline.md) | pending | |
 | [04-live-updates](steps/faz-15/04-live-updates.md) | pending | |

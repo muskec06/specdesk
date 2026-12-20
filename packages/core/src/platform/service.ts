@@ -91,6 +91,16 @@ export const PLATFORM_CODES = {
     hint: "rotate its key with 'specdesk admin integration rotate'",
   },
   PL014: { title: 'invalid rate limit', hint: 'give requests per minute, e.g. --rate 120' },
+  PL015: { title: 'comment not found', hint: 'list the comments of the record' },
+  PL016: {
+    title: 'may not change the comment',
+    hint: 'only its author edits a comment; its author or a role that may delete the record deletes it',
+  },
+  PL017: {
+    title: 'mentioned person cannot read the record',
+    hint: 'mention a member who may read it, or write the name without @',
+  },
+  PL018: { title: 'comments are off', hint: 'the object has comments: false in its spec' },
 } as const;
 export type PlatformCode = keyof typeof PLATFORM_CODES;
 

@@ -147,16 +147,31 @@ CREATE TABLE IF NOT EXISTS sd_core.login_failures (
   key text NOT NULL,
   at bigint NOT NULL
 );
-CREATE INDEX IF NOT EXISTS login_failures_idx ON sd_core.login_failures (key, at);`;
+CREATE INDEX IF NOT EXISTS login_failures_idx ON sd_core.login_failures (key, at);
+CREATE TABLE IF NOT EXISTS sd_core.comments (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  record_id uuid NOT NULL,
+  author_id uuid REFERENCES sd_core.users (id) ON DELETE SET NULL,
+  body text NOT NULL,
+  mentions uuid[] NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  edited_at timestamptz,
+  deleted_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS comments_record_idx
+  ON sd_core.comments (tenant_id, app, object, record_id, created_at);`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
  * and audit transitions (Phase 8); 2: Phase 9; 3: outbox retries (faz-11/01); 4: outbox
  * responses (faz-11/02); 5: integrations (faz-11/03a); 6: key rate limits
- * (faz-11/03b); 7: shared rate limits (faz-13/04a). Raise it with every change to
+ * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 7;
+export const PLATFORM_SCHEMA_VERSION = 8;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

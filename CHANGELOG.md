@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+Phase 15 (collaboration), after 0.2.0.
+
+- Comments on records with `@email` mentions (`/api/v1/<object>/<id>/_comments`); an object
+  turns them off with `comments: false`. Platform schema 8.
+- Agents only read a real database through MCP `data` (D-176).
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production
@@ -58,6 +66,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 5 | Phase 11 | integrations (inbound keys, webhooks) |
 | 6 | Phase 11 | API key rate limits |
 | 7 | Phase 13 | rate limits and login failures shared between processes |
+| 8 | Phase 15 (unreleased) | record comments |
 
 ## 0.1.0 — 2026-12-15
 

@@ -62,6 +62,8 @@ export interface ObjectDef {
   /** Hook names per event (D-064), resolved to TypeScript exports by the server. */
   hooks?: Partial<Record<HookEvent, string[]>>;
   workflow?: Workflow;
+  /** false turns record comments off (faz-15/01a); on when absent. */
+  comments?: false;
 }
 
 /** State machine on a select field (D-072); the field changes only through transitions. */

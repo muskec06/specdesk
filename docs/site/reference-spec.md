@@ -11,7 +11,7 @@ specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
 app.yaml: app*, label, description, roles, use, currency, languages, company, theme, jobs, webhooks
 app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, font: system|inter|serif|mono, logo}
-object file: object*, label, description, naming, title_field, renamed_from, fields*, permissions, hooks, workflow
+object file: object*, label, description, naming, title_field, renamed_from, fields*, permissions, hooks, workflow, comments
 fields: map of <name>: <type> | {type: <type>, ...keys}
 field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from, widget
 type-specific keys:
