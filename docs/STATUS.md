@@ -4,7 +4,7 @@ Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
 **Next step:** faz-15/01
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
@@ -33,7 +33,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [00-agents-read-real-data](steps/faz-15/00-agents-read-real-data.md) | pending | |
+| [00-agents-read-real-data](steps/faz-15/00-agents-read-real-data.md) | done | c987e19 |
 | [01-comments](steps/faz-15/01-comments.md) | pending | |
 | [02-assignments](steps/faz-15/02-assignments.md) | pending | |
 | [03-activity-timeline](steps/faz-15/03-activity-timeline.md) | pending | |
@@ -42,6 +42,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-15/00-agents-read-real-data — done (c987e19)
+- Has: cli mcp-data.ts dataCall refuses non-read ops without --pglite (message "data <op> is off on a real database"); test in mcp-data.test.ts; reference-mcp header; 15/05 rewritten as agent proposals
+- Next step uses: core platform/schema.ts (PLATFORM_SCHEMA_VERSION 7 → 8), data/audit.ts, notify (inbox, outbox), server routes, ui record form
+- Run: npx vitest run packages/cli/src/mcp-data.test.ts
+- Decision: D-176 (user: agents never change real data unapproved; proposals in 15/05)
+- Open: agents using API keys over HTTP can still write until 15/05 adds agent keys
 
 ### faz-14/06-phase-14-close — done (see log)
 - Has: docs/reports/2026-12-19-faz-14-faz-sonu.md; docs/steps/faz-15/01..06; PROJECT.md roadmap Phase 15; D-175
@@ -56,14 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: scripts/e2e-release.sh (Docker; SPECDESK_BUILD_CA behind a proxy)
 - Decision: D-174.
 - Open: publishing waits for the user's answers (license, registry, npm, docs hosting, tag). CLI tarball is linux-x64 only (native bindings).
-
-
-### faz-14/04b-trace-jobs-outbox — done (cb690f1)
-- Has: core db/trace.ts (`Trace`), runner + drainChannel `trace` option, WebhookOptions.traceparent; server Tracer.trace / traceparent(); serve wires them with tracer.wrapDb.
-- Next step uses: spans `job <name>`, `send email|webhook`; e2e-services.sh checks `job sd:backup` in Jaeger.
-- Run: npx vitest run packages/server/src/tracing.test.ts; scripts/e2e-services.sh (Docker)
-- Decision: D-173 (core stays tracer-free; one span per job run / send).
-- Open: none.
 
 ## Tried and dropped
 - (none)
