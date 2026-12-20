@@ -88,3 +88,10 @@ Older handoff notes of Phase 15 (moved from STATUS.md).
 - Run: `npx vitest run packages/core/src/data/proposals.test.ts packages/server/src/proposals.test.ts`
 - Decision: D-183 (explicit proposals; agent keys refused other writes; approve as the approver).
 - Open: no live event or notification for proposals yet (05b); MCP tools list at 4892/4900 bytes.
+
+### faz-15/05b-proposals-ui — done (100c157)
+- Has: ui model/proposals.ts (`loadProposals`, `proposalModels`, `proposalLines`), app/proposals.tsx (`ProposalsPage` at /_proposals, `ProposalActions`, `useDecide`), activity.ts (`valueText`, `proposalWhat`, `proposedLines`), DataSource proposals/approveProposal/rejectProposal; core timeline proposal kinds and live kind `proposal`; `specdesk mcp --agent`; eval task fields `setup`, `agent`, render `absent`.
+- Next step uses: docs/site/proposals.md; eval results in packages/evals/results/2026-12-20-sonnet-subagent-proposals.jsonl.
+- Run: `npx vitest run packages/ui/src/app/proposals.test.tsx packages/evals/src/harness.test.ts -t triage`
+- Decision: D-184.
+- Open: no notification to approvers when a proposal arrives; llms.txt is at 4091/4096 bytes and does not mention proposals.
