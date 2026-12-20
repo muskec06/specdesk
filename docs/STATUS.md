@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-15/01b
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-15/02
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
@@ -35,7 +35,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [00-agents-read-real-data](steps/faz-15/00-agents-read-real-data.md) | done | c987e19 |
 | [01a-comments-api](steps/faz-15/01a-comments-api.md) | done | edf2507 |
-| [01b-comments-ui](steps/faz-15/01b-comments-ui.md) | pending | |
+| [01b-comments-ui](steps/faz-15/01b-comments-ui.md) | done | 7cbdc44 |
 | [02-assignments](steps/faz-15/02-assignments.md) | pending | |
 | [03-activity-timeline](steps/faz-15/03-activity-timeline.md) | pending | |
 | [04-live-updates](steps/faz-15/04-live-updates.md) | pending | |
@@ -43,6 +43,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-15/01b-comments-ui — done (7cbdc44)
+- Has: ui app/comments.tsx (Comments panel, CommentBox with @ completion, mentionAt, suggest); model/source.ts CommentItem + optional DataSource comments/addComment/editComment/deleteComment; views.ts commentModels, FormViewModel.comments; text/render.ts `comments (N):` / `comments: none`; node record-source and fake-source (commentStore)
+- Next step uses: FormViewModel/renderForm pattern for assignees; fake-source writes log; i18n `comments.*`
+- Run: npx vitest run packages/ui/src/app/comments.test.tsx
+- Decision: @ completion lists all members; the server refuses those who cannot read the record (PL017)
+- Open: ui-visual/smoke only in the nightly run
 
 ### faz-15/01a-comments-api — done (edf2507)
 - Has: core data/comments.ts (createComments: list/add/edit/remove, mentionsIn), sd_core.comments (schema 8), PL015–PL018; spec object `comments: false`; server routes /:object/:id/_comments (+ OpenAPI Comment); docs/site/comments.md; CHANGELOG Unreleased
@@ -57,13 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/cli/src/mcp-data.test.ts
 - Decision: D-176 (user: agents never change real data unapproved; proposals in 15/05)
 - Open: agents using API keys over HTTP can still write until 15/05 adds agent keys
-
-### faz-14/06-phase-14-close — done (see log)
-- Has: docs/reports/2026-12-19-faz-14-faz-sonu.md; docs/steps/faz-15/01..06; PROJECT.md roadmap Phase 15; D-175
-- Next step uses: core platform/schema.ts (PLATFORM_SCHEMA_VERSION 7 → 8), data/audit.ts, notify (inbox, outbox), server routes, ui record form
-- Run: pnpm test
-- Decision: D-175 (Phase 15 = collaboration; alternatives listed in PROJECT.md)
-- Open: release decisions (docs/RELEASE.md) still with the user
 
 ## Tried and dropped
 - (none)

@@ -64,3 +64,10 @@ Older handoff notes of Phase 14 (moved from STATUS.md).
 - Run: scripts/e2e-services.sh (after dockerd and docker build -t specdesk:dev)
 - Decision: D-172
 - Open: otel/opentelemetry-collector image did not start here (binary wants a missing loader); Jaeger used instead
+
+### faz-14/06-phase-14-close — done (see log)
+- Has: docs/reports/2026-12-19-faz-14-faz-sonu.md; docs/steps/faz-15/01..06; PROJECT.md roadmap Phase 15; D-175
+- Next step uses: core platform/schema.ts (PLATFORM_SCHEMA_VERSION 7 → 8), data/audit.ts, notify (inbox, outbox), server routes, ui record form
+- Run: pnpm test
+- Decision: D-175 (Phase 15 = collaboration; alternatives listed in PROJECT.md)
+- Open: release decisions (docs/RELEASE.md) still with the user
