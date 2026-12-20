@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-15/05b-proposals-ui
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-15/06-phase-15-close
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
@@ -43,10 +43,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04a-live-server](steps/faz-15/04a-live-server.md) | done | 1c01a1b |
 | [04b-live-ui](steps/faz-15/04b-live-ui.md) | done | 1b265ea |
 | [05a-proposals-api](steps/faz-15/05a-proposals-api.md) | done | 1566857 |
-| [05b-proposals-ui](steps/faz-15/05b-proposals-ui.md) | pending | |
+| [05b-proposals-ui](steps/faz-15/05b-proposals-ui.md) | done | 100c157 |
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-15/05b-proposals-ui — done (100c157)
+- Has: ui model/proposals.ts (`loadProposals`, `proposalModels`, `proposalLines`), app/proposals.tsx (`ProposalsPage` at /_proposals, `ProposalActions`, `useDecide`), activity.ts (`valueText`, `proposalWhat`, `proposedLines`), DataSource proposals/approveProposal/rejectProposal; core timeline proposal kinds and live kind `proposal`; `specdesk mcp --agent`; eval task fields `setup`, `agent`, render `absent`.
+- Next step uses: docs/site/proposals.md; eval results in packages/evals/results/2026-12-20-sonnet-subagent-proposals.jsonl.
+- Run: `npx vitest run packages/ui/src/app/proposals.test.tsx packages/evals/src/harness.test.ts -t triage`
+- Decision: D-184.
+- Open: no notification to approvers when a proposal arrives; llms.txt is at 4091/4096 bytes and does not mention proposals.
 
 ### faz-15/05a-proposals-api — done (1566857)
 - Has: core data/proposals.ts (`createProposals(db, model, {records, comments})`: propose, list, get, approve, reject), sd_core.proposals + tokens.agent + audit.proposal_id (schema 10), Ctx `agent`/`proposal`, PE003, PL024–PL026; server `/_proposals` routes, AU012 guard for agent keys, keys `agent: true`; CLI `create-key --agent`; MCP `data` proposals on DATABASE_URL (+ `comment` op, `reason`).
@@ -61,13 +68,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/model/live.test.ts packages/ui/src/app/activity.test.tsx`; `scripts/e2e-replicas.sh` (Docker).
 - Decision: D-182 (one stream per tab, cookie only; forms never invalidated, notice when dirty).
 - Open: no live updates with token auth (EventSource cannot send headers).
-
-### faz-15/04a-live-server — done (1c01a1b)
-- Has: core db Db.listen (pglite native; pg listenOn with reconnect), live/live.ts (publishLive, createLiveHub, maySee, LIVE_CHANNEL); announcements in records audit, comments, assignments (record-access announce); server GET /api/v1/_live (SSE, keep-alive, ServerOptions live/liveHeartbeat); docs/site/live.md
-- Next step uses: SSE `event: change` data {object, id, kind: record|comment|assignment, action, by}; `retry: 3000`; reconnect = refetch all
-- Run: `npx vitest run packages/core/src/live packages/server/src/live.test.ts` (PostgreSQL part: SPECDESK_TEST_DATABASE_URL, nightly)
-- Decision: D-181 (transactional NOTIFY, one LISTEN per process, ids only, no replay)
-- Open: step 04 split into 04a/04b; streams stay open after sign-out until the tab closes (04b can close on 401 of refetches)
 
 ## Tried and dropped
 - (none)
