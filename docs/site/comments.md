@@ -9,6 +9,14 @@ object: item
 comments: false
 ```
 
+## In the app
+
+Every saved record's form has a Comments panel under the form: the comments oldest first, a
+box to write one (Ctrl+Enter sends) and, on your own comments, Edit and Delete. Typing `@`
+suggests members by name or email (arrow keys, Enter or Tab to pick, Escape to close);
+mentions show as the person's name. `specdesk render --text` prints the comments of a
+record after the form (`comments: none` when there are none).
+
 ## Mentions
 
 `@<email>` in a comment mentions a member of the same tenant, e.g.

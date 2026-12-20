@@ -91,6 +91,13 @@ export function renderForm(vm: FormViewModel): string {
         ),
       );
   }
+  if (vm.comments) {
+    lines.push(vm.comments.length ? `comments (${vm.comments.length}):` : 'comments: none');
+    for (const c of vm.comments)
+      lines.push(
+        `  ${c.author} · ${c.at}${c.edited ? ' (edited)' : ''}: ${c.body.replace(/\s+/g, ' ')}`,
+      );
+  }
   return lines.join('\n');
 }
 

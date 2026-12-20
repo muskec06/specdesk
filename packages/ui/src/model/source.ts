@@ -104,6 +104,19 @@ export interface AuditEntry {
   changes: Record<string, [unknown, unknown]>;
 }
 
+/** A comment on a record (GET /<object>/<id>/_comments, faz-15/01a). */
+export interface CommentItem {
+  id: string;
+  author: { id: string; email: string; name: string | null } | null;
+  body: string;
+  /** Emails of the mentioned members. */
+  mentions: string[];
+  created_at: string;
+  edited_at: string | null;
+  /** Written by the caller. */
+  mine: boolean;
+}
+
 /** An API failure with every issue the server reported. */
 export class SourceError extends Error {
   constructor(
@@ -135,6 +148,11 @@ export interface DataSource {
   /** Runs a workflow transition (D-073); returns the saved record. */
   transition(object: string, id: string, name: string, version: number): Promise<DocLike>;
   history(object: string, id: string): Promise<AuditEntry[]>;
+  /** Comments of a record, oldest first (faz-15/01b); absent: no comments panel. */
+  comments?(object: string, id: string): Promise<CommentItem[]>;
+  addComment?(object: string, id: string, body: string): Promise<CommentItem>;
+  editComment?(object: string, id: string, comment: string, body: string): Promise<CommentItem>;
+  deleteComment?(object: string, id: string, comment: string): Promise<void>;
   /** Records by id, for link titles (missing or hidden ids are left out). */
   lookup(object: string, ids: string[]): Promise<DocLike[]>;
   members(): Promise<Member[]>;
@@ -457,6 +475,21 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async history(object, id) {
       return (await call<{ data: AuditEntry[] }>('GET', `/${enc(object)}/${enc(id)}/history`)).data;
+    },
+    async comments(object, id) {
+      const url = `/${enc(object)}/${enc(id)}/_comments`;
+      return (await call<{ data: CommentItem[] }>('GET', url)).data;
+    },
+    async addComment(object, id, body) {
+      const url = `/${enc(object)}/${enc(id)}/_comments`;
+      return (await call<{ data: CommentItem }>('POST', url, { body })).data;
+    },
+    async editComment(object, id, comment, body) {
+      const url = `/${enc(object)}/${enc(id)}/_comments/${enc(comment)}`;
+      return (await call<{ data: CommentItem }>('PATCH', url, { body })).data;
+    },
+    async deleteComment(object, id, comment) {
+      await call('DELETE', `/${enc(object)}/${enc(id)}/_comments/${enc(comment)}`);
     },
     async lookup(object, ids) {
       if (!ids.length) return [];

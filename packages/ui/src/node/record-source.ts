@@ -4,6 +4,7 @@ import {
   createPlatform,
   createRecordService,
   createSavedFilters,
+  createComments,
   parseAggregate,
   parseQuery,
   runReport,
@@ -22,6 +23,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
   const records = createRecordService(db, model);
   const platform = createPlatform(db);
   const saved = createSavedFilters(db, model);
+  const notes = createComments(db, model);
   const def = (object: string) => {
     const d = model.objects.find((o) => o.name === object);
     if (!d)
@@ -65,6 +67,11 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
     transition: (object, id, name, version) =>
       wrap(async () => (await records.transition(ctx, object, id, name, version)) as DocLike),
     history: (object, id) => wrap(() => records.history(ctx, object, id)),
+    comments: (object, id) => wrap(() => notes.list(ctx, object, id)),
+    addComment: (object, id, body) => wrap(() => notes.add(ctx, object, id, body)),
+    editComment: (object, id, comment, body) =>
+      wrap(() => notes.edit(ctx, object, id, comment, body)),
+    deleteComment: (object, id, comment) => wrap(() => notes.remove(ctx, object, id, comment)),
     lookup: (object, ids) =>
       wrap(async () => {
         if (!ids.length) return [];

@@ -134,7 +134,10 @@ describe('configured views', () => {
   it('lays the form out in sections and tabs', async () => {
     setup('/purchase_order/po2');
     await screen.findByRole('heading', { name: 'PO-2027-00002' });
-    const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby'));
+    const regions = screen
+      .getAllByRole('region')
+      .map((r) => r.getAttribute('aria-labelledby'))
+      .filter((id) => id?.startsWith('sec-')); // the comments panel is a region too
     expect(regions).toHaveLength(3);
     for (const name of ['Order', 'Items', 'Totals'])
       expect(screen.getByRole('heading', { name, level: 2 })).toBeTruthy();

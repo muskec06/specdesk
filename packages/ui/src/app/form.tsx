@@ -21,6 +21,7 @@ import {
   type FormViewModel,
   type TransitionModel,
 } from '../model/views.js';
+import { Comments } from './comments.js';
 import { WidgetView } from './component-view.js';
 import { useApp } from './context.js';
 import { FileField } from './file-field.js';
@@ -599,6 +600,9 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
         {vm.canSave ? <p className="text-xs text-muted">{t('form.keys', lang)}</p> : null}
       </form>
       {vm.id ? <RelatedLists object={object} id={vm.id} /> : null}
+      {vm.id && source.comments && def.comments !== false ? (
+        <Comments object={object} id={vm.id} canDelete={vm.canDelete} />
+      ) : null}
       {vm.id ? <History def={def} id={vm.id} /> : null}
 
       <Dialog

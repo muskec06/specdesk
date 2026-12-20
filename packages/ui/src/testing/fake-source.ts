@@ -13,6 +13,7 @@ import {
   SourceError,
   type AppSource,
   type AuditEntry,
+  type CommentItem,
   type DocLike,
   type ImportResult,
   type Me,
@@ -60,6 +61,8 @@ export type FakeSource = AppSource & {
   /** Every write as `insert|update|remove object id? json`. */
   writes: string[];
   audit: AuditEntry[];
+  /** Comments by `object/id` (the fake user writes them). */
+  commentStore: Record<string, CommentItem[]>;
   /** Every `list` call as `object?query`. */
   calls: string[];
   signedIn: boolean;
@@ -194,6 +197,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     records,
     writes: [],
     audit: [],
+    commentStore: {},
     calls: [],
     signedIn: o.signedIn ?? false,
     listError: o.listError,
@@ -489,6 +493,37 @@ export function fakeSource(o: FakeOptions): FakeSource {
       return Promise.resolve(doc);
     },
     history: () => Promise.resolve(src.audit),
+    comments: (object, id) => Promise.resolve([...(src.commentStore[`${object}/${id}`] ?? [])]),
+    addComment(object, id, body) {
+      src.writes.push(`comment ${object} ${id} ${body}`);
+      const c: CommentItem = {
+        id: `c${Object.values(src.commentStore).flat().length + 1}`,
+        author: { id: fakeUser.id, email: fakeUser.email, name: fakeUser.full_name },
+        body: body.trim(),
+        mentions: [...body.matchAll(/@([\w.+-]+@[\w.-]+)/g)].map((m) => m[1]!.toLowerCase()),
+        created_at: '2026-12-20T09:00:00.000Z',
+        edited_at: null,
+        mine: true,
+      };
+      (src.commentStore[`${object}/${id}`] ??= []).push(c);
+      return Promise.resolve(c);
+    },
+    editComment(object, id, comment, body) {
+      src.writes.push(`edit comment ${object} ${id} ${comment} ${body}`);
+      const list = src.commentStore[`${object}/${id}`] ?? [];
+      const i = list.findIndex((x) => x.id === comment);
+      if (i < 0) return Promise.reject(new SourceError(404, []));
+      const c = { ...list[i]!, body: body.trim(), edited_at: '2026-12-20T10:00:00.000Z' };
+      list[i] = c;
+      return Promise.resolve(c);
+    },
+    deleteComment(object, id, comment) {
+      src.writes.push(`delete comment ${object} ${id} ${comment}`);
+      const list = src.commentStore[`${object}/${id}`] ?? [];
+      const i = list.findIndex((x) => x.id === comment);
+      if (i >= 0) list.splice(i, 1);
+      return Promise.resolve();
+    },
     lookup: (object, ids) =>
       Promise.resolve((records[object] ?? []).filter((r) => ids.includes(r.id))),
     members: () => Promise.resolve([fakeUser]),

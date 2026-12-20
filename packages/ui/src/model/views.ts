@@ -22,6 +22,7 @@ import { widgetText } from './components.js';
 import {
   SourceError,
   type ApiIssue,
+  type CommentItem,
   type DataSource,
   type DocLike,
   type ListPage,
@@ -204,6 +205,32 @@ export interface FormViewModel {
   state?: StateBadge;
   /** Records linking to this one (form view `related`, edit mode; filled by loadFormView). */
   related?: RelatedListModel[];
+  /** Comments, oldest first (edit mode, faz-15/01b; filled by loadFormView). */
+  comments?: CommentModel[];
+}
+
+/** A comment as screens show it. */
+export interface CommentModel {
+  id: string;
+  author: string;
+  at: string;
+  body: string;
+  edited: boolean;
+  mine: boolean;
+}
+
+/** Comments of a record as screens show them: author name, local time. */
+export function commentModels(items: CommentItem[], o: ViewOptions): CommentModel[] {
+  const fmt: FormatOptions = { lang: o.lang, ...(o.timeZone ? { timeZone: o.timeZone } : {}) };
+  const at: Field = { name: 'at', type: 'datetime', label: {}, required: false } as Field;
+  return items.map((c) => ({
+    id: c.id,
+    author: c.author ? (c.author.name ?? c.author.email) : t('comments.removedUser', o.lang),
+    at: formatValue(at, c.created_at, fmt),
+    body: c.body,
+    edited: c.edited_at !== null,
+    mine: c.mine,
+  }));
 }
 
 /** A transition button: runs when allowed; otherwise `reason` says why not. */
@@ -773,6 +800,8 @@ export async function loadFormView(
   if (!data) return undefined;
   const vm = formView(model, object, data.doc, o, { titles: data.titles });
   if (data.doc) vm.related = await loadRelated(source, model, object, data.doc.id, o);
+  if (data.doc && source.comments && objectDef(model, object).comments !== false)
+    vm.comments = commentModels(await source.comments(object, data.doc.id), o);
   return vm;
 }
 

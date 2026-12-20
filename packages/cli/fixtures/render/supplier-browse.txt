@@ -20,3 +20,4 @@ Active: Yes
 actions: save
 >> Purchase Order (0) · by supplier · new
 >> Contact (0) · by supplier · new
+comments: none
