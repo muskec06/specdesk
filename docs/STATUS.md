@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-15/01
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-15/01b
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
@@ -34,7 +34,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [00-agents-read-real-data](steps/faz-15/00-agents-read-real-data.md) | done | c987e19 |
-| [01a-comments-api](steps/faz-15/01a-comments-api.md) | pending | |
+| [01a-comments-api](steps/faz-15/01a-comments-api.md) | done | edf2507 |
 | [01b-comments-ui](steps/faz-15/01b-comments-ui.md) | pending | |
 | [02-assignments](steps/faz-15/02-assignments.md) | pending | |
 | [03-activity-timeline](steps/faz-15/03-activity-timeline.md) | pending | |
@@ -43,6 +43,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-15/01a-comments-api — done (edf2507)
+- Has: core data/comments.ts (createComments: list/add/edit/remove, mentionsIn), sd_core.comments (schema 8), PL015–PL018; spec object `comments: false`; server routes /:object/:id/_comments (+ OpenAPI Comment); docs/site/comments.md; CHANGELOG Unreleased
+- Next step uses: GET/POST/PATCH/DELETE /api/v1/<object>/<id>/_comments → { data: Comment } (author, body, mentions emails, mine, edited_at)
+- Run: npx vitest run packages/core/src/data/comments.test.ts packages/server/src/comments.test.ts
+- Decision: D-177
+- Open: no members lookup for @ completion yet (01b); deleted comments stay in the table
 
 ### faz-15/00-agents-read-real-data — done (c987e19)
 - Has: cli mcp-data.ts dataCall refuses non-read ops without --pglite (message "data <op> is off on a real database"); test in mcp-data.test.ts; reference-mcp header; 15/05 rewritten as agent proposals
@@ -57,13 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: pnpm test
 - Decision: D-175 (Phase 15 = collaboration; alternatives listed in PROJECT.md)
 - Open: release decisions (docs/RELEASE.md) still with the user
-
-### faz-14/05-release-candidate — done (774682a)
-- Has: .github/workflows/release.yml (build job = dry run on main/by hand and tag build; tag-only publish job), scripts/sbom.mjs (CycloneDX, in the image), scripts/e2e-release.sh (0.1.0 → 0.2.0 upgrade on fresh clones, quick start from nothing), docs/RELEASE.md (checklist, user decisions).
-- Next step uses: docs/RELEASE.md decision table; release dry-run result in Actions.
-- Run: scripts/e2e-release.sh (Docker; SPECDESK_BUILD_CA behind a proxy)
-- Decision: D-174.
-- Open: publishing waits for the user's answers (license, registry, npm, docs hosting, tag). CLI tarball is linux-x64 only (native bindings).
 
 ## Tried and dropped
 - (none)
