@@ -4,6 +4,7 @@
  * permission checks, without the YAML/zod loader or file system access.
  */
 export type * from './model.js';
+export { SEARCH_TYPES, searchFields } from './search.js';
 export type { FieldType, HookEvent, Operation } from './schema.js';
 export { access, can, type Access } from './permissions.js';
 export { defaultValue } from './defaults.js';

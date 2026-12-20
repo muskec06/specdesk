@@ -7,6 +7,7 @@ import {
   formatDiagnostic,
   loadSpec,
   loadSpecDir,
+  searchFields,
   toCanonicalJson,
   type SpecSource,
 } from './index.js';
@@ -292,6 +293,33 @@ describe('fetch', () => {
     ]);
     expect(diags('      price: { type: money, computed: "1", fetch: item.price }')).toEqual([
       `objects/doc.yaml:8 SD045 'price' is computed; it cannot also fetch${hint}`,
+    ]);
+  });
+});
+
+describe('search', () => {
+  const load = (extra: string) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/doc.yaml',
+        text: `object: doc\nnaming: "D-{####}"\nfields:\n  name: text\n  qty: int\n  kind: { type: select, options: [a, b] }\n${extra}`,
+      },
+    ]);
+  const diags = (extra: string) => load(extra).diagnostics.map((d) => formatDiagnostic(d));
+
+  it('checks search fields and keeps them in the model', () => {
+    expect(diags('search: [nme, qty, record_name, kind]')).toEqual([
+      "objects/doc.yaml:7 SD046 search field 'nme' not found\n  hint: did you mean 'name'?",
+      "objects/doc.yaml:7 SD046 cannot search int field 'qty'\n  hint: list text, longtext or select fields of this object (or record_name with naming)",
+    ]);
+    const doc = load('search: [kind, name]').model!.objects[0]!;
+    expect(doc.search).toEqual(['kind', 'name']);
+    expect(searchFields(doc)).toEqual(['kind', 'name']);
+    expect(searchFields(load('title_field: kind').model!.objects[0]!)).toEqual([
+      'record_name',
+      'kind',
+      'name',
     ]);
   });
 });

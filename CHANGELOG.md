@@ -21,6 +21,12 @@ Phase 15 (collaboration), after 0.2.0.
   (keyboard: J/K, A, R) and shows proposals on a record's activity; `specdesk mcp --agent`
   treats a PGlite database as real data.
 
+Phase 16 (search and views):
+
+- `q=<words>` on lists, exports and aggregates: every word in one of the object's search
+  fields (`search: [fields]`, default record name, title and text fields), best title
+  matches first unless sorted.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

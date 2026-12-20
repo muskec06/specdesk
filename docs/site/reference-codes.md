@@ -33,6 +33,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD043 | currency missing | add 'currency: \<ISO 4217 code\>' to app.yaml, e.g. currency: EUR |
 | SD044 | invalid link filter | write field=value or field[op]=value with fields of the target object |
 | SD045 | invalid fetch | write fetch: \<link field\>.\<field of its target\> with the same type |
+| SD046 | invalid search field | list text, longtext or select fields of this object (or record_name with naming) |
 
 ## EX — Expressions
 
@@ -181,6 +182,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | QL004 | invalid value | give a value of the field type |
 | QL005 | invalid paging | limit 1..500, offset \>= 0 |
 | QL006 | invalid aggregate | group=\<field\>[&by=day\|week\|month\|quarter\|year]&count&sum\|avg\|min\|max=\<number field\> |
+| QL007 | nothing to search | add 'search: [fields]' to the object |
 
 ## MG — Migrations
 

@@ -25,6 +25,13 @@ Fields can be `required`, have a `default`, be `computed` from an expression
 Every record belongs to a tenant: one database serves many companies, and no query can
 reach another tenant's rows.
 
+Lists take a small query language: `status=draft`, `qty[gte]=5`, `name[like]=bolt*`,
+`sort=-order_date`. `q=steel bolt` finds records where every word appears in one of the
+object's search fields (no case); without a `sort`, records whose title starts with the
+words come first. The search fields are `search: [fields]` in the object file, by default
+the record name, the title field and the text fields. The same `q=` works on exports,
+aggregates and the MCP `data` tool.
+
 ## Permissions
 
 Each object lists what each role may do:

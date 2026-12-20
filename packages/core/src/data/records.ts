@@ -956,6 +956,10 @@ export function createRecordService(
         ...(query.where ?? []),
       ];
       for (const c of conds) {
+        if (c.op === 'search') {
+          where.push(condition(c, 'text'));
+          continue;
+        }
         if (!queryable.has(c.field))
           throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
         where.push(condition(c, o.table.columns.find((x) => x.name === c.field)?.type ?? 'text'));
@@ -964,6 +968,8 @@ export function createRecordService(
         ? [query.sort].flat()
         : [{ field: 'created_at', dir: 'desc' as const }];
       const order: Sql[] = [];
+      const search = conds.find((c) => c.op === 'search');
+      if (search && !query.sort) order.push(searchRank(search));
       for (const k of sorts) {
         if (!queryable.has(k.field)) {
           throw new DataError(`${object}.${k.field}`, 'DA005', `cannot sort on '${k.field}'`);
@@ -1053,6 +1059,10 @@ export function createRecordService(
       const where = [sql`${col('tenant_id')} = ${ctx.tenantId}`, sql`${col('deleted_at')} IS NULL`];
       if (own) where.push(sql`${col('created_by')} = ${ctx.userId ?? null}`);
       for (const c of query.where ?? []) {
+        if (c.op === 'search') {
+          where.push(condition(c, 'text', undefined, col));
+          continue;
+        }
         if (!known(c.field))
           throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
         where.push(condition(c, colType(c.field), col(c.field)));
@@ -1152,14 +1162,31 @@ export function createRecordService(
 const SQL_OPS = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
 
 /** SQL for one condition; `type` is the column type for array casts. */
-function condition(c: Condition, type: string, col: Sql | Identifier = ident(c.field)): Sql {
+function condition(
+  c: Condition,
+  type: string,
+  col: Sql | Identifier = ident(c.field),
+  colOf: (field: string) => Sql | Identifier = (f) => ident(f),
+): Sql {
   switch (c.op) {
+    case 'search':
+      // Every word somewhere in the search fields (D-186); select values compare as text.
+      return join(
+        c.value.map(
+          (w) =>
+            sql`(${join(
+              c.fields.map((f) => sql`${colOf(f)}::text ILIKE ${`%${escapeLike(w)}%`}`),
+              ' OR ',
+            )})`,
+        ),
+        ' AND ',
+      );
     case 'null':
       return c.value ? sql`${col} IS NULL` : sql`${col} IS NOT NULL`;
     case 'in':
       return sql`${col} = ANY(${c.value}::${unsafeRaw(type)}[])`;
     case 'like': {
-      const escaped = c.value.replace(/[\\%_]/g, (ch) => `\\${ch}`).replace(/\*/g, '%');
+      const escaped = escapeLike(c.value).replace(/\*/g, '%');
       return sql`${col} ILIKE ${c.value.includes('*') ? escaped : `%${escaped}%`}`;
     }
     case 'ne':
@@ -1167,6 +1194,17 @@ function condition(c: Condition, type: string, col: Sql | Identifier = ident(c.f
     default:
       return sql`${col} ${unsafeRaw(SQL_OPS[c.op])} ${c.value}`;
   }
+}
+
+function escapeLike(s: string): string {
+  return s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+/** Ranks rows by the first search field: starts with the words, contains them, other. */
+function searchRank(c: Condition & { op: 'search' }): Sql {
+  const first = ident(c.fields[0]!);
+  const text = c.value.map(escapeLike).join(' ');
+  return sql`CASE WHEN ${first}::text ILIKE ${`${text}%`} THEN 0 WHEN ${first}::text ILIKE ${`%${text}%`} THEN 1 ELSE 2 END`;
 }
 
 function visible(row: Row, extra: readonly string[] = []): Row {

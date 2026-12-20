@@ -150,6 +150,12 @@ export const CODES = {
     explain:
       "A link field's filter limits which target records the picker offers; it uses the list query language on the target object.\nExample: supplier: { type: link, to: supplier, filter: active=true }",
   },
+  SD046: {
+    title: 'invalid search field',
+    hint: 'list text, longtext or select fields of this object (or record_name with naming)',
+    explain:
+      "'search' lists the fields a q= search looks in. Without it: the record name, the title field and the text fields.\nExample: search: [supplier_name, city, notes]",
+  },
   SD045: {
     title: 'invalid fetch',
     hint: 'write fetch: <link field>.<field of its target> with the same type',

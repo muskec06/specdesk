@@ -245,6 +245,8 @@ export const objectSchema = z.strictObject({
   workflow: workflowSchema.optional(),
   /** Comments on records (faz-15/01a); on unless false. */
   comments: z.boolean().optional(),
+  /** Fields `q=` searches (faz-16/01); default: record name, title and text fields. */
+  search: z.array(z.string()).min(1).optional(),
 });
 export type ObjectInput = z.infer<typeof objectSchema>;
 

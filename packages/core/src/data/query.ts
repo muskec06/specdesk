@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { didYouMean, type FieldType, type ObjectDef } from '@specdesk/spec';
+import { didYouMean, searchFields, type FieldType, type ObjectDef } from '@specdesk/spec';
 import { isUuid } from './uuid.js';
 
 /** Operators of the query language (D-031). `eq` is the plain `field=value` form. */
@@ -15,7 +15,15 @@ export type Condition =
   /** Case-insensitive; `*` is the wildcard, no `*` means "contains". */
   | { field: string; op: 'like'; value: string }
   /** true: IS NULL, false: IS NOT NULL. */
-  | { field: string; op: 'null'; value: boolean };
+  | { field: string; op: 'null'; value: boolean }
+  /** `q=` (faz-16/01): every word is in one of `fields` (case-insensitive contains). */
+  | { field: typeof SEARCH_FIELD; op: 'search'; value: string[]; fields: string[] };
+
+/** Field name of the search condition; never a real field. */
+export const SEARCH_FIELD = '$q';
+/** At most this many words of `q=` are used, each at most SEARCH_WORD_MAX long. */
+export const SEARCH_WORDS = 8;
+const SEARCH_WORD_MAX = 100;
 
 export interface SortKey {
   field: string;
@@ -45,6 +53,7 @@ export const QUERY_CODES = {
     title: 'invalid aggregate',
     hint: 'group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field>',
   },
+  QL007: { title: 'nothing to search', hint: "add 'search: [fields]' to the object" },
 } as const;
 export type QueryCode = keyof typeof QUERY_CODES;
 
@@ -152,6 +161,22 @@ export function parseQuery(
     issue(target, 'QL001', `unknown field '${name}'`, didYouMean(name, [...fields.keys()]));
 
   for (const [key, raw] of entries) {
+    if (key === 'q') {
+      const words = raw.split(/\s+/).filter(Boolean).slice(0, SEARCH_WORDS);
+      const fields = searchFields(object);
+      if (!words.length) continue;
+      if (!fields.length)
+        issue(
+          key,
+          'QL007',
+          `${object.name} has no fields to search`,
+          "add 'search: [fields]' to the object",
+        );
+      else if (words.some((w) => w.length > SEARCH_WORD_MAX))
+        issue(key, 'QL004', `a word in q is longer than ${SEARCH_WORD_MAX} characters`);
+      else where.push({ field: SEARCH_FIELD, op: 'search', value: words, fields });
+      continue;
+    }
     if (key === '_assigned') {
       if (raw === 'me') query.assignedToMe = true;
       else issue(key, 'QL004', `'${raw}' is not valid for _assigned`, 'use _assigned=me');

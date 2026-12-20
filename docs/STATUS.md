@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-16/01-record-search
+**Next step:** faz-16/01a-search-query
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-20-faz-15-faz-sonu.md](reports/2026-12-20-faz-15-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
@@ -34,7 +34,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-record-search](steps/faz-16/01-record-search.md) | pending | |
+| [01a-search-query](steps/faz-16/01a-search-query.md) | pending | |
+| [01b-search-ui](steps/faz-16/01b-search-ui.md) | pending | |
 | [02-global-search](steps/faz-16/02-global-search.md) | pending | |
 | [03-personal-views](steps/faz-16/03-personal-views.md) | pending | |
 | [04-proposal-followups](steps/faz-16/04-proposal-followups.md) | pending | |

@@ -5,7 +5,8 @@ import { testDb } from '../db/testing.js';
 import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/store.js';
 import { toPhysical } from '../schema/physical.js';
-import { formatQueryIssue, parseQuery, type ListQuery } from './query.js';
+import { parseAggregate } from './aggregate.js';
+import { formatQueryIssue, parseQuery, QUERY_CODES, type ListQuery } from './query.js';
 import { createRecordService, type Ctx, type RecordService } from './records.js';
 import { uuidv7 } from './uuid.js';
 
@@ -100,6 +101,23 @@ describe('parseQuery', () => {
     ]);
   });
 
+  it('turns q= into one search condition over the search fields', () => {
+    expect(parse('q=%20big%20%20bolt%20')).toEqual({
+      where: [{ field: '$q', op: 'search', value: ['big', 'bolt'], fields: ['title'] }],
+    });
+    expect(parse(`q=${'x'.repeat(101)}`)).toEqual([
+      'q QL004 a word in q is longer than 100 characters | ' + QUERY_CODES.QL004.hint,
+    ]);
+    const bare = loadSpec([
+      { path: 'app.yaml', text: 'app: ql\n' },
+      { path: 'objects/n.yaml', text: 'object: n\nfields:\n  qty: int\n' },
+    ]).model!.objects[0]!;
+    const r = parseQuery(bare, new URLSearchParams('q=a'));
+    expect(Array.isArray(r) && formatQueryIssue(r[0]!)).toBe(
+      "q QL007 n has no fields to search\n  hint: add 'search: [fields]' to the object",
+    );
+  });
+
   it('accepts a plain record of params, repeated values included', () => {
     expect(parseQuery(task, { qty: ['1', '2'] })).toEqual({
       where: [
@@ -158,8 +176,33 @@ describe('list with conditions', () => {
     ['title[like]=50%', ['Nuts 50%']],
     ['sort=-due,title', ['Nuts 50%', 'Bolts', 'Washers', 'Big bolts']],
     ['sort=qty,-title&limit=2&offset=1', ['Bolts', 'Washers']],
+    // q= (faz-16/01): every word, no case; title starts > contains unless sorted.
+    ['q=bolt', ['Bolts', 'Big bolts']],
+    ['q=BOLT&sort=title', ['Big bolts', 'Bolts']],
+    ['q=big%20BOL', ['Big bolts']],
+    ['q=50%25', ['Nuts 50%']],
+    ['q=bolt&status=open&qty[gt]=1', ['Bolts']],
+    ['q=%20%20&sort=title', ['Big bolts', 'Bolts', 'Nuts 50%', 'Washers']],
+    ['q=bolt%20washer', []],
   ])('%s', async (qs, expected) => {
     expect(await names(qs)).toEqual(expected);
+  });
+
+  it('applies q= to aggregates', async () => {
+    const q = parseAggregate(task, new URLSearchParams('q=bolt&count&sum=qty'));
+    if (Array.isArray(q)) throw new Error('bad');
+    expect(await svc.aggregate(T, 'task', q)).toEqual([{ key: null, values: [2, '6'] }]);
+  });
+
+  it('searches the fields the spec lists, select values included', async () => {
+    const m2 = loadSpec([
+      { path: 'app.yaml', text: 'app: ql\ncurrency: EUR\n' },
+      { path: 'objects/task.yaml', text: TASK + 'search: [status]\n' },
+    ]).model!;
+    const q = parseQuery(m2.objects[0]!, new URLSearchParams('q=clos'));
+    if (Array.isArray(q)) throw new Error('bad');
+    const rows = (await createRecordService(db, m2).list(T, 'task', q)).rows;
+    expect(rows.map((r) => r['title'])).toEqual(['Nuts 50%']);
   });
 
   it('checks fields given directly to the service', async () => {

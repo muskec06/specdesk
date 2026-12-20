@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { FILTER_OPS, LIST_LIMIT, queryableFields } from '@specdesk/core';
-import { QUERY_SYNTAX, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  QUERY_SYNTAX,
+  searchFields,
+  type Field,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { API_PREFIX, SESSION_COOKIE } from './constants.js';
 
 type Json = Record<string, unknown>;
@@ -214,6 +220,16 @@ function listParams(o: ObjectDef): Json[] {
       schema: { type: 'integer', minimum: 1, maximum: LIST_LIMIT.max, default: LIST_LIMIT.default },
     },
     { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0, default: 0 } },
+    ...(searchFields(o).length
+      ? [
+          {
+            name: 'q',
+            in: 'query',
+            description: `Words, each in one of: ${searchFields(o).join(', ')} (no case); best title matches first unless sorted`,
+            schema: { type: 'string' },
+          },
+        ]
+      : []),
     {
       name: '_assigned',
       in: 'query',

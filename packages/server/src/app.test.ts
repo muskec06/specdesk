@@ -162,6 +162,25 @@ describe('REST API', () => {
     ]);
   });
 
+  it('searches with q= (faz-16/01)', async () => {
+    for (const [code, name] of [
+      ['Q-1', 'Steel bolt M8'],
+      ['Q-2', 'Bolt cutter'],
+      ['Q-3', 'Steel nut'],
+    ]) {
+      await call('buyer', 'POST', '/item', { item_code: code, item_name: name, unit: 'pcs' });
+    }
+    const codes = async (qs: string) =>
+      ((await call('buyer', 'GET', `/item?${qs}`)).body['data'] as { item_code: string }[]).map(
+        (d) => d.item_code,
+      );
+    expect(await codes('q=bolt')).toEqual(['Q-2', 'Q-1']);
+    expect(await codes('q=STEEL%20bolt')).toEqual(['Q-1']);
+    expect(await codes('q=q-3')).toEqual(['Q-3']);
+    const agg = await call('buyer', 'GET', '/item/_aggregate?q=steel&count');
+    expect(agg.body['data']).toEqual([{ key: null, values: [2] }]);
+  });
+
   it('maps errors to status codes with hints', async () => {
     const v = await call('buyer', 'POST', '/item', { item_name: 'x' });
     expect(v.status).toBe(422);

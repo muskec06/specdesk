@@ -152,6 +152,8 @@ describe('specdesk mcp (database and data tools)', () => {
     const r = await call('render', { route: '/tag/@1' });
     expect(r.text).toMatch(/^\[form tag /);
     expect(r.text).toContain('Name*: cold'); // newest tag: imported after 'urgent'
+    const found = await call('data', { op: 'list', object: 'tag', query: 'q=COL' });
+    expect(found.text.split('\n')[0]).toBe('1 total'); // q= (faz-16/01)
   }, 60_000);
 
   it('scaffolds an object with a workflow and a hook, then runs it', async () => {

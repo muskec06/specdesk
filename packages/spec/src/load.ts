@@ -33,6 +33,7 @@ import {
   type FieldType,
   type ObjectInput,
 } from './schema.js';
+import { SEARCH_TYPES } from './search.js';
 import { SourceFile, type PathSeg } from './source.js';
 import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkWorkflow } from './workflow.js';
@@ -484,6 +485,21 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
       o.src.diag('SD041', ['title_field'], `title field '${title}' not found`, {
         hint: didYouMean(title, Object.keys(o.def.fields)),
       });
+    }
+    for (const [i, s] of (o.def.search ?? []).entries()) {
+      const raw = o.def.fields[s];
+      const type = isPlainObject(raw) ? raw['type'] : raw;
+      if (s === 'record_name' && o.def.naming !== undefined) continue;
+      if (typeof type !== 'string' || !(SEARCH_TYPES as readonly string[]).includes(type)) {
+        o.src.diag(
+          'SD046',
+          ['search', i],
+          raw === undefined
+            ? `search field '${s}' not found`
+            : `cannot search ${String(type)} field '${s}'`,
+          raw === undefined ? { hint: didYouMean(s, Object.keys(o.def.fields)) } : {},
+        );
+      }
     }
     const permSrc = o.permSrc ?? o.src;
     for (const role of Object.keys(o.def.permissions ?? {})) {
@@ -974,6 +990,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       if (o.def.title_field !== undefined) def.title_field = o.def.title_field;
       if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;
       if (o.def.comments === false) def.comments = false;
+      if (o.def.search !== undefined) def.search = [...o.def.search];
       return def;
     });
   const roles = app.roles ?? [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();

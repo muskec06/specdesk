@@ -19,6 +19,7 @@ export {
 } from './packages.js';
 export { loadSpec, toCanonicalJson, type LoadResult, type SpecSource } from './load.js';
 export type * from './model.js';
+export { SEARCH_TYPES, searchFields } from './search.js';
 export {
   FIELD_TYPES,
   HOOK_EVENTS,

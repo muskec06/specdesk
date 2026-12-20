@@ -43,7 +43,7 @@ function keys(schema: z.ZodObject, skip: readonly string[] = []): string {
  */
 /** One-line form of the list query language (D-031), shared by API, CLI and agent docs. */
 export const QUERY_SYNTAX =
-  'query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset';
+  'query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset';
 
 export function schemaSummary(): string {
   const types = FIELD_TYPES.map((t) => {
@@ -63,7 +63,7 @@ export function schemaSummary(): string {
     'table: fields = map of child fields (no nested table, unique or index); select options: [a, b] or [{value, label}]',
     'defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ',
     'computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today()',
-    `text format: ${TEXT_FORMATS.join('|')}; title_field: shown for a record in links and titles`,
+    `text format: ${TEXT_FORMATS.join('|')}; title_field: shown for a record in links and titles; search: [fields] for q=`,
     'label: text | {en: Text, tr: Metin}; omitted -> humanized name',
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
     `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops, only: own} (own = rows the user created); roles from app.yaml if declared`,

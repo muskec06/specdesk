@@ -64,6 +64,8 @@ export interface ObjectDef {
   workflow?: Workflow;
   /** false turns record comments off (faz-15/01a); on when absent. */
   comments?: false;
+  /** Fields `q=` searches as written in the spec (faz-16/01); see `searchFields`. */
+  search?: string[];
 }
 
 /** State machine on a select field (D-072); the field changes only through transitions. */

@@ -1583,6 +1583,14 @@
         "description": "group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text.",
         "parameters": [
           {
+            "name": "q",
+            "in": "query",
+            "description": "Words, each in one of: full_name, job_title, email, phone (no case); best title matches first unless sorted",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "in": "query",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -1749,7 +1757,7 @@
           "contact"
         ],
         "summary": "List Contact records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -1776,6 +1784,14 @@
               "type": "integer",
               "minimum": 0,
               "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words, each in one of: full_name, job_title, email, phone (no case); best title matches first unless sorted",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -2944,6 +2960,14 @@
         "description": "group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text.",
         "parameters": [
           {
+            "name": "q",
+            "in": "query",
+            "description": "Words, each in one of: item_name, item_code (no case); best title matches first unless sorted",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "in": "query",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -3118,7 +3142,7 @@
           "item"
         ],
         "summary": "List Item records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -3145,6 +3169,14 @@
               "type": "integer",
               "minimum": 0,
               "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words, each in one of: item_name, item_code (no case); best title matches first unless sorted",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -4321,6 +4353,14 @@
         "description": "group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text.",
         "parameters": [
           {
+            "name": "q",
+            "in": "query",
+            "description": "Words, each in one of: record_name (no case); best title matches first unless sorted",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "in": "query",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -4527,7 +4567,7 @@
           "purchase_order"
         ],
         "summary": "List Purchase Order records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -4554,6 +4594,14 @@
               "type": "integer",
               "minimum": 0,
               "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words, each in one of: record_name (no case); best title matches first unless sorted",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -5934,6 +5982,14 @@
         "description": "group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text.",
         "parameters": [
           {
+            "name": "q",
+            "in": "query",
+            "description": "Words, each in one of: record_name, subject (no case); best title matches first unless sorted",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "in": "query",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -6100,7 +6156,7 @@
           "purchase_request"
         ],
         "summary": "List Purchase Request records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -6127,6 +6183,14 @@
               "type": "integer",
               "minimum": 0,
               "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words, each in one of: record_name, subject (no case); best title matches first unless sorted",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -7465,6 +7529,14 @@
         "description": "group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text.",
         "parameters": [
           {
+            "name": "q",
+            "in": "query",
+            "description": "Words, each in one of: record_name, supplier_name, tax_id, email, phone, website (no case); best title matches first unless sorted",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "in": "query",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -7647,7 +7719,7 @@
           "supplier"
         ],
         "summary": "List Supplier records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -7674,6 +7746,14 @@
               "type": "integer",
               "minimum": 0,
               "default": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words, each in one of: record_name, supplier_name, tax_id, email, phone, website (no case); best title matches first unless sorted",
+            "schema": {
+              "type": "string"
             }
           },
           {

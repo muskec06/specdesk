@@ -11,7 +11,7 @@ specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
 app.yaml: app*, label, description, roles, use, currency, languages, company, theme, jobs, webhooks
 app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, font: system|inter|serif|mono, logo}
-object file: object*, label, description, naming, title_field, renamed_from, fields*, permissions, hooks, workflow, comments
+object file: object*, label, description, naming, title_field, renamed_from, fields*, permissions, hooks, workflow, comments, search
 fields: map of <name>: <type> | {type: <type>, ...keys}
 field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from, widget
 type-specific keys:
@@ -30,14 +30,14 @@ type-specific keys:
 table: fields = map of child fields (no nested table, unique or index); select options: [a, b] or [{value, label}]
 defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ
 computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today()
-text format: email|phone|url; title_field: shown for a record in links and titles
+text format: email|phone|url; title_field: shown for a record in links and titles; search: [fields] for q=
 label: text | {en: Text, tr: Metin}; omitted -> humanized name
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
 permissions: <role>: all | [read, create, update, delete] | {ops, only: own} (own = rows the user created); roles from app.yaml if declared
 links: to: <object> or user (tenant users); filter: <query on target> limits picks; fetch: <link>.<field> fills an empty value on save
 views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
 hooks: {before_save|after_save|before_delete|after_delete: name}: export function name(ctx, doc, prev) in hooks/<object>.ts
-query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset
+query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset
 names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
 reserved field names: id, tenant_id, created_at, updated_at, created_by, updated_by, deleted_at, version, parent_id, idx, record_name; object prefix: sd_
 ```
@@ -66,7 +66,7 @@ views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | pag
   component: {name, props}: components/<name>.ts(x), from `scaffold component`; field key widget: <name>
   section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level only
   measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query language
-query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; sort=-a,b; limit<=500; offset
+query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset
 ```
 
 ## Workflows
