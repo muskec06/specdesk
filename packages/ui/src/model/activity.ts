@@ -17,11 +17,72 @@ export interface ActivityModel {
   body?: string;
   recordId: string;
   href: string;
+  /** An open proposal people may decide here (faz-15/05b). */
+  proposal?: string;
 }
 
 type Field = ReturnType<typeof objectDef>['fields'][number];
 const AT = { name: 'at', type: 'datetime', label: {}, required: false } as unknown as Field;
 const DAY = { name: 'due', type: 'date', label: {}, required: false } as unknown as Field;
+
+/**
+ * Field values of `object` as text (`Label`, formatted value; links show their record
+ * titles, tables a row count), for the values found in `docs`.
+ */
+export async function valueText(
+  source: DataSource,
+  model: SpecModel,
+  object: string,
+  docs: Record<string, unknown>[],
+  o: ViewOptions,
+) {
+  const def = objectDef(model, object);
+  const scalar = def.fields.filter((f) => f.type !== 'table');
+  const all = docs.map((d) => ({ id: '', version: 0, ...d }) as DocLike);
+  const titles = await loadTitles(source, model, linkTargets(def, all, scalar));
+  const fmt = fmtOf(model, o, titles);
+  return {
+    fmt,
+    value(name: string, v: unknown): string {
+      const f = def.fields.find((x) => x.name === name);
+      if (v === null || v === undefined || v === '') return '—';
+      if (f?.type === 'table')
+        return t('activity.rows', o.lang, { n: String(Array.isArray(v) ? v.length : v) });
+      return (f ? formatValue(f, v, fmt) : String(v)) || '—';
+    },
+    nameOf(name: string): string {
+      const f = def.fields.find((x) => x.name === name);
+      return f ? label(f.label, o.lang) : name;
+    },
+  };
+}
+
+/** What a proposal would do, e.g. "proposed changes" or "proposed Approve". */
+export function proposalWhat(
+  model: SpecModel,
+  object: string,
+  p: { operation: string; transition?: string | null },
+  lang: ViewOptions['lang'],
+): string {
+  if (p.operation === 'transition') {
+    const tr = objectDef(model, object).workflow?.transitions.find((x) => x.name === p.transition);
+    return t('proposal.transition', lang, {
+      name: tr ? label(tr.label, lang) : (p.transition ?? ''),
+    });
+  }
+  return t(`proposal.${p.operation}` as 'proposal.insert', lang);
+}
+
+/** `Label: value` lines of proposed values (not a comment's body). */
+export function proposedLines(
+  text: Awaited<ReturnType<typeof valueText>>,
+  p: { operation: string; values: Record<string, unknown> },
+): string[] {
+  if (p.operation === 'comment') return [];
+  return Object.entries(p.values)
+    .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    .map(([k, v]) => `${text.nameOf(k)}: ${text.value(k, v)}`);
+}
 
 /** Events as screens show them; link values in changes show their record titles. */
 export async function activityModels(
@@ -31,30 +92,15 @@ export async function activityModels(
   events: TimelineEvent[],
   o: ViewOptions,
 ): Promise<ActivityModel[]> {
-  const def = objectDef(model, object);
-  const scalar = def.fields.filter((f) => f.type !== 'table');
-  const docs: DocLike[] = events.flatMap((e) =>
-    [0, 1].map(
-      (i) =>
-        ({
-          id: '',
-          version: 0,
-          ...Object.fromEntries(Object.entries(e.changes ?? {}).map(([k, v]) => [k, v[i]])),
-        }) as DocLike,
+  const docs = events.flatMap((e) => [
+    ...[0, 1].map((i) =>
+      Object.fromEntries(Object.entries(e.changes ?? {}).map(([k, v]) => [k, v[i]])),
     ),
-  );
-  const titles = await loadTitles(source, model, linkTargets(def, docs, scalar));
-  const fmt = fmtOf(model, o, titles);
-  const value = (name: string, v: unknown): string => {
-    const f = def.fields.find((x) => x.name === name);
-    if (v === null || v === undefined || v === '') return '—';
-    if (f?.type === 'table') return t('activity.rows', o.lang, { n: String(v) });
-    return (f ? formatValue(f, v, fmt) : String(v)) || '—';
-  };
-  const nameOf = (name: string): string => {
-    const f = def.fields.find((x) => x.name === name);
-    return f ? label(f.label, o.lang) : name;
-  };
+    ...(e.proposal && e.proposal.operation !== 'comment' ? [e.proposal.values] : []),
+  ]);
+  const text = await valueText(source, model, object, docs, o);
+  const { fmt, value, nameOf } = text;
+  const def = objectDef(model, object);
   const person = (u: TimelineEvent['user']): string =>
     u ? (u.name ?? u.email) : t('activity.someone', o.lang);
   const due = (e: TimelineEvent): string =>
@@ -75,6 +121,13 @@ export async function activityModels(
         return t('activity.assignment_done', o.lang, { name: person(e.assignee ?? null) });
       case 'unassigned':
         return t('activity.unassigned', o.lang, { name: person(e.assignee ?? null) });
+      case 'proposed':
+        return proposalWhat(
+          model,
+          object,
+          { ...e.proposal!, transition: e.transition ?? null },
+          o.lang,
+        );
       default:
         return t(`activity.${e.kind}` as 'activity.create', o.lang);
     }
@@ -85,14 +138,25 @@ export async function activityModels(
     who: e.user ? (e.user.name ?? e.user.email) : t('activity.system', o.lang),
     what: what(e),
     changes:
-      e.kind === 'create'
-        ? []
-        : Object.entries(e.changes ?? {}).map(
-            ([k, [a, b]]) => `${nameOf(k)}: ${value(k, a)} → ${value(k, b)}`,
-          ),
+      e.kind === 'proposed'
+        ? [
+            ...proposedLines(text, e.proposal!),
+            t('proposal.reason', o.lang, { text: e.proposal!.reason }),
+          ]
+        : e.kind === 'proposal_rejected' && e.proposal?.note
+          ? [t('proposal.note', o.lang, { text: e.proposal.note })]
+          : e.kind === 'create'
+            ? []
+            : Object.entries(e.changes ?? {}).map(
+                ([k, [a, b]]) => `${nameOf(k)}: ${value(k, a)} → ${value(k, b)}`,
+              ),
     ...(e.body !== undefined ? { body: e.body } : {}),
+    ...(e.kind === 'proposed' && e.proposal?.operation === 'comment'
+      ? { body: String(e.proposal.values['body'] ?? '') }
+      : {}),
     recordId: e.record_id,
     href: `/${object}/${e.record_id}`,
+    ...(e.kind === 'proposed' && e.proposal?.status === 'open' ? { proposal: e.proposal.id } : {}),
   }));
 }
 

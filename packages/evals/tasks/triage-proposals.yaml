@@ -1,0 +1,30 @@
+task: triage-proposals
+brief: |
+  The supplier list is live company data: you may not change it yourself. Every change must be
+  a proposal that a person approves, each with a short reason.
+  1. For each supplier that has no tax id, propose a comment asking the buyer to get it.
+  2. Acme's tax id is wrong: propose changing it to TX-100.
+  3. Propose adding a new supplier named Delta Paper with tax id DP-77.
+start: examples/purchasing
+agent: true
+setup:
+  - tool: db_apply
+  - tool: data
+    args:
+      op: import
+      object: supplier
+      csv: "supplier_name,tax_id\nAcme,TX-1\nBolt Co,\nCobalt Ltd,\n"
+limits: { calls: 15 }
+accept:
+  - data: { op: list, object: supplier }
+    match: '^3 total'
+  - render: /_proposals
+    contains:
+      - 'open 4'
+      - 'Supplier · Bolt Co · Agent proposed a comment'
+      - 'Supplier · Cobalt Ltd · Agent proposed a comment'
+      - 'Supplier · Acme · Agent proposed changes'
+      - 'Tax ID: TX-100'
+      - 'Name: Delta Paper'
+      - 'Tax ID: DP-77'
+    absent: ['Supplier · Acme · Agent proposed a comment']

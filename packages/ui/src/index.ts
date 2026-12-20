@@ -126,6 +126,7 @@ export {
   renderDashboard,
   renderInbox,
   renderIntegrations,
+  renderProposals,
   renderForm,
   renderList,
   renderNav,
@@ -172,6 +173,13 @@ export {
   type IntegrationRow,
   type IntegrationsViewModel,
 } from './model/integrations.js';
+export {
+  loadProposals,
+  proposalLines,
+  proposalModels,
+  type ProposalModel,
+  type ProposalsViewModel,
+} from './model/proposals.js';
 export {
   clearComponents,
   componentModule,

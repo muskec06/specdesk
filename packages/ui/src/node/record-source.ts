@@ -7,6 +7,7 @@ import {
   createComments,
   createAssignments,
   createTimeline,
+  createProposals,
   parseAggregate,
   parseQuery,
   runReport,
@@ -28,6 +29,10 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
   const notes = createComments(db, model);
   const tasks = createAssignments(db, model);
   const events = createTimeline(db, model);
+  const ideas = createProposals(db, model, {
+    records: (tx) => createRecordService(tx, model),
+    comments: (tx) => createComments(tx, model),
+  });
   const def = (object: string) => {
     const d = model.objects.find((o) => o.name === object);
     if (!d)
@@ -82,6 +87,16 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
     removeAssignment: (object, id, a) => wrap(() => tasks.remove(ctx, object, id, a)),
     timeline: (object, id, opts = {}) => wrap(() => events.record(ctx, object, id, opts)),
     activity: (object, opts = {}) => wrap(() => events.object(ctx, object, opts)),
+    proposals: (q = {}) =>
+      wrap(() =>
+        ideas.list(ctx, {
+          ...(q.object ? { object: q.object } : {}),
+          ...(q.id ? { id: q.id } : {}),
+          ...(q.status ? { status: q.status } : {}),
+        }),
+      ),
+    approveProposal: (id) => wrap(async () => (await ideas.approve(ctx, id)).proposal),
+    rejectProposal: (id, note) => wrap(() => ideas.reject(ctx, id, note)),
     lookup: (object, ids) =>
       wrap(async () => {
         if (!ids.length) return [];

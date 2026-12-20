@@ -104,6 +104,7 @@ export {
   type TimelineEvent,
   type TimelineKind,
   type TimelinePage,
+  type TimelineProposal,
   type TimelineUser,
 } from './timeline.js';
 export {

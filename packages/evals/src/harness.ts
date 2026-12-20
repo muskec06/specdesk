@@ -130,31 +130,54 @@ export async function runCheck(c: Check, call: Call, dir: string): Promise<Check
       ? (await call('render', { route: c.render })).text
       : await readFile(join(dir, c.file), 'utf8').catch(() => '');
   const missing = c.contains.filter((s) => !text.includes(s));
+  const found = ('render' in c ? (c.absent ?? []) : []).filter((s) => text.includes(s));
+  const detail = [
+    ...(missing.length ? [`missing: ${missing.join(', ')}`] : []),
+    ...(found.length ? [`unexpected: ${found.join(', ')}`] : []),
+  ];
   return {
     check: name,
-    passed: missing.length === 0,
-    detail: missing.length ? `missing: ${missing.join(', ')}` : 'all found',
+    passed: missing.length === 0 && found.length === 0,
+    detail: detail.length ? detail.join('; ') : 'all found',
   };
 }
 
-/** Fills `dir` with the task's starting app (scaffolded or copied from the repo). */
-export async function prepareApp(task: Task, dir: string, repoRoot: string): Promise<void> {
+/**
+ * Fills `dir` with the task's starting app (scaffolded or copied from the repo), then runs
+ * the task's setup calls on the PGlite database `pglite`.
+ */
+export async function prepareApp(
+  task: Task,
+  dir: string,
+  repoRoot: string,
+  pglite?: string,
+): Promise<void> {
   if (task.start === 'empty') {
     const r = await run(['scaffold', 'app', dir]);
     if (r.code) throw new Error(`scaffold failed: ${r.stderr}`);
-    return;
+  } else
+    for (const p of ['app.yaml', 'objects', 'views', 'hooks', 'components', 'packages'])
+      if (existsSync(join(repoRoot, task.start, p)))
+        cpSync(join(repoRoot, task.start, p), join(dir, p), {
+          recursive: true,
+          filter: (f) => !f.endsWith('tsconfig.json'),
+        });
+  if (!task.setup.length) return;
+  if (!pglite) throw new Error(`${task.task}: setup needs a database`);
+  const { raw, close } = await connectTools(dir, pglite);
+  try {
+    for (const s of task.setup) {
+      const r = await raw(s.tool, s.args);
+      if (r.error) throw new Error(`${task.task} setup ${s.tool}: ${problemLine(r.text)}`);
+    }
+  } finally {
+    await close();
   }
-  for (const p of ['app.yaml', 'objects', 'views', 'hooks', 'components', 'packages'])
-    if (existsSync(join(repoRoot, task.start, p)))
-      cpSync(join(repoRoot, task.start, p), join(dir, p), {
-        recursive: true,
-        filter: (f) => !f.endsWith('tsconfig.json'),
-      });
 }
 
 /** The specdesk MCP tools on an app dir and PGlite path, through an in-process client. */
-export async function connectTools(dir: string, pglite: string) {
-  const server = createMcpServer({ dir, pglite }, run, '0.0.0');
+export async function connectTools(dir: string, pglite: string, agent = false) {
+  const server = createMcpServer({ dir, pglite, ...(agent ? { agent } : {}) }, run, '0.0.0');
   const client = new Client({ name: 'specdesk-evals', version: '0.0.0' });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -183,8 +206,8 @@ export async function runTask(
   const dir = join(tmp, 'app');
   const started = Date.now();
   try {
-    await prepareApp(task, dir, opts.repoRoot);
-    const { raw, tools, close } = await connectTools(dir, join(tmp, 'db'));
+    await prepareApp(task, dir, opts.repoRoot, join(tmp, 'db'));
+    const { raw, tools, close } = await connectTools(dir, join(tmp, 'db'), task.agent);
 
     let calls = 0;
     let toolErrors = 0;

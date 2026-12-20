@@ -284,6 +284,30 @@ describe('specdesk mcp (database and data tools)', () => {
     }
   });
 
+  it('--agent treats the PGlite database as real: changes become proposals (faz-15/05b)', async () => {
+    const call = await connect({ pglite, agent: true });
+    const before = (await call('data', { op: 'list', object: 'supplier' })).text.split('\n')[0];
+    const r = await call('data', {
+      op: 'insert',
+      object: 'supplier',
+      values: { supplier_name: 'Proposed Co' },
+      reason: 'seen on an invoice',
+    });
+    expect(r).toEqual({
+      text: expect.stringMatching(/^proposal [0-9a-f-]{36} insert supplier open; a person/),
+      error: false,
+    });
+    expect((await call('data', { op: 'list', object: 'supplier' })).text.split('\n')[0]).toBe(
+      before,
+    );
+    expect((await call('data', { op: 'insert', object: 'supplier', values: {} })).text).toContain(
+      'needs reason',
+    );
+    const page = (await call('render', { route: '/_proposals' })).text;
+    expect(page).toMatch(/^\[proposals\] Agent proposals · open 1\n {2}Supplier · New Supplier · /);
+    expect(page).toContain('    Name: Proposed Co\n    seen on an invoice');
+  });
+
   it('db_apply on PostgreSQL needs --allow-apply', async () => {
     const call = await connect({});
     expect((await call('db_apply')).text).toContain('no database');

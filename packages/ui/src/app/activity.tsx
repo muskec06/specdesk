@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { ProposalActions } from './proposals.js';
 import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n.js';
@@ -17,8 +19,11 @@ export function ActivityItem({
   a,
   title,
   href,
+  children,
 }: {
   a: ActivityModel;
+  /** Actions under the event (an open proposal's Approve / Reject). */
+  children?: ReactNode;
   /** Record title (object activity), linked to `href`. */
   title?: string;
   href?: string;
@@ -47,6 +52,7 @@ export function ActivityItem({
           {a.body}
         </blockquote>
       ) : null}
+      {children}
     </li>
   );
 }
@@ -96,7 +102,9 @@ export function Activity({
       ) : null}
       <ol className="flex flex-col gap-2 text-sm">
         {items.map((a) => (
-          <ActivityItem key={a.id} a={a} />
+          <ActivityItem key={a.id} a={a}>
+            {a.proposal ? <ProposalActions id={a.proposal} /> : null}
+          </ActivityItem>
         ))}
       </ol>
       {pages.hasNextPage ? (

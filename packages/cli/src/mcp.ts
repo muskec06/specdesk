@@ -19,7 +19,7 @@ import { DEV_USER, pendingNote, registerDataTools } from './mcp-data.js';
 import { registerWriteTools, toolText } from './mcp-write.js';
 
 export const MCP_USAGE =
-  'usage: specdesk mcp <dir> [--pglite <path>] [--user <email>] [--allow-apply]';
+  'usage: specdesk mcp <dir> [--pglite <path>] [--user <email>] [--allow-apply] [--agent]';
 
 export interface McpOptions {
   dir: string;
@@ -29,6 +29,8 @@ export interface McpOptions {
   user?: string;
   /** Allow db_apply on PostgreSQL. */
   allowApply?: boolean;
+  /** Treat the --pglite database as real data: changes become proposals (faz-15/05b). */
+  agent?: boolean;
 }
 
 type Run = (argv: readonly string[]) => Promise<CliResult>;
@@ -226,6 +228,7 @@ export function parseMcpArgs(args: readonly string[]): McpOptions | CliResult {
         pglite: { type: 'string' },
         user: { type: 'string' },
         'allow-apply': { type: 'boolean' },
+        agent: { type: 'boolean' },
       },
     });
   } catch (e) {
@@ -238,6 +241,7 @@ export function parseMcpArgs(args: readonly string[]): McpOptions | CliResult {
     ...(values.pglite ? { pglite: values.pglite } : {}),
     ...(values.user ? { user: values.user } : {}),
     ...(values['allow-apply'] ? { allowApply: true } : {}),
+    ...(values.agent ? { agent: true } : {}),
   };
 }
 

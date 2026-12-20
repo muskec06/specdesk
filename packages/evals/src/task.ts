@@ -19,7 +19,12 @@ const check = z.union([
     expect: z.enum(['ok', 'error']).default('ok'),
     match: z.string().optional(),
   }),
-  z.strictObject({ render: z.string(), contains: z.array(z.string()).min(1) }),
+  z.strictObject({
+    render: z.string(),
+    contains: z.array(z.string()).min(1),
+    /** Texts that must not appear (faz-15/05b). */
+    absent: z.array(z.string()).optional(),
+  }),
   z.strictObject({ file: z.string(), contains: z.array(z.string()).min(1) }),
 ]);
 export type Check = z.infer<typeof check>;
@@ -37,6 +42,17 @@ const taskSchema = z.strictObject({
       seconds: z.number().positive().default(300),
     })
     .prefault({}),
+  /**
+   * Tool calls the harness makes before the agent starts, as a person would (data to work
+   * on); they must succeed (faz-15/05b).
+   */
+  setup: z
+    .array(
+      z.strictObject({ tool: z.string(), args: z.record(z.string(), z.unknown()).default({}) }),
+    )
+    .default([]),
+  /** The database holds real data: the agent's changes become proposals (MCP --agent). */
+  agent: z.boolean().default(false),
   accept: z.array(check).min(1),
 });
 export type Task = z.infer<typeof taskSchema>;

@@ -2,6 +2,7 @@
 import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
+import { proposalLines, type ProposalsViewModel } from '../model/proposals.js';
 import type { BoardViewModel } from '../model/board.js';
 import type { CalendarViewModel } from '../model/calendar.js';
 import type { BlockModel, DashboardModel, Picture } from '../model/dashboard.js';
@@ -419,6 +420,15 @@ export function renderInbox(vm: InboxViewModel): string {
   if (!vm.items.length) lines.push('  (no notifications)');
   for (const i of vm.items) lines.push(`  ${i.unread ? '*' : '-'} ${i.title} · ${i.object}`);
   if (vm.unread) lines.push('actions: open, mark read, mark all read');
+  return lines.join('\n');
+}
+
+/** Text form of the agent proposals screen (faz-15/05b). */
+export function renderProposals(vm: ProposalsViewModel): string {
+  const lines = [`[proposals] ${vm.title} · ${vm.decided ? 'decided' : 'open'} ${vm.items.length}`];
+  if (!vm.items.length) lines.push(`  (${vm.empty})`);
+  for (const p of vm.items) lines.push(...proposalLines(p));
+  if (!vm.decided && vm.items.length) lines.push('actions: approve, reject (note)');
   return lines.join('\n');
 }
 

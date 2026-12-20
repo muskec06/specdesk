@@ -40,6 +40,8 @@ export interface DataOptions {
   user?: string;
   /** Allow db_apply on PostgreSQL (DATABASE_URL); PGlite is always allowed. */
   allowApply?: boolean;
+  /** The --pglite database holds real data: changes become proposals (faz-15/05b). */
+  agent?: boolean;
 }
 
 type Run = (argv: readonly string[]) => Promise<CliResult>;
@@ -247,7 +249,7 @@ async function dataCall(
     return fail('no database', 'start specdesk mcp with --pglite <path> (or set DATABASE_URL)');
   // Agents read real data and change only their own PGlite database (faz-15/00, D-176);
   // on a real one a change is stored as a proposal a person approves (faz-15/05a).
-  const propose = !opts.pglite && a.op !== 'list' && a.op !== 'get';
+  const propose = (!opts.pglite || opts.agent === true) && a.op !== 'list' && a.op !== 'get';
   if (propose && a.op === 'import')
     return fail('data import is off on a real database', 'propose records one by one');
   if (propose && !a.reason?.trim())

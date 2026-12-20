@@ -19,6 +19,8 @@ read. Every other request except `POST /api/v1/_proposals` is refused with `AU01
 MCP `data` on a real database (`DATABASE_URL`) acts as an agent too: `insert`, `update`,
 `transition` and `comment` need a `reason` and become proposals; `import` is off. On the
 agent's own PGlite database (`--pglite`) they write as before, so apps can be built and tested.
+`specdesk mcp <dir> --pglite <path> --agent` treats a PGlite database as real data, to try
+the proposal flow (the eval `triage-proposals` runs this way).
 
 ## Proposing
 
@@ -37,6 +39,17 @@ POST /api/v1/_proposals
 
 The proposer must be able to read the object and the record. The reason (up to 1000
 characters) is required. Values are checked when the change is applied, not when proposed.
+
+## In the app
+
+- **Agent proposals** in the sidebar (with the number of open ones) lists open proposals
+  newest first: the record, who proposed what, the proposed values and the reason. Approve
+  or Reject on each card; with the keyboard, J / K move, A approves, R rejects (a note is
+  optional). The Decided tab shows who approved or rejected each one.
+- A record's **Activity** shows "proposed …", "approved a proposal" and "rejected a proposal"
+  events; an open one has Approve and Reject buttons right there.
+- A stale proposal shows the `PL026` message and its hint. Live updates refresh the list.
+- `specdesk render --text <dir> /_proposals` (and `/_proposals?decided`) prints the screen.
 
 ## Deciding
 

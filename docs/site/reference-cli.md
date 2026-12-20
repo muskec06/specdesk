@@ -145,5 +145,5 @@ usage: specdesk jobs <list|run> <dir> [<name>] [--pglite <path>]
 ## mcp
 
 ```text
-usage: specdesk mcp <dir> [--pglite <path>] [--user <email>] [--allow-apply]
+usage: specdesk mcp <dir> [--pglite <path>] [--user <email>] [--allow-apply] [--agent]
 ```

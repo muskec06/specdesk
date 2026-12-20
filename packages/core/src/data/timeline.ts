@@ -19,7 +19,22 @@ export type TimelineKind =
   | 'comment'
   | 'assigned'
   | 'assignment_done'
-  | 'unassigned';
+  | 'unassigned'
+  | 'proposed'
+  | 'proposal_approved'
+  | 'proposal_rejected';
+
+/** A proposal on a timeline event (faz-15/05b). */
+export interface TimelineProposal {
+  id: string;
+  operation: 'insert' | 'update' | 'transition' | 'comment';
+  status: 'open' | 'approved' | 'rejected';
+  /** Proposed values the reader may see (a comment: `{ body }`). */
+  values: Record<string, unknown>;
+  reason: string;
+  /** Rejection note. */
+  note: string | null;
+}
 
 export interface TimelineUser {
   id: string;
@@ -45,6 +60,8 @@ export interface TimelineEvent {
   /** The assigned person (assignment kinds). */
   assignee?: TimelineUser | null;
   due_date?: string | null;
+  /** The proposal (proposal kinds). */
+  proposal?: TimelineProposal;
 }
 
 export interface TimelinePage {
@@ -78,6 +95,7 @@ type Row = {
   a_email: string | null;
   a_name: string | null;
   due_date: string | Date | null;
+  proposal: TimelineProposal | string | null;
 };
 
 /** Field changes a reader may see: fields of the current spec that are not hidden. */
@@ -119,35 +137,51 @@ export function createTimeline(db: Db, model: SpecModel) {
     const of = (a: string) =>
       sql`${unsafeCol(a)}.tenant_id = ${ctx.tenantId} AND ${unsafeCol(a)}.app = ${app}
         AND ${unsafeCol(a)}.object = ${def.name} AND ${records(sql`${unsafeCol(a)}.record_id`)}`;
+    // Proposals on the record, or the insert proposal that made it (faz-15/05b).
+    const ofProposal = sql`p.tenant_id = ${ctx.tenantId} AND p.app = ${app}
+      AND p.object = ${def.name} AND ${records(sql`coalesce(p.record_id, p.result_id)`)}`;
+    const proposalJson = sql`jsonb_build_object('id', p.id, 'operation', p.operation,
+      'status', p.status, 'values', p."values", 'reason', p.reason, 'note', p.note)`;
     const comments =
       def.comments === false
         ? sql``
         : sql` UNION ALL
       SELECT c.id::text, c.created_at, c.record_id, 'comment', c.author_id, NULL, NULL::jsonb,
-        c.body, NULL::uuid, NULL::date
+        c.body, NULL::uuid, NULL::date, NULL::jsonb
       FROM sd_core.comments c WHERE ${of('c')} AND c.deleted_at IS NULL`;
     const rows = await db.query<Row>(sql`
       WITH raw AS (
         SELECT a.id::text AS id, a.at, a.record_id, a.action AS kind, a.user_id, a.transition,
-          a.changes, NULL::text AS body, NULL::uuid AS assignee_id, NULL::date AS due_date
+          a.changes, NULL::text AS body, NULL::uuid AS assignee_id, NULL::date AS due_date,
+          NULL::jsonb AS proposal
         FROM sd_core.audit a WHERE ${of('a')}${comments}
         UNION ALL
         SELECT s.id::text || ':assigned', s.created_at, s.record_id, 'assigned', s.assigned_by,
-          NULL, NULL::jsonb, NULL, s.user_id, s.due_date
+          NULL, NULL::jsonb, NULL, s.user_id, s.due_date, NULL::jsonb
         FROM sd_core.assignments s WHERE ${of('s')}
         UNION ALL
         SELECT s.id::text || ':done', s.done_at, s.record_id, 'assignment_done', s.done_by,
-          NULL, NULL::jsonb, NULL, s.user_id, s.due_date
+          NULL, NULL::jsonb, NULL, s.user_id, s.due_date, NULL::jsonb
         FROM sd_core.assignments s WHERE ${of('s')} AND s.done_at IS NOT NULL
         UNION ALL
         SELECT s.id::text || ':removed', s.removed_at, s.record_id, 'unassigned', NULL::uuid,
-          NULL, NULL::jsonb, NULL, s.user_id, s.due_date
+          NULL, NULL::jsonb, NULL, s.user_id, s.due_date, NULL::jsonb
         FROM sd_core.assignments s WHERE ${of('s')} AND s.removed_at IS NOT NULL
+        UNION ALL
+        SELECT p.id::text || ':proposed', p.created_at, coalesce(p.record_id, p.result_id),
+          'proposed', p.proposed_by, p.transition, NULL::jsonb, NULL, NULL::uuid, NULL::date,
+          ${proposalJson}
+        FROM sd_core.proposals p WHERE ${ofProposal}
+        UNION ALL
+        SELECT p.id::text || ':' || p.status, p.decided_at, coalesce(p.record_id, p.result_id),
+          'proposal_' || p.status, p.decided_by, p.transition, NULL::jsonb, NULL, NULL::uuid,
+          NULL::date, ${proposalJson}
+        FROM sd_core.proposals p WHERE ${ofProposal} AND p.decided_at IS NOT NULL
       ), ev AS (
         SELECT raw.*, (extract(epoch FROM raw.at) * 1000000)::bigint AS us FROM raw
       )
       SELECT ev.id, ev.us::text AS us, ev.at, ev.record_id, ev.kind, ev.user_id, ev.transition,
-        ev.changes, ev.body, ev.assignee_id, ev.due_date, u.email, u.full_name,
+        ev.changes, ev.body, ev.assignee_id, ev.due_date, ev.proposal, u.email, u.full_name,
         w.email AS a_email, w.full_name AS a_name
       FROM ev
       LEFT JOIN sd_core.users u ON u.id = ev.user_id
@@ -181,6 +215,14 @@ export function createTimeline(db: Db, model: SpecModel) {
       if (kind === 'update' && !Object.keys(e.changes).length) return [];
     }
     if (kind === 'comment') e.body = r.body ?? '';
+    if (r.proposal) {
+      const p = (
+        typeof r.proposal === 'string' ? JSON.parse(r.proposal) : r.proposal
+      ) as TimelineProposal;
+      const values =
+        p.operation === 'comment' ? p.values : visibleChanges(def, p.values as Changes);
+      e.proposal = { ...p, values };
+    }
     if (kind === 'assigned' || kind === 'assignment_done' || kind === 'unassigned') {
       e.assignee = user(r.assignee_id, r.a_email, r.a_name);
       e.due_date =

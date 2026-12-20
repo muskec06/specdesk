@@ -239,3 +239,18 @@ Problems and fixes:
 3. dashboard-kpi: a `spec_patch` `set` replaced the example's Trends section, which the agent
    rebuilt from a render. Left as it is: the patch reports the replaced path; the Phase 12
    example page is deeper than the task assumed. Recorded for faz-14/03 review.
+
+## 2026-12-20 — Sonnet subagent, agent proposals, 1 task × 2 (faz-15/05b)
+
+`triage-proposals`: the purchasing example with three suppliers (task `setup`), MCP in agent
+mode (`--agent`): every change must be a proposal. Results in
+`2026-12-20-sonnet-subagent-proposals.jsonl`.
+
+| task | round 1 | round 2 |
+| --- | --- | --- |
+| triage-proposals | pass 5 / 0 | pass 5 / 0 |
+
+Both runs found the two suppliers without a tax id, proposed a comment on each, an update
+with the version they had listed and a new supplier, each with a reason; nothing was written.
+The tool description alone (`real DB: proposals (+reason)`) was enough; the agent guide is at
+its size limit and was not changed.

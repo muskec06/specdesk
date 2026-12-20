@@ -11,6 +11,7 @@ import { toPhysical } from '../schema/index.js';
 import { createComments } from './comments.js';
 import { createProposals, type Proposals } from './proposals.js';
 import { createRecordService, type Ctx } from './records.js';
+import { createTimeline } from './timeline.js';
 
 let db: Db;
 let model: SpecModel;
@@ -196,5 +197,35 @@ describe('proposals (faz-15/05a)', () => {
     expect((await p.list(ctx.bob)).some((x) => x.id === a.id)).toBe(false);
     expect((await p.list(ctx.bob, { status: 'rejected' })).map((x) => x.id)).toEqual([a.id]);
     expect(await err(() => p.get(ctx.bob, 'nope'))).toBe('proposal PL024 proposal nope not found');
+  });
+
+  it('shows proposals on the timeline of the record (faz-15/05b)', async () => {
+    const t = await createTimeline(db, model).record(ctx.ada, 'supplier', supplier);
+    const kinds = t.data.map((e) => `${e.kind} ${e.proposal?.operation ?? ''}`.trim());
+    expect(kinds).toEqual(
+      expect.arrayContaining([
+        'proposed update',
+        'proposed comment',
+        'proposal_approved comment',
+        'comment',
+      ]),
+    );
+    const upd = t.data.find((e) => e.kind === 'proposed' && e.proposal?.operation === 'update');
+    expect(upd).toMatchObject({
+      user: { email: 'bot@x.test' },
+      proposal: { status: 'open', values: { tax_id: 'TX-1' }, reason: 'from the letterhead' },
+    });
+    // an approved insert shows on the record it made
+    const made = (await p.list(ctx.bob, { status: 'approved', object: 'supplier' })).find(
+      (x) => x.operation === 'insert',
+    );
+    const made2 = await createTimeline(db, model).record(ctx.bob, 'supplier', made!.result_id!);
+    expect(made2.data.map((e) => e.kind)).toEqual(
+      expect.arrayContaining(['proposed', 'proposal_approved', 'create']),
+    );
+    const live = await db.query<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM sd_core.proposals`,
+    );
+    expect(live[0]!.n).toBeGreaterThan(0);
   });
 });

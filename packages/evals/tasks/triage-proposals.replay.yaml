@@ -1,0 +1,38 @@
+- tool: data
+  args: { op: list, object: supplier }
+- tool: data
+  args:
+    {
+      op: comment,
+      object: supplier,
+      id: SUP-00002,
+      values: { body: Please get the tax id. },
+      reason: No tax id on file.,
+    }
+- tool: data
+  args:
+    {
+      op: comment,
+      object: supplier,
+      id: SUP-00003,
+      values: { body: Please get the tax id. },
+      reason: No tax id on file.,
+    }
+- tool: data
+  args:
+    {
+      op: update,
+      object: supplier,
+      id: SUP-00001,
+      version: 1,
+      values: { tax_id: TX-100 },
+      reason: The tax id on file is wrong.,
+    }
+- tool: data
+  args:
+    {
+      op: insert,
+      object: supplier,
+      values: { supplier_name: Delta Paper, tax_id: DP-77 },
+      reason: New supplier to add.,
+    }

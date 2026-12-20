@@ -17,7 +17,9 @@ Phase 15 (collaboration), after 0.2.0.
   boards and timelines from it; an open form with unsaved edits shows who changed the record.
 - Agents only read a real database through MCP `data` (D-176); their changes become
   proposals a person approves or rejects (`/api/v1/_proposals`), and API keys can be agent
-  keys (`create-key --agent`). Platform schema 10.
+  keys (`create-key --agent`). Platform schema 10. The app has an "Agent proposals" screen
+  (keyboard: J/K, A, R) and shows proposals on a record's activity; `specdesk mcp --agent`
+  treats a PGlite database as real data.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

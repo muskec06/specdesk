@@ -143,7 +143,10 @@ export interface TimelineEvent {
     | 'comment'
     | 'assigned'
     | 'assignment_done'
-    | 'unassigned';
+    | 'unassigned'
+    | 'proposed'
+    | 'proposal_approved'
+    | 'proposal_rejected';
   record_id: string;
   user: { id: string; email: string; name: string | null } | null;
   transition?: string;
@@ -152,6 +155,34 @@ export interface TimelineEvent {
   body?: string;
   assignee?: { id: string; email: string; name: string | null } | null;
   due_date?: string | null;
+  /** The proposal (proposal kinds, faz-15/05b). */
+  proposal?: {
+    id: string;
+    operation: ProposalItem['operation'];
+    status: ProposalItem['status'];
+    values: Record<string, unknown>;
+    reason: string;
+    note: string | null;
+  };
+}
+
+/** A change an agent proposed (GET /_proposals, faz-15/05a). */
+export interface ProposalItem {
+  id: string;
+  object: string;
+  record_id: string | null;
+  operation: 'insert' | 'update' | 'transition' | 'comment';
+  transition: string | null;
+  base_version: number | null;
+  values: Record<string, unknown>;
+  reason: string;
+  proposed_by: { id: string; email: string; name: string | null } | null;
+  status: 'open' | 'approved' | 'rejected';
+  decided_by: { id: string; email: string; name: string | null } | null;
+  decided_at: string | null;
+  note: string | null;
+  result_id: string | null;
+  created_at: string;
 }
 
 /** A page of events, newest first; `next` is the cursor of older ones. */
@@ -164,7 +195,7 @@ export interface TimelinePage {
 export interface LiveChange {
   object: string;
   id: string;
-  kind: 'record' | 'comment' | 'assignment';
+  kind: 'record' | 'comment' | 'assignment' | 'proposal';
   /** insert, update, delete, a transition name; add, edit, done, remove. */
   action: string;
   by: string | null;
@@ -289,6 +320,14 @@ export interface DataSource {
   ): Promise<TimelinePage>;
   /** Live changes (faz-15/04b); returns a function that stops listening. Absent: no live. */
   live?(handlers: LiveHandlers): () => void;
+  /** Proposals the user may read (faz-15/05b); absent: no proposals screen. */
+  proposals?(q?: {
+    object?: string;
+    id?: string;
+    status?: 'open' | 'approved' | 'rejected' | 'all';
+  }): Promise<ProposalItem[]>;
+  approveProposal?(id: string): Promise<ProposalItem>;
+  rejectProposal?(id: string, note?: string): Promise<ProposalItem>;
   /** Recent activity of the object's records the user may read (the `activity` block). */
   activity?(object: string, opts?: { limit?: number; before?: string }): Promise<TimelinePage>;
   /** Records by id, for link titles (missing or hidden ids are left out). */
@@ -653,6 +692,21 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       : {}),
     async activity(object, opts = {}) {
       return call<TimelinePage>('GET', `/${enc(object)}/_timeline${pageQs(opts)}`);
+    },
+    async proposals(q = {}) {
+      const p = new URLSearchParams();
+      for (const [k, v] of Object.entries(q)) if (v !== undefined) p.set(k, v);
+      const qs = p.size ? `?${p.toString()}` : '';
+      return (await call<{ data: ProposalItem[] }>('GET', `/_proposals${qs}`)).data;
+    },
+    async approveProposal(id) {
+      return (await call<{ data: ProposalItem }>('POST', `/_proposals/${enc(id)}/approve`, {}))
+        .data;
+    },
+    async rejectProposal(id, note) {
+      const body = note === undefined ? {} : { note };
+      return (await call<{ data: ProposalItem }>('POST', `/_proposals/${enc(id)}/reject`, body))
+        .data;
     },
     async lookup(object, ids) {
       if (!ids.length) return [];

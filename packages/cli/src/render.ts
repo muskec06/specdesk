@@ -44,6 +44,8 @@ import {
   renderDashboard,
   renderInbox,
   renderIntegrations,
+  renderProposals,
+  loadProposals,
   renderList,
   renderNav,
   type FormViewModel,
@@ -81,7 +83,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /admin/integrations /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /_proposals[?decided] /admin/integrations /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -286,6 +288,11 @@ export async function renderCommand(
     if (object === 'admin' && id === 'integrations' && !more.length) {
       const items = await createIntegrations(db).list(ctx.tenantId!);
       return { code: 0, stdout: renderIntegrations(integrationsView(items, lang)), stderr: '' };
+    }
+    if (object === '_proposals' && id === undefined) {
+      const decided = new URLSearchParams(query).has('decided');
+      const vm = await loadProposals(source, model, o, decided);
+      return { code: 0, stdout: renderProposals(vm), stderr: '' };
     }
     if (object === '_inbox' && id === undefined) {
       return { code: 0, stdout: renderInbox(await loadInbox(source, model, lang)), stderr: '' };

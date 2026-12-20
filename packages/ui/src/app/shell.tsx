@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useEffect, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { NavLink } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
+import { Badge } from '../components/feedback.js';
 import { LANG_NAMES, label, t } from '../i18n.js';
 import { navGroups } from '../model/views.js';
 import { useApp } from './context.js';
@@ -33,7 +35,12 @@ export function DemoBanner() {
 }
 
 function Nav({ onPick }: { onPick?: () => void }) {
-  const { model, me, lang } = useApp();
+  const { model, me, lang, source } = useApp();
+  const open = useQuery({
+    queryKey: ['proposals', 'open'],
+    queryFn: () => source.proposals!({ status: 'open' }),
+    enabled: Boolean(source.proposals),
+  });
   return (
     <nav aria-label={t('nav.main', lang)} className="flex flex-col gap-0.5 p-2">
       <NavLink
@@ -85,6 +92,21 @@ function Nav({ onPick }: { onPick?: () => void }) {
           }
         >
           {t('nav.studio', lang)}
+        </NavLink>
+      ) : null}
+      {source.proposals ? (
+        <NavLink
+          to="/_proposals"
+          onClick={onPick}
+          className={({ isActive }) =>
+            cn(
+              'mt-2 flex items-center gap-2 rounded-sd-sm px-2 py-1.5 text-sm',
+              isActive ? 'bg-accent-soft text-accent' : 'hover:bg-surface-2',
+            )
+          }
+        >
+          {t('nav.proposals', lang)}
+          {open.data?.length ? <Badge tone="accent">{open.data.length}</Badge> : null}
         </NavLink>
       ) : null}
       {me.admin ? (

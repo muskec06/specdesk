@@ -1024,7 +1024,7 @@ const NOTIFICATION_PATHS: Json = {
       tags: ['notifications'],
       summary: 'Server-Sent Events of changes you may read (faz-15/04a)',
       description:
-        'Each `change` event carries {object, id, kind: record|comment|assignment, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything.',
+        'Each `change` event carries {object, id, kind: record|comment|assignment|proposal, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything.',
       responses: {
         '200': {
           description: 'Event stream',
@@ -1193,6 +1193,9 @@ export function toOpenApi(model: SpecModel): Json {
             'assigned',
             'assignment_done',
             'unassigned',
+            'proposed',
+            'proposal_approved',
+            'proposal_rejected',
           ],
         },
         record_id: { type: 'string', format: 'uuid' },
@@ -1206,6 +1209,10 @@ export function toOpenApi(model: SpecModel): Json {
         body: { type: 'string', description: 'comment text' },
         assignee: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
         due_date: { type: ['string', 'null'], format: 'date' },
+        proposal: {
+          type: 'object',
+          description: 'proposal kinds: {id, operation, status, values, reason, note}',
+        },
       },
     },
     TimelineUser: {

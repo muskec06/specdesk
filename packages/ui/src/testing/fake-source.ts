@@ -18,6 +18,7 @@ import {
   type Member,
   type TimelineEvent,
   type LiveChange,
+  type ProposalItem,
   type LiveHandlers,
   type DocLike,
   type ImportResult,
@@ -56,11 +57,15 @@ export interface FakeOptions {
   demo?: DemoInfo;
   /** Integrations of the tenant; turns on `me.admin` (faz-11/03b). */
   integrations?: IntegrationItem[];
+  /** Agent proposals (faz-15/05b); turns on the proposals screen. */
+  proposals?: ProposalItem[];
   /** Turns on live changes (faz-15/04b): tests push them with `emitLive`. */
   live?: boolean;
 }
 
 export type FakeSource = AppSource & {
+  /** Proposals, newest first; approve and reject change them. */
+  proposalStore: ProposalItem[];
   /** Sends a live change to every subscriber (needs `live: true`). */
   emitLive: (e: LiveChange) => void;
   /** Reports a reopened live stream (`open(true)`) to every subscriber. */
@@ -234,6 +239,41 @@ export function fakeSource(o: FakeOptions): FakeSource {
         });
       return out;
     }),
+    ...src.proposalStore
+      .filter((p) => p.object === object && (p.record_id ?? p.result_id) === id)
+      .flatMap((p): TimelineEvent[] => {
+        const proposal = {
+          id: p.id,
+          operation: p.operation,
+          status: p.status,
+          values: p.values,
+          reason: p.reason,
+          note: p.note,
+        };
+        const base = {
+          record_id: id,
+          proposal,
+          ...(p.transition ? { transition: p.transition } : {}),
+        };
+        const out: TimelineEvent[] = [
+          {
+            ...base,
+            id: `${p.id}:proposed`,
+            at: p.created_at,
+            kind: 'proposed',
+            user: p.proposed_by,
+          },
+        ];
+        if (p.decided_at)
+          out.push({
+            ...base,
+            id: `${p.id}:${p.status}`,
+            at: p.decided_at,
+            kind: p.status === 'approved' ? 'proposal_approved' : 'proposal_rejected',
+            user: p.decided_by,
+          });
+        return out;
+      }),
   ];
   const pageOf = (all: TimelineEvent[], o: { limit?: number; before?: string }) => {
     const sorted = [...all].sort((a, b) => (b.at + b.id).localeCompare(a.at + a.id));
@@ -262,7 +302,69 @@ export function fakeSource(o: FakeOptions): FakeSource {
     new SourceError(409, [
       { target: 'version', code: 'DA004', message: 'the record was changed by someone else' },
     ]);
+  const decide = (p: ProposalItem, status: 'approved' | 'rejected', more = {}) => {
+    const user = { id: fakeUser.id, email: fakeUser.email, name: fakeUser.full_name };
+    Object.assign(p, { status, decided_by: user, decided_at: '2026-12-20T10:00:00.000Z' }, more);
+    return { ...p };
+  };
+  const openProposal = (id: string): ProposalItem => {
+    const p = src.proposalStore.find((x) => x.id === id);
+    if (!p)
+      throw new SourceError(404, [{ target: 'proposal', code: 'PL024', message: 'not found' }]);
+    if (p.status !== 'open')
+      throw new SourceError(409, [
+        { target: 'proposal', code: 'PL025', message: `proposal ${id} is already ${p.status}` },
+      ]);
+    return p;
+  };
   const src: FakeSource = {
+    proposalStore: o.proposals ?? [],
+    ...(o.proposals
+      ? {
+          proposals(q: { object?: string; id?: string; status?: string } = {}) {
+            const status = q.status ?? 'open';
+            return Promise.resolve(
+              src.proposalStore
+                .filter((p) => status === 'all' || p.status === status)
+                .filter((p) => !q.object || p.object === q.object)
+                .filter((p) => !q.id || p.record_id === q.id || p.result_id === q.id)
+                .map((p) => ({ ...p })),
+            );
+          },
+          async approveProposal(id: string) {
+            const p = openProposal(id);
+            src.writes.push(`approve ${id}`);
+            try {
+              let result: string | null = null;
+              if (p.operation === 'insert') result = (await src.insert(p.object, p.values)).id;
+              if (p.operation === 'update')
+                await src.update(p.object, p.record_id!, { ...p.values, version: p.base_version! });
+              if (p.operation === 'transition')
+                await src.transition(p.object, p.record_id!, p.transition!, p.base_version!);
+              if (p.operation === 'comment')
+                result = (await src.addComment!(p.object, p.record_id!, String(p.values['body'])))
+                  .id;
+              return decide(p, 'approved', { result_id: result });
+            } catch (e) {
+              if (e instanceof SourceError && e.status === 409)
+                throw new SourceError(409, [
+                  {
+                    target: 'proposal',
+                    code: 'PL026',
+                    message: `${p.object} ${p.record_id} changed after the proposal`,
+                    hint: 'the record changed after it was proposed; reject it and propose again from the current record',
+                  },
+                ]);
+              throw e;
+            }
+          },
+          rejectProposal(id: string, note?: string) {
+            const p = openProposal(id);
+            src.writes.push(`reject ${id} ${note ?? ''}`.trim());
+            return Promise.resolve(decide(p, 'rejected', { note: note?.trim() || null }));
+          },
+        }
+      : {}),
     liveSubs: new Set(),
     emitLive(e) {
       for (const h of src.liveSubs) h.change(e);

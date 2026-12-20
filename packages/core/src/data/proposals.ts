@@ -13,6 +13,7 @@ import { checkLimits, demand } from './permissions.js';
 import { mayUpdate, readableRecord } from './record-access.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
+import { publishLive } from '../live/live.js';
 
 export type ProposalOperation = 'insert' | 'update' | 'transition' | 'comment';
 export type ProposalStatus = 'open' | 'approved' | 'rejected';
@@ -144,6 +145,26 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
     result_id: r.result_id,
     created_at: iso(r.created_at),
   });
+  /** Who owns the record (own-rows readers hear about it); the proposer for a new record. */
+  async function ownerOf(tx: Db, ctx: Ctx, r: Row): Promise<unknown> {
+    if (!r.record_id) return r.p_id;
+    const doc = await readableRecord(tx, model, ctx, objectOf(r.object), r.record_id);
+    return doc['created_by'];
+  }
+
+  /** Tells live clients (faz-15/05b): the record's id, or the proposal's for a new record. */
+  async function announce(tx: Db, ctx: Ctx, r: Row, action: string, owner: unknown) {
+    await publishLive(tx, {
+      tenant: ctx.tenantId,
+      app,
+      object: r.object,
+      id: r.record_id ?? r.result_id ?? r.id,
+      kind: 'proposal',
+      action,
+      by: ctx.userId ?? null,
+      owner: typeof owner === 'string' ? owner : null,
+    });
+  }
   const bad = (target: string, message: string) =>
     new PlatformError(`proposal.${target}`, 'PL008', message);
 
@@ -199,6 +220,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
         throw bad('values', 'values must be an object of field values');
       let transition: string | null = null;
       let version: number | null = null;
+      let owner: unknown = ctx.userId;
       if (op === 'insert') {
         if (input.id !== undefined) throw bad('id', 'an insert has no id');
       } else {
@@ -233,15 +255,20 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
             throw bad('values.body', `a comment needs body of 1–${COMMENT_MAX} characters`);
         }
         version = Number.isInteger(input.version) ? input.version! : (doc['version'] as number);
+        owner = doc['created_by'];
       }
       const id = uuidv7();
-      await db.query(sql`INSERT INTO sd_core.proposals
-        (id, tenant_id, app, object, record_id, operation, transition, base_version, "values",
-         reason, proposed_by)
-        VALUES (${id}, ${ctx.tenantId}, ${app}, ${def.name}, ${input.id ?? null}, ${op},
-          ${transition}, ${version}::integer, ${JSON.stringify(values)}::jsonb, ${reason},
-          ${ctx.userId ?? null})`);
-      return toProposal((await db.query<Row>(select(sql`p.id = ${id}`)))[0]!);
+      return db.transaction(async (tx) => {
+        await tx.query(sql`INSERT INTO sd_core.proposals
+          (id, tenant_id, app, object, record_id, operation, transition, base_version, "values",
+           reason, proposed_by)
+          VALUES (${id}, ${ctx.tenantId}, ${app}, ${def.name}, ${input.id ?? null}, ${op},
+            ${transition}, ${version}::integer, ${JSON.stringify(values)}::jsonb, ${reason},
+            ${ctx.userId ?? null})`);
+        const row = (await tx.query<Row>(select(sql`p.id = ${id}`)))[0]!;
+        await announce(tx, ctx, row, 'add', owner);
+        return toProposal(row);
+      });
     },
 
     async list(ctx: Ctx, q: ProposalQuery = {}): Promise<Proposal[]> {
@@ -332,7 +359,15 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
         await tx.query(sql`UPDATE sd_core.proposals SET status = 'approved',
           decided_by = ${ctx.userId ?? null}, decided_at = clock_timestamp(),
           result_id = ${result} WHERE id = ${r.id}`);
-        const proposal = toProposal((await tx.query<Row>(select(sql`p.id = ${r.id}`)))[0]!);
+        const row = (await tx.query<Row>(select(sql`p.id = ${r.id}`)))[0]!;
+        await announce(
+          tx,
+          ctx,
+          row,
+          'approve',
+          record?.['created_by'] ?? (await ownerOf(tx, ctx, r)),
+        );
+        const proposal = toProposal(row);
         return { proposal, ...(record ? { record } : {}), ...(comment ? { comment } : {}) };
       });
     },
@@ -352,6 +387,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
         await tx.query(sql`UPDATE sd_core.proposals SET status = 'rejected',
           decided_by = ${ctx.userId ?? null}, decided_at = clock_timestamp(), note = ${text}
           WHERE id = ${r.id}`);
+        await announce(tx, ctx, r, 'reject', await ownerOf(tx, ctx, r));
         return toProposal((await tx.query<Row>(select(sql`p.id = ${r.id}`)))[0]!);
       });
     },

@@ -1411,7 +1411,7 @@
           "notifications"
         ],
         "summary": "Server-Sent Events of changes you may read (faz-15/04a)",
-        "description": "Each `change` event carries {object, id, kind: record|comment|assignment, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything.",
+        "description": "Each `change` event carries {object, id, kind: record|comment|assignment|proposal, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything.",
         "responses": {
           "200": {
             "description": "Event stream",
@@ -8967,7 +8967,10 @@
               "comment",
               "assigned",
               "assignment_done",
-              "unassigned"
+              "unassigned",
+              "proposed",
+              "proposal_approved",
+              "proposal_rejected"
             ]
           },
           "record_id": {
@@ -9016,6 +9019,10 @@
               "null"
             ],
             "format": "date"
+          },
+          "proposal": {
+            "type": "object",
+            "description": "proposal kinds: {id, operation, status, values, reason, note}"
           }
         }
       },

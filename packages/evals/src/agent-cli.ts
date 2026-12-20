@@ -72,7 +72,7 @@ async function main(argv: string[]): Promise<number> {
     const task = await findTask(a1);
     const wd = resolve(a2);
     mkdirSync(wd, { recursive: true });
-    await prepareApp(task, join(wd, 'app'), REPO);
+    await prepareApp(task, join(wd, 'app'), REPO, join(wd, 'db'));
     const ref = a1.endsWith('.yaml') ? resolve(a1) : task.task;
     writeFileSync(join(wd, 'task.json'), JSON.stringify({ task: ref, started: Date.now() }));
     console.log(`prepared ${task.task} in ${wd}`);
@@ -85,14 +85,14 @@ async function main(argv: string[]): Promise<number> {
   }
   if ((cmd === 'tools' || cmd === 'call') && a1) {
     const wd = resolve(a1);
-    const { raw, tools, close } = await connectTools(join(wd, 'app'), join(wd, 'db'));
+    const task = await findTask(stateOf(wd).task);
+    const { raw, tools, close } = await connectTools(join(wd, 'app'), join(wd, 'db'), task.agent);
     try {
       if (cmd === 'tools') {
         for (const t of tools)
           console.log(`${t.name}(${argsOf(t.inputSchema)}): ${t.description ?? ''}`);
         return 0;
       }
-      const task = await findTask(stateOf(wd).task);
       if (logOf(wd).length >= task.limits.calls) {
         console.log(`limit reached: ${task.limits.calls} calls`);
         return 2;
@@ -122,7 +122,7 @@ async function main(argv: string[]): Promise<number> {
     const state = stateOf(wd);
     const task = await findTask(state.task);
     const log = logOf(wd);
-    const { raw, close } = await connectTools(join(wd, 'app'), join(wd, 'db'));
+    const { raw, close } = await connectTools(join(wd, 'app'), join(wd, 'db'), task.agent);
     const checks: CheckResult[] = [];
     for (const c of task.accept) checks.push(await runCheck(c, raw, join(wd, 'app')));
     await close();
