@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-16/01a-search-query
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-16/01b-search-ui
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-20-faz-15-faz-sonu.md](reports/2026-12-20-faz-15-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 
@@ -34,7 +34,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01a-search-query](steps/faz-16/01a-search-query.md) | pending | |
+| [01a-search-query](steps/faz-16/01a-search-query.md) | done | d3e569d |
 | [01b-search-ui](steps/faz-16/01b-search-ui.md) | pending | |
 | [02-global-search](steps/faz-16/02-global-search.md) | pending | |
 | [03-personal-views](steps/faz-16/03-personal-views.md) | pending | |
@@ -43,6 +43,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-16-close](steps/faz-16/06-phase-16-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-16/01a-search-query — done (d3e569d)
+- Has: spec search.ts (`searchFields`, `SEARCH_TYPES`), object `search: [fields]` + SD046; core query.ts `q=` → Condition `{field: '$q', op: 'search', value: words, fields}` (QL007), records.ts condition/searchRank (list, aggregate); OpenAPI `q`; docs concepts.md
+- Next step uses: list query text `q=<words>` (URL and saved filters), `searchFields(def)` from @specdesk/spec/browser for the fake source and picker
+- Run: `npx vitest run packages/core/src/data/query.test.ts packages/server/src/app.test.ts`
+- Decision: D-186 (ILIKE per word over search fields; no index until 16/05 measures)
+- Open: a field named `q` cannot be filtered (like sort/limit); MCP tools list unchanged (budget 4892/4900), q= is in `schema`
 
 ### faz-15/06-phase-15-close — done (see log)
 - Has: docs/reports/2026-12-20-faz-15-faz-sonu.md; Phase 15 table and older notes in docs/history/faz-15.md; PROJECT.md §5 Phase 16; D-185
@@ -56,13 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/app/proposals.test.tsx packages/evals/src/harness.test.ts -t triage`
 - Decision: D-184.
 - Open: no notification to approvers when a proposal arrives; llms.txt is at 4091/4096 bytes and does not mention proposals.
-
-### faz-15/05a-proposals-api — done (1566857)
-- Has: core data/proposals.ts (`createProposals(db, model, {records, comments})`: propose, list, get, approve, reject), sd_core.proposals + tokens.agent + audit.proposal_id (schema 10), Ctx `agent`/`proposal`, PE003, PL024–PL026; server `/_proposals` routes, AU012 guard for agent keys, keys `agent: true`; CLI `create-key --agent`; MCP `data` proposals on DATABASE_URL (+ `comment` op, `reason`).
-- Next step uses: GET /_proposals?object&id&status, POST /_proposals/:id/approve|reject {note}; Proposal {id, object, record_id, operation, transition, values, reason, proposed_by, status, decided_by, note, result_id}.
-- Run: `npx vitest run packages/core/src/data/proposals.test.ts packages/server/src/proposals.test.ts`
-- Decision: D-183 (explicit proposals; agent keys refused other writes; approve as the approver).
-- Open: no live event or notification for proposals yet (05b); MCP tools list at 4892/4900 bytes.
 
 ## Tried and dropped
 - (none)

@@ -81,3 +81,10 @@ Older handoff notes of Phase 15 (moved from STATUS.md).
 | [05a-proposals-api](steps/faz-15/05a-proposals-api.md) | done | 1566857 |
 | [05b-proposals-ui](steps/faz-15/05b-proposals-ui.md) | done | 100c157 |
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | done | (this commit) |
+
+### faz-15/05a-proposals-api — done (1566857)
+- Has: core data/proposals.ts (`createProposals(db, model, {records, comments})`: propose, list, get, approve, reject), sd_core.proposals + tokens.agent + audit.proposal_id (schema 10), Ctx `agent`/`proposal`, PE003, PL024–PL026; server `/_proposals` routes, AU012 guard for agent keys, keys `agent: true`; CLI `create-key --agent`; MCP `data` proposals on DATABASE_URL (+ `comment` op, `reason`).
+- Next step uses: GET /_proposals?object&id&status, POST /_proposals/:id/approve|reject {note}; Proposal {id, object, record_id, operation, transition, values, reason, proposed_by, status, decided_by, note, result_id}.
+- Run: `npx vitest run packages/core/src/data/proposals.test.ts packages/server/src/proposals.test.ts`
+- Decision: D-183 (explicit proposals; agent keys refused other writes; approve as the approver).
+- Open: no live event or notification for proposals yet (05b); MCP tools list at 4892/4900 bytes.
