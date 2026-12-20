@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-15/02
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-15/02b-assignments-ui
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
@@ -36,7 +36,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [00-agents-read-real-data](steps/faz-15/00-agents-read-real-data.md) | done | c987e19 |
 | [01a-comments-api](steps/faz-15/01a-comments-api.md) | done | edf2507 |
 | [01b-comments-ui](steps/faz-15/01b-comments-ui.md) | done | 7cbdc44 |
-| [02a-assignments-api](steps/faz-15/02a-assignments-api.md) | pending | |
+| [02a-assignments-api](steps/faz-15/02a-assignments-api.md) | done | 07974c7 |
 | [02b-assignments-ui](steps/faz-15/02b-assignments-ui.md) | pending | |
 | [03-activity-timeline](steps/faz-15/03-activity-timeline.md) | pending | |
 | [04-live-updates](steps/faz-15/04-live-updates.md) | pending | |
@@ -44,6 +44,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-15/02a-assignments-api — done (07974c7)
+- Has: core data/assignments.ts (createAssignments list/assign/update/remove, remindOverdue, assignmentReminders), data/record-access.ts (readableRecord, mayUpdate, memberWhoCanRead), sd_core.assignments (schema 9), PL019–PL022, `_assigned=me` (ListQuery.assignedToMe)
+- Next step uses: routes `/:object/:id/_assignments` (GET, POST {user, due_date} 201, PATCH {due_date|done}, DELETE 204); Assignment {id, user, assigned_by, due_date, done_at, mine}
+- Run: `npx vitest run packages/core/src/data/assignments.test.ts packages/server/src/assignments.test.ts`
+- Decision: D-178 (permissions follow the record; daily reminder job always on in serve)
+- Open: UI (form panel, "My assignments" list filter) is 02b
 
 ### faz-15/01b-comments-ui — done (7cbdc44)
 - Has: ui app/comments.tsx (Comments panel, CommentBox with @ completion, mentionAt, suggest); model/source.ts CommentItem + optional DataSource comments/addComment/editComment/deleteComment; views.ts commentModels, FormViewModel.comments; text/render.ts `comments (N):` / `comments: none`; node record-source and fake-source (commentStore)
@@ -58,13 +65,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/core/src/data/comments.test.ts packages/server/src/comments.test.ts
 - Decision: D-177
 - Open: no members lookup for @ completion yet (01b); deleted comments stay in the table
-
-### faz-15/00-agents-read-real-data — done (c987e19)
-- Has: cli mcp-data.ts dataCall refuses non-read ops without --pglite (message "data <op> is off on a real database"); test in mcp-data.test.ts; reference-mcp header; 15/05 rewritten as agent proposals
-- Next step uses: core platform/schema.ts (PLATFORM_SCHEMA_VERSION 7 → 8), data/audit.ts, notify (inbox, outbox), server routes, ui record form
-- Run: npx vitest run packages/cli/src/mcp-data.test.ts
-- Decision: D-176 (user: agents never change real data unapproved; proposals in 15/05)
-- Open: agents using API keys over HTTP can still write until 15/05 adds agent keys
 
 ## Tried and dropped
 - (none)
