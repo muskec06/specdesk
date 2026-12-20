@@ -43,3 +43,10 @@ Older handoff notes of Phase 15 (moved from STATUS.md).
 - Run: `npx vitest run packages/core/src/data/timeline.test.ts packages/server/src/timeline.test.ts`
 - Decision: D-179 (SQL union, µs cursor, hidden fields as the visibility rule)
 - Open: step 03 split into 03a/03b; UI, text render and page block are 03b
+
+### faz-15/03b-timeline-ui — done (6e9cbb6)
+- Has: ui model/activity.ts (activityModels, activityLines), app/activity.tsx (Activity panel with "Show older", ActivityItem), DataSource timeline/activity, FormViewModel.activity(+More, ACTIVITY_PAGE 10), spec block `activity: {object, limit}` with dashboard model/render/UI and studio palette; example page /p/activity uses it
+- Next step uses: query keys ['activity', object, id, version], ['comments'…], ['assignments'…] to invalidate on live updates
+- Run: `npx vitest run packages/ui/src/app/activity.test.tsx`
+- Decision: D-180 (block named activity; History only as fallback; sample audit times = SAMPLE_NOW)
+- Open: none

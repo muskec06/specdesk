@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-15/05a-proposals-api
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-15/05b-proposals-ui
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
@@ -42,11 +42,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03b-timeline-ui](steps/faz-15/03b-timeline-ui.md) | done | 6e9cbb6 |
 | [04a-live-server](steps/faz-15/04a-live-server.md) | done | 1c01a1b |
 | [04b-live-ui](steps/faz-15/04b-live-ui.md) | done | 1b265ea |
-| [05a-proposals-api](steps/faz-15/05a-proposals-api.md) | pending | |
+| [05a-proposals-api](steps/faz-15/05a-proposals-api.md) | done | 1566857 |
 | [05b-proposals-ui](steps/faz-15/05b-proposals-ui.md) | pending | |
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-15/05a-proposals-api — done (1566857)
+- Has: core data/proposals.ts (`createProposals(db, model, {records, comments})`: propose, list, get, approve, reject), sd_core.proposals + tokens.agent + audit.proposal_id (schema 10), Ctx `agent`/`proposal`, PE003, PL024–PL026; server `/_proposals` routes, AU012 guard for agent keys, keys `agent: true`; CLI `create-key --agent`; MCP `data` proposals on DATABASE_URL (+ `comment` op, `reason`).
+- Next step uses: GET /_proposals?object&id&status, POST /_proposals/:id/approve|reject {note}; Proposal {id, object, record_id, operation, transition, values, reason, proposed_by, status, decided_by, note, result_id}.
+- Run: `npx vitest run packages/core/src/data/proposals.test.ts packages/server/src/proposals.test.ts`
+- Decision: D-183 (explicit proposals; agent keys refused other writes; approve as the approver).
+- Open: no live event or notification for proposals yet (05b); MCP tools list at 4892/4900 bytes.
 
 ### faz-15/04b-live-ui — done (1b265ea)
 - Has: ui model/source.ts (`LiveChange`, `LiveHandlers`, `DataSource.live`, `liveStream` with reopen backoff), model/live.ts (`liveKeys`, `batcher`, `createLiveBus`), app.tsx subscription (batched invalidation, refetch all on reconnect), form.tsx remote-change notice; fake source `live`/`emitLive`/`reopenLive`.
@@ -61,13 +68,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/live packages/server/src/live.test.ts` (PostgreSQL part: SPECDESK_TEST_DATABASE_URL, nightly)
 - Decision: D-181 (transactional NOTIFY, one LISTEN per process, ids only, no replay)
 - Open: step 04 split into 04a/04b; streams stay open after sign-out until the tab closes (04b can close on 401 of refetches)
-
-### faz-15/03b-timeline-ui — done (6e9cbb6)
-- Has: ui model/activity.ts (activityModels, activityLines), app/activity.tsx (Activity panel with "Show older", ActivityItem), DataSource timeline/activity, FormViewModel.activity(+More, ACTIVITY_PAGE 10), spec block `activity: {object, limit}` with dashboard model/render/UI and studio palette; example page /p/activity uses it
-- Next step uses: query keys ['activity', object, id, version], ['comments'…], ['assignments'…] to invalidate on live updates
-- Run: `npx vitest run packages/ui/src/app/activity.test.tsx`
-- Decision: D-180 (block named activity; History only as fallback; sample audit times = SAMPLE_NOW)
-- Open: none
 
 ## Tried and dropped
 - (none)
