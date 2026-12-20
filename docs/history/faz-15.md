@@ -22,3 +22,10 @@ Older handoff notes of Phase 15 (moved from STATUS.md).
 - Run: npx vitest run packages/ui/src/app/comments.test.tsx
 - Decision: @ completion lists all members; the server refuses those who cannot read the record (PL017)
 - Open: ui-visual/smoke only in the nightly run
+
+### faz-15/02a-assignments-api — done (07974c7)
+- Has: core data/assignments.ts (createAssignments list/assign/update/remove, remindOverdue, assignmentReminders), data/record-access.ts (readableRecord, mayUpdate, memberWhoCanRead), sd_core.assignments (schema 9), PL019–PL022, `_assigned=me` (ListQuery.assignedToMe)
+- Next step uses: routes `/:object/:id/_assignments` (GET, POST {user, due_date} 201, PATCH {due_date|done}, DELETE 204); Assignment {id, user, assigned_by, due_date, done_at, mine}
+- Run: `npx vitest run packages/core/src/data/assignments.test.ts packages/server/src/assignments.test.ts`
+- Decision: D-178 (permissions follow the record; daily reminder job always on in serve)
+- Open: UI (form panel, "My assignments" list filter) is 02b

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-15/03b-timeline-ui
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-15/04-live-updates
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
@@ -39,12 +39,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-assignments-api](steps/faz-15/02a-assignments-api.md) | done | 07974c7 |
 | [02b-assignments-ui](steps/faz-15/02b-assignments-ui.md) | done | 005c459 |
 | [03a-timeline-api](steps/faz-15/03a-timeline-api.md) | done | 9009a62 |
-| [03b-timeline-ui](steps/faz-15/03b-timeline-ui.md) | pending | |
+| [03b-timeline-ui](steps/faz-15/03b-timeline-ui.md) | done | 6e9cbb6 |
 | [04-live-updates](steps/faz-15/04-live-updates.md) | pending | |
 | [05-agent-proposals](steps/faz-15/05-agent-proposals.md) | pending | |
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-15/03b-timeline-ui — done (6e9cbb6)
+- Has: ui model/activity.ts (activityModels, activityLines), app/activity.tsx (Activity panel with "Show older", ActivityItem), DataSource timeline/activity, FormViewModel.activity(+More, ACTIVITY_PAGE 10), spec block `activity: {object, limit}` with dashboard model/render/UI and studio palette; example page /p/activity uses it
+- Next step uses: query keys ['activity', object, id, version], ['comments'…], ['assignments'…] to invalidate on live updates
+- Run: `npx vitest run packages/ui/src/app/activity.test.tsx`
+- Decision: D-180 (block named activity; History only as fallback; sample audit times = SAMPLE_NOW)
+- Open: none
 
 ### faz-15/03a-timeline-api — done (9009a62)
 - Has: core data/timeline.ts (createTimeline record/object, visibleChanges, TIMELINE_LIMIT), records.ts exports physicalOf, PL023 bad cursor; server routes `/:object/:id/_timeline`, `/:object/_timeline`; OpenAPI TimelineEvent; docs/site/timeline.md
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/app/assignments.test.tsx`
 - Decision: canAssign = vm.canSave (client hint; the server decides); palette "<object> assigned to me" is the menu entry
 - Open: no cross-object "my work" page (needs an API listing a user's assignments; later)
-
-### faz-15/02a-assignments-api — done (07974c7)
-- Has: core data/assignments.ts (createAssignments list/assign/update/remove, remindOverdue, assignmentReminders), data/record-access.ts (readableRecord, mayUpdate, memberWhoCanRead), sd_core.assignments (schema 9), PL019–PL022, `_assigned=me` (ListQuery.assignedToMe)
-- Next step uses: routes `/:object/:id/_assignments` (GET, POST {user, due_date} 201, PATCH {due_date|done}, DELETE 204); Assignment {id, user, assigned_by, due_date, done_at, mine}
-- Run: `npx vitest run packages/core/src/data/assignments.test.ts packages/server/src/assignments.test.ts`
-- Decision: D-178 (permissions follow the record; daily reminder job always on in serve)
-- Open: UI (form panel, "My assignments" list filter) is 02b
 
 ## Tried and dropped
 - (none)
