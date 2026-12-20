@@ -670,7 +670,15 @@ const KEY_INFO: Json = {
     expires_at: { type: ['string', 'null'], format: 'date-time' },
     last_used_at: { type: ['string', 'null'], format: 'date-time' },
     created_at: { type: 'string', format: 'date-time' },
+    agent: { type: 'boolean', description: 'writes only as proposals' },
   },
+};
+
+const PROPOSAL_PARAM: Json = {
+  name: 'proposal',
+  in: 'path',
+  required: true,
+  schema: { type: 'string', format: 'uuid' },
 };
 
 const NAME_PARAM: Json = {
@@ -796,6 +804,10 @@ const AUTH_PATHS: Json = {
                 name: { type: 'string' },
                 roles: { type: 'array', items: { type: 'string' }, description: 'subset of yours' },
                 expires_in_days: { type: 'number', exclusiveMinimum: 0 },
+                agent: {
+                  type: 'boolean',
+                  description: 'an agent key: it reads, and changes only by proposals',
+                },
               },
             },
           },
@@ -901,6 +913,107 @@ const NOTIFICATION_PATHS: Json = {
           type: 'object',
           properties: { data: { type: 'array', items: NOTIFICATION } },
         }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_proposals': {
+    get: {
+      operationId: 'list_proposals',
+      tags: ['proposals'],
+      summary: 'Proposals on records you may read, newest first (faz-15/05a)',
+      parameters: [
+        { name: 'object', in: 'query', schema: { type: 'string' } },
+        { name: 'id', in: 'query', schema: { type: 'string', format: 'uuid' } },
+        {
+          name: 'status',
+          in: 'query',
+          schema: {
+            type: 'string',
+            enum: ['open', 'approved', 'rejected', 'all'],
+            default: 'open',
+          },
+        },
+        { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200 } },
+      ],
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: { data: { type: 'array', items: ref('Proposal') } },
+        }),
+        ...ERRORS,
+      },
+    },
+    post: {
+      operationId: 'propose',
+      tags: ['proposals'],
+      summary: 'Propose a change; nothing is written until a person approves it',
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['object', 'operation', 'reason'],
+              properties: {
+                object: { type: 'string' },
+                operation: { type: 'string', enum: ['insert', 'update', 'transition', 'comment'] },
+                id: { type: 'string', format: 'uuid', description: 'the record, except insert' },
+                values: { type: 'object', description: 'field values; a comment: {body}' },
+                transition: { type: 'string' },
+                version: { type: 'integer', description: 'record version (update: required)' },
+                reason: { type: 'string', maxLength: 1000 },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        '201': json({ type: 'object', properties: { data: ref('Proposal') } }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_proposals/{proposal}': {
+    parameters: [PROPOSAL_PARAM],
+    get: {
+      operationId: 'get_proposal',
+      tags: ['proposals'],
+      summary: 'One proposal',
+      responses: {
+        '200': json({ type: 'object', properties: { data: ref('Proposal') } }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_proposals/{proposal}/approve': {
+    parameters: [PROPOSAL_PARAM],
+    post: {
+      operationId: 'approve_proposal',
+      tags: ['proposals'],
+      summary: 'Apply the change as you (your permissions, hooks, version check)',
+      description: 'PL026 (409) when the record changed after the proposal.',
+      responses: {
+        '200': json({ type: 'object', properties: { data: ref('Proposal') } }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_proposals/{proposal}/reject': {
+    parameters: [PROPOSAL_PARAM],
+    post: {
+      operationId: 'reject_proposal',
+      tags: ['proposals'],
+      summary: 'Reject with an optional note; needs the right to make the change',
+      requestBody: {
+        content: {
+          'application/json': {
+            schema: { type: 'object', properties: { note: { type: 'string', maxLength: 1000 } } },
+          },
+        },
+      },
+      responses: {
+        '200': json({ type: 'object', properties: { data: ref('Proposal') } }),
         ...ERRORS,
       },
     },
@@ -1101,6 +1214,30 @@ export function toOpenApi(model: SpecModel): Json {
         id: { type: 'string', format: 'uuid' },
         email: { type: 'string' },
         name: { type: ['string', 'null'] },
+      },
+    },
+    Proposal: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        object: { type: 'string' },
+        record_id: { type: ['string', 'null'], format: 'uuid' },
+        operation: { type: 'string', enum: ['insert', 'update', 'transition', 'comment'] },
+        transition: { type: ['string', 'null'] },
+        base_version: { type: ['integer', 'null'] },
+        values: { type: 'object' },
+        reason: { type: 'string' },
+        proposed_by: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
+        status: { type: 'string', enum: ['open', 'approved', 'rejected'] },
+        decided_by: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
+        decided_at: { type: ['string', 'null'], format: 'date-time' },
+        note: { type: ['string', 'null'] },
+        result_id: {
+          type: ['string', 'null'],
+          format: 'uuid',
+          description: 'record or comment made',
+        },
+        created_at: { type: 'string', format: 'date-time' },
       },
     },
     Assignment: {

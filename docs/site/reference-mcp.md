@@ -18,4 +18,4 @@
 | `hook_write` | Write hooks/\<object\|_shared\|_jobs\>.ts; returns check. | `path`: string, `code`: string, `dry_run?`: boolean |
 | `db_plan` | Migration plan: database to spec. | `allow_destructive?`: boolean |
 | `db_apply` | Migrate the database to the spec. | `allow_destructive?`: boolean |
-| `data` | As app user: list (query "status=draft&sort=-x"), get; --pglite: insert, update (+version), transition, import (csv); id or key. | `op`: list\|get\|insert\|update\|transition\|import, `object`: string, `id?`: string, `query?`: string, `values?`: object, `name?`: string, `version?`: integer, `csv?`: string, `upsert?`: string, `dry_run?`: boolean |
+| `data` | As app user: list (query a=b&sort=-x), get, insert, update (+version), transition, comment (values.body), import (csv); id or key; real DB: proposals (+reason). | `op`: list\|get\|insert\|update\|transition\|comment\|import, `object`: string, `id?`: string, `query?`: string, `values?`: object, `name?`: string, `version?`: number, `csv?`: string, `upsert?`: string, `dry_run?`: boolean, `reason?`: string |

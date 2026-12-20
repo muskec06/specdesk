@@ -44,6 +44,9 @@ describe('specdesk admin', () => {
     expect(head).toMatch(/^key [0-9a-f-]{36} expires \d{4}-/);
     expect(key).toMatch(/^sdk_/);
     expect(
+      (await run(['admin', 'create-key', tenant, 'ann@acme.test', '--agent', ...db])).stdout,
+    ).toMatch(/^agent key [0-9a-f-]{36}\nsdk_/);
+    expect(
       (await run(['admin', 'create-key', tenant, 'ann@acme.test', '--roles', 'admin', ...db]))
         .stderr,
     ).toBe('token.roles PL003 user does not have role(s) admin');

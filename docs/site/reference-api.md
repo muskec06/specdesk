@@ -28,6 +28,11 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | PATCH | `/api/v1/_views/filters/{id}` | Rename, change or share one of your saved filters |
 | DELETE | `/api/v1/_views/filters/{id}` | Delete one of your saved filters |
 | GET | `/api/v1/_notifications` | Your notifications, unread first, newest first |
+| GET | `/api/v1/_proposals` | Proposals on records you may read, newest first (faz-15/05a) |
+| POST | `/api/v1/_proposals` | Propose a change; nothing is written until a person approves it |
+| GET | `/api/v1/_proposals/{proposal}` | One proposal |
+| POST | `/api/v1/_proposals/{proposal}/approve` | Apply the change as you (your permissions, hooks, version check) |
+| POST | `/api/v1/_proposals/{proposal}/reject` | Reject with an optional note; needs the right to make the change |
 | GET | `/api/v1/_live` | Server-Sent Events of changes you may read (faz-15/04a) |
 | GET | `/api/v1/_notifications/count` | Number of your unread notifications |
 | POST | `/api/v1/_notifications/read-all` | Mark all your notifications read |

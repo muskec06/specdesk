@@ -4,13 +4,22 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { createPgliteDb, createPlatform } from '@specdesk/core';
+import {
+  applyMigration,
+  createPgDb,
+  createPgliteDb,
+  createPlatform,
+  sql,
+  toPhysical,
+} from '@specdesk/core';
+import { loadSpecDir } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { run } from './index.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createMcpServer, type McpOptions } from './mcp.js';
 import { registerDataTools } from './mcp-data.js';
 
+const PG_URL = process.env['SPECDESK_TEST_DATABASE_URL'];
 const EXAMPLE = resolve(import.meta.dirname, '../../../examples/purchasing');
 let root: string;
 let dir: string;
@@ -209,7 +218,7 @@ describe('specdesk mcp (database and data tools)', () => {
     );
   }, 30_000);
 
-  it('only reads a real database: writes are refused before connecting (faz-15/00)', async () => {
+  it('a real database: changes need a reason, import is off; refused before connecting', async () => {
     const server = new McpServer({ name: 'specdesk', version: '0.0.0' });
     // Nothing listens on port 1: a write that connected would fail differently.
     registerDataTools(server, { dir }, run, { DATABASE_URL: 'postgres://x:y@127.0.0.1:1/none' });
@@ -220,11 +229,58 @@ describe('specdesk mcp (database and data tools)', () => {
       { op: 'insert', object: 'supplier', values: { supplier_name: 'X' } },
       { op: 'update', object: 'supplier', id: 'S-1', version: 1, values: {} },
       { op: 'transition', object: 'purchase_order', id: 'PO-1', name: 'submit' },
+      { op: 'comment', object: 'supplier', id: 'S-1', values: { body: 'x' } },
       { op: 'import', object: 'supplier', csv: 'supplier_name\nX', dry_run: true },
     ]) {
       const r = (await client.callTool({ name: 'data', arguments: args })) as Out;
       expect(r.isError).toBe(true);
-      expect(r.content[0]!.text).toContain(`data ${args.op} is off on a real database`);
+      expect(r.content[0]!.text).toContain(
+        args.op === 'import'
+          ? 'data import is off on a real database'
+          : `data ${args.op} on a real database needs reason`,
+      );
+    }
+  });
+
+  // A real PostgreSQL (nightly; locally with SPECDESK_TEST_DATABASE_URL): changes become
+  // proposals and nothing is written (faz-15/05a).
+  it.skipIf(!PG_URL)('a real database: changes become proposals', async () => {
+    const name = `specdesk_mcp_${Date.now()}`;
+    const admin = createPgDb(PG_URL!);
+    await admin.exec(`CREATE DATABASE ${name}`);
+    const url = PG_URL!.replace(/\/[^/]*$/, `/${name}`);
+    const db = createPgDb(url);
+    try {
+      const { model } = await loadSpecDir(dir);
+      await applyMigration(db, toPhysical(model!), { model: model! });
+      const pf = createPlatform(db);
+      const t = await pf.createTenant('T');
+      const u = await pf.createUser({ email: 'agent@x.test' });
+      await pf.addMember(t.id, u.id, ['buyer']);
+      const server = new McpServer({ name: 'specdesk', version: '0.0.0' });
+      registerDataTools(server, { dir, user: 'agent@x.test' }, run, { DATABASE_URL: url });
+      const client = new Client({ name: 'test', version: '0.0.0' });
+      const [a, b] = InMemoryTransport.createLinkedPair();
+      await Promise.all([server.connect(a), client.connect(b)]);
+      const call = async (args: Record<string, unknown>) =>
+        ((await client.callTool({ name: 'data', arguments: args })) as Out).content[0]!.text;
+      expect(
+        await call({
+          op: 'insert',
+          object: 'supplier',
+          values: { supplier_name: 'Acme' },
+          reason: 'on an invoice',
+        }),
+      ).toMatch(/^proposal [0-9a-f-]{36} insert supplier open; a person approves or rejects it$/);
+      expect(await call({ op: 'list', object: 'supplier' })).toBe('0 total');
+      const [p] = await db.query<{ proposed_by: string; status: string }>(
+        sql`SELECT proposed_by, status FROM sd_core.proposals`,
+      );
+      expect(p).toEqual({ proposed_by: u.id, status: 'open' });
+    } finally {
+      await db.close();
+      await admin.exec(`DROP DATABASE ${name}`);
+      await admin.close();
     }
   });
 

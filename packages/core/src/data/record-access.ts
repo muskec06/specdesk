@@ -24,7 +24,7 @@ export async function readableRecord(
 
 /** Whether `ctx` may update this record: the role grants update, on all rows or its own. */
 export function mayUpdate(def: ObjectDef, ctx: Ctx, doc: Record<string, unknown>): boolean {
-  if (ctx.limits?.write && !ctx.limits.write.includes(def.name)) return false;
+  if (ctx.agent || (ctx.limits?.write && !ctx.limits.write.includes(def.name))) return false;
   const a = access(def, ctx.roles, 'update');
   return a === 'all' || (a === 'own' && !!ctx.userId && doc['created_by'] === ctx.userId);
 }

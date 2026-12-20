@@ -25,10 +25,12 @@ export function demand(
 
 /** An integration key's object limits (faz-11/03a): write objects may also be read. */
 export function checkLimits(
-  ctx: { limits?: { read?: string[]; write?: string[] } },
+  ctx: { limits?: { read?: string[]; write?: string[] }; agent?: boolean },
   object: string,
   op: Operation,
 ): void {
+  if (ctx.agent && op !== 'read')
+    throw new DataError(object, 'PE003', `an agent key may not ${op} ${object}`);
   const l = ctx.limits;
   if (!l) return;
   const write = l.write ?? [];

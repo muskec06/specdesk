@@ -29,6 +29,8 @@ export type KeyInfo = {
   expires_at: string | null;
   last_used_at: string | null;
   created_at: string;
+  /** Its writes become proposals (faz-15/05a). */
+  agent: boolean;
 };
 
 export interface IssuedToken {
@@ -49,6 +51,8 @@ export interface IssueOptions {
   objects?: ObjectLimits;
   /** Requests per minute the key may make; omitted = no limit. */
   rateLimit?: number;
+  /** An agent key (faz-15/05a): it reads, and its writes become proposals. */
+  agent?: boolean;
 }
 
 /** Object limits of a key: `write` objects may also be read. */
@@ -114,6 +118,15 @@ export const PLATFORM_CODES = {
   PL023: {
     title: 'bad timeline cursor',
     hint: 'pass `before` exactly as the previous page returned it in `next`',
+  },
+  PL024: { title: 'proposal not found', hint: 'list the open proposals (GET /_proposals)' },
+  PL025: {
+    title: 'proposal already decided',
+    hint: 'an approved or rejected proposal stays as it is; propose again',
+  },
+  PL026: {
+    title: 'proposal is stale',
+    hint: 'the record changed after it was proposed; reject it and propose again from the current record',
   },
 } as const;
 export type PlatformCode = keyof typeof PLATFORM_CODES;
@@ -217,7 +230,7 @@ export function createPlatform(db: Db) {
     /** Live (not revoked) API keys of a user in a tenant; never the secret. */
     async listKeys(tenantId: string, userId: string): Promise<KeyInfo[]> {
       return db.query<KeyInfo>(sql`
-        SELECT id, name, roles, expires_at, last_used_at, created_at FROM sd_core.tokens
+        SELECT id, name, roles, expires_at, last_used_at, created_at, agent FROM sd_core.tokens
         WHERE tenant_id = ${tenantId} AND user_id = ${userId} AND kind = 'api_key'
           AND revoked_at IS NULL
         ORDER BY created_at, id`);
@@ -268,10 +281,11 @@ export function createPlatform(db: Db) {
       const expires = ttl === undefined ? null : new Date(Date.now() + ttl * 1000).toISOString();
       const objects = opts.objects ? JSON.stringify(opts.objects) : null;
       await db.query(sql`INSERT INTO sd_core.tokens
-          (id, token_hash, kind, user_id, tenant_id, roles, name, expires_at, objects, rate_limit)
+          (id, token_hash, kind, user_id, tenant_id, roles, name, expires_at, objects, rate_limit,
+           agent)
         VALUES (${id}, ${tokenHash(token)}, ${opts.kind}, ${userId}, ${tenantId},
                 ${opts.roles ?? null}::text[], ${opts.name ?? null}, ${expires}, ${objects}::jsonb,
-                ${opts.rateLimit ?? null}::integer)`);
+                ${opts.rateLimit ?? null}::integer, ${opts.agent === true})`);
       return { id, token, expires_at: expires };
     },
 
@@ -286,6 +300,7 @@ export function createPlatform(db: Db) {
           tokenId: string;
           kind: TokenKind;
           rateLimit?: number;
+          agent?: boolean;
         })
       | undefined
     > {
@@ -298,9 +313,10 @@ export function createPlatform(db: Db) {
         member_roles: string[];
         objects: ObjectLimits | null;
         rate_limit: number | null;
+        agent: boolean;
       }>(sql`
         SELECT t.id, t.kind, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles, t.objects,
-          t.rate_limit
+          t.rate_limit, t.agent
         FROM sd_core.tokens t
         JOIN sd_core.users u ON u.id = t.user_id AND u.active
         JOIN sd_core.memberships m ON m.tenant_id = t.tenant_id AND m.user_id = t.user_id
@@ -322,6 +338,7 @@ export function createPlatform(db: Db) {
         kind: row.kind,
         ...(row.objects ? { limits: row.objects } : {}),
         ...(row.rate_limit ? { rateLimit: row.rate_limit } : {}),
+        ...(row.agent ? { agent: true } : {}),
       };
     },
 

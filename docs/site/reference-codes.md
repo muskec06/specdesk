@@ -169,6 +169,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | --- | --- | --- |
 | PE001 | permission denied | the spec's permissions decide which roles may do this |
 | PE002 | outside the key limits | the integration key lists the objects it may read and write; issue one with more |
+| PE003 | agents only propose | send the change as a proposal (POST /_proposals); a person approves it |
 
 ## QL — List queries
 
@@ -219,6 +220,9 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL021 | already assigned | change the due date of the open assignment instead |
 | PL022 | may not change the assignment | assigning needs update permission on the record; the assignee may mark it done |
 | PL023 | bad timeline cursor | pass `before` exactly as the previous page returned it in `next` |
+| PL024 | proposal not found | list the open proposals (GET /_proposals) |
+| PL025 | proposal already decided | an approved or rejected proposal stays as it is; propose again |
+| PL026 | proposal is stale | the record changed after it was proposed; reject it and propose again from the current record |
 
 ## AU — Authentication
 
@@ -235,6 +239,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AU009 | provider sign-in failed | try again; the server log names the failed check |
 | AU010 | no account for this identity | an admin adds the user, or sets OIDC_AUTO_CREATE to a role |
 | AU011 | cross-site request with the session cookie | call the API from the app itself, or send the token as Authorization: Bearer |
+| AU012 | agent keys only read | send the change as a proposal: POST /api/v1/_proposals with a reason |
 
 ## AP — API
 

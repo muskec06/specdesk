@@ -116,3 +116,17 @@ export {
   type AssignmentPatch,
   type Assignments,
 } from './assignments.js';
+export {
+  PROPOSAL_LIMIT,
+  PROPOSAL_OPERATIONS,
+  REASON_MAX,
+  createProposals,
+  type Proposal,
+  type ProposalOperation,
+  type ProposalQuery,
+  type ProposalServices,
+  type ProposalStatus,
+  type ProposalUser,
+  type ProposeInput,
+  type Proposals,
+} from './proposals.js';

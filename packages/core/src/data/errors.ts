@@ -52,6 +52,10 @@ export const DATA_CODES = {
     title: 'outside the key limits',
     hint: 'the integration key lists the objects it may read and write; issue one with more',
   },
+  PE003: {
+    title: 'agents only propose',
+    hint: 'send the change as a proposal (POST /_proposals); a person approves it',
+  },
 } as const;
 export type DataCode = keyof typeof DATA_CODES;
 

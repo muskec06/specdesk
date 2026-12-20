@@ -59,6 +59,8 @@ ALTER TABLE sd_core.users ADD COLUMN IF NOT EXISTS integration boolean NOT NULL 
 ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS use_count bigint NOT NULL DEFAULT 0;
 ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS objects jsonb;
 ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS rate_limit integer;
+ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS agent boolean NOT NULL DEFAULT false;
+ALTER TABLE sd_core.audit ADD COLUMN IF NOT EXISTS proposal_id uuid;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'audit_action_check'
       AND pg_get_constraintdef(oid) LIKE '%transition%') THEN
@@ -185,16 +187,39 @@ CREATE INDEX IF NOT EXISTS assignments_user_idx
   WHERE done_at IS NULL AND removed_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS assignments_open_uq
   ON sd_core.assignments (tenant_id, app, object, record_id, user_id)
-  WHERE done_at IS NULL AND removed_at IS NULL;`;
+  WHERE done_at IS NULL AND removed_at IS NULL;
+CREATE TABLE IF NOT EXISTS sd_core.proposals (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  record_id uuid,
+  operation text NOT NULL CHECK (operation IN ('insert', 'update', 'transition', 'comment')),
+  transition text,
+  base_version integer,
+  "values" jsonb NOT NULL DEFAULT '{}',
+  reason text NOT NULL,
+  proposed_by uuid REFERENCES sd_core.users (id) ON DELETE SET NULL,
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'approved', 'rejected')),
+  decided_by uuid REFERENCES sd_core.users (id) ON DELETE SET NULL,
+  decided_at timestamptz,
+  note text,
+  result_id uuid,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS proposals_open_idx
+  ON sd_core.proposals (tenant_id, app, status, created_at);
+CREATE INDEX IF NOT EXISTS proposals_record_idx
+  ON sd_core.proposals (tenant_id, app, object, record_id);`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
  * and audit transitions (Phase 8); 2: Phase 9; 3: outbox retries (faz-11/01); 4: outbox
  * responses (faz-11/02); 5: integrations (faz-11/03a); 6: key rate limits
- * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a); 9: assignments (faz-15/02a). Raise it with every change to
+ * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a); 9: assignments (faz-15/02a); 10: proposals and agent keys (faz-15/05a). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 9;
+export const PLATFORM_SCHEMA_VERSION = 10;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

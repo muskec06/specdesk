@@ -11,6 +11,7 @@ import {
   createSavedFilters,
   createComments,
   createAssignments,
+  createProposals,
   createTimeline,
   createFileService,
   type FileStore,
@@ -248,6 +249,16 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const filters = createSavedFilters(db, model);
   const comments = createComments(db, model, { notifier });
   const assignments = createAssignments(db, model, { notifier });
+  const proposals = createProposals(db, model, {
+    records: (tx) =>
+      createRecordService(tx, model, {
+        notifier,
+        ...(opts.hooks ? { hooks: opts.hooks } : {}),
+        ...(opts.pdf ? { pdf: opts.pdf } : {}),
+        ...(opts.files ? { files: opts.files } : {}),
+      }),
+    comments: (tx) => createComments(tx, model, { notifier }),
+  });
   const timeline = createTimeline(db, model);
   const live = opts.live ?? createLiveHub(opts.db);
   /** Open SSE streams, ended when the server closes. */
@@ -398,8 +409,17 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           userId: ctx.userId,
           roles: ctx.roles,
           ...(ctx.limits ? { limits: ctx.limits } : {}),
+          ...(ctx.agent ? { agent: true } : {}),
         };
         req.auth = { tokenId: ctx.tokenId, kind: ctx.kind };
+        // An agent key reads; its only write is a proposal (faz-15/05a, D-176).
+        if (
+          ctx.agent &&
+          req.method !== 'GET' &&
+          req.method !== 'HEAD' &&
+          req.routeOptions.url !== `${API_PREFIX}/_proposals`
+        )
+          throw new ApiError('token', 'AU012', 'an agent key may not change data directly');
       });
       if (opts.demo)
         demoRoutes(
@@ -879,6 +899,49 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           return reply.code(204).send();
         },
       );
+
+      // Proposals (faz-15/05a): agents propose, people approve or reject.
+      api.get<{
+        Querystring: { object?: string; id?: string; status?: string; limit?: string };
+      }>('/_proposals', async (req) => {
+        const q = req.query;
+        const status = q.status ?? 'open';
+        if (!['open', 'approved', 'rejected', 'all'].includes(status))
+          throw new ApiError('status', 'AP001', 'status must be open, approved, rejected or all');
+        const limit = q.limit === undefined ? NaN : Number(q.limit);
+        const data = await proposals.list(req.ctx, {
+          status: status as 'open',
+          ...(q.object ? { object: q.object } : {}),
+          ...(q.id ? { id: q.id } : {}),
+          ...(Number.isFinite(limit) ? { limit } : {}),
+        });
+        return { data };
+      });
+      api.post('/_proposals', async (req, reply) => {
+        const b = bodyObject(req);
+        const str = (k: string) => (typeof b[k] === 'string' ? (b[k] as string) : undefined);
+        const p = await proposals.propose(req.ctx, {
+          object: str('object') ?? '',
+          operation: (str('operation') ?? '') as 'insert',
+          reason: str('reason') ?? '',
+          ...(str('id') ? { id: str('id')! } : {}),
+          ...(str('transition') ? { transition: str('transition')! } : {}),
+          ...(typeof b['version'] === 'number' ? { version: b['version'] } : {}),
+          ...(b['values'] === undefined ? {} : { values: b['values'] as Record<string, unknown> }),
+        });
+        return reply.code(201).send({ data: p });
+      });
+      api.get<{ Params: { proposal: string } }>('/_proposals/:proposal', async (req) => ({
+        data: await proposals.get(req.ctx, req.params.proposal),
+      }));
+      api.post<{ Params: { proposal: string } }>('/_proposals/:proposal/approve', async (req) => {
+        const r = await proposals.approve(req.ctx, req.params.proposal);
+        return { data: r.proposal };
+      });
+      api.post<{ Params: { proposal: string } }>('/_proposals/:proposal/reject', async (req) => {
+        const b = req.body === undefined || req.body === null ? {} : bodyObject(req);
+        return { data: await proposals.reject(req.ctx, req.params.proposal, b['note']) };
+      });
 
       api.get<{ Params: { object: string; id: string }; Querystring: { limit?: string } }>(
         '/:object/:id/history',

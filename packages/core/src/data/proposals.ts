@@ -1,0 +1,360 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Proposals (faz-15/05a, D-176, D-183): an agent proposes a change to real data; a person
+ * who may make the change approves it (applied as that person) or rejects it with a note.
+ */
+import { can, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import { PlatformError } from '../platform/service.js';
+import { COMMENT_MAX, type Comment, type Comments } from './comments.js';
+import { DataError } from './errors.js';
+import { checkLimits, demand } from './permissions.js';
+import { mayUpdate, readableRecord } from './record-access.js';
+import type { Ctx, Doc, RecordService } from './records.js';
+import { isUuid, uuidv7 } from './uuid.js';
+
+export type ProposalOperation = 'insert' | 'update' | 'transition' | 'comment';
+export type ProposalStatus = 'open' | 'approved' | 'rejected';
+export const PROPOSAL_OPERATIONS: readonly ProposalOperation[] = [
+  'insert',
+  'update',
+  'transition',
+  'comment',
+];
+export const REASON_MAX = 1000;
+export const PROPOSAL_LIMIT = { default: 50, max: 200 } as const;
+
+export interface ProposalUser {
+  id: string;
+  email: string;
+  name: string | null;
+}
+
+export interface Proposal {
+  id: string;
+  object: string;
+  /** Null for an insert until it is approved (then see `result_id`). */
+  record_id: string | null;
+  operation: ProposalOperation;
+  transition: string | null;
+  /** The record version the change was made against (update, transition). */
+  base_version: number | null;
+  /** Field values (insert, update) or `{ body }` (comment). */
+  values: Record<string, unknown>;
+  reason: string;
+  proposed_by: ProposalUser | null;
+  status: ProposalStatus;
+  decided_by: ProposalUser | null;
+  decided_at: string | null;
+  note: string | null;
+  /** The record (insert) or comment (comment) the approval made. */
+  result_id: string | null;
+  created_at: string;
+}
+
+export interface ProposeInput {
+  object: string;
+  operation: ProposalOperation;
+  /** The record (update, transition, comment). */
+  id?: string;
+  values?: Record<string, unknown>;
+  /** Transition name. */
+  transition?: string;
+  /** Record version (update: required; transition: optional). */
+  version?: number;
+  reason: string;
+}
+
+export interface ProposalQuery {
+  object?: string;
+  id?: string;
+  /** Default `open`; `all` for every status. */
+  status?: ProposalStatus | 'all';
+  limit?: number;
+}
+
+/** Services bound to a transaction, as the caller configures them (hooks, notifier). */
+export interface ProposalServices {
+  records(tx: Db): RecordService;
+  comments(tx: Db): Comments;
+}
+
+type Row = {
+  id: string;
+  object: string;
+  record_id: string | null;
+  operation: ProposalOperation;
+  transition: string | null;
+  base_version: number | null;
+  values: Record<string, unknown>;
+  reason: string;
+  status: ProposalStatus;
+  decided_at: string | Date | null;
+  note: string | null;
+  result_id: string | null;
+  created_at: string | Date;
+  p_id: string | null;
+  p_email: string | null;
+  p_name: string | null;
+  d_id: string | null;
+  d_email: string | null;
+  d_name: string | null;
+};
+
+const iso = (v: string | Date) => (v instanceof Date ? v : new Date(v)).toISOString();
+const person = (id: string | null, email: string | null, name: string | null) =>
+  id ? { id, email: email!, name } : null;
+
+export function createProposals(db: Db, model: SpecModel, services: ProposalServices) {
+  const app = model.app.name;
+
+  const objectOf = (name: string): ObjectDef => {
+    const def = model.objects.find((o) => o.name === name);
+    if (!def) throw new DataError(name, 'DA001', `unknown object '${name}'`);
+    return def;
+  };
+  const mayRead = (ctx: Ctx, def: ObjectDef) => {
+    checkLimits(ctx, def.name, 'read');
+    demand(def, ctx.roles, 'read');
+  };
+  const select = (where: ReturnType<typeof sql>) => sql`SELECT p.id, p.object, p.record_id,
+      p.operation, p.transition, p.base_version, p."values", p.reason, p.status, p.decided_at,
+      p.note, p.result_id, p.created_at,
+      pu.id AS p_id, pu.email AS p_email, pu.full_name AS p_name,
+      du.id AS d_id, du.email AS d_email, du.full_name AS d_name
+    FROM sd_core.proposals p
+    LEFT JOIN sd_core.users pu ON pu.id = p.proposed_by
+    LEFT JOIN sd_core.users du ON du.id = p.decided_by
+    WHERE ${where}`;
+  const toProposal = (r: Row): Proposal => ({
+    id: r.id,
+    object: r.object,
+    record_id: r.record_id,
+    operation: r.operation,
+    transition: r.transition,
+    base_version: r.base_version,
+    values: r.values,
+    reason: r.reason,
+    proposed_by: person(r.p_id, r.p_email, r.p_name),
+    status: r.status,
+    decided_by: person(r.d_id, r.d_email, r.d_name),
+    decided_at: r.decided_at ? iso(r.decided_at) : null,
+    note: r.note,
+    result_id: r.result_id,
+    created_at: iso(r.created_at),
+  });
+  const bad = (target: string, message: string) =>
+    new PlatformError(`proposal.${target}`, 'PL008', message);
+
+  /** An open proposal of the tenant and app that `ctx` may see. */
+  async function openOne(tx: Db, ctx: Ctx, id: string): Promise<Row> {
+    const [r] = isUuid(id)
+      ? await tx.query<Row>(
+          select(sql`p.id = ${id} AND p.tenant_id = ${ctx.tenantId} AND p.app = ${app}`),
+        )
+      : [];
+    if (!r || !(await visible(tx, ctx, r)))
+      throw new PlatformError('proposal', 'PL024', `proposal ${id} not found`);
+    if (r.status !== 'open')
+      throw new PlatformError('proposal', 'PL025', `proposal ${id} is already ${r.status}`);
+    return r;
+  }
+
+  async function visible(tx: Db, ctx: Ctx, r: Row): Promise<boolean> {
+    const def = model.objects.find((o) => o.name === r.object);
+    if (!def) return false;
+    try {
+      mayRead(ctx, def);
+      if (r.record_id) await readableRecord(tx, model, ctx, def, r.record_id);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Whether `ctx` may make the proposed change (reject needs the same right). */
+  async function mayDecide(tx: Db, ctx: Ctx, def: ObjectDef, r: Row): Promise<boolean> {
+    if (ctx.agent) return false;
+    if (r.operation === 'insert')
+      return !ctx.limits?.write || ctx.limits.write.includes(def.name)
+        ? can(def, ctx.roles, 'create')
+        : false;
+    const doc = await readableRecord(tx, model, ctx, def, r.record_id!);
+    return r.operation === 'comment' || mayUpdate(def, ctx, doc);
+  }
+
+  return {
+    async propose(ctx: Ctx, input: ProposeInput): Promise<Proposal> {
+      const def = objectOf(input.object);
+      mayRead(ctx, def);
+      const op = input.operation;
+      if (!PROPOSAL_OPERATIONS.includes(op))
+        throw bad('operation', `operation must be one of ${PROPOSAL_OPERATIONS.join(', ')}`);
+      const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
+      if (!reason || reason.length > REASON_MAX)
+        throw bad('reason', `reason must be 1–${REASON_MAX} characters`);
+      const values = input.values ?? {};
+      if (typeof values !== 'object' || Array.isArray(values) || values === null)
+        throw bad('values', 'values must be an object of field values');
+      let transition: string | null = null;
+      let version: number | null = null;
+      if (op === 'insert') {
+        if (input.id !== undefined) throw bad('id', 'an insert has no id');
+      } else {
+        if (!input.id) throw bad('id', `${op} needs the record id`);
+        const doc = await readableRecord(db, model, ctx, def, input.id);
+        if (op === 'update') {
+          if (!Number.isInteger(input.version))
+            throw bad('version', 'update needs the version the change was made against');
+          if (!Object.keys(values).length) throw bad('values', 'update needs values to change');
+        }
+        if (op === 'transition') {
+          const t = def.workflow?.transitions.find((x) => x.name === input.transition);
+          if (!t)
+            throw bad(
+              'transition',
+              `no transition '${input.transition ?? ''}' on ${def.name}` +
+                (def.workflow
+                  ? ` (${def.workflow.transitions.map((x) => x.name).join(', ')})`
+                  : ''),
+            );
+          transition = t.name;
+        }
+        if (op === 'comment') {
+          if (def.comments === false)
+            throw new PlatformError(
+              `${def.name}.comments`,
+              'PL018',
+              `${def.name} has comments: false`,
+            );
+          const body = values['body'];
+          if (typeof body !== 'string' || !body.trim() || body.length > COMMENT_MAX)
+            throw bad('values.body', `a comment needs body of 1–${COMMENT_MAX} characters`);
+        }
+        version = Number.isInteger(input.version) ? input.version! : (doc['version'] as number);
+      }
+      const id = uuidv7();
+      await db.query(sql`INSERT INTO sd_core.proposals
+        (id, tenant_id, app, object, record_id, operation, transition, base_version, "values",
+         reason, proposed_by)
+        VALUES (${id}, ${ctx.tenantId}, ${app}, ${def.name}, ${input.id ?? null}, ${op},
+          ${transition}, ${version}::integer, ${JSON.stringify(values)}::jsonb, ${reason},
+          ${ctx.userId ?? null})`);
+      return toProposal((await db.query<Row>(select(sql`p.id = ${id}`)))[0]!);
+    },
+
+    async list(ctx: Ctx, q: ProposalQuery = {}): Promise<Proposal[]> {
+      if (q.object !== undefined) mayRead(ctx, objectOf(q.object));
+      if (q.id !== undefined && !isUuid(q.id)) return [];
+      const status = q.status ?? 'open';
+      const limit = Math.min(
+        Math.max(1, Math.trunc(q.limit ?? PROPOSAL_LIMIT.default)),
+        PROPOSAL_LIMIT.max,
+      );
+      const rows = await db.query<Row>(
+        select(sql`p.tenant_id = ${ctx.tenantId} AND p.app = ${app}
+          ${q.object === undefined ? sql`` : sql`AND p.object = ${q.object}`}
+          ${q.id === undefined ? sql`` : sql`AND (p.record_id = ${q.id} OR p.result_id = ${q.id})`}
+          ${status === 'all' ? sql`` : sql`AND p.status = ${status}`}
+          ORDER BY p.created_at DESC, p.id DESC LIMIT ${limit * 2}`),
+      );
+      const out: Proposal[] = [];
+      for (const r of rows) {
+        if (out.length === limit) break;
+        if (await visible(db, ctx, r)) out.push(toProposal(r));
+      }
+      return out;
+    },
+
+    async get(ctx: Ctx, id: string): Promise<Proposal> {
+      const [r] = isUuid(id)
+        ? await db.query<Row>(
+            select(sql`p.id = ${id} AND p.tenant_id = ${ctx.tenantId} AND p.app = ${app}`),
+          )
+        : [];
+      if (!r || !(await visible(db, ctx, r)))
+        throw new PlatformError('proposal', 'PL024', `proposal ${id} not found`);
+      return toProposal(r);
+    },
+
+    /**
+     * Applies the change as `ctx` (its permissions, hooks and the version check) and marks
+     * the proposal approved, in one transaction. A record changed since: PL026.
+     */
+    async approve(
+      ctx: Ctx,
+      id: string,
+    ): Promise<{ proposal: Proposal; record?: Doc; comment?: Comment }> {
+      if (ctx.agent) checkLimits(ctx, '', 'update');
+      return db.transaction(async (tx) => {
+        const r = await openOne(tx, ctx, id);
+        const actx: Ctx = { ...ctx, proposal: r.id };
+        const records = services.records(tx);
+        let record: Doc | undefined;
+        let comment: Comment | undefined;
+        try {
+          switch (r.operation) {
+            case 'insert':
+              record = await records.insert(actx, r.object, r.values);
+              break;
+            case 'update':
+              record = await records.update(actx, r.object, r.record_id!, {
+                ...r.values,
+                version: r.base_version!,
+              });
+              break;
+            case 'transition':
+              record = await records.transition(
+                actx,
+                r.object,
+                r.record_id!,
+                r.transition!,
+                r.base_version ?? undefined,
+              );
+              break;
+            case 'comment':
+              comment = await services
+                .comments(tx)
+                .add(actx, r.object, r.record_id!, r.values['body']);
+              break;
+          }
+        } catch (e) {
+          if (e instanceof DataError && e.code === 'DA004')
+            throw new PlatformError(
+              'proposal',
+              'PL026',
+              `${r.object} ${r.record_id} changed after the proposal (version ${r.base_version})`,
+            );
+          throw e;
+        }
+        const result = r.operation === 'insert' ? record!.id : (comment?.id ?? null);
+        await tx.query(sql`UPDATE sd_core.proposals SET status = 'approved',
+          decided_by = ${ctx.userId ?? null}, decided_at = clock_timestamp(),
+          result_id = ${result} WHERE id = ${r.id}`);
+        const proposal = toProposal((await tx.query<Row>(select(sql`p.id = ${r.id}`)))[0]!);
+        return { proposal, ...(record ? { record } : {}), ...(comment ? { comment } : {}) };
+      });
+    },
+
+    /** Someone who may make the change rejects it; the proposal stays with the note. */
+    async reject(ctx: Ctx, id: string, note?: unknown): Promise<Proposal> {
+      const text = note === undefined || note === null ? null : String(note).trim() || null;
+      if (text && text.length > REASON_MAX)
+        throw bad('note', `note must be at most ${REASON_MAX} characters`);
+      return db.transaction(async (tx) => {
+        const r = await openOne(tx, ctx, id);
+        const def = objectOf(r.object);
+        if (!(await mayDecide(tx, ctx, def, r)))
+          throw new DataError(def.name, 'PE001', `you may not decide this ${r.operation}`, {
+            hint: 'a person who may make the change approves or rejects it',
+          });
+        await tx.query(sql`UPDATE sd_core.proposals SET status = 'rejected',
+          decided_by = ${ctx.userId ?? null}, decided_at = clock_timestamp(), note = ${text}
+          WHERE id = ${r.id}`);
+        return toProposal((await tx.query<Row>(select(sql`p.id = ${r.id}`)))[0]!);
+      });
+    },
+  };
+}
+export type Proposals = ReturnType<typeof createProposals>;

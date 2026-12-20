@@ -66,6 +66,10 @@ export interface Ctx {
   roles?: string[];
   /** Objects an integration key may read/write (faz-11/03a); undefined = no limit. */
   limits?: { read?: string[]; write?: string[] };
+  /** An agent key (faz-15/05a): reads, and its writes become proposals (D-176). */
+  agent?: boolean;
+  /** Set while a proposal is applied: the audit entry names it (faz-15/05a). */
+  proposal?: string;
 }
 
 /** A record as returned: columns plus one array per table field (child rows by idx). */
@@ -186,6 +190,7 @@ export function createRecordService(
       recordId,
       action,
       ...(transition === undefined ? {} : { transition }),
+      ...(ctx.proposal ? { proposalId: ctx.proposal } : {}),
       changes: diffRecords(info(object).def, before, after),
     });
     await publishLive(tx, {

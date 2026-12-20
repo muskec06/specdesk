@@ -15,7 +15,9 @@ Phase 15 (collaboration), after 0.2.0.
 - Live updates: `/api/v1/_live` streams changes (Server-Sent Events) to users who may read
   them, across replicas through PostgreSQL LISTEN/NOTIFY. The web app refreshes lists,
   boards and timelines from it; an open form with unsaved edits shows who changed the record.
-- Agents only read a real database through MCP `data` (D-176).
+- Agents only read a real database through MCP `data` (D-176); their changes become
+  proposals a person approves or rejects (`/api/v1/_proposals`), and API keys can be agent
+  keys (`create-key --agent`). Platform schema 10.
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -77,6 +79,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 7 | Phase 13 | rate limits and login failures shared between processes |
 | 8 | Phase 15 (unreleased) | record comments |
 | 9 | Phase 15 (unreleased) | record assignments |
+| 10 | Phase 15 (unreleased) | proposals, agent keys, audit proposal_id |
 
 ## 0.1.0 — 2026-12-15
 

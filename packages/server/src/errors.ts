@@ -57,6 +57,11 @@ export const API_CODES = {
     title: 'cross-site request with the session cookie',
     hint: 'call the API from the app itself, or send the token as Authorization: Bearer',
   },
+  AU012: {
+    status: 403,
+    title: 'agent keys only read',
+    hint: 'send the change as a proposal: POST /api/v1/_proposals with a reason',
+  },
   AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
   AP002: {
     status: 428,
@@ -130,6 +135,7 @@ const DATA_STATUS: Record<string, number> = {
   DA014: 409,
   PE001: 403,
   PE002: 403,
+  PE003: 403,
 };
 
 const PLATFORM_STATUS: Record<string, number> = {
@@ -144,6 +150,9 @@ const PLATFORM_STATUS: Record<string, number> = {
   PL020: 404,
   PL021: 409,
   PL022: 403,
+  PL024: 404,
+  PL025: 409,
+  PL026: 409,
 };
 
 /** HTTP status and body for any error thrown while handling a request. */

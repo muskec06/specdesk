@@ -225,13 +225,17 @@ export function authRoutes(
       throw new ApiError('keys.roles', 'AU005', `this token lacks role(s) ${beyond.join(', ')}`);
     }
     const name = str(b['name']);
+    if (b['agent'] !== undefined && typeof b['agent'] !== 'boolean')
+      throw new ApiError('keys.agent', 'AP001', 'agent must be true or false');
+    const agent = b['agent'] === true;
     const issued = await platform.issueToken(req.ctx.tenantId, req.ctx.userId!, {
       kind: 'api_key',
       roles: asked,
+      ...(agent ? { agent } : {}),
       ...(name === undefined ? {} : { name }),
       ...(days === undefined ? {} : { ttlSeconds: Math.round((days as number) * 86400) }),
     });
-    return reply.code(201).send({ data: { ...issued, name: name ?? null, roles: asked } });
+    return reply.code(201).send({ data: { ...issued, name: name ?? null, roles: asked, agent } });
   });
 
   api.delete<{ Params: { id: string } }>('/_auth/keys/:id', async (req, reply) => {

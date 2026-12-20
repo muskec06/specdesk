@@ -1,0 +1,53 @@
+# Agent proposals
+
+Agents read real data but never change it by themselves. A change an agent wants (a new
+record, new field values, a transition or a comment) is stored as a **proposal**. A person
+who may make that change approves it, and only then is it applied, or rejects it with a note.
+Nothing is needed in the spec.
+
+## Agent keys
+
+An API key can be an agent key:
+
+```bash
+specdesk admin create-key <tenant-id> <email> --roles buyer --agent
+```
+
+or `POST /api/v1/_auth/keys` with `{"agent": true}`. An agent key reads what its roles may
+read. Every other request except `POST /api/v1/_proposals` is refused with `AU012`.
+
+MCP `data` on a real database (`DATABASE_URL`) acts as an agent too: `insert`, `update`,
+`transition` and `comment` need a `reason` and become proposals; `import` is off. On the
+agent's own PGlite database (`--pglite`) they write as before, so apps can be built and tested.
+
+## Proposing
+
+```http
+POST /api/v1/_proposals
+{"object": "supplier", "operation": "update", "id": "0193…", "version": 3,
+ "values": {"tax_id": "TX-9"}, "reason": "Tax id on the last three invoices"}
+```
+
+| operation    | needs                                        |
+| ------------ | -------------------------------------------- |
+| `insert`     | `values`                                     |
+| `update`     | `id`, `version` (as read), `values`          |
+| `transition` | `id`, `transition`; `version` is optional    |
+| `comment`    | `id`, `values: {"body": "…"}`                |
+
+The proposer must be able to read the object and the record. The reason (up to 1000
+characters) is required. Values are checked when the change is applied, not when proposed.
+
+## Deciding
+
+- `GET /api/v1/_proposals` lists open proposals you may read (`?object=`, `?id=`,
+  `?status=open|approved|rejected|all`).
+- `POST /api/v1/_proposals/<id>/approve` applies the change **as you**: your permissions,
+  the object's hooks and validation, and the version check. If the record changed after the
+  proposal, it is refused with `PL026`; reject it and let the agent propose again.
+- `POST /api/v1/_proposals/<id>/reject` with an optional `{"note": "…"}` keeps the proposal
+  as rejected. Only someone who may make the change rejects it.
+
+A decided proposal stays as it is (`PL025`). The audit entry of an approved change names the
+approver as the user and the proposal (`proposal_id`), and the proposal names the agent, so
+both are on record.

@@ -34,7 +34,7 @@ export const ADMIN_USAGE = [
   '  create-tenant <name>',
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
   '  add-member <tenant-id> <email> <role,role>',
-  '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>]',
+  '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>] [--agent]',
   '  integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs]',
   '      [--days <n>] [--rate <requests/min>]   rate: requests a minute, else 429',
   '  integration list|rotate|revoke <tenant-id> [<name>]   keys of outside systems',
@@ -111,6 +111,7 @@ export async function adminCommand(
         roles: { type: 'string' },
         'key-name': { type: 'string' },
         days: { type: 'string' },
+        agent: { type: 'boolean' },
         email: { type: 'string' },
         out: { type: 'string' },
         files: { type: 'string' },
@@ -328,13 +329,14 @@ export async function adminCommand(
         const k = await pf.issueToken(pos[0]!, u.id, {
           kind: 'api_key',
           ...(roles ? { roles } : {}),
+          ...(parsed.values.agent ? { agent: true } : {}),
           ...(parsed.values['key-name'] === undefined ? {} : { name: parsed.values['key-name'] }),
           ...(days === undefined ? {} : { ttlSeconds: Math.round(days * 86400) }),
         });
         const expiry = k.expires_at ? ` expires ${k.expires_at}` : '';
         return {
           code: 0,
-          stdout: `key ${k.id}${expiry}\n${k.token}\n(shown once; store it now)`,
+          stdout: `${parsed.values.agent ? 'agent key' : 'key'} ${k.id}${expiry}\n${k.token}\n(shown once; store it now)`,
           stderr: '',
         };
       }

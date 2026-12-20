@@ -9,7 +9,11 @@ import {
   createPgliteDb,
   createPlatform,
   createRecordService,
+  createComments,
+  createProposals,
   DataError,
+  PlatformError,
+  PLATFORM_CODES,
   formatImport,
   importRows,
   parseCsv,
@@ -123,6 +127,12 @@ function errorText(e: unknown): CliResult {
   if (e instanceof HookFailure) return { code: 1, stdout: e.message, stderr: '' };
   if (e instanceof DataError)
     return { code: 1, stdout: `${e.message}\n  hint: ${e.hint}`, stderr: '' };
+  if (e instanceof PlatformError)
+    return {
+      code: 1,
+      stdout: `${e.message}\n  hint: ${PLATFORM_CODES[e.code].hint}`,
+      stderr: '',
+    };
   const first = (e instanceof Error ? e.message : String(e)).split('\n')[0]!;
   return fail(first, 'a server-side error; fix the hook or spec it names');
 }
@@ -177,18 +187,19 @@ export function registerDataTools(
     'data',
     {
       description:
-        'As app user: list (query "status=draft&sort=-x"), get; --pglite: insert, update (+version), transition, import (csv); id or key.',
+        'As app user: list (query a=b&sort=-x), get, insert, update (+version), transition, comment (values.body), import (csv); id or key; real DB: proposals (+reason).',
       inputSchema: {
-        op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'import']),
+        op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'comment', 'import']),
         object: z.string(),
         id: z.string().optional(),
         query: z.string().optional(),
-        values: z.record(z.string(), z.unknown()).optional(),
+        values: z.object({}).catchall(z.unknown()).optional(),
         name: z.string().optional(),
-        version: z.number().int().optional(),
+        version: z.number().optional(),
         csv: z.string().optional(),
         upsert: z.string().optional(),
         dry_run: z.boolean().optional(),
+        reason: z.string().optional(),
       },
     },
     async (a) => text(await dataCall(opts, env, a).catch(errorText)),
@@ -196,7 +207,7 @@ export function registerDataTools(
 }
 
 interface DataArgs {
-  op: 'list' | 'get' | 'insert' | 'update' | 'transition' | 'import';
+  op: 'list' | 'get' | 'insert' | 'update' | 'transition' | 'comment' | 'import';
   object: string;
   id?: string | undefined;
   query?: string | undefined;
@@ -206,6 +217,7 @@ interface DataArgs {
   csv?: string | undefined;
   upsert?: string | undefined;
   dry_run?: boolean | undefined;
+  reason?: string | undefined;
 }
 
 async function dataCall(
@@ -225,18 +237,21 @@ async function dataCall(
     return fail('import needs csv', 'header row, then one row per record');
   if (a.op !== 'list' && a.op !== 'insert' && a.op !== 'import' && !a.id)
     return fail(`${a.op} needs id`, 'list to find ids');
+  if (a.version !== undefined && !Number.isInteger(a.version))
+    return fail('version must be a whole number', 'the v<n> of get or list');
   if (a.op === 'update' && a.version === undefined)
     return fail(`${a.op} needs version`, 'the v<n> of get or list');
   if (a.op === 'transition' && !a.name)
     return fail('transition needs name', 'objects shows transitions');
   if (!opts.pglite && !env['DATABASE_URL'])
     return fail('no database', 'start specdesk mcp with --pglite <path> (or set DATABASE_URL)');
-  // Agents read real data and change only their own PGlite database (faz-15/00, D-176).
-  if (!opts.pglite && a.op !== 'list' && a.op !== 'get')
-    return fail(
-      `data ${a.op} is off on a real database (agents only read it)`,
-      'try it on a --pglite database; changes to real data come from people',
-    );
+  // Agents read real data and change only their own PGlite database (faz-15/00, D-176);
+  // on a real one a change is stored as a proposal a person approves (faz-15/05a).
+  const propose = !opts.pglite && a.op !== 'list' && a.op !== 'get';
+  if (propose && a.op === 'import')
+    return fail('data import is off on a real database', 'propose records one by one');
+  if (propose && !a.reason?.trim())
+    return fail(`data ${a.op} on a real database needs reason`, 'say why; a person approves it');
 
   const db = opts.pglite ? await createPgliteDb(opts.pglite) : createPgDb(env['DATABASE_URL']!);
   try {
@@ -250,7 +265,12 @@ async function dataCall(
         `no user '${email}' with a tenant`,
         opts.user ? 'create it with specdesk admin' : 'call db_apply first',
       );
-    const ctx: Ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
+    const ctx: Ctx = {
+      tenantId: tenant.id,
+      userId: user.id,
+      roles: tenant.roles,
+      ...(propose ? { agent: true } : {}),
+    };
     const hooks = await loadHooks(opts.dir, model, { fresh: true });
     const svc = createRecordService(db, model, { hooks });
     const one = (d: Record<string, unknown>) => ok(recordText(model, o.name, d));
@@ -267,6 +287,23 @@ async function dataCall(
             'give the id or the record name from list',
           );
         a = { ...a, id: hit.rows[0]!.id };
+      }
+      if (propose) {
+        const p = await createProposals(db, model, {
+          records: (tx) => createRecordService(tx, model, { hooks }),
+          comments: (tx) => createComments(tx, model),
+        }).propose(ctx, {
+          object: o.name,
+          operation: a.op as 'insert',
+          reason: a.reason!,
+          ...(a.id ? { id: a.id } : {}),
+          ...(a.values ? { values: a.values } : {}),
+          ...(a.name ? { transition: a.name } : {}),
+          ...(a.version === undefined ? {} : { version: a.version }),
+        });
+        return ok(
+          `proposal ${p.id} ${p.operation} ${o.name} open; a person approves or rejects it`,
+        );
       }
       switch (a.op) {
         case 'list': {
@@ -292,6 +329,10 @@ async function dataCall(
           return one(await svc.update(ctx, o.name, a.id!, { ...a.values, version: a.version! }));
         case 'transition':
           return one(await svc.transition(ctx, o.name, a.id!, a.name!, a.version));
+        case 'comment': {
+          const c = await createComments(db, model).add(ctx, o.name, a.id!, a.values?.['body']);
+          return ok(`comment ${c.id} on ${o.name} ${a.id!}`);
+        }
         case 'import': {
           const table = parseCsv(a.csv!);
           if (table instanceof DataError) return errorText(table);

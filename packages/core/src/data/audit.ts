@@ -69,13 +69,15 @@ export async function writeAudit(
     recordId: string;
     action: AuditAction;
     transition?: string;
+    proposalId?: string;
     changes: Changes;
   },
 ): Promise<void> {
   await tx.query(sql`INSERT INTO sd_core.audit
-    (id, tenant_id, user_id, app, object, record_id, action, transition, changes)
+    (id, tenant_id, user_id, app, object, record_id, action, transition, changes, proposal_id)
     VALUES (${uuidv7()}, ${e.tenantId}, ${e.userId ?? null}, ${e.app}, ${e.object},
-      ${e.recordId}, ${e.action}, ${e.transition ?? null}, ${JSON.stringify(e.changes)}::jsonb)`);
+      ${e.recordId}, ${e.action}, ${e.transition ?? null}, ${JSON.stringify(e.changes)}::jsonb,
+      ${e.proposalId ?? null})`);
 }
 
 export async function readAudit(
