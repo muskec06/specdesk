@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-15/03a-timeline-api
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-15/03b-timeline-ui
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
@@ -38,13 +38,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-comments-ui](steps/faz-15/01b-comments-ui.md) | done | 7cbdc44 |
 | [02a-assignments-api](steps/faz-15/02a-assignments-api.md) | done | 07974c7 |
 | [02b-assignments-ui](steps/faz-15/02b-assignments-ui.md) | done | 005c459 |
-| [03a-timeline-api](steps/faz-15/03a-timeline-api.md) | pending | |
+| [03a-timeline-api](steps/faz-15/03a-timeline-api.md) | done | 9009a62 |
 | [03b-timeline-ui](steps/faz-15/03b-timeline-ui.md) | pending | |
 | [04-live-updates](steps/faz-15/04-live-updates.md) | pending | |
 | [05-agent-proposals](steps/faz-15/05-agent-proposals.md) | pending | |
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-15/03a-timeline-api — done (9009a62)
+- Has: core data/timeline.ts (createTimeline record/object, visibleChanges, TIMELINE_LIMIT), records.ts exports physicalOf, PL023 bad cursor; server routes `/:object/:id/_timeline`, `/:object/_timeline`; OpenAPI TimelineEvent; docs/site/timeline.md
+- Next step uses: GET …/_timeline?limit&before → {data: TimelineEvent[{id, at, kind, record_id, user, transition?, changes?, body?, assignee?, due_date?}], next}
+- Run: `npx vitest run packages/core/src/data/timeline.test.ts packages/server/src/timeline.test.ts`
+- Decision: D-179 (SQL union, µs cursor, hidden fields as the visibility rule)
+- Open: step 03 split into 03a/03b; UI, text render and page block are 03b
 
 ### faz-15/02b-assignments-ui — done (005c459)
 - Has: ui app/assignments.tsx (Assignees bar under the form title, dialogs for assign/due/remove, menu with Mark done), model/views.ts (assignmentModels, todayIn, FormViewModel.assignments), filters.ts (assignedToMe, toggleAssigned), DataSource assignments/assign/updateAssignment/removeAssignment, fake assignmentStore + members option
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/assignments.test.ts packages/server/src/assignments.test.ts`
 - Decision: D-178 (permissions follow the record; daily reminder job always on in serve)
 - Open: UI (form panel, "My assignments" list filter) is 02b
-
-### faz-15/01b-comments-ui — done (7cbdc44)
-- Has: ui app/comments.tsx (Comments panel, CommentBox with @ completion, mentionAt, suggest); model/source.ts CommentItem + optional DataSource comments/addComment/editComment/deleteComment; views.ts commentModels, FormViewModel.comments; text/render.ts `comments (N):` / `comments: none`; node record-source and fake-source (commentStore)
-- Next step uses: FormViewModel/renderForm pattern for assignees; fake-source writes log; i18n `comments.*`
-- Run: npx vitest run packages/ui/src/app/comments.test.tsx
-- Decision: @ completion lists all members; the server refuses those who cannot read the record (PL017)
-- Open: ui-visual/smoke only in the nightly run
 
 ## Tried and dropped
 - (none)

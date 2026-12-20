@@ -15,3 +15,10 @@ Older handoff notes of Phase 15 (moved from STATUS.md).
 - Run: npx vitest run packages/core/src/data/comments.test.ts packages/server/src/comments.test.ts
 - Decision: D-177
 - Open: no members lookup for @ completion yet (01b); deleted comments stay in the table
+
+### faz-15/01b-comments-ui — done (7cbdc44)
+- Has: ui app/comments.tsx (Comments panel, CommentBox with @ completion, mentionAt, suggest); model/source.ts CommentItem + optional DataSource comments/addComment/editComment/deleteComment; views.ts commentModels, FormViewModel.comments; text/render.ts `comments (N):` / `comments: none`; node record-source and fake-source (commentStore)
+- Next step uses: FormViewModel/renderForm pattern for assignees; fake-source writes log; i18n `comments.*`
+- Run: npx vitest run packages/ui/src/app/comments.test.tsx
+- Decision: @ completion lists all members; the server refuses those who cannot read the record (PL017)
+- Open: ui-visual/smoke only in the nightly run
