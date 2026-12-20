@@ -57,3 +57,27 @@ Older handoff notes of Phase 15 (moved from STATUS.md).
 - Run: `npx vitest run packages/core/src/live packages/server/src/live.test.ts` (PostgreSQL part: SPECDESK_TEST_DATABASE_URL, nightly)
 - Decision: D-181 (transactional NOTIFY, one LISTEN per process, ids only, no replay)
 - Open: step 04 split into 04a/04b; streams stay open after sign-out until the tab closes (04b can close on 401 of refetches)
+
+### faz-15/04b-live-ui — done (1b265ea)
+- Has: ui model/source.ts (`LiveChange`, `LiveHandlers`, `DataSource.live`, `liveStream` with reopen backoff), model/live.ts (`liveKeys`, `batcher`, `createLiveBus`), app.tsx subscription (batched invalidation, refetch all on reconnect), form.tsx remote-change notice; fake source `live`/`emitLive`/`reopenLive`.
+- Next step uses: `useApp().live?.on(fn)` for per-record changes; `liveKeys(e)` to extend what a change refreshes.
+- Run: `npx vitest run packages/ui/src/model/live.test.ts packages/ui/src/app/activity.test.tsx`; `scripts/e2e-replicas.sh` (Docker).
+- Decision: D-182 (one stream per tab, cookie only; forms never invalidated, notice when dirty).
+- Open: no live updates with token auth (EventSource cannot send headers).
+
+## Phase 15 — Collaboration
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [00-agents-read-real-data](steps/faz-15/00-agents-read-real-data.md) | done | c987e19 |
+| [01a-comments-api](steps/faz-15/01a-comments-api.md) | done | edf2507 |
+| [01b-comments-ui](steps/faz-15/01b-comments-ui.md) | done | 7cbdc44 |
+| [02a-assignments-api](steps/faz-15/02a-assignments-api.md) | done | 07974c7 |
+| [02b-assignments-ui](steps/faz-15/02b-assignments-ui.md) | done | 005c459 |
+| [03a-timeline-api](steps/faz-15/03a-timeline-api.md) | done | 9009a62 |
+| [03b-timeline-ui](steps/faz-15/03b-timeline-ui.md) | done | 6e9cbb6 |
+| [04a-live-server](steps/faz-15/04a-live-server.md) | done | 1c01a1b |
+| [04b-live-ui](steps/faz-15/04b-live-ui.md) | done | 1b265ea |
+| [05a-proposals-api](steps/faz-15/05a-proposals-api.md) | done | 1566857 |
+| [05b-proposals-ui](steps/faz-15/05b-proposals-ui.md) | done | 100c157 |
+| [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | done | (this commit) |
