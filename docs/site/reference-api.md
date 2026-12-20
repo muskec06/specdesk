@@ -52,6 +52,8 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/contact/{id}/_assignments` | Assign a Contact record to a member (update permission) |
 | PATCH | `/api/v1/contact/{id}/_assignments/{assignment}` | Change the due date (update permission) or mark done (also the assignee) |
 | DELETE | `/api/v1/contact/{id}/_assignments/{assignment}` | Remove an assignment (update permission) |
+| GET | `/api/v1/contact/_timeline` | Recent activity of the Contact records the caller may read |
+| GET | `/api/v1/contact/{id}/_timeline` | Activity of a Contact record: changes, transitions, comments, assignments |
 | GET | `/api/v1/item/_aggregate` | Count and sum Item records, optionally per group |
 | GET | `/api/v1/item` | List Item records |
 | POST | `/api/v1/item` | Create a Item record |
@@ -68,6 +70,8 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/item/{id}/_assignments` | Assign a Item record to a member (update permission) |
 | PATCH | `/api/v1/item/{id}/_assignments/{assignment}` | Change the due date (update permission) or mark done (also the assignee) |
 | DELETE | `/api/v1/item/{id}/_assignments/{assignment}` | Remove an assignment (update permission) |
+| GET | `/api/v1/item/_timeline` | Recent activity of the Item records the caller may read |
+| GET | `/api/v1/item/{id}/_timeline` | Activity of a Item record: changes, transitions, comments, assignments |
 | GET | `/api/v1/purchase_order/_aggregate` | Count and sum Purchase Order records, optionally per group |
 | GET | `/api/v1/purchase_order` | List Purchase Order records |
 | POST | `/api/v1/purchase_order` | Create a Purchase Order record |
@@ -86,6 +90,8 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/purchase_order/{id}/_assignments` | Assign a Purchase Order record to a member (update permission) |
 | PATCH | `/api/v1/purchase_order/{id}/_assignments/{assignment}` | Change the due date (update permission) or mark done (also the assignee) |
 | DELETE | `/api/v1/purchase_order/{id}/_assignments/{assignment}` | Remove an assignment (update permission) |
+| GET | `/api/v1/purchase_order/_timeline` | Recent activity of the Purchase Order records the caller may read |
+| GET | `/api/v1/purchase_order/{id}/_timeline` | Activity of a Purchase Order record: changes, transitions, comments, assignments |
 | GET | `/api/v1/purchase_request/_aggregate` | Count and sum Purchase Request records, optionally per group |
 | GET | `/api/v1/purchase_request` | List Purchase Request records |
 | POST | `/api/v1/purchase_request` | Create a Purchase Request record |
@@ -104,6 +110,8 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/purchase_request/{id}/_assignments` | Assign a Purchase Request record to a member (update permission) |
 | PATCH | `/api/v1/purchase_request/{id}/_assignments/{assignment}` | Change the due date (update permission) or mark done (also the assignee) |
 | DELETE | `/api/v1/purchase_request/{id}/_assignments/{assignment}` | Remove an assignment (update permission) |
+| GET | `/api/v1/purchase_request/_timeline` | Recent activity of the Purchase Request records the caller may read |
+| GET | `/api/v1/purchase_request/{id}/_timeline` | Activity of a Purchase Request record: changes, transitions, comments, assignments |
 | GET | `/api/v1/supplier/_aggregate` | Count and sum Supplier records, optionally per group |
 | GET | `/api/v1/supplier` | List Supplier records |
 | POST | `/api/v1/supplier` | Create a Supplier record |
@@ -120,3 +128,5 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/supplier/{id}/_assignments` | Assign a Supplier record to a member (update permission) |
 | PATCH | `/api/v1/supplier/{id}/_assignments/{assignment}` | Change the due date (update permission) or mark done (also the assignee) |
 | DELETE | `/api/v1/supplier/{id}/_assignments/{assignment}` | Remove an assignment (update permission) |
+| GET | `/api/v1/supplier/_timeline` | Recent activity of the Supplier records the caller may read |
+| GET | `/api/v1/supplier/{id}/_timeline` | Activity of a Supplier record: changes, transitions, comments, assignments |

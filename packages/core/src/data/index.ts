@@ -97,6 +97,16 @@ export {
   type Comments,
 } from './comments.js';
 export {
+  TIMELINE_LIMIT,
+  createTimeline,
+  visibleChanges,
+  type Timeline,
+  type TimelineEvent,
+  type TimelineKind,
+  type TimelinePage,
+  type TimelineUser,
+} from './timeline.js';
+export {
   REMINDER_JOB,
   assignmentReminders,
   createAssignments,

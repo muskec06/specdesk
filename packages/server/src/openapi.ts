@@ -400,6 +400,49 @@ function objectPaths(o: ObjectDef): [string, Json][] {
     ...workflowPaths(o, name, label, tag),
     ...commentPaths(o, label, tag),
     ...assignmentPaths(o, label, tag),
+    ...timelinePaths(o, label, tag),
+  ];
+}
+
+/** Activity timeline routes (faz-15/03a). */
+function timelinePaths(o: ObjectDef, label: string, tag: string[]): [string, Json][] {
+  const page = json({
+    type: 'object',
+    properties: {
+      data: { type: 'array', items: ref('TimelineEvent') },
+      next: { type: ['string', 'null'], description: 'pass as `before` for older events' },
+    },
+  });
+  const params: Json[] = [
+    { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 200 } },
+    { name: 'before', in: 'query', schema: { type: 'string' }, description: 'cursor (`next`)' },
+  ];
+  return [
+    [
+      `/${o.name}/_timeline`,
+      {
+        get: {
+          operationId: `timeline_${o.name}`,
+          tags: tag,
+          summary: `Recent activity of the ${label} records the caller may read`,
+          parameters: params,
+          responses: { '200': page, ...ERRORS },
+        },
+      },
+    ],
+    [
+      `/${o.name}/{id}/_timeline`,
+      {
+        parameters: [ID_PARAM],
+        get: {
+          operationId: `timeline_one_${o.name}`,
+          tags: tag,
+          summary: `Activity of a ${label} record: changes, transitions, comments, assignments`,
+          parameters: params,
+          responses: { '200': page, ...ERRORS },
+        },
+      },
+    ],
   ];
 }
 
@@ -1004,6 +1047,44 @@ export function toOpenApi(model: SpecModel): Json {
             },
           },
         },
+      },
+    },
+    TimelineEvent: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        at: { type: 'string', format: 'date-time' },
+        kind: {
+          enum: [
+            'create',
+            'update',
+            'delete',
+            'transition',
+            'comment',
+            'assigned',
+            'assignment_done',
+            'unassigned',
+          ],
+        },
+        record_id: { type: 'string', format: 'uuid' },
+        user: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
+        transition: { type: 'string' },
+        changes: {
+          type: 'object',
+          description: 'field → [old, new]; hidden fields left out',
+          additionalProperties: { type: 'array', minItems: 2, maxItems: 2 },
+        },
+        body: { type: 'string', description: 'comment text' },
+        assignee: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
+        due_date: { type: ['string', 'null'], format: 'date' },
+      },
+    },
+    TimelineUser: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        email: { type: 'string' },
+        name: { type: ['string', 'null'] },
       },
     },
     Assignment: {

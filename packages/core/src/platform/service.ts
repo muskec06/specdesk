@@ -111,6 +111,10 @@ export const PLATFORM_CODES = {
     title: 'may not change the assignment',
     hint: 'assigning needs update permission on the record; the assignee may mark it done',
   },
+  PL023: {
+    title: 'bad timeline cursor',
+    hint: 'pass `before` exactly as the previous page returned it in `next`',
+  },
 } as const;
 export type PlatformCode = keyof typeof PLATFORM_CODES;
 

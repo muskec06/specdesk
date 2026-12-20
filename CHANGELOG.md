@@ -9,6 +9,8 @@ Phase 15 (collaboration), after 0.2.0.
 - Assignments with due dates (`/api/v1/<object>/<id>/_assignments`), a daily reminder of
   overdue ones and the list filter `_assigned=me`; the form shows assignees and every list has
   "Assigned to me". Platform schema 9.
+- An activity timeline per record and per object (`/api/v1/<object>/<id>/_timeline`,
+  `/api/v1/<object>/_timeline`): changes, transitions, comments and assignments.
 - Agents only read a real database through MCP `data` (D-176).
 
 ## 0.2.0 — release candidate (not tagged yet)

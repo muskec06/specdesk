@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { ObjectDef, SpecModel } from '@specdesk/spec';
+import { ident, sql, unsafeRaw, type Sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import { PlatformError } from '../platform/service.js';
+import type { Changes } from './audit.js';
+import { DataError } from './errors.js';
+import { checkLimits, demand } from './permissions.js';
+import { readableRecord } from './record-access.js';
+import { physicalOf, type Ctx } from './records.js';
+
+const unsafeCol = (alias: string) => unsafeRaw(alias);
+
+export type TimelineKind =
+  | 'create'
+  | 'update'
+  | 'delete'
+  | 'transition'
+  | 'comment'
+  | 'assigned'
+  | 'assignment_done'
+  | 'unassigned';
+
+export interface TimelineUser {
+  id: string;
+  email: string;
+  name: string | null;
+}
+
+/** One thing that happened to a record (faz-15/03a). */
+export interface TimelineEvent {
+  /** Audit, comment or assignment id; assignment events add `:assigned|:done|:removed`. */
+  id: string;
+  at: string;
+  kind: TimelineKind;
+  record_id: string;
+  /** Who did it; null for the system, a removed user or an unknown remover. */
+  user: TimelineUser | null;
+  /** Workflow transition name (kind 'transition'). */
+  transition?: string;
+  /** Field → [old, new] of the fields the reader may see (create, update, transition). */
+  changes?: Changes;
+  /** Comment text as it reads now (kind 'comment'). */
+  body?: string;
+  /** The assigned person (assignment kinds). */
+  assignee?: TimelineUser | null;
+  due_date?: string | null;
+}
+
+export interface TimelinePage {
+  data: TimelineEvent[];
+  /** Pass as `before` for the next (older) page; null on the last page. */
+  next: string | null;
+}
+
+export const TIMELINE_LIMIT = { default: 50, max: 200 } as const;
+
+const KIND: Record<string, TimelineKind> = {
+  insert: 'create',
+  update: 'update',
+  delete: 'delete',
+  transition: 'transition',
+};
+
+type Row = {
+  id: string;
+  us: string;
+  at: string | Date;
+  record_id: string;
+  kind: string;
+  user_id: string | null;
+  email: string | null;
+  full_name: string | null;
+  transition: string | null;
+  changes: Changes | string | null;
+  body: string | null;
+  assignee_id: string | null;
+  a_email: string | null;
+  a_name: string | null;
+  due_date: string | Date | null;
+};
+
+/** Field changes a reader may see: fields of the current spec that are not hidden. */
+export function visibleChanges(def: ObjectDef, changes: Changes): Changes {
+  const shown = new Set(def.fields.filter((f) => !f.hidden).map((f) => f.name));
+  return Object.fromEntries(Object.entries(changes).filter(([k]) => shown.has(k)));
+}
+
+/**
+ * The activity of a record or of a whole object, newest first: audit rows (create, update,
+ * delete, transition), comments and assignment events, paged by an opaque cursor.
+ */
+export function createTimeline(db: Db, model: SpecModel) {
+  const app = model.app.name;
+  const physical = physicalOf(model);
+  const defOf = (object: string): ObjectDef => {
+    const d = model.objects.find((o) => o.name === object);
+    if (!d) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
+    return d;
+  };
+
+  async function page(
+    ctx: Ctx,
+    def: ObjectDef,
+    /** Condition on `record_id` of each source. */
+    records: (col: Sql) => Sql,
+    opts: { limit?: number; before?: string },
+  ): Promise<TimelinePage> {
+    const limit = Math.min(
+      Math.max(1, Math.trunc(opts.limit ?? TIMELINE_LIMIT.default) || TIMELINE_LIMIT.default),
+      TIMELINE_LIMIT.max,
+    );
+    let cursor = sql``;
+    if (opts.before !== undefined) {
+      const m = /^(\d{1,20})~([\w:-]{1,80})$/.exec(opts.before);
+      if (!m) throw new PlatformError('timeline.before', 'PL023', `bad cursor '${opts.before}'`);
+      cursor = sql` WHERE (ev.us, ev.id) < (${m[1]!}::bigint, ${m[2]!})`;
+    }
+    const of = (a: string) =>
+      sql`${unsafeCol(a)}.tenant_id = ${ctx.tenantId} AND ${unsafeCol(a)}.app = ${app}
+        AND ${unsafeCol(a)}.object = ${def.name} AND ${records(sql`${unsafeCol(a)}.record_id`)}`;
+    const comments =
+      def.comments === false
+        ? sql``
+        : sql` UNION ALL
+      SELECT c.id::text, c.created_at, c.record_id, 'comment', c.author_id, NULL, NULL::jsonb,
+        c.body, NULL::uuid, NULL::date
+      FROM sd_core.comments c WHERE ${of('c')} AND c.deleted_at IS NULL`;
+    const rows = await db.query<Row>(sql`
+      WITH raw AS (
+        SELECT a.id::text AS id, a.at, a.record_id, a.action AS kind, a.user_id, a.transition,
+          a.changes, NULL::text AS body, NULL::uuid AS assignee_id, NULL::date AS due_date
+        FROM sd_core.audit a WHERE ${of('a')}${comments}
+        UNION ALL
+        SELECT s.id::text || ':assigned', s.created_at, s.record_id, 'assigned', s.assigned_by,
+          NULL, NULL::jsonb, NULL, s.user_id, s.due_date
+        FROM sd_core.assignments s WHERE ${of('s')}
+        UNION ALL
+        SELECT s.id::text || ':done', s.done_at, s.record_id, 'assignment_done', s.done_by,
+          NULL, NULL::jsonb, NULL, s.user_id, s.due_date
+        FROM sd_core.assignments s WHERE ${of('s')} AND s.done_at IS NOT NULL
+        UNION ALL
+        SELECT s.id::text || ':removed', s.removed_at, s.record_id, 'unassigned', NULL::uuid,
+          NULL, NULL::jsonb, NULL, s.user_id, s.due_date
+        FROM sd_core.assignments s WHERE ${of('s')} AND s.removed_at IS NOT NULL
+      ), ev AS (
+        SELECT raw.*, (extract(epoch FROM raw.at) * 1000000)::bigint AS us FROM raw
+      )
+      SELECT ev.id, ev.us::text AS us, ev.at, ev.record_id, ev.kind, ev.user_id, ev.transition,
+        ev.changes, ev.body, ev.assignee_id, ev.due_date, u.email, u.full_name,
+        w.email AS a_email, w.full_name AS a_name
+      FROM ev
+      LEFT JOIN sd_core.users u ON u.id = ev.user_id
+      LEFT JOIN sd_core.users w ON w.id = ev.assignee_id${cursor}
+      ORDER BY ev.us DESC, ev.id DESC LIMIT ${limit + 1}`);
+    const more = rows.length > limit;
+    const shown = rows.slice(0, limit);
+    const last = shown.at(-1);
+    return {
+      data: shown.flatMap((r) => event(def, r)),
+      next: more && last ? `${last.us}~${last.id}` : null,
+    };
+  }
+
+  function event(def: ObjectDef, r: Row): TimelineEvent[] {
+    const kind = KIND[r.kind] ?? (r.kind as TimelineKind);
+    const user = (id: string | null, email: string | null, name: string | null) =>
+      id && email ? { id, email, name } : null;
+    const e: TimelineEvent = {
+      id: r.id,
+      at: (r.at instanceof Date ? r.at : new Date(r.at)).toISOString(),
+      kind,
+      record_id: r.record_id,
+      user: user(r.user_id, r.email, r.full_name),
+    };
+    if (r.transition) e.transition = r.transition;
+    if (kind === 'create' || kind === 'update' || kind === 'transition') {
+      const raw = typeof r.changes === 'string' ? (JSON.parse(r.changes) as Changes) : r.changes;
+      e.changes = visibleChanges(def, raw ?? {});
+      // An update of hidden fields only tells the reader nothing.
+      if (kind === 'update' && !Object.keys(e.changes).length) return [];
+    }
+    if (kind === 'comment') e.body = r.body ?? '';
+    if (kind === 'assigned' || kind === 'assignment_done' || kind === 'unassigned') {
+      e.assignee = user(r.assignee_id, r.a_email, r.a_name);
+      e.due_date =
+        r.due_date === null
+          ? null
+          : r.due_date instanceof Date
+            ? r.due_date.toISOString().slice(0, 10)
+            : String(r.due_date).slice(0, 10);
+    }
+    return [e];
+  }
+
+  return {
+    /** Activity of one record the caller may read (DA003 otherwise), newest first. */
+    async record(
+      ctx: Ctx,
+      object: string,
+      id: string,
+      opts: { limit?: number; before?: string } = {},
+    ): Promise<TimelinePage> {
+      const def = defOf(object);
+      await readableRecord(db, model, ctx, def, id);
+      return page(ctx, def, (col) => sql`${col} = ${id}`, opts);
+    },
+
+    /** Recent activity of the object's records the caller may read (live records only). */
+    async object(
+      ctx: Ctx,
+      object: string,
+      opts: { limit?: number; before?: string } = {},
+    ): Promise<TimelinePage> {
+      const def = defOf(object);
+      checkLimits(ctx, object, 'read');
+      const own = demand(def, ctx.roles, 'read') === 'own';
+      const table = ident(physical.schema, object);
+      return page(
+        ctx,
+        def,
+        (col) => sql`${col} IN (SELECT id FROM ${table} WHERE tenant_id = ${ctx.tenantId}
+          AND deleted_at IS NULL${own ? sql` AND created_by = ${ctx.userId ?? null}` : sql``})`,
+        opts,
+      );
+    },
+  };
+}
+
+export type Timeline = ReturnType<typeof createTimeline>;

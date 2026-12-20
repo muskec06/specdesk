@@ -218,6 +218,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL020 | assignment not found | list the assignments of the record |
 | PL021 | already assigned | change the due date of the open assignment instead |
 | PL022 | may not change the assignment | assigning needs update permission on the record; the assignee may mark it done |
+| PL023 | bad timeline cursor | pass `before` exactly as the previous page returned it in `next` |
 
 ## AU — Authentication
 

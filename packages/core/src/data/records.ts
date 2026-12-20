@@ -138,7 +138,7 @@ const HIDDEN = new Set(['tenant_id', 'deleted_at', 'parent_id']);
 
 const physicals = new WeakMap<SpecModel, PhysicalSchema>();
 /** The physical schema of a model, built once (hooks create services per write). */
-function physicalOf(model: SpecModel): PhysicalSchema {
+export function physicalOf(model: SpecModel): PhysicalSchema {
   let p = physicals.get(model);
   if (!p) physicals.set(model, (p = toPhysical(model)));
   return p;

@@ -11,6 +11,7 @@ import {
   createSavedFilters,
   createComments,
   createAssignments,
+  createTimeline,
   createFileService,
   type FileStore,
   createInbox,
@@ -240,6 +241,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const filters = createSavedFilters(db, model);
   const comments = createComments(db, model, { notifier });
   const assignments = createAssignments(db, model, { notifier });
+  const timeline = createTimeline(db, model);
   const files = opts.files ? createFileService(model, records, opts.files) : undefined;
   const objects = new Map(model.objects.map((o) => [o.name, o]));
   const object = (name: string) => {
@@ -838,6 +840,29 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             limit === undefined || Number.isNaN(limit) ? {} : { limit },
           );
           return { data };
+        },
+      );
+
+      type TimelineQuery = { limit?: string; before?: string };
+      const pageOpts = (q: TimelineQuery) => {
+        const limit = q.limit === undefined ? NaN : Number(q.limit);
+        return {
+          ...(Number.isFinite(limit) ? { limit } : {}),
+          ...(q.before ? { before: q.before } : {}),
+        };
+      };
+      api.get<{ Params: { object: string }; Querystring: TimelineQuery }>(
+        '/:object/_timeline',
+        async (req) => {
+          const def = object(req.params.object);
+          return timeline.object(req.ctx, def.name, pageOpts(req.query));
+        },
+      );
+      api.get<{ Params: { object: string; id: string }; Querystring: TimelineQuery }>(
+        '/:object/:id/_timeline',
+        async (req) => {
+          const def = object(req.params.object);
+          return timeline.record(req.ctx, def.name, req.params.id, pageOpts(req.query));
         },
       );
     },

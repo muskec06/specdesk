@@ -1,0 +1,37 @@
+# Activity timeline
+
+Every record has one timeline: what changed and who changed it, workflow transitions,
+comments and assignments, newest first. Nothing is needed in the spec.
+
+## What it holds
+
+| Kind | From | Carries |
+| --- | --- | --- |
+| `create`, `update`, `delete` | the audit log | `changes`: field → `[old, new]` |
+| `transition` | the audit log | `transition` (name) and `changes` |
+| `comment` | comments (not deleted) | `body` as it reads now |
+| `assigned`, `assignment_done`, `unassigned` | assignments | `assignee`, `due_date` |
+
+`user` is who did it (`id`, `email`, `name`), or null for the system, a removed user, or an
+unassignment. Table fields show row counts, as in the history. Fields marked `hidden` in the
+spec are left out of `changes`, and an update that touched only hidden fields is left out.
+Fields no longer in the spec are left out too. Comments are left out for objects with
+`comments: false`.
+
+## Who sees it
+
+Whoever may read the record reads its timeline. The object timeline lists recent activity of
+the live records the caller may read (only their own with `own` read access), e.g. for a
+dashboard.
+
+## API
+
+```http
+GET /api/v1/<object>/<id>/_timeline?limit=50          one record
+GET /api/v1/<object>/_timeline?limit=50               the object's records
+GET /api/v1/<object>/_timeline?before=<next>          older events
+```
+
+The answer is `{"data": [...], "next": "<cursor>" | null}`; pass `next` as `before` for the
+next page. `limit` is 1–200 (default 50). A cursor that was not returned by the API is refused
+(`PL023`); a record the caller may not read is `DA003`.
