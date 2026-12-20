@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Record access checks shared by comments and assignments (faz-15). */
+import { access, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import { DataError } from './errors.js';
+import { createRecordService, type Ctx } from './records.js';
+import { isUuid } from './uuid.js';
+
+/** The record as `ctx` sees it; DA003 when it does not exist or `ctx` may not read it. */
+export async function readableRecord(
+  tx: Db,
+  model: SpecModel,
+  ctx: Ctx,
+  def: ObjectDef,
+  id: string,
+): Promise<Record<string, unknown>> {
+  if (!isUuid(id)) throw new DataError(def.name, 'DA003', `record ${id} not found`);
+  const doc = await createRecordService(tx, model).get(ctx, def.name, id);
+  if (!doc) throw new DataError(def.name, 'DA003', `record ${id} not found`);
+  return doc;
+}
+
+/** Whether `ctx` may update this record: the role grants update, on all rows or its own. */
+export function mayUpdate(def: ObjectDef, ctx: Ctx, doc: Record<string, unknown>): boolean {
+  if (ctx.limits?.write && !ctx.limits.write.includes(def.name)) return false;
+  const a = access(def, ctx.roles, 'update');
+  return a === 'all' || (a === 'own' && !!ctx.userId && doc['created_by'] === ctx.userId);
+}
+
+/**
+ * The active member of the tenant with this email (case ignored) or id who may read the
+ * record; undefined otherwise.
+ */
+export async function memberWhoCanRead(
+  tx: Db,
+  model: SpecModel,
+  ctx: Ctx,
+  def: ObjectDef,
+  id: string,
+  who: { email: string } | { id: string },
+): Promise<{ id: string; email: string } | undefined> {
+  if ('id' in who && !isUuid(who.id)) return undefined;
+  const [u] = await tx.query<{ id: string; email: string; roles: string[] }>(sql`
+    SELECT u.id, u.email, m.roles FROM sd_core.users u
+    JOIN sd_core.memberships m ON m.user_id = u.id AND m.tenant_id = ${ctx.tenantId}
+    WHERE u.active AND ${'id' in who ? sql`u.id = ${who.id}` : sql`lower(u.email) = ${who.email.toLowerCase()}`}`);
+  if (!u) return undefined;
+  const sees = await readableRecord(
+    tx,
+    model,
+    { tenantId: ctx.tenantId, userId: u.id, roles: u.roles },
+    def,
+    id,
+  ).then(
+    () => true,
+    () => false,
+  );
+  return sees ? { id: u.id, email: u.email } : undefined;
+}
+
+/** A record's title for notices: its title field, else its record name, else the id. */
+export function recordTitle(def: ObjectDef, doc: Record<string, unknown>, id: string): string {
+  return String((def.title_field && doc[def.title_field]) || doc['record_name'] || id);
+}
+
+/** The display name of a user (full name, else email). */
+export async function userName(tx: Db, userId: string | undefined): Promise<string | undefined> {
+  if (!userId) return undefined;
+  const [r] = await tx.query<{ name: string }>(
+    sql`SELECT coalesce(full_name, email) AS name FROM sd_core.users WHERE id = ${userId}`,
+  );
+  return r?.name;
+}

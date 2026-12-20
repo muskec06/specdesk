@@ -101,6 +101,16 @@ export const PLATFORM_CODES = {
     hint: 'mention a member who may read it, or write the name without @',
   },
   PL018: { title: 'comments are off', hint: 'the object has comments: false in its spec' },
+  PL019: {
+    title: 'assignee cannot read the record',
+    hint: 'assign a member who may read it (specdesk admin add-member)',
+  },
+  PL020: { title: 'assignment not found', hint: 'list the assignments of the record' },
+  PL021: { title: 'already assigned', hint: 'change the due date of the open assignment instead' },
+  PL022: {
+    title: 'may not change the assignment',
+    hint: 'assigning needs update permission on the record; the assignee may mark it done',
+  },
 } as const;
 export type PlatformCode = keyof typeof PLATFORM_CODES;
 

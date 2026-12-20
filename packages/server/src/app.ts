@@ -10,6 +10,7 @@ import {
   type PdfRenderer,
   createSavedFilters,
   createComments,
+  createAssignments,
   createFileService,
   type FileStore,
   createInbox,
@@ -238,6 +239,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const platform = createPlatform(db);
   const filters = createSavedFilters(db, model);
   const comments = createComments(db, model, { notifier });
+  const assignments = createAssignments(db, model, { notifier });
   const files = opts.files ? createFileService(model, records, opts.files) : undefined;
   const objects = new Map(model.objects.map((o) => [o.name, o]));
   const object = (name: string) => {
@@ -778,6 +780,48 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         async (req, reply) => {
           const def = object(req.params.object);
           await comments.remove(req.ctx, def.name, req.params.id, req.params.comment);
+          return reply.code(204).send();
+        },
+      );
+
+      // Assignments of a record (faz-15/02a).
+      type AssignmentParams = { object: string; id: string; assignment: string };
+      api.get<{ Params: { object: string; id: string } }>(
+        '/:object/:id/_assignments',
+        async (req) => {
+          const def = object(req.params.object);
+          return { data: await assignments.list(req.ctx, def.name, req.params.id) };
+        },
+      );
+      api.post<{ Params: { object: string; id: string } }>(
+        '/:object/:id/_assignments',
+        async (req, reply) => {
+          const def = object(req.params.object);
+          const b = bodyObject(req);
+          const a = await assignments.assign(req.ctx, def.name, req.params.id, {
+            user: String(b['user'] ?? ''),
+            ...(b['due_date'] === undefined ? {} : { due_date: b['due_date'] as string | null }),
+          });
+          return reply.code(201).send({ data: a });
+        },
+      );
+      api.patch<{ Params: AssignmentParams }>(
+        '/:object/:id/_assignments/:assignment',
+        async (req) => {
+          const def = object(req.params.object);
+          const b = bodyObject(req);
+          const patch: { due_date?: string | null; done?: true } = {};
+          if ('due_date' in b) patch.due_date = b['due_date'] as string | null;
+          if ('done' in b) patch.done = b['done'] as true;
+          const p = req.params;
+          return { data: await assignments.update(req.ctx, def.name, p.id, p.assignment, patch) };
+        },
+      );
+      api.delete<{ Params: AssignmentParams }>(
+        '/:object/:id/_assignments/:assignment',
+        async (req, reply) => {
+          const def = object(req.params.object);
+          await assignments.remove(req.ctx, def.name, req.params.id, req.params.assignment);
           return reply.code(204).send();
         },
       );

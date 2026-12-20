@@ -48,6 +48,10 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/contact/{id}/_comments` | Comment on a Contact record (read permission) |
 | PATCH | `/api/v1/contact/{id}/_comments/{comment}` | Edit an own comment |
 | DELETE | `/api/v1/contact/{id}/_comments/{comment}` | Delete an own comment (any, with delete permission on the record) |
+| GET | `/api/v1/contact/{id}/_assignments` | Assignments of a Contact record, open first |
+| POST | `/api/v1/contact/{id}/_assignments` | Assign a Contact record to a member (update permission) |
+| PATCH | `/api/v1/contact/{id}/_assignments/{assignment}` | Change the due date (update permission) or mark done (also the assignee) |
+| DELETE | `/api/v1/contact/{id}/_assignments/{assignment}` | Remove an assignment (update permission) |
 | GET | `/api/v1/item/_aggregate` | Count and sum Item records, optionally per group |
 | GET | `/api/v1/item` | List Item records |
 | POST | `/api/v1/item` | Create a Item record |
@@ -60,6 +64,10 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/item/{id}/_comments` | Comment on a Item record (read permission) |
 | PATCH | `/api/v1/item/{id}/_comments/{comment}` | Edit an own comment |
 | DELETE | `/api/v1/item/{id}/_comments/{comment}` | Delete an own comment (any, with delete permission on the record) |
+| GET | `/api/v1/item/{id}/_assignments` | Assignments of a Item record, open first |
+| POST | `/api/v1/item/{id}/_assignments` | Assign a Item record to a member (update permission) |
+| PATCH | `/api/v1/item/{id}/_assignments/{assignment}` | Change the due date (update permission) or mark done (also the assignee) |
+| DELETE | `/api/v1/item/{id}/_assignments/{assignment}` | Remove an assignment (update permission) |
 | GET | `/api/v1/purchase_order/_aggregate` | Count and sum Purchase Order records, optionally per group |
 | GET | `/api/v1/purchase_order` | List Purchase Order records |
 | POST | `/api/v1/purchase_order` | Create a Purchase Order record |
@@ -74,6 +82,10 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/purchase_order/{id}/_comments` | Comment on a Purchase Order record (read permission) |
 | PATCH | `/api/v1/purchase_order/{id}/_comments/{comment}` | Edit an own comment |
 | DELETE | `/api/v1/purchase_order/{id}/_comments/{comment}` | Delete an own comment (any, with delete permission on the record) |
+| GET | `/api/v1/purchase_order/{id}/_assignments` | Assignments of a Purchase Order record, open first |
+| POST | `/api/v1/purchase_order/{id}/_assignments` | Assign a Purchase Order record to a member (update permission) |
+| PATCH | `/api/v1/purchase_order/{id}/_assignments/{assignment}` | Change the due date (update permission) or mark done (also the assignee) |
+| DELETE | `/api/v1/purchase_order/{id}/_assignments/{assignment}` | Remove an assignment (update permission) |
 | GET | `/api/v1/purchase_request/_aggregate` | Count and sum Purchase Request records, optionally per group |
 | GET | `/api/v1/purchase_request` | List Purchase Request records |
 | POST | `/api/v1/purchase_request` | Create a Purchase Request record |
@@ -88,6 +100,10 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/purchase_request/{id}/_comments` | Comment on a Purchase Request record (read permission) |
 | PATCH | `/api/v1/purchase_request/{id}/_comments/{comment}` | Edit an own comment |
 | DELETE | `/api/v1/purchase_request/{id}/_comments/{comment}` | Delete an own comment (any, with delete permission on the record) |
+| GET | `/api/v1/purchase_request/{id}/_assignments` | Assignments of a Purchase Request record, open first |
+| POST | `/api/v1/purchase_request/{id}/_assignments` | Assign a Purchase Request record to a member (update permission) |
+| PATCH | `/api/v1/purchase_request/{id}/_assignments/{assignment}` | Change the due date (update permission) or mark done (also the assignee) |
+| DELETE | `/api/v1/purchase_request/{id}/_assignments/{assignment}` | Remove an assignment (update permission) |
 | GET | `/api/v1/supplier/_aggregate` | Count and sum Supplier records, optionally per group |
 | GET | `/api/v1/supplier` | List Supplier records |
 | POST | `/api/v1/supplier` | Create a Supplier record |
@@ -100,3 +116,7 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/supplier/{id}/_comments` | Comment on a Supplier record (read permission) |
 | PATCH | `/api/v1/supplier/{id}/_comments/{comment}` | Edit an own comment |
 | DELETE | `/api/v1/supplier/{id}/_comments/{comment}` | Delete an own comment (any, with delete permission on the record) |
+| GET | `/api/v1/supplier/{id}/_assignments` | Assignments of a Supplier record, open first |
+| POST | `/api/v1/supplier/{id}/_assignments` | Assign a Supplier record to a member (update permission) |
+| PATCH | `/api/v1/supplier/{id}/_assignments/{assignment}` | Change the due date (update permission) or mark done (also the assignee) |
+| DELETE | `/api/v1/supplier/{id}/_assignments/{assignment}` | Remove an assignment (update permission) |

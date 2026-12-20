@@ -96,3 +96,13 @@ export {
   type Comment,
   type Comments,
 } from './comments.js';
+export {
+  REMINDER_JOB,
+  assignmentReminders,
+  createAssignments,
+  remindOverdue,
+  type AssignInput,
+  type Assignment,
+  type AssignmentPatch,
+  type Assignments,
+} from './assignments.js';

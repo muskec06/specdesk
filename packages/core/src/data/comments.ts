@@ -5,7 +5,8 @@ import type { Db } from '../db/types.js';
 import { createNotifier, type Notifier } from '../notify/notify.js';
 import { PlatformError } from '../platform/service.js';
 import { DataError } from './errors.js';
-import { createRecordService, type Ctx } from './records.js';
+import { memberWhoCanRead, readableRecord, recordTitle, userName } from './record-access.js';
+import type { Ctx } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
 
 export interface Comment {
@@ -67,13 +68,8 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
       throw new PlatformError(`${name}.comments`, 'PL018', `${name} has comments: false`);
     return def;
   };
-  /** The record as `ctx` sees it; not found when it may not read it. */
-  const readable = async (tx: Db, ctx: Ctx, def: ObjectDef, id: string) => {
-    if (!isUuid(id)) throw new DataError(def.name, 'DA003', `record ${id} not found`);
-    const doc = await createRecordService(tx, model).get(ctx, def.name, id);
-    if (!doc) throw new DataError(def.name, 'DA003', `record ${id} not found`);
-    return doc;
-  };
+  const readable = (tx: Db, ctx: Ctx, def: ObjectDef, id: string) =>
+    readableRecord(tx, model, ctx, def, id);
   const cleanBody = (body: unknown): string => {
     const text = typeof body === 'string' ? body.trim() : '';
     if (!text || text.length > COMMENT_MAX)
@@ -102,19 +98,10 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
   async function mentioned(tx: Db, ctx: Ctx, def: ObjectDef, id: string, body: string) {
     const emails = mentionsIn(body);
     if (!emails.length) return [];
-    const rows = await tx.query<{ id: string; email: string; roles: string[] }>(sql`
-      SELECT u.id, lower(u.email) AS email, m.roles FROM sd_core.users u
-      JOIN sd_core.memberships m ON m.user_id = u.id AND m.tenant_id = ${ctx.tenantId}
-      WHERE lower(u.email) = ANY(${emails}::text[]) AND u.active`);
     const ids: string[] = [];
     for (const email of emails) {
-      const u = rows.find((r) => r.email === email);
-      const ok =
-        u &&
-        (await readable(tx, { tenantId: ctx.tenantId, userId: u.id, roles: u.roles }, def, id)
-          .then(() => true)
-          .catch(() => false));
-      if (!u || !ok)
+      const u = await memberWhoCanRead(tx, model, ctx, def, id, { email });
+      if (!u)
         throw new PlatformError('comment.body', 'PL017', `@${email} cannot read this ${def.name}`);
       ids.push(u.id);
     }
@@ -124,12 +111,8 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
   async function notifyMentions(tx: Db, ctx: Ctx, def: ObjectDef, id: string, ids: string[]) {
     if (!ids.length) return;
     const doc = await readable(tx, ctx, def, id);
-    const name = String((def.title_field && doc[def.title_field]) || doc['record_name'] || id);
-    const [who] = ctx.userId
-      ? await tx.query<{ name: string }>(
-          sql`SELECT coalesce(full_name, email) AS name FROM sd_core.users WHERE id = ${ctx.userId}`,
-        )
-      : [];
+    const name = recordTitle(def, doc, id);
+    const who = await userName(tx, ctx.userId);
     await notifier.notify(
       tx,
       {
@@ -138,7 +121,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
         app,
         object: def.name,
         recordId: id,
-        title: `${who?.name ?? 'Someone'} mentioned you on ${name}`,
+        title: `${who ?? 'Someone'} mentioned you on ${name}`,
         link: `/${def.name}/${id}`,
       },
       ctx.userId,

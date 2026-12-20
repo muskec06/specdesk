@@ -23,6 +23,10 @@ import {
   planText,
   queuedEmails,
   drainWebhooks,
+  assignmentReminders,
+  createNotifier,
+  emailOutboxChannel,
+  inAppChannel,
   toPhysical,
   type Db,
 } from '@specdesk/core';
@@ -251,9 +255,13 @@ export async function serveCommand(
     model,
     jobs: await loadJobs(dir, model),
     hooks,
-    ...(backup
-      ? {
-          system: [
+    system: [
+      // Overdue assignment reminders (faz-15/02a), by email too when mail is set up.
+      assignmentReminders(workDb, model, {
+        notifier: createNotifier(config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel]),
+      }),
+      ...(backup
+        ? [
             scheduledBackup(workDb, model, {
               ...backup,
               files,
@@ -263,13 +271,11 @@ export async function serveCommand(
                   `backup: ${file} (${r.rows} rows, ${r.files} files)${removed.length ? `; removed ${removed.length} old` : ''}`,
                 ),
             }),
-          ],
-        }
-      : {}),
+          ]
+        : []),
+    ],
   });
-  if (model.app.jobs?.length || backup) {
-    runner.start();
-  }
+  runner.start();
   // Notification emails (faz-11/01): queued in the outbox, sent by every serve process.
   const sender = config.mail ? smtpSender(config.mail) : undefined;
   const mailer = sender

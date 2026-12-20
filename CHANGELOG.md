@@ -6,6 +6,8 @@ Phase 15 (collaboration), after 0.2.0.
 
 - Comments on records with `@email` mentions (`/api/v1/<object>/<id>/_comments`); an object
   turns them off with `comments: false`. Platform schema 8.
+- Assignments with due dates (`/api/v1/<object>/<id>/_assignments`), a daily reminder of
+  overdue ones and the list filter `_assigned=me`. Platform schema 9.
 - Agents only read a real database through MCP `data` (D-176).
 
 ## 0.2.0 — release candidate (not tagged yet)
@@ -67,6 +69,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 6 | Phase 11 | API key rate limits |
 | 7 | Phase 13 | rate limits and login failures shared between processes |
 | 8 | Phase 15 (unreleased) | record comments |
+| 9 | Phase 15 (unreleased) | record assignments |
 
 ## 0.1.0 — 2026-12-15
 

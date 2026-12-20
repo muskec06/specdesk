@@ -162,16 +162,39 @@ CREATE TABLE IF NOT EXISTS sd_core.comments (
   deleted_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS comments_record_idx
-  ON sd_core.comments (tenant_id, app, object, record_id, created_at);`;
+  ON sd_core.comments (tenant_id, app, object, record_id, created_at);
+CREATE TABLE IF NOT EXISTS sd_core.assignments (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  record_id uuid NOT NULL,
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  assigned_by uuid REFERENCES sd_core.users (id) ON DELETE SET NULL,
+  due_date date,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  done_at timestamptz,
+  done_by uuid REFERENCES sd_core.users (id) ON DELETE SET NULL,
+  removed_at timestamptz,
+  reminded_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS assignments_record_idx
+  ON sd_core.assignments (tenant_id, app, object, record_id);
+CREATE INDEX IF NOT EXISTS assignments_user_idx
+  ON sd_core.assignments (tenant_id, app, object, user_id)
+  WHERE done_at IS NULL AND removed_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS assignments_open_uq
+  ON sd_core.assignments (tenant_id, app, object, record_id, user_id)
+  WHERE done_at IS NULL AND removed_at IS NULL;`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
  * and audit transitions (Phase 8); 2: Phase 9; 3: outbox retries (faz-11/01); 4: outbox
  * responses (faz-11/02); 5: integrations (faz-11/03a); 6: key rate limits
- * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a). Raise it with every change to
+ * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a); 9: assignments (faz-15/02a). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 8;
+export const PLATFORM_SCHEMA_VERSION = 9;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

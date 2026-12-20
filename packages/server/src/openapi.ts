@@ -214,6 +214,12 @@ function listParams(o: ObjectDef): Json[] {
       schema: { type: 'integer', minimum: 1, maximum: LIST_LIMIT.max, default: LIST_LIMIT.default },
     },
     { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0, default: 0 } },
+    {
+      name: '_assigned',
+      in: 'query',
+      description: 'me: only records with an open assignment of the caller',
+      schema: { enum: ['me'] },
+    },
   ];
   for (const [name] of fields) {
     params.push({
@@ -240,7 +246,10 @@ function objectPaths(o: ObjectDef): [string, Json][] {
         description:
           'group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text.',
         parameters: listParams(o).filter(
-          (p) => !['sort', 'limit', 'offset'].includes(String((p as { name?: string }).name)),
+          (p) =>
+            !['sort', 'limit', 'offset', '_assigned'].includes(
+              String((p as { name?: string }).name),
+            ),
         ),
         responses: {
           '200': json({
@@ -390,6 +399,80 @@ function objectPaths(o: ObjectDef): [string, Json][] {
     ],
     ...workflowPaths(o, name, label, tag),
     ...commentPaths(o, label, tag),
+    ...assignmentPaths(o, label, tag),
+  ];
+}
+
+/** Assignment routes (faz-15/02a). */
+function assignmentPaths(o: ObjectDef, label: string, tag: string[]): [string, Json][] {
+  const one = json({ type: 'object', properties: { data: ref('Assignment') } });
+  const due = { type: ['string', 'null'], format: 'date' };
+  const body = (schema: Json): Json => ({
+    required: true,
+    content: { 'application/json': { schema } },
+  });
+  const AID: Json = {
+    name: 'assignment',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  };
+  return [
+    [
+      `/${o.name}/{id}/_assignments`,
+      {
+        parameters: [ID_PARAM],
+        get: {
+          operationId: `assignments_${o.name}`,
+          tags: tag,
+          summary: `Assignments of a ${label} record, open first`,
+          responses: {
+            '200': json({
+              type: 'object',
+              properties: { data: { type: 'array', items: ref('Assignment') } },
+            }),
+            ...ERRORS,
+          },
+        },
+        post: {
+          operationId: `assign_${o.name}`,
+          tags: tag,
+          summary: `Assign a ${label} record to a member (update permission)`,
+          description: 'The assignee must be a member who may read the record; they are notified.',
+          requestBody: body({
+            type: 'object',
+            required: ['user'],
+            properties: {
+              user: { type: 'string', description: 'email or user id' },
+              due_date: due,
+            },
+          }),
+          responses: { '201': { ...one, description: 'Created' }, ...ERRORS },
+        },
+      },
+    ],
+    [
+      `/${o.name}/{id}/_assignments/{assignment}`,
+      {
+        parameters: [ID_PARAM, AID],
+        patch: {
+          operationId: `update_assignment_${o.name}`,
+          tags: tag,
+          summary: 'Change the due date (update permission) or mark done (also the assignee)',
+          requestBody: body({
+            type: 'object',
+            properties: { due_date: due, done: { const: true } },
+          }),
+          responses: { '200': one, ...ERRORS },
+        },
+        delete: {
+          operationId: `delete_assignment_${o.name}`,
+          tags: tag,
+          summary: 'Remove an assignment (update permission)',
+          responses: { '204': { description: 'Removed' }, ...ERRORS },
+        },
+      },
+    ],
   ];
 }
 
@@ -921,6 +1004,27 @@ export function toOpenApi(model: SpecModel): Json {
             },
           },
         },
+      },
+    },
+    Assignment: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        object: { type: 'string' },
+        record_id: { type: 'string', format: 'uuid' },
+        user: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            email: { type: 'string' },
+            name: { type: ['string', 'null'] },
+          },
+        },
+        assigned_by: { type: ['string', 'null'], format: 'uuid' },
+        due_date: { type: ['string', 'null'], format: 'date' },
+        created_at: { type: 'string', format: 'date-time' },
+        done_at: { type: ['string', 'null'], format: 'date-time' },
+        mine: { type: 'boolean', description: 'assigned to the caller' },
       },
     },
     Comment: {

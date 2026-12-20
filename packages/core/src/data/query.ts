@@ -29,6 +29,8 @@ export interface ListQuery {
   sort?: SortKey | SortKey[];
   limit?: number;
   offset?: number;
+  /** Only records with an open assignment of the caller (`_assigned=me`, faz-15/02a). */
+  assignedToMe?: boolean;
 }
 
 export const LIST_LIMIT = { default: 50, max: 500 } as const;
@@ -124,7 +126,7 @@ const EXPECT: Partial<Record<ValueKind, string>> = {
 
 /**
  * Parses query string parameters (D-031): `field=v`, `field[op]=v`, `sort=-a,b`,
- * `limit`, `offset`. Returns the query, or every issue found.
+ * `limit`, `offset`, `_assigned=me`. Returns the query, or every issue found.
  */
 export function parseQuery(
   object: ObjectDef,
@@ -150,6 +152,11 @@ export function parseQuery(
     issue(target, 'QL001', `unknown field '${name}'`, didYouMean(name, [...fields.keys()]));
 
   for (const [key, raw] of entries) {
+    if (key === '_assigned') {
+      if (raw === 'me') query.assignedToMe = true;
+      else issue(key, 'QL004', `'${raw}' is not valid for _assigned`, 'use _assigned=me');
+      continue;
+    }
     if (RESERVED_PARAMS.has(key)) {
       if (key === 'sort') {
         const keys: SortKey[] = [];

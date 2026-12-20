@@ -929,6 +929,10 @@ export function createRecordService(
       const queryable = queryableFields(o.def);
       const where = [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`];
       if (own) where.push(sql`created_by = ${ctx.userId ?? null}`);
+      if (query.assignedToMe)
+        where.push(sql`id IN (SELECT record_id FROM sd_core.assignments
+          WHERE tenant_id = ${ctx.tenantId} AND app = ${app} AND object = ${object}
+            AND user_id = ${ctx.userId ?? null} AND done_at IS NULL AND removed_at IS NULL)`);
       const conds: Condition[] = [
         ...Object.entries(query.filter ?? {}).map(([field, v]): Condition =>
           v === null ? { field, op: 'null', value: true } : { field, op: 'eq', value: v },
