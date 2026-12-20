@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-15/02b-assignments-ui
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-15/03-activity-timeline
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-19-faz-14-faz-sonu.md](reports/2026-12-19-faz-14-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 
@@ -37,13 +37,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-comments-api](steps/faz-15/01a-comments-api.md) | done | edf2507 |
 | [01b-comments-ui](steps/faz-15/01b-comments-ui.md) | done | 7cbdc44 |
 | [02a-assignments-api](steps/faz-15/02a-assignments-api.md) | done | 07974c7 |
-| [02b-assignments-ui](steps/faz-15/02b-assignments-ui.md) | pending | |
+| [02b-assignments-ui](steps/faz-15/02b-assignments-ui.md) | done | 005c459 |
 | [03-activity-timeline](steps/faz-15/03-activity-timeline.md) | pending | |
 | [04-live-updates](steps/faz-15/04-live-updates.md) | pending | |
 | [05-agent-proposals](steps/faz-15/05-agent-proposals.md) | pending | |
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-15/02b-assignments-ui — done (005c459)
+- Has: ui app/assignments.tsx (Assignees bar under the form title, dialogs for assign/due/remove, menu with Mark done), model/views.ts (assignmentModels, todayIn, FormViewModel.assignments), filters.ts (assignedToMe, toggleAssigned), DataSource assignments/assign/updateAssignment/removeAssignment, fake assignmentStore + members option
+- Next step uses: loadFormView pattern for panels; render line `assigned: Name (due D, overdue|done)` only when there are assignments
+- Run: `npx vitest run packages/ui/src/app/assignments.test.tsx`
+- Decision: canAssign = vm.canSave (client hint; the server decides); palette "<object> assigned to me" is the menu entry
+- Open: no cross-object "my work" page (needs an API listing a user's assignments; later)
 
 ### faz-15/02a-assignments-api — done (07974c7)
 - Has: core data/assignments.ts (createAssignments list/assign/update/remove, remindOverdue, assignmentReminders), data/record-access.ts (readableRecord, mayUpdate, memberWhoCanRead), sd_core.assignments (schema 9), PL019–PL022, `_assigned=me` (ListQuery.assignedToMe)
@@ -58,13 +65,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/ui/src/app/comments.test.tsx
 - Decision: @ completion lists all members; the server refuses those who cannot read the record (PL017)
 - Open: ui-visual/smoke only in the nightly run
-
-### faz-15/01a-comments-api — done (edf2507)
-- Has: core data/comments.ts (createComments: list/add/edit/remove, mentionsIn), sd_core.comments (schema 8), PL015–PL018; spec object `comments: false`; server routes /:object/:id/_comments (+ OpenAPI Comment); docs/site/comments.md; CHANGELOG Unreleased
-- Next step uses: GET/POST/PATCH/DELETE /api/v1/<object>/<id>/_comments → { data: Comment } (author, body, mentions emails, mine, edited_at)
-- Run: npx vitest run packages/core/src/data/comments.test.ts packages/server/src/comments.test.ts
-- Decision: D-177
-- Open: no members lookup for @ completion yet (01b); deleted comments stay in the table
 
 ## Tried and dropped
 - (none)

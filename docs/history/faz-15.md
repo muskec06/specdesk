@@ -8,3 +8,10 @@ Older handoff notes of Phase 15 (moved from STATUS.md).
 - Run: npx vitest run packages/cli/src/mcp-data.test.ts
 - Decision: D-176 (user: agents never change real data unapproved; proposals in 15/05)
 - Open: agents using API keys over HTTP can still write until 15/05 adds agent keys
+
+### faz-15/01a-comments-api — done (edf2507)
+- Has: core data/comments.ts (createComments: list/add/edit/remove, mentionsIn), sd_core.comments (schema 8), PL015–PL018; spec object `comments: false`; server routes /:object/:id/_comments (+ OpenAPI Comment); docs/site/comments.md; CHANGELOG Unreleased
+- Next step uses: GET/POST/PATCH/DELETE /api/v1/<object>/<id>/_comments → { data: Comment } (author, body, mentions emails, mine, edited_at)
+- Run: npx vitest run packages/core/src/data/comments.test.ts packages/server/src/comments.test.ts
+- Decision: D-177
+- Open: no members lookup for @ completion yet (01b); deleted comments stay in the table
