@@ -6,6 +6,7 @@ import {
   createSavedFilters,
   createComments,
   createAssignments,
+  createTimeline,
   parseAggregate,
   parseQuery,
   runReport,
@@ -26,6 +27,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
   const saved = createSavedFilters(db, model);
   const notes = createComments(db, model);
   const tasks = createAssignments(db, model);
+  const events = createTimeline(db, model);
   const def = (object: string) => {
     const d = model.objects.find((o) => o.name === object);
     if (!d)
@@ -78,6 +80,8 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
     assign: (object, id, input) => wrap(() => tasks.assign(ctx, object, id, input)),
     updateAssignment: (object, id, a, patch) => wrap(() => tasks.update(ctx, object, id, a, patch)),
     removeAssignment: (object, id, a) => wrap(() => tasks.remove(ctx, object, id, a)),
+    timeline: (object, id, opts = {}) => wrap(() => events.record(ctx, object, id, opts)),
+    activity: (object, opts = {}) => wrap(() => events.object(ctx, object, opts)),
     lookup: (object, ids) =>
       wrap(async () => {
         if (!ids.length) return [];

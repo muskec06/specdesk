@@ -333,6 +333,7 @@ export type Block =
       filter?: string;
       limit?: number;
     })
+  | (BlockBase & { kind: 'activity'; object: string; limit?: number })
   | (BlockBase & {
       kind: 'progress';
       object: string;

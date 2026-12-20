@@ -16,6 +16,7 @@ import {
   type CommentItem,
   type AssignmentItem,
   type Member,
+  type TimelineEvent,
   type DocLike,
   type ImportResult,
   type Me,
@@ -178,6 +179,62 @@ function integrationsFake(items: IntegrationItem[]): Partial<AppSource> {
 }
 
 export function fakeSource(o: FakeOptions): FakeSource {
+  const user = (uid: string | null) =>
+    uid === fakeUser.id
+      ? { id: fakeUser.id, email: fakeUser.email, name: fakeUser.full_name }
+      : null;
+  const kinds = { insert: 'create', update: 'update', delete: 'delete', transition: 'transition' };
+  /** Audit (for every record), comments and assignments of a record as timeline events. */
+  const eventsOf = (object: string, id: string): TimelineEvent[] => [
+    ...src.audit.map((e): TimelineEvent => ({
+      id: e.id,
+      at: e.at,
+      kind: kinds[e.action] as TimelineEvent['kind'],
+      record_id: id,
+      user: user(e.user_id),
+      ...(e.transition ? { transition: e.transition } : {}),
+      ...(e.action === 'delete' ? {} : { changes: e.changes }),
+    })),
+    ...(src.commentStore[`${object}/${id}`] ?? []).map((c): TimelineEvent => ({
+      id: c.id,
+      at: c.created_at,
+      kind: 'comment',
+      record_id: id,
+      user: c.author,
+      body: c.body,
+    })),
+    ...(src.assignmentStore[`${object}/${id}`] ?? []).flatMap((a): TimelineEvent[] => {
+      const base = { record_id: id, assignee: a.user, due_date: a.due_date };
+      const out: TimelineEvent[] = [
+        {
+          ...base,
+          id: `${a.id}:assigned`,
+          at: a.created_at,
+          kind: 'assigned',
+          user: user(a.assigned_by),
+        },
+      ];
+      if (a.done_at)
+        out.push({
+          ...base,
+          id: `${a.id}:done`,
+          at: a.done_at,
+          kind: 'assignment_done',
+          user: a.user,
+        });
+      return out;
+    }),
+  ];
+  const pageOf = (all: TimelineEvent[], o: { limit?: number; before?: string }) => {
+    const sorted = [...all].sort((a, b) => (b.at + b.id).localeCompare(a.at + a.id));
+    const from = o.before ? sorted.findIndex((e) => e.at + e.id < o.before!) : 0;
+    const rest = from < 0 ? [] : sorted.slice(from);
+    const limit = o.limit ?? 50;
+    const data = rest.slice(0, limit);
+    const last = data.at(-1);
+    return { data, next: rest.length > limit && last ? last.at + last.id : null };
+  };
+
   const records = o.records ?? {};
   const me = (): Me => ({
     user: fakeUser,
@@ -585,6 +642,13 @@ export function fakeSource(o: FakeOptions): FakeSource {
       const i = list.findIndex((x) => x.id === assignment);
       if (i >= 0) list.splice(i, 1);
       return Promise.resolve();
+    },
+    timeline(object, id, opts = {}) {
+      return Promise.resolve(pageOf(eventsOf(object, id), opts));
+    },
+    activity(object, opts = {}) {
+      const all = (records[object] ?? []).flatMap((r) => eventsOf(object, r.id));
+      return Promise.resolve(pageOf(all, opts));
     },
     lookup: (object, ids) =>
       Promise.resolve((records[object] ?? []).filter((r) => ids.includes(r.id))),

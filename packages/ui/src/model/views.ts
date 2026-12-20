@@ -30,6 +30,11 @@ import {
   type SavedFilter,
 } from './source.js';
 
+import { activityModels, type ActivityModel } from './activity.js';
+
+/** Events per page of a record's activity (form and text render). */
+export const ACTIVITY_PAGE = 10;
+
 export interface ViewOptions {
   lang: Lang;
   /** Roles of the signed-in user; undefined = everything allowed (tests, CLI). */
@@ -210,6 +215,10 @@ export interface FormViewModel {
   comments?: CommentModel[];
   /** Assignments, open first (edit mode, faz-15/02b; filled by loadFormView). */
   assignments?: AssignmentModel[];
+  /** Latest activity, newest first (edit mode, faz-15/03b; filled by loadFormView). */
+  activity?: ActivityModel[];
+  /** Older activity exists. */
+  activityMore?: boolean;
 }
 
 /** An assignment as screens show it. */
@@ -848,6 +857,11 @@ export async function loadFormView(
     vm.comments = commentModels(await source.comments(object, data.doc.id), o);
   if (data.doc && source.assignments)
     vm.assignments = assignmentModels(await source.assignments(object, data.doc.id), o);
+  if (data.doc && source.timeline) {
+    const page = await source.timeline(object, data.doc.id, { limit: ACTIVITY_PAGE });
+    vm.activity = await activityModels(source, model, object, page.data, o);
+    if (page.next) vm.activityMore = true;
+  }
   return vm;
 }
 

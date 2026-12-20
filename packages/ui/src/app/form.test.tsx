@@ -167,7 +167,7 @@ describe('delete and leave', () => {
     expect(await screen.findByRole('heading', { name: 'Supplier' })).toBeTruthy();
   });
 
-  it('shows the history with field changes', async () => {
+  it('shows the activity with field changes (faz-15/03b)', async () => {
     const source = setup('/item/i1');
     source.audit.push(
       { id: 'a1', at: '2027-01-15T09:00:00Z', user_id: 'u1', action: 'insert', changes: {} },
@@ -180,11 +180,20 @@ describe('delete and leave', () => {
       },
     );
     await screen.findByRole('heading', { name: 'Bolt M10' });
-    await userEvent.click(screen.getByText('History'));
-    const panel = screen.getByText('History').closest('details')!;
-    expect(await screen.findByText('Name: Bolt → Bolt M10')).toBeTruthy();
-    expect(screen.getByText('Unit: Kilogram → Pieces')).toBeTruthy();
-    expect(within(panel).getAllByText(/Rita Requester/)).toHaveLength(2);
+    const panel = await screen.findByRole('region', { name: 'Activity' });
+    expect(await within(panel).findByText('Name: Bolt → Bolt M10')).toBeTruthy();
+    expect(within(panel).getByText('Unit: Kilogram → Pieces')).toBeTruthy();
+    expect(within(panel).getAllByText('Rita Requester')).toHaveLength(2);
+    // Newest first: the change, then the creation.
+    expect(
+      within(panel)
+        .getAllByRole('listitem')
+        .filter((li) => li.parentElement?.tagName === 'OL')
+        .map((li) => li.querySelector('p')!.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Rita Requester changed · /),
+      expect.stringMatching(/^Rita Requester created the record · /),
+    ]);
   });
 });
 

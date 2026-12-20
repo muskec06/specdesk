@@ -3,6 +3,15 @@
 Every record has one timeline: what changed and who changed it, workflow transitions,
 comments and assignments, newest first. Nothing is needed in the spec.
 
+## In the app
+
+A saved record's form shows **Activity** under the comments, in place of the older History
+panel: who did what and when, field changes as `Label: old → new` with formatted values and
+link titles, transitions by their labels, comment text and assignment events. It shows the
+latest 10 events; **Show older** loads more. `specdesk render --text` prints the same lines
+after the form (`activity (N, older: yes):`). A page shows the recent activity of an object
+with the `activity` block (see [Pages](pages.md)).
+
 ## What it holds
 
 | Kind | From | Carries |

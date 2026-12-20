@@ -21,6 +21,7 @@ import {
   type FormViewModel,
   type TransitionModel,
 } from '../model/views.js';
+import { Activity } from './activity.js';
 import { Assignees } from './assignments.js';
 import { Comments } from './comments.js';
 import { WidgetView } from './component-view.js';
@@ -607,7 +608,10 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
       {vm.id && source.comments && def.comments !== false ? (
         <Comments object={object} id={vm.id} canDelete={vm.canDelete} />
       ) : null}
-      {vm.id ? <History def={def} id={vm.id} /> : null}
+      {vm.id && source.timeline ? (
+        <Activity object={object} id={vm.id} version={vm.version} />
+      ) : null}
+      {vm.id && !source.timeline ? <History def={def} id={vm.id} /> : null}
 
       <Dialog
         open={confirmDelete}

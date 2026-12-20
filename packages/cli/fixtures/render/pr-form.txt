@@ -13,3 +13,5 @@ actions: save
 transitions: submit -> submitted
 >> Purchase Order (0) · by request · new
 comments: none
+activity (1):
+  Jan 15, 2027, 9:00 AM · Sample User created the record

@@ -105,8 +105,9 @@ describe('purchasing flow over HTTP', () => {
       'Safety gloves',
     );
 
-    await userEvent.click(screen.getByText('History'));
-    expect(await screen.findByText(/Bob Buyer created/)).toBeTruthy();
+    const activity = await screen.findByRole('region', { name: 'Activity' });
+    expect(await within(activity).findByText(/created the record/)).toBeTruthy();
+    expect(within(activity).getByText('Bob Buyer')).toBeTruthy();
     await userEvent.click(within(nav()).getByRole('link', { name: 'Purchase Order' }));
     const table = await screen.findByRole('table', { name: 'Purchase Order' });
     expect(within(table).getByRole('link', { name: heading.textContent! })).toBeTruthy();
@@ -240,8 +241,8 @@ describe('purchasing logic over HTTP', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(screen.getByLabelText('Status').textContent).toBe('Approved'));
     await waitFor(() => expect(bell().getAttribute('aria-label')).toBe('Notifications, 0 unread'));
-    await userEvent.click(screen.getByText('History'));
-    expect(await screen.findByText(/Ada Approver .*Approve/)).toBeTruthy();
+    const activity = await screen.findByRole('region', { name: 'Activity' });
+    expect(await within(activity).findByText(/ran Approve/)).toBeTruthy();
   });
 
   it('a buyer orders the request with fetched prices and computed totals', async () => {

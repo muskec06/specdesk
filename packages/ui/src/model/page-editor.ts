@@ -15,6 +15,7 @@ export const BLOCK_KINDS = [
   'list',
   'links',
   'timeline',
+  'activity',
   'progress',
   'compare',
   'image',
@@ -47,6 +48,7 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
   list: ['label', 'object', 'view', 'filter', 'limit', 'span', 'span_md', 'card'],
   links: ['links'],
   timeline: ['label', 'object', 'date', 'fields', 'filter', 'limit', 'span', 'span_md', 'card'],
+  activity: ['label', 'object', 'limit', 'span', 'span_md', 'card'],
   progress: [
     'label',
     'object',
@@ -502,6 +504,8 @@ export function newBlock(
       return { list: { object, limit: 5 } };
     case 'timeline':
       return { timeline: { object, date: 'created_at', limit: 10 } };
+    case 'activity':
+      return { activity: { object, limit: 10 } };
     case 'progress':
       return { progress: { object, measure: 'count', goal: 10 } };
     case 'compare':

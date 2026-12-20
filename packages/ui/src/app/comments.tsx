@@ -194,6 +194,7 @@ export function Comments({
       await work();
       done?.();
       await client.invalidateQueries({ queryKey: key });
+      await client.invalidateQueries({ queryKey: ['activity', object, id] });
     } catch (e) {
       setError(errorLines(e));
     } finally {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
 import type { BoardViewModel } from '../model/board.js';
@@ -112,6 +113,14 @@ export function renderForm(vm: FormViewModel): string {
       lines.push(
         `  ${c.author} · ${c.at}${c.edited ? ' (edited)' : ''}: ${c.body.replace(/\s+/g, ' ')}`,
       );
+  }
+  if (vm.activity) {
+    lines.push(
+      vm.activity.length
+        ? `activity (${vm.activity.length}${vm.activityMore ? ', older: yes' : ''}):`
+        : 'activity: none',
+    );
+    lines.push(...activityLines(vm.activity));
   }
   return lines.join('\n');
 }
@@ -285,6 +294,11 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
         lines.push(`${d.day}:`);
         for (const i of d.items) lines.push(`  - ${[i.title, ...i.details].join(' · ')}`);
       }
+      break;
+    case 'activity':
+      lines.push(`## ${b.label}`);
+      if (!b.items.length) lines.push('(no activity)');
+      lines.push(...activityLines(b.items.map((i) => ({ ...i, what: `${i.what} · ${i.title}` }))));
       break;
     case 'progress':
       lines.push(`# ${b.label}: ${b.value} of ${b.goal} (${b.percent}%, ${b.tone})`);

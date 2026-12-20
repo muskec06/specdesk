@@ -16,6 +16,7 @@ import {
 } from '../model/dashboard.js';
 import { SourceError } from '../model/source.js';
 import { Chart } from './charts.js';
+import { ActivityItem } from './activity.js';
 import { useApp } from './context.js';
 import { ComponentBlock } from './component-view.js';
 import { Markdown } from './markdown.js';
@@ -357,6 +358,26 @@ function BlockView({ b }: { b: BlockModel }) {
                     ))}
                   </ul>
                 </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-sm text-muted">{t('dash.empty', lang)}</p>
+          )}
+        </section>
+      );
+    case 'activity':
+      return (
+        <section className={card} aria-label={b.label}>
+          <header className="mb-2 flex items-center">
+            <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
+            <Link to={b.href} className="text-xs text-muted underline">
+              {t('dash.open', lang)}
+            </Link>
+          </header>
+          {b.items.length ? (
+            <ol className="flex flex-col gap-2 text-sm">
+              {b.items.map((a) => (
+                <ActivityItem key={a.id} a={a} title={a.title} href={a.href} />
               ))}
             </ol>
           ) : (

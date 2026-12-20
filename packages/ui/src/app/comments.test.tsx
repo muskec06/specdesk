@@ -113,9 +113,9 @@ describe('comments panel (faz-15/01b)', () => {
   it('prints comments in the text form', async () => {
     const source = fakeSource({ model, roles: ['buyer'], records: { supplier: [acme()] } });
     const vm = await loadFormView(source, model, 'supplier', 's1', { lang: 'en' });
-    expect(renderForm(vm!)).toMatch(/\ncomments: none$/);
+    expect(renderForm(vm!)).toMatch(/\ncomments: none\n/);
     await source.addComment!('supplier', 's1', 'Hello\n  there');
     const again = await loadFormView(source, model, 'supplier', 's1', { lang: 'en' });
-    expect(renderForm(again!)).toMatch(/\ncomments \(1\):\n {2}Rita Requester · .+: Hello there$/);
+    expect(renderForm(again!)).toMatch(/\ncomments \(1\):\n {2}Rita Requester · .+: Hello there\n/);
   });
 });

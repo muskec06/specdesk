@@ -249,7 +249,7 @@ describe('picture block settings (faz-12/03b)', () => {
 describe('record block settings (faz-12/03c)', () => {
   it('reads and writes record settings', () => {
     const activity = pageOf(appYaml, 'activity')!;
-    const [largest, quick] = activity.blocks.slice(-2);
+    const [largest, quick] = activity.blocks.slice(-3, -1);
     expect(largest!.settings).toMatchObject({
       sort: '-grand_total',
       fields: 'supplier, status, order_date, grand_total',

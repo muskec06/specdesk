@@ -21,3 +21,5 @@ actions: save
 >> Purchase Order (0) · by supplier · new
 >> Contact (0) · by supplier · new
 comments: none
+activity (1):
+  Jan 15, 2027, 9:00 AM · Sample User created the record

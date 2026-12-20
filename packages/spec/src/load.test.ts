@@ -727,6 +727,16 @@ describe('data blocks (faz-12/03a)', () => {
       "7 VW003 'hours' is decimal; compare groups by a select, link or bool field",
     ]);
   });
+  it('reads the activity block (faz-15/03b)', () => {
+    const r = load('      - activity: { object: task, limit: 5, span: 1 }\n');
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.pages![0]!.blocks).toEqual([
+      { kind: 'activity', span: 1, spanMd: 1, object: 'task', limit: 5 },
+    ]);
+    const bad = load('      - activity: { object: tsk, filter: done=true }\n');
+    expect(bad.diagnostics.map((d) => d.code)).toEqual(['VW001', 'SD010']);
+    expect(load('      - activity: { object: tsk }\n').diagnostics[0]!.code).toBe('VW001');
+  });
 });
 
 describe('picture blocks (faz-12/03b)', () => {

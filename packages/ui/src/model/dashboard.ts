@@ -20,6 +20,7 @@ import {
   type ComponentContext,
   type ComponentData,
 } from './components.js';
+import { activityModels, type ActivityModel } from './activity.js';
 import { formatValue, recordTitle } from './format.js';
 import {
   SourceError,
@@ -94,6 +95,14 @@ export interface TimelineModel extends Cell {
   kind: 'timeline';
   label: string;
   days: { day: string; items: { title: string; href: string; details: string[] }[] }[];
+  href: string;
+}
+
+/** Recent activity of an object's records (faz-15/03b). */
+export interface ActivityBlockModel extends Cell {
+  kind: 'activity';
+  label: string;
+  items: (ActivityModel & { title: string })[];
   href: string;
 }
 
@@ -193,6 +202,7 @@ export type BlockModel =
   | ChartModel
   | ListBlockModel
   | TimelineModel
+  | ActivityBlockModel
   | ProgressModel
   | CompareModel
   | ImageModel
@@ -467,6 +477,30 @@ async function timeline(
     label: title,
     days,
     href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
+  };
+}
+
+async function activity(
+  source: DataSource,
+  model: SpecModel,
+  b: Extract<Block, { kind: 'activity' }>,
+  o: ViewOptions,
+  title: string,
+): Promise<ActivityBlockModel> {
+  const def = objectDef(model, b.object);
+  const page = source.activity
+    ? await source.activity(b.object, { limit: b.limit ?? 10 })
+    : { data: [], next: null };
+  const ids = [...new Set(page.data.map((e) => e.record_id))];
+  const docs = ids.length ? await source.lookup(b.object, ids) : [];
+  const names = new Map(docs.map((d) => [d.id, recordTitle(def, d)]));
+  const items = await activityModels(source, model, b.object, page.data, o);
+  return {
+    kind: 'activity',
+    ...cell(b),
+    label: title,
+    items: items.map((a) => ({ ...a, title: names.get(a.recordId) ?? a.recordId })),
+    href: `/${b.object}`,
   };
 }
 
@@ -861,6 +895,7 @@ export async function loadDashboard(
       if (b.kind === 'kpi') return await kpi(source, model, b, o);
       if (b.kind === 'chart') return await chart(source, model, b, o);
       if (b.kind === 'timeline') return await timeline(source, model, b, o, title);
+      if (b.kind === 'activity') return await activity(source, model, b, o, title);
       if (b.kind === 'progress') return await progress(source, model, b, o, title);
       if (b.kind === 'compare') return await compare(source, model, b, o, title);
       if (b.kind === 'record') return await recordBlock(source, model, b, o, title);

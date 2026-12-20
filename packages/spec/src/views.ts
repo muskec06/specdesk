@@ -52,6 +52,7 @@ export const BLOCK_KINDS = [
   'list',
   'links',
   'timeline',
+  'activity',
   'progress',
   'compare',
   'image',
@@ -200,6 +201,12 @@ export const BLOCK_SCHEMAS = {
     /** Up to 3 fields shown after the record's title. */
     fields: z.array(name).max(3).optional(),
     filter: query.optional(),
+    limit: z.number().int().min(1).max(50).optional(),
+  }),
+  /** Recent activity of the object's records: changes, comments, assignments (faz-15/03b). */
+  activity: z.strictObject({
+    ...blockCommon,
+    object: name,
     limit: z.number().int().min(1).max(50).optional(),
   }),
   /** A measure against a goal: a number or another measure of the object. */

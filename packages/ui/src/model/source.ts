@@ -131,6 +131,35 @@ export interface AssignmentItem {
   mine: boolean;
 }
 
+/** One thing that happened to a record (GET /<object>/<id>/_timeline, faz-15/03a). */
+export interface TimelineEvent {
+  id: string;
+  at: string;
+  kind:
+    | 'create'
+    | 'update'
+    | 'delete'
+    | 'transition'
+    | 'comment'
+    | 'assigned'
+    | 'assignment_done'
+    | 'unassigned';
+  record_id: string;
+  user: { id: string; email: string; name: string | null } | null;
+  transition?: string;
+  /** Field → [old, new] (fields hidden in the spec are left out). */
+  changes?: Record<string, [unknown, unknown]>;
+  body?: string;
+  assignee?: { id: string; email: string; name: string | null } | null;
+  due_date?: string | null;
+}
+
+/** A page of events, newest first; `next` is the cursor of older ones. */
+export interface TimelinePage {
+  data: TimelineEvent[];
+  next: string | null;
+}
+
 /** An API failure with every issue the server reported. */
 export class SourceError extends Error {
   constructor(
@@ -145,6 +174,15 @@ export class SourceError extends Error {
   lines(): string[] {
     return this.issues.map((i) => `${i.target} ${i.code} ${i.message}`);
   }
+}
+
+/** `?limit=..&before=..` for timeline pages ('' when neither is set). */
+function pageQs(o: { limit?: number; before?: string }): string {
+  const p = new URLSearchParams();
+  if (o.limit !== undefined) p.set('limit', String(o.limit));
+  if (o.before !== undefined) p.set('before', o.before);
+  const q = p.toString();
+  return q ? `?${q}` : '';
 }
 
 /** Where screens get data (D-042): HTTP in the browser, the record service in tests and CLI. */
@@ -182,6 +220,14 @@ export interface DataSource {
     patch: { due_date?: string | null; done?: true },
   ): Promise<AssignmentItem>;
   removeAssignment?(object: string, id: string, assignment: string): Promise<void>;
+  /** Activity of a record, newest first (faz-15/03b); absent: the form shows the history. */
+  timeline?(
+    object: string,
+    id: string,
+    opts?: { limit?: number; before?: string },
+  ): Promise<TimelinePage>;
+  /** Recent activity of the object's records the user may read (the `activity` block). */
+  activity?(object: string, opts?: { limit?: number; before?: string }): Promise<TimelinePage>;
   /** Records by id, for link titles (missing or hidden ids are left out). */
   lookup(object: string, ids: string[]): Promise<DocLike[]>;
   members(): Promise<Member[]>;
@@ -534,6 +580,12 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async removeAssignment(object, id, assignment) {
       await call('DELETE', `/${enc(object)}/${enc(id)}/_assignments/${enc(assignment)}`);
+    },
+    async timeline(object, id, opts = {}) {
+      return call<TimelinePage>('GET', `/${enc(object)}/${enc(id)}/_timeline${pageQs(opts)}`);
+    },
+    async activity(object, opts = {}) {
+      return call<TimelinePage>('GET', `/${enc(object)}/_timeline${pageQs(opts)}`);
     },
     async lookup(object, ids) {
       if (!ids.length) return [];

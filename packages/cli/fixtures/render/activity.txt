@@ -40,3 +40,10 @@ form: New Supplier
   Email:
   Payment terms (days): 30
   [Save]
+row: [3] Latest request activity
+## Latest request activity
+  Jan 15, 2027, 9:00 AM · Sample User created the record · Alpha 5
+  Jan 15, 2027, 9:00 AM · Sample User created the record · Alpha 4
+  Jan 15, 2027, 9:00 AM · Sample User created the record · Grove 3
+  Jan 15, 2027, 9:00 AM · Sample User created the record · Cedar 2
+  Jan 15, 2027, 9:00 AM · Sample User created the record · Cedar 1

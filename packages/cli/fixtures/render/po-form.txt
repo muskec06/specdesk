@@ -19,3 +19,5 @@ Notes: —
 actions: save, delete
 transitions: submit -> pending_approval, cancel -> cancelled
 comments: none
+activity (1):
+  Jan 15, 2027, 9:00 AM · Sample User created the record

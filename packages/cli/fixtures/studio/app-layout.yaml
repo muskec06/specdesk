@@ -99,6 +99,11 @@ pages:
           fields: [supplier_name, email, payment_terms_days]
           span: 1
           label: { en: Quick supplier, tr: Hızlı tedarikçi }
+      - activity:
+          object: purchase_request
+          limit: 5
+          span: 3
+          label: { en: Latest request activity, tr: Son talep hareketleri }
   home:
     type: page
     label: { en: Home, tr: Ana sayfa }
