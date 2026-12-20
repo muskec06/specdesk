@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** Phase 16 plan — waiting for the user's choice (candidates in docs/PROJECT.md §5)
+**Next step:** faz-16/01-record-search
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-20-faz-15-faz-sonu.md](reports/2026-12-20-faz-15-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
@@ -28,12 +28,24 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 13 | Production hardening | done |
 | 14 | Release 0.2 | done |
 | 15 | Collaboration | done |
+| 16 | Search and views | active |
+
+## Phase 16 — Search and views
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-record-search](steps/faz-16/01-record-search.md) | pending | |
+| [02-global-search](steps/faz-16/02-global-search.md) | pending | |
+| [03-personal-views](steps/faz-16/03-personal-views.md) | pending | |
+| [04-proposal-followups](steps/faz-16/04-proposal-followups.md) | pending | |
+| [05-search-eval](steps/faz-16/05-search-eval.md) | pending | |
+| [06-phase-16-close](steps/faz-16/06-phase-16-close.md) | pending | |
 
 ## Latest handoff notes
 
 ### faz-15/06-phase-15-close — done (see log)
-- Has: docs/reports/2026-12-20-faz-15-faz-sonu.md; Phase 15 table and older notes in docs/history/faz-15.md; PROJECT.md §5 Phase 16 candidates
-- Next step uses: the user's Phase 16 choice; then docs/steps/faz-16/ and a STATUS table
+- Has: docs/reports/2026-12-20-faz-15-faz-sonu.md; Phase 15 table and older notes in docs/history/faz-15.md; PROJECT.md §5 Phase 16; D-185
+- Next step uses: docs/steps/faz-16/01..06; spec schema.ts (object `search`), core data/query.ts (ListQuery), platform migration plan, ui app/list.tsx
 - Run: pnpm test
 - Open: release decisions (docs/RELEASE.md); approver notification for proposals; live updates with token auth
 

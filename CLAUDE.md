@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 15 — İş birliği (yorumlar ve anmalar, atamalar, etkinlik zaman çizelgesi, canlı güncellemeler, ajan araçları).
+Faz 16 — Arama ve görünümler (nesne içi arama, uygulama geneli arama, kişisel liste görünümleri, Faz 15 ardılları, arama değerlendirmesi).
