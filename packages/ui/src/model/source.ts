@@ -117,6 +117,20 @@ export interface CommentItem {
   mine: boolean;
 }
 
+/** Someone asked to act on a record (GET /<object>/<id>/_assignments, faz-15/02a). */
+export interface AssignmentItem {
+  id: string;
+  user: { id: string; email: string; name: string | null };
+  /** User id of whoever assigned it. */
+  assigned_by: string | null;
+  /** YYYY-MM-DD or null. */
+  due_date: string | null;
+  created_at: string;
+  done_at: string | null;
+  /** Assigned to the caller. */
+  mine: boolean;
+}
+
 /** An API failure with every issue the server reported. */
 export class SourceError extends Error {
   constructor(
@@ -153,6 +167,21 @@ export interface DataSource {
   addComment?(object: string, id: string, body: string): Promise<CommentItem>;
   editComment?(object: string, id: string, comment: string, body: string): Promise<CommentItem>;
   deleteComment?(object: string, id: string, comment: string): Promise<void>;
+  /** Assignments of a record, open first (faz-15/02b); absent: no assignees bar. */
+  assignments?(object: string, id: string): Promise<AssignmentItem[]>;
+  /** `user`: email or user id. */
+  assign?(
+    object: string,
+    id: string,
+    input: { user: string; due_date?: string | null },
+  ): Promise<AssignmentItem>;
+  updateAssignment?(
+    object: string,
+    id: string,
+    assignment: string,
+    patch: { due_date?: string | null; done?: true },
+  ): Promise<AssignmentItem>;
+  removeAssignment?(object: string, id: string, assignment: string): Promise<void>;
   /** Records by id, for link titles (missing or hidden ids are left out). */
   lookup(object: string, ids: string[]): Promise<DocLike[]>;
   members(): Promise<Member[]>;
@@ -490,6 +519,21 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async deleteComment(object, id, comment) {
       await call('DELETE', `/${enc(object)}/${enc(id)}/_comments/${enc(comment)}`);
+    },
+    async assignments(object, id) {
+      const url = `/${enc(object)}/${enc(id)}/_assignments`;
+      return (await call<{ data: AssignmentItem[] }>('GET', url)).data;
+    },
+    async assign(object, id, input) {
+      const url = `/${enc(object)}/${enc(id)}/_assignments`;
+      return (await call<{ data: AssignmentItem }>('POST', url, input)).data;
+    },
+    async updateAssignment(object, id, assignment, patch) {
+      const url = `/${enc(object)}/${enc(id)}/_assignments/${enc(assignment)}`;
+      return (await call<{ data: AssignmentItem }>('PATCH', url, patch)).data;
+    },
+    async removeAssignment(object, id, assignment) {
+      await call('DELETE', `/${enc(object)}/${enc(id)}/_assignments/${enc(assignment)}`);
     },
     async lookup(object, ids) {
       if (!ids.length) return [];

@@ -68,6 +68,21 @@ export function renderForm(vm: FormViewModel): string {
       ? `[form ${vm.object} new] ${vm.title}`
       : `[form ${vm.object} ${vm.title}] v${vm.version ?? '?'}`;
   const lines = [head];
+  if (vm.assignments?.length)
+    lines.push(
+      `assigned: ${vm.assignments
+        .map((a) => {
+          const tags = [
+            a.due ? `due ${a.due}` : '',
+            a.overdue ? 'overdue' : '',
+            a.done ? 'done' : '',
+          ]
+            .filter(Boolean)
+            .join(', ');
+          return tags ? `${a.user} (${tags})` : a.user;
+        })
+        .join('; ')}`,
+    );
   const byName = new Map(vm.fields.map((f) => [f.name, f]));
   for (const sec of vm.sections) {
     if (sec.label) lines.push(sec.kind === 'tab' ? `== ${sec.label} ==` : `-- ${sec.label} --`);

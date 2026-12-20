@@ -21,6 +21,7 @@ import {
   type FormViewModel,
   type TransitionModel,
 } from '../model/views.js';
+import { Assignees } from './assignments.js';
 import { Comments } from './comments.js';
 import { WidgetView } from './component-view.js';
 import { useApp } from './context.js';
@@ -584,6 +585,9 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
             ) : null}
           </div>
         </header>
+        {vm.id && source.assignments ? (
+          <Assignees object={object} id={vm.id} canAssign={vm.canSave} />
+        ) : null}
         {conflict ? (
           <div
             role="alert"

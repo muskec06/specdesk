@@ -23,6 +23,7 @@ import {
   SourceError,
   type ApiIssue,
   type CommentItem,
+  type AssignmentItem,
   type DataSource,
   type DocLike,
   type ListPage,
@@ -207,6 +208,49 @@ export interface FormViewModel {
   related?: RelatedListModel[];
   /** Comments, oldest first (edit mode, faz-15/01b; filled by loadFormView). */
   comments?: CommentModel[];
+  /** Assignments, open first (edit mode, faz-15/02b; filled by loadFormView). */
+  assignments?: AssignmentModel[];
+}
+
+/** An assignment as screens show it. */
+export interface AssignmentModel {
+  id: string;
+  user: string;
+  email: string;
+  /** Due date as shown, or undefined. */
+  due?: string;
+  /** Raw due date, YYYY-MM-DD. */
+  dueDate: string | null;
+  overdue: boolean;
+  done: boolean;
+  mine: boolean;
+}
+
+/** Today's date (YYYY-MM-DD) in the time zone, by the view's clock. */
+export function todayIn(o: ViewOptions): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    ...(o.timeZone ? { timeZone: o.timeZone } : {}),
+  }).format(o.now ?? new Date());
+}
+
+/** Assignments as screens show them: name, local due date, overdue when open and past due. */
+export function assignmentModels(items: AssignmentItem[], o: ViewOptions): AssignmentModel[] {
+  const fmt: FormatOptions = { lang: o.lang, ...(o.timeZone ? { timeZone: o.timeZone } : {}) };
+  const due: Field = { name: 'due', type: 'date', label: {}, required: false } as Field;
+  const today = todayIn(o);
+  return items.map((a) => ({
+    id: a.id,
+    user: a.user.name ?? a.user.email,
+    email: a.user.email,
+    ...(a.due_date ? { due: formatValue(due, a.due_date, fmt) } : {}),
+    dueDate: a.due_date,
+    overdue: !a.done_at && a.due_date !== null && a.due_date < today,
+    done: a.done_at !== null,
+    mine: a.mine,
+  }));
 }
 
 /** A comment as screens show it. */
@@ -802,6 +846,8 @@ export async function loadFormView(
   if (data.doc) vm.related = await loadRelated(source, model, object, data.doc.id, o);
   if (data.doc && source.comments && objectDef(model, object).comments !== false)
     vm.comments = commentModels(await source.comments(object, data.doc.id), o);
+  if (data.doc && source.assignments)
+    vm.assignments = assignmentModels(await source.assignments(object, data.doc.id), o);
   return vm;
 }
 

@@ -5,6 +5,7 @@ import {
   createRecordService,
   createSavedFilters,
   createComments,
+  createAssignments,
   parseAggregate,
   parseQuery,
   runReport,
@@ -24,6 +25,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
   const platform = createPlatform(db);
   const saved = createSavedFilters(db, model);
   const notes = createComments(db, model);
+  const tasks = createAssignments(db, model);
   const def = (object: string) => {
     const d = model.objects.find((o) => o.name === object);
     if (!d)
@@ -72,6 +74,10 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
     editComment: (object, id, comment, body) =>
       wrap(() => notes.edit(ctx, object, id, comment, body)),
     deleteComment: (object, id, comment) => wrap(() => notes.remove(ctx, object, id, comment)),
+    assignments: (object, id) => wrap(() => tasks.list(ctx, object, id)),
+    assign: (object, id, input) => wrap(() => tasks.assign(ctx, object, id, input)),
+    updateAssignment: (object, id, a, patch) => wrap(() => tasks.update(ctx, object, id, a, patch)),
+    removeAssignment: (object, id, a) => wrap(() => tasks.remove(ctx, object, id, a)),
     lookup: (object, ids) =>
       wrap(async () => {
         if (!ids.length) return [];

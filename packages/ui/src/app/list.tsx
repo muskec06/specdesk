@@ -17,12 +17,14 @@ import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { label, t, type Lang } from '../i18n.js';
 import {
   addFilter,
+  assignedToMe,
   filterableFields,
   operatorsFor,
   pageQuery,
   parseFilters,
   removeFilter,
   sortOf,
+  toggleAssigned,
   toggleSort,
   type Filter,
   type FilterOp,
@@ -648,6 +650,16 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
         <div className="flex-1">
           <FilterBar def={def} query={query} onChange={go} />
         </div>
+        {source.assignments ? (
+          <Button
+            size="sm"
+            variant={assignedToMe(query) ? 'primary' : 'secondary'}
+            aria-pressed={assignedToMe(query)}
+            onClick={() => go(toggleAssigned(query))}
+          >
+            {t('assign.mine', lang)}
+          </Button>
+        ) : null}
         {vm ? <SavedFilters object={object} vm={vm} query={query} onApply={go} /> : null}
         {vm && source.exportUrl ? (
           <Button asChild size="sm" variant="secondary">

@@ -87,6 +87,20 @@ export function removeFilter(query: string, index?: number): string {
   return text(next);
 }
 
+/** The list shows only records with an open assignment for the user (`_assigned=me`). */
+export function assignedToMe(query: string): boolean {
+  return params(query).get('_assigned') === 'me';
+}
+
+/** Turns `_assigned=me` on or off and goes back to the first page. */
+export function toggleAssigned(query: string): string {
+  const p = params(query);
+  p.delete('offset');
+  if (p.get('_assigned') === 'me') p.delete('_assigned');
+  else p.set('_assigned', 'me');
+  return text(p);
+}
+
 export type SortDir = 'asc' | 'desc';
 
 /** Direction of `field` in the sort, if it sorts by it. */

@@ -16,7 +16,7 @@ export interface Command {
 
 /** Commands for the signed-in user: open each readable object, create where allowed. */
 export function useCommands(): Command[] {
-  const { model, me, lang } = useApp();
+  const { model, me, lang, source } = useApp();
   return useMemo(() => {
     const out: Command[] = [];
     for (const n of navigation(model, { lang, roles: me.roles })) {
@@ -26,6 +26,13 @@ export function useCommands(): Command[] {
         href: n.href,
       });
     }
+    if (source.assignments)
+      for (const n of navigation(model, { lang, roles: me.roles }))
+        out.push({
+          id: `mine:${n.object}`,
+          title: t('palette.assigned', lang, { object: n.label }),
+          href: `${n.href}?_assigned=me`,
+        });
     for (const p of model.pages ?? []) {
       out.push({
         id: `page:${p.name}`,
@@ -43,7 +50,7 @@ export function useCommands(): Command[] {
       });
     }
     return out;
-  }, [model, me.roles, lang]);
+  }, [model, me.roles, lang, source]);
 }
 
 export function CommandPalette({

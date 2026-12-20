@@ -14,6 +14,8 @@ import {
   type AppSource,
   type AuditEntry,
   type CommentItem,
+  type AssignmentItem,
+  type Member,
   type DocLike,
   type ImportResult,
   type Me,
@@ -28,6 +30,8 @@ export interface FakeOptions {
   model: SpecModel;
   roles: string[];
   signedIn?: boolean;
+  /** Other members of the tenant (the fake user is always one). */
+  members?: Member[];
   records?: Record<string, DocLike[]>;
   /** Makes `list` fail with this error. */
   listError?: SourceError;
@@ -63,6 +67,8 @@ export type FakeSource = AppSource & {
   audit: AuditEntry[];
   /** Comments by `object/id` (the fake user writes them). */
   commentStore: Record<string, CommentItem[]>;
+  /** Assignments by `object/id`; `_assigned=me` lists the fake user's open ones. */
+  assignmentStore: Record<string, AssignmentItem[]>;
   /** Every `list` call as `object?query`. */
   calls: string[];
   signedIn: boolean;
@@ -91,6 +97,7 @@ const SKIP = new Set([
   'avg',
   'min',
   'max',
+  '_assigned',
 ]);
 
 /** Rows matching the filter parameters (eq, ne, in, like, gt/gte/lt/lte as text). */
@@ -198,6 +205,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     writes: [],
     audit: [],
     commentStore: {},
+    assignmentStore: {},
     calls: [],
     signedIn: o.signedIn ?? false,
     listError: o.listError,
@@ -274,7 +282,13 @@ export function fakeSource(o: FakeOptions): FakeSource {
       src.calls.push(`${object}?${query}`);
       if (src.listError) return Promise.reject(src.listError);
       const p = new URLSearchParams(query);
-      const rows = filtered(records[object] ?? [], p);
+      let rows = filtered(records[object] ?? [], p);
+      if (p.get('_assigned') === 'me')
+        rows = rows.filter((r) =>
+          (src.assignmentStore[`${object}/${r.id}`] ?? []).some(
+            (a) => a.user.id === fakeUser.id && !a.done_at,
+          ),
+        );
       const sort = p.get('sort');
       if (sort) {
         const desc = sort.startsWith('-');
@@ -524,9 +538,57 @@ export function fakeSource(o: FakeOptions): FakeSource {
       if (i >= 0) list.splice(i, 1);
       return Promise.resolve();
     },
+    assignments: (object, id) =>
+      Promise.resolve([...(src.assignmentStore[`${object}/${id}`] ?? [])]),
+    assign(object, id, input) {
+      src.writes.push(`assign ${object} ${id} ${input.user} ${input.due_date ?? '-'}`);
+      const m = [fakeUser, ...(o.members ?? [])].find(
+        (x) => x.email === input.user.toLowerCase() || x.id === input.user,
+      );
+      const list = (src.assignmentStore[`${object}/${id}`] ??= []);
+      if (!m)
+        return Promise.reject(
+          new SourceError(422, [{ target: 'assignment.user', code: 'PL019', message: 'unknown' }]),
+        );
+      if (list.some((a) => a.user.id === m.id && !a.done_at))
+        return Promise.reject(
+          new SourceError(409, [{ target: 'assignment.user', code: 'PL021', message: 'twice' }]),
+        );
+      const a: AssignmentItem = {
+        id: `a${Object.values(src.assignmentStore).flat().length + 1}`,
+        user: { id: m.id, email: m.email, name: m.full_name },
+        assigned_by: fakeUser.id,
+        due_date: input.due_date ?? null,
+        created_at: '2026-12-20T09:00:00.000Z',
+        done_at: null,
+        mine: m.id === fakeUser.id,
+      };
+      list.push(a);
+      return Promise.resolve(a);
+    },
+    updateAssignment(object, id, assignment, patch) {
+      src.writes.push(`update assignment ${object} ${id} ${assignment} ${JSON.stringify(patch)}`);
+      const list = src.assignmentStore[`${object}/${id}`] ?? [];
+      const i = list.findIndex((x) => x.id === assignment);
+      if (i < 0) return Promise.reject(new SourceError(404, []));
+      const a = {
+        ...list[i]!,
+        ...(patch.due_date !== undefined ? { due_date: patch.due_date } : {}),
+        ...(patch.done ? { done_at: '2026-12-20T10:00:00.000Z' } : {}),
+      };
+      list[i] = a;
+      return Promise.resolve(a);
+    },
+    removeAssignment(object, id, assignment) {
+      src.writes.push(`remove assignment ${object} ${id} ${assignment}`);
+      const list = src.assignmentStore[`${object}/${id}`] ?? [];
+      const i = list.findIndex((x) => x.id === assignment);
+      if (i >= 0) list.splice(i, 1);
+      return Promise.resolve();
+    },
     lookup: (object, ids) =>
       Promise.resolve((records[object] ?? []).filter((r) => ids.includes(r.id))),
-    members: () => Promise.resolve([fakeUser]),
+    members: () => Promise.resolve([fakeUser, ...(o.members ?? [])]),
     notifications: (opts = {}) =>
       Promise.resolve(
         [...src.notes]

@@ -3,6 +3,17 @@
 An assignment asks a member to act on a record, optionally by a due date. Every object has
 them; nothing is needed in the spec.
 
+## In the app
+
+A saved record's form shows **Assigned to** under its title: each assignee with the due date,
+`overdue` once an open assignment is past due and `done` when finished. A role that may update
+the record assigns (a member and an optional due date), changes due dates and removes; the
+assignee may mark their own assignment done from the menu next to their name. Every list has an
+**Assigned to me** button (`_assigned=me`), and the command palette (Ctrl+K) offers
+"<object> assigned to me" for each object. `specdesk render --text` prints
+`assigned: Ada (due Jan 4, 2027, overdue)` after the form title and `filter _assigned=me` on
+filtered lists.
+
 ## Who may do what
 
 | Action | Who |
