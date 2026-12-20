@@ -18,6 +18,21 @@ read that record hears about it at once. Nothing is needed in the spec.
 An announcement holds ids only. The client fetches what it shows again, through the normal
 permission checks.
 
+## In the app
+
+The web app keeps one stream open per signed-in browser tab.
+
+- Lists, boards, calendars, reports, the activity timeline, comments and assignments refresh
+  by themselves. Changes that arrive close together are applied together.
+- An open form that someone else saved reloads itself and says who updated it. If you have
+  unsaved edits, it keeps them and shows a notice instead: reload to see the other change
+  (your edits are dropped), or save and get the usual conflict message. A deleted record
+  shows a notice too. Your own changes are not announced back to you.
+- After a dropped connection the app reconnects (1 s, doubling up to 30 s) and refreshes
+  everything on screen, since changes made in the gap are not replayed.
+- Live updates need the session cookie. With an API token (which `EventSource` cannot send)
+  the app works without them.
+
 ## API
 
 ```http

@@ -17,6 +17,8 @@ import {
   type AssignmentItem,
   type Member,
   type TimelineEvent,
+  type LiveChange,
+  type LiveHandlers,
   type DocLike,
   type ImportResult,
   type Me,
@@ -54,9 +56,17 @@ export interface FakeOptions {
   demo?: DemoInfo;
   /** Integrations of the tenant; turns on `me.admin` (faz-11/03b). */
   integrations?: IntegrationItem[];
+  /** Turns on live changes (faz-15/04b): tests push them with `emitLive`. */
+  live?: boolean;
 }
 
 export type FakeSource = AppSource & {
+  /** Sends a live change to every subscriber (needs `live: true`). */
+  emitLive: (e: LiveChange) => void;
+  /** Reports a reopened live stream (`open(true)`) to every subscriber. */
+  reopenLive: () => void;
+  /** Live subscribers now listening. */
+  liveSubs: Set<LiveHandlers>;
   /** The language saved on the user; setLang changes it. */
   userLang: string | null;
   /** A write to a studio file by someone else (an agent, git): new text and a new tag. */
@@ -253,6 +263,24 @@ export function fakeSource(o: FakeOptions): FakeSource {
       { target: 'version', code: 'DA004', message: 'the record was changed by someone else' },
     ]);
   const src: FakeSource = {
+    liveSubs: new Set(),
+    emitLive(e) {
+      for (const h of src.liveSubs) h.change(e);
+    },
+    reopenLive() {
+      for (const h of src.liveSubs) h.open?.(true);
+    },
+    ...(o.live
+      ? {
+          live(h: LiveHandlers) {
+            src.liveSubs.add(h);
+            h.open?.(false);
+            return () => {
+              src.liveSubs.delete(h);
+            };
+          },
+        }
+      : {}),
     userLang: o.userLang ?? null,
     setLang(lang) {
       src.userLang = lang;

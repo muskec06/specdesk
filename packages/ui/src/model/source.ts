@@ -160,6 +160,23 @@ export interface TimelinePage {
   next: string | null;
 }
 
+/** A change someone made (GET /_live, faz-15/04a): ids only; refetch what shows it. */
+export interface LiveChange {
+  object: string;
+  id: string;
+  kind: 'record' | 'comment' | 'assignment';
+  /** insert, update, delete, a transition name; add, edit, done, remove. */
+  action: string;
+  by: string | null;
+}
+
+/** What a live subscription reports (faz-15/04b). */
+export interface LiveHandlers {
+  change(e: LiveChange): void;
+  /** The stream (re)connected: changes during a gap are not replayed, so refetch all. */
+  open?(again: boolean): void;
+}
+
 /** An API failure with every issue the server reported. */
 export class SourceError extends Error {
   constructor(
@@ -174,6 +191,50 @@ export class SourceError extends Error {
   lines(): string[] {
     return this.issues.map((i) => `${i.target} ${i.code} ${i.message}`);
   }
+}
+
+/**
+ * Follows `/_live` with EventSource. The browser retries a dropped stream by itself; a
+ * stream it gives up on (closed, e.g. a failed reconnect) is opened again after 1 s, doubling
+ * to 30 s. Every open after the first is reported, so screens refetch what they show.
+ */
+export function liveStream(
+  url: string,
+  h: LiveHandlers,
+  make: (url: string) => EventSource = (u) => new EventSource(u, { withCredentials: true }),
+): () => void {
+  let es: EventSource | undefined;
+  let opened = false;
+  let stopped = false;
+  let delay = 1000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const connect = (): void => {
+    const s = make(url);
+    es = s;
+    s.onopen = () => {
+      delay = 1000;
+      h.open?.(opened);
+      opened = true;
+    };
+    s.addEventListener('change', (m) => {
+      try {
+        h.change(JSON.parse((m as MessageEvent<string>).data) as LiveChange);
+      } catch {
+        // not a change: ignore
+      }
+    });
+    s.onerror = () => {
+      if (stopped || s.readyState !== 2) return; // 2 = CLOSED; otherwise the browser retries
+      timer = setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 30_000);
+    };
+  };
+  connect();
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    es?.close();
+  };
 }
 
 /** `?limit=..&before=..` for timeline pages ('' when neither is set). */
@@ -226,6 +287,8 @@ export interface DataSource {
     id: string,
     opts?: { limit?: number; before?: string },
   ): Promise<TimelinePage>;
+  /** Live changes (faz-15/04b); returns a function that stops listening. Absent: no live. */
+  live?(handlers: LiveHandlers): () => void;
   /** Recent activity of the object's records the user may read (the `activity` block). */
   activity?(object: string, opts?: { limit?: number; before?: string }): Promise<TimelinePage>;
   /** Records by id, for link titles (missing or hidden ids are left out). */
@@ -584,6 +647,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async timeline(object, id, opts = {}) {
       return call<TimelinePage>('GET', `/${enc(object)}/${enc(id)}/_timeline${pageQs(opts)}`);
     },
+    // EventSource sends the session cookie only; with a token there are no live updates.
+    ...(opts.token === undefined && typeof EventSource !== 'undefined'
+      ? { live: (h: LiveHandlers) => liveStream(`${base}/_live`, h) }
+      : {}),
     async activity(object, opts = {}) {
       return call<TimelinePage>('GET', `/${enc(object)}/_timeline${pageQs(opts)}`);
     },

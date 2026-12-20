@@ -2,6 +2,7 @@
 import type { SpecModel } from '@specdesk/spec/browser';
 import { createContext, useContext } from 'react';
 import type { Lang } from '../i18n.js';
+import type { LiveBus } from '../model/live.js';
 import type { AppSource, DemoInfo, Me } from '../model/source.js';
 
 export type Theme = 'light' | 'dark';
@@ -21,6 +22,8 @@ export interface AppState {
   reloadModel: () => Promise<void>;
   /** Demo mode of the server (D-123); the shell shows a banner. */
   demo?: DemoInfo | null;
+  /** Live changes of records (faz-15/04b); unset when the source has none. */
+  live?: LiveBus;
 }
 
 export const AppContext = createContext<AppState | null>(null);

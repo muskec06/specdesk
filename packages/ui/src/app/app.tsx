@@ -15,6 +15,7 @@ import { Spinner } from '../components/feedback.js';
 import { LANGS, appLangs, t, type Lang } from '../i18n.js';
 import { loadComponentBundle } from './component-bundle.js';
 import { SourceError, type AppSource, type DemoInfo, type Me } from '../model/source.js';
+import { batcher, createLiveBus, liveKeys } from '../model/live.js';
 import { findView } from '../model/views.js';
 import { BoardPage } from './board.js';
 import { CalendarPage } from './calendar.js';
@@ -138,6 +139,36 @@ function Root({ source }: { source: AppSource }) {
 
   useAppTheme(status.kind === 'in' ? status.model.app.theme : undefined);
 
+  // Live updates (faz-15/04b): refetch what a change touches, everything after a gap.
+  const bus = useMemo(() => createLiveBus(), []);
+  const signedIn = status.kind === 'in';
+  useEffect(() => {
+    if (!signedIn || !source.live) return;
+    const batch = batcher((changes) => {
+      const seen = new Set<string>();
+      for (const e of changes)
+        for (const key of liveKeys(e)) {
+          const k = JSON.stringify(key);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          void client.invalidateQueries({ queryKey: key });
+        }
+    });
+    const stop = source.live({
+      change: (e) => {
+        batch.push(e);
+        bus.emit(e);
+      },
+      open: (again) => {
+        if (again) void client.invalidateQueries();
+      },
+    });
+    return () => {
+      batch.stop();
+      stop();
+    };
+  }, [signedIn, source, client, bus]);
+
   if (status.kind === 'loading') {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -162,6 +193,7 @@ function Root({ source }: { source: AppSource }) {
     source,
     me: status.me,
     demo: status.demo,
+    ...(source.live ? { live: bus } : {}),
     lang: langs.includes(prefs.lang) ? prefs.lang : langs[0]!,
     langs,
     setLang: (lang: Lang) => {

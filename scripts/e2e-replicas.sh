@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # End-to-end check of two replicas behind a proxy (faz-13/04b, faz-13/06; nightly): both
 # start and migrate together, requests reach both, the sign-in limit is shared, a request id
-# comes back, sign-in through a mock OIDC provider works across replicas, one replica writes
+# comes back, sign-in through a mock OIDC provider works across replicas, a live stream gets
+# the writes of both replicas, one replica writes
 # each scheduled backup, and the service keeps answering when one replica stops. Leaves
 # nothing running.
 # Needs Docker and the specdesk:dev image (docker compose build).
@@ -13,7 +14,8 @@ dc() {
     -f deploy/replicas/docker-compose.yml -f deploy/e2e/replicas.yml "$@"
 }
 jar=$(mktemp)
-trap 'status=$?; [ $status -ne 0 ] && dc logs --tail 30; dc down -v -t 1 >/dev/null 2>&1; rm -f "$jar"; exit $status' EXIT
+stream=$(mktemp)
+trap 'status=$?; [ $status -ne 0 ] && dc logs --tail 30; kill %1 2>/dev/null || true; dc down -v -t 1 >/dev/null 2>&1; rm -f "$jar" "$stream"; exit $status' EXIT
 api=http://127.0.0.1:8090/api/v1
 cli() { dc exec -T -e SPECDESK_PASSWORD=e2e-password specdesk-a node /opt/specdesk/bin/specdesk.js "$@"; }
 login() {
@@ -53,6 +55,23 @@ curl -fsS -b "$jar" "$web/_auth/me" | grep -q '"email":"e2e@example.test"'
 curl -fsS http://127.0.0.1:9000/stats | grep -q '"tokens":1'
 echo "replicas: OIDC sign-in ok"
 
+# 4b. Live changes (faz-15/04b): a stream held by one replica gets the writes that both
+# replicas take (Postgres LISTEN/NOTIFY), through the proxy.
+curl -sSN -b "$jar" "$web/_live" >"$stream" &
+for _ in $(seq 1 50); do grep -q ': connected' "$stream" && break; sleep 0.2; done
+w0=$(($(served specdesk-a /api/v1/:object) + $(served specdesk-b /api/v1/:object)))
+for i in $(seq 1 6); do
+  curl -fsS -o /dev/null -b "$jar" -H 'content-type: application/json' \
+    -d "{\"supplier_name\":\"Live $i\"}" "$web/supplier"
+done
+for _ in $(seq 1 50); do [ "$(grep -c '^event: change' "$stream")" -ge 6 ] && break; sleep 0.2; done
+[ "$(grep -c '^event: change' "$stream")" -eq 6 ]
+wa=$(served specdesk-a /api/v1/:object)
+wb=$(served specdesk-b /api/v1/:object)
+[ "$wa" -gt 0 ] && [ "$wb" -gt 0 ] && [ $((wa + wb - w0)) -eq 6 ]
+kill %1
+echo "replicas: live stream got 6 writes from both replicas"
+
 # 5. Backups every minute (BACKUP_SCHEDULE in the e2e override): one replica writes each.
 for _ in $(seq 1 90); do
   n=$(dc exec -T db psql -U specdesk -tAc "SELECT count(*) FROM sd_core.job_runs WHERE name = 'sd:backup' AND status = 'ok'")
@@ -68,4 +87,4 @@ echo "replicas: $n scheduled backups, one writer each minute"
 # 6. One replica stops; the proxy sends everything to the other.
 dc stop -t 5 specdesk-a >/dev/null 2>&1
 for _ in $(seq 1 6); do curl -fsS -o /dev/null "$api/_health"; done
-echo "e2e replicas ok: migrate together, spread, shared limit, OIDC, backups, failover"
+echo "e2e replicas ok: migrate together, spread, shared limit, OIDC, live, backups, failover"

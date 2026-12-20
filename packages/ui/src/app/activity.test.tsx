@@ -6,7 +6,7 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { activityModels } from '../model/activity.js';
 import { loadDashboard } from '../model/dashboard.js';
-import type { AuditEntry, DocLike, TimelineEvent } from '../model/source.js';
+import type { AuditEntry, DocLike, LiveChange, TimelineEvent } from '../model/source.js';
 import { loadFormView } from '../model/views.js';
 import { fakeSource, fakeUser, withoutViews } from '../testing/fake-source.js';
 import { renderDashboard, renderForm } from '../text/render.js';
@@ -148,5 +148,66 @@ describe('activity timeline in the UI (faz-15/03b)', () => {
     const block = await screen.findByRole('region', { name: 'Latest request activity' });
     const link = await within(block).findByRole('link', { name: 'Desk' });
     expect(link.getAttribute('href')).toBe('/purchase_request/pr1');
+  });
+});
+
+describe('live updates on screens (faz-15/04b)', () => {
+  const change = (over: Partial<LiveChange> = {}): LiveChange => ({
+    object: 'purchase_order',
+    id: 'po1',
+    kind: 'record',
+    action: 'update',
+    by: 'u2',
+    ...over,
+  });
+  const members = [{ id: 'u2', email: 'ben@example.com', full_name: 'Ben Ortiz' }];
+
+  it('refreshes a list when someone else changes a record', async () => {
+    const src = fakeSource({
+      model,
+      roles: ['buyer'],
+      live: true,
+      signedIn: true,
+      records: { supplier: [supplier], purchase_order: [order] },
+    });
+    render(<App source={src} initialPath="/purchase_order" />);
+    expect(await screen.findByText('PO-1')).toBeTruthy();
+    await waitFor(() => expect(src.liveSubs.size).toBe(1));
+    src.records.purchase_order!.push({ ...order, id: 'po2', record_name: 'PO-2' });
+    src.emitLive(change({ id: 'po2', action: 'insert' }));
+    expect(await screen.findByText('PO-2')).toBeTruthy();
+  });
+
+  it('reloads a clean form and warns on one with unsaved edits', async () => {
+    const src = fakeSource({
+      model,
+      roles: ['buyer'],
+      live: true,
+      signedIn: true,
+      members,
+      records: { supplier: [supplier], purchase_order: [{ ...order, notes: 'old' }] },
+    });
+    render(<App source={src} initialPath="/purchase_order/po1" />);
+    const notes = (await screen.findByLabelText('Notes')) as HTMLTextAreaElement;
+    expect(notes.value).toBe('old');
+    await waitFor(() => expect(src.liveSubs.size).toBe(1));
+    src.records.purchase_order![0] = { ...order, version: 4, notes: 'theirs' };
+    src.emitLive(change());
+    expect(await screen.findByText('Updated by Ben Ortiz.')).toBeTruthy();
+    await waitFor(() => expect(notes.value).toBe('theirs'));
+    // a change of my own is not announced
+    src.emitLive(change({ by: fakeUser.id, id: 'po1' }));
+    await userEvent.clear(notes);
+    await userEvent.type(notes, 'mine');
+    src.records.purchase_order![0] = { ...order, version: 5, notes: 'again' };
+    src.emitLive(change());
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/Ben Ortiz changed this record/);
+    expect(notes.value).toBe('mine');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(notes.value).toBe('again'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    src.emitLive(change({ action: 'delete' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Ben Ortiz deleted this record/);
   });
 });

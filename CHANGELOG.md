@@ -13,7 +13,8 @@ Phase 15 (collaboration), after 0.2.0.
   `/api/v1/<object>/_timeline`): changes, transitions, comments and assignments; the form's
   Activity panel replaces History, and the `activity` page block shows recent activity.
 - Live updates: `/api/v1/_live` streams changes (Server-Sent Events) to users who may read
-  them, across replicas through PostgreSQL LISTEN/NOTIFY.
+  them, across replicas through PostgreSQL LISTEN/NOTIFY. The web app refreshes lists,
+  boards and timelines from it; an open form with unsaved edits shows who changed the record.
 - Agents only read a real database through MCP `data` (D-176).
 
 ## 0.2.0 — release candidate (not tagged yet)

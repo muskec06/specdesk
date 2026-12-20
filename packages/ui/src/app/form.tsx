@@ -206,7 +206,7 @@ function History({ def, id }: { def: ObjectDef; id: string }) {
 
 /** Create (id undefined) or edit one record: typed widgets, errors at fields, delete, history. */
 export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }) {
-  const { model, source, me, lang } = useApp();
+  const { model, source, me, lang, live } = useApp();
   const object = def.name;
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -350,10 +350,36 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
 
   const reload = async () => {
     setConflict(false);
+    setRemote(undefined);
     setValues({});
     setIssues([]);
     await data.refetch();
   };
+  // Someone else changed this record (faz-15/04b): refresh it unless the user is editing.
+  const [remote, setRemote] = useState<{ by: string | null; deleted?: true; applied?: true }>();
+  const refetchForm = data.refetch;
+  useEffect(() => {
+    if (!live || !id) return;
+    return live.on((e) => {
+      if (e.kind !== 'record' || e.object !== object || e.id !== id) return;
+      if (e.by !== null && e.by === me.user.id) return;
+      if (e.action === 'delete') setRemote({ by: e.by, deleted: true });
+      else if (dirtyRef.current) setRemote({ by: e.by });
+      else {
+        setRemote({ by: e.by, applied: true });
+        void refetchForm();
+      }
+    });
+  }, [live, object, id, me.user.id, refetchForm]);
+  const people = useQuery({
+    queryKey: ['members'],
+    queryFn: () => source.members(),
+    enabled: remote !== undefined,
+  });
+  const remoteName = (() => {
+    const m = people.data?.find((x) => x.id === remote?.by);
+    return m ? (m.full_name ?? m.email) : t('activity.someone', lang);
+  })();
   const remove = async () => {
     if (!vm?.id) return;
     setBusy(true);
@@ -588,6 +614,26 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
         </header>
         {vm.id && source.assignments ? (
           <Assignees object={object} id={vm.id} canAssign={vm.canSave} />
+        ) : null}
+        {remote && !remote.applied ? (
+          <div
+            role="alert"
+            className="flex items-center gap-3 rounded-sd border border-warning p-pad text-sm"
+          >
+            <p className="flex-1">
+              {t(remote.deleted ? 'live.deleted' : 'live.changed', lang, { name: remoteName })}
+            </p>
+            {remote.deleted ? null : (
+              <Button size="sm" onClick={() => void reload()}>
+                {t('live.reload', lang)}
+              </Button>
+            )}
+          </div>
+        ) : null}
+        {remote?.applied && !dirty ? (
+          <p role="status" className="sd-fade-in text-sm text-muted">
+            {t('live.updated', lang, { name: remoteName })}
+          </p>
         ) : null}
         {conflict ? (
           <div
