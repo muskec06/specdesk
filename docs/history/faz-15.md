@@ -29,3 +29,10 @@ Older handoff notes of Phase 15 (moved from STATUS.md).
 - Run: `npx vitest run packages/core/src/data/assignments.test.ts packages/server/src/assignments.test.ts`
 - Decision: D-178 (permissions follow the record; daily reminder job always on in serve)
 - Open: UI (form panel, "My assignments" list filter) is 02b
+
+### faz-15/02b-assignments-ui — done (005c459)
+- Has: ui app/assignments.tsx (Assignees bar under the form title, dialogs for assign/due/remove, menu with Mark done), model/views.ts (assignmentModels, todayIn, FormViewModel.assignments), filters.ts (assignedToMe, toggleAssigned), DataSource assignments/assign/updateAssignment/removeAssignment, fake assignmentStore + members option
+- Next step uses: loadFormView pattern for panels; render line `assigned: Name (due D, overdue|done)` only when there are assignments
+- Run: `npx vitest run packages/ui/src/app/assignments.test.tsx`
+- Decision: canAssign = vm.canSave (client hint; the server decides); palette "<object> assigned to me" is the menu entry
+- Open: no cross-object "my work" page (needs an API listing a user's assignments; later)
