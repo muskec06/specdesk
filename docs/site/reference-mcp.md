@@ -2,7 +2,7 @@
 
 <!-- Generated from specdesk mcp (tools/list) by packages/cli/src/reference.ts; do not edit. -->
 
-`specdesk mcp <app-dir> [--pglite <path> --user <email>]` serves these tools over stdio. Without a database, `render` and `data` use sample data. `?` marks an optional argument.
+`specdesk mcp <app-dir> [--pglite <path> --user <email>]` serves these tools over stdio. Without a database, `render` and `data` use sample data. On a real database (`DATABASE_URL`) `data` only reads: agents change records only in their own PGlite database. `?` marks an optional argument.
 
 | Tool | What it does | Arguments |
 | --- | --- | --- |
@@ -18,4 +18,4 @@
 | `hook_write` | Write hooks/\<object\|_shared\|_jobs\>.ts; returns check. | `path`: string, `code`: string, `dry_run?`: boolean |
 | `db_plan` | Migration plan: database to spec. | `allow_destructive?`: boolean |
 | `db_apply` | Migrate the database to the spec. | `allow_destructive?`: boolean |
-| `data` | Records as app user: list (query "status=draft&sort=-x"), get, insert, update (+version), transition, import (csv); id or key. | `op`: list\|get\|insert\|update\|transition\|import, `object`: string, `id?`: string, `query?`: string, `values?`: object, `name?`: string, `version?`: integer, `csv?`: string, `upsert?`: string, `dry_run?`: boolean |
+| `data` | As app user: list (query "status=draft&sort=-x"), get; --pglite: insert, update (+version), transition, import (csv); id or key. | `op`: list\|get\|insert\|update\|transition\|import, `object`: string, `id?`: string, `query?`: string, `values?`: object, `name?`: string, `version?`: integer, `csv?`: string, `upsert?`: string, `dry_run?`: boolean |

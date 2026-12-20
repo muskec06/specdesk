@@ -7,7 +7,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createPgliteDb, createPlatform } from '@specdesk/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { run } from './index.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createMcpServer, type McpOptions } from './mcp.js';
+import { registerDataTools } from './mcp-data.js';
 
 const EXAMPLE = resolve(import.meta.dirname, '../../../examples/purchasing');
 let root: string;
@@ -206,6 +208,25 @@ describe('specdesk mcp (database and data tools)', () => {
       "unknown object 'nope'",
     );
   }, 30_000);
+
+  it('only reads a real database: writes are refused before connecting (faz-15/00)', async () => {
+    const server = new McpServer({ name: 'specdesk', version: '0.0.0' });
+    // Nothing listens on port 1: a write that connected would fail differently.
+    registerDataTools(server, { dir }, run, { DATABASE_URL: 'postgres://x:y@127.0.0.1:1/none' });
+    const client = new Client({ name: 'test', version: '0.0.0' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    for (const args of [
+      { op: 'insert', object: 'supplier', values: { supplier_name: 'X' } },
+      { op: 'update', object: 'supplier', id: 'S-1', version: 1, values: {} },
+      { op: 'transition', object: 'purchase_order', id: 'PO-1', name: 'submit' },
+      { op: 'import', object: 'supplier', csv: 'supplier_name\nX', dry_run: true },
+    ]) {
+      const r = (await client.callTool({ name: 'data', arguments: args })) as Out;
+      expect(r.isError).toBe(true);
+      expect(r.content[0]!.text).toContain(`data ${args.op} is off on a real database`);
+    }
+  });
 
   it('db_apply on PostgreSQL needs --allow-apply', async () => {
     const call = await connect({});

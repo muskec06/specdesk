@@ -100,8 +100,8 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   (speed, eval), a security pass, OIDC/metrics/tracing against real open-source servers in
   the nightly e2e, a release candidate build. Publishing waits for the user's decisions.
 - **Phase 15 — Collaboration (D-175):** comments with mentions, assignments with due dates,
-  one activity timeline per record, live updates across server processes, the same actions
-  for agents. Other candidates, for later or instead: search and saved views (full-text
+  one activity timeline per record, live updates across server processes; agents only read real data
+  and propose changes that people approve (D-176). Other candidates, for later or instead: search and saved views (full-text
   search, per-user views, bulk edit, import UI), mobile/offline (installable PWA), a third
   reference app (helpdesk or CRM) with a weaker-model eval.
 

@@ -33,11 +33,12 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
+| [00-agents-read-real-data](steps/faz-15/00-agents-read-real-data.md) | pending | |
 | [01-comments](steps/faz-15/01-comments.md) | pending | |
 | [02-assignments](steps/faz-15/02-assignments.md) | pending | |
 | [03-activity-timeline](steps/faz-15/03-activity-timeline.md) | pending | |
 | [04-live-updates](steps/faz-15/04-live-updates.md) | pending | |
-| [05-agent-tools](steps/faz-15/05-agent-tools.md) | pending | |
+| [05-agent-proposals](steps/faz-15/05-agent-proposals.md) | pending | |
 | [06-phase-15-close](steps/faz-15/06-phase-15-close.md) | pending | |
 
 ## Latest handoff notes

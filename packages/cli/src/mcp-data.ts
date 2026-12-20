@@ -177,7 +177,7 @@ export function registerDataTools(
     'data',
     {
       description:
-        'Records as app user: list (query "status=draft&sort=-x"), get, insert, update (+version), transition, import (csv); id or key.',
+        'As app user: list (query "status=draft&sort=-x"), get; --pglite: insert, update (+version), transition, import (csv); id or key.',
       inputSchema: {
         op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'import']),
         object: z.string(),
@@ -231,6 +231,12 @@ async function dataCall(
     return fail('transition needs name', 'objects shows transitions');
   if (!opts.pglite && !env['DATABASE_URL'])
     return fail('no database', 'start specdesk mcp with --pglite <path> (or set DATABASE_URL)');
+  // Agents read real data and change only their own PGlite database (faz-15/00, D-176).
+  if (!opts.pglite && a.op !== 'list' && a.op !== 'get')
+    return fail(
+      `data ${a.op} is off on a real database (agents only read it)`,
+      'try it on a --pglite database; changes to real data come from people',
+    );
 
   const db = opts.pglite ? await createPgliteDb(opts.pglite) : createPgDb(env['DATABASE_URL']!);
   try {

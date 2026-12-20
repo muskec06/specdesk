@@ -149,7 +149,9 @@ async function mcpPage(): Promise<string> {
     '# Reference: MCP tools',
     GENERATED('specdesk mcp (tools/list)'),
     '`specdesk mcp <app-dir> [--pglite <path> --user <email>]` serves these tools over stdio. ' +
-      'Without a database, `render` and `data` use sample data. `?` marks an optional argument.',
+      'Without a database, `render` and `data` use sample data. ' +
+      'On a real database (`DATABASE_URL`) `data` only reads: agents change records only in ' +
+      'their own PGlite database. `?` marks an optional argument.',
     ['| Tool | What it does | Arguments |', '| --- | --- | --- |', ...rows].join('\n'),
   ].join('\n\n');
 }
