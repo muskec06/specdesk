@@ -1,0 +1,10 @@
+# Phase 16 — history
+
+Older handoff notes of Phase 16 (moved from STATUS.md).
+
+### faz-16/01a-search-query — done (d3e569d)
+- Has: spec search.ts (`searchFields`, `SEARCH_TYPES`), object `search: [fields]` + SD046; core query.ts `q=` → Condition `{field: '$q', op: 'search', value: words, fields}` (QL007), records.ts condition/searchRank (list, aggregate); OpenAPI `q`; docs concepts.md
+- Next step uses: list query text `q=<words>` (URL and saved filters), `searchFields(def)` from @specdesk/spec/browser for the fake source and picker
+- Run: `npx vitest run packages/core/src/data/query.test.ts packages/server/src/app.test.ts`
+- Decision: D-186 (ILIKE per word over search fields; no index until 16/05 measures)
+- Open: a field named `q` cannot be filtered (like sort/limit); MCP tools list unchanged (budget 4892/4900), q= is in `schema`
