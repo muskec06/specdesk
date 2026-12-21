@@ -1812,6 +1812,56 @@
         }
       }
     },
+    "/_live/ticket": {
+      "post": {
+        "operationId": "live_ticket",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "A 60-second ticket for /_live?ticket= (faz-16/04b)",
+        "description": "For clients that authenticate with a bearer token. The ticket acts as the token until it expires or the token is revoked; get a new one for each reconnect.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "ticket": {
+                          "type": "string"
+                        },
+                        "expires_in": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/_live": {
       "get": {
         "operationId": "live_updates",
@@ -1819,7 +1869,18 @@
           "notifications"
         ],
         "summary": "Server-Sent Events of changes you may read (faz-15/04a)",
-        "description": "Each `change` event carries {object, id, kind: record|comment|assignment|proposal, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything.",
+        "description": "Each `change` event carries {object, id, kind: record|comment|assignment|proposal, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything. With a bearer token, pass `?ticket=` from POST /_live/ticket (EventSource sends no headers); AU013 when it is invalid or expired.",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Live ticket (faz-16/04b), instead of a token"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Event stream",

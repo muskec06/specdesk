@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { Ctx } from '../data/records.js';
@@ -151,8 +151,60 @@ function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/** Seconds a live stream ticket is good for (faz-16/04b). */
+export const LIVE_TICKET_SECONDS = 60;
+const TICKET = /^sdt_([0-9a-f-]{36})\.(\d{1,12})\.([A-Za-z0-9_-]{43})$/;
+/** Signed with the token's stored hash: every replica checks it, revoking the token ends it. */
+const ticketMac = (hash: string, tokenId: string, exp: number) =>
+  createHmac('sha256', hash).update(`live:${tokenId}:${exp}`).digest('base64url');
+
 /** Tenants, users, memberships and tokens (D-029). Expects ensurePlatformSchema to have run. */
 export function createPlatform(db: Db) {
+  /** An active token's context (roles cut to the membership); undefined otherwise. */
+  async function lookup(where: ReturnType<typeof sql>): Promise<
+    | (Ctx & {
+        userId: string;
+        roles: string[];
+        tokenId: string;
+        kind: TokenKind;
+        rateLimit?: number;
+        agent?: boolean;
+      })
+    | undefined
+  > {
+    const [row] = await db.query<{
+      id: string;
+      kind: TokenKind;
+      user_id: string;
+      tenant_id: string;
+      roles: string[] | null;
+      member_roles: string[];
+      objects: ObjectLimits | null;
+      rate_limit: number | null;
+      agent: boolean;
+    }>(sql`
+        SELECT t.id, t.kind, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles, t.objects,
+          t.rate_limit, t.agent
+        FROM sd_core.tokens t
+        JOIN sd_core.users u ON u.id = t.user_id AND u.active
+        JOIN sd_core.memberships m ON m.tenant_id = t.tenant_id AND m.user_id = t.user_id
+        WHERE ${where} AND t.revoked_at IS NULL
+          AND (t.expires_at IS NULL OR t.expires_at > now())`);
+    if (!row) return undefined;
+    const roles =
+      row.roles === null ? row.member_roles : row.roles.filter((r) => row.member_roles.includes(r));
+    return {
+      tenantId: row.tenant_id,
+      userId: row.user_id,
+      roles,
+      tokenId: row.id,
+      kind: row.kind,
+      ...(row.objects ? { limits: row.objects } : {}),
+      ...(row.rate_limit ? { rateLimit: row.rate_limit } : {}),
+      ...(row.agent ? { agent: true } : {}),
+    };
+  }
+
   return {
     async createTenant(name: string): Promise<Tenant> {
       const id = uuidv7();
@@ -293,53 +345,44 @@ export function createPlatform(db: Db) {
      * The context a token grants, or undefined (unknown, revoked, expired, inactive
      * user or membership gone). Roles = token roles ∩ current membership roles.
      */
-    async resolveToken(token: string): Promise<
-      | (Ctx & {
-          userId: string;
-          roles: string[];
-          tokenId: string;
-          kind: TokenKind;
-          rateLimit?: number;
-          agent?: boolean;
-        })
-      | undefined
-    > {
-      const [row] = await db.query<{
-        id: string;
-        kind: TokenKind;
-        user_id: string;
-        tenant_id: string;
-        roles: string[] | null;
-        member_roles: string[];
-        objects: ObjectLimits | null;
-        rate_limit: number | null;
-        agent: boolean;
-      }>(sql`
-        SELECT t.id, t.kind, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles, t.objects,
-          t.rate_limit, t.agent
-        FROM sd_core.tokens t
-        JOIN sd_core.users u ON u.id = t.user_id AND u.active
-        JOIN sd_core.memberships m ON m.tenant_id = t.tenant_id AND m.user_id = t.user_id
-        WHERE t.token_hash = ${tokenHash(token)} AND t.revoked_at IS NULL
-          AND (t.expires_at IS NULL OR t.expires_at > now())`);
-      if (!row) return undefined;
-      await db.query(
-        sql`UPDATE sd_core.tokens SET last_used_at = now(), use_count = use_count + 1 WHERE id = ${row.id}`,
+    async resolveToken(token: string) {
+      const ctx = await lookup(sql`t.token_hash = ${tokenHash(token)}`);
+      if (ctx)
+        await db.query(
+          sql`UPDATE sd_core.tokens SET last_used_at = now(), use_count = use_count + 1 WHERE id = ${ctx.tokenId}`,
+        );
+      return ctx;
+    },
+
+    /**
+     * A ticket for `GET /_live?ticket=` (faz-16/04b): EventSource cannot send a bearer
+     * token. It acts as the token it was made from until it expires or the token is revoked.
+     */
+    async liveTicket(
+      tokenId: string,
+      ttlSeconds = LIVE_TICKET_SECONDS,
+    ): Promise<string | undefined> {
+      const [row] = await db.query<{ token_hash: string }>(
+        sql`SELECT token_hash FROM sd_core.tokens WHERE id = ${tokenId}`,
       );
-      const roles =
-        row.roles === null
-          ? row.member_roles
-          : row.roles.filter((r) => row.member_roles.includes(r));
-      return {
-        tenantId: row.tenant_id,
-        userId: row.user_id,
-        roles,
-        tokenId: row.id,
-        kind: row.kind,
-        ...(row.objects ? { limits: row.objects } : {}),
-        ...(row.rate_limit ? { rateLimit: row.rate_limit } : {}),
-        ...(row.agent ? { agent: true } : {}),
-      };
+      if (!row) return undefined;
+      const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+      return `sdt_${tokenId}.${exp}.${ticketMac(row.token_hash, tokenId, exp)}`;
+    },
+
+    /** The token context of a valid, unexpired ticket; undefined otherwise. */
+    async resolveTicket(ticket: string, now = Date.now()) {
+      const m = TICKET.exec(ticket);
+      if (!m || Number(m[2]) * 1000 <= now) return undefined;
+      const [, tokenId, exp] = m;
+      const [row] = await db.query<{ token_hash: string }>(
+        sql`SELECT token_hash FROM sd_core.tokens WHERE id = ${tokenId!}::uuid`,
+      );
+      if (!row) return undefined;
+      const want = Buffer.from(ticketMac(row.token_hash, tokenId!, Number(exp)));
+      const got = Buffer.from(m[3]!);
+      if (want.length !== got.length || !timingSafeEqual(want, got)) return undefined;
+      return lookup(sql`t.id = ${tokenId!}::uuid`);
     },
 
     /** Revokes a token; with `owner`, only a token of that user in that tenant. */

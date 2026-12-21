@@ -130,3 +130,57 @@ describe('live updates over SSE (faz-15/04a)', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('live tickets for bearer clients (faz-16/04b)', () => {
+  const ticket = (who: string, base = urls[0]!) =>
+    fetch(`${base}/api/v1/_live/ticket`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token[who]}` },
+    }).then(async (r) => ({
+      status: r.status,
+      cache: r.headers.get('cache-control'),
+      body: (await r.json()) as { data: { ticket: string; expires_in: number } },
+    }));
+  const open = async (t: string, base = urls[0]!) => {
+    const ac = new AbortController();
+    const res = await fetch(`${base}/api/v1/_live?ticket=${encodeURIComponent(t)}`, {
+      signal: ac.signal,
+    });
+    const out = { status: res.status, body: res.status === 200 ? '' : await res.text() };
+    ac.abort();
+    return out;
+  };
+
+  it('opens the stream on any replica without a header', async () => {
+    const t = await ticket('bob');
+    expect(t.status).toBe(200);
+    expect(t.cache).toBe('no-store');
+    expect(t.body.data.expires_in).toBe(60);
+    expect(t.body.data.ticket).toMatch(/^sdt_/);
+    expect((await open(t.body.data.ticket)).status).toBe(200);
+    expect((await open(t.body.data.ticket, urls[1])).status).toBe(200);
+  });
+
+  it('refuses a forged, expired or revoked ticket, and elsewhere than /_live', async () => {
+    const pf = createPlatform(db);
+    const t = (await ticket('ria')).body.data.ticket;
+    const forged = t.slice(0, -2) + (t.endsWith('AA') ? 'BB' : 'AA');
+    const bad = await open(forged);
+    expect(bad.status).toBe(401);
+    expect(bad.body).toContain('AU013');
+    const [, id] = /^sdt_([^.]+)\./.exec(t)!;
+    const expired = await pf.liveTicket(id!, -1);
+    expect((await open(expired!)).status).toBe(401);
+    expect(await pf.resolveTicket(t, Date.now() + 61_000)).toBeUndefined();
+    // Not a token anywhere else.
+    const res = await fetch(`${urls[0]}/api/v1/item`, {
+      headers: { authorization: `Bearer ${t}` },
+    });
+    expect(res.status).toBe(401);
+    const q = await fetch(`${urls[0]}/api/v1/item?ticket=${encodeURIComponent(t)}`);
+    expect(q.status).toBe(401);
+    // Revoking the token ends its tickets.
+    await pf.revokeToken(id!);
+    expect((await open(t)).status).toBe(401);
+  });
+});

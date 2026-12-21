@@ -240,9 +240,11 @@ export class SourceError extends Error {
  * Follows `/_live` with EventSource. The browser retries a dropped stream by itself; a
  * stream it gives up on (closed, e.g. a failed reconnect) is opened again after 1 s, doubling
  * to 30 s. Every open after the first is reported, so screens refetch what they show.
+ * With a URL function (a ticketed URL, faz-16/04b) every reconnect asks it for a new URL, so
+ * the browser's own retry, which would reuse an expired ticket, is not used.
  */
 export function liveStream(
-  url: string,
+  url: string | (() => Promise<string>),
   h: LiveHandlers,
   make: (url: string) => EventSource = (u) => new EventSource(u, { withCredentials: true }),
 ): () => void {
@@ -251,8 +253,21 @@ export function liveStream(
   let stopped = false;
   let delay = 1000;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const connect = (): void => {
-    const s = make(url);
+  const fresh = typeof url === 'function';
+  const later = (): void => {
+    if (stopped) return;
+    timer = setTimeout(() => void connect(), delay);
+    delay = Math.min(delay * 2, 30_000);
+  };
+  const connect = async (): Promise<void> => {
+    let u: string;
+    try {
+      u = typeof url === 'string' ? url : await url();
+    } catch {
+      return later();
+    }
+    if (stopped) return;
+    const s = make(u);
     es = s;
     s.onopen = () => {
       delay = 1000;
@@ -267,12 +282,13 @@ export function liveStream(
       }
     });
     s.onerror = () => {
-      if (stopped || s.readyState !== 2) return; // 2 = CLOSED; otherwise the browser retries
-      timer = setTimeout(connect, delay);
-      delay = Math.min(delay * 2, 30_000);
+      if (stopped) return;
+      if (fresh) s.close();
+      else if (s.readyState !== 2) return; // 2 = CLOSED; otherwise the browser retries
+      later();
     };
   };
-  connect();
+  void connect();
   return () => {
     stopped = true;
     if (timer) clearTimeout(timer);
@@ -720,9 +736,20 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async timeline(object, id, opts = {}) {
       return call<TimelinePage>('GET', `/${enc(object)}/${enc(id)}/_timeline${pageQs(opts)}`);
     },
-    // EventSource sends the session cookie only; with a token there are no live updates.
-    ...(opts.token === undefined && typeof EventSource !== 'undefined'
-      ? { live: (h: LiveHandlers) => liveStream(`${base}/_live`, h) }
+    // EventSource sends the session cookie only; with a token it uses a ticket (faz-16/04b).
+    ...(typeof EventSource !== 'undefined'
+      ? {
+          live: (h: LiveHandlers) =>
+            liveStream(
+              opts.token === undefined
+                ? `${base}/_live`
+                : async () => {
+                    const t = await call<{ data: { ticket: string } }>('POST', '/_live/ticket');
+                    return `${base}/_live?ticket=${enc(t.data.ticket)}`;
+                  },
+              h,
+            ),
+        }
       : {}),
     async activity(object, opts = {}) {
       return call<TimelinePage>('GET', `/${enc(object)}/_timeline${pageQs(opts)}`);

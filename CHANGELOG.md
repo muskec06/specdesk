@@ -23,6 +23,8 @@ Phase 15 (collaboration), after 0.2.0.
 
 Phase 16 (search and views):
 
+- Live updates for bearer tokens: `POST /api/v1/_live/ticket` gives a 60-second ticket for
+  `GET /api/v1/_live?ticket=`; the web app uses it when signed in with a token.
 - A new proposal notifies the people who may decide it (in the app, and by email with the
   outbox); the proposals page approves or rejects several selected proposals at once, each
   checked on its own.

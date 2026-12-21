@@ -51,7 +51,7 @@ import { LOGIN_LIMIT, LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './
 import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
 import { RequestMetrics, metricsRoute, type MetricsOptions } from './metrics.js';
 import { parseTraceparent, type Span, type Tracer } from './tracing.js';
-import { SESSION_TTL_SECONDS } from '@specdesk/core';
+import { LIVE_TICKET_SECONDS, SESSION_TTL_SECONDS } from '@specdesk/core';
 import {
   API_PREFIX,
   APP_ASSETS,
@@ -408,6 +408,24 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         if (crossSiteWrite(req))
           throw new ApiError('cookie', 'AU011', 'this request came from another site');
         if (PUBLIC_ROUTES.has(req.routeOptions.url?.slice(API_PREFIX.length) ?? '')) return;
+        // EventSource cannot send a bearer token: /_live also takes a ticket (faz-16/04b).
+        const ticket =
+          req.routeOptions.url === `${API_PREFIX}/_live`
+            ? (req.query as Record<string, unknown>)['ticket']
+            : undefined;
+        if (typeof ticket === 'string') {
+          const tctx = await platform.resolveTicket(ticket);
+          if (!tctx) throw new ApiError('ticket', 'AU013', 'live ticket is invalid or expired');
+          req.ctx = {
+            tenantId: tctx.tenantId,
+            userId: tctx.userId,
+            roles: tctx.roles,
+            ...(tctx.limits ? { limits: tctx.limits } : {}),
+            ...(tctx.agent ? { agent: true } : {}),
+          };
+          req.auth = { tokenId: tctx.tokenId, kind: tctx.kind };
+          return;
+        }
         const token = tokenOf(req);
         const ctx = token ? await platform.resolveToken(token) : undefined;
         if (!ctx)
@@ -432,7 +450,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           ctx.agent &&
           req.method !== 'GET' &&
           req.method !== 'HEAD' &&
-          req.routeOptions.url !== `${API_PREFIX}/_proposals`
+          req.routeOptions.url !== `${API_PREFIX}/_proposals` &&
+          req.routeOptions.url !== `${API_PREFIX}/_live/ticket`
         )
           throw new ApiError('token', 'AU012', 'an agent key may not change data directly');
       });
@@ -507,6 +526,13 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           };
         },
       );
+      // A short-lived ticket for /_live?ticket= (faz-16/04b), for clients with a bearer token.
+      api.post('/_live/ticket', async (req, reply) => {
+        const ticket = await platform.liveTicket(req.auth.tokenId);
+        if (!ticket) throw new ApiError('token', 'AU001', 'token is invalid or expired');
+        reply.header('cache-control', 'no-store');
+        return { data: { ticket, expires_in: LIVE_TICKET_SECONDS } };
+      });
       // Live updates (faz-15/04a): Server-Sent Events, ids only; the client refetches.
       api.get('/_live', async (req, reply) => {
         if (!live.available)

@@ -242,6 +242,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AU010 | no account for this identity | an admin adds the user, or sets OIDC_AUTO_CREATE to a role |
 | AU011 | cross-site request with the session cookie | call the API from the app itself, or send the token as Authorization: Bearer |
 | AU012 | agent keys only read | send the change as a proposal: POST /api/v1/_proposals with a reason |
+| AU013 | live ticket invalid or expired | get a new one with POST /api/v1/_live/ticket; it lasts 60 seconds |
 
 ## AP — API
 

@@ -108,4 +108,51 @@ describe('live updates in the UI (faz-15/04b)', () => {
     stop();
     expect(FakeEs.made[2]!.closed).toBe(true);
   });
+
+  it('asks for a new ticket on every reconnect (faz-16/04b)', async () => {
+    vi.useFakeTimers();
+    let n = 0;
+    const opens: boolean[] = [];
+    const stop = liveStream(
+      () => Promise.resolve(`/api/v1/_live?ticket=t${++n}`),
+      { change: () => undefined, open: (again) => opens.push(again) },
+      (u) => new FakeEs(u) as unknown as EventSource,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const first = FakeEs.made[0]!;
+    expect(first.url).toBe('/api/v1/_live?ticket=t1');
+    first.onopen?.();
+    // Even while the browser would retry, the stream is closed: its ticket may be stale.
+    first.readyState = 0;
+    first.onerror?.();
+    expect(first.closed).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(FakeEs.made.map((e) => e.url)).toEqual([
+      '/api/v1/_live?ticket=t1',
+      '/api/v1/_live?ticket=t2',
+    ]);
+    FakeEs.made[1]!.onopen?.();
+    expect(opens).toEqual([false, true]);
+    stop();
+  });
+
+  it('retries with backoff when a ticket cannot be had', async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const stop = liveStream(
+      () =>
+        ++calls < 3 ? Promise.reject(new Error('offline')) : Promise.resolve('/live?ticket=x'),
+      { change: () => undefined },
+      (u) => new FakeEs(u) as unknown as EventSource,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toBe(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(calls).toBe(2);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(FakeEs.made).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(FakeEs.made.map((e) => e.url)).toEqual(['/live?ticket=x']);
+    stop();
+  });
 });

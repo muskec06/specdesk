@@ -10,6 +10,7 @@ export {
 } from './schema.js';
 export {
   PlatformError,
+  LIVE_TICKET_SECONDS,
   SESSION_TTL_SECONDS,
   createPlatform,
   type IssueOptions,

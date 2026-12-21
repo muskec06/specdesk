@@ -36,6 +36,7 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/_proposals/{proposal}` | One proposal |
 | POST | `/api/v1/_proposals/{proposal}/approve` | Apply the change as you (your permissions, hooks, version check) |
 | POST | `/api/v1/_proposals/{proposal}/reject` | Reject with an optional note; needs the right to make the change |
+| POST | `/api/v1/_live/ticket` | A 60-second ticket for /_live?ticket= (faz-16/04b) |
 | GET | `/api/v1/_live` | Server-Sent Events of changes you may read (faz-15/04a) |
 | GET | `/api/v1/_notifications/count` | Number of your unread notifications |
 | POST | `/api/v1/_notifications/read-all` | Mark all your notifications read |

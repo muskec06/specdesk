@@ -14,7 +14,7 @@ specdesk admin create-key <tenant-id> <email> --roles buyer --agent
 ```
 
 or `POST /api/v1/_auth/keys` with `{"agent": true}`. An agent key reads what its roles may
-read. Every other request except `POST /api/v1/_proposals` is refused with `AU012`.
+read. Every other request except `POST /api/v1/_proposals` (and `POST /api/v1/_live/ticket`) is refused with `AU012`.
 
 MCP `data` on a real database (`DATABASE_URL`) acts as an agent too: `insert`, `update`,
 `transition` and `comment` need a `reason` and become proposals; `import` is off. On the

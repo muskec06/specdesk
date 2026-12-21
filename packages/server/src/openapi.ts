@@ -1086,13 +1086,43 @@ const NOTIFICATION_PATHS: Json = {
       },
     },
   },
+  '/_live/ticket': {
+    post: {
+      operationId: 'live_ticket',
+      tags: ['notifications'],
+      summary: 'A 60-second ticket for /_live?ticket= (faz-16/04b)',
+      description:
+        'For clients that authenticate with a bearer token. The ticket acts as the token until it expires or the token is revoked; get a new one for each reconnect.',
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: {
+            data: {
+              type: 'object',
+              properties: { ticket: { type: 'string' }, expires_in: { type: 'integer' } },
+            },
+          },
+        }),
+        ...ERRORS,
+      },
+    },
+  },
   '/_live': {
     get: {
       operationId: 'live_updates',
       tags: ['notifications'],
       summary: 'Server-Sent Events of changes you may read (faz-15/04a)',
       description:
-        'Each `change` event carries {object, id, kind: record|comment|assignment|proposal, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything.',
+        'Each `change` event carries {object, id, kind: record|comment|assignment|proposal, action, by}; refetch what you show. Comments start with `:` (keep-alive). After a reconnect, refetch everything. With a bearer token, pass `?ticket=` from POST /_live/ticket (EventSource sends no headers); AU013 when it is invalid or expired.',
+      parameters: [
+        {
+          name: 'ticket',
+          in: 'query',
+          required: false,
+          schema: { type: 'string' },
+          description: 'Live ticket (faz-16/04b), instead of a token',
+        },
+      ],
       responses: {
         '200': {
           description: 'Event stream',

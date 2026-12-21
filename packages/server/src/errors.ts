@@ -62,6 +62,11 @@ export const API_CODES = {
     title: 'agent keys only read',
     hint: 'send the change as a proposal: POST /api/v1/_proposals with a reason',
   },
+  AU013: {
+    status: 401,
+    title: 'live ticket invalid or expired',
+    hint: 'get a new one with POST /api/v1/_live/ticket; it lasts 60 seconds',
+  },
   AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
   AP002: {
     status: 428,
