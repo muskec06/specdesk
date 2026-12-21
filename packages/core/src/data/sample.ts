@@ -9,6 +9,8 @@ export interface SampleOptions {
   seed?: number;
   /** Clock for defaults and naming series (default 2027-01-15T09:00:00Z). */
   now?: Date;
+  /** Use the newest records of objects that have some instead of adding more. */
+  reuse?: boolean;
 }
 
 /** Small deterministic random generator (mulberry32). */
@@ -169,6 +171,11 @@ export async function sampleData(
   const { fill } = makeFiller(ctx, made, { seed: opts.seed ?? 1, now });
 
   for (const o of creationOrder(model)) {
+    const old = opts.reuse ? (await svc.list(ctx, o.name, { limit: n })).rows : [];
+    if (old.length) {
+      made.set(o.name, old);
+      continue;
+    }
     const docs: Doc[] = [];
     for (let i = 0; i < n; i++) {
       docs.push(await svc.insert(ctx, o.name, fill(o.fields, i, o.name), { now }));

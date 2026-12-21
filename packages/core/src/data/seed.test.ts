@@ -62,4 +62,17 @@ describe('seedBulk (D-128)', () => {
     );
     expect(late!.n).toBe(0);
   });
+
+  it('seeds again, and an object with unique fields, beside the records there (faz-16/05)', async () => {
+    const svc = createRecordService(db, model);
+    const total = async (o: string) => (await svc.list(ctx, o, { limit: 1 })).total;
+    const orders = await total('purchase_order');
+    const items = await total('item');
+    await seedBulk(db, svc, model, ctx, 'purchase_order', { count: 30, pool: 4 });
+    expect(await total('purchase_order')).toBe(orders + 30);
+    const suppliers = await total('supplier');
+    await seedBulk(db, svc, model, ctx, 'supplier', { count: 40, pool: 4 });
+    expect(await total('supplier')).toBe(suppliers + 40);
+    expect(await total('item')).toBe(items); // the pool is reused
+  });
 });

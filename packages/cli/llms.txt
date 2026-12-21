@@ -1,7 +1,7 @@
 # specdesk — agent guide
 
-specdesk builds business apps from spec files: YAML for objects, fields, permissions, views and
-workflows; small TypeScript hooks for logic. The platform derives the database, REST API and UI.
+Business apps from spec files: YAML for objects, fields, permissions, views, workflows; small
+TypeScript hooks for logic. The platform derives the database, REST API and UI.
 The spec is the only source: never hand-write tables, routes or screens.
 
 ## App layout
@@ -17,13 +17,14 @@ The spec is the only source: never hand-write tables, routes or screens.
    hook_write for hooks. A new app has a sample `note` object: change it, or delete
    objects/note.yaml (its view and menu entry go with it)
 3. every write answers with check; fix `file:line CODE message` lines first
-4. db_plan / db_apply, then data (insert, update, transition) and render to see the result
-5. explain <CODE> when a message is unclear
+4. db_plan / db_apply, then data and render to see the result
+5. explain <CODE> if unclear
 
 ## MCP tools (specdesk mcp <dir> [--pglite <path>] [--user <email>])
 - read: schema [views|workflow], check, objects [object], render <route>, explain [code]
 - write: scaffold, add_package, spec_write, spec_patch, hook_write (last three: dry_run)
 - database: db_plan, db_apply, data (list|get|insert|update|transition|import)
+  search: list with query q=words (object *: all)
 Without --user, db_apply on PGlite creates agent@example.com with every role.
 
 ## CLI (same functions)
@@ -63,4 +64,4 @@ PK packages, WH webhooks, TH theme, CM components.
 
 ## Routes for render
 / (navigation), /<object>, /<object>/new, /<object>/@1 (first record), /<object>/views/<view>,
-/<object>/@1/print[/<view>], /p/<page>, /_inbox. Sample data unless the server has a database.
+/<object>/@1/print[/<view>], /p/<page>, /_inbox, /_search?q=x. Sample data unless the server has a database.

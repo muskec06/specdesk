@@ -1170,15 +1170,11 @@ function condition(
 ): Sql {
   switch (c.op) {
     case 'search':
-      // Every word somewhere in the search fields (D-186); select values compare as text.
+      // Every word somewhere in the search fields (D-186); select values compare as text. The
+      // fields are matched as one text, 3x faster than an OR per field (D-191). Words hold no
+      // white space, so none matches across the line break between two fields.
       return join(
-        c.value.map(
-          (w) =>
-            sql`(${join(
-              c.fields.map((f) => sql`${colOf(f)}::text ILIKE ${`%${escapeLike(w)}%`}`),
-              ' OR ',
-            )})`,
-        ),
+        c.value.map((w) => sql`${haystack(c.fields, colOf)} ILIKE ${`%${escapeLike(w)}%`}`),
         ' AND ',
       );
     case 'null':
@@ -1194,6 +1190,16 @@ function condition(
     default:
       return sql`${col} ${unsafeRaw(SQL_OPS[c.op])} ${c.value}`;
   }
+}
+
+/**
+ * The search fields of a row as one text, one per line; empty fields count as ''. A single
+ * field stays bare, so the planner keeps its column statistics.
+ */
+function haystack(fields: string[], colOf: (field: string) => Sql | Identifier): Sql {
+  if (fields.length === 1) return sql`${colOf(fields[0]!)}::text`;
+  const parts = fields.map((f) => sql`coalesce(${colOf(f)}::text, '')`);
+  return sql`(${join(parts, " || E'\\n' || ")})`;
 }
 
 function escapeLike(s: string): string {

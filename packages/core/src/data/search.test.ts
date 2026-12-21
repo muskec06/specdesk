@@ -53,6 +53,18 @@ describe('searchApp', () => {
     ]);
   });
 
+  it('finds words in different fields, not across two, and skips empty ones (D-191)', async () => {
+    const total = async (q: string) =>
+      ((await searchApp(records(), model, boss, q)) as { object: string; total: number }[])
+        .map((g) => `${g.object} ${g.total}`)
+        .join(', ');
+    expect(await total('repair valve')).toBe('note 1'); // title and body
+    expect(await total('repairred')).toBe(''); // end of the title + start of the body
+    expect(await total('100%')).toBe('');
+    await records().insert(clerk, 'note', { title: 'Lonely' }); // no body
+    expect(await total('lonely')).toBe('note 1');
+  });
+
   it('names the field that matched when the title does not', async () => {
     const r = await searchApp(records(), model, boss, 'red');
     expect(r).toEqual([

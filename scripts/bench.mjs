@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Performance check (faz-9/07, D-128): the purchasing example with BENCH_COUNT purchase
- * orders (default 100 000, with lines) on PostgreSQL (DATABASE_URL) or PGlite, served by
+ * orders (default 100 000, with lines) and as many suppliers (search, faz-16/05) on PostgreSQL (DATABASE_URL) or PGlite, served by
  * `specdesk serve` with the built UI. Measures list, filter, sort, report and form requests
  * (server round trip on localhost) and the first paint of a list page in Chromium, then
  * checks them against PROJECT.md §6. Writes bench-out/bench.md; exits 1 when a target is missed.
@@ -39,6 +39,7 @@ cli('db', 'apply', app);
 cli('admin', 'init', app, '--email', email);
 const t0 = Date.now();
 step(cli('data', 'seed', app, 'purchase_order', '--count', String(count), '--user', email));
+step(cli('data', 'seed', app, 'supplier', '--count', String(count), '--user', email));
 const seedS = ((Date.now() - t0) / 1000).toFixed(0);
 
 const server = spawn(
@@ -82,11 +83,28 @@ try {
     ],
     ['sort by total', '/purchase_order?sort=-grand_total&limit=50'],
     ['text search', '/purchase_order?notes[like]=*iris*&limit=50'],
+    // Search (faz-16/05): five search fields per supplier. The last value is the share of
+    // `count` that must match: a search that finds nothing by mistake proves nothing.
+    ['search, common word', '/supplier?q=iris&limit=50', [0.05, 0.1]],
+    ['search, two words', '/supplier?q=iris%20example&limit=50', [0.05, 0.1]],
+    ['search, one record', `/supplier?q=SUP-B${String(count / 2).padStart(7, '0')}`, [0, 0.001]],
+    ['search, every record', '/purchase_order?q=po-b&limit=50', [1, 1.01]],
+    ['search, no match', '/supplier?q=zzqqxx&limit=50'],
+    ['search across the app', '/_search?q=iris'],
     ['report (spend by supplier and month)', '/_reports/purchase_order/spend'],
     ['form (record with lines)', `/purchase_order/${id}`],
   ];
-  for (const [name, path] of cases) {
+  for (const [name, path, share] of cases) {
     for (let i = 0; i < 3; i++) await get(path); // warm up
+    if (path.includes('q=')) {
+      const r = await get(path);
+      const n = path.startsWith('/_search')
+        ? (r.data.find((g) => g.object === 'supplier')?.total ?? 0)
+        : r.total;
+      const [lo, hi] = share ?? (path.startsWith('/_search') ? [0.05, 0.1] : [0, 0]);
+      if (n < lo * count || n > hi * count || (hi > 0 && n === 0))
+        throw new Error(`${name}: ${n} hits, expected ${lo * count}–${hi * count}`);
+    }
     const ms = [];
     for (let i = 0; i < runs; i++) {
       const s = performance.now();
@@ -140,18 +158,20 @@ try {
   server.kill();
 }
 
-const misses = rows.filter((r) => r.p50 > r.target);
+/** The p95 is held to the target (D-128); browser measures have one value. */
+const missed = (r) => (Number.isNaN(r.p95) ? r.p50 : r.p95) > r.target;
+const misses = rows.filter(missed);
 const fmt = (n) => (Number.isNaN(n) ? '–' : `${n.toFixed(0)} ms`);
 const report = [
   `# Benchmark — ${new Date().toISOString().slice(0, 10)}`,
   '',
-  `${count.toLocaleString('en')} purchase orders with lines on ${pg ? 'PostgreSQL' : 'PGlite'}; seeded in ${seedS} s; ${runs} runs per request (localhost round trip).`,
+  `${count.toLocaleString('en')} purchase orders with lines and as many suppliers on ${pg ? 'PostgreSQL' : 'PGlite'}; seeded in ${seedS} s; ${runs} runs per request (localhost round trip).`,
   '',
   '| Measure | p50 | p95 | Target | Result |',
   '| --- | --- | --- | --- | --- |',
   ...rows.map(
     (r) =>
-      `| ${r.name} | ${fmt(r.p50)} | ${fmt(r.p95)} | < ${r.target} ms | ${r.p50 > r.target ? 'MISS' : 'ok'} |`,
+      `| ${r.name} | ${fmt(r.p50)} | ${fmt(r.p95)} | < ${r.target} ms | ${missed(r) ? 'MISS' : 'ok'} |`,
   ),
   '',
   misses.length ? `${misses.length} target(s) missed.` : 'All targets met.',

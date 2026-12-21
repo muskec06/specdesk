@@ -56,9 +56,17 @@ export async function seedBulk(
   const days = opts.days ?? 730;
   const chunk = opts.chunk ?? 1000;
 
-  const made = await sampleData(svc, model, ctx, { perObject: opts.pool ?? 20, now });
+  const made = await sampleData(svc, model, ctx, {
+    perObject: opts.pool ?? 20,
+    now,
+    reuse: true,
+  });
   const pool = Object.fromEntries([...made].map(([k, v]) => [k, v.length]));
   const { fill } = makeFiller(ctx, made, { seed: (opts.seed ?? 1) + 7, now });
+
+  // Numbers go on after the records already there, so unique values never repeat.
+  const before = (await svc.list(ctx, object, { limit: 1 })).total;
+  const named = before - (pool[object] ?? 0);
 
   const physical = toPhysical(model);
   const main = physical.tables.find((t) => t.object === object && !t.parent)!;
@@ -82,7 +90,7 @@ export async function seedBulk(
       const i = done + k;
       // Spread over the period, newest last, so date filters and sorts see real ranges.
       const at = new Date(now.getTime() - Math.floor(((opts.count - i) / opts.count) * days) * DAY);
-      const doc = fill(def.fields, i, object);
+      const doc = fill(def.fields, before + i, object);
       withDefaults(def.fields, doc, at);
       shiftDates(def, doc, at, now);
       for (const t of tables) computeRows(def, t, (doc[t] as Record<string, unknown>[]) ?? [], at);
@@ -102,7 +110,7 @@ export async function seedBulk(
         ...Object.fromEntries(Object.entries(doc).filter(([k]) => !tables.includes(k))),
         id,
         tenant_id: ctx.tenantId,
-        record_name: `${prefix}-B${String(i + 1).padStart(7, '0')}`,
+        record_name: `${prefix}-B${String(named + i + 1).padStart(7, '0')}`,
         created_at: stamp,
         updated_at: stamp,
         created_by: ctx.userId,

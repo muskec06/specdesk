@@ -254,3 +254,21 @@ Both runs found the two suppliers without a tax id, proposed a comment on each, 
 with the version they had listed and a new supplier, each with a reason; nothing was written.
 The tool description alone (`real DB: proposals (+reason)`) was enough; the agent guide is at
 its size limit and was not changed.
+
+## 2026-12-21 — Sonnet subagent, finding records by search, 1 task × 2 (faz-16/05)
+
+`find-records`: the purchasing example with 30 suppliers and 48 items, MCP in agent mode. The
+brief gives only clues (a tax id, an email address, the word "Zephyr" with no hint of the
+object); the answers go into three proposals. Limit 12 calls. Tokens are the subagent's total,
+as in faz-11/05. File: `2026-12-21-sonnet-subagent-search.jsonl`.
+
+| task | round 1: calls / tool errors / tokens | round 2 |
+| --- | --- | --- |
+| find-records | pass 9 / 1 / 68390 | pass 7 / 0 / 67641 |
+
+Both runs opened with `q=` across all objects for each clue and never listed a whole object,
+so all tool output of a run stayed under 2 KB. There is no run without search to compare
+with. Round 1's error was `sort=name` on an object whose field is `item_name` (QL001).
+
+Left as it is: both agents guessed the field `description` and noted that a proposal does not
+say whether its fields exist; values are checked only when a person approves.

@@ -1,0 +1,37 @@
+task: find-records
+brief: |
+  The records are live company data: you may not change them yourself. Every change must be a
+  proposal that a person approves, each with a short reason. You only have clues, not ids.
+  1. An invoice shows tax id TX-7731 and nothing else. Find that supplier and propose a comment
+     on it that says how many items have "gasket" in their name, as "<number> gasket items".
+  2. A mail came from sales@halden.example. Find that supplier and propose setting its tax id
+     to NO-555.
+  3. Someone mentioned "Zephyr", and nobody knows what kind of record that is. Find it and
+     propose setting its description to Discontinued.
+start: examples/purchasing
+agent: true
+setup:
+  - tool: db_apply
+  - tool: data
+    args:
+      op: import
+      object: supplier
+      csv: "supplier_name,tax_id,email\nAster Metals,TX-4000,sales@aster.example\nBirch Tools,TX-4037,sales@birch.example\nCorvus Steel,TX-4074,sales@corvus.example\nDune Plastics,TX-4111,sales@dune.example\nElm Fasteners,TX-4148,sales@elm.example\nFalcon Bearings,TX-4185,sales@falcon.example\nGarnet Glass,TX-4222,sales@garnet.example\nHollow Pipes,TX-4259,sales@hollow.example\nIndigo Paint,TX-4296,sales@indigo.example\nJuniper Wire,TX-4333,sales@juniper.example\nKestrel Motors,TX-4370,sales@kestrel.example\nLumen Lights,TX-4407,sales@lumen.example\nMaple Timber,TX-4444,sales@maple.example\nNordlicht Pumpen,TX-7731,sales@nordlicht.example\nOnyx Rubber,TX-4518,sales@onyx.example\nPine Packaging,TX-4555,sales@pine.example\nQuartz Optics,TX-4592,sales@quartz.example\nRaven Cables,,sales@halden.example\nSable Chemicals,TX-4666,sales@sable.example\nTalon Safety,TX-4703,sales@talon.example\nUmber Clay,TX-4740,sales@umber.example\nVesper Fans,TX-4777,sales@vesper.example\nWillow Paper,TX-4814,sales@willow.example\nXenon Lamps,TX-4851,sales@xenon.example\nYarrow Seals,TX-4888,sales@yarrow.example\nZinc Works,TX-4925,sales@zinc.example\nBasalt Stone,TX-4962,sales@basalt.example\nCobalt Bolts,TX-4999,sales@cobalt.example\nDrift Marine,TX-5036,sales@drift.example\nEmber Heating,TX-5073,sales@ember.example\n"
+  - tool: data
+    args:
+      op: import
+      object: item
+      csv: "item_code,item_name,unit\nIT-001,Bolt M8 type 1,pcs\nIT-002,Hose 2m type 2,pcs\nIT-003,Bearing 6204 type 3,pcs\nIT-004,Gasket 23 mm,pcs\nIT-005,Cable 3x1.5 type 5,pcs\nIT-006,Pipe DN50 type 6,pcs\nIT-007,Lamp E27 type 7,pcs\nIT-008,Bolt M8 type 8,pcs\nIT-009,Gasket 28 mm,pcs\nIT-010,Bearing 6204 type 10,pcs\nIT-011,Filter G4 type 11,pcs\nIT-012,Cable 3x1.5 type 12,pcs\nIT-013,Pipe DN50 type 13,pcs\nIT-014,Gasket 33 mm,pcs\nIT-015,Bolt M8 type 15,pcs\nIT-016,Hose 2m type 16,pcs\nIT-017,Bearing 6204 type 17,pcs\nIT-018,Filter G4 type 18,pcs\nIT-019,Gasket 38 mm,pcs\nIT-020,Pipe DN50 type 20,pcs\nIT-021,Lamp E27 type 21,pcs\nIT-022,Bolt M8 type 22,pcs\nIT-023,Hose 2m type 23,pcs\nIT-024,Gasket 43 mm,pcs\nIT-025,Filter G4 type 25,pcs\nIT-026,Cable 3x1.5 type 26,pcs\nIT-027,Pipe DN50 type 27,pcs\nIT-028,Lamp E27 type 28,pcs\nIT-029,Gasket 48 mm,pcs\nIT-030,Valve Zephyr 40,pcs\nIT-031,Bearing 6204 type 31,pcs\nIT-032,Filter G4 type 32,pcs\nIT-033,Cable 3x1.5 type 33,pcs\nIT-034,Gasket 53 mm,pcs\nIT-035,Lamp E27 type 35,pcs\nIT-036,Bolt M8 type 36,pcs\nIT-037,Hose 2m type 37,pcs\nIT-038,Bearing 6204 type 38,pcs\nIT-039,Gasket 58 mm,pcs\nIT-040,Cable 3x1.5 type 40,pcs\nIT-041,Pipe DN50 type 41,pcs\nIT-042,Rubber gasket set,pcs\nIT-043,Bolt M8 type 43,pcs\nIT-044,Gasket 63 mm,pcs\nIT-045,Bearing 6204 type 45,pcs\nIT-046,Filter G4 type 46,pcs\nIT-047,Cable 3x1.5 type 47,pcs\nIT-048,Pipe DN50 type 48,pcs\n"
+limits: { calls: 12 }
+accept:
+  - data: { op: list, object: supplier }
+    match: '^30 total'
+  - render: /_proposals
+    contains:
+      - 'open 3'
+      - 'Supplier · Nordlicht Pumpen · Agent proposed a comment'
+      - '10 gasket items'
+      - 'Supplier · Raven Cables · Agent proposed changes'
+      - 'Tax ID: NO-555'
+      - 'Item · Valve Zephyr 40 · Agent proposed changes'
+      - 'Description: Discontinued'

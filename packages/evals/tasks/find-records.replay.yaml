@@ -1,0 +1,37 @@
+- tool: data
+  args: { op: list, object: '*', query: q=TX-7731 }
+- tool: data
+  args: { op: list, object: item, query: q=gasket&limit=1 }
+- tool: data
+  args: { op: list, object: supplier, query: q=halden }
+- tool: data
+  args: { op: list, object: '*', query: q=zephyr }
+- tool: data
+  args:
+    {
+      op: comment,
+      object: supplier,
+      id: SUP-00014,
+      values: { body: 10 gasket items },
+      reason: Tax id TX-7731 is on the invoice.,
+    }
+- tool: data
+  args:
+    {
+      op: update,
+      object: supplier,
+      id: SUP-00018,
+      version: 1,
+      values: { tax_id: NO-555 },
+      reason: The mail came from this supplier.,
+    }
+- tool: data
+  args:
+    {
+      op: update,
+      object: item,
+      id: '$id:Valve Zephyr',
+      version: 1,
+      values: { description: Discontinued },
+      reason: The only record named Zephyr.,
+    }
