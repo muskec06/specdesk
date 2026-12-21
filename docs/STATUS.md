@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-16/03a-views-api
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** faz-16/03b-views-ui
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-21-faz-16-ara.md](reports/2026-12-21-faz-16-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 
@@ -38,13 +38,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-search-ui](steps/faz-16/01b-search-ui.md) | done | bcbd899 |
 | [02a-search-api](steps/faz-16/02a-search-api.md) | done | 951952b |
 | [02b-search-palette](steps/faz-16/02b-search-palette.md) | done | 505e8e9 |
-| [03a-views-api](steps/faz-16/03a-views-api.md) | pending | |
+| [03a-views-api](steps/faz-16/03a-views-api.md) | done | 8350178 |
 | [03b-views-ui](steps/faz-16/03b-views-ui.md) | pending | |
 | [04-proposal-followups](steps/faz-16/04-proposal-followups.md) | pending | |
 | [05-search-eval](steps/faz-16/05-search-eval.md) | pending | |
 | [06-phase-16-close](steps/faz-16/06-phase-16-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-16/03a-views-api — done (8350178)
+- Has: core saved-filters.ts (columns/density, `setDefault`, `clearDefault`, `dropped`), schema 11 (saved_filters.columns|density, sd_core.list_defaults); routes POST /_views/filters/:id/default, DELETE /_views/default?object=; ui views.ts `appliedView`, `effectiveQuery`, `listColumns`, ListViewModel.applied|density, Column.width; DataSource set/clearDefaultFilter (HTTP, node, fake); render `(default)`, density, dropped notice
+- Next step uses: `source.updateFilter(id, {columns, density})`, `source.saveFilter({..., columns})`, `setDefaultFilter`/`clearDefaultFilter`; vm.applied, vm.columns[].width, vm.density; list-tools.tsx SavedFilters
+- Run: `npx vitest run packages/core/src/data/saved-filters.test.ts packages/ui/src/app/list.test.tsx`
+- Decision: D-188
+- Open: the list page shows the view's columns but has no chooser yet and ignores widths/density (03b)
 
 ### faz-16/02b-search-palette — done (505e8e9)
 - Has: ui app/palette.tsx (sections: recent, commands, record groups with "All N"; 200 ms settle; `aria-busy` while searching), model/recent.ts (`recentRecords`, `rememberRecord`, per user in localStorage), form.tsx remembers opened records; i18n `palette.recent|commands|searching`
@@ -58,12 +65,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/search.test.ts packages/server/src/app.test.ts`
 - Decision: D-187 (one q= per readable object; title first in default search fields)
 - Open: MCP tools list at 4899/4900 bytes; next agent-facing change must trim first
-
-### faz-16/01b-search-ui — done (bcbd899)
-- Has: ui app/list.tsx `SearchBox` (`/` focus, 250 ms debounce, Enter, Esc), model/filters.ts `searchOf`/`setSearch` (`q` reserved), ListViewModel.search + render `search "<words>"`; link-picker `pickQuery(def, search, filter)` uses `q=`; fake source matches q= like the server; Input takes `ref`
-- Next step uses: `searchFields(def)`, list `q=` per object for `/_search`; palette.tsx `useCommands`/`CommandPalette`
-- Run: `npx vitest run packages/ui/src/app/list.test.tsx packages/ui/src/model/filters.test.ts`
-- Open: "Clear filters" on an empty list also clears the search; the filter bar's own clear keeps it
 
 ## Tried and dropped
 - (none)

@@ -8,3 +8,9 @@ Older handoff notes of Phase 16 (moved from STATUS.md).
 - Run: `npx vitest run packages/core/src/data/query.test.ts packages/server/src/app.test.ts`
 - Decision: D-186 (ILIKE per word over search fields; no index until 16/05 measures)
 - Open: a field named `q` cannot be filtered (like sort/limit); MCP tools list unchanged (budget 4892/4900), q= is in `schema`
+
+### faz-16/01b-search-ui — done (bcbd899)
+- Has: ui app/list.tsx `SearchBox` (`/` focus, 250 ms debounce, Enter, Esc), model/filters.ts `searchOf`/`setSearch` (`q` reserved), ListViewModel.search + render `search "<words>"`; link-picker `pickQuery(def, search, filter)` uses `q=`; fake source matches q= like the server; Input takes `ref`
+- Next step uses: `searchFields(def)`, list `q=` per object for `/_search`; palette.tsx `useCommands`/`CommandPalette`
+- Run: `npx vitest run packages/ui/src/app/list.test.tsx packages/ui/src/model/filters.test.ts`
+- Open: "Clear filters" on an empty list also clears the search; the filter bar's own clear keeps it
