@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** faz-16/03b-views-ui
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-proposal-followups
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-21-faz-16-ara.md](reports/2026-12-21-faz-16-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 
@@ -39,12 +39,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-search-api](steps/faz-16/02a-search-api.md) | done | 951952b |
 | [02b-search-palette](steps/faz-16/02b-search-palette.md) | done | 505e8e9 |
 | [03a-views-api](steps/faz-16/03a-views-api.md) | done | 8350178 |
-| [03b-views-ui](steps/faz-16/03b-views-ui.md) | pending | |
+| [03b-views-ui](steps/faz-16/03b-views-ui.md) | done | 68af36f |
 | [04-proposal-followups](steps/faz-16/04-proposal-followups.md) | pending | |
 | [05-search-eval](steps/faz-16/05-search-eval.md) | pending | |
 | [06-phase-16-close](steps/faz-16/06-phase-16-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-16/03b-views-ui — done (68af36f)
+- Has: ui app/columns.tsx (`ColumnChooser`: show/hide, reorder by drag or Alt+↑/↓, density; `ResizeHandle`: drag or ←/→ 16px, 40–800); list.tsx draft state (`ListDraft`, widths kept out of the query key), th/td widths, density padding, `data-density`; list-tools.tsx SavedFilters: Save as view, Update, Reset, Make default, Clear default, dropped notice
+- Next step uses: nothing new; proposals code (core proposals.ts, ui proposals.tsx) for 16/04
+- Run: `npx vitest run packages/ui/src/app/columns.test.tsx`
+- Open: a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes (trim before adding)
 
 ### faz-16/03a-views-api — done (8350178)
 - Has: core saved-filters.ts (columns/density, `setDefault`, `clearDefault`, `dropped`), schema 11 (saved_filters.columns|density, sd_core.list_defaults); routes POST /_views/filters/:id/default, DELETE /_views/default?object=; ui views.ts `appliedView`, `effectiveQuery`, `listColumns`, ListViewModel.applied|density, Column.width; DataSource set/clearDefaultFilter (HTTP, node, fake); render `(default)`, density, dropped notice
@@ -58,13 +64,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: model/views.ts `savedKey`, core data/saved-filters.ts (`SavedFilter`), ui app/list.tsx columns (`vm.columns`), SavedFilters in list-tools.tsx
 - Run: `npx vitest run packages/ui/src/app/app.test.tsx`
 - Report: docs/reports/2026-12-21-faz-16-ara.md
-
-### faz-16/02a-search-api — done (951952b)
-- Has: core data/search.ts (`searchApp(records, model, ctx, q, limit)` → SearchGroup[] | QueryIssue[], SEARCH_LIMIT); GET /_search (+ OpenAPI SearchGroup); ui model/search.ts (`loadSearch`, `searchGroups` → SearchGroupModel with hits/more), DataSource.search (HTTP, node, fake), text `renderSearch`; CLI render `/_search?q=`; MCP `data` list `object: *`
-- Next step uses: `source.search(q, limit)`, `searchGroups(model, items, q, lang)`, palette.tsx `CommandPalette`/`useCommands`; i18n `palette.records`, `search.more`, `search.empty`
-- Run: `npx vitest run packages/core/src/data/search.test.ts packages/server/src/app.test.ts`
-- Decision: D-187 (one q= per readable object; title first in default search fields)
-- Open: MCP tools list at 4899/4900 bytes; next agent-facing change must trim first
 
 ## Tried and dropped
 - (none)

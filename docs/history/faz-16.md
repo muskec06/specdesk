@@ -14,3 +14,10 @@ Older handoff notes of Phase 16 (moved from STATUS.md).
 - Next step uses: `searchFields(def)`, list `q=` per object for `/_search`; palette.tsx `useCommands`/`CommandPalette`
 - Run: `npx vitest run packages/ui/src/app/list.test.tsx packages/ui/src/model/filters.test.ts`
 - Open: "Clear filters" on an empty list also clears the search; the filter bar's own clear keeps it
+
+### faz-16/02a-search-api — done (951952b)
+- Has: core data/search.ts (`searchApp(records, model, ctx, q, limit)` → SearchGroup[] | QueryIssue[], SEARCH_LIMIT); GET /_search (+ OpenAPI SearchGroup); ui model/search.ts (`loadSearch`, `searchGroups` → SearchGroupModel with hits/more), DataSource.search (HTTP, node, fake), text `renderSearch`; CLI render `/_search?q=`; MCP `data` list `object: *`
+- Next step uses: `source.search(q, limit)`, `searchGroups(model, items, q, lang)`, palette.tsx `CommandPalette`/`useCommands`; i18n `palette.records`, `search.more`, `search.empty`
+- Run: `npx vitest run packages/core/src/data/search.test.ts packages/server/src/app.test.ts`
+- Decision: D-187 (one q= per readable object; title first in default search fields)
+- Open: MCP tools list at 4899/4900 bytes; next agent-facing change must trim first
