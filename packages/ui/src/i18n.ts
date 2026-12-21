@@ -510,6 +510,9 @@ const en = {
   'palette.new': 'New {object}',
   'palette.assigned': '{object} assigned to me',
   'palette.none': 'No matching command',
+  'palette.records': 'Records',
+  'search.empty': 'No matches',
+  'search.more': 'All {n}',
   'theme.toggle': 'Switch light/dark theme',
   'session.expired': 'Your session ended; sign in again.',
 } as const;
@@ -1013,6 +1016,9 @@ const tr: Record<MessageKey, string> = {
   'palette.new': 'Yeni {object}',
   'palette.assigned': 'Bana atanan {object}',
   'palette.none': 'Eşleşen komut yok',
+  'palette.records': 'Kayıtlar',
+  'search.empty': 'Eşleşme yok',
+  'search.more': 'Tümü ({n})',
   'theme.toggle': 'Açık/koyu temayı değiştir',
   'session.expired': 'Oturumunuz sona erdi; yeniden giriş yapın.',
 };

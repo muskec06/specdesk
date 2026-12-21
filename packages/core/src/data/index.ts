@@ -131,3 +131,4 @@ export {
   type ProposeInput,
   type Proposals,
 } from './proposals.js';
+export { SEARCH_LIMIT, searchApp, type SearchGroup, type SearchHit } from './search.js';

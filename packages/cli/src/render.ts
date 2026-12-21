@@ -46,6 +46,8 @@ import {
   renderIntegrations,
   renderProposals,
   loadProposals,
+  renderSearch,
+  loadSearch,
   renderList,
   renderNav,
   type FormViewModel,
@@ -83,7 +85,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /_proposals[?decided] /admin/integrations /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /_proposals[?decided] /_search?q=<words> /admin/integrations /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -293,6 +295,12 @@ export async function renderCommand(
       const decided = new URLSearchParams(query).has('decided');
       const vm = await loadProposals(source, model, o, decided);
       return { code: 0, stdout: renderProposals(vm), stderr: '' };
+    }
+    if (object === '_search' && id === undefined) {
+      const q = new URLSearchParams(query).get('q') ?? '';
+      if (!q.trim()) return usage('/_search needs q=<words>');
+      const vm = await loadSearch(source, model, q, o);
+      return { code: 0, stdout: renderSearch(vm), stderr: '' };
     }
     if (object === '_inbox' && id === undefined) {
       return { code: 0, stdout: renderInbox(await loadInbox(source, model, lang)), stderr: '' };

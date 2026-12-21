@@ -166,6 +166,18 @@ export interface TimelineEvent {
   };
 }
 
+/** Hits of one object in a search across the app (GET /_search, faz-16/02). */
+export interface SearchGroupItem {
+  object: string;
+  total: number;
+  hits: {
+    id: string;
+    title: string;
+    record_name: string;
+    match?: { field: string; text: string };
+  }[];
+}
+
 /** A change an agent proposed (GET /_proposals, faz-15/05a). */
 export interface ProposalItem {
   id: string;
@@ -320,6 +332,8 @@ export interface DataSource {
   ): Promise<TimelinePage>;
   /** Live changes (faz-15/04b); returns a function that stops listening. Absent: no live. */
   live?(handlers: LiveHandlers): () => void;
+  /** Search every readable object (faz-16/02); absent: the palette shows commands only. */
+  search?(q: string, limit?: number): Promise<SearchGroupItem[]>;
   /** Proposals the user may read (faz-15/05b); absent: no proposals screen. */
   proposals?(q?: {
     object?: string;
@@ -692,6 +706,11 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       : {}),
     async activity(object, opts = {}) {
       return call<TimelinePage>('GET', `/${enc(object)}/_timeline${pageQs(opts)}`);
+    },
+    async search(q, limit) {
+      const p = new URLSearchParams({ q });
+      if (limit !== undefined) p.set('limit', String(limit));
+      return (await call<{ data: SearchGroupItem[] }>('GET', `/_search?${p.toString()}`)).data;
     },
     async proposals(q = {}) {
       const p = new URLSearchParams();

@@ -127,6 +127,7 @@ export {
   renderInbox,
   renderIntegrations,
   renderProposals,
+  renderSearch,
   renderForm,
   renderList,
   renderNav,
@@ -173,6 +174,13 @@ export {
   type IntegrationRow,
   type IntegrationsViewModel,
 } from './model/integrations.js';
+export {
+  loadSearch,
+  searchGroups,
+  type SearchGroupModel,
+  type SearchHitModel,
+  type SearchViewModel,
+} from './model/search.js';
 export {
   loadProposals,
   proposalLines,

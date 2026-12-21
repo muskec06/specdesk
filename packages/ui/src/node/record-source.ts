@@ -11,6 +11,9 @@ import {
   parseAggregate,
   parseQuery,
   runReport,
+  searchApp,
+  type QueryIssue,
+  type SearchGroup,
   type Ctx,
   type Db,
 } from '@specdesk/core';
@@ -87,6 +90,12 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
     removeAssignment: (object, id, a) => wrap(() => tasks.remove(ctx, object, id, a)),
     timeline: (object, id, opts = {}) => wrap(() => events.record(ctx, object, id, opts)),
     activity: (object, opts = {}) => wrap(() => events.object(ctx, object, opts)),
+    search: (q, limit) =>
+      wrap(async () => {
+        const r = await searchApp(records, model, ctx, q, limit);
+        if (r.length && 'code' in r[0]!) throw new SourceError(422, r as QueryIssue[]);
+        return r as SearchGroup[];
+      }),
     proposals: (q = {}) =>
       wrap(() =>
         ideas.list(ctx, {

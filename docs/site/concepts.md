@@ -32,7 +32,8 @@ words come first. The search fields are `search: [fields]` in the object file, b
 the record name, the title field and the text fields. The same `q=` works on exports,
 aggregates and the MCP `data` tool; in the app it is the search box above each list (`/`
 focuses it, Esc clears it), kept in the URL and in saved filters, and link pickers search the
-same way.
+same way. `GET /api/v1/_search?q=` searches every object you may read and returns a few hits
+per object (`render --text /_search?q=...`; MCP `data` list with `object: *`).
 
 ## Permissions
 

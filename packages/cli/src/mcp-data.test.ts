@@ -154,6 +154,11 @@ describe('specdesk mcp (database and data tools)', () => {
     expect(r.text).toContain('Name*: cold'); // newest tag: imported after 'urgent'
     const found = await call('data', { op: 'list', object: 'tag', query: 'q=COL' });
     expect(found.text.split('\n')[0]).toBe('1 total'); // q= (faz-16/01)
+    const everywhere = await call('data', { op: 'list', object: '*', query: 'q=cold' });
+    expect(everywhere.text).toMatch(/^tag: 1 total\n {2}\S+ cold$/); // faz-16/02
+    expect((await call('data', { op: 'get', object: '*', id: 'x' })).text).toMatch(
+      /^mcp object \* works with list only/,
+    );
   }, 60_000);
 
   it('scaffolds an object with a workflow and a hook, then runs it', async () => {

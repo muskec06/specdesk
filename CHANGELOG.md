@@ -26,6 +26,9 @@ Phase 16 (search and views):
 - `q=<words>` on lists, exports and aggregates: every word in one of the object's search
   fields (`search: [fields]`, default record name, title and text fields), best title
   matches first unless sorted.
+- `/api/v1/_search?q=<words>` searches every object the caller may read (row rules and key
+  limits apply): a few hits per object, best title matches first; `render --text
+  /_search?q=` and MCP `data` list with `object: *`.
 - A search box above every list (`/` focuses it, Esc clears it); link pickers search with
   `q=` too.
 

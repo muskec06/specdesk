@@ -29,6 +29,9 @@ import {
   EXPORT_FORMATS,
   type ExportFormat,
   LIST_LIMIT,
+  SEARCH_LIMIT,
+  searchApp,
+  type QueryIssue,
   type Ctx,
   type Db,
   type Doc,
@@ -899,6 +902,26 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           return reply.code(204).send();
         },
       );
+
+      // Search across the app (faz-16/02): a few hits per readable object.
+      api.get<{ Querystring: { q?: string; limit?: string } }>('/_search', async (req) => {
+        const limit = req.query.limit === undefined ? undefined : Number(req.query.limit);
+        if (
+          limit !== undefined &&
+          !(Number.isInteger(limit) && limit >= 1 && limit <= SEARCH_LIMIT.max)
+        )
+          throw new QueryError([
+            {
+              target: 'limit',
+              code: 'QL005',
+              message: `invalid limit '${req.query.limit}'`,
+              hint: `limit 1..${SEARCH_LIMIT.max}`,
+            },
+          ]);
+        const r = await searchApp(records, model, req.ctx, req.query.q ?? '', limit);
+        if (r.length && 'code' in r[0]!) throw new QueryError(r as QueryIssue[]);
+        return { data: r };
+      });
 
       // Proposals (faz-15/05a): agents propose, people approve or reject.
       api.get<{

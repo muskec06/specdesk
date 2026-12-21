@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { FILTER_OPS, LIST_LIMIT, queryableFields } from '@specdesk/core';
+import { FILTER_OPS, LIST_LIMIT, SEARCH_LIMIT, queryableFields } from '@specdesk/core';
 import {
   QUERY_SYNTAX,
   searchFields,
@@ -933,6 +933,34 @@ const NOTIFICATION_PATHS: Json = {
       },
     },
   },
+  '/_search': {
+    get: {
+      operationId: 'search',
+      tags: ['search'],
+      summary: 'Search every object you may read (faz-16/02); best title matches first',
+      parameters: [
+        { name: 'q', in: 'query', required: true, schema: { type: 'string' } },
+        {
+          name: 'limit',
+          in: 'query',
+          description: 'Hits per object',
+          schema: {
+            type: 'integer',
+            minimum: 1,
+            maximum: SEARCH_LIMIT.max,
+            default: SEARCH_LIMIT.default,
+          },
+        },
+      ],
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: { data: { type: 'array', items: ref('SearchGroup') } },
+        }),
+        ...ERRORS,
+      },
+    },
+  },
   '/_proposals': {
     get: {
       operationId: 'list_proposals',
@@ -1237,6 +1265,30 @@ export function toOpenApi(model: SpecModel): Json {
         id: { type: 'string', format: 'uuid' },
         email: { type: 'string' },
         name: { type: ['string', 'null'] },
+      },
+    },
+    SearchGroup: {
+      type: 'object',
+      required: ['object', 'total', 'hits'],
+      properties: {
+        object: { type: 'string' },
+        total: { type: 'integer' },
+        hits: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['id', 'title', 'record_name'],
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              title: { type: 'string' },
+              record_name: { type: 'string' },
+              match: {
+                type: 'object',
+                properties: { field: { type: 'string' }, text: { type: 'string' } },
+              },
+            },
+          },
+        },
       },
     },
     Proposal: {

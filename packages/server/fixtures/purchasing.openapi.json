@@ -1060,6 +1060,71 @@
         }
       }
     },
+    "/_search": {
+      "get": {
+        "operationId": "search",
+        "tags": [
+          "search"
+        ],
+        "summary": "Search every object you may read (faz-16/02); best title matches first",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Hits per object",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 5
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SearchGroup"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/_proposals": {
       "get": {
         "operationId": "list_proposals",
@@ -5984,7 +6049,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "Words, each in one of: record_name, subject (no case); best title matches first unless sorted",
+            "description": "Words, each in one of: subject, record_name (no case); best title matches first unless sorted",
             "schema": {
               "type": "string"
             }
@@ -6188,7 +6253,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "Words, each in one of: record_name, subject (no case); best title matches first unless sorted",
+            "description": "Words, each in one of: subject, record_name (no case); best title matches first unless sorted",
             "schema": {
               "type": "string"
             }
@@ -7531,7 +7596,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "Words, each in one of: record_name, supplier_name, tax_id, email, phone, website (no case); best title matches first unless sorted",
+            "description": "Words, each in one of: supplier_name, record_name, tax_id, email, phone, website (no case); best title matches first unless sorted",
             "schema": {
               "type": "string"
             }
@@ -7751,7 +7816,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "Words, each in one of: record_name, supplier_name, tax_id, email, phone, website (no case); best title matches first unless sorted",
+            "description": "Words, each in one of: supplier_name, record_name, tax_id, email, phone, website (no case); best title matches first unless sorted",
             "schema": {
               "type": "string"
             }
@@ -9121,6 +9186,56 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "SearchGroup": {
+        "type": "object",
+        "required": [
+          "object",
+          "total",
+          "hits"
+        ],
+        "properties": {
+          "object": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "hits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "record_name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "record_name": {
+                  "type": "string"
+                },
+                "match": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       },

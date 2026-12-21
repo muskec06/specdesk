@@ -3,6 +3,7 @@ import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
 import { proposalLines, type ProposalsViewModel } from '../model/proposals.js';
+import type { SearchViewModel } from '../model/search.js';
 import type { BoardViewModel } from '../model/board.js';
 import type { CalendarViewModel } from '../model/calendar.js';
 import type { BlockModel, DashboardModel, Picture } from '../model/dashboard.js';
@@ -421,6 +422,20 @@ export function renderInbox(vm: InboxViewModel): string {
   if (!vm.items.length) lines.push('  (no notifications)');
   for (const i of vm.items) lines.push(`  ${i.unread ? '*' : '-'} ${i.title} · ${i.object}`);
   if (vm.unread) lines.push('actions: open, mark read, mark all read');
+  return lines.join('\n');
+}
+
+/** Text form of a search across the app (faz-16/02). */
+export function renderSearch(vm: SearchViewModel): string {
+  const n = vm.groups.reduce((s, g) => s + g.total, 0);
+  const lines = [`[search "${vm.q}"] ${n} in ${vm.groups.length} object(s)`];
+  if (!vm.groups.length) lines.push(`  (${vm.empty})`);
+  for (const g of vm.groups) {
+    lines.push(`${g.label} (${g.total})`);
+    // Record ids are left out: the text stays the same across databases.
+    for (const h of g.hits) lines.push(`  ${h.title}${h.sub ? ` · ${h.sub}` : ''}`);
+    if (g.more) lines.push(`  ${g.more.text} → ${g.more.href}`);
+  }
   return lines.join('\n');
 }
 

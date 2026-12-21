@@ -21,6 +21,9 @@ import {
   ensurePlatformSchema,
   loadHooks,
   parseQuery,
+  searchApp,
+  type QueryIssue,
+  type SearchGroup,
   ValidationError,
   isUuid,
   type Ctx,
@@ -189,7 +192,7 @@ export function registerDataTools(
     'data',
     {
       description:
-        'As app user: list (query a=b&sort=-x), get, insert, update (+version), transition, comment (values.body), import (csv); id or key; real DB: proposals (+reason).',
+        'As user: list (query a=b&sort=-x&q=words; object *: all), get, insert, update (+version), transition, comment (values.body), import (csv); id/key; real DB: proposals (+reason).',
       inputSchema: {
         op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'comment', 'import']),
         object: z.string(),
@@ -222,6 +225,29 @@ interface DataArgs {
   reason?: string | undefined;
 }
 
+/** `data list` over `object: *`: per object its total, then one line per hit. */
+function searchText(model: SpecModel, r: SearchGroup[] | QueryIssue[]): CliResult {
+  if (r.length && 'code' in r[0]!)
+    return {
+      code: 1,
+      stdout: (r as QueryIssue[]).map((i) => `${i.target} ${i.code} ${i.message}`).join('\n'),
+      stderr: '',
+    };
+  const groups = r as SearchGroup[];
+  if (!groups.length) return ok('no matches (query q=<words> searches every object)');
+  return ok(
+    groups
+      .flatMap((g) => [
+        `${g.object}: ${g.total} total`,
+        ...g.hits.map(
+          (h) =>
+            `  ${h.id} ${h.record_name === h.id ? '' : `${h.record_name} `}${h.title}${h.match ? ` (${h.match.field}: ${h.match.text})` : ''}`,
+        ),
+      ])
+      .join('\n'),
+  );
+}
+
 async function dataCall(
   opts: DataOptions,
   env: Record<string, string | undefined>,
@@ -229,7 +255,10 @@ async function dataCall(
 ): Promise<CliResult> {
   const { model, diagnostics } = await loadSpecDir(opts.dir);
   if (!model) return fail(`spec has ${diagnostics.length} error(s)`, 'call check');
-  const o = model.objects.find((x) => x.name === a.object);
+  // `object: *` with `q=` searches every object (faz-16/02).
+  const all = a.object === '*';
+  if (all && a.op !== 'list') return fail('object * works with list only', 'list, query q=<words>');
+  const o = all ? model.objects[0] : model.objects.find((x) => x.name === a.object);
   if (!o)
     return fail(
       `unknown object '${a.object}'`,
@@ -309,6 +338,11 @@ async function dataCall(
       }
       switch (a.op) {
         case 'list': {
+          if (all)
+            return searchText(
+              model,
+              await searchApp(svc, model, ctx, new URLSearchParams(a.query ?? '').get('q') ?? ''),
+            );
           const q = parseQuery(o, new URLSearchParams(a.query ?? 'limit=20'));
           if (Array.isArray(q))
             return {

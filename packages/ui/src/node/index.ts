@@ -2,6 +2,7 @@
 /** Node-only entry (`@specdesk/ui/node`): never imported by the browser bundle. */
 export { createRecordSource } from './record-source.js';
 export { loadProposals, type ProposalsViewModel } from '../model/proposals.js';
+export { loadSearch, type SearchViewModel } from '../model/search.js';
 export {
   addPeriods,
   loadDashboard,
@@ -47,6 +48,7 @@ export {
   renderInbox,
   renderIntegrations,
   renderProposals,
+  renderSearch,
   renderForm,
   renderList,
   renderNav,

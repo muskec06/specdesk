@@ -1,0 +1,6 @@
+[search "alpha"] 3 in 2 object(s)
+Purchase Request (2)
+  Alpha 5 · PR-2027-00005
+  Alpha 4 · PR-2027-00004
+Contact (1)
+  Bravo 3 · Job title: Alpha 3

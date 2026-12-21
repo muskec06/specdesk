@@ -317,8 +317,8 @@ describe('search', () => {
     expect(doc.search).toEqual(['kind', 'name']);
     expect(searchFields(doc)).toEqual(['kind', 'name']);
     expect(searchFields(load('title_field: kind').model!.objects[0]!)).toEqual([
-      'record_name',
       'kind',
+      'record_name',
       'name',
     ]);
   });

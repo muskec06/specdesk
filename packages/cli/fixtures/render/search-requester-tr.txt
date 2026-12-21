@@ -1,0 +1,20 @@
+[search "a"] 15 in 4 object(s)
+Satınalma Talebi (4)
+  Alpha 5 · PR-2027-00005
+  Alpha 4 · PR-2027-00004
+  Cedar 2 · PR-2027-00002
+  Cedar 1 · PR-2027-00001
+Kişi (5)
+  Delta 4
+  Bravo 3
+  Grove 5 · E-posta: ember5@example.com
+  Grove 2 · E-posta: ember2@example.com
+  Fjord 1 · E-posta: iris1@example.com
+Malzeme (2)
+  Harbor 5
+  Cedar 4
+Tedarikçi (4)
+  SUP-004 · SUP-00004 · Vergi No: TAX-004
+  SUP-003 · SUP-00003 · Vergi No: TAX-003
+  SUP-002 · SUP-00002 · Vergi No: TAX-002
+  SUP-001 · SUP-00001 · Vergi No: TAX-001

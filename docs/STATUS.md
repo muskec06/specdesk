@@ -36,7 +36,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01a-search-query](steps/faz-16/01a-search-query.md) | done | d3e569d |
 | [01b-search-ui](steps/faz-16/01b-search-ui.md) | done | bcbd899 |
-| [02-global-search](steps/faz-16/02-global-search.md) | pending | |
+| [02a-search-api](steps/faz-16/02a-search-api.md) | pending | |
+| [02b-search-palette](steps/faz-16/02b-search-palette.md) | pending | |
 | [03-personal-views](steps/faz-16/03-personal-views.md) | pending | |
 | [04-proposal-followups](steps/faz-16/04-proposal-followups.md) | pending | |
 | [05-search-eval](steps/faz-16/05-search-eval.md) | pending | |

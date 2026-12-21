@@ -166,7 +166,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'explain',
     {
-      description: 'Explain a code and its fix (no code: list all).',
+      description: 'Explain a code and fix (none: list all).',
       inputSchema: { code: z.string().optional() },
       annotations: { readOnlyHint: true },
     },

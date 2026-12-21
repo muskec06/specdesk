@@ -331,7 +331,7 @@ export function registerWriteTools(
   server.registerTool(
     'spec_write',
     {
-      description: 'Write app.yaml, objects/*.yaml or views/*.yaml (empty deletes); returns check.',
+      description: 'Write app.yaml, objects/*.yaml, views/*.yaml (empty deletes); returns check.',
       inputSchema: {
         path: z.string(),
         yaml: z.string(),

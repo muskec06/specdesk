@@ -181,6 +181,29 @@ describe('REST API', () => {
     expect(agg.body['data']).toEqual([{ key: null, values: [2] }]);
   });
 
+  it('searches across objects with /_search (faz-16/02)', async () => {
+    const groups = async (as: string, qs: string) =>
+      (await call(as, 'GET', `/_search?${qs}`)).body['data'] as {
+        object: string;
+        total: number;
+        hits: { title: string; match?: { field: string; text: string } }[];
+      }[];
+    const steel = await groups('buyer', 'q=steel');
+    expect(steel.map((g) => [g.object, g.total, g.hits.map((h) => h.title)])).toEqual([
+      ['item', 2, ['Steel nut', 'Steel bolt M8']], // both start with it: newest first
+    ]);
+    expect((await groups('buyer', 'q=steel&limit=1'))[0]!.hits).toHaveLength(1);
+    expect((await groups('buyer', 'q=q-3'))[0]!.hits[0]).toMatchObject({
+      title: 'Steel nut',
+      match: { field: 'item_code', text: 'Q-3' },
+    });
+    expect(await groups('other', 'q=steel')).toEqual([]);
+    expect(await groups('buyer', 'q=%20')).toEqual([]);
+    expect(firstError(await call('buyer', 'GET', '/_search?q=x&limit=99'))).toBe(
+      "422 limit QL005 invalid limit '99'",
+    );
+  });
+
   it('maps errors to status codes with hints', async () => {
     const v = await call('buyer', 'POST', '/item', { item_name: 'x' });
     expect(v.status).toBe(422);

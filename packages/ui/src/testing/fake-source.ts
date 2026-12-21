@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** An in-memory AppSource for UI tests: canned records, simple eq filters, sort and paging. */
-import { acceptsFile, formatSize, searchFields, type SpecModel } from '@specdesk/spec/browser';
+import { acceptsFile, can, formatSize, searchFields, type SpecModel } from '@specdesk/spec/browser';
 import { isSeq, parseDocument, type Scalar, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
 import type {
@@ -19,6 +19,7 @@ import {
   type TimelineEvent,
   type LiveChange,
   type ProposalItem,
+  type SearchGroupItem,
   type LiveHandlers,
   type DocLike,
   type ImportResult,
@@ -337,6 +338,26 @@ export function fakeSource(o: FakeOptions): FakeSource {
     return p;
   };
   const src: FakeSource = {
+    search(q: string, limit = 5) {
+      src.calls.push(`_search?q=${q}`);
+      const p = new URLSearchParams({ q });
+      const out: SearchGroupItem[] = [];
+      for (const def of o.model.objects) {
+        if (!searchFields(def).length || !can(def, o.roles, 'read')) continue;
+        const rows = filtered(records[def.name] ?? [], p, searchOf(def.name));
+        if (!rows.length) continue;
+        out.push({
+          object: def.name,
+          total: rows.length,
+          hits: rows.slice(0, limit).map((d) => ({
+            id: d.id,
+            title: String((def.title_field && d[def.title_field]) || d.record_name || d.id),
+            record_name: String(d.record_name ?? d.id),
+          })),
+        });
+      }
+      return Promise.resolve(out);
+    },
     proposalStore: o.proposals ?? [],
     ...(o.proposals
       ? {
