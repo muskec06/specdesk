@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04b-live-ticket
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-search-eval
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-21-faz-16-ara.md](reports/2026-12-21-faz-16-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 
@@ -41,11 +41,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-views-api](steps/faz-16/03a-views-api.md) | done | 8350178 |
 | [03b-views-ui](steps/faz-16/03b-views-ui.md) | done | 68af36f |
 | [04a-proposal-notices](steps/faz-16/04a-proposal-notices.md) | done | 4d7e90b |
-| [04b-live-ticket](steps/faz-16/04b-live-ticket.md) | pending | |
+| [04b-live-ticket](steps/faz-16/04b-live-ticket.md) | done | e36c90c |
 | [05-search-eval](steps/faz-16/05-search-eval.md) | pending | |
 | [06-phase-16-close](steps/faz-16/06-phase-16-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-16/04b-live-ticket — done (e36c90c)
+- Has: core platform `liveTicket(tokenId, ttl)`, `resolveTicket(ticket, now)` (stateless HMAC keyed by token_hash, `LIVE_TICKET_SECONDS` 60), shared `lookup`; server POST /_live/ticket (agent keys too), `/_live?ticket=` only, AU013; ui `liveStream(url | () => Promise<string>)`, the HTTP source with a token uses tickets
+- Next step uses: core data/search.ts `searchApp`, records.ts `q=` condition, evals/ for the search eval
+- Run: `npx vitest run packages/server/src/live.test.ts packages/ui/src/model/live.test.ts`
+- Decision: D-190 (stateless tickets, not single-use); interim report docs/reports/2026-12-21-faz-16-ara-2.md
+- Open: a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes
 
 ### faz-16/04a-proposal-notices — done (4d7e90b)
 - Has: core proposals.ts `notifyDeciders` (ProposalServices.notifier; members who pass `mayDecide`, one notice "X proposes …" → /_proposals; agent key owner included); server wires the app notifier (email with the outbox); ui proposals.tsx selection (checkbox, X key), toolbar "Approve N"/"Reject N", `useDecide().approveMany/rejectMany` (one call each, failures listed)
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: nothing new; proposals code (core proposals.ts, ui proposals.tsx) for 16/04
 - Run: `npx vitest run packages/ui/src/app/columns.test.tsx`
 - Open: a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes (trim before adding)
-
-### faz-16/03a-views-api — done (8350178)
-- Has: core saved-filters.ts (columns/density, `setDefault`, `clearDefault`, `dropped`), schema 11 (saved_filters.columns|density, sd_core.list_defaults); routes POST /_views/filters/:id/default, DELETE /_views/default?object=; ui views.ts `appliedView`, `effectiveQuery`, `listColumns`, ListViewModel.applied|density, Column.width; DataSource set/clearDefaultFilter (HTTP, node, fake); render `(default)`, density, dropped notice
-- Next step uses: `source.updateFilter(id, {columns, density})`, `source.saveFilter({..., columns})`, `setDefaultFilter`/`clearDefaultFilter`; vm.applied, vm.columns[].width, vm.density; list-tools.tsx SavedFilters
-- Run: `npx vitest run packages/core/src/data/saved-filters.test.ts packages/ui/src/app/list.test.tsx`
-- Decision: D-188
-- Open: the list page shows the view's columns but has no chooser yet and ignores widths/density (03b)
 
 ## Tried and dropped
 - (none)

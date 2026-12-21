@@ -27,3 +27,10 @@ Older handoff notes of Phase 16 (moved from STATUS.md).
 - Next step uses: model/views.ts `savedKey`, core data/saved-filters.ts (`SavedFilter`), ui app/list.tsx columns (`vm.columns`), SavedFilters in list-tools.tsx
 - Run: `npx vitest run packages/ui/src/app/app.test.tsx`
 - Report: docs/reports/2026-12-21-faz-16-ara.md
+
+### faz-16/03a-views-api — done (8350178)
+- Has: core saved-filters.ts (columns/density, `setDefault`, `clearDefault`, `dropped`), schema 11 (saved_filters.columns|density, sd_core.list_defaults); routes POST /_views/filters/:id/default, DELETE /_views/default?object=; ui views.ts `appliedView`, `effectiveQuery`, `listColumns`, ListViewModel.applied|density, Column.width; DataSource set/clearDefaultFilter (HTTP, node, fake); render `(default)`, density, dropped notice
+- Next step uses: `source.updateFilter(id, {columns, density})`, `source.saveFilter({..., columns})`, `setDefaultFilter`/`clearDefaultFilter`; vm.applied, vm.columns[].width, vm.density; list-tools.tsx SavedFilters
+- Run: `npx vitest run packages/core/src/data/saved-filters.test.ts packages/ui/src/app/list.test.tsx`
+- Decision: D-188
+- Open: the list page shows the view's columns but has no chooser yet and ignores widths/density (03b)
