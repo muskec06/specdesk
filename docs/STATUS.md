@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-search-eval
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-21-faz-16-ara.md](reports/2026-12-21-faz-16-ara.md)
+**Next step:** 06-phase-16-close
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-21-faz-16-ara-2.md](reports/2026-12-21-faz-16-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 
 ## Phases
@@ -42,10 +42,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03b-views-ui](steps/faz-16/03b-views-ui.md) | done | 68af36f |
 | [04a-proposal-notices](steps/faz-16/04a-proposal-notices.md) | done | 4d7e90b |
 | [04b-live-ticket](steps/faz-16/04b-live-ticket.md) | done | e36c90c |
-| [05-search-eval](steps/faz-16/05-search-eval.md) | pending | |
+| [05-search-eval](steps/faz-16/05-search-eval.md) | done | 6334a47 |
 | [06-phase-16-close](steps/faz-16/06-phase-16-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-16/05-search-eval — done (6334a47)
+- Has: records.ts `haystack` (search fields matched as one text, D-191); scripts/bench.mjs seeds 100k suppliers too, six search cases with checked hit counts, p95 held to 200 ms (local: search p95 96–137 ms); `data seed` reruns and handles unique fields; eval task `find-records` (Sonnet 2/2, 7–9 calls), replay `$id:<text>`; llms.txt names search
+- Next step uses: reports/TEMPLATE.md, packages/evals/results/README.md, PROJECT.md for the next phase
+- Run: `DATABASE_URL=… node scripts/bench.mjs`; `npx vitest run packages/evals -t find-records`
+- Decision: D-191 (no search index yet; pg_trgm on the joined text is the next step)
+- Open: a proposal's field names are not checked until approval; a field named `q` cannot be filtered; llms.txt 4092/4096, MCP tools list 4899/4900 bytes
 
 ### faz-16/04b-live-ticket — done (e36c90c)
 - Has: core platform `liveTicket(tokenId, ttl)`, `resolveTicket(ticket, now)` (stateless HMAC keyed by token_hash, `LIVE_TICKET_SECONDS` 60), shared `lookup`; server POST /_live/ticket (agent keys too), `/_live?ticket=` only, AU013; ui `liveStream(url | () => Promise<string>)`, the HTTP source with a token uses tickets
@@ -60,12 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/proposals.test.ts packages/ui/src/app/proposals.test.tsx`
 - Decision: D-189 (deciders notified at propose time; bulk decide is per-item calls)
 - Open: step 04 split into 04a/04b; a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes
-
-### faz-16/03b-views-ui — done (68af36f)
-- Has: ui app/columns.tsx (`ColumnChooser`: show/hide, reorder by drag or Alt+↑/↓, density; `ResizeHandle`: drag or ←/→ 16px, 40–800); list.tsx draft state (`ListDraft`, widths kept out of the query key), th/td widths, density padding, `data-density`; list-tools.tsx SavedFilters: Save as view, Update, Reset, Make default, Clear default, dropped notice
-- Next step uses: nothing new; proposals code (core proposals.ts, ui proposals.tsx) for 16/04
-- Run: `npx vitest run packages/ui/src/app/columns.test.tsx`
-- Open: a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes (trim before adding)
 
 ## Tried and dropped
 - (none)

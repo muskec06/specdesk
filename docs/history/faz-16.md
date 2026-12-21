@@ -34,3 +34,9 @@ Older handoff notes of Phase 16 (moved from STATUS.md).
 - Run: `npx vitest run packages/core/src/data/saved-filters.test.ts packages/ui/src/app/list.test.tsx`
 - Decision: D-188
 - Open: the list page shows the view's columns but has no chooser yet and ignores widths/density (03b)
+
+### faz-16/03b-views-ui — done (68af36f)
+- Has: ui app/columns.tsx (`ColumnChooser`: show/hide, reorder by drag or Alt+↑/↓, density; `ResizeHandle`: drag or ←/→ 16px, 40–800); list.tsx draft state (`ListDraft`, widths kept out of the query key), th/td widths, density padding, `data-density`; list-tools.tsx SavedFilters: Save as view, Update, Reset, Make default, Clear default, dropped notice
+- Next step uses: nothing new; proposals code (core proposals.ts, ui proposals.tsx) for 16/04
+- Run: `npx vitest run packages/ui/src/app/columns.test.tsx`
+- Open: a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes (trim before adding)
