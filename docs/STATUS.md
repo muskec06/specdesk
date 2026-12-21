@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04a-proposal-notices
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04b-live-ticket
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-21-faz-16-ara.md](reports/2026-12-21-faz-16-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 
@@ -40,12 +40,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-search-palette](steps/faz-16/02b-search-palette.md) | done | 505e8e9 |
 | [03a-views-api](steps/faz-16/03a-views-api.md) | done | 8350178 |
 | [03b-views-ui](steps/faz-16/03b-views-ui.md) | done | 68af36f |
-| [04a-proposal-notices](steps/faz-16/04a-proposal-notices.md) | pending | |
+| [04a-proposal-notices](steps/faz-16/04a-proposal-notices.md) | done | 4d7e90b |
 | [04b-live-ticket](steps/faz-16/04b-live-ticket.md) | pending | |
 | [05-search-eval](steps/faz-16/05-search-eval.md) | pending | |
 | [06-phase-16-close](steps/faz-16/06-phase-16-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-16/04a-proposal-notices — done (4d7e90b)
+- Has: core proposals.ts `notifyDeciders` (ProposalServices.notifier; members who pass `mayDecide`, one notice "X proposes …" → /_proposals; agent key owner included); server wires the app notifier (email with the outbox); ui proposals.tsx selection (checkbox, X key), toolbar "Approve N"/"Reject N", `useDecide().approveMany/rejectMany` (one call each, failures listed)
+- Next step uses: server live route (`/_live`, createLiveHub), auth.ts bearer handling, ui http source `live()`
+- Run: `npx vitest run packages/core/src/data/proposals.test.ts packages/ui/src/app/proposals.test.tsx`
+- Decision: D-189 (deciders notified at propose time; bulk decide is per-item calls)
+- Open: step 04 split into 04a/04b; a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes
 
 ### faz-16/03b-views-ui — done (68af36f)
 - Has: ui app/columns.tsx (`ColumnChooser`: show/hide, reorder by drag or Alt+↑/↓, density; `ResizeHandle`: drag or ←/→ 16px, 40–800); list.tsx draft state (`ListDraft`, widths kept out of the query key), th/td widths, density padding, `data-density`; list-tools.tsx SavedFilters: Save as view, Update, Reset, Make default, Clear default, dropped notice
@@ -59,12 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/saved-filters.test.ts packages/ui/src/app/list.test.tsx`
 - Decision: D-188
 - Open: the list page shows the view's columns but has no chooser yet and ignores widths/density (03b)
-
-### faz-16/02b-search-palette — done (505e8e9)
-- Has: ui app/palette.tsx (sections: recent, commands, record groups with "All N"; 200 ms settle; `aria-busy` while searching), model/recent.ts (`recentRecords`, `rememberRecord`, per user in localStorage), form.tsx remembers opened records; i18n `palette.recent|commands|searching`
-- Next step uses: model/views.ts `savedKey`, core data/saved-filters.ts (`SavedFilter`), ui app/list.tsx columns (`vm.columns`), SavedFilters in list-tools.tsx
-- Run: `npx vitest run packages/ui/src/app/app.test.tsx`
-- Report: docs/reports/2026-12-21-faz-16-ara.md
 
 ## Tried and dropped
 - (none)

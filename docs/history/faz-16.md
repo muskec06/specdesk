@@ -21,3 +21,9 @@ Older handoff notes of Phase 16 (moved from STATUS.md).
 - Run: `npx vitest run packages/core/src/data/search.test.ts packages/server/src/app.test.ts`
 - Decision: D-187 (one q= per readable object; title first in default search fields)
 - Open: MCP tools list at 4899/4900 bytes; next agent-facing change must trim first
+
+### faz-16/02b-search-palette — done (505e8e9)
+- Has: ui app/palette.tsx (sections: recent, commands, record groups with "All N"; 200 ms settle; `aria-busy` while searching), model/recent.ts (`recentRecords`, `rememberRecord`, per user in localStorage), form.tsx remembers opened records; i18n `palette.recent|commands|searching`
+- Next step uses: model/views.ts `savedKey`, core data/saved-filters.ts (`SavedFilter`), ui app/list.tsx columns (`vm.columns`), SavedFilters in list-tools.tsx
+- Run: `npx vitest run packages/ui/src/app/app.test.tsx`
+- Report: docs/reports/2026-12-21-faz-16-ara.md
