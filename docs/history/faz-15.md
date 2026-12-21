@@ -95,3 +95,9 @@ Older handoff notes of Phase 15 (moved from STATUS.md).
 - Run: `npx vitest run packages/ui/src/app/proposals.test.tsx packages/evals/src/harness.test.ts -t triage`
 - Decision: D-184.
 - Open: no notification to approvers when a proposal arrives; llms.txt is at 4091/4096 bytes and does not mention proposals.
+
+### faz-15/06-phase-15-close — done (see log)
+- Has: docs/reports/2026-12-20-faz-15-faz-sonu.md; Phase 15 table and older notes in docs/history/faz-15.md; PROJECT.md §5 Phase 16; D-185
+- Next step uses: docs/steps/faz-16/01..06; spec schema.ts (object `search`), core data/query.ts (ListQuery), platform migration plan, ui app/list.tsx
+- Run: pnpm test
+- Open: release decisions (docs/RELEASE.md); approver notification for proposals; live updates with token auth
