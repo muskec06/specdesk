@@ -29,6 +29,8 @@ Phase 16 (search and views):
 - `/api/v1/_search?q=<words>` searches every object the caller may read (row rules and key
   limits apply): a few hits per object, best title matches first; `render --text
   /_search?q=` and MCP `data` list with `object: *`.
+- The command palette (Ctrl/Cmd+K) finds records under the commands, grouped by object with
+  "All N" to the object's list, and shows recently opened records when its box is empty.
 - A search box above every list (`/` focuses it, Esc clears it); link pickers search with
   `q=` too.
 

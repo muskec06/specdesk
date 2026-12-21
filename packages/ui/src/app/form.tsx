@@ -10,6 +10,7 @@ import { Dialog, DropdownMenu } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
 import { formatValue } from '../model/format.js';
 import { printViews } from '../model/print.js';
+import { rememberRecord } from '../model/recent.js';
 import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
 import {
   formView,
@@ -257,6 +258,10 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
         },
       )
     : undefined;
+  const recentTitle = vm?.id ? vm.title : undefined;
+  useEffect(() => {
+    if (id && recentTitle) rememberRecord(me.user.id, { object, id, title: recentTitle });
+  }, [me.user.id, object, id, recentTitle]);
   const defOf = (name: string) => def.fields.find((x) => x.name === name)!;
   const apiValue = (name: string, v: unknown) => {
     const fd = defOf(name);

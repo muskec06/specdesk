@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { can } from '@specdesk/spec/browser';
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { can, type SpecModel } from '@specdesk/spec/browser';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Dialog } from '../components/overlays.js';
-import { label, t } from '../i18n.js';
+import { label, t, type Lang } from '../i18n.js';
+import { recentRecords } from '../model/recent.js';
+import { searchGroups } from '../model/search.js';
 import { navigation } from '../model/views.js';
 import { useApp } from './context.js';
 
@@ -53,6 +56,30 @@ export function useCommands(): Command[] {
   }, [model, me.roles, lang, source]);
 }
 
+/** One row of the palette: a command, a record or "All N" of an object (faz-16/02b). */
+interface Entry {
+  id: string;
+  title: string;
+  sub?: string;
+  href: string;
+}
+
+interface Section {
+  /** Heading; the commands have none. */
+  label?: string;
+  entries: Entry[];
+}
+
+/** The search box text once typing pauses. */
+function useSettled(text: string, ms = 200): string {
+  const [settled, setSettled] = useState(text);
+  useEffect(() => {
+    const h = setTimeout(() => setSettled(text), ms);
+    return () => clearTimeout(h);
+  }, [text, ms]);
+  return settled;
+}
+
 export function CommandPalette({
   open,
   onOpenChange,
@@ -60,16 +87,56 @@ export function CommandPalette({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
-  const { lang } = useApp();
+  const { lang, source, model, me } = useApp();
   const commands = useCommands();
   const navigate = useNavigate();
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
   const q = text.trim().toLocaleLowerCase(lang);
-  const shown = q ? commands.filter((c) => c.title.toLocaleLowerCase(lang).includes(q)) : commands;
-  const current = Math.min(active, Math.max(0, shown.length - 1));
+  const settled = useSettled(text.trim());
+  const found = useQuery({
+    queryKey: ['search', settled, lang],
+    enabled: open && settled !== '' && source.search !== undefined,
+    queryFn: async () => searchGroups(model, await source.search!(settled), settled, lang),
+  });
 
-  const run = (c: Command | undefined): void => {
+  const sections: Section[] = [];
+  if (!q) {
+    const recent = open ? recentRecords(me.user.id) : [];
+    if (recent.length)
+      sections.push({
+        label: t('palette.recent', lang),
+        entries: recent.map((r) => ({
+          id: `recent:${r.object}:${r.id}`,
+          title: r.title,
+          sub: objectLabel(model, r.object, lang),
+          href: `/${r.object}/${r.id}`,
+        })),
+      });
+    sections.push({ entries: commands });
+  } else {
+    const matching = commands.filter((c) => c.title.toLocaleLowerCase(lang).includes(q));
+    if (matching.length) sections.push({ entries: matching });
+    if (settled.toLocaleLowerCase(lang) === q)
+      for (const g of found.data ?? [])
+        sections.push({
+          label: `${g.label} (${g.total})`,
+          entries: [
+            ...g.hits.map((h) => ({
+              id: `rec:${g.object}:${h.id}`,
+              title: h.title,
+              ...(h.sub ? { sub: h.sub } : {}),
+              href: h.href,
+            })),
+            ...(g.more ? [{ id: `more:${g.object}`, title: g.more.text, href: g.more.href }] : []),
+          ],
+        });
+  }
+  const shown = sections.flatMap((x) => x.entries);
+  const current = Math.min(active, Math.max(0, shown.length - 1));
+  const searching = q !== '' && (settled.toLocaleLowerCase(lang) !== q || found.isFetching);
+
+  const run = (c: Entry | undefined): void => {
     if (!c) return;
     onOpenChange(false);
     setText('');
@@ -83,6 +150,28 @@ export function CommandPalette({
     else if (e.key === 'Enter') run(shown[current]);
     else return;
     e.preventDefault();
+  };
+
+  let index = 0;
+  const option = (c: Entry) => {
+    const i = index++;
+    return (
+      <li
+        key={c.id}
+        id={`cmd-${c.id}`}
+        role="option"
+        aria-selected={i === current}
+        className={cn(
+          'flex cursor-pointer items-baseline gap-2 rounded-sd-sm px-2 py-1.5 text-sm',
+          i === current && 'bg-accent-soft',
+        )}
+        onMouseEnter={() => setActive(i)}
+        onClick={() => run(c)}
+      >
+        <span>{c.title}</span>
+        {c.sub ? <span className="truncate text-xs text-muted">{c.sub}</span> : null}
+      </li>
+    );
   };
 
   return (
@@ -103,28 +192,38 @@ export function CommandPalette({
         }}
         onKeyDown={onKey}
       />
-      <ul id="palette-list" role="listbox" className="mt-2 max-h-80 overflow-auto">
+      <div
+        id="palette-list"
+        role="listbox"
+        aria-busy={searching || undefined}
+        className="mt-2 max-h-80 overflow-auto"
+      >
         {shown.length === 0 ? (
-          <li className="p-2 text-sm text-muted">{t('palette.none', lang)}</li>
+          <p className="p-2 text-sm text-muted">
+            {t(searching ? 'palette.searching' : 'palette.none', lang)}
+          </p>
         ) : (
-          shown.map((c, i) => (
-            <li
-              key={c.id}
-              id={`cmd-${c.id}`}
-              role="option"
-              aria-selected={i === current}
-              className={cn(
-                'cursor-pointer rounded-sd-sm px-2 py-1.5 text-sm',
-                i === current && 'bg-accent-soft',
-              )}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => run(c)}
-            >
-              {c.title}
-            </li>
-          ))
+          sections.map((sec, k) =>
+            sec.label ? (
+              <ul key={sec.label} role="group" aria-label={sec.label}>
+                <li role="presentation" className="px-2 pt-2 text-xs font-medium text-muted">
+                  {sec.label}
+                </li>
+                {sec.entries.map(option)}
+              </ul>
+            ) : (
+              <ul key={`commands-${k}`} role="group" aria-label={t('palette.commands', lang)}>
+                {sec.entries.map(option)}
+              </ul>
+            ),
+          )
         )}
-      </ul>
+      </div>
     </Dialog>
   );
+}
+
+function objectLabel(model: SpecModel, object: string, lang: Lang): string {
+  const def = model.objects.find((o) => o.name === object);
+  return def ? label(def.label, lang) : object;
 }

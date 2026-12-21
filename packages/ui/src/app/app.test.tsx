@@ -176,7 +176,50 @@ describe('command palette', () => {
     expect(await screen.findByRole('heading', { name: 'Purchase Order' })).toBeTruthy();
     await userEvent.keyboard('{Control>}k{/Control}');
     await userEvent.type(await screen.findByRole('combobox'), 'zzz');
-    expect(screen.getByText('No matching command')).toBeTruthy();
+    expect(await screen.findByText('No matching command or record')).toBeTruthy();
+  });
+
+  it('finds records under the commands and opens them (faz-16/02b)', async () => {
+    const records = {
+      supplier: Array.from({ length: 7 }, (_, i) => ({
+        id: `s${i + 1}`,
+        record_name: `SUP-0000${i + 1}`,
+        version: 1,
+        supplier_name: i ? `Bolt maker ${i + 1}` : 'Acme bolts',
+      })),
+    };
+    const source = fakeSource({ model, roles: ['buyer'], signedIn: true, records });
+    render(<App source={source} initialPath="/" />);
+    await screen.findByRole('heading', { name: /Welcome/ });
+    await userEvent.keyboard('{Control>}k{/Control}');
+    await userEvent.type(await screen.findByRole('combobox'), 'bolt');
+    const group = await screen.findByRole('group', { name: 'Supplier (7)' });
+    const names = within(group)
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(names).toEqual([
+      'Bolt maker 2SUP-00002',
+      'Bolt maker 3SUP-00003',
+      'Bolt maker 4SUP-00004',
+      'Bolt maker 5SUP-00005',
+      'Bolt maker 6SUP-00006',
+      'All 7',
+    ]);
+    expect(source.calls).toContain('_search?q=bolt');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(await screen.findByRole('heading', { name: 'Bolt maker 3' })).toBeTruthy();
+
+    // The record opened is the first recent one when the palette opens empty.
+    await userEvent.keyboard('{Control>}k{/Control}');
+    const recent = await screen.findByRole('group', { name: 'Recently opened' });
+    expect(
+      within(recent)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Bolt maker 3Supplier']);
+    await userEvent.type(screen.getByRole('combobox'), 'bolt');
+    await userEvent.click(await screen.findByRole('option', { name: 'All 7' }));
+    expect(await screen.findByRole('searchbox')).toHaveProperty('value', 'bolt');
   });
 });
 
