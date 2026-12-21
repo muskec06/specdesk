@@ -27,6 +27,8 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/_views/filters` | Save a list filter |
 | PATCH | `/api/v1/_views/filters/{id}` | Rename, change or share one of your saved filters |
 | DELETE | `/api/v1/_views/filters/{id}` | Delete one of your saved filters |
+| POST | `/api/v1/_views/filters/{id}/default` | Make a saved filter (yours or shared) your default list view of its object |
+| DELETE | `/api/v1/_views/default` | Back to the spec's list view for an object |
 | GET | `/api/v1/_notifications` | Your notifications, unread first, newest first |
 | GET | `/api/v1/_search` | Search every object you may read (faz-16/02); best title matches first |
 | GET | `/api/v1/_proposals` | Proposals on records you may read, newest first (faz-15/05a) |

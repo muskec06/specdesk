@@ -9,6 +9,9 @@ import {
   type Hooks,
   type PdfRenderer,
   createSavedFilters,
+  type SavedFilterInput,
+  type ViewColumn,
+  type Density,
   createComments,
   createAssignments,
   createProposals,
@@ -181,6 +184,14 @@ function versionOf(req: FastifyRequest, body: Record<string, unknown>): number |
   if (typeof body['version'] === 'number') return body['version'];
   const m = /^(?:W\/)?"?(\d+)"?$/.exec(String(req.headers['if-match'] ?? '').trim());
   return m ? Number(m[1]) : undefined;
+}
+
+/** Columns and density of a saved view as sent (null clears them); checked by the service. */
+function viewPart(b: Record<string, unknown>): Pick<SavedFilterInput, 'columns' | 'density'> {
+  const out: Pick<SavedFilterInput, 'columns' | 'density'> = {};
+  if (b['columns'] !== undefined) out.columns = b['columns'] as (ViewColumn | string)[] | null;
+  if (b['density'] !== undefined) out.density = b['density'] as Density | null;
+  return out;
 }
 
 function bodyObject(req: FastifyRequest): Record<string, unknown> {
@@ -554,16 +565,25 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           name: String(b['name'] ?? ''),
           query: String(b['query'] ?? ''),
           ...(b['shared'] === undefined ? {} : { shared: b['shared'] as boolean }),
+          ...viewPart(b),
         });
         return reply.code(201).send({ data: f });
       });
       api.patch<{ Params: { id: string } }>('/_views/filters/:id', async (req) => {
         const b = bodyObject(req);
-        const patch: { name?: string; query?: string; shared?: boolean } = {};
+        const patch: Partial<Omit<SavedFilterInput, 'object'>> = viewPart(b);
         if (b['name'] !== undefined) patch.name = String(b['name']);
         if (b['query'] !== undefined) patch.query = String(b['query']);
         if (b['shared'] !== undefined) patch.shared = b['shared'] as boolean;
         return { data: await filters.update(req.ctx, req.params.id, patch) };
+      });
+      // A user's default list view (faz-16/03a): any filter they see, or none.
+      api.post<{ Params: { id: string } }>('/_views/filters/:id/default', async (req) => ({
+        data: await filters.setDefault(req.ctx, req.params.id),
+      }));
+      api.delete<{ Querystring: { object?: string } }>('/_views/default', async (req, reply) => {
+        await filters.clearDefault(req.ctx, String(req.query.object ?? ''));
+        return reply.code(204).send();
       });
       api.delete<{ Params: { id: string } }>('/_views/filters/:id', async (req, reply) => {
         await filters.remove(req.ctx, req.params.id);

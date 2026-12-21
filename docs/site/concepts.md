@@ -37,6 +37,11 @@ per object (`render --text /_search?q=...`; MCP `data` list with `object: *`). T
 palette (Ctrl/Cmd+K) shows those hits under its commands and, when empty, the records you
 opened last.
 
+A saved filter can also keep the list's columns (order, width) and density: it is then a
+list view. Each user may make one view, their own or a shared one, the default of an
+object's list; it applies when the list opens without a query, and the spec's view stays
+the fallback. A column the spec no longer has is left out and the list says so.
+
 ## Permissions
 
 Each object lists what each role may do:

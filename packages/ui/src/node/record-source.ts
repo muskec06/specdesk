@@ -147,6 +147,8 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
     filters: (object) => wrap(async () => (ctx.userId ? saved.list(ctx, object) : [])),
     saveFilter: (input) => wrap(() => saved.create(ctx, input)),
     updateFilter: (id, patch) => wrap(() => saved.update(ctx, id, patch)),
+    setDefaultFilter: (id) => wrap(() => saved.setDefault(ctx, id)),
+    clearDefaultFilter: (object) => wrap(() => saved.clearDefault(ctx, object)),
     deleteFilter: (id) => wrap(() => saved.remove(ctx, id)),
     notifications: (opts = {}) => wrap(async () => (ctx.userId ? inbox.list(ctx, opts) : [])),
     unreadCount: () => wrap(async () => (ctx.userId ? inbox.unread(ctx) : 0)),

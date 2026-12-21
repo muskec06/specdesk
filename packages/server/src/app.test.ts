@@ -343,6 +343,35 @@ describe('saved filters API', () => {
     expect((await call('buyer', 'DELETE', `/_views/filters/${id}`)).status).toBe(204);
     expect(await names('requester')).toEqual([]);
   });
+
+  it('saves list views with columns and a default per user (faz-16/03a)', async () => {
+    const v = await call('buyer', 'POST', '/_views/filters', {
+      object: 'item',
+      name: 'Codes',
+      query: 'sort=item_code',
+      columns: ['item_code', { field: 'item_name', width: 240 }],
+      density: 'compact',
+      shared: true,
+    });
+    expect(v.status).toBe(201);
+    const id = (v.body['data'] as { id: string }).id;
+    expect(
+      firstError(
+        await call('buyer', 'PATCH', `/_views/filters/${id}`, { columns: ['lines', 'nope'] }),
+      ),
+    ).toBe("422 filter.columns PL008 'lines' is not a column of item");
+    const d = await call('requester', 'POST', `/_views/filters/${id}/default`);
+    expect(d.body['data']).toMatchObject({ default: true, mine: false, density: 'compact' });
+    const list = async (as: string) =>
+      (await call(as, 'GET', '/_views/filters?object=item')).body['data'] as {
+        name: string;
+        default: boolean;
+      }[];
+    expect((await list('requester')).find((f) => f.name === 'Codes')?.default).toBe(true);
+    expect((await list('buyer')).find((f) => f.name === 'Codes')?.default).toBe(false);
+    expect((await call('requester', 'DELETE', '/_views/default?object=item')).status).toBe(204);
+    expect((await list('requester')).find((f) => f.name === 'Codes')?.default).toBe(false);
+  });
 });
 
 describe('aggregate API', () => {

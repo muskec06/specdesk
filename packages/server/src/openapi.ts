@@ -869,6 +869,19 @@ const AUTH_PATHS: Json = {
   },
 };
 
+const VIEW_COLUMNS: Json = {
+  type: ['array', 'null'],
+  description: 'a view (faz-16/03a): columns in order; null = the spec view columns',
+  items: {
+    type: 'object',
+    required: ['field'],
+    properties: {
+      field: { type: 'string' },
+      width: { type: 'integer', minimum: 40, maximum: 800 },
+    },
+  },
+};
+
 const SAVED_FILTER: Json = {
   type: 'object',
   properties: {
@@ -878,6 +891,15 @@ const SAVED_FILTER: Json = {
     query: { type: 'string', description: 'list query without paging, e.g. status=draft' },
     shared: { type: 'boolean' },
     mine: { type: 'boolean', readOnly: true },
+    columns: VIEW_COLUMNS,
+    density: { type: 'string', enum: ['comfortable', 'compact'] },
+    default: { type: 'boolean', readOnly: true, description: "the caller's default list view" },
+    dropped: {
+      type: 'array',
+      readOnly: true,
+      items: { type: 'string' },
+      description: 'columns the spec no longer has',
+    },
   },
 };
 
@@ -893,6 +915,8 @@ const filterBody = (required: string[]): Json => ({
           name: { type: 'string' },
           query: { type: 'string' },
           shared: { type: 'boolean', description: 'needs a role that may create the object' },
+          columns: VIEW_COLUMNS,
+          density: { type: ['string', 'null'], enum: ['comfortable', 'compact', null] },
         },
       },
     },
@@ -1163,6 +1187,27 @@ const VIEW_PATHS: Json = {
       tags: ['views'],
       summary: 'Delete one of your saved filters',
       responses: { '204': { description: 'Deleted' }, '401': ERRORS['401'], '404': ERRORS['404'] },
+    },
+  },
+  '/_views/filters/{id}/default': {
+    parameters: [ID_PARAM],
+    post: {
+      operationId: 'set_default_view',
+      tags: ['views'],
+      summary: 'Make a saved filter (yours or shared) your default list view of its object',
+      responses: {
+        '200': json({ type: 'object', properties: { data: SAVED_FILTER } }),
+        ...ERRORS,
+      },
+    },
+  },
+  '/_views/default': {
+    delete: {
+      operationId: 'clear_default_view',
+      tags: ['views'],
+      summary: "Back to the spec's list view for an object",
+      parameters: [{ name: 'object', in: 'query', required: true, schema: { type: 'string' } }],
+      responses: { '204': { description: 'Cleared' }, '401': ERRORS['401'] },
     },
   },
 };

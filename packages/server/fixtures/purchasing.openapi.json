@@ -698,6 +698,49 @@
                           "mine": {
                             "type": "boolean",
                             "readOnly": true
+                          },
+                          "columns": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "description": "a view (faz-16/03a): columns in order; null = the spec view columns",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "field"
+                              ],
+                              "properties": {
+                                "field": {
+                                  "type": "string"
+                                },
+                                "width": {
+                                  "type": "integer",
+                                  "minimum": 40,
+                                  "maximum": 800
+                                }
+                              }
+                            }
+                          },
+                          "density": {
+                            "type": "string",
+                            "enum": [
+                              "comfortable",
+                              "compact"
+                            ]
+                          },
+                          "default": {
+                            "type": "boolean",
+                            "readOnly": true,
+                            "description": "the caller's default list view"
+                          },
+                          "dropped": {
+                            "type": "array",
+                            "readOnly": true,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "columns the spec no longer has"
                           }
                         }
                       }
@@ -754,6 +797,40 @@
                   "shared": {
                     "type": "boolean",
                     "description": "needs a role that may create the object"
+                  },
+                  "columns": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "description": "a view (faz-16/03a): columns in order; null = the spec view columns",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "field"
+                      ],
+                      "properties": {
+                        "field": {
+                          "type": "string"
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 40,
+                          "maximum": 800
+                        }
+                      }
+                    }
+                  },
+                  "density": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "comfortable",
+                      "compact",
+                      null
+                    ]
                   }
                 }
               }
@@ -792,6 +869,49 @@
                         "mine": {
                           "type": "boolean",
                           "readOnly": true
+                        },
+                        "columns": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "description": "a view (faz-16/03a): columns in order; null = the spec view columns",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "field"
+                            ],
+                            "properties": {
+                              "field": {
+                                "type": "string"
+                              },
+                              "width": {
+                                "type": "integer",
+                                "minimum": 40,
+                                "maximum": 800
+                              }
+                            }
+                          }
+                        },
+                        "density": {
+                          "type": "string",
+                          "enum": [
+                            "comfortable",
+                            "compact"
+                          ]
+                        },
+                        "default": {
+                          "type": "boolean",
+                          "readOnly": true,
+                          "description": "the caller's default list view"
+                        },
+                        "dropped": {
+                          "type": "array",
+                          "readOnly": true,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "columns the spec no longer has"
                         }
                       }
                     }
@@ -866,6 +986,40 @@
                   "shared": {
                     "type": "boolean",
                     "description": "needs a role that may create the object"
+                  },
+                  "columns": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "description": "a view (faz-16/03a): columns in order; null = the spec view columns",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "field"
+                      ],
+                      "properties": {
+                        "field": {
+                          "type": "string"
+                        },
+                        "width": {
+                          "type": "integer",
+                          "minimum": 40,
+                          "maximum": 800
+                        }
+                      }
+                    }
+                  },
+                  "density": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "comfortable",
+                      "compact",
+                      null
+                    ]
                   }
                 }
               }
@@ -904,6 +1058,49 @@
                         "mine": {
                           "type": "boolean",
                           "readOnly": true
+                        },
+                        "columns": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "description": "a view (faz-16/03a): columns in order; null = the spec view columns",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "field"
+                            ],
+                            "properties": {
+                              "field": {
+                                "type": "string"
+                              },
+                              "width": {
+                                "type": "integer",
+                                "minimum": 40,
+                                "maximum": 800
+                              }
+                            }
+                          }
+                        },
+                        "density": {
+                          "type": "string",
+                          "enum": [
+                            "comfortable",
+                            "compact"
+                          ]
+                        },
+                        "default": {
+                          "type": "boolean",
+                          "readOnly": true,
+                          "description": "the caller's default list view"
+                        },
+                        "dropped": {
+                          "type": "array",
+                          "readOnly": true,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "columns the spec no longer has"
                         }
                       }
                     }
@@ -954,6 +1151,152 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/_views/filters/{id}/default": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "set_default_view",
+        "tags": [
+          "views"
+        ],
+        "summary": "Make a saved filter (yours or shared) your default list view of its object",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "object": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        "query": {
+                          "type": "string",
+                          "description": "list query without paging, e.g. status=draft"
+                        },
+                        "shared": {
+                          "type": "boolean"
+                        },
+                        "mine": {
+                          "type": "boolean",
+                          "readOnly": true
+                        },
+                        "columns": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "description": "a view (faz-16/03a): columns in order; null = the spec view columns",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "field"
+                            ],
+                            "properties": {
+                              "field": {
+                                "type": "string"
+                              },
+                              "width": {
+                                "type": "integer",
+                                "minimum": 40,
+                                "maximum": 800
+                              }
+                            }
+                          }
+                        },
+                        "density": {
+                          "type": "string",
+                          "enum": [
+                            "comfortable",
+                            "compact"
+                          ]
+                        },
+                        "default": {
+                          "type": "boolean",
+                          "readOnly": true,
+                          "description": "the caller's default list view"
+                        },
+                        "dropped": {
+                          "type": "array",
+                          "readOnly": true,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "columns the spec no longer has"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/_views/default": {
+      "delete": {
+        "operationId": "clear_default_view",
+        "tags": [
+          "views"
+        ],
+        "summary": "Back to the spec's list view for an object",
+        "parameters": [
+          {
+            "name": "object",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cleared"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           }
         }
       }

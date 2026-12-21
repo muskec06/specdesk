@@ -860,15 +860,38 @@ export function fakeSource(o: FakeOptions): FakeSource {
           ]),
         );
       }
-      const f: SavedFilter = { shared: false, ...input, id: `sf${++seq}`, mine: true };
+      const { columns, density, ...rest } = input;
+      const f: SavedFilter = {
+        shared: false,
+        ...rest,
+        ...(columns ? { columns } : {}),
+        ...(density ? { density } : {}),
+        id: `sf${++seq}`,
+        mine: true,
+      };
       src.saved.push(f);
       return Promise.resolve(f);
     },
     updateFilter(id, patch) {
       const f = src.saved.find((x) => x.id === id && x.mine);
       if (!f) return Promise.reject(new SourceError(404, []));
+      src.writes.push(`updateFilter ${id} ${JSON.stringify(patch)}`);
       Object.assign(f, patch);
+      if (patch.columns === null) delete f.columns;
+      if (patch.density === null) delete f.density;
       return Promise.resolve(f);
+    },
+    setDefaultFilter(id) {
+      src.writes.push(`setDefaultFilter ${id}`);
+      const f = src.saved.find((x) => x.id === id && (x.mine || x.shared));
+      if (!f) return Promise.reject(new SourceError(404, []));
+      for (const x of src.saved) if (x.object === f.object) x.default = x === f;
+      return Promise.resolve(f);
+    },
+    clearDefaultFilter(object) {
+      src.writes.push(`clearDefaultFilter ${object}`);
+      for (const x of src.saved) if (x.object === object) x.default = false;
+      return Promise.resolve();
     },
     deleteFilter(id) {
       src.writes.push(`deleteFilter ${id}`);

@@ -170,6 +170,38 @@ describe('list view', () => {
     );
   });
 
+  it('applies a default view: its query, columns, widths and density (faz-16/03a)', async () => {
+    const source = fakeSource({ model, roles: ['buyer'], records: { purchase_order: orders } });
+    source.saved.push({
+      id: 'v1',
+      object: 'purchase_order',
+      name: 'Sent',
+      query: 'status=sent&sort=record_name',
+      shared: true,
+      mine: false,
+      default: true,
+      columns: [{ field: 'record_name' }, { field: 'subtotal', width: 120 }],
+      density: 'compact',
+      dropped: ['colour'],
+    });
+    const opts = { lang: 'en' as const, roles: ['buyer'], userId: fakeUser.id };
+    const vm = await loadListView(source, model, 'purchase_order', 'limit=2', opts);
+    expect(vm.columns.map((c) => [c.field, c.width])).toEqual([
+      ['record_name', undefined],
+      ['subtotal', 120],
+    ]);
+    expect(vm.total).toBe(20);
+    expect(source.calls).toContain('purchase_order?status=sent&sort=record_name&limit=2');
+    expect(renderList(vm).split('\n').slice(0, 2)).toEqual([
+      '[list purchase_order] 2 of 20 · sort record_name · filter status=sent · saved Sent (active, default) · density compact',
+      "notice: view 'Sent' lost columns colour",
+    ]);
+    // Another query: the view is not in use, the spec columns come back.
+    const other = await loadListView(source, model, 'purchase_order', 'status=draft', opts);
+    expect(other.applied).toBeUndefined();
+    expect(other.columns.length).toBeGreaterThan(2);
+  });
+
   it('keeps the search in the URL, clears it with the filters when nothing matches', async () => {
     const source = setup('/supplier?q=sup-00001');
     await waitFor(() => expect(dataRows()).toHaveLength(1));

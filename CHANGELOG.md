@@ -31,6 +31,10 @@ Phase 16 (search and views):
   /_search?q=` and MCP `data` list with `object: *`.
 - The command palette (Ctrl/Cmd+K) finds records under the commands, grouped by object with
   "All N" to the object's list, and shows recently opened records when its box is empty.
+- Saved filters become list views: columns (order, width) and density, and each user may pick
+  one (their own or a shared one) as the default of an object's list
+  (`POST /api/v1/_views/filters/<id>/default`, `DELETE /api/v1/_views/default?object=`).
+  Columns a spec change removed are left out with a notice. Platform schema 11.
 - A search box above every list (`/` focuses it, Esc clears it); link pickers search with
   `q=` too.
 
@@ -95,6 +99,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 8 | Phase 15 (unreleased) | record comments |
 | 9 | Phase 15 (unreleased) | record assignments |
 | 10 | Phase 15 (unreleased) | proposals, agent keys, audit proposal_id |
+| 11 | Phase 16 (unreleased) | saved filter columns and density, list_defaults |
 
 ## 0.1.0 — 2026-12-15
 

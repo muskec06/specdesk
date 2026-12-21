@@ -94,4 +94,63 @@ describe('saved filters', () => {
     expect((await sf.list(ben, 'note')).map((f) => f.name)).toEqual(['Open notes']);
     expect(await code(sf.remove(ann, 'not-a-uuid'))).toBe('PL006');
   });
+
+  it('keeps columns, widths and density of a view (faz-16/03a)', async () => {
+    const v = await sf.create(ann, {
+      object: 'note',
+      name: 'Board',
+      query: 'sort=title',
+      columns: ['title', { field: 'state', width: 120 }, 'created_at'],
+      density: 'compact',
+    });
+    expect(v).toMatchObject({
+      columns: [{ field: 'title' }, { field: 'state', width: 120 }, { field: 'created_at' }],
+      density: 'compact',
+      default: false,
+    });
+    const back = (await sf.list(ann, 'note')).find((f) => f.id === v.id)!;
+    expect(back.columns).toEqual(v.columns);
+    const cleared = await sf.update(ann, v.id, { columns: null, density: null });
+    expect(cleared.columns).toBeUndefined();
+    expect(cleared.density).toBeUndefined();
+    for (const columns of [[], ['nope'], ['title', 'title'], [{ field: 'title', width: 5 }]])
+      expect(await code(sf.update(ann, v.id, { columns: columns as never }))).toBe('PL008');
+    expect(await code(sf.update(ann, v.id, { density: 'tight' as never }))).toBe('PL008');
+  });
+
+  it('keeps one default per user and object, shared ones included', async () => {
+    const team = await sf.create(ann, { object: 'note', name: 'Team', query: '', shared: true });
+    const own = await sf.create(ben, { object: 'note', name: 'Mine', query: 'state=done' });
+    expect((await sf.setDefault(ben, team.id)).default).toBe(true);
+    await sf.setDefault(ben, own.id);
+    const ofBen = await sf.list(ben, 'note');
+    expect(ofBen.filter((f) => f.default).map((f) => f.name)).toEqual(['Mine']);
+    expect((await sf.list(ann, 'note')).some((f) => f.default)).toBe(false);
+    await sf.clearDefault(ben, 'note');
+    expect((await sf.list(ben, 'note')).some((f) => f.default)).toBe(false);
+    expect(await code(sf.setDefault(other, team.id))).toBe('PL006');
+    await sf.setDefault(ben, team.id);
+    await sf.remove(ann, team.id); // deleting a view drops it as anyone's default
+    expect((await sf.list(ben, 'note')).some((f) => f.default)).toBe(false);
+  });
+
+  it('drops columns the spec no longer has and says which', async () => {
+    const v = await sf.create(ann, {
+      object: 'note',
+      name: 'Old',
+      query: '',
+      columns: ['state', 'title'],
+    });
+    const changed = loadSpec([
+      { path: 'app.yaml', text: 'app: sf\nroles: [editor, viewer, nobody]\n' },
+      {
+        path: 'objects/note.yaml',
+        text: 'object: note\nfields:\n  title: text\npermissions:\n  editor: all\n',
+      },
+    ]).model!;
+    const later = (await createSavedFilters(db, changed).list(ann, 'note')).find(
+      (f) => f.id === v.id,
+    )!;
+    expect(later).toMatchObject({ columns: [{ field: 'title' }], dropped: ['state'] });
+  });
 });

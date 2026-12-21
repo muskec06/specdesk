@@ -362,6 +362,9 @@ export interface DataSource {
   saveFilter(input: SavedFilterInput): Promise<SavedFilter>;
   updateFilter(id: string, patch: Partial<Omit<SavedFilterInput, 'object'>>): Promise<SavedFilter>;
   deleteFilter(id: string): Promise<void>;
+  /** Makes a filter the caller's default list view (faz-16/03a); absent: no defaults. */
+  setDefaultFilter?(id: string): Promise<SavedFilter>;
+  clearDefaultFilter?(object: string): Promise<void>;
 }
 
 /** A computed report (core `ReportResult`): rows of group keys and measure values. */
@@ -391,6 +394,13 @@ export interface SavedFilter {
   shared: boolean;
   /** Saved by the caller: only those can be changed or deleted. */
   mine: boolean;
+  /** A view (faz-16/03a): columns in order; absent = the spec view's columns. */
+  columns?: { field: string; width?: number }[];
+  density?: 'comfortable' | 'compact';
+  /** The caller's default for the object's list. */
+  default?: boolean;
+  /** Columns the spec no longer has. */
+  dropped?: string[];
 }
 
 export interface SavedFilterInput {
@@ -398,6 +408,9 @@ export interface SavedFilterInput {
   name: string;
   query: string;
   shared?: boolean;
+  /** null clears them. */
+  columns?: { field: string; width?: number }[] | null;
+  density?: 'comfortable' | 'compact' | null;
 }
 
 /** One problem of a CSV import (core `ImportIssue`). */
@@ -788,6 +801,13 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async deleteFilter(id) {
       await call('DELETE', `/_views/filters/${enc(id)}`);
+    },
+    async setDefaultFilter(id) {
+      return (await call<{ data: SavedFilter }>('POST', `/_views/filters/${enc(id)}/default`, {}))
+        .data;
+    },
+    async clearDefaultFilter(object) {
+      await call('DELETE', `/_views/default?object=${enc(object)}`);
     },
     async login(email, password, tenant) {
       const body = tenant ? { email, password, tenant } : { email, password };

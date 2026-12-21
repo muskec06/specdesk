@@ -43,10 +43,20 @@ export function renderList(vm: ListViewModel): string {
   if (vm.saved.length)
     head.push(
       `saved ${vm.saved
-        .map((f) => `${f.name}${f.active ? ' (active)' : f.shared && !f.mine ? ' (shared)' : ''}`)
+        .map((f) => {
+          const marks = [
+            f.active ? 'active' : '',
+            f.default ? 'default' : '',
+            !f.active && f.shared && !f.mine ? 'shared' : '',
+          ].filter(Boolean);
+          return `${f.name}${marks.length ? ` (${marks.join(', ')})` : ''}`;
+        })
         .join(', ')}`,
     );
+  if (vm.density) head.push(`density ${vm.density}`);
   const lines = [head.join(' · ')];
+  if (vm.applied?.dropped)
+    lines.push(`notice: view '${vm.applied.name}' lost columns ${vm.applied.dropped.join(', ')}`);
   if (vm.rows.length === 0) lines.push('(no rows)');
   else
     lines.push(

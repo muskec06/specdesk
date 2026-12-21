@@ -68,6 +68,8 @@ export interface Column {
   label: string;
   type: Field['type'];
   align: 'left' | 'right';
+  /** Pixels, from a saved view (faz-16/03a). */
+  width?: number;
 }
 
 export interface Cell {
@@ -106,11 +108,33 @@ export interface ListViewModel {
   transitions: { name: string; label: string }[];
   /** Saved filters of the user and the shared ones; `active` = the current query. */
   saved: (SavedFilter & { active: boolean })[];
+  /** The saved view in use (faz-16/03a): the one matching the query, or the default. */
+  applied?: { id: string; name: string; default: boolean; mine: boolean; dropped?: string[] };
+  density?: 'comfortable' | 'compact';
   /** Name of a configured list view other than the default `list`. */
   view?: string;
 }
 
 const BULK_TYPES = new Set<Field['type']>(['select', 'bool', 'link', 'date']);
+
+/**
+ * The saved view a list uses (faz-16/03a): with no query the user's default, else the
+ * filter with the same query (the default, then the user's own, first).
+ */
+export function appliedView(saved: SavedFilter[], query: string): SavedFilter | undefined {
+  const key = savedKey(query);
+  if (!key) return saved.find((f) => f.default);
+  const same = saved.filter((f) => savedKey(f.query) === key);
+  return same.find((f) => f.default) ?? same.find((f) => f.mine) ?? same[0];
+}
+
+/** The query a list runs: the user's, or the default view's when the user gave none. */
+export function effectiveQuery(saved: SavedFilter[], query: string): string {
+  const q = query.replace(/^\?/, '');
+  if (savedKey(q)) return q;
+  const d = saved.find((f) => f.default);
+  return d ? [d.query, q].filter(Boolean).join('&') : q;
+}
 
 /** A list query reduced for comparing with saved filters: no paging, keys in order. */
 export function savedKey(query: string): string {
@@ -473,6 +497,18 @@ export function listViews(model: SpecModel, object: string, lang: Lang): ViewTab
 }
 
 /** What a list view asks the API for: its base filter, then the user's query with view defaults. */
+/** Columns of a list: a saved view's (known ones only), the spec view's, or the defaults. */
+export function listColumns(
+  model: SpecModel,
+  object: string,
+  view = 'list',
+  applied?: SavedFilter,
+): string[] {
+  const def = objectDef(model, object);
+  const own = applied?.columns?.map((c) => c.field).filter((n) => fieldOf(def, n, 'en').name === n);
+  return own?.length ? own : (listDef(model, object, view)?.columns ?? defaultColumns(def));
+}
+
 export function listQuery(model: SpecModel, object: string, query: string, view = 'list'): string {
   const v = listDef(model, object, view);
   const q = withDefaults(query, {
@@ -588,7 +624,10 @@ export function listView(
   const def = objectDef(model, object);
   const fmt = fmtOf(model, o, titles);
   const v = listDef(model, object, view);
-  const fields = (v?.columns ?? defaultColumns(def)).map((n) => fieldOf(def, n, o.lang));
+  const applied = appliedView(saved, query);
+  const width = new Map(applied?.columns?.map((c) => [c.field, c.width]) ?? []);
+  const fields = listColumns(model, object, view, applied).map((n) => fieldOf(def, n, o.lang));
+  query = effectiveQuery(saved, query);
   const params = new URLSearchParams(
     withDefaults(query.replace(/^\?/, ''), v?.sort ? { sort: v.sort } : {}),
   );
@@ -605,6 +644,7 @@ export function listView(
       label: label(f.label, o.lang),
       type: f.type,
       align: alignOf(f),
+      ...(width.get(f.name) ? { width: width.get(f.name)! } : {}),
     })),
     rows: page.rows.map((d) => ({
       id: d.id,
@@ -630,7 +670,19 @@ export function listView(
     transitions: (def.workflow?.transitions ?? [])
       .filter((tr) => !o.roles || o.roles.some((r) => tr.roles.includes(r)))
       .map((tr) => ({ name: tr.name, label: label(tr.label, o.lang) })),
-    saved: saved.map((f) => ({ ...f, active: savedKey(f.query) === savedKey(query) })),
+    saved: saved.map((f) => ({ ...f, active: f.id === applied?.id })),
+    ...(applied
+      ? {
+          applied: {
+            id: applied.id,
+            name: applied.name,
+            default: applied.default === true,
+            mine: applied.mine,
+            ...(applied.dropped?.length ? { dropped: applied.dropped } : {}),
+          },
+        }
+      : {}),
+    ...(applied?.density ? { density: applied.density } : {}),
     ...(view === 'list' ? {} : { view }),
   };
 }
@@ -827,12 +879,19 @@ export async function loadListView(
   view = 'list',
 ): Promise<ListViewModel> {
   const def = objectDef(model, object);
-  const [page, saved] = await Promise.all([
-    source.list(object, listQuery(model, object, query, view)),
-    // Saved filters are an extra: a list still shows when they cannot be read.
-    source.filters(object).catch(() => []),
-  ]);
-  const cols = new Set(listDef(model, object, view)?.columns ?? defaultColumns(def));
+  // Saved filters are an extra: a list still shows when they cannot be read. With no
+  // query a default view may set it, so they come first then (faz-16/03a).
+  const filters = source.filters(object).catch((): SavedFilter[] => []);
+  const [page, saved] = savedKey(query)
+    ? await Promise.all([source.list(object, listQuery(model, object, query, view)), filters])
+    : await filters.then(
+        async (s) =>
+          [
+            await source.list(object, listQuery(model, object, effectiveQuery(s, query), view)),
+            s,
+          ] as const,
+      );
+  const cols = new Set(listColumns(model, object, view, appliedView(saved, query)));
   const titles = await loadTitles(
     source,
     model,

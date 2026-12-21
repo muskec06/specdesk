@@ -43,7 +43,10 @@ export {
   type SortKey,
 } from './query.js';
 export {
+  DENSITIES,
   createSavedFilters,
+  type Density,
+  type ViewColumn,
   type SavedFilter,
   type SavedFilterInput,
   type SavedFilters,
