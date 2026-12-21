@@ -272,6 +272,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         ...(opts.files ? { files: opts.files } : {}),
       }),
     comments: (tx) => createComments(tx, model, { notifier }),
+    notifier,
   });
   const timeline = createTimeline(db, model);
   const live = opts.live ?? createLiveHub(opts.db);

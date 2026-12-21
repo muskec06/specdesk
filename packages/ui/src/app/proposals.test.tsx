@@ -136,4 +136,36 @@ describe('agent proposals in the UI (faz-15/05b)', () => {
     expect(src.records['supplier']![0]!['tax_id']).toBe('TX-9');
     expect(await within(panel).findByText('approved a proposal')).toBeTruthy();
   });
+
+  it('approves and rejects several at once; each is still checked (faz-16/04a)', async () => {
+    const src = setup();
+    render(<App source={src} initialPath="/_proposals" />);
+    const list = await screen.findByRole('list', { name: 'Agent proposals' });
+    const cards = () => [...list.children] as HTMLElement[];
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    // A stale update fails; the others go through.
+    src.records['supplier']![0] = { ...acme, version: 2 };
+    const boxes = screen.getAllByRole('checkbox', { name: /^Select Supplier/ });
+    expect(boxes).toHaveLength(3);
+    await userEvent.click(boxes[1]!);
+    await userEvent.click(boxes[2]!);
+    const bar = screen.getByRole('toolbar', { name: 'Selected proposals' });
+    await userEvent.click(within(bar).getByRole('button', { name: 'Approve 2' }));
+    await screen.findByText('1 decided, 1 failed');
+    expect(src.writes).toEqual(expect.arrayContaining(['approve p2', 'approve p1']));
+    expect(screen.getByText(/Supplier · Acme: .*PL026/)).toBeTruthy();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+
+    // X selects the focused card; reject asks for one note for all.
+    cards()[0]!.focus();
+    await userEvent.keyboard('x');
+    cards()[1]!.focus();
+    await userEvent.keyboard('x');
+    await userEvent.click(screen.getByRole('button', { name: 'Reject 2' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByRole('textbox'), 'later');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reject' }));
+    await screen.findByText('2 decided, 0 failed');
+    expect(src.writes).toEqual(expect.arrayContaining(['reject p3 later', 'reject p1 later']));
+  });
 });

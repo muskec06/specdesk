@@ -10,7 +10,8 @@ import { PlatformError } from '../platform/service.js';
 import { COMMENT_MAX, type Comment, type Comments } from './comments.js';
 import { DataError } from './errors.js';
 import { checkLimits, demand } from './permissions.js';
-import { mayUpdate, readableRecord } from './record-access.js';
+import { mayUpdate, readableRecord, recordTitle, userName } from './record-access.js';
+import type { Notifier } from '../notify/notify.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { publishLive } from '../live/live.js';
@@ -79,7 +80,16 @@ export interface ProposalQuery {
 export interface ProposalServices {
   records(tx: Db): RecordService;
   comments(tx: Db): Comments;
+  /** Tells the people who may decide a new proposal (faz-16/04a). */
+  notifier?: Notifier;
 }
+
+const VERB: Record<ProposalOperation, string> = {
+  insert: 'a new',
+  update: 'a change to',
+  transition: 'a transition of',
+  comment: 'a comment on',
+};
 
 type Row = {
   id: string;
@@ -205,6 +215,42 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
     return r.operation === 'comment' || mayUpdate(def, ctx, doc);
   }
 
+  /**
+   * One notice per proposal to the active members who may decide it (faz-16/04a). The
+   * proposer is left out unless it is an agent key: its owner may approve its work.
+   */
+  async function notifyDeciders(tx: Db, ctx: Ctx, def: ObjectDef, r: Row) {
+    if (!services.notifier) return;
+    const members = await tx.query<{ id: string; roles: string[] }>(sql`
+      SELECT u.id, m.roles FROM sd_core.memberships m
+      JOIN sd_core.users u ON u.id = m.user_id AND u.active
+      WHERE m.tenant_id = ${ctx.tenantId} ORDER BY u.id`);
+    const ids: string[] = [];
+    for (const m of members) {
+      const mctx: Ctx = { tenantId: ctx.tenantId, userId: m.id, roles: m.roles };
+      const may = await mayDecide(tx, mctx, def, r).catch(() => false);
+      if (may) ids.push(m.id);
+    }
+    if (!ids.length) return;
+    const who = (await userName(tx, ctx.userId)) ?? 'An agent';
+    const what = r.record_id
+      ? `${VERB[r.operation]} ${recordTitle(def, await readableRecord(tx, model, ctx, def, r.record_id), r.record_id)}`
+      : `${VERB.insert} ${def.name}`;
+    await services.notifier.notify(
+      tx,
+      {
+        tenantId: ctx.tenantId,
+        userIds: ids,
+        app,
+        object: def.name,
+        ...(r.record_id ? { recordId: r.record_id } : {}),
+        title: `${who} proposes ${what}`,
+        link: '/_proposals',
+      },
+      ctx.agent ? undefined : ctx.userId,
+    );
+  }
+
   return {
     async propose(ctx: Ctx, input: ProposeInput): Promise<Proposal> {
       const def = objectOf(input.object);
@@ -267,6 +313,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
             ${ctx.userId ?? null})`);
         const row = (await tx.query<Row>(select(sql`p.id = ${id}`)))[0]!;
         await announce(tx, ctx, row, 'add', owner);
+        await notifyDeciders(tx, ctx, def, row);
         return toProposal(row);
       });
     },

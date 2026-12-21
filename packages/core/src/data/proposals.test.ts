@@ -8,6 +8,7 @@ import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/index.js';
 import { createPlatform } from '../platform/service.js';
 import { toPhysical } from '../schema/index.js';
+import { createNotifier } from '../notify/notify.js';
 import { createComments } from './comments.js';
 import { createProposals, type Proposals } from './proposals.js';
 import { createRecordService, type Ctx } from './records.js';
@@ -50,6 +51,7 @@ beforeAll(async () => {
   p = createProposals(db, model, {
     records: (tx) => createRecordService(tx, model),
     comments: (tx) => createComments(tx, model),
+    notifier: createNotifier(),
   });
 });
 afterAll(() => db.close());
@@ -227,5 +229,41 @@ describe('proposals (faz-15/05a)', () => {
       sql`SELECT count(*)::int AS n FROM sd_core.proposals`,
     );
     expect(live[0]!.n).toBeGreaterThan(0);
+  });
+
+  it('tells the people who may decide, once per proposal (faz-16/04a)', async () => {
+    const notices = async (c: Ctx) =>
+      (
+        await db.query<{ title: string; link: string }>(
+          sql`SELECT title, link FROM sd_core.notifications WHERE user_id = ${c.userId}
+            AND title LIKE '%proposes%' ORDER BY created_at, id`,
+        )
+      ).map((r) => `${r.title} ${r.link}`);
+    const before = (await notices(ctx.bob)).length;
+    await p.propose(ctx.bot, {
+      object: 'supplier',
+      operation: 'comment',
+      id: supplier,
+      values: { body: 'check the address' },
+      reason: 'invoice address differs',
+    });
+    const bob = await notices(ctx.bob);
+    expect(bob.length).toBe(before + 1);
+    expect(bob.at(-1)).toBe('BOT proposes a comment on Acme /_proposals');
+    // Anyone who reads the record may add the comment.
+    expect((await notices(ctx.ria)).at(-1)).toBe('BOT proposes a comment on Acme /_proposals');
+    // A person proposing is not told about their own proposal.
+    const n = (await notices(ctx.bob)).length;
+    await p.propose(ctx.bob, {
+      object: 'supplier',
+      operation: 'insert',
+      values: { supplier_name: 'Own Co' },
+      reason: 'mine',
+    });
+    expect((await notices(ctx.bob)).length).toBe(n);
+    // Another buyer may create it; a requester or approver may not.
+    expect(await notices(ctx.bot)).toContain('BOB proposes a new supplier /_proposals');
+    expect(await notices(ctx.ria)).not.toContain('BOB proposes a new supplier /_proposals');
+    expect(await notices(ctx.ada)).not.toContain('BOB proposes a new supplier /_proposals');
   });
 });

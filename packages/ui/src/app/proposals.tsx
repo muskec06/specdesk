@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Agent proposals (faz-15/05b): people approve or reject what agents propose, on the
- * proposals page (keyboard: J/K, A, R) and on a record's activity.
+ * proposals page (keyboard: J/K, A, R, X selects) and on a record's activity. Several
+ * selected proposals are decided one request each (faz-16/04a): each is still checked.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../components/button.js';
 import { Badge, ErrorState, Spinner } from '../components/feedback.js';
-import { Textarea } from '../components/fields.js';
+import { Checkbox, Textarea } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n.js';
 import { loadProposals, type ProposalModel } from '../model/proposals.js';
@@ -41,10 +42,36 @@ export function useDecide() {
         void client.invalidateQueries({ queryKey: [key] });
     }
   };
+  /** Decides each id in turn; failures are listed as `title: issue`, the rest go on. */
+  const many = async (
+    items: { id: string; title: string }[],
+    f: (id: string) => Promise<unknown>,
+  ): Promise<{ done: number; failed: string[] }> => {
+    setBusy(true);
+    setError(undefined);
+    const failed: string[] = [];
+    let done = 0;
+    for (const p of items) {
+      try {
+        await f(p.id);
+        done++;
+      } catch (e) {
+        failed.push(`${p.title}: ${errorLines(e).join(' ')}`);
+      }
+    }
+    setBusy(false);
+    for (const key of ['proposals', 'activity', 'form', 'list', 'comments', 'board'])
+      void client.invalidateQueries({ queryKey: [key] });
+    return { done, failed };
+  };
   return {
     busy,
     error,
     clear: () => setError(undefined),
+    approveMany: (items: { id: string; title: string }[]) =>
+      many(items, (id) => source.approveProposal!(id)),
+    rejectMany: (items: { id: string; title: string }[], note: string) =>
+      many(items, (id) => source.rejectProposal!(id, note.trim() || undefined)),
     approve: (id: string) => run(() => source.approveProposal!(id)),
     reject: (id: string, note: string) =>
       run(() => source.rejectProposal!(id, note.trim() || undefined)),
@@ -135,12 +162,15 @@ function ProposalCard({
   active,
   onFocus,
   cardRef,
+  select,
   children,
 }: {
   p: ProposalModel;
   active: boolean;
   onFocus: () => void;
   cardRef: (el: HTMLLIElement | null) => void;
+  /** The selection checkbox of an open proposal. */
+  select?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -154,11 +184,14 @@ function ProposalCard({
         active ? 'border-accent' : 'border-border'
       }`}
     >
-      <p>
-        {p.href ? <Link to={p.href}>{p.title}</Link> : <span>{p.title}</span>}
-        {' · '}
-        <span className="font-medium">{p.who}</span> {p.what}
-        <span className="text-xs text-muted"> · {p.at}</span>
+      <p className="flex items-start gap-2">
+        {select}
+        <span>
+          {p.href ? <Link to={p.href}>{p.title}</Link> : <span>{p.title}</span>}
+          {' · '}
+          <span className="font-medium">{p.who}</span> {p.what}
+          <span className="text-xs text-muted"> · {p.at}</span>
+        </span>
       </p>
       {p.lines.length ? (
         <ul className="ml-4 list-disc text-xs">
@@ -191,6 +224,9 @@ export function ProposalsPage() {
   const [index, setIndex] = useState(0);
   const [rejecting, setRejecting] = useState<string>();
   const [done, setDone] = useState<string>();
+  const [failed, setFailed] = useState<string[]>([]);
+  /** Selected open proposals; `'*'` in rejecting means all of them. */
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const cards = useRef<(HTMLLIElement | null)[]>([]);
   const d = useDecide();
   const q = useQuery({
@@ -200,6 +236,19 @@ export function ProposalsPage() {
   const items = q.data?.items ?? [];
   const at = Math.min(index, Math.max(0, items.length - 1));
   const current = items[at];
+  const picked = items.filter((p) => selected.has(p.id));
+  const toggle = (id: string, on = !selected.has(id)) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const report = (r: { done: number; failed: string[] }) => {
+    setSelected(new Set());
+    setFailed(r.failed);
+    setDone(t('proposals.bulkDone', lang, { done: r.done, failed: r.failed.length }));
+  };
 
   const move = (to: number) => {
     const i = Math.max(0, Math.min(items.length - 1, to));
@@ -207,7 +256,10 @@ export function ProposalsPage() {
     cards.current[i]?.focus();
   };
   const approve = async (id: string) => {
-    if (await d.approve(id)) setDone(t('proposals.approved', lang));
+    if (await d.approve(id)) {
+      setFailed([]);
+      setDone(t('proposals.approved', lang));
+    }
   };
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     const tag = (e.target as HTMLElement).tagName;
@@ -218,6 +270,7 @@ export function ProposalsPage() {
     else if (key === 'k' || e.key === 'ArrowUp') move(at - 1);
     else if (key === 'a' && current && !decided) void approve(current.id);
     else if (key === 'r' && current && !decided) setRejecting(current.id);
+    else if (key === 'x' && current && !decided) toggle(current.id);
     else return;
     e.preventDefault();
   };
@@ -231,6 +284,8 @@ export function ProposalsPage() {
         setDecided(value);
         setIndex(0);
         setDone(undefined);
+        setFailed([]);
+        setSelected(new Set());
         d.clear();
       }}
     >
@@ -250,10 +305,40 @@ export function ProposalsPage() {
       {!decided && items.length ? (
         <p className="text-xs text-muted">{t('proposals.keys', lang)}</p>
       ) : null}
+      {picked.length && source.approveProposal ? (
+        <div
+          role="toolbar"
+          aria-label={t('proposals.bulk', lang)}
+          className="flex flex-wrap items-center gap-2 rounded-sd border border-border bg-surface-2 px-pad py-1.5 text-sm"
+        >
+          <span>{t('list.selected', lang, { n: picked.length })}</span>
+          <Button
+            size="sm"
+            variant="primary"
+            loading={d.busy}
+            onClick={() => void d.approveMany(picked).then(report)}
+          >
+            {t('proposals.approveMany', lang, { n: picked.length })}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setRejecting('*')}>
+            {t('proposals.rejectMany', lang, { n: picked.length })}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+            {t('proposals.clearSelection', lang)}
+          </Button>
+        </div>
+      ) : null}
       {done ? (
-        <p role="status" className="text-sm">
-          {done}
-        </p>
+        <div role="status" className="text-sm">
+          <p>{done}</p>
+          {failed.length ? (
+            <ul className="text-xs text-danger">
+              {failed.map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       ) : null}
       {d.error && !rejecting ? <ErrorState lang={lang} lines={d.error} /> : null}
       {q.isPending ? <Spinner label={t('state.loading', lang)} /> : null}
@@ -269,6 +354,15 @@ export function ProposalsPage() {
             cardRef={(el) => {
               cards.current[i] = el;
             }}
+            select={
+              p.status === 'open' && source.approveProposal ? (
+                <Checkbox
+                  aria-label={t('proposals.select', lang, { name: p.title })}
+                  checked={selected.has(p.id)}
+                  onCheckedChange={(v) => toggle(p.id, v)}
+                />
+              ) : undefined
+            }
           >
             {p.status === 'open' && source.approveProposal ? (
               <div className="flex gap-2">
@@ -288,12 +382,17 @@ export function ProposalsPage() {
         busy={d.busy}
         onCancel={() => setRejecting(undefined)}
         onReject={(note) =>
-          void d.reject(rejecting!, note).then((ok) => {
-            if (ok) {
-              setRejecting(undefined);
-              setDone(t('proposals.rejected', lang));
-            } else setRejecting(undefined);
-          })
+          rejecting === '*'
+            ? void d.rejectMany(picked, note).then((r) => {
+                setRejecting(undefined);
+                report(r);
+              })
+            : void d.reject(rejecting!, note).then((ok) => {
+                if (ok) {
+                  setRejecting(undefined);
+                  setDone(t('proposals.rejected', lang));
+                } else setRejecting(undefined);
+              })
         }
       />
     </section>

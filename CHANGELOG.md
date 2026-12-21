@@ -23,6 +23,9 @@ Phase 15 (collaboration), after 0.2.0.
 
 Phase 16 (search and views):
 
+- A new proposal notifies the people who may decide it (in the app, and by email with the
+  outbox); the proposals page approves or rejects several selected proposals at once, each
+  checked on its own.
 - `q=<words>` on lists, exports and aggregates: every word in one of the object's search
   fields (`search: [fields]`, default record name, title and text fields), best title
   matches first unless sorted.

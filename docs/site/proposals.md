@@ -46,6 +46,12 @@ characters) is required. Values are checked when the change is applied, not when
   newest first: the record, who proposed what, the proposed values and the reason. Approve
   or Reject on each card; with the keyboard, J / K move, A approves, R rejects (a note is
   optional). The Decided tab shows who approved or rejected each one.
+- Select several open proposals (the box on each card, or X on the focused one) and
+  Approve or Reject them together: each is sent and checked on its own, and the page lists
+  the ones that failed with their message.
+- When a proposal arrives, everyone who may decide it (who could make the change) gets a
+  notification, and an email when the email outbox is on; one per proposal. A person is
+  not told about their own proposal; the owner of an agent key is.
 - A record's **Activity** shows "proposed …", "approved a proposal" and "rejected a proposal"
   events; an open one has Approve and Reject buttons right there.
 - A stale proposal shows the `PL026` message and its hint. Live updates refresh the list.
