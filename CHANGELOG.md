@@ -35,6 +35,9 @@ Phase 16 (search and views):
   one (their own or a shared one) as the default of an object's list
   (`POST /api/v1/_views/filters/<id>/default`, `DELETE /api/v1/_views/default?object=`).
   Columns a spec change removed are left out with a notice. Platform schema 11.
+- The list page has a column chooser (show, hide, reorder by drag or Alt+↑/↓, density),
+  resizable column headers, and "Save as view", "Update", "Make default", "Clear default"
+  and "Reset" beside the saved filters.
 - A search box above every list (`/` focuses it, Esc clears it); link pickers search with
   `q=` too.
 

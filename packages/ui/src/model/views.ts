@@ -28,6 +28,7 @@ import {
   type DocLike,
   type ListPage,
   type SavedFilter,
+  type ViewColumn,
 } from './source.js';
 
 import { activityModels, type ActivityModel } from './activity.js';
@@ -111,6 +112,8 @@ export interface ListViewModel {
   /** The saved view in use (faz-16/03a): the one matching the query, or the default. */
   applied?: { id: string; name: string; default: boolean; mine: boolean; dropped?: string[] };
   density?: 'comfortable' | 'compact';
+  /** Columns or density changed on screen and not saved (faz-16/03b). */
+  draft?: boolean;
   /** Name of a configured list view other than the default `list`. */
   view?: string;
 }
@@ -497,12 +500,34 @@ export function listViews(model: SpecModel, object: string, lang: Lang): ViewTab
 }
 
 /** What a list view asks the API for: its base filter, then the user's query with view defaults. */
+/** Unsaved changes of the list's columns and density on screen (faz-16/03b). */
+export interface ListDraft {
+  columns?: ViewColumn[];
+  density?: 'comfortable' | 'compact';
+}
+
+/** System columns a list may show besides the object's own fields (as core allows). */
+const SYSTEM_COLUMNS = ['record_name', 'created_at', 'updated_at', 'created_by', 'updated_by'];
+
+/** Every column a list of the object can show, labelled, for the column chooser. */
+export function columnChoices(def: ObjectDef, lang: Lang): { field: string; label: string }[] {
+  const names = [
+    ...(def.naming ? ['record_name'] : []),
+    ...def.fields.filter((f) => f.type !== 'table' && !f.hidden).map((f) => f.name),
+    ...SYSTEM_COLUMNS.filter((n) => n !== 'record_name' || !def.naming),
+  ];
+  return [...new Set(names)].map((n) => ({
+    field: n,
+    label: label(fieldOf(def, n, lang).label, lang),
+  }));
+}
+
 /** Columns of a list: a saved view's (known ones only), the spec view's, or the defaults. */
 export function listColumns(
   model: SpecModel,
   object: string,
   view = 'list',
-  applied?: SavedFilter,
+  applied?: Pick<SavedFilter, 'columns'>,
 ): string[] {
   const def = objectDef(model, object);
   const own = applied?.columns?.map((c) => c.field).filter((n) => fieldOf(def, n, 'en').name === n);
@@ -620,13 +645,16 @@ export function listView(
   titles: Map<string, string> = new Map(),
   view = 'list',
   saved: SavedFilter[] = [],
+  draft: ListDraft = {},
 ): ListViewModel {
   const def = objectDef(model, object);
   const fmt = fmtOf(model, o, titles);
   const v = listDef(model, object, view);
   const applied = appliedView(saved, query);
-  const width = new Map(applied?.columns?.map((c) => [c.field, c.width]) ?? []);
-  const fields = listColumns(model, object, view, applied).map((n) => fieldOf(def, n, o.lang));
+  const shape = draft.columns ? { columns: draft.columns } : applied;
+  const width = new Map(shape?.columns?.map((c) => [c.field, c.width]) ?? []);
+  const fields = listColumns(model, object, view, shape).map((n) => fieldOf(def, n, o.lang));
+  const density = draft.density ?? applied?.density;
   query = effectiveQuery(saved, query);
   const params = new URLSearchParams(
     withDefaults(query.replace(/^\?/, ''), v?.sort ? { sort: v.sort } : {}),
@@ -682,7 +710,8 @@ export function listView(
           },
         }
       : {}),
-    ...(applied?.density ? { density: applied.density } : {}),
+    ...(density ? { density } : {}),
+    ...(draft.columns || draft.density ? { draft: true } : {}),
     ...(view === 'list' ? {} : { view }),
   };
 }
@@ -877,6 +906,7 @@ export async function loadListView(
   query: string,
   o: ViewOptions,
   view = 'list',
+  draft: ListDraft = {},
 ): Promise<ListViewModel> {
   const def = objectDef(model, object);
   // Saved filters are an extra: a list still shows when they cannot be read. With no
@@ -891,7 +921,9 @@ export async function loadListView(
             s,
           ] as const,
       );
-  const cols = new Set(listColumns(model, object, view, appliedView(saved, query)));
+  const cols = new Set(
+    listColumns(model, object, view, draft.columns ? draft : appliedView(saved, query)),
+  );
   const titles = await loadTitles(
     source,
     model,
@@ -901,7 +933,7 @@ export async function loadListView(
       def.fields.filter((f) => cols.has(f.name)),
     ),
   );
-  return listView(model, object, query, page, o, titles, view, saved);
+  return listView(model, object, query, page, o, titles, view, saved, draft);
 }
 
 /** Loads a record (or none, for create) with link titles, then builds the view model. */

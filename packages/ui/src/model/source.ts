@@ -384,6 +384,13 @@ export interface AggregateRow {
   values: (number | string | null)[];
 }
 
+/** One column of a saved view (faz-16/03a). */
+export interface ViewColumn {
+  field: string;
+  /** Pixels; absent = automatic. */
+  width?: number;
+}
+
 /** A saved list filter (GET /_views/filters). */
 export interface SavedFilter {
   id: string;
@@ -395,7 +402,7 @@ export interface SavedFilter {
   /** Saved by the caller: only those can be changed or deleted. */
   mine: boolean;
   /** A view (faz-16/03a): columns in order; absent = the spec view's columns. */
-  columns?: { field: string; width?: number }[];
+  columns?: ViewColumn[];
   density?: 'comfortable' | 'compact';
   /** The caller's default for the object's list. */
   default?: boolean;
@@ -409,7 +416,7 @@ export interface SavedFilterInput {
   query: string;
   shared?: boolean;
   /** null clears them. */
-  columns?: { field: string; width?: number }[] | null;
+  columns?: ViewColumn[] | null;
   density?: 'comfortable' | 'compact' | null;
 }
 

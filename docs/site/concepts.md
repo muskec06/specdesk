@@ -41,6 +41,8 @@ A saved filter can also keep the list's columns (order, width) and density: it i
 list view. Each user may make one view, their own or a shared one, the default of an
 object's list; it applies when the list opens without a query, and the spec's view stays
 the fallback. A column the spec no longer has is left out and the list says so.
+On the list page, "Columns" picks, orders and sizes the columns and the density; the
+changes stay on screen until saved as a new view or into the view in use.
 
 ## Permissions
 

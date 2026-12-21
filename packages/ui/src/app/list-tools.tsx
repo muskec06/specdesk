@@ -7,7 +7,13 @@ import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
 import { SourceError } from '../model/source.js';
-import { savedKey, runBulk, type BulkResult, type ListViewModel } from '../model/views.js';
+import {
+  savedKey,
+  runBulk,
+  type BulkResult,
+  type ListDraft,
+  type ListViewModel,
+} from '../model/views.js';
 import { useApp } from './context.js';
 import { Widget, toApi } from './widgets.js';
 
@@ -22,12 +28,18 @@ export function SavedFilters({
   object,
   vm,
   query,
+  draft = {},
   onApply,
+  onReset,
 }: {
   object: string;
   vm: ListViewModel;
   query: string;
+  /** Columns or density changed on screen (faz-16/03b): saved with the view. */
+  draft?: ListDraft;
   onApply: (query: string) => void;
+  /** Drops the on-screen changes. */
+  onReset?: () => void;
 }) {
   const { source, lang } = useApp();
   const client = useQueryClient();
@@ -37,12 +49,27 @@ export function SavedFilters({
   const [error, setError] = useState<string>();
   const active = vm.saved.find((f) => f.active);
   const refresh = () => client.invalidateQueries({ queryKey: ['list', object] });
+  const view = vm.applied;
+  const dirty = vm.draft === true || !!draft.columns || !!draft.density;
+  const layout = {
+    ...(draft.columns ? { columns: draft.columns } : {}),
+    ...(draft.density ? { density: draft.density } : {}),
+  };
+  const act = (p: Promise<unknown>) =>
+    void p
+      .then(() => {
+        setError(undefined);
+        onReset?.();
+        return refresh();
+      })
+      .catch((err: unknown) => setError(issueText(err)));
 
   async function save(e: FormEvent) {
     e.preventDefault();
     try {
-      await source.saveFilter({ object, name, query: savedKey(query), shared });
+      await source.saveFilter({ object, name, query: savedKey(query), shared, ...layout });
       setSaving(false);
+      onReset?.();
       setName('');
       setShared(false);
       setError(undefined);
@@ -85,7 +112,7 @@ export function SavedFilters({
     );
   }
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {vm.saved.length ? (
         <NativeSelect
           aria-label={t('saved.pick', lang)}
@@ -103,9 +130,29 @@ export function SavedFilters({
           ))}
         </NativeSelect>
       ) : null}
-      {savedKey(query) && !active ? (
+      {(savedKey(query) && !active) || dirty ? (
         <Button size="sm" variant="ghost" onClick={() => setSaving(true)}>
-          {t('saved.save', lang)}
+          {t(dirty ? 'view.saveAs' : 'saved.save', lang)}
+        </Button>
+      ) : null}
+      {dirty && view?.mine ? (
+        <Button size="sm" variant="ghost" onClick={() => act(source.updateFilter(view.id, layout))}>
+          {t('view.update', lang, { name: view.name })}
+        </Button>
+      ) : null}
+      {dirty ? (
+        <Button size="sm" variant="ghost" onClick={onReset}>
+          {t('view.reset', lang)}
+        </Button>
+      ) : null}
+      {view && !view.default && source.setDefaultFilter ? (
+        <Button size="sm" variant="ghost" onClick={() => act(source.setDefaultFilter!(view.id))}>
+          {t('view.makeDefault', lang)}
+        </Button>
+      ) : null}
+      {view?.default && source.clearDefaultFilter ? (
+        <Button size="sm" variant="ghost" onClick={() => act(source.clearDefaultFilter!(object))}>
+          {t('view.clearDefault', lang)}
         </Button>
       ) : null}
       {active?.mine ? (
@@ -117,6 +164,16 @@ export function SavedFilters({
         >
           ×
         </Button>
+      ) : null}
+      {view?.dropped?.length ? (
+        <p role="status" className="w-full text-xs text-muted">
+          {t('view.dropped', lang, { name: view.name, fields: view.dropped.join(', ') })}
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="w-full text-xs text-danger">
+          {error}
+        </p>
       ) : null}
     </div>
   );

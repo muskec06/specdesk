@@ -32,7 +32,7 @@ import {
   type FilterOp,
   withDefaults,
 } from '../model/filters.js';
-import { SourceError } from '../model/source.js';
+import { SourceError, type ViewColumn } from '../model/source.js';
 import {
   findView,
   listQuery,
@@ -40,6 +40,7 @@ import {
   loadListView,
   type Cell,
   type Column,
+  type ListDraft,
   type ListViewModel,
   type ViewTab,
 } from '../model/views.js';
@@ -47,6 +48,7 @@ import { WidgetView } from './component-view.js';
 import { useApp } from './context.js';
 import { ImportDialog } from './import-dialog.js';
 import { FileThumb } from './file-field.js';
+import { ColumnChooser, ResizeHandle } from './columns.js';
 import { BulkBar, SavedFilters } from './list-tools.js';
 
 type Row = ListViewModel['rows'][number];
@@ -438,8 +440,13 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   const [importing, setImporting] = useState(false);
   const create = () => void navigate(`/${object}/new`);
 
+  /** Columns and density changed on screen, not saved yet (faz-16/03b). */
+  const [draft, setDraft] = useState<ListDraft>({});
+  useEffect(() => setDraft({}), [object, query]);
+  const shape = draft.columns?.map((c) => c.field).join(',') ?? '';
   const q = useQuery({
-    queryKey: ['list', object, view, query, lang, me.roles.join(',')],
+    // Widths are left out: resizing a column does not reload the rows.
+    queryKey: ['list', object, view, query, lang, me.roles.join(','), shape, draft.density ?? ''],
     queryFn: () =>
       loadListView(
         source,
@@ -448,10 +455,27 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
         query,
         { lang, roles: me.roles, userId: me.user.id },
         view,
+        draft,
       ),
     placeholderData: keepPreviousData,
   });
   const vm = q.data;
+  const widthOf = (field: string): number | undefined =>
+    draft.columns?.find((c) => c.field === field)?.width ??
+    vm?.columns.find((c) => c.field === field)?.width;
+  const layout = (): ViewColumn[] =>
+    draft.columns ??
+    (vm?.columns ?? []).map((c) =>
+      c.width ? { field: c.field, width: c.width } : { field: c.field },
+    );
+  const setWidth = (field: string, width: number) =>
+    setDraft((d) => ({
+      ...d,
+      columns: (d.columns ?? layout()).map((c) => (c.field === field ? { ...c, width } : c)),
+    }));
+  const headRefs = useRef<Record<string, HTMLTableCellElement | null>>({});
+  const pad =
+    vm?.density === 'compact' ? 'py-0.5' : vm?.density === 'comfortable' ? 'py-2.5' : 'py-1';
 
   const [selection, setSelection] = useState<RowSelectionState>({});
   const [focus, setFocus] = useState(0);
@@ -588,7 +612,14 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
             q.isPlaceholderData && 'opacity-60',
           )}
         >
-          <table className="w-full border-collapse text-sm" aria-label={vm.title}>
+          <table
+            className={cn(
+              'w-full border-collapse',
+              vm.density === 'compact' ? 'text-xs' : 'text-sm',
+            )}
+            aria-label={vm.title}
+            data-density={vm.density}
+          >
             <thead className="bg-surface-2 text-left text-xs text-muted">
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
@@ -602,11 +633,16 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                     }
                     const c = vm.columns.find((x) => x.field === h.id)!;
                     const dir = sortOf(sorted, c.field);
+                    const width = widthOf(c.field);
                     return (
                       <th
                         key={h.id}
+                        ref={(el) => {
+                          headRefs.current[c.field] = el;
+                        }}
+                        style={width ? { width, minWidth: width, maxWidth: width } : undefined}
                         className={cn(
-                          'px-pad py-1 font-medium',
+                          'relative px-pad py-1 font-medium',
                           c.align === 'right' && 'text-right',
                         )}
                         aria-sort={
@@ -621,6 +657,15 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                           {c.label}
                           <span aria-hidden>{dir === 'asc' ? '↑' : dir === 'desc' ? '↓' : ''}</span>
                         </button>
+                        <ResizeHandle
+                          name={c.label}
+                          width={() =>
+                            widthOf(c.field) ??
+                            headRefs.current[c.field]?.getBoundingClientRect().width ??
+                            0
+                          }
+                          onWidth={(px) => setWidth(c.field, px)}
+                        />
                       </th>
                     );
                   })}
@@ -646,11 +691,15 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                 >
                   {r.getVisibleCells().map((cell) => {
                     const c = vm.columns.find((x) => x.field === cell.column.id);
+                    const width = c && widthOf(c.field);
                     return (
                       <td
                         key={cell.id}
+                        style={width ? { maxWidth: width } : undefined}
                         className={cn(
-                          'px-pad py-1 whitespace-nowrap',
+                          'px-pad whitespace-nowrap',
+                          pad,
+                          !!width && 'overflow-hidden text-ellipsis',
                           c?.align === 'right' && 'text-right tabular-nums',
                         )}
                         onClick={
@@ -724,7 +773,24 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
             {t('assign.mine', lang)}
           </Button>
         ) : null}
-        {vm ? <SavedFilters object={object} vm={vm} query={query} onApply={go} /> : null}
+        {vm ? (
+          <ColumnChooser
+            def={def}
+            columns={layout()}
+            density={draft.density ?? vm.density}
+            onChange={(d) => setDraft(d)}
+          />
+        ) : null}
+        {vm ? (
+          <SavedFilters
+            object={object}
+            vm={vm}
+            query={query}
+            draft={draft}
+            onApply={go}
+            onReset={() => setDraft({})}
+          />
+        ) : null}
         {vm && source.exportUrl ? (
           <Button asChild size="sm" variant="secondary">
             <a
