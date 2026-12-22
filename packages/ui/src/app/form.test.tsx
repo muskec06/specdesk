@@ -235,12 +235,17 @@ describe('workflow', () => {
     expect(await screen.findByText('Approved', { selector: 'span' })).toBeTruthy();
   });
 
-  it('disables blocked transitions with their reason and runs plain ones at once', async () => {
+  it('disables blocked transitions with their reason', async () => {
+    wfSetup(['approver'], order({ grand_total: '0.00' }));
+    const approve = await screen.findByRole('button', { name: 'Approve' });
+    expect((approve as HTMLButtonElement).disabled).toBe(true);
+    expect(approve.parentElement!.title).toBe("'approve' needs grand_total > 0");
+  });
+
+  it('leaves out transitions of other roles and runs plain ones at once', async () => {
     const source = wfSetup(['buyer'], order());
     await screen.findByRole('heading', { name: 'PO-1' });
-    const approve = screen.getByRole('button', { name: 'Approve' });
-    expect((approve as HTMLButtonElement).disabled).toBe(true);
-    expect(approve.parentElement!.title).toBe("'approve' needs role approver");
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(source.writes).toEqual(['transition purchase_order po1 cancel 1']));
   });

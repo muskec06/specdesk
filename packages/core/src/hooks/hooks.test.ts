@@ -9,7 +9,7 @@ import { toPhysical } from '../schema/physical.js';
 import { createRecordService, type Ctx } from '../data/records.js';
 import { uuidv7 } from '../data/uuid.js';
 import { loadHooks } from './load.js';
-import { HookError, HookFailure, type HookFn, type Hooks } from './types.js';
+import { HookError, HookFailure, type HookContext, type HookFn, type Hooks } from './types.js';
 
 const APP = fileURLToPath(new URL('../../../../examples/purchasing', import.meta.url));
 let db: Db;
@@ -138,6 +138,54 @@ describe('hook events', () => {
     await svc.insert(ctx(), 'item', { item_code: 'N', item_name: 'N', unit: 'pcs' });
     open = false;
     expect(sent).toEqual(['New item true']);
+  });
+
+  it('keeps ctx.records calls that nobody awaits in the write (D-201)', async () => {
+    const c0 = ctx();
+    const make = (code: string, fn: HookFn) =>
+      createRecordService(db, model, { hooks: hooks({ after_save: fn }) }).insert(c0, 'item', {
+        item_code: code,
+        item_name: code,
+        unit: 'pcs',
+      });
+    const plain = createRecordService(db, model);
+    const named = async (code: string) =>
+      (await plain.list(c0, 'item', { filter: { item_code: code } })).total;
+    // The hook calls itself for each item it adds: only the first adds more.
+    const forgets =
+      (row: (code: string) => Record<string, unknown>): HookFn =>
+      (c, doc) => {
+        if (String(doc['item_code']).includes('-')) return;
+        for (const n of ['1', '2']) void c.records.insert('item', row(`${doc['item_code']}-${n}`));
+      };
+    await make(
+      'FG',
+      forgets((code) => ({ item_code: code, item_name: code, unit: 'pcs' })),
+    );
+    expect([await named('FG-1'), await named('FG-2')]).toEqual([1, 1]);
+    // One that fails fails the write, and nothing of it stays.
+    await expect(
+      make(
+        'FB',
+        forgets((code) => ({ item_code: code, unit: 'pcs' })),
+      ),
+    ).rejects.toThrow(/item\.item_name DV001/);
+    expect(await named('FB')).toBe(0);
+    // What the hook catches itself is its own business.
+    await make('FC', async (c) => {
+      await c.records.insert('item', {}).catch(() => undefined);
+    });
+    expect(await named('FC')).toBe(1);
+  });
+
+  it('refuses calls after the hook ended', async () => {
+    let late: HookContext | undefined;
+    await createRecordService(db, model, {
+      hooks: hooks({ after_save: (c) => void (late = c) }),
+    }).insert(ctx(), 'item', { item_code: 'LT', item_name: 'LT', unit: 'pcs' });
+    await expect(late!.records.list('item')).rejects.toThrow(
+      "ctx.records.list('item') was called after the hook ended",
+    );
   });
 
   it('says what is wrong with a call of ctx.records', async () => {

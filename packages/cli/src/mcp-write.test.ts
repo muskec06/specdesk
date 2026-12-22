@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -210,4 +210,32 @@ describe('specdesk mcp (write tools)', () => {
     expect(r.text).not.toContain(note);
     expect((await call('spec_write', { path, yaml: '' })).error).toBe(false);
   });
+});
+
+it('gives the untouched sample note the new roles of app.yaml (faz-18/02a)', async () => {
+  const app = join(mkdtempSync(join(tmpdir(), 'specdesk-note-')), 'shop');
+  expect((await run(['scaffold', 'app', app, '--roles', 'admin'])).code).toBe(0);
+  const c = new Client({ name: 'test', version: '0.0.0' });
+  const [x, y] = InMemoryTransport.createLinkedPair();
+  await Promise.all([createMcpServer({ dir: app }, run, '0.0.0').connect(x), c.connect(y)]);
+  const write = async (roles: string, dry_run = false) => {
+    const yaml = `app: shop\nroles: [${roles}]\n`;
+    const r = (await c.callTool({
+      name: 'spec_write',
+      arguments: { path: 'app.yaml', yaml, dry_run },
+    })) as Out;
+    return r.content[0]!.text;
+  };
+  const note = join(app, 'objects/note.yaml');
+  const before = readFileSync(note, 'utf8');
+  expect(await write('clerk, boss', true)).toMatch(/nothing written\nok shop/);
+  expect(readFileSync(note, 'utf8')).toBe(before);
+  expect(await write('clerk, boss')).toMatch(
+    /^wrote app\.yaml.*; objects\/note\.yaml \(sample\) got the new roles\nok shop/,
+  );
+  expect(readFileSync(note, 'utf8')).toContain('  clerk: all\n  boss: all');
+  // A note somebody changed is theirs.
+  writeFileSync(note, `${readFileSync(note, 'utf8')}# ours\n`);
+  expect(await write('chief')).toMatch(/^wrote app\.yaml[^\n]*\nobjects\/note\.yaml:\d+ /);
+  await c.close();
 });

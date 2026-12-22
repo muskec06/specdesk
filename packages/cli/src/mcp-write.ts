@@ -24,7 +24,7 @@ import {
 } from 'yaml';
 import { z } from 'zod';
 import { checkDir, type CliResult } from './index.js';
-import { removeFromMenu } from './scaffold.js';
+import { appRoles, removeFromMenu, rolesIn, sampleNote } from './scaffold.js';
 import { keepLines } from './yaml-style.js';
 
 export const SPEC_PATH =
@@ -48,13 +48,15 @@ export function appFile(dir: string, path: string, kind: RegExp, what: string): 
 
 /** Writes (unless dry) and returns the `check` text of the app with that file's new text. */
 async function writeAndCheck(dir: string, file: string, text: string, dry: boolean, whole = false) {
+  const sample = await sampleFor(dir, file, text);
   if (dry) {
-    const r = await checkDir(dir, { overrides: { [file]: text } });
+    const r = await checkDir(dir, { overrides: { [file]: text, ...sample } });
     return { ...r, stdout: `dry run, nothing written\n${r.stdout}` };
   }
   const old = whole && existsSync(file) ? await readFile(file, 'utf8') : undefined;
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, text);
+  for (const [f, t] of Object.entries(sample)) await writeFile(f, t);
   const r = await checkDir(dir);
   // A whole-file write over an existing file is how agents lose pages and views they did
   // not mean to touch (faz-9/08a): name what went away.
@@ -62,7 +64,29 @@ async function writeAndCheck(dir: string, file: string, text: string, dry: boole
   const note = lost.length
     ? `; dropped ${lost.slice(0, 6).join(', ')}${lost.length > 6 ? ', ...' : ''} (spec_patch changes part of a file)`
     : '';
-  return { ...r, stdout: `wrote ${relative(dir, file)}${note}\n${unusable(text)}${r.stdout}` };
+  const also = Object.keys(sample).length ? '; objects/note.yaml (sample) got the new roles' : '';
+  return {
+    ...r,
+    stdout: `wrote ${relative(dir, file)}${note}${also}\n${unusable(text)}${r.stdout}`,
+  };
+}
+
+/**
+ * New roles in app.yaml: the untouched sample `note` follows them, so it does not fail the
+ * check with roles that are gone (faz-18/02a). A `note` somebody changed is left alone.
+ */
+async function sampleFor(dir: string, file: string, text: string): Promise<Record<string, string>> {
+  if (relative(dir, file) !== 'app.yaml') return {};
+  const note = join(dir, 'objects', 'note.yaml');
+  try {
+    const [old, now] = [await appRoles(dir), rolesIn(text)];
+    if (!old || !now?.length || !existsSync(note)) return {};
+    const next = sampleNote(now);
+    const cur = await readFile(note, 'utf8');
+    return cur === sampleNote(old) && cur !== next ? { [note]: next } : {};
+  } catch {
+    return {}; // An app.yaml that does not parse is reported by the check.
+  }
 }
 
 /** An object nobody has permissions on passes the check but every call fails with PE001. */

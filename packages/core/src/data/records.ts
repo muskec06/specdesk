@@ -24,6 +24,7 @@ import {
   type Hooks,
   type PdfRenderer,
 } from '../hooks/types.js';
+import { createHookCalls } from '../hooks/calls.js';
 import { hookRecords } from '../hooks/records.js';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import { createNotifier, fillTitle, membersWithRole, type Notifier } from '../notify/notify.js';
@@ -164,6 +165,15 @@ interface ObjectInfo {
   fields: Set<string>;
   /** Table field name → child table. */
   children: Map<string, Table>;
+}
+
+/** A filter as people read it: `customer=Acme Ltd`, not `customer=Acme%20Ltd`. */
+function plainFilter(filter: string): string {
+  try {
+    return decodeURIComponent(filter);
+  } catch {
+    return filter;
+  }
 }
 
 /** CRUD over the tables of an app, derived from its spec (D-018..D-020). */
@@ -484,6 +494,64 @@ export function createRecordService(
     return out;
   }
 
+  /**
+   * DV013 in words: `contact Ann does not match customer=Acme`. Only what the caller may read
+   * is named: other records keep their id, other fields their `{field}`.
+   */
+  async function mismatches(
+    tx: Db,
+    ctx: Ctx,
+    def: ObjectDef,
+    links: LinkRef[],
+    record: Record<string, unknown>,
+  ): Promise<FieldIssue[]> {
+    const refsOf = (l: LinkRef) => {
+      const table = /^\w+\.(\w+)\[/.exec(l.target)?.[1];
+      const parent = def.fields.find((f) => f.name === table);
+      return filterRefs(l.filter).map((name) => {
+        const own = l.row !== undefined && Object.hasOwn(l.row, name);
+        const child = own ? parent?.fields?.find((f) => f.name === name) : undefined;
+        const f = child ?? def.fields.find((x) => x.name === name);
+        const shown =
+          f && mayReadField(f, ctx.roles) && (!child || mayReadField(parent!, ctx.roles));
+        return { name, f, value: own ? l.row![name] : record[name], shown };
+      });
+    };
+    const wanted = new Map<string, Set<string>>();
+    const want = (object: string | undefined, id: unknown) => {
+      if (object === undefined || !isUuid(id)) return;
+      wanted.set(object, (wanted.get(object) ?? new Set()).add(id as string));
+    };
+    for (const l of links) {
+      want(l.object, l.id);
+      for (const r of refsOf(l)) if (r.shown && r.f?.type === 'link') want(r.f.to, r.value);
+    }
+    const titles = new Map<string, string>();
+    for (const [object, ids] of wanted) {
+      const o = objects.get(object);
+      if (!o) continue;
+      const title = o.def.fields.find((f) => f.name === o.def.title_field);
+      const col = title && mayReadField(title, ctx.roles) ? title.name : 'record_name';
+      const rows = await tx.query<{ id: string; name: string | null }>(
+        sql`SELECT id, coalesce(nullif(${ident(col)}::text, ''), record_name) AS name FROM ${ref(o.table)} WHERE id = ANY(${[...ids]}::uuid[]) AND tenant_id = ${ctx.tenantId}${rowScope(ctx, o, access(o.def, ctx.roles, 'read'))}`,
+      );
+      for (const r of rows) if (r.name) titles.set(r.id, r.name);
+    }
+    return links.map((l) => {
+      const refs = new Map(refsOf(l).map((r) => [r.name, r]));
+      const filter = fillFilter(l.filter!, (n) => {
+        const r = refs.get(n);
+        if (r?.value === null || r?.value === undefined || r.value === '') return undefined;
+        return r.shown ? (titles.get(String(r.value)) ?? r.value) : `{${n}}`;
+      });
+      return {
+        target: l.target,
+        code: 'DV013',
+        message: `${l.object} ${titles.get(l.id) ?? l.id} does not match ${plainFilter(filter)}`,
+      };
+    });
+  }
+
   async function checkLinks(
     tx: Db,
     ctx: Ctx,
@@ -544,6 +612,7 @@ export function createRecordService(
         group.refs.push(l);
         filtered.set(key, group);
       }
+    const mismatched: LinkRef[] = [];
     for (const { filter, refs } of filtered.values()) {
       const target = refs[0]!.object;
       const t = objects.get(target)!;
@@ -577,14 +646,9 @@ export function createRecordService(
           )
         ).map((r) => r.id),
       );
-      for (const l of refs)
-        if (!ok.has(l.id))
-          issues.push({
-            target: l.target,
-            code: 'DV013',
-            message: `${target} ${l.id} does not match ${l.filter}`,
-          });
+      for (const l of refs) if (!ok.has(l.id)) mismatched.push(l);
     }
+    if (mismatched.length) issues.push(...(await mismatches(tx, ctx, def, mismatched, all)));
     if (issues.length) throw new ValidationError(issues);
   }
 
@@ -699,7 +763,9 @@ export function createRecordService(
       ctx.userId === undefined
         ? { tenantId: ctx.tenantId }
         : { tenantId: ctx.tenantId, userId: ctx.userId };
-    const records = hookRecords(inner, sys);
+    // A call the hook does not await still belongs to the write (D-201).
+    const calls = createHookCalls();
+    const records = hookRecords(inner, sys, calls);
     const hctx: HookContext = {
       tenantId: ctx.tenantId,
       now: new Date(),
@@ -709,14 +775,8 @@ export function createRecordService(
       fail: (field, code, message) => {
         throw new HookFailure(`${object}.${field}`, code, message);
       },
-      // Kept: a hook that forgets to await must not notify outside the transaction.
-      notify: (to, title) => {
-        const done = notify(to, title);
-        pending.push(done);
-        return done;
-      },
+      notify: (to, title) => calls.call('ctx.notify', () => notify(to, title)),
     };
-    const pending: Promise<void>[] = [];
     const notify: HookContext['notify'] = async (to, title) => {
       const userIds = 'role' in to ? await membersWithRole(tx, ctx.tenantId, to.role) : [to.user];
       const id = typeof doc['id'] === 'string' ? doc['id'] : undefined;
@@ -738,42 +798,46 @@ export function createRecordService(
     if (transition !== undefined) hctx.transition = transition;
     const { pdf, files } = opts;
     if (pdf && files)
-      hctx.attachPdf = async (field, o = {}) => {
-        const id = typeof doc['id'] === 'string' ? doc['id'] : undefined;
-        if (!id)
-          throw new Error('attachPdf needs a saved record (after_save or a transition hook)');
-        const lang = o.lang ?? 'en';
-        const paper = o.paper ?? 'A4';
-        const bytes = await pdf(
-          tx,
-          sys,
-          object,
-          id,
-          o.view ? { view: o.view, lang, paper } : { lang, paper },
-        );
-        if (!bytes) throw new Error(`no ${object} ${id} to print`);
-        // The platform's own file write runs no hooks, so an after_save hook cannot loop.
-        const quiet = createRecordService(tx, model, { notifier });
-        return createFileService(model, quiet, files).upload(sys, object, id, field, {
-          name: o.name ?? `${String(doc['record_name'] ?? id)}.pdf`,
-          type: 'application/pdf',
-          data: bytes,
+      hctx.attachPdf = (field, o = {}) =>
+        calls.call('ctx.attachPdf', async () => {
+          const id = typeof doc['id'] === 'string' ? doc['id'] : undefined;
+          if (!id)
+            throw new Error('attachPdf needs a saved record (after_save or a transition hook)');
+          const lang = o.lang ?? 'en';
+          const paper = o.paper ?? 'A4';
+          const bytes = await pdf(
+            tx,
+            sys,
+            object,
+            id,
+            o.view ? { view: o.view, lang, paper } : { lang, paper },
+          );
+          if (!bytes) throw new Error(`no ${object} ${id} to print`);
+          // The platform's own file write runs no hooks, so an after_save hook cannot loop.
+          const quiet = createRecordService(tx, model, { notifier });
+          return createFileService(model, quiet, files).upload(sys, object, id, field, {
+            name: o.name ?? `${String(doc['record_name'] ?? id)}.pdf`,
+            type: 'application/pdf',
+            data: bytes,
+          });
         });
-      };
-    for (const h of list) {
-      try {
-        await h.fn(hctx, doc, prev);
-        await Promise.all(pending);
-      } catch (e) {
-        if (
-          e instanceof HookFailure ||
-          e instanceof HookError ||
-          e instanceof ValidationError ||
-          e instanceof DataError
-        )
-          throw e;
-        throw new HookError(h.name, object, hctx.event, e);
+    try {
+      for (const h of list) {
+        try {
+          await calls.run(() => h.fn(hctx, doc, prev));
+        } catch (e) {
+          if (
+            e instanceof HookFailure ||
+            e instanceof HookError ||
+            e instanceof ValidationError ||
+            e instanceof DataError
+          )
+            throw e;
+          throw new HookError(h.name, object, hctx.event, e);
+        }
       }
+    } finally {
+      calls.close();
     }
   }
 
@@ -794,11 +858,29 @@ export function createRecordService(
     return f.type === 'date' ? v.toISOString().slice(0, 10) : v.toISOString();
   }
 
+  /** Child rows as a hook left them, without the values the platform computes. */
+  function hookRows(f: Field, rows: unknown): unknown {
+    if (!Array.isArray(rows)) return rows;
+    const computed = new Set(f.fields?.filter((c) => c.computed !== undefined).map((c) => c.name));
+    return rows.map((row: unknown) =>
+      typeof row !== 'object' || row === null
+        ? row
+        : Object.fromEntries(
+            Object.entries(row)
+              .filter(([k]) => !computed.has(k))
+              .map(([k, v]) => {
+                const c = f.fields?.find((x) => x.name === k);
+                return [k, c ? hookValue(c, v) : v];
+              }),
+          ),
+    );
+  }
+
   /**
    * before_save (D-064): the hook sees the whole record about to be written; fields it
    * changes are written too (platform write), and computed fields follow. What it changed is
-   * checked like any value (type, options, links and their filters; D-198), except the rows
-   * of child tables.
+   * checked like any value (type, options, links and their filters; D-198); of a child table
+   * the rows it changed or added.
    */
   async function beforeSave(
     tx: Db,
@@ -818,12 +900,39 @@ export function createRecordService(
     const changed: Record<string, unknown> = {};
     for (const f of def.fields) {
       if (JSON.stringify(doc[f.name]) === JSON.stringify(was[f.name])) continue;
-      if (f.type === 'table') values[f.name] = doc[f.name];
+      if (f.type === 'table') changed[f.name] = hookRows(f, doc[f.name]);
       else if (f.computed === undefined) changed[f.name] = hookValue(f, doc[f.name]);
     }
     const checked = validateRecord(def, changed, 'update', { system: true, transition: true, now });
+    // Rows the hook left alone stay as they are: an old value or link in them must not stop it.
+    const kept: string[] = [];
+    for (const f of def.fields) {
+      const rows = checked.values[f.name];
+      if (f.type !== 'table' || !Array.isArray(rows)) continue;
+      const old = (was[f.name] as Record<string, unknown>[] | undefined) ?? [];
+      const same = new Map(old.map((r) => [JSON.stringify(r), r]));
+      (doc[f.name] as unknown[]).forEach((row, i) => {
+        const r = same.get(JSON.stringify(row));
+        if (!r) return;
+        rows[i] = r;
+        kept.push(`${def.name}.${f.name}[${i}].`);
+      });
+    }
+    const isKept = (target: string) => kept.some((k) => target.startsWith(k));
+    checked.issues = checked.issues.filter((i) => !isKept(i.target));
+    checked.links = checked.links.filter(
+      (l) =>
+        !isKept(l.target) || filterRefs(l.filter).some((n) => Object.hasOwn(checked.values, n)),
+    );
     // `was` is the record before the hook: links whose filter names a changed field count too.
     await checkLinks(tx, ctx, def, checked, was, now, true);
+    // New rows copy fetched values like the rows a user adds.
+    const rows = Object.fromEntries(
+      Object.entries(checked.values).filter(
+        ([k]) => def.fields.find((f) => f.name === k)?.type === 'table',
+      ),
+    );
+    await fillFetched(tx, ctx, def, rows, was);
     Object.assign(values, checked.values);
     if (hasComputed(def)) withComputed(def, values, before, now);
   }

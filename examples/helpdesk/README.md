@@ -65,7 +65,8 @@ Smaller:
 10. **Done (04c1).** A page named `home` is the start screen, but the schema text does not say so.
 11. **Done (04c1).** An object outside the menu shows as a loose entry; it cannot be hidden (`ticket_note`, since removed).
 12. **Done (04c1).** `data transition` ignores `values`, so a resolve needs an update first.
-13. The sample `note` object still costs two failed checks when `app.yaml` changes the roles.
+13. **Done (18/02a).** The sample `note` object still costs two failed checks when `app.yaml` changes
+    the roles.
 14. **Done (18/01).** A report cannot measure a share (stored as 100 or 0) or the time between two
     fields (`resolve_hours` was set by a hook).
 
@@ -78,13 +79,14 @@ This example stays the corrected first build. What the rebuild showed:
 - A link to a user took only an id, and an import said that object `user` is not in the spec: an
   email works now.
 - Its `after_save` called `ctx.notify` without `await`: such a notification now still belongs to
-  the write. An un-awaited `ctx.records` call does not; hooks must await those.
-- Gap 13 is smaller, not closed: one failed check instead of two for the sample `note`.
+  the write, and since 18/02a a `ctx.records` call too.
+- Gap 13 was smaller, not closed (one failed check instead of two); since 18/02a an unchanged sample
+  `note` follows the roles of `app.yaml`.
 - Gap 14 was still open: again a hook stored a percentage and the hours. Closed in faz-18/01: the
   report uses `share where in_time=true of resolved_at[null]=false`, and `in_time` and
   `resolve_hours` are computed fields; the hook is gone.
-- Smaller, open: DV013 names the contact by id; a requester's form lists transitions of other
-  roles as blocked.
+- Smaller, done in 18/02a: DV013 named the contact by id; a requester's form listed transitions of
+  other roles as blocked.
 
 Wasted calls of the first build, roughly, from the call log: 7 filter guesses (2), 6 for the user id and the hook
 API (4, 5), 5 for the link filter (1), 3 to rescale a stored percentage (14), 8 failed checks

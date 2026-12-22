@@ -63,7 +63,7 @@ describe('examples/helpdesk', () => {
       // The link filter follows the ticket's customer (gap 1): on insert, and when it changes.
       const both = { version: t.version, customer: other.id };
       await expect(svc.update(ctx, 'ticket', t.id, both)).rejects.toThrow(
-        /ticket\.contact DV013 contact .* does not match customer=\{customer\}/,
+        /ticket\.contact DV013 contact Ann does not match customer=Other/,
       );
       t = await svc.update(ctx, 'ticket', t.id, { ...both, contact: null });
       t = await svc.update(ctx, 'ticket', t.id, {

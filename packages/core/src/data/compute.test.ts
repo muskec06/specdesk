@@ -196,7 +196,7 @@ describe('fetched values and link filters', () => {
       {
         target: 'purchase_order.supplier',
         code: 'DV013',
-        message: `supplier ${off.id} does not match active=true`,
+        message: 'supplier Closed does not match active=true',
       },
     ]);
   });

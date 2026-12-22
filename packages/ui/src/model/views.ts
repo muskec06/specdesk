@@ -883,7 +883,11 @@ export function formView(
       const badge = stateBadge(def, doc[def.workflow.field], o.lang);
       if (badge) vm.state = badge;
       const actor = { userId: o.userId, roles: o.roles };
-      vm.transitions = transitionsFrom(def, doc, actor, now).map(({ transition: t, blockers }) => {
+      // Transitions of other roles are left out: nothing the user does here makes them run.
+      const own = transitionsFrom(def, doc, actor, now).filter(
+        (x) => !x.blockers.some((b) => b.kind === 'role'),
+      );
+      vm.transitions = own.map(({ transition: t, blockers }) => {
         const m: TransitionModel = {
           name: t.name,
           label: label(t.label, o.lang),

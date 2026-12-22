@@ -56,6 +56,11 @@ Phase 18 (mobile):
   the rows `of` names (without `of`: all rows) that match.
 - Computed fields can count the time between two dates: `hours_between(created_at, resolved_at)`.
 - The studio shows a measure with conditions as text instead of a wrong choice.
+- Hooks and jobs: a `ctx.records` call without `await` belongs to the write; if it fails, the write
+  fails. Child rows a hook changes or adds are validated.
+- DV013 names the record and the values: `contact Ann does not match customer=Acme`.
+- A form lists only the transitions of the user's roles.
+- MCP: new roles in `app.yaml` also reach the sample `note` object while nobody changed it.
 
 Phase 17 (third reference app):
 

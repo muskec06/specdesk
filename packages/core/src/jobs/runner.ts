@@ -11,6 +11,7 @@ import type { Db } from '../db/types.js';
 import type { Trace } from '../db/trace.js';
 import { createRecordService, type Ctx } from '../data/records.js';
 import { uuidv7 } from '../data/uuid.js';
+import { createHookCalls } from '../hooks/calls.js';
 import { hookRecords } from '../hooks/records.js';
 import type { HookRecords, Hooks } from '../hooks/types.js';
 import { createNotifier, membersWithRole, type Notifier } from '../notify/notify.js';
@@ -103,24 +104,31 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
         notifier,
       });
       const ctx: Ctx = { tenantId };
-      const records = hookRecords(svc, ctx);
-      await fn({
+      const calls = createHookCalls();
+      const records = hookRecords(svc, ctx, calls);
+      const jobCtx: JobContext = {
         tenantId,
         now,
         job: def.name,
         records,
-        notify: async (to, title, record) => {
-          const userIds = 'role' in to ? await membersWithRole(tx, tenantId, to.role) : [to.user];
-          await notifier.notify(tx, {
-            tenantId,
-            userIds,
-            app,
-            object: record?.object ?? '_job',
-            title,
-            ...(record ? { recordId: record.id, link: `/${record.object}/${record.id}` } : {}),
-          });
-        },
-      });
+        notify: (to, title, record) =>
+          calls.call('ctx.notify', async () => {
+            const userIds = 'role' in to ? await membersWithRole(tx, tenantId, to.role) : [to.user];
+            await notifier.notify(tx, {
+              tenantId,
+              userIds,
+              app,
+              object: record?.object ?? '_job',
+              title,
+              ...(record ? { recordId: record.id, link: `/${record.object}/${record.id}` } : {}),
+            });
+          }),
+      };
+      try {
+        await calls.run(() => fn(jobCtx));
+      } finally {
+        calls.close();
+      }
     });
   }
 

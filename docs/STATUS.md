@@ -37,7 +37,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-report-measures](steps/faz-18/01-report-measures.md) | done | 30e41f7 |
-| [02-leftovers](steps/faz-18/02-leftovers.md) | pending | |
+| [02a-leftovers](steps/faz-18/02a-leftovers.md) | pending | |
+| [02b-search-speed](steps/faz-18/02b-search-speed.md) | pending | |
 | [03-phone-layout](steps/faz-18/03-phone-layout.md) | pending | |
 | [04-installable](steps/faz-18/04-installable.md) | pending | |
 | [05-offline-reading](steps/faz-18/05-offline-reading.md) | pending | |

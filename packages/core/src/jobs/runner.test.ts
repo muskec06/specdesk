@@ -60,6 +60,26 @@ describe('job runner', () => {
     expect(new Date(row!.next).toISOString()).toBe('2026-03-02T06:00:00.000Z');
   });
 
+  it('waits for calls the job does not await (D-201)', async () => {
+    const forgets: JobFn = (ctx) => {
+      void ctx.records.insert('supplier', { supplier_name: 'Forgotten' });
+    };
+    const wrong: JobFn = (ctx) => void ctx.records.insert('supplier', {});
+    const run = (fn: JobFn) =>
+      createJobRunner({ db, model, jobs: new Map([['overdue_orders', fn]]), clock }).run(
+        'overdue_orders',
+      );
+    expect((await run(forgets)).map((r) => r.status)).toEqual(['ok', 'ok']);
+    const [n] = await db.query<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM app_purchasing.supplier WHERE supplier_name = 'Forgotten'`,
+    );
+    expect(n!.n).toBe(2);
+    expect((await run(wrong))[0]).toMatchObject({
+      status: 'failed',
+      error: expect.stringMatching(/supplier\.supplier_name DV001/),
+    });
+  });
+
   it('lets only the lease holder run a due job', async () => {
     let calls = 0;
     const slow: JobFn = async () => {

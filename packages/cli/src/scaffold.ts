@@ -163,10 +163,23 @@ export function removeFromMenu(text: string, name: string): string | undefined {
     : '';
 }
 
-async function appRoles(dir: string): Promise<string[] | undefined> {
+/** objects/note.yaml of a new app: every role has full access. */
+export function sampleNote(roles: readonly string[]): string {
+  const fields: CompactField[] = [
+    { name: 'title', type: 'text', required: true },
+    { name: 'body', type: 'longtext', required: false },
+  ];
+  return objectYaml('note', fields, roles);
+}
+
+export async function appRoles(dir: string): Promise<string[] | undefined> {
   const file = join(dir, 'app.yaml');
-  if (!existsSync(file)) return undefined;
-  const roles = parseDocument(await readFile(file, 'utf8')).toJS()?.roles;
+  return existsSync(file) ? rolesIn(await readFile(file, 'utf8')) : undefined;
+}
+
+/** The roles an app.yaml text lists. */
+export function rolesIn(text: string): string[] | undefined {
+  const roles = (parseDocument(text).toJS() as { roles?: unknown } | null)?.roles;
   return Array.isArray(roles) ? roles.map(String) : undefined;
 }
 
@@ -185,11 +198,7 @@ async function scaffoldApp(dir: string, roles: string[]): Promise<CliResult> {
     `app: ${name}\nroles: [${roles.join(', ')}]\ncurrency: EUR\n`,
   );
   await writeFile(join(dir, 'views', '_app.yaml'), 'menu:\n  - items: [note]\n');
-  const note: CompactField[] = [
-    { name: 'title', type: 'text', required: true },
-    { name: 'body', type: 'longtext', required: false },
-  ];
-  await writeFile(join(dir, 'objects', 'note.yaml'), objectYaml('note', note, roles));
+  await writeFile(join(dir, 'objects', 'note.yaml'), sampleNote(roles));
   await writeFile(
     join(dir, 'package.json'),
     `${JSON.stringify({ name, private: true, type: 'module' }, null, 2)}\n`,
