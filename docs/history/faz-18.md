@@ -13,3 +13,11 @@
 - Run: `npx vitest run packages/core/src/hooks packages/core/src/jobs packages/cli/src/mcp-write.test.ts`
 - Decision: D-201; step 02 split: search speed is 02b
 - Open: rows a hook left alone are not validated again (on purpose); the API still lists transitions of other roles with their blockers
+
+### faz-18/02b-search-speed — done (adf344f)
+- Has: core migrate/search-index.ts (`planSearchIndexes`, `createSearchIndexes`, `dropSearchIndexes`, `searchIndexText`), called by `applyMigration` when it gets the model; `createPgliteDb(dir, { pg_trgm })` for tests; `db plan`, `db apply` and `serve --migrate` name the indexes
+- Nightly bench p95: common word 21 ms, one record 8, across the app 27, every record 85 (before, slow runner: 148, 201, 189, 155)
+- Next step uses: nothing from here; phone layout starts in packages/ui/src/app (shell, list, form)
+- Run: `npx vitest run packages/core/src/migrate/search-index.test.ts`
+- Decision: D-202
+- Open: one or two letters and searches matching nearly everything still read the table; auth.test.ts no longer fails at the turn of a minute

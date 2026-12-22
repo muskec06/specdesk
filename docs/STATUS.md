@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-installable
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-offline-reading
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-18-ara.md](reports/2026-12-22-faz-18-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
 
@@ -41,11 +41,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-search-speed](steps/faz-18/02b-search-speed.md) | done | adf344f |
 | [02c-visual-polish](steps/faz-18/02c-visual-polish.md) | done | 770132f |
 | [03-phone-layout](steps/faz-18/03-phone-layout.md) | done | 03e29d0 |
-| [04-installable](steps/faz-18/04-installable.md) | pending | |
+| [04-installable](steps/faz-18/04-installable.md) | done | 1bd442b |
 | [05-offline-reading](steps/faz-18/05-offline-reading.md) | pending | |
 | [06-phase-18-close](steps/faz-18/06-phase-18-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-18/04-installable — done (1bd442b)
+- Has: server `pwa.ts` (`buildShell`: page head, manifest, worker, letter icon; `WORKER` text), ui `app/updates.ts` (`startWorker`, `useUpdateReady`, `reloadToUpdate`), `app/offline.tsx` (`OfflinePage`), `theme.icon`, `scripts/ui-offline.mjs` in the nightly
+- Next step uses: `SourceError.unreachable` (status 0, 502-504) and the `offline` status in app.tsx `Root` are where kept records would open the app; the worker never touches `/api/`; kept sets are named `sd-shell-<version>`
+- Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/app/updates.test.tsx packages/server/src/app.test.ts`
+- Decision: D-205 (files from one kept set of one version; the user's reload switches; API never kept)
+- Open: the examples have no `theme.icon`, so on an iPhone they get no icon; tested in Chromium only
 
 ### faz-18/03-phone-layout — done (03e29d0)
 - Has: ui `app/phone.ts` (`usePhone`), `app/record-cards.tsx` (`RecordCards`), CSS variant `touch:` and `.sd-tap` in tokens.css; drawer as a dialog with the account actions; form action bar; board Move menu; calendar day list; `scripts/ui-phone.mjs` in the nightly (86 screens, 0 problems; 82 of 82 failed before)
@@ -60,14 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-visual.mjs` (after build and build:app), `npx vitest run packages/spec/src/tone.test.ts packages/ui/src`
 - Decision: D-203; a wrong key inside a map form is now named (issues.ts `invalid_union`); `schema` budget 2900
 - Open: the compare block says "sum Total" without a label; long item names are still cut in child tables at 1280 px; the studio has no picker for `icon` and `tone`
-
-### faz-18/02b-search-speed — done (adf344f)
-- Has: core migrate/search-index.ts (`planSearchIndexes`, `createSearchIndexes`, `dropSearchIndexes`, `searchIndexText`), called by `applyMigration` when it gets the model; `createPgliteDb(dir, { pg_trgm })` for tests; `db plan`, `db apply` and `serve --migrate` name the indexes
-- Nightly bench p95: common word 21 ms, one record 8, across the app 27, every record 85 (before, slow runner: 148, 201, 189, 155)
-- Next step uses: nothing from here; phone layout starts in packages/ui/src/app (shell, list, form)
-- Run: `npx vitest run packages/core/src/migrate/search-index.test.ts`
-- Decision: D-202
-- Open: one or two letters and searches matching nearly everything still read the table; auth.test.ts no longer fails at the turn of a minute
 
 ## Tried and dropped
 - (none)
