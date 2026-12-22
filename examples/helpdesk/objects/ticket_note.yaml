@@ -1,0 +1,9 @@
+object: ticket_note
+label: Internal note
+title_field: note
+fields:
+  ticket: {type: link, to: ticket, required: true}
+  note: {type: longtext, required: true}
+permissions:
+  agent: [read, create, update]
+  lead: all

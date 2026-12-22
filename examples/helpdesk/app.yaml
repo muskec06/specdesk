@@ -1,0 +1,7 @@
+app: helpdesk
+label: Helpdesk
+roles: [requester, agent, lead]
+jobs:
+  mark_overdue:
+    cron: "*/15 * * * *"
+    hook: mark_overdue

@@ -38,7 +38,9 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-proposal-checks](steps/faz-17/01-proposal-checks.md) | done | 1051978 |
 | [02-helpdesk-build](steps/faz-17/02-helpdesk-build.md) | pending | |
 | [03-my-work](steps/faz-17/03-my-work.md) | pending | |
-| [04-helpdesk-gaps](steps/faz-17/04-helpdesk-gaps.md) | pending | |
+| [04a-dynamic-filters](steps/faz-17/04a-dynamic-filters.md) | pending | |
+| [04b-access-rules](steps/faz-17/04b-access-rules.md) | pending | |
+| [04c-authoring-gaps](steps/faz-17/04c-authoring-gaps.md) | pending | |
 | [05-small-models](steps/faz-17/05-small-models.md) | pending | |
 | [06-phase-17-close](steps/faz-17/06-phase-17-close.md) | pending | |
 

@@ -1,0 +1,68 @@
+task: helpdesk-build
+brief: |
+  Build a helpdesk app named `helpdesk` for the roles requester, agent and lead.
+  - `customer`: name (required, unique), email domain, plan (free, pro or enterprise), active.
+  - `contact`: name (required), email (required, unique), phone, customer (required).
+  - `category`: name (required, unique), default assignee (a user), hours to first answer.
+  - `ticket`: numbered like T-2026-0001; subject (required), description, customer
+    (required), contact (only contacts of the chosen customer can be picked), category,
+    priority (low, normal, high or urgent; default normal), channel (email, phone or web),
+    assigned_to (a user), due_at, first_answered_at, resolved_at, resolution, internal_note,
+    attachments.
+    Its `status` moves new -> open -> waiting -> open, open -> resolved -> closed, and
+    resolved -> open when it is reopened. Resolving needs a resolution. Agents and leads
+    work on tickets; only leads close them; requesters may reopen.
+  - Rules: due_at is set from the priority when it is empty (urgent 4 hours, high 1 day,
+    normal 3 days, low 7 days after creation); an empty assigned_to is filled from the
+    category; a contact must belong to the ticket's customer; first_answered_at is set when
+    a ticket is opened the first time; opening, resolving and reopening notify the creator,
+    and the assigned user hears about a new ticket.
+  - Requesters create tickets and see only their own; they must not see internal_note.
+    Agents may not delete tickets. Only leads change categories.
+  - `article`: title (required), body, category, status (draft or published), tags; agents
+    write them, requesters read only published ones.
+  - Views of tickets: a board by status with high and urgent tickets standing out; a queue
+    of unassigned tickets, most urgent first; my open tickets (assigned to me); overdue
+    tickets (due before now and not resolved or closed); a calendar by due date.
+  - A report of tickets per category and month with the count, the share resolved in time
+    and the average hours to resolve; if the spec cannot express it exactly, get as close
+    as you can and say what is missing.
+  - A dashboard as the home page: open, overdue and unassigned counts, tickets by priority,
+    tickets created per week, and the most urgent open tickets.
+  - The ticket form in tabs or sections, with the customer's other tickets at hand; the
+    contact, customer and article forms are simple. The menu has the groups "Support",
+    "Knowledge" and "Setup".
+  - Apply the database and insert a little data: 2 customers, 3 contacts, 2 categories,
+    6 tickets of different priorities (take some through their states, one to closed) and
+    2 articles. Look at the result with render and correct what looks wrong.
+  When done, list what you could not express, what you worked around and how, and what the
+  tools made hard.
+start: empty
+limits: { calls: 120 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - render: /
+    contains: [Ticket, Customer, Article, Category, Support, Knowledge, Setup]
+  - render: /ticket/new
+    contains: ['Status: New']
+  - data: { op: list, object: ticket, query: 'status=closed' }
+    match: 'T-\d{4}-\d{4}'
+  - data: { op: insert, object: customer, values: { name: Accept Co } }
+  - data: { op: insert, object: customer, values: { name: Other Co } }
+  - data:
+      op: insert
+      object: contact
+      values: { name: Ann Accept, email: ann@accept.example, customer: Accept Co }
+  # The hook fills due_at from the priority.
+  - data:
+      op: insert
+      object: ticket
+      values: { subject: Accept one, customer: Accept Co, contact: Ann Accept, priority: urgent }
+    match: 'due_at[=:] ?\d{4}-'
+  # A contact of another customer is refused.
+  - data:
+      op: insert
+      object: ticket
+      values: { subject: Accept two, customer: Other Co, contact: Ann Accept }
+    expect: error

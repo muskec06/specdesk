@@ -1,0 +1,12 @@
+object: customer
+title_field: name
+search: [name, email_domain]
+fields:
+  name: {type: text, required: true, unique: true}
+  email_domain: text
+  plan: {type: select, options: [free, pro, enterprise], default: free}
+  active: {type: bool, default: true}
+permissions:
+  requester: [read]
+  agent: [read, create, update]
+  lead: all

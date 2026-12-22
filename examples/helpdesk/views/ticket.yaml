@@ -1,0 +1,61 @@
+object: ticket
+views:
+  list:
+    type: list
+    label: All tickets
+    columns: [record_name, subject, customer, priority, status, assigned_to, due_at]
+    sort: -created_at
+  form:
+    type: form
+    layout:
+      - tab: Request
+        columns: 2
+        fields: [subject, description, customer, contact, category, priority, channel, attachments]
+      - tab: Handling
+        columns: 2
+        fields: [status, assigned_to, due_at, overdue, first_answered_at, resolution, resolved_at, resolve_hours, resolved_in_time]
+    related:
+      - {object: ticket_note, link_field: ticket, columns: [note]}
+  board:
+    type: kanban
+    label: Board
+    group_by: status
+    card: [priority, customer, due_at]
+  queue:
+    type: list
+    label: Unassigned queue
+    columns: [record_name, subject, customer, priority, due_at]
+    filter: assigned_to[null]=true&status[in]=new,open,waiting
+    sort: -priority_rank,due_at
+  mine:
+    type: list
+    label: Open tickets by assignee
+    columns: [record_name, subject, assigned_to, customer, priority, status, due_at]
+    filter: assigned_to[null]=false&status[in]=new,open,waiting
+    sort: -priority_rank,due_at
+  overdue:
+    type: list
+    label: Overdue
+    columns: [record_name, subject, customer, priority, status, due_at]
+    filter: overdue=true&status[in]=new,open,waiting
+    sort: due_at
+  calendar:
+    type: calendar
+    label: Due dates
+    date_field: due_at
+    color_by: priority
+  monthly:
+    type: report
+    label: Tickets per category and month
+    group_by: [category, 'created_at:month']
+    measures:
+      - {measure: count, label: Tickets}
+      - {measure: 'avg:resolved_in_time', label: Resolved in time %}
+      - {measure: 'avg:resolve_hours', label: Average hours to resolve}
+    totals: true
+  urgent:
+    type: list
+    label: Most urgent
+    columns: [record_name, subject, priority, status, due_at]
+    filter: status[in]=new,open,waiting
+    sort: -priority_rank,due_at

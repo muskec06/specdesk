@@ -1,0 +1,11 @@
+object: customer
+views:
+  form:
+    type: form
+    layout:
+      - section: Customer
+        columns: 2
+        fields: [name, email_domain, plan, active]
+    related:
+      - {object: ticket, link_field: customer, columns: [record_name, subject, status, priority, due_at]}
+      - {object: contact, link_field: customer, columns: [name, email, phone]}

@@ -1,0 +1,10 @@
+object: category
+title_field: name
+fields:
+  name: {type: text, required: true, unique: true}
+  default_assignee: {type: link, to: user}
+  first_answer_hours: {type: int, label: Hours to first answer, min: 0}
+permissions:
+  requester: [read]
+  agent: [read]
+  lead: all

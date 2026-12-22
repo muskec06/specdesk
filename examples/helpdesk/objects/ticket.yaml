@@ -1,0 +1,77 @@
+object: ticket
+naming: 'T-{YYYY}-{####}'
+title_field: subject
+search: [ subject, description ]
+comments: true
+fields:
+  subject: { type: text, required: true }
+  description: longtext
+  customer: { type: link, to: customer, required: true }
+  contact: { type: link, to: contact }
+  category: { type: link, to: category }
+  priority:
+    type: select
+    default: normal
+    options: [ low, normal, high, urgent ]
+  channel: { type: select, options: [ email, phone, web ], default: web }
+  assigned_to: { type: link, to: user }
+  due_at: datetime
+  status:
+    type: select
+    readonly: true
+    default: new
+    options: [ new, open, waiting, resolved, closed ]
+  first_answered_at: { type: datetime, readonly: true }
+  resolved_at: { type: datetime, readonly: true }
+  resolution: longtext
+  attachments: { type: attachment, multiple: true, max_size: 10MB }
+  priority_rank: { type: int, readonly: true, label: Urgency, computed: 'if(priority = "urgent", 4, if(priority = "high", 3, if(priority = "normal", 2, 1)))', hidden: true }
+  resolve_hours: { type: decimal, readonly: true, label: Hours to resolve, scale: 1 }
+  resolved_in_time: { type: int, readonly: true, label: Resolved in time (100 = yes) }
+  overdue:
+    type: bool
+    readonly: true
+    default: false
+permissions:
+  requester: { ops: [ read, create, update ], only: own }
+  agent: [ read, create, update ]
+  lead: all
+hooks:
+  before_save: fill_ticket
+  after_save: announce_ticket
+workflow:
+  field: status
+  final: [ closed ]
+  transitions:
+    open:
+      {
+        from: new,
+        to: open,
+        label: Open,
+        roles: [ agent, lead ],
+        set: { first_answered_at: 'coalesce(first_answered_at, now())' },
+        notify: [ { to: $creator, title: '{subject}: ticket opened' } ]
+      }
+    wait: { from: open, to: waiting, label: Wait for customer, roles: [ agent, lead ] }
+    resume: { from: waiting, to: open, label: Resume, roles: [ agent, lead ] }
+    resolve:
+      {
+        from: open,
+        to: resolved,
+        label: Resolve,
+        roles: [ agent, lead ],
+        require: [ resolution ],
+        set: { resolved_at: now() },
+        hook: measure_resolution,
+        notify: [ { to: $creator, title: '{subject}: ticket resolved' } ]
+      }
+    close: { from: resolved, to: closed, label: Close, roles: [ lead ] }
+    reopen:
+      {
+        from: resolved,
+        to: open,
+        label: Reopen,
+        roles: [ requester, agent, lead ],
+        hook: clear_resolution,
+        notify: [ { to: $creator, title: '{subject}: ticket reopened' } ]
+      }

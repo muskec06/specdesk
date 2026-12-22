@@ -1,0 +1,65 @@
+# examples/helpdesk — third reference app
+
+Built by a Sonnet subagent in faz-17/02 only through the MCP tools (shell bridge
+`packages/evals/dist/agent-cli.js`, brief in `packages/evals/builds/helpdesk.yaml`): customers,
+contacts, tickets with a workflow and due times, notes, articles, a board, queues, a calendar,
+a monthly report and a dashboard for requesters, agents and leads.
+
+```bash
+pnpm specdesk check examples/helpdesk
+npx vitest run packages/cli/src/helpdesk.test.ts
+```
+
+## Build log
+
+| Measure | Value |
+| --- | --- |
+| Tool calls | 109 of 120 (42 data, 19 render, 14 spec_patch, 13 spec_write, 10 hook_write, 3 schema, ...) |
+| Tool errors | 24 |
+| Tokens | 98.9k (context growth 62.7k plus output 36.1k) |
+| Wall time | 402 s |
+| Acceptance | 10 of 10 checks |
+
+The checks passed, yet reading and running the result by hand showed that three parts did not
+work: editing a published article failed, the overdue job read 50 tickets at most and could not
+save, and the contact filter did nothing although the agent reported that it works. The next
+rerun needs checks for these.
+
+Manual changes after the agent: the hooks got types and error codes; `list` and `update` in
+`article.ts` and `_jobs.ts` were corrected (gap 4); `fill_ticket` was listed twice (gap 9); the
+filter `customer={customer}` was removed from `ticket.contact` (gap 1).
+
+## Gaps found, by cost
+
+Requirements that could not be met, or silently wrong:
+1. A link filter cannot use another field of the record. `customer={customer}` passes `check`,
+   then the server skips it, so any contact is accepted. A hook refuses the wrong contact.
+2. Filters know neither the acting user nor the current time: no "my open tickets", and
+   overdue is a stored flag plus a job. `check` accepts `assigned_to=$user` and
+   `due_at[lt]=now`; only render and data refuse them (QL004). About 7 calls.
+3. No permission by row value or by field: published articles are copied into a second object,
+   internal notes moved to `ticket_note`, and a requester can change every writable field of
+   their own ticket (priority, assignee, due time).
+4. Hook code is written blind: the guide does not give the arguments of `ctx.records`, and
+   mistakes are not reported. `list(object, {source: id})` ignores the unknown key and returns
+   any 50 rows; `update` without a version answers "record not found" (DA003). About 6 calls
+   for a probe hook, and two broken hooks in the result.
+
+Smaller:
+5. `data` cannot list users, so a link to a user needs an id from nowhere (part of the probe).
+6. `render` with sample data crashes with a stack trace on an object with a required readonly
+   field (`specdesk render --text examples/helpdesk /ticket/new`).
+7. A board has no way to make cards stand out (no `color_by`).
+8. A record's form cannot list its siblings (other tickets of the same customer).
+9. `scaffold hook` on a hook already named in the object writes the name a second time, and it
+   then runs twice.
+10. A page named `home` is the start screen, but the schema text does not say so.
+11. An object outside the menu shows as a loose entry; it cannot be hidden (`ticket_note`).
+12. `data transition` ignores `values`, so a resolve needs an update first.
+13. The sample `note` object still costs two failed checks when `app.yaml` changes the roles.
+14. A report cannot measure a share (`resolved_in_time` is stored as 100 or 0) or the time
+    between two fields (`resolve_hours` is set by a hook).
+
+Wasted calls, roughly, from the call log: 7 filter guesses (2), 6 for the user id and the hook
+API (4, 5), 5 for the link filter (1), 3 to rescale a stored percentage (14), 8 failed checks
+between files that need each other (13 and hooks named before they exist).

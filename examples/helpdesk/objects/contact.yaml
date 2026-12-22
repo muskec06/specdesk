@@ -1,0 +1,12 @@
+object: contact
+title_field: name
+search: [name, email]
+fields:
+  name: {type: text, required: true}
+  email: {type: text, format: email, required: true, unique: true}
+  phone: {type: text, format: phone}
+  customer: {type: link, to: customer, required: true}
+permissions:
+  requester: [read]
+  agent: [read, create, update]
+  lead: all

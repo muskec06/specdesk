@@ -272,3 +272,17 @@ with. Round 1's error was `sort=name` on an object whose field is `item_name` (Q
 
 Left as it is: both agents guessed the field `description` and noted that a proposal does not
 say whether its fields exist; values are checked only when a person approves.
+
+## 2026-12-22 — helpdesk build, Sonnet subagent (faz-17/02)
+
+One build of `builds/helpdesk.yaml` from an empty app, limit 120 calls. Tokens are context growth
+plus output, as for the inventory build. File: `2026-12-22-helpdesk-build.jsonl`.
+
+| build | checks | calls | tool errors | tokens |
+| --- | --- | --- | --- | --- |
+| helpdesk (7 objects) | 10/10 | 109 | 24 | 98851 |
+| inventory, faz-10/06 (for scale) | 4/4 | 34 | 7 | 19976 |
+
+The checks passed but were too weak: two hooks and a link filter did not work, and "my open
+tickets" was not met. Gap list and details: examples/helpdesk/README.md. `seconds` was measured
+when the run was first scored.
