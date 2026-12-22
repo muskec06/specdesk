@@ -119,6 +119,9 @@ Phase 17 (third reference app):
 - Phone layout: lists, child tables and related lists are cards below 640 px, form actions stay
   at the bottom of the screen, boards snap and have a Move menu, the month calendar lists the
   picked day, and touch targets are at least 44 px. Nothing to set in the spec.
+- The app can be installed (web manifest and service worker from the spec), opens without waiting
+  for a slow network, shows an offline page and says when a new version is ready. New optional
+  key `theme.icon`. Missing files under `/assets/` are now 404 instead of the app's page.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

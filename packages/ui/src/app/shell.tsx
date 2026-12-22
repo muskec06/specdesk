@@ -13,6 +13,7 @@ import { currentHref, navGroups } from '../model/views.js';
 import { useApp } from './context.js';
 import { Bell } from './bell.js';
 import { CommandPalette } from './palette.js';
+import { reloadToUpdate, useUpdateReady } from './updates.js';
 
 /** Demo mode banner (D-123): sample data, minutes to the next reset, refreshed each minute. */
 export function DemoBanner() {
@@ -36,6 +37,23 @@ export function DemoBanner() {
       className="bg-accent-soft px-3 py-1.5 text-center text-sm text-accent max-sm:py-1 max-sm:text-xs"
     >
       {text}
+    </div>
+  );
+}
+
+/** A new version of the app waits for a reload (faz-18/04); unsaved edits still ask first. */
+export function UpdateNotice() {
+  const { lang } = useApp();
+  if (!useUpdateReady()) return null;
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-center gap-x-3 border-b border-border bg-surface-2 px-3 py-1 text-sm"
+    >
+      {t('update.ready', lang)}
+      <Button size="sm" variant="ghost" onClick={() => void reloadToUpdate()}>
+        {t('update.reload', lang)}
+      </Button>
     </div>
   );
 }
@@ -210,6 +228,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </DialogPrimitive.Root>
       <div className="flex min-w-0 flex-1 flex-col">
         <DemoBanner />
+        <UpdateNotice />
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
           <Button
             variant="ghost"

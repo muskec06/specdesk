@@ -99,6 +99,14 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
             onBlur={(e) => set('logo_dark', e.target.value)}
           />
         </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {t('studio.theme.icon', lang)}
+          <Input
+            placeholder="assets/icon.png"
+            defaultValue={theme.icon ?? ''}
+            onBlur={(e) => set('icon', e.target.value)}
+          />
+        </label>
       </fieldset>
       {d.diagnostics.length ? (
         <ul className="flex flex-col gap-1 text-sm" aria-label={t('studio.check', lang)}>

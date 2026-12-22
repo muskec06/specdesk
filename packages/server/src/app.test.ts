@@ -292,6 +292,80 @@ describe('serving the UI', () => {
   });
 });
 
+describe('the installable app (faz-18/04)', () => {
+  it('names the page, the manifest and the worker after the app', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'specdesk-pwa-'));
+    writeFileSync(
+      join(dir, 'index.html'),
+      '<html lang="en"><head><title>x</title></head><body></body></html>',
+    );
+    mkdirSync(join(dir, 'assets'));
+    writeFileSync(join(dir, 'assets', 'main-abc.js'), '1');
+    writeFileSync(join(dir, 'assets', 'gallery-abc.js'), '1');
+    const png = Buffer.alloc(32);
+    png.writeUInt32BE(512, 16);
+    png.writeUInt32BE(512, 20);
+    writeFileSync(join(dir, 'icon.png'), png);
+    const named = (label: string, icon?: string) => ({
+      ...model,
+      app: {
+        ...model.app,
+        label: { en: label },
+        theme: { accent: 'teal', ...(icon ? { icon } : {}) },
+      },
+    });
+    const make = (label: string, icon?: string) =>
+      createServer({ db, model: named(label, icon), uiDir: dir, assetsDir: dir });
+    const servers = [
+      await make('A <b> & "c"'),
+      await make('A <b> & "c"'),
+      await make('Other', 'assets/icon.png'),
+      await make('Third', 'assets/missing.png'),
+    ];
+    const get = (i: number, url: string) => servers[i]!.inject({ method: 'GET', url });
+    try {
+      const page = await get(0, '/');
+      expect(page.body).toContain('<title>A &lt;b&gt; &amp; &quot;c&quot;</title>');
+      expect(page.body).toContain('rel="manifest"');
+      expect(page.headers['cache-control']).toBe('no-cache');
+      const manifest = (await get(0, '/manifest.webmanifest')).json();
+      expect(manifest).toMatchObject({
+        name: 'A <b> & "c"',
+        display: 'standalone',
+        theme_color: '#007685',
+      });
+      expect(manifest.icons[0].src).toBe('/_app-icon.svg');
+      expect((await get(0, '/_app-icon.svg')).headers['content-type']).toContain('image/svg+xml');
+
+      // Same files, same worker on every replica; another name is another version.
+      const workers = await Promise.all([0, 1, 2].map((i) => get(i, '/sw.js')));
+      expect(workers[0]!.headers['content-type']).toContain('javascript');
+      expect(workers[1]!.body).toBe(workers[0]!.body);
+      expect(workers[2]!.body).not.toBe(workers[0]!.body);
+      expect(workers[0]!.body).toContain(`VERSION = '${String(page.headers['x-specdesk-shell'])}'`);
+      expect(workers[0]!.body).toContain('/assets/main-abc.js');
+      expect(workers[0]!.body).not.toContain('gallery');
+
+      const own = await get(2, '/manifest.webmanifest');
+      expect(own.json().icons).toEqual([
+        { src: '/_app-assets/icon.png', type: 'image/png', sizes: '512x512', purpose: 'any' },
+      ]);
+      expect((await get(2, '/')).body).toContain('rel="apple-touch-icon"');
+      // An icon that is not there falls back to the letter.
+      expect((await get(3, '/manifest.webmanifest')).json().icons[0].src).toBe('/_app-icon.svg');
+
+      expect((await get(0, '/assets/main-abc.js')).headers['cache-control']).toContain('immutable');
+      // A file of another build is missing, not the page: the browser must not run HTML.
+      expect((await get(0, '/assets/main-old.js')).statusCode).toBe(404);
+    } finally {
+      await Promise.all(servers.map((s) => s.close()));
+    }
+  });
+});
+
 describe('saved filters API', () => {
   it('keeps filters per user, shares within the tenant and checks sharing', async () => {
     const own = await call('buyer', 'POST', '/_views/filters', {

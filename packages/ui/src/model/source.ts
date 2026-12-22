@@ -237,6 +237,11 @@ export class SourceError extends Error {
     this.name = 'SourceError';
   }
 
+  /** No answer from the app: no network, or a proxy without a server behind it. */
+  get unreachable(): boolean {
+    return this.status === 0 || (this.status >= 502 && this.status <= 504);
+  }
+
   /** `target CODE message` lines for error states. */
   lines(): string[] {
     return this.issues.map((i) => `${i.target} ${i.code} ${i.message}`);
@@ -577,6 +582,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       headers,
       credentials: 'same-origin',
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }).catch((e: unknown) => {
+      const message = `the server cannot be reached (${e instanceof Error ? e.message : String(e)})`;
+      throw new SourceError(0, [{ target: path, code: 'HTTP', message }]);
     });
     if (res.status === 204) return undefined as T;
     const text = await res.text();

@@ -13,6 +13,7 @@ export const THEME_KEYS: ThemeKey[] = [
   'font',
   'logo',
   'logo_dark',
+  'icon',
 ];
 
 /** The theme in app.yaml text; {} when there is none or the text does not parse. */

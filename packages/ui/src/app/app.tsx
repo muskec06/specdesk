@@ -12,7 +12,7 @@ import {
   useParams,
 } from 'react-router';
 import { Spinner } from '../components/feedback.js';
-import { LANGS, appLangs, t, type Lang } from '../i18n.js';
+import { LANGS, appLangs, label, t, type Lang } from '../i18n.js';
 import { loadComponentBundle } from './component-bundle.js';
 import { SourceError, type AppSource, type DemoInfo, type Me } from '../model/source.js';
 import { batcher, createLiveBus, liveKeys } from '../model/live.js';
@@ -26,6 +26,7 @@ import { FormPage } from './form.js';
 import { ListPage } from './list.js';
 import { LoginPage } from './login.js';
 import { MasterDetailPage } from './master-detail.js';
+import { OfflinePage } from './offline.js';
 import { PrintPage } from './print.js';
 import { ReportPage } from './report.js';
 import { Shell } from './shell.js';
@@ -92,6 +93,7 @@ function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
 
 type Status =
   | { kind: 'loading' }
+  | { kind: 'offline' }
   | { kind: 'out'; notice?: string }
   | { kind: 'in'; me: Me; model: SpecModel; demo: DemoInfo | null };
 
@@ -114,6 +116,7 @@ function Root({ source }: { source: AppSource }) {
       setStatus({ kind: 'in', me, model, demo });
     } catch (e) {
       if (e instanceof SourceError && e.status === 401) setStatus({ kind: 'out' });
+      else if (e instanceof SourceError && e.unreachable) setStatus({ kind: 'offline' });
       else setStatus({ kind: 'out', notice: e instanceof Error ? e.message : String(e) });
     }
   }, [source]);
@@ -121,6 +124,7 @@ function Root({ source }: { source: AppSource }) {
   useEffect(() => {
     void load();
   }, [load]);
+  const retry = useCallback(() => void load(), [load]);
   useEffect(() => {
     document.documentElement.dataset['theme'] = prefs.theme;
     document.documentElement.lang = prefs.lang;
@@ -144,6 +148,11 @@ function Root({ source }: { source: AppSource }) {
   );
 
   useAppTheme(status.kind === 'in' ? status.model.app.theme : undefined);
+  // The page comes with the name in the app's first language; follow the user's.
+  const title = status.kind === 'in' ? label(status.model.app.label, prefs.lang) : undefined;
+  useEffect(() => {
+    if (title) document.title = title;
+  }, [title]);
 
   // Live updates (faz-15/04b): refetch what a change touches, everything after a gap.
   const bus = useMemo(() => createLiveBus(), []);
@@ -182,6 +191,7 @@ function Root({ source }: { source: AppSource }) {
       </div>
     );
   }
+  if (status.kind === 'offline') return <OfflinePage lang={prefs.lang} onRetry={retry} />;
   if (status.kind === 'out') {
     return (
       <LoginPage

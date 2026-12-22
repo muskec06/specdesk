@@ -13,6 +13,7 @@ theme:
   font: system # system (default), inter, serif, mono
   logo: assets/logo.svg # sidebar and login page
   logo_dark: assets/logo-dark.svg # the same in dark mode
+  icon: assets/icon.png # installed app and browser tab
 ```
 
 Every key is optional. An app without `theme:` looks as before.
@@ -60,6 +61,12 @@ the spec.
 
 A logo with dark text disappears on a dark page. `logo_dark` names the version for dark mode;
 without it the logo gets a light plate there.
+
+## App icon
+
+`icon` is a square image for the browser tab and for the app installed on a phone or a desktop
+(see [Deploying](deploy.md#installing-the-app)). Use a PNG of 512 × 512 px: iPhones do not take
+an SVG here. Without `icon` the app gets its first letter on the accent color.
 
 ## Icons and colors of values
 

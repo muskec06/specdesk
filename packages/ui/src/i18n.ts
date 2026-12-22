@@ -466,6 +466,7 @@ const en = {
   'studio.theme.font': 'Font',
   'studio.theme.logo': 'Logo',
   'studio.theme.logo_dark': 'Logo in dark mode',
+  'studio.theme.icon': 'App icon (square)',
   'studio.themeDefault': 'default',
   'studio.themePreview': 'Theme preview',
   'studio.theme.light': 'Light',
@@ -560,6 +561,11 @@ const en = {
   'search.more': 'All {n}',
   'theme.toggle': 'Switch light/dark theme',
   'session.expired': 'Your session ended; sign in again.',
+  'offline.title': 'No connection',
+  'offline.hint':
+    'The server cannot be reached. Check your network; the app opens by itself when it is back.',
+  'update.ready': 'A new version is ready.',
+  'update.reload': 'Reload',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1017,6 +1023,7 @@ const tr: Record<MessageKey, string> = {
   'studio.theme.font': 'Yazı tipi',
   'studio.theme.logo': 'Logo',
   'studio.theme.logo_dark': 'Koyu modda logo',
+  'studio.theme.icon': 'Uygulama simgesi (kare)',
   'studio.themeDefault': 'varsayılan',
   'studio.themePreview': 'Tema önizlemesi',
   'studio.theme.light': 'Açık',
@@ -1111,6 +1118,11 @@ const tr: Record<MessageKey, string> = {
   'search.more': 'Tümü ({n})',
   'theme.toggle': 'Açık/koyu temayı değiştir',
   'session.expired': 'Oturumunuz sona erdi; yeniden giriş yapın.',
+  'offline.title': 'Bağlantı yok',
+  'offline.hint':
+    'Sunucuya ulaşılamıyor. Ağınızı kontrol edin; bağlantı gelince uygulama kendiliğinden açılır.',
+  'update.ready': 'Yeni sürüm hazır.',
+  'update.reload': 'Yenile',
 };
 
 export const MESSAGES: Record<Lang, Record<MessageKey, string>> = { en, tr };

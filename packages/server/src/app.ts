@@ -60,6 +60,15 @@ import {
   PACKAGE_ASSETS,
   SESSION_COOKIE,
 } from './constants.js';
+import {
+  ICON_PATH,
+  MANIFEST_PATH,
+  NOT_PAGES,
+  SHELL_HEADER,
+  WORKER_PATH,
+  buildShell,
+  type Shell,
+} from './pwa.js';
 import { ApiError, QueryError, toHttp } from './errors.js';
 import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
@@ -338,13 +347,48 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     if (status >= 500) req.log.error(e);
     return reply.code(status).send({ errors });
   });
-  if (opts.uiDir) {
+  const shell = opts.uiDir
+    ? buildShell({
+        model,
+        uiDir: opts.uiDir,
+        assetsDir: opts.assetsDir,
+        componentsDir: opts.componentsDir,
+      })
+    : undefined;
+  /** The app's page: always asked for again, so an upgrade is seen at once. */
+  const page = (reply: FastifyReply, s: Shell) =>
+    reply
+      .type('text/html; charset=utf-8')
+      .header('cache-control', 'no-cache')
+      .header(SHELL_HEADER, s.version)
+      .send(s.html);
+  if (opts.uiDir && shell) {
     await app.register(fastifyStatic, {
       root: opts.uiDir,
       prefix: '/',
       wildcard: false,
-      index: 'index.html',
+      index: false,
+      globIgnore: ['index.html'],
+      cacheControl: false,
+      // Names in assets/ carry a hash of their content.
+      setHeaders: (res: unknown, path: string) => {
+        const reply = res as { header(name: string, value: string): unknown };
+        reply.header(
+          'cache-control',
+          /[/\\]assets[/\\]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache',
+        );
+      },
     });
+    app.get('/', (_req, reply) => page(reply, shell));
+    const own: [string, string, string][] = [
+      [MANIFEST_PATH, 'application/manifest+json', shell.manifest],
+      [WORKER_PATH, 'text/javascript; charset=utf-8', shell.worker],
+      [ICON_PATH, 'image/svg+xml', shell.icon],
+    ];
+    for (const [path, type, body] of own)
+      app.get(path, (_req, reply) =>
+        reply.type(type).header('cache-control', 'no-cache').send(body),
+      );
   }
   const assetDirs = [
     ...(opts.assetsDir ? [{ root: opts.assetsDir, prefix: `${APP_ASSETS}/` }] : []),
@@ -379,20 +423,16 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       index: false,
       dotfiles: 'deny',
       allowedPath: (path) => /^\/?components\.(js|css)$/.test(path),
+      setHeaders: (res: unknown) => {
+        const reply = res as { header(name: string, value: string): unknown };
+        if (shell) reply.header(SHELL_HEADER, shell.version);
+      },
     });
   }
   app.setNotFoundHandler((req, reply) => {
     // Client-side routes of the UI: any other GET outside the API gets the app page.
-    if (
-      opts.uiDir &&
-      req.method === 'GET' &&
-      !req.url.startsWith(`${API_PREFIX}/`) &&
-      !req.url.startsWith(`${APP_ASSETS}/`) &&
-      !req.url.startsWith(`${PACKAGE_ASSETS}/`) &&
-      !req.url.startsWith(`${APP_COMPONENTS}/`)
-    ) {
-      return reply.type('text/html').sendFile('index.html');
-    }
+    if (shell && req.method === 'GET' && !NOT_PAGES.some((p) => req.url.startsWith(p)))
+      return page(reply, shell);
     const { status, errors } = toHttp(
       new ApiError(req.url, 'AP003', `no route ${req.method} ${req.url}`),
     );

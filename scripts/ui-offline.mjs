@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Installable app check (faz-18/04, nightly): in a real browser the service worker keeps the
+ * app, the app starts without a server, and an upgrade behind a proxy, with old and new server
+ * processes answering in turn, never mixes the two versions and ends in the "new version" notice.
+ * Needs `pnpm -s build` and build:app first. Usage: node scripts/ui-offline.mjs [port]
+ */
+import { spawn } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const port = Number(process.argv[2] ?? 3400);
+const base = `http://127.0.0.1:${port}`;
+const OLD = port + 1;
+const NEW = port + 2;
+
+const dir = mkdtempSync(join(tmpdir(), 'specdesk-offline-'));
+cpSync('examples/helpdesk', dir, { recursive: true });
+const spec = readFileSync(join(dir, 'app.yaml'), 'utf8');
+writeFileSync(join(dir, 'app.yaml'), spec.replace('label: Helpdesk', 'label: Helpdesk Two'));
+
+const children = [];
+const serve = (app, p) =>
+  children.push(
+    spawn('node', ['packages/cli/bin/specdesk.js', 'serve', app, '--demo', '--port', `${p}`], {
+      stdio: ['ignore', 'ignore', 'inherit'],
+    }),
+  );
+const up = async (p) => {
+  for (let i = 0; i < 300; i++) {
+    const ok = await fetch(`http://127.0.0.1:${p}/api/v1/_demo`).then(
+      (r) => r.ok,
+      () => false,
+    );
+    if (ok) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`the server on port ${p} did not start`);
+};
+
+/** Ports that answer in turn; none = no server (502, as a proxy says). */
+let targets = [OLD];
+let turn = 0;
+const proxy = createServer((req, res) => {
+  const p = targets[turn++ % targets.length];
+  if (!p) return res.writeHead(502).end('bad gateway');
+  const on = request(
+    { host: '127.0.0.1', port: p, path: req.url, method: req.method, headers: req.headers },
+    (r) => {
+      res.writeHead(r.statusCode, r.headers);
+      r.pipe(res);
+    },
+  );
+  on.on('error', () => res.destroy());
+  res.on('close', () => on.destroy());
+  req.pipe(on);
+});
+
+const ok = (cond, what) => {
+  if (!cond) throw new Error(`failed: ${what}`);
+  console.log(`offline: ${what}`);
+};
+const keptSets = () =>
+  globalThis.caches.keys().then((ks) => ks.filter((k) => k.startsWith('sd-shell-')));
+
+const browser = await chromium.launch();
+try {
+  serve('examples/helpdesk', OLD);
+  serve(dir, NEW);
+  await Promise.all([up(OLD), up(NEW), new Promise((r) => proxy.listen(port, '127.0.0.1', r))]);
+  const ctx = await browser.newContext({ locale: 'en-US' });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (/Content Security Policy/.test(m.text())) errors.push(m.text());
+  });
+
+  await page.goto(base);
+  await page.waitForFunction(() => globalThis.navigator.serviceWorker.controller !== null);
+  ok((await page.evaluate(keptSets)).length === 1, 'the first visit installs the worker');
+  const cdp = await ctx.newCDPSession(page);
+  const { errors: bad } = await cdp.send('Page.getAppManifest');
+  ok(bad.length === 0, 'the manifest has no errors');
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  const real = installabilityErrors.filter((e) => e.errorId !== 'in-incognito');
+  ok(real.length === 0, `the browser can install the app ${JSON.stringify(real)}`);
+
+  await ctx.setOffline(true);
+  await page.goto(`${base}/ticket`);
+  await page.getByRole('heading', { name: 'No connection' }).waitFor();
+  ok(true, 'without a network the app says so');
+  await ctx.setOffline(false);
+  await page.getByRole('button', { name: 'Agent' }).waitFor({ timeout: 15_000 });
+  ok(true, 'it goes on by itself when the network is back');
+
+  targets = [0];
+  await page.goto(`${base}/ticket`);
+  await page.getByRole('heading', { name: 'No connection' }).waitFor();
+  targets = [OLD];
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('button', { name: 'Agent' }).click();
+  await page.getByRole('heading', { level: 1 }).first().waitFor();
+  ok(true, 'the same behind a proxy without a server');
+
+  // An upgrade: the open version stays until the user reloads.
+  targets = [NEW];
+  const text = async (r) => (await r.text()).match(/<title>(.*)<\/title>/)?.[1];
+  ok((await text(await page.reload())) === 'Helpdesk', 'after an upgrade the kept version opens');
+  await page.getByRole('button', { name: 'Agent' }).click(); // the other demo has its own users
+  const reload = page.getByRole('button', { name: 'Reload' });
+  await reload.waitFor();
+  const [res] = await Promise.all([
+    page.waitForResponse((r) => r.request().isNavigationRequest()),
+    reload.click(),
+  ]);
+  ok((await text(res)) === 'Helpdesk Two', 'the notice loads the new version');
+  await page.getByRole('button', { name: 'Sign out' }).waitFor();
+  ok(!(await reload.isVisible()), 'and is gone');
+  ok((await page.evaluate(keptSets)).length === 2, 'the version before is kept for other tabs');
+
+  // A rolling upgrade in another browser: old and new processes answer in turn.
+  targets = [OLD];
+  const other = await (await browser.newContext({ locale: 'en-US' })).newPage();
+  other.on('pageerror', (e) => errors.push(e.message));
+  await other.goto(base);
+  await other.waitForFunction(() => globalThis.navigator.serviceWorker.controller !== null);
+  targets = [OLD, NEW];
+  for (let n = 0; n < 8; n++) {
+    await other.evaluate(async () => {
+      const reg = await globalThis.navigator.serviceWorker.getRegistration();
+      await reg.update().catch(() => undefined);
+      await new Promise((r) => setTimeout(r, 200));
+    });
+    if (n % 2) await other.reload();
+    await other.getByRole('button', { name: 'Agent' }).waitFor();
+  }
+  const mixed = await other.evaluate(async () => {
+    const names = (await globalThis.caches.keys()).filter((k) => k.startsWith('sd-shell-'));
+    const of = await Promise.all(
+      names.map(async (n) => {
+        const page = await (await globalThis.caches.open(n)).match('/');
+        return page && `sd-shell-${page.headers.get('x-specdesk-shell')}`;
+      }),
+    );
+    return names.filter((n, i) => of[i] !== undefined && of[i] !== n);
+  });
+  ok(mixed.length === 0, 'a rolling upgrade never keeps files of two versions together');
+  ok(errors.length === 0, `no page errors ${errors.join('; ')}`);
+} finally {
+  await browser.close();
+  for (const c of children) c.kill('SIGTERM');
+  proxy.closeAllConnections();
+  proxy.close();
+  rmSync(dir, { recursive: true, force: true });
+}

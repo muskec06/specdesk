@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+/// <reference types="vite/client" />
 // Browser entry of the app (served by `specdesk serve`).
 import * as React from 'react';
 import { StrictMode } from 'react';
@@ -8,6 +9,7 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import './styles/tokens.css';
 import { App } from './app/app.js';
 import { shareModules } from './app/component-bundle.js';
+import { startWorker } from './app/updates.js';
 import * as ui from './index.js';
 import { createHttpSource } from './model/source.js';
 
@@ -24,3 +26,9 @@ createRoot(document.getElementById('root')!).render(
     <App source={createHttpSource()} />
   </StrictMode>,
 );
+
+// After the page is there: the first visit downloads the files a second time, in the background.
+if (import.meta.env.PROD) {
+  if (document.readyState === 'complete') void startWorker();
+  else globalThis.addEventListener('load', () => void startWorker(), { once: true });
+}

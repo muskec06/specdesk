@@ -55,6 +55,19 @@ docker compose up -d --build
 docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin init /app --email you@example.com
 ```
 
+## Installing the app
+
+Over HTTPS (or on localhost) browsers offer to install the app: it gets an icon and a window of
+its own, with the name, accent color and `theme.icon` of the spec. Nothing has to be set.
+
+The browser keeps the app's own files (page, scripts, styles, logo), so the app opens without
+waiting for a slow network and says so when the server cannot be reached. No records are kept.
+
+After an upgrade an open or installed app stays on its version until the user presses **Reload**
+in the "A new version is ready" line, or closes the last tab. While replicas are replaced one by
+one, a browser takes the new version only when all of its files come from it. A proxy must pass
+the `x-specdesk-shell` header and must not cache `/`, `/sw.js` or `/_app-components/`.
+
 ## Several processes
 
 Any number of `specdesk serve` processes can share one PostgreSQL database behind a load

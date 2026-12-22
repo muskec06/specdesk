@@ -327,6 +327,11 @@ export const appSchema = z.strictObject({
         .string()
         .regex(/^assets\/(?!.*\.\.)[A-Za-z0-9_./-]+\.(png|jpe?g|svg|webp)$/)
         .optional(),
+      /** The installed app's icon and the browser tab's: a square PNG (512 px) or SVG. */
+      icon: z
+        .string()
+        .regex(/^assets\/(?!.*\.\.)[A-Za-z0-9_./-]+\.(png|svg)$/)
+        .optional(),
       /** Logo for dark mode; without it the logo stands on a light plate there. */
       logo_dark: z
         .string()

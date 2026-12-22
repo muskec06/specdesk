@@ -1171,6 +1171,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       'font',
       'logo',
       'logo_dark',
+      'icon',
     ] as const)
       if (app.theme[k] !== undefined) (theme as Record<string, string>)[k] = app.theme[k];
     appDef.theme = theme;
