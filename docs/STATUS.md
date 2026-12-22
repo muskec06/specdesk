@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04a-dynamic-filters
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-22-faz-16-faz-sonu.md](reports/2026-12-22-faz-16-faz-sonu.md)
+**Next step:** 04b-access-rules
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-22-faz-17-ara.md](reports/2026-12-22-faz-17-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
 
 ## Phases
@@ -38,13 +38,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-proposal-checks](steps/faz-17/01-proposal-checks.md) | done | 1051978 |
 | [02-helpdesk-build](steps/faz-17/02-helpdesk-build.md) | done | 0e01a80 |
 | [03-my-work](steps/faz-17/03-my-work.md) | done | 6c1b945 |
-| [04a-dynamic-filters](steps/faz-17/04a-dynamic-filters.md) | pending | |
+| [04a-dynamic-filters](steps/faz-17/04a-dynamic-filters.md) | done | 0736351 |
 | [04b-access-rules](steps/faz-17/04b-access-rules.md) | pending | |
 | [04c-authoring-gaps](steps/faz-17/04c-authoring-gaps.md) | pending | |
 | [05-small-models](steps/faz-17/05-small-models.md) | pending | |
 | [06-phase-17-close](steps/faz-17/06-phase-17-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-17/04a-dynamic-filters — done (0736351)
+- Has: spec filter.ts (`resolveValue`, `filterProblem`, `fillFilter`, `filterRefs`, `resolveFilter`), used by check (VW004, SD044), core `parseQuery(def, params, {userId, now})`, `checkLinks`/`dependentLinks` in records.ts, the form (`clearedLinks`, `Widget valueOf`) and the fake source; form `related` takes `match`
+- Next step uses: `parseQuery` with a context for a permission's row filter (`$user` works there), records.ts `rowScope`, core permissions.ts `Access`
+- Run: `npx vitest run packages/spec/src/filter.test.ts packages/ui/src/app/link-filter.test.tsx packages/cli/src/helpdesk.test.ts`
+- Decision: D-194 (`h|d|w` offsets in UTC, empty `{field}` drops its term, no computed or fetched fields); schema text budgets raised by 90 and 70 bytes
+- Open: `render` on helpdesk's sample data still crashes (gap 6 → 04c); values a before_save hook writes are not checked against link filters
 
 ### faz-17/03-my-work — done (6c1b945)
 - Has: core data/work.ts `myWork` (assignments.ts `mine`, proposals.ts `list({decidable})`), `GET /api/v1/_work`; ui model/work.ts `loadWork`, app/work.tsx (`/_work`, count in the menu), `renderWork`, `render --text /_work`; live key `['work']`
@@ -60,12 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/helpdesk.test.ts`
 - Decision: step 04 split by gap into 04a (dynamic filters), 04b (access rules), 04c (authoring gaps, rebuild)
 - Open: the acceptance checks were too weak (two broken hooks passed); 04c adds checks
-
-### faz-17/01-proposal-checks — done (1051978)
-- Has: core validate.ts `checkInput(def, values, mode)` (DA002 with a guess and the field names, then DVxxx), called by `propose`; spec `LIST_PARAMS` → SD032 on object fields; MCP `data` proposals now notify deciders (they did not before)
-- Next step uses: packages/evals/builds/inventory.yaml as the brief format, packages/evals/results/README.md; Sonnet subagent through the MCP tools only
-- Run: `npx vitest run packages/core/src/data/proposals.test.ts`
-- Decision: D-193 (spec checks at propose time; q/sort/limit/offset are not field names)
 
 ## Tried and dropped
 - (none)
