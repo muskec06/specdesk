@@ -15,6 +15,7 @@ import {
   createComments,
   createAssignments,
   createProposals,
+  myWork,
   createTimeline,
   createFileService,
   type FileStore,
@@ -909,6 +910,11 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       );
 
       // Assignments of a record (faz-15/02a).
+      // What waits for the caller (faz-17/03): open assignments, proposals to decide.
+      api.get('/_work', async (req) => ({
+        data: await myWork(req.ctx, { assignments, proposals }),
+      }));
+
       type AssignmentParams = { object: string; id: string; assignment: string };
       api.get<{ Params: { object: string; id: string } }>(
         '/:object/:id/_assignments',

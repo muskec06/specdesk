@@ -38,7 +38,7 @@ export function useDecide() {
       return false;
     } finally {
       setBusy(false);
-      for (const key of ['proposals', 'activity', 'form', 'list', 'comments', 'board'])
+      for (const key of ['proposals', 'activity', 'form', 'list', 'comments', 'board', 'work'])
         void client.invalidateQueries({ queryKey: [key] });
     }
   };
@@ -60,7 +60,7 @@ export function useDecide() {
       }
     }
     setBusy(false);
-    for (const key of ['proposals', 'activity', 'form', 'list', 'comments', 'board'])
+    for (const key of ['proposals', 'activity', 'form', 'list', 'comments', 'board', 'work'])
       void client.invalidateQueries({ queryKey: [key] });
     return { done, failed };
   };
@@ -157,18 +157,19 @@ export function ProposalActions({ id }: { id: string }) {
   );
 }
 
-function ProposalCard({
+export function ProposalCard({
   p,
-  active,
+  active = false,
   onFocus,
   cardRef,
   select,
   children,
 }: {
   p: ProposalModel;
-  active: boolean;
-  onFocus: () => void;
-  cardRef: (el: HTMLLIElement | null) => void;
+  /** The card the keys act on (the proposals page). */
+  active?: boolean;
+  onFocus?: () => void;
+  cardRef?: (el: HTMLLIElement | null) => void;
   /** The selection checkbox of an open proposal. */
   select?: ReactNode;
   children?: ReactNode;
@@ -176,7 +177,7 @@ function ProposalCard({
   return (
     <li
       ref={cardRef}
-      tabIndex={active ? 0 : -1}
+      {...(onFocus ? { tabIndex: active ? 0 : -1 } : {})}
       onFocus={onFocus}
       aria-label={p.title}
       aria-current={active ? 'true' : undefined}

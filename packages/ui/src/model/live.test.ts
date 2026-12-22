@@ -45,6 +45,9 @@ describe('live updates in the UI (faz-15/04b)', () => {
     expect(rec).toContain('list/purchase_order');
     expect(rec).toContain('activity/purchase_order/po1');
     expect(rec.some((k) => k.startsWith('form'))).toBe(false);
+    expect(rec).not.toContain('work');
+    for (const c of [change({ action: 'delete' }), change({ kind: 'assignment' })])
+      expect(liveKeys(c).map((k) => k.join('/'))).toContain('work');
     const com = liveKeys(change({ kind: 'comment' })).map((k) => k.join('/'));
     expect(com).toContain('comments/purchase_order/po1');
     expect(com).not.toContain('list/purchase_order');

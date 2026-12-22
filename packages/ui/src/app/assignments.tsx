@@ -57,6 +57,7 @@ export function Assignees({
       setEditing(null);
       await client.invalidateQueries({ queryKey: key });
       await client.invalidateQueries({ queryKey: ['activity', object, id] });
+      await client.invalidateQueries({ queryKey: ['work'] });
     } catch (e) {
       setError(errorLines(e));
     } finally {

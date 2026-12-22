@@ -74,6 +74,8 @@ export interface ProposalQuery {
   id?: string;
   /** Default `open`; `all` for every status. */
   status?: ProposalStatus | 'all';
+  /** Only those the caller may decide (faz-17/03). */
+  decidable?: boolean;
   limit?: number;
 }
 
@@ -339,7 +341,9 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       const out: Proposal[] = [];
       for (const r of rows) {
         if (out.length === limit) break;
-        if (await visible(db, ctx, r)) out.push(toProposal(r));
+        if (!(await visible(db, ctx, r))) continue;
+        if (!q.decidable || (await mayDecide(db, ctx, objectOf(r.object), r)))
+          out.push(toProposal(r));
       }
       return out;
     },

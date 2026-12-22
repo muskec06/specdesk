@@ -118,6 +118,7 @@ describe('navigation', () => {
     await screen.findByRole('navigation', { name: 'Main navigation' });
     expect(navLinks()).toEqual([
       'Home',
+      'My work',
       'Contact',
       'Item',
       'Purchase Order',
@@ -129,10 +130,10 @@ describe('navigation', () => {
     expect(await screen.findByText('Nothing here yet')).toBeTruthy();
   });
 
-  it('shows only home to a role without read access', async () => {
+  it('shows only home and their work to a role without read access', async () => {
     render(<App source={fake(['visitor'], true)} initialPath="/" />);
     await screen.findByRole('navigation', { name: 'Main navigation' });
-    expect(navLinks()).toEqual(['Home']);
+    expect(navLinks()).toEqual(['Home', 'My work']);
   });
 
   it('sends unknown objects home', async () => {

@@ -31,6 +31,7 @@ import { ReportPage } from './report.js';
 import { Shell } from './shell.js';
 import { StudioPage } from './studio.js';
 import { ProposalsPage } from './proposals.js';
+import { WorkPage } from './work.js';
 import { IntegrationsPage } from './integrations.js';
 
 export interface AppProps {
@@ -240,6 +241,7 @@ function ShellRoutes() {
         <Route path="/p/:page" element={<Page />} />
         <Route path="/studio" element={<StudioPage />} />
         <Route path="/admin/integrations" element={<IntegrationsPage />} />
+        <Route path="/_work" element={<WorkPage />} />
         <Route path="/_proposals" element={<ProposalsPage />} />
         <Route path="/studio/:kind/:name" element={<StudioPage />} />
         <Route path="/:object" element={<ObjectPage mode="list" />} />

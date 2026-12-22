@@ -41,6 +41,12 @@ function Nav({ onPick }: { onPick?: () => void }) {
     queryFn: () => source.proposals!({ status: 'open' }),
     enabled: Boolean(source.proposals),
   });
+  const work = useQuery({
+    queryKey: ['work', 'count'],
+    queryFn: () => source.work!(),
+    enabled: Boolean(source.work),
+  });
+  const waiting = (work.data?.assignments.length ?? 0) + (work.data?.proposals.length ?? 0);
   return (
     <nav aria-label={t('nav.main', lang)} className="flex flex-col gap-0.5 p-2">
       <NavLink
@@ -56,6 +62,23 @@ function Nav({ onPick }: { onPick?: () => void }) {
       >
         {t('nav.home', lang)}
       </NavLink>
+      {source.work ? (
+        <NavLink
+          to="/_work"
+          onClick={onPick}
+          className={({ isActive }) =>
+            cn(
+              'flex items-center gap-2 rounded-sd-sm px-2 py-1.5 text-sm',
+              isActive ? 'bg-accent-soft text-accent' : 'hover:bg-surface-2',
+            )
+          }
+        >
+          {t('work.title', lang)}
+          {waiting ? (
+            <Badge tone="accent">{`${waiting}${work.data?.more ? '+' : ''}`}</Badge>
+          ) : null}
+        </NavLink>
+      ) : null}
       {navGroups(model, { lang, roles: me.roles }).map((g, gi) => (
         <div key={gi} className="mt-2 flex flex-col gap-0.5" role="group" aria-label={g.label}>
           {g.label ? (

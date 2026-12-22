@@ -31,6 +31,7 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | DELETE | `/api/v1/_views/default` | Back to the spec's list view for an object |
 | GET | `/api/v1/_notifications` | Your notifications, unread first, newest first |
 | GET | `/api/v1/_search` | Search every object you may read (faz-16/02); best title matches first |
+| GET | `/api/v1/_work` | What waits for you: open assignments by due date, proposals you may decide |
 | GET | `/api/v1/_proposals` | Proposals on records you may read, newest first (faz-15/05a) |
 | POST | `/api/v1/_proposals` | Propose a change; nothing is written until a person approves it |
 | GET | `/api/v1/_proposals/{proposal}` | One proposal |

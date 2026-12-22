@@ -119,6 +119,7 @@ export {
   type Assignment,
   type AssignmentPatch,
   type Assignments,
+  type MyAssignment,
 } from './assignments.js';
 export {
   PROPOSAL_LIMIT,
@@ -134,4 +135,5 @@ export {
   type ProposeInput,
   type Proposals,
 } from './proposals.js';
+export { WORK_LIMIT, myWork, type Work } from './work.js';
 export { SEARCH_LIMIT, searchApp, type SearchGroup, type SearchHit } from './search.js';

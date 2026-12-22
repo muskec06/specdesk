@@ -55,6 +55,8 @@ Phase 17 (third reference app):
 - A proposal whose values cannot fit the spec (unknown field, wrong type, missing required
   field) is refused when it is made, naming the fields; proposals made through MCP now also
   notify the people who may decide.
+- My work (`/_work`, `GET /api/v1/_work`): your open assignments across objects, overdue first, and
+  the proposals you may decide, with a live count in the menu.
 - **Breaking:** fields named `q`, `sort`, `limit` or `offset` are refused by `specdesk check`
   (SD032), as lists read those parameters themselves. Rename them with `renamed_from`.
 

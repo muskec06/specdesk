@@ -358,6 +358,29 @@ export function fakeSource(o: FakeOptions): FakeSource {
       }
       return Promise.resolve(out);
     },
+    /** The fake user's open assignments, and every open proposal. */
+    work() {
+      const mine = Object.entries(src.assignmentStore).flatMap(([key, list]) => {
+        const [object, record_id] = key.split('/') as [string, string];
+        const def = o.model.objects.find((x) => x.name === object);
+        const doc = src.records[object]?.find((r) => r.id === record_id);
+        return list
+          .filter((a) => a.mine && !a.done_at)
+          .map((a) => ({
+            ...a,
+            object,
+            record_id,
+            title: String(doc?.[def?.title_field ?? ''] ?? doc?.record_name ?? record_id),
+          }));
+      });
+      return Promise.resolve({
+        assignments: mine.sort((a, b) =>
+          (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'),
+        ),
+        proposals: src.proposalStore.filter((p) => p.status === 'open').map((p) => ({ ...p })),
+        more: false,
+      });
+    },
     proposalStore: o.proposals ?? [],
     ...(o.proposals
       ? {

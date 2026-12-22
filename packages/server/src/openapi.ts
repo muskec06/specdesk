@@ -985,6 +985,42 @@ const NOTIFICATION_PATHS: Json = {
       },
     },
   },
+  '/_work': {
+    get: {
+      operationId: 'my_work',
+      tags: ['work'],
+      summary: 'What waits for you: open assignments by due date, proposals you may decide',
+      responses: {
+        '200': json({
+          type: 'object',
+          properties: {
+            data: {
+              type: 'object',
+              properties: {
+                assignments: {
+                  type: 'array',
+                  items: {
+                    allOf: [
+                      ref('Assignment'),
+                      {
+                        type: 'object',
+                        properties: {
+                          title: { type: 'string', description: 'title of the record' },
+                        },
+                      },
+                    ],
+                  },
+                },
+                proposals: { type: 'array', items: ref('Proposal') },
+                more: { type: 'boolean', description: 'there are more than the 200 of a kind' },
+              },
+            },
+          },
+        }),
+        ...ERRORS,
+      },
+    },
+  },
   '/_proposals': {
     get: {
       operationId: 'list_proposals',

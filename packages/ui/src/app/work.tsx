@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** `/_work` (faz-17/03): the user's open assignments and the proposals they may decide. */
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { Button } from '../components/button.js';
+import { Badge, ErrorState, Spinner } from '../components/feedback.js';
+import { t } from '../i18n.js';
+import { SourceError } from '../model/source.js';
+import { loadWork, type WorkItem } from '../model/work.js';
+import { useApp } from './context.js';
+import { ProposalActions, ProposalCard } from './proposals.js';
+
+const errorLines = (e: unknown) =>
+  e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)];
+
+export function WorkPage() {
+  const { source, model, lang } = useApp();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState<string>();
+  const [error, setError] = useState<string[]>();
+  const q = useQuery({
+    queryKey: ['work', 'page', lang],
+    queryFn: () => loadWork(source, model, { lang }),
+  });
+  const done = async (a: WorkItem) => {
+    setBusy(a.id);
+    setError(undefined);
+    try {
+      await source.updateAssignment!(a.object, a.recordId, a.id, { done: true });
+    } catch (e) {
+      setError(errorLines(e));
+    } finally {
+      setBusy(undefined);
+      for (const key of [
+        ['work'],
+        ['list', a.object],
+        ['assignments', a.object, a.recordId],
+        ['activity', a.object, a.recordId],
+      ])
+        void client.invalidateQueries({ queryKey: key });
+    }
+  };
+  const vm = q.data;
+  return (
+    <section className="flex max-w-3xl flex-col gap-6">
+      <h1 className="text-xl font-semibold">{t('work.title', lang)}</h1>
+      {q.isPending ? <Spinner label={t('state.loading', lang)} /> : null}
+      {q.isError ? <ErrorState lang={lang} lines={errorLines(q.error)} /> : null}
+      {error ? <ErrorState lang={lang} lines={error} /> : null}
+      {vm && !vm.assignments.length && !vm.proposals.length ? (
+        <p className="text-sm text-muted">{vm.empty}</p>
+      ) : null}
+      {vm?.assignments.length ? (
+        <section aria-labelledby="work-assignments" className="flex flex-col gap-2">
+          <h2 id="work-assignments" className="flex items-center gap-2 text-base font-semibold">
+            {t('assign.mine', lang)}
+            {vm.overdue ? (
+              <Badge tone="danger">{t('work.overdue', lang, { n: vm.overdue })}</Badge>
+            ) : null}
+          </h2>
+          <ul className="divide-y divide-border rounded-sd border border-border">
+            {vm.assignments.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 p-pad text-sm">
+                <div className="min-w-0 flex-1">
+                  <Link to={a.href} className="break-words">
+                    {a.title}
+                  </Link>
+                  {a.due ? (
+                    <p className={`text-xs ${a.overdue ? 'text-danger' : 'text-muted'}`}>
+                      {t('assign.dueOn', lang, { date: a.due })}
+                      {a.overdue ? ` · ${t('assign.overdue', lang)}` : ''}
+                    </p>
+                  ) : null}
+                </div>
+                {source.updateAssignment ? (
+                  <Button
+                    size="sm"
+                    loading={busy === a.id}
+                    aria-label={`${t('assign.markDone', lang)}: ${a.title}`}
+                    onClick={() => void done(a)}
+                  >
+                    {t('assign.markDone', lang)}
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {vm?.proposals.length ? (
+        <section aria-labelledby="work-proposals" className="flex flex-col gap-2">
+          <h2 id="work-proposals" className="text-base font-semibold">
+            {t('work.proposals', lang)}
+          </h2>
+          <ol className="flex flex-col gap-3">
+            {vm.proposals.map((p) => (
+              <ProposalCard key={p.id} p={p}>
+                <ProposalActions id={p.id} />
+              </ProposalCard>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      {vm?.more ? <p className="text-xs text-muted">{t('work.more', lang)}</p> : null}
+    </section>
+  );
+}

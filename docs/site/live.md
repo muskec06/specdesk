@@ -22,7 +22,7 @@ permission checks.
 
 The web app keeps one stream open per signed-in browser tab.
 
-- Lists, boards, calendars, reports, the activity timeline, comments and assignments refresh
+- Lists, boards, calendars, reports, the activity timeline, comments, assignments and My work refresh
   by themselves. Changes that arrive close together are applied together.
 - An open form that someone else saved reloads itself and says who updated it. If you have
   unsaved edits, it keeps them and shows a notice instead: reload to see the other change

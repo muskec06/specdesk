@@ -34,6 +34,16 @@ The assignee gets a notification (and an email when the outbox sends email):
 once: `Overdue: PO-0042 (due 2027-01-04)`. Changing the due date allows one more reminder.
 `specdesk serve` always runs this job.
 
+## My work
+
+**My work** in the menu shows what waits for you across objects: your open assignments by due
+date (overdue ones first, each with **Mark done**) and the agent [proposals](proposals.md) you may
+decide. The menu counts both, live. Records you cannot read, or no longer can, are left out.
+
+`GET /api/v1/_work` returns `assignments` (as below, plus `object`, `record_id` and the record's
+`title`), `proposals` and `more`, true when one of them has more than the 200 sent.
+`specdesk render --text <dir> /_work` prints the screen.
+
 ## My assignments
 
 Any list takes `_assigned=me`: only the records with an open assignment for the caller, e.g.

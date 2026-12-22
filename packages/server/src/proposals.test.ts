@@ -135,4 +135,23 @@ describe('proposals API (faz-15/05a)', () => {
     );
     expect((await call('bob', 'GET', '/_proposals/nope')).statusCode).toBe(404);
   });
+
+  it('GET /_work: proposals and assignments that wait for the caller (faz-17/03)', async () => {
+    await call('bob', 'POST', `/supplier/${supplier}/_assignments`, { user: 'bob@x.test' });
+    await call('bot', 'POST', '/_proposals', {
+      object: 'supplier',
+      operation: 'insert',
+      values: { supplier_name: 'Waiting Co' },
+      reason: 'r',
+    });
+    const bob = (await call('bob', 'GET', '/_work')).json().data;
+    expect(bob.assignments).toMatchObject([{ object: 'supplier', record_id: supplier }]);
+    expect(bob.proposals[0].values).toEqual({ supplier_name: 'Waiting Co' });
+    expect((await call('ada', 'GET', '/_work')).json().data).toEqual({
+      assignments: [],
+      proposals: [],
+      more: false,
+    });
+    expect((await call('nobody', 'GET', '/_work')).statusCode).toBe(401);
+  });
 });

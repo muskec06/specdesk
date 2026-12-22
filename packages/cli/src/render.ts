@@ -45,7 +45,9 @@ import {
   renderInbox,
   renderIntegrations,
   renderProposals,
+  renderWork,
   loadProposals,
+  loadWork,
   renderSearch,
   loadSearch,
   renderList,
@@ -85,7 +87,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /_proposals[?decided] /_search?q=<words> /admin/integrations /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -291,6 +293,8 @@ export async function renderCommand(
       const items = await createIntegrations(db).list(ctx.tenantId!);
       return { code: 0, stdout: renderIntegrations(integrationsView(items, lang)), stderr: '' };
     }
+    if (object === '_work' && id === undefined)
+      return { code: 0, stdout: renderWork(await loadWork(source, model, o)), stderr: '' };
     if (object === '_proposals' && id === undefined) {
       const decided = new URLSearchParams(query).has('decided');
       const vm = await loadProposals(source, model, o, decided);

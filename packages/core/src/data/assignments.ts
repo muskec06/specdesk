@@ -6,6 +6,7 @@ import type { SystemJob } from '../jobs/runner.js';
 import { createNotifier, type Notifier } from '../notify/notify.js';
 import { PlatformError } from '../platform/service.js';
 import { DataError } from './errors.js';
+import { can } from './permissions.js';
 import {
   mayUpdate,
   memberWhoCanRead,
@@ -14,7 +15,7 @@ import {
   userName,
   announce,
 } from './record-access.js';
-import type { Ctx } from './records.js';
+import { createRecordService, type Ctx } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
 
 export interface Assignment {
@@ -29,6 +30,11 @@ export interface Assignment {
   done_at: string | null;
   /** The assignment is the caller's. */
   mine: boolean;
+}
+
+/** An assignment of the caller with its record's title (faz-17/03). */
+export interface MyAssignment extends Assignment {
+  title: string;
 }
 
 export interface AssignInput {
@@ -55,6 +61,7 @@ type Row = {
   done_at: string | Date | null;
 };
 
+const MINE_PAGE = 200;
 const iso = (v: string | Date) => (v instanceof Date ? v : new Date(v)).toISOString();
 const day = (v: string | Date) =>
   v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10);
@@ -127,6 +134,44 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
           ORDER BY a.done_at IS NOT NULL, a.due_date NULLS LAST, a.created_at, a.id`),
       );
       return rows.map((r) => toAssignment(ctx, r));
+    },
+
+    /**
+     * The caller's open assignments on records they may (still) read, across objects: by due
+     * date, those without one last.
+     */
+    async mine(ctx: Ctx, limit: number): Promise<MyAssignment[]> {
+      if (!ctx.userId) return [];
+      const objects = model.objects
+        .filter((o) => can(o, ctx.roles, 'read'))
+        .filter((o) => !ctx.limits?.read || ctx.limits.read.includes(o.name))
+        .map((o) => o.name);
+      const records = createRecordService(db, model);
+      const out: MyAssignment[] = [];
+      // Records may be gone or out of reach, so pages are read until the limit is full.
+      for (let offset = 0; out.length < limit; offset += MINE_PAGE) {
+        const rows = await db.query<Row>(
+          select(sql`a.tenant_id = ${ctx.tenantId} AND a.app = ${app} AND a.user_id = ${ctx.userId}
+            AND a.done_at IS NULL AND a.object = ANY(${objects}::text[])
+            ORDER BY a.due_date NULLS LAST, a.created_at, a.id LIMIT ${MINE_PAGE} OFFSET ${offset}`),
+        );
+        const titles = new Map<string, string>();
+        for (const name of new Set(rows.map((r) => r.object))) {
+          const def = objectOf(name);
+          const ids = [...new Set(rows.filter((r) => r.object === name).map((r) => r.record_id))];
+          const found = await records.list(ctx, name, {
+            where: [{ field: 'id', op: 'in', value: ids }],
+            limit: MINE_PAGE,
+          });
+          for (const d of found.rows) titles.set(`${name}/${d.id}`, recordTitle(def, d, d.id));
+        }
+        for (const r of rows) {
+          const title = titles.get(`${r.object}/${r.record_id}`);
+          if (title !== undefined) out.push({ ...toAssignment(ctx, r), title });
+        }
+        if (rows.length < MINE_PAGE) break;
+      }
+      return out.slice(0, limit);
     },
 
     async assign(ctx: Ctx, object: string, id: string, input: AssignInput): Promise<Assignment> {

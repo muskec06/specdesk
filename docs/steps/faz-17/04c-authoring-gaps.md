@@ -10,6 +10,9 @@
 - Harness: data checks with update and transition; checks for what 02 missed; rebuild with a
   fresh Sonnet subagent and compare.
 - Render goldens of examples/helpdesk.
+- App component CSS (`component-bundle.ts`, faz-12/04) loads after the main sheet in the same
+  `utilities` layer, so its `.inline-flex` beats `md:hidden`: apps with components show the phone
+  menu button on desktops (found in 03).
 
 **Done when:** the rebuild meets the brief with fewer calls; results recorded.
 

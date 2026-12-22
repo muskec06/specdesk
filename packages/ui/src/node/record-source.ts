@@ -8,6 +8,7 @@ import {
   createAssignments,
   createTimeline,
   createProposals,
+  myWork,
   parseAggregate,
   parseQuery,
   runReport,
@@ -96,6 +97,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
         if (r.length && 'code' in r[0]!) throw new SourceError(422, r as QueryIssue[]);
         return r as SearchGroup[];
       }),
+    work: () => wrap(() => myWork(ctx, { assignments: tasks, proposals: ideas })),
     proposals: (q = {}) =>
       wrap(() =>
         ideas.list(ctx, {

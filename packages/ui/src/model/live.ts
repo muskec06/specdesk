@@ -11,8 +11,11 @@ type Key = readonly unknown[];
 export function liveKeys(e: LiveChange): Key[] {
   const keys: Key[] = [['activity', e.object, e.id], ['related'], ['page'], ['notifications']];
   if (e.kind === 'comment') keys.push(['comments', e.object, e.id]);
-  if (e.kind === 'proposal') keys.push(['proposals']);
-  if (e.kind === 'assignment') keys.push(['assignments', e.object, e.id], ['list', e.object]);
+  if (e.kind === 'proposal') keys.push(['proposals'], ['work']);
+  if (e.kind === 'assignment')
+    keys.push(['assignments', e.object, e.id], ['list', e.object], ['work']);
+  // Work on a deleted record is gone too.
+  if (e.kind === 'record' && e.action === 'delete') keys.push(['work']);
   if (e.kind === 'record')
     keys.push(
       ['list', e.object],

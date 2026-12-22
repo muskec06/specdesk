@@ -2,6 +2,7 @@
 import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
+import type { WorkViewModel } from '../model/work.js';
 import { proposalLines, type ProposalsViewModel } from '../model/proposals.js';
 import type { SearchViewModel } from '../model/search.js';
 import type { BoardViewModel } from '../model/board.js';
@@ -446,6 +447,23 @@ export function renderSearch(vm: SearchViewModel): string {
     for (const h of g.hits) lines.push(`  ${h.title}${h.sub ? ` · ${h.sub}` : ''}`);
     if (g.more) lines.push(`  ${g.more.text} → ${g.more.href}`);
   }
+  return lines.join('\n');
+}
+
+/** Text form of the my-work screen (faz-17/03). */
+export function renderWork(vm: WorkViewModel): string {
+  const lines = [
+    `[work] ${vm.title} · assignments ${vm.assignments.length}${vm.overdue ? ` (${vm.overdue} overdue)` : ''} · proposals ${vm.proposals.length}${vm.more ? ' · more' : ''}`,
+  ];
+  if (!vm.assignments.length && !vm.proposals.length) lines.push(`  (${vm.empty})`);
+  for (const a of vm.assignments)
+    lines.push(`  ${a.title}${a.due ? ` · due ${a.due}` : ''}${a.overdue ? ' · overdue' : ''}`);
+  for (const p of vm.proposals) lines.push(...proposalLines(p));
+  const actions = [
+    ...(vm.assignments.length ? ['mark done'] : []),
+    ...(vm.proposals.length ? ['approve, reject (note)'] : []),
+  ];
+  if (actions.length) lines.push(`actions: ${actions.join(', ')}`);
   return lines.join('\n');
 }
 

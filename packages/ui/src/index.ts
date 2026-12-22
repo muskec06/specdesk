@@ -127,6 +127,7 @@ export {
   renderInbox,
   renderIntegrations,
   renderProposals,
+  renderWork,
   renderSearch,
   renderForm,
   renderList,
@@ -181,6 +182,7 @@ export {
   type SearchHitModel,
   type SearchViewModel,
 } from './model/search.js';
+export { loadWork, type WorkItem, type WorkViewModel } from './model/work.js';
 export {
   loadProposals,
   proposalLines,
