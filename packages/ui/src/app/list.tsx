@@ -13,6 +13,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Badge, EmptyState, ErrorState } from '../components/feedback.js';
+import { Icon } from '../components/icon.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { label, t, type Lang } from '../i18n.js';
 import {
@@ -117,27 +118,30 @@ export function SearchBox({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <Input
-      ref={ref}
-      type="search"
-      role="searchbox"
-      className="w-56"
-      value={text}
-      placeholder={t('list.search', lang)}
-      aria-label={t('list.search', lang)}
-      aria-keyshortcuts="/"
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          onChange(setSearch(query, text));
-        } else if (e.key === 'Escape' && text) {
-          e.preventDefault();
-          setText('');
-          onChange(setSearch(query, ''));
-        }
-      }}
-    />
+    <span className="relative w-56">
+      <Icon name="search" className="absolute top-1/2 left-2.5 -translate-y-1/2 text-muted" />
+      <Input
+        ref={ref}
+        type="search"
+        role="searchbox"
+        className="h-8! pl-8"
+        value={text}
+        placeholder={t('list.search', lang)}
+        aria-label={t('list.search', lang)}
+        aria-keyshortcuts="/"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            onChange(setSearch(query, text));
+          } else if (e.key === 'Escape' && text) {
+            e.preventDefault();
+            setText('');
+            onChange(setSearch(query, ''));
+          }
+        }}
+      />
+    </span>
   );
 }
 
@@ -265,11 +269,11 @@ export function FilterBar({
             {chip}
             <button
               type="button"
-              className="rounded-full px-1 hover:bg-surface"
+              className="rounded-full p-0.5 hover:bg-surface"
               aria-label={t('list.removeFilter', lang, { filter: chip })}
               onClick={() => onChange(removeFilter(query, i))}
             >
-              ×
+              <Icon name="close" className="h-3 w-3" />
             </button>
           </span>
         );
@@ -316,8 +320,8 @@ export function FilterBar({
           </Button>
         </form>
       ) : (
-        <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
-          + {t('list.addFilter', lang)}
+        <Button size="sm" variant="ghost" icon="filter" onClick={() => setAdding(true)}>
+          {t('list.addFilter', lang)}
         </Button>
       )}
     </div>
@@ -382,7 +386,7 @@ function CellView({
     );
   }
   if (column.type === 'select' && cell.text)
-    return cell.tone ? <Badge tone={cell.tone}>{cell.text}</Badge> : <Badge>{cell.text}</Badge>;
+    return <Badge tone={cell.tone ?? 'neutral'}>{cell.text}</Badge>;
   return <>{cell.text}</>;
 }
 
@@ -479,7 +483,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     }));
   const headRefs = useRef<Record<string, HTMLTableCellElement | null>>({});
   const pad =
-    vm?.density === 'compact' ? 'py-0.5' : vm?.density === 'comfortable' ? 'py-2.5' : 'py-1';
+    vm?.density === 'compact' ? 'py-0.5' : vm?.density === 'comfortable' ? 'py-2.5' : 'py-1.5';
 
   const [selection, setSelection] = useState<RowSelectionState>({});
   const [focus, setFocus] = useState(0);
@@ -612,7 +616,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
         <div
           className={cn(
             // relative: screen-reader-only text in cells stays inside the scroll box.
-            'relative overflow-x-auto rounded-sd border border-border',
+            'relative overflow-x-auto rounded-sd border border-border bg-surface',
             q.isPlaceholderData && 'opacity-60',
           )}
         >
@@ -630,7 +634,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                   {hg.headers.map((h) => {
                     if (h.id === '_select') {
                       return (
-                        <th key={h.id} className="w-8 px-pad py-1">
+                        <th key={h.id} className="w-8 px-pad py-2">
                           {flexRender(h.column.columnDef.header, h.getContext())}
                         </th>
                       );
@@ -646,7 +650,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                         }}
                         style={width ? { width, minWidth: width, maxWidth: width } : undefined}
                         className={cn(
-                          'relative px-pad py-1 font-medium',
+                          'relative px-pad py-2 font-medium whitespace-nowrap',
                           c.align === 'right' && 'text-right',
                         )}
                         aria-sort={
@@ -733,7 +737,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               disabled={vm.offset === 0}
               onClick={() => go(pageQuery(query, Math.max(0, vm.offset - vm.limit)))}
             >
-              ‹
+              <Icon name="chevron_left" />
             </Button>
             <Button
               size="sm"
@@ -742,7 +746,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               disabled={to >= vm.total}
               onClick={() => go(pageQuery(query, vm.offset + vm.limit))}
             >
-              ›
+              <Icon name="chevron_right" />
             </Button>
           </nav>
         </div>
@@ -756,7 +760,13 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
         <h1 className="text-xl font-semibold">{label(def.label, lang)}</h1>
         {vm ? <span className="text-sm text-muted">{vm.total}</span> : null}
         {canCreate ? (
-          <Button className="ml-auto" variant="primary" onClick={create} aria-keyshortcuts="N">
+          <Button
+            className="ml-auto"
+            variant="primary"
+            icon="plus"
+            onClick={create}
+            aria-keyshortcuts="N"
+          >
             {t('action.create', lang)}
           </Button>
         ) : null}
@@ -770,7 +780,9 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
         {source.assignments ? (
           <Button
             size="sm"
-            variant={assignedToMe(query) ? 'primary' : 'secondary'}
+            variant="secondary"
+            icon="assigned"
+            className={assignedToMe(query) ? 'border-accent bg-accent-soft text-accent' : undefined}
             aria-pressed={assignedToMe(query)}
             onClick={() => go(toggleAssigned(query))}
           >
@@ -807,13 +819,14 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               })}
               download
             >
+              <Icon name="download" />
               {t('list.export', lang)}
             </a>
           </Button>
         ) : null}
         {canCreate && source.importCsv ? (
           <>
-            <Button size="sm" variant="secondary" onClick={() => setImporting(true)}>
+            <Button size="sm" variant="secondary" icon="upload" onClick={() => setImporting(true)}>
               {t('import.open', lang)}
             </Button>
             <ImportDialog def={def} open={importing} onOpenChange={setImporting} />

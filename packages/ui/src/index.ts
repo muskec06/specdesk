@@ -30,6 +30,7 @@ export {
   type ErrorStateProps,
   type Tone,
 } from './components/feedback.js';
+export { Icon, type UiIconName } from './components/icon.js';
 export {
   Dialog,
   DropdownMenu,

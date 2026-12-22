@@ -5,33 +5,33 @@ row: [3] Order pipeline
 Draft 5 → Pending approval 0 → Approved 0 → Sent to supplier 0 → Received 0
 row: [1] Orders past draft · [1] Order value against the budget · [1] Active suppliers (goal 10)
 # Orders past draft: 0 of 5 (0%, warning)
-# Order value against the budget: €1,749,614.13 of €2,000,000.00 (87%, accent)
+# Order value against the budget: €3,954.30 of €50,000.00 (8%, warning)
 # Active suppliers (goal 10): 5 of 10 (50%, accent)
 row: [2] Orders by status · [1] Order value
 ## Orders by status (this month vs previous, Count)
 | Status | Current | Previous |  Change |
-| Draft  |       3 |        1 | ▲ +200% |
+| Draft  |       4 |        1 | ▲ +300% |
 ## Order value (this month vs previous, sum Total)
-|           |     Current |    Previous | Change |
-| sum Total | €104,609.31 | €516,910.09 | ▼ -80% |
+|           |   Current |  Previous | Change |
+| sum Total | €2,111.10 | €1,843.20 | ▲ +15% |
 row: [3] Recent orders
 ## Recent orders
-Feb 9, 2027:
-  - PO-2027-00003 · SUP-004 · Draft · €1,128,094.73
-Jan 31, 2027:
-  - PO-2027-00004 · SUP-002 · Draft · €36,159.30
 Jan 15, 2027:
-  - PO-2027-00005 · SUP-004 · Draft · €47,696.53
-  - PO-2027-00002 · SUP-004 · Draft · €20,753.48
-Dec 22, 2026:
-  - PO-2027-00001 · SUP-005 · Draft · €516,910.09
+  - PO-2027-00003 · Safeline Workwear · Draft · €684.00
+  - PO-2027-00001 · Rijnmond Metals · Draft · €453.60
+Jan 3, 2027:
+  - PO-2027-00002 · Rijnmond Metals · Draft · €769.50
+Jan 2, 2027:
+  - PO-2027-00005 · Safeline Workwear · Draft · €204.00
+Dec 16, 2026:
+  - PO-2027-00004 · Safeline Workwear · Draft · €1,843.20
 row: [2] Largest order · [1] Quick supplier
 ## Largest order
-record: PO-2027-00003
-  Supplier: SUP-004
+record: PO-2027-00004
+  Supplier: Safeline Workwear
   Status: Draft
-  Order date: Feb 9, 2027
-  Total: €1,128,094.73
+  Order date: Dec 16, 2026
+  Total: €1,843.20
   history:
   - created
 ## Quick supplier
@@ -42,8 +42,8 @@ form: New Supplier
   [Save]
 row: [3] Latest request activity
 ## Latest request activity
-  Jan 15, 2027, 9:00 AM · Sample User created the record · Alpha 5
-  Jan 15, 2027, 9:00 AM · Sample User created the record · Alpha 4
-  Jan 15, 2027, 9:00 AM · Sample User created the record · Grove 3
-  Jan 15, 2027, 9:00 AM · Sample User created the record · Cedar 2
-  Jan 15, 2027, 9:00 AM · Sample User created the record · Cedar 1
+  Jan 15, 2027, 9:00 AM · Sample User created the record · Cable for the second hall
+  Jan 15, 2027, 9:00 AM · Sample User created the record · Protective gloves for the workshop
+  Jan 15, 2027, 9:00 AM · Sample User created the record · Copy paper for the third quarter
+  Jan 15, 2027, 9:00 AM · Sample User created the record · Monitors for the design team
+  Jan 15, 2027, 9:00 AM · Sample User created the record · New chairs for the meeting room

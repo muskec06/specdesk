@@ -1,9 +1,9 @@
 [list purchase_order] 5 of 5 · sort -order_date,record_name
-| Number        | Supplier | Order date   | Delivery date | Status    |         Total |
-| PO-2027-00003 | SUP-004  | Feb 9, 2027  |               | 1/5 Draft | €1,128,094.73 |
-| PO-2027-00004 | SUP-002  | Jan 31, 2027 |               | 1/5 Draft |    €36,159.30 |
-| PO-2027-00002 | SUP-004  | Jan 15, 2027 | Jan 21, 2027  | 1/5 Draft |    €20,753.48 |
-| PO-2027-00005 | SUP-004  | Jan 15, 2027 |               | 1/5 Draft |    €47,696.53 |
-| PO-2027-00001 | SUP-005  | Dec 22, 2026 | Jan 21, 2027  | 1/5 Draft |   €516,910.09 |
+| Number        | Supplier          | Order date   | Delivery date | Status    |     Total |
+| PO-2027-00001 | Rijnmond Metals   | Jan 15, 2027 |               | 1/5 Draft |   €453.60 |
+| PO-2027-00003 | Safeline Workwear | Jan 15, 2027 | Jan 23, 2027  | 1/5 Draft |   €684.00 |
+| PO-2027-00002 | Rijnmond Metals   | Jan 3, 2027  | Jan 16, 2027  | 1/5 Draft |   €769.50 |
+| PO-2027-00005 | Safeline Workwear | Jan 2, 2027  | Feb 9, 2027   | 1/5 Draft |   €204.00 |
+| PO-2027-00004 | Safeline Workwear | Dec 16, 2026 | Jan 17, 2027  | 1/5 Draft | €1,843.20 |
 actions: new
 selection: delete, set supplier|request|order_date|delivery_date

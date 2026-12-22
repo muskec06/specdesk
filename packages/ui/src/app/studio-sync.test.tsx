@@ -17,6 +17,8 @@ const watch = studioWatch.ms;
 beforeAll(async () => {
   model = (await loadSpecDir(APP)).model!;
   studioWatch.ms = 50;
+  // The studio is its own chunk: load it here, not within a find's second.
+  await import('./studio.js');
 });
 afterAll(() => {
   studioWatch.ms = watch;

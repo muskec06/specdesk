@@ -125,14 +125,20 @@ describe('report model', () => {
     const source = fakeSource({ model, roles: ['buyer'], signedIn: true, records: records() });
     const vm = await loadReportView(source, model, 'purchase_order', 'spend', '', { lang: 'en' });
     expect(vm.sections?.map((s) => [s.label, ...s.subtotal])).toEqual([
-      ['Acme', '3', '€160.50'],
       ['Bolt Co', '1', '€200.00'],
+      ['Acme', '3', '€160.50'],
     ]);
     expect(vm.totals).toEqual(['4', '€360.50']);
-    expect(vm.chartModel?.points.map((p) => `${p.label} ${p.text}`)).toEqual([
-      'Acme 3',
-      'Bolt Co 1',
-    ]);
+    // The chart shows what the report is sorted by, in that order; without a sort the first measure.
+    const points = (x: typeof vm) => x.chartModel?.points.map((p) => `${p.label} ${p.text}`);
+    expect(points(vm)).toEqual(['Bolt Co €200.00', 'Acme €160.50']);
+    const plain = structuredClone(model);
+    const po = plain.views!.find((x) => x.object === 'purchase_order' && x.name === 'spend')!;
+    delete (po as { sort?: string }).sort;
+    const first = await loadReportView(source, plain, 'purchase_order', 'spend', '', {
+      lang: 'en',
+    });
+    expect(points(first)).toEqual(['Acme 3', 'Bolt Co 1']);
     expect(vm.rows[0]!.href).toBe(
       '/purchase_order?status[ne]=cancelled&supplier=s1&order_date[gte]=2027-01-01&order_date[lt]=2027-02-01',
     );
@@ -155,14 +161,14 @@ describe('report screen', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Spend by supplier' }));
     const table = await screen.findByRole('table', { name: 'Spend by supplier' });
     expect(bodyRows(table)).toEqual([
+      '▾Bolt Co||1|€200.00',
+      '|Jan 2027|1|€200.00',
       '▾Acme||3|€160.50',
       '|Jan 2027|2|€150.50',
       '|Feb 2027|1|€10.00',
-      '▾Bolt Co||1|€200.00',
-      '|Jan 2027|1|€200.00',
       'Total|4|€360.50',
     ]);
-    expect(screen.getByRole('img', { name: /Acme 3, Bolt Co 1/ })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Bolt Co €200.00, Acme €160.50/ })).toBeTruthy();
   });
 
   it('collapses a group and links rows to their records', async () => {
@@ -170,9 +176,9 @@ describe('report screen', () => {
     const table = await screen.findByRole('table', { name: 'Spend by supplier' });
     await userEvent.click(within(table).getByRole('button', { name: 'Collapse Acme' }));
     expect(bodyRows(table)).toEqual([
-      '▸Acme||3|€160.50',
       '▾Bolt Co||1|€200.00',
       '|Jan 2027|1|€200.00',
+      '▸Acme||3|€160.50',
       'Total|4|€360.50',
     ]);
     const link = within(table).getByRole('link', { name: 'Records of Bolt Co · Jan 2027' });

@@ -1,16 +1,18 @@
 # Suppliers we buy from
 object: supplier
 label: { en: Supplier, tr: Tedarikçi }
+icon: factory
 naming: "SUP-{#####}"
 title_field: supplier_name
 fields:
-  supplier_name: { type: text, label: { en: Name, tr: Ad }, required: true, unique: true, max_length: 140 }
-  tax_id: { type: text, label: { en: Tax ID, tr: Vergi No }, unique: true, max_length: 20 }
+  supplier_name: { type: text, label: { en: Name, tr: Ad }, required: true, unique: true, max_length: 140,
+      sample: [Northwind Office Supply, Rijnmond Metals, Baltic Paper Co., Safeline Workwear, Voltara Electrics, Hydra Fluid Systems, Anatolia Steel, Clearwater Cleaning, Packhouse Logistics, Meridian Service Group, Lumen Lighting, Oakridge Furniture] }
+  tax_id: { type: text, label: { en: Tax ID, tr: Vergi No }, unique: true, max_length: 20, sample: [NL8012345601, PL5261040828, DE129273398, TR4810056213] }
   # contact
   email: { type: text, label: { en: E-mail, tr: E-posta }, format: email, required: true }
   phone: { type: text, label: { en: Phone, tr: Telefon }, format: phone }
-  address: { type: longtext, label: { en: Address, tr: Adres } }
-  payment_terms_days: { type: int, label: { en: Payment terms (days), tr: Vade (gün) }, min: 0, max: 365, default: 45 }
+  address: { type: longtext, label: { en: Address, tr: Adres }, sample: ["12 Quay Street, Rotterdam", "48 Mill Lane, Gdansk", "Organize Sanayi 7. Cadde, Bursa", "3 Foundry Road, Essen"] }
+  payment_terms_days: { type: int, label: { en: Payment terms (days), tr: Vade (gün) }, min: 0, max: 365, default: 45, sample: [30, 45, 60, 14] }
   active: { type: bool, label: { en: Active, tr: Aktif }, default: true }
   rating: { type: int, min: 1 }
 permissions:

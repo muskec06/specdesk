@@ -1,6 +1,5 @@
-[report purchase_order.spend] Tedarikçiye göre harcama · 3 group(s) · filter status[ne]=cancelled&order_date[gte]=2027-01-10 · chart bar
-| Tedarikçi | Sipariş tarihi | Sipariş |       Harcama |
-| SUP-002   | Oca 2027       |       1 |    €36.159,30 |
-| SUP-004   | Oca 2027       |       2 |    €68.450,01 |
-| SUP-004   | Şub 2027       |       1 | €1.128.094,73 |
-| Toplam    |                |       4 | €1.232.704,04 |
+[report purchase_order.spend] Tedarikçiye göre harcama · 2 group(s) · filter status[ne]=cancelled&order_date[gte]=2027-01-10 · chart bar
+| Tedarikçi         | Sipariş tarihi | Sipariş |   Harcama |
+| Safeline Workwear | Oca 2027       |       1 |   €684,00 |
+| Rijnmond Metals   | Oca 2027       |       1 |   €453,60 |
+| Toplam            |                |       2 | €1.137,60 |

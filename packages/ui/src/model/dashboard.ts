@@ -21,6 +21,7 @@ import {
   type ComponentData,
 } from './components.js';
 import { activityModels, type ActivityModel } from './activity.js';
+import { tonesOf, type StateTone } from './workflow.js';
 import { formatValue, recordTitle } from './format.js';
 import {
   SourceError,
@@ -66,6 +67,10 @@ export interface ChartPoint {
   label: string;
   value: number;
   text: string;
+  /** Short label for the axis, when it differs. */
+  axis?: string;
+  /** Meaning of a select value (D-203): a donut colors its parts by it. */
+  tone?: StateTone;
 }
 
 export interface ChartModel {
@@ -292,6 +297,13 @@ export function addPeriods(d: Date, unit: DateUnit, n: number): Date {
 const LOCALE: Record<Lang, string> = { en: 'en-US', tr: 'tr-TR' };
 
 /** Label of a date group key (YYYY-MM-DD, the first day of the unit). */
+const dayLabel = (key: string, lang: Lang): string =>
+  new Intl.DateTimeFormat(LOCALE[lang], {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(`${key}T00:00:00Z`));
+
 export function periodLabel(key: string, unit: DateUnit, lang: Lang): string {
   const d = new Date(`${key}T00:00:00Z`);
   const f = (o: Intl.DateTimeFormatOptions) =>
@@ -407,6 +419,7 @@ async function chart(
     targets.set(group.to, new Set(rows.flatMap((r) => (r.key ? [r.key] : []))));
   const titles = await loadTitles(source, model, targets);
   const fmt = fmtOf(model, o, titles);
+  const tones = tonesOf(def, b.group);
   const keyLabel = (key: string | null): string => {
     if (key === null) return t('dash.none', o.lang);
     if (b.by) return periodLabel(key, b.by, o.lang);
@@ -429,6 +442,8 @@ async function chart(
         label: keyLabel(r.key),
         value: v === null ? 0 : Number(v),
         text: v === null ? '—' : formatValue(field, v, fmt) || '0',
+        ...(r.key && b.by === 'week' ? { axis: dayLabel(r.key, o.lang) } : {}),
+        ...(r.key && tones?.[r.key] ? { tone: tones[r.key]! } : {}),
       };
     }),
   };

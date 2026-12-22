@@ -1,9 +1,9 @@
 [list supplier] 5 of 5
-| Number    | Name    | Tax ID  | Email | Phone            | Website                        | Payment terms (days) |
-| SUP-00005 | SUP-005 |         |       | +90 555 000 1004 |                                |                   96 |
-| SUP-00004 | SUP-004 | TAX-004 |       | +90 555 000 1003 |                                |                  338 |
-| SUP-00003 | SUP-003 | TAX-003 |       | +90 555 000 1002 | https://example.com/supplier/3 |                   30 |
-| SUP-00002 | SUP-002 | TAX-002 |       |                  | https://example.com/supplier/2 |                   30 |
-| SUP-00001 | SUP-001 | TAX-001 |       | +90 555 000 1000 | https://example.com/supplier/1 |                   30 |
+| Number    | Name                    | Tax ID         | Email               | Phone            | Website                        | Payment terms (days) |
+| SUP-00005 | Voltara Electrics       | NL8012345601 2 | fjord5@example.com  | +90 555 000 1004 |                                |                   30 |
+| SUP-00004 | Safeline Workwear       |                |                     | +90 555 000 1003 | https://example.com/supplier/4 |                   14 |
+| SUP-00003 | Baltic Paper Co.        | DE129273398    | alpha3@example.com  |                  | https://example.com/supplier/3 |                   60 |
+| SUP-00002 | Rijnmond Metals         | PL5261040828   | harbor2@example.com |                  |                                |                   45 |
+| SUP-00001 | Northwind Office Supply | NL8012345601   | bravo1@example.com  | +90 555 000 1000 | https://example.com/supplier/1 |                   30 |
 actions: new
 selection: set active

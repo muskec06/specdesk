@@ -7,6 +7,6 @@ objects/item.yaml:4 SD010 unknown key 'requird'
 objects/item.yaml:5 SD020 unknown field type 'strng'
   hint: types: text, longtext, int, decimal, money, bool, date, datetime, select, link, table, attachment
 objects/item.yaml:6 SD010 unknown key 'min'
-  hint: allowed: type, label, description, required, readonly, hidden, read, write, unique, index, computed, fetch, renamed_from, widget, default, max_length, format
+  hint: allowed: type, label, description, required, readonly, hidden, read, write, unique, index, computed, fetch, renamed_from, widget, default, max_length, format, sample
 objects/item.yaml:9 SD010 unknown key 'title'
-  hint: allowed: value, label
+  hint: allowed: value, label, tone

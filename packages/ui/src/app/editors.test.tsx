@@ -139,9 +139,9 @@ describe('child table editor', () => {
       expect(screen.getByRole('combobox', { name: 'Item 1' })).toHaveProperty('value', 'Bolt M10'),
     );
     expect(screen.getByLabelText('Amount 1').textContent).toBe('€2.50');
-    expect(screen.getByRole('textbox', { name: 'Quantity 1' })).toHaveProperty('value', '1.000');
+    expect(screen.getByRole('textbox', { name: 'Quantity 1' })).toHaveProperty('value', '1');
 
-    await userEvent.click(screen.getByRole('button', { name: '+ Add row' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
     expect(screen.getByRole('textbox', { name: 'Tax rate (%) 2' })).toHaveProperty('value', '20');
     const item2 = screen.getByRole('combobox', { name: 'Item 2' });
     await userEvent.click(item2);
@@ -153,7 +153,7 @@ describe('child table editor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Move row 2 up' }));
     expect(screen.getByRole('combobox', { name: 'Item 1' })).toHaveProperty('value', 'Nut M8');
 
-    await userEvent.click(screen.getByRole('button', { name: '+ Add row' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove row 3' }));
     expect(screen.queryByRole('combobox', { name: 'Item 3' })).toBeNull();
 
@@ -170,20 +170,17 @@ describe('child table editor', () => {
 
   it('fetches prices on pick and shows live computed totals', async () => {
     const source = setup('/purchase_order/po1');
-    source.records['item']![1]!['last_price'] = '0.4000';
+    source.records['item']![1]!['last_price'] = '0.40';
     await screen.findByRole('heading', { name: 'PO-2027-00001' });
     await waitFor(() => expect(screen.getByLabelText('Subtotal').textContent).toBe('€2.50'));
-    await userEvent.click(screen.getByRole('button', { name: '+ Add row' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
     const item2 = screen.getByRole('combobox', { name: 'Item 2' });
     await userEvent.click(item2);
     await userEvent.type(item2, 'nut');
     await waitFor(() => expect(options()).toEqual(['Nut M8i2']));
     await userEvent.keyboard('{Enter}');
     await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Unit price 2' })).toHaveProperty(
-        'value',
-        '0.4000',
-      ),
+      expect(screen.getByRole('textbox', { name: 'Unit price 2' })).toHaveProperty('value', '0.40'),
     );
     await userEvent.type(screen.getByRole('textbox', { name: 'Quantity 2' }), '3');
     expect(screen.getByLabelText('Amount 2').textContent).toBe('€1.20');

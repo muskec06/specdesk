@@ -6,5 +6,4 @@ row: [1] Draft moves · [1] Items
 row: [4] Moves per month
 ## Moves per month (bar, Count)
 | Date     | Count |
-| Jan 2027 |     3 |
-| Feb 2027 |     2 |
+| Jan 2027 |     5 |

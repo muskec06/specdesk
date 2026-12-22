@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { Button } from '../components/button.js';
-import { Badge, ErrorState } from '../components/feedback.js';
+import { Avatar, Badge, ErrorState } from '../components/feedback.js';
 import { Input, NativeSelect } from '../components/fields.js';
 import { Dialog, DropdownMenu, type MenuItem } from '../components/overlays.js';
 import { t } from '../i18n.js';
@@ -19,7 +19,7 @@ type Editing =
   | { kind: 'remove'; a: AssignmentModel };
 
 /**
- * Who works on a record (faz-15/02b), under the form title: assignees with due dates, overdue
+ * Who works on a record (faz-15/02b), beside the form: assignees with due dates, overdue
  * marked. `canAssign` (a role that may update the record) assigns, changes due dates and
  * removes; the assignee may also mark their own assignment done.
  */
@@ -120,21 +120,32 @@ export function Assignees({
   return (
     <section
       aria-label={t('assign.title', lang)}
-      className="flex flex-wrap items-center gap-2 text-sm"
+      className="flex flex-col gap-3 rounded-sd border border-border bg-surface p-4 text-sm"
     >
-      <span className="text-muted">{t('assign.title', lang)}:</span>
+      <header className="flex items-center gap-2">
+        <h2 className="flex-1 font-semibold">{t('assign.title', lang)}</h2>
+        {canAssign ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="plus"
+            className="-my-1.5"
+            onClick={() => setEditing({ kind: 'add', user: '', due: '' })}
+          >
+            {t('assign.add', lang)}
+          </Button>
+        ) : null}
+      </header>
       {list.isError ? <ErrorState lang={lang} lines={errorLines(list.error)} /> : null}
       {list.isSuccess && !items.length ? (
         <span className="text-muted">{t('assign.none', lang)}</span>
       ) : null}
-      <ul className="contents">
+      <ul className={items.length ? 'flex flex-col gap-2' : 'hidden'}>
         {items.map((a) => {
           const actions = menu(a);
           return (
-            <li
-              key={a.id}
-              className="inline-flex items-center gap-1 rounded-full border border-border py-0.5 pl-2 pr-1"
-            >
+            <li key={a.id} className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <Avatar name={a.user} />
               <span className={a.done ? 'text-muted line-through' : 'font-medium'}>{a.user}</span>
               {a.due ? (
                 <span className={a.overdue ? 'text-danger' : 'text-muted'}>
@@ -149,10 +160,10 @@ export function Assignees({
                     <Button
                       size="sm"
                       variant="ghost"
+                      icon="more"
+                      className="ml-auto"
                       aria-label={t('assign.actions', lang, { name: a.user })}
-                    >
-                      ▾
-                    </Button>
+                    />
                   }
                   items={actions}
                 />
@@ -161,15 +172,6 @@ export function Assignees({
           );
         })}
       </ul>
-      {canAssign ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => setEditing({ kind: 'add', user: '', due: '' })}
-        >
-          {t('assign.add', lang)}
-        </Button>
-      ) : null}
       {error && !editing ? <ErrorState lang={lang} lines={error} /> : null}
       <Dialog
         open={editing !== null}

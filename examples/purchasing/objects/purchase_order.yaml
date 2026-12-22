@@ -1,5 +1,6 @@
 object: purchase_order
 label: { en: Purchase Order, tr: Satınalma Siparişi }
+icon: cart
 naming: "PO-{YYYY}-{#####}"
 fields:
   supplier: { type: link, to: supplier, label: { en: Supplier, tr: Tedarikçi }, required: true, filter: active=true }
@@ -26,9 +27,9 @@ fields:
     required: true
     fields:
       item: { type: link, to: item, label: { en: Item, tr: Malzeme }, required: true }
-      qty: { type: decimal, label: { en: Quantity, tr: Miktar }, required: true, min: 0, precision: 18, scale: 3 }
-      price: { type: money, label: { en: Unit price, tr: Birim fiyat }, required: true, min: 0, fetch: item.last_price }
-      tax_rate: { type: decimal, label: { en: Tax rate (%), tr: KDV (%) }, min: 0, max: 100, default: 20, precision: 5, scale: 2 }
+      qty: { type: decimal, label: { en: Quantity, tr: Miktar }, required: true, min: 0, precision: 18, scale: 3, sample: [2, 10, 4, 25, 1, 50, 6, 12, 3, 20] }
+      price: { type: money, label: { en: Unit price, tr: Birim fiyat }, required: true, min: 0, fetch: item.last_price, sample: [189, 42.5, 310, 24.9, 18.75, 6.4, 95, 129, 59.5, 12.8, 640] }
+      tax_rate: { type: decimal, label: { en: Tax rate (%), tr: KDV (%) }, min: 0, max: 100, default: 20, precision: 5, scale: 2, sample: [20, 20, 10] }
       amount: { type: money, label: { en: Amount, tr: Tutar }, computed: "qty * price", readonly: true }
   subtotal: { type: money, label: { en: Subtotal, tr: Ara toplam }, computed: "sum(lines.amount)", readonly: true }
   tax_total:
@@ -39,7 +40,7 @@ fields:
   grand_total: { type: money, label: { en: Total, tr: Genel toplam }, computed: "subtotal + tax_total", readonly: true }
   approved_by: { type: link, to: user, label: { en: Approved by, tr: Onaylayan }, readonly: true }
   approved_at: { type: datetime, label: { en: Approved at, tr: Onay zamanı }, readonly: true }
-  notes: { type: longtext, label: { en: Notes, tr: Notlar } }
+  notes: { type: longtext, label: { en: Notes, tr: Notlar }, sample: [Deliver to the back entrance., Call before delivery., Partial deliveries accepted.] }
 permissions:
   buyer: [read, create, update, delete]
   approver: [read, update]

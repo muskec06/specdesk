@@ -462,7 +462,7 @@ function parseFields(
     const schema = FIELD_SCHEMAS[type as FieldType];
     const keys = Object.keys(schema.shape);
     const def = parseWith(src, schema, v, path, (rel) =>
-      rel[0] === 'options' ? ['value', 'label'] : keys,
+      rel[0] === 'options' ? ['value', 'label', 'tone'] : keys,
     ) as FieldInput | undefined;
     if (def) checkFieldValues(src, path, def);
     const rawChildren = v['fields'];
@@ -1072,6 +1072,7 @@ const FIELD_KEYS = [
   'widget',
   'read',
   'write',
+  'sample',
 ] as const;
 
 function canonicalField(f: ParsedField): Field {
@@ -1092,7 +1093,11 @@ function canonicalField(f: ParsedField): Field {
     out.options = d.options.map((o) =>
       typeof o === 'string'
         ? { value: o, label: { en: humanize(o) } }
-        : { value: o.value, label: i18n(o.label, o.value) },
+        : {
+            value: o.value,
+            label: i18n(o.label, o.value),
+            ...(o.tone ? { tone: o.tone } : {}),
+          },
     );
   }
   if (d.type === 'attachment') {
@@ -1124,6 +1129,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
         permissions,
       };
       if (o.def.description !== undefined) def.description = o.def.description;
+      if (o.def.icon !== undefined) def.icon = o.def.icon;
       if (o.def.hooks) {
         const hooks: NonNullable<ObjectDef['hooks']> = {};
         for (const e of HOOK_EVENTS) {
@@ -1157,7 +1163,15 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
   }
   if (app.theme) {
     const theme: ThemeDef = {};
-    for (const k of ['accent', 'neutral', 'radius', 'density', 'font', 'logo'] as const)
+    for (const k of [
+      'accent',
+      'neutral',
+      'radius',
+      'density',
+      'font',
+      'logo',
+      'logo_dark',
+    ] as const)
       if (app.theme[k] !== undefined) (theme as Record<string, string>)[k] = app.theme[k];
     appDef.theme = theme;
   }

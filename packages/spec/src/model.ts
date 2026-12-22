@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { FieldType, HookEvent, Operation } from './schema.js';
+import type { IconName } from './icons.js';
 import type { ThemeDef } from './theme.js';
+import type { OptionTone } from './tone.js';
 
 /** Canonical (normalized) spec model: what the rest of the platform consumes. */
 export type I18nText = Record<string, string>;
@@ -8,6 +10,8 @@ export type I18nText = Record<string, string>;
 export interface SelectOption {
   value: string;
   label: I18nText;
+  /** Meaning of its color as written; `optionTones` adds the defaults (D-203). */
+  tone?: OptionTone;
 }
 
 export interface Field {
@@ -50,6 +54,8 @@ export interface Field {
   multiple?: boolean;
   /** App component that shows the value on forms and lists (faz-12/04b). */
   widget?: string;
+  /** Values sample data takes in turn. */
+  sample?: (string | number)[];
 }
 
 export interface ObjectDef {
@@ -58,6 +64,7 @@ export interface ObjectDef {
   package?: string;
   label: I18nText;
   description?: string;
+  icon?: IconName;
   naming?: string;
   title_field?: string;
   renamed_from?: string;
@@ -423,6 +430,7 @@ export interface PageDef {
   name: string;
   type: 'dashboard' | 'page';
   label: I18nText;
+  icon?: IconName;
   /** Grid columns on wide screens, 1..4 (faz-12/02). */
   columns: number;
   header?: PageHeader;

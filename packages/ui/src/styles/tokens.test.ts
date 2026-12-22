@@ -40,6 +40,8 @@ const PAIRS = [
   ['danger', 'surface'],
   ['success', 'surface-2'],
   ['warning', 'surface-2'],
+  ['success', 'success-soft'],
+  ['warning', 'warning-soft'],
 ] as const;
 
 describe('design tokens', () => {

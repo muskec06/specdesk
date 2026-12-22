@@ -1,10 +1,38 @@
 object: contact
 label: { en: Contact, tr: Kişi }
+icon: contact
 title_field: full_name
 fields:
   full_name:
-    { type: text, label: { en: Name, tr: Ad soyad }, required: true, max_length: 140, index: true }
-  job_title: { type: text, label: { en: Job title, tr: Unvan }, max_length: 140 }
+    {
+      type: text,
+      label: { en: Name, tr: Ad soyad },
+      required: true,
+      max_length: 140,
+      index: true,
+      sample:
+        [
+          Elif Aydın,
+          Jonas Weber,
+          Marta Kowalska,
+          Tom Hendriks,
+          Deniz Yılmaz,
+          Sara Lindqvist,
+          Pavel Novak,
+          Ana Ferreira,
+          Kerem Aksoy,
+          Julia Brandt,
+          Lucas Martin,
+          Nora Olsen,
+        ],
+    }
+  job_title:
+    {
+      type: text,
+      label: { en: Job title, tr: Unvan },
+      max_length: 140,
+      sample: [Account manager, Sales lead, Support engineer, Office manager, Logistics planner],
+    }
   email: { type: text, label: { en: Email, tr: E-posta }, format: email }
   phone: { type: text, label: { en: Phone, tr: Telefon }, format: phone }
   active: { type: bool, label: { en: Active, tr: Aktif }, default: true }

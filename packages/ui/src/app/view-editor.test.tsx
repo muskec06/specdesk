@@ -37,6 +37,8 @@ const itemYaml = readFileSync(resolve(APP, 'objects/item.yaml'), 'utf8');
 let model: SpecModel;
 
 beforeAll(async () => {
+  // Its own chunk: load it here, not within a find's second.
+  await import('./studio.js');
   model = (await loadSpecDir(APP)).model!;
 });
 beforeEach(() => {
@@ -233,7 +235,7 @@ describe('report editor model', () => {
         { measure: 'count', label: { en: 'Orders', tr: 'Sipariş' } },
         { measure: 'sum:grand_total', label: { en: 'Spend', tr: 'Harcama' } },
       ],
-      sort: '',
+      sort: '-sum:grand_total',
       filter: 'status[ne]=cancelled',
       totals: true,
       chart: 'bar',
@@ -243,7 +245,7 @@ describe('report editor model', () => {
       reportOps('spend', cur, {
         groupBy: [{ field: 'order_date', by: 'quarter' }],
         measures: [cur.measures[1]!, { measure: 'avg:grand_total' }],
-        sort: '-sum:grand_total',
+        sort: 'order_date',
         totals: false,
         chart: '',
       }),
@@ -256,7 +258,7 @@ describe('report editor model', () => {
           'avg:grand_total',
         ],
       },
-      { at: 'views.spend.sort', set: '-sum:grand_total' },
+      { at: 'views.spend.sort', set: 'order_date' },
       { at: 'views.spend.chart', remove: true },
       { at: 'views.spend.totals', remove: true },
     ]);
@@ -291,6 +293,7 @@ describe('report editor model', () => {
       '  spend: report "Spend by supplier"',
       '    group by: supplier, order_date by month',
       '    measures: count "Orders", sum:grand_total "Spend"',
+      '    sort: -sum:grand_total',
       '    filter: status[ne]=cancelled',
       '    totals: yes',
       '    chart: bar',

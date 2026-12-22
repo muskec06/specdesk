@@ -1,15 +1,15 @@
 [print purchase_order PO-2027-00005] view order_print · en
 Acme Trading Ltd · 1 Harbour Road, Rotterdam · logo assets/logo.svg
 # Purchase Order PO-2027-00005
-Order date: Jan 15, 2027 · Delivery date: — · Status: Draft
+Order date: Jan 2, 2027 · Delivery date: Feb 9, 2027 · Status: Draft
 -- Supplier --
-Supplier: SUP-004
-Purchase request: Grove 3
+Supplier: Safeline Workwear
+Purchase request: —
 -- Items (1) --
-| Item     | Quantity | Unit price | Tax rate (%) |     Amount |
-| Harbor 5 |  646.255 |     €46.38 |        59.13 | €29,973.31 |
-Subtotal: €29,973.31
-Tax: €17,723.22
-Total: €47,696.53
+| Item         | Quantity | Unit price | Tax rate (%) |  Amount |
+| Office chair |        4 |     €42.50 |           20 | €170.00 |
+Subtotal: €170.00
+Tax: €34.00
+Total: €204.00
 
 Please quote the order number on your invoice.

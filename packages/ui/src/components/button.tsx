@@ -3,8 +3,9 @@ import { Slot } from '@radix-ui/react-slot';
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { cn } from '../cn.js';
 import { Spinner } from './feedback.js';
+import { Icon, type UiIconName } from './icon.js';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-quiet';
 export type ButtonSize = 'sm' | 'md';
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -12,6 +13,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   secondary: 'bg-surface text-text border border-border hover:bg-surface-2',
   ghost: 'bg-transparent text-text hover:bg-surface-2',
   danger: 'bg-danger text-accent-text hover:opacity-90',
+  // Opens a question first: only that dialog's button is solid red (D-203).
+  'danger-quiet': 'bg-transparent text-danger hover:bg-danger-soft',
 };
 const SIZES: Record<ButtonSize, string> = {
   sm: 'h-8 px-2.5 text-sm gap-1.5',
@@ -24,6 +27,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   /** Shows a spinner and disables the button. */
   loading?: boolean;
+  /** An icon before the text (not with `asChild`). */
+  icon?: UiIconName;
   /** Renders the child element (e.g. a link) with button styles. */
   asChild?: boolean;
   children?: ReactNode;
@@ -34,6 +39,7 @@ export function Button({
   size = 'md',
   loading = false,
   asChild = false,
+  icon,
   className,
   disabled,
   children,
@@ -62,13 +68,13 @@ export function Button({
       aria-busy={loading || undefined}
       {...rest}
     >
-      {loading ? <Spinner size="sm" label="" /> : null}
+      {loading ? <Spinner size="sm" label="" /> : icon ? <Icon name={icon} /> : null}
       {children}
     </button>
   );
 }
 
-export interface IconButtonProps extends Omit<ButtonProps, 'children' | 'asChild'> {
+export interface IconButtonProps extends Omit<ButtonProps, 'children' | 'asChild' | 'icon'> {
   /** Required: the accessible name (icons alone have none). */
   'aria-label': string;
   icon: ReactNode;

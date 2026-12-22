@@ -1,9 +1,10 @@
 object: customer
+icon: building
 title_field: name
 search: [name, email_domain]
 fields:
-  name: {type: text, required: true, unique: true}
-  email_domain: text
+  name: {type: text, required: true, unique: true, sample: [Brightway Clinics, Harbor Hotels, Nova Print, Altin Foods, Greenfield School, Pixel Forge, Summit Travel, Riverside Dental, Atlas Freight, Copper Kettle, Lakeview Homes, Orbit Media]}
+  email_domain: {type: text, sample: [brightway.example, harbor.example, novaprint.example, altin.example, greenfield.example, pixelforge.example]}
   plan: {type: select, options: [free, pro, enterprise], default: free}
   active: {type: bool, default: true}
 permissions:

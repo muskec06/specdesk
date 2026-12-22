@@ -3,6 +3,7 @@ import * as CheckboxPrimitive from '@radix-ui/react-checkbox';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import type { InputHTMLAttributes, Ref, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { cn } from '../cn.js';
+import { Icon } from './icon.js';
 
 const FIELD =
   'w-full rounded-sd-sm border border-border bg-surface px-pad text-sm text-text placeholder:text-muted ' +
@@ -82,7 +83,9 @@ export function Select({
         {...aria}
       >
         <SelectPrimitive.Value {...(placeholder === undefined ? {} : { placeholder })} />
-        <SelectPrimitive.Icon aria-hidden>▾</SelectPrimitive.Icon>
+        <SelectPrimitive.Icon aria-hidden>
+          <Icon name="chevron_down" className="text-muted" />
+        </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
@@ -121,11 +124,11 @@ export function Checkbox({ checked, onCheckedChange, disabled, id, ...aria }: Ch
       {...(checked === undefined ? {} : { checked })}
       {...(onCheckedChange ? { onCheckedChange: (c) => onCheckedChange(c === true) } : {})}
       {...(disabled === undefined ? {} : { disabled })}
-      className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] border border-border bg-surface data-[state=checked]:bg-accent data-[state=checked]:text-accent-text"
+      className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] border border-muted/60 bg-surface align-middle data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-accent-text"
       {...aria}
     >
-      <CheckboxPrimitive.Indicator aria-hidden className="text-[10px] leading-none">
-        ✓
+      <CheckboxPrimitive.Indicator aria-hidden>
+        <Icon name="check" className="h-3 w-3 stroke-3" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

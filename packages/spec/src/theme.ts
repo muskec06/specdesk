@@ -35,6 +35,8 @@ export interface ThemeDef {
   font?: ThemeFont;
   /** Image under the app's assets/, shown in the sidebar and on the login page. */
   logo?: string;
+  /** Logo for dark mode; without it the logo stands on a light plate there. */
+  logo_dark?: string;
 }
 
 interface NeutralSteps {

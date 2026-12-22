@@ -1,9 +1,10 @@
 object: category
+icon: tag
 title_field: name
 fields:
-  name: {type: text, required: true, unique: true}
+  name: {type: text, required: true, unique: true, sample: [Account, Billing, Devices, Email, Network, Performance, Reports, Security, Training, Integrations, Mobile, Other]}
   default_assignee: {type: link, to: user}
-  first_answer_hours: {type: int, label: Hours to first answer, min: 0}
+  first_answer_hours: {type: int, label: Hours to first answer, min: 0, sample: [4, 8, 24, 2]}
 permissions:
   requester: [read]
   agent: [read]

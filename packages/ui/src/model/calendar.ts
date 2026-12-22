@@ -4,6 +4,7 @@ import { label, t } from '../i18n.js';
 import { recordTitle } from './format.js';
 import type { DataSource, DocLike } from './source.js';
 import { findView, objectDef, type ViewOptions } from './views.js';
+import { tonesOf, type StateTone } from './workflow.js';
 
 export type CalendarMode = 'month' | 'week';
 
@@ -25,6 +26,8 @@ export interface CalendarEvent {
   endValue?: string;
   /** Index of the `color_by` option (categorical order) and its label. */
   color?: number;
+  /** Meaning of the value, when its field has tones (D-203); used instead of `color`. */
+  tone?: StateTone;
   colorLabel?: string;
 }
 
@@ -199,7 +202,9 @@ export function calendarView(
     const cv = colorField ? d[colorField.name] : undefined;
     const ci = colorField?.options?.findIndex((x) => x.value === cv) ?? -1;
     if (colorField && ci >= 0) {
-      ev.color = ci;
+      const tone = tonesOf(def, colorField.name)?.[colorField.options![ci]!.value];
+      if (tone) ev.tone = tone;
+      else ev.color = ci;
       ev.colorLabel = label(colorField.options![ci]!.label, o.lang);
     }
     events.push(ev);

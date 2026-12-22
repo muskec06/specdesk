@@ -261,8 +261,23 @@ export async function loadReportView(
   }
   if (v.chart) {
     vm.chart = v.chart;
-    // Averages do not add up: over first-level groups the chart takes the first other measure.
-    const m = vm.sections ? fns.findIndex(adds) : 0;
+    // The chart shows the measure the report is sorted by, else the first one. Averages do not
+    // add up: over first-level groups it takes the first measure that does.
+    const sorted = v.measures.findIndex(
+      (x) => x.measure === v.sort?.split(',')[0]!.replace(/^-/, ''),
+    );
+    const lead = Math.max(sorted, 0);
+    if (sorted >= 0 && vm.sections && adds(fns[sorted]!)) {
+      // Groups follow the sort by their subtotal, as the bars do.
+      const total = (rows: number[]) =>
+        combine(
+          fns[sorted]!,
+          rows.map((i) => vm.rows[i]!.values[sorted]!),
+        ) ?? 0;
+      const dir = v.sort!.startsWith('-') ? -1 : 1;
+      vm.sections.sort((a, b) => dir * (total(a.rows) - total(b.rows)));
+    }
+    const m = !vm.sections || adds(fns[lead]!) ? lead : fns.findIndex(adds);
     const secs = m >= 0 ? vm.sections : undefined;
     const mi = Math.max(m, 0);
     const points = secs

@@ -1,13 +1,14 @@
 object: article
 label: Article
+icon: book
 title_field: title
 search: [title, body, tags]
 fields:
-  title: {type: text, required: true}
-  body: longtext
+  title: {type: text, required: true, sample: [Reset your password, Connect a printer, Set up email on a phone, Export your data, Invite a colleague, Change the invoice address, Why is the app slow, Use two-step sign-in]}
+  body: {type: longtext, sample: [Follow the steps below and restart the app., Open Settings and choose the matching page., Contact us when the steps do not help.]}
   category: {type: link, to: category}
   status: {type: select, options: [draft, published], default: draft}
-  tags: {type: text, description: Comma separated}
+  tags: {type: text, description: Comma separated, sample: ["account, login", "devices", "email, phone", "data"]}
 permissions:
   requester: {ops: [read], where: status=published}
   agent: [read, create, update]

@@ -39,9 +39,9 @@ views:
       - { measure: count, label: { en: Orders, tr: Sipariş } }
       - { measure: sum:grand_total, label: { en: Spend, tr: Harcama } }
       - { measure: avg:grand_total, label: Average }
+    sort: "-sum:grand_total"
     totals: true
     chart: bar
-    sort: -sum:grand_total
   items_bought:
     type: report
     label: { en: Quantity by item, tr: Malzemeye göre miktar }

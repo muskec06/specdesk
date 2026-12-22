@@ -1,7 +1,7 @@
 [list purchase_request] 3 of 5 · sort -request_date
-| Numara        | Konu    | Talep tarihi | İhtiyaç tarihi | Durum  | Tahmini toplam |
-| PR-2027-00005 | Alpha 5 | 15 Oca 2027  | 8 Oca 2027     | Taslak |    €161.944,22 |
-| PR-2027-00004 | Alpha 4 | 15 Oca 2027  | 17 Oca 2027    | Taslak |    €575.436,82 |
-| PR-2027-00001 | Cedar 1 | 15 Oca 2027  | 27 Oca 2027    | Taslak |    €186.605,33 |
+| Numara        | Konu                             | Talep tarihi | İhtiyaç tarihi | Durum  | Tahmini toplam |
+| PR-2027-00005 | Cable for the second hall        | 17 Oca 2027  |                | Taslak |        €620,00 |
+| PR-2027-00004 | Protective gloves for the works… | 15 Oca 2027  | 20 Ara 2026    | Taslak |      €2.093,00 |
+| PR-2027-00002 | Monitors for the design team     | 15 Oca 2027  | 2 Oca 2027     | Taslak |        €836,00 |
 actions: new, next page
 selection: set request_date|needed_by

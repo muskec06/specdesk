@@ -5,12 +5,13 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
+import { Icon } from '../components/icon.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { label, t } from '../i18n.js';
 import { loadBoardView, moveCard, type BoardCard, type BoardColumn } from '../model/board.js';
 import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
-import { seriesColor } from './charts.js';
+import { markColor } from './charts.js';
 import { useApp } from './context.js';
 import { FileThumb } from './file-field.js';
 import { FilterBar, ViewTabs } from './list.js';
@@ -190,6 +191,7 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
           <Button
             className="ml-auto"
             variant="primary"
+            icon="plus"
             onClick={() => void navigate(`/${object}/new`)}
           >
             {t('action.create', lang)}
@@ -209,7 +211,7 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
         <div role="alert" className="flex items-center gap-2 text-sm text-danger">
           <span className="flex-1">{failure}</span>
           <Button size="sm" variant="ghost" onClick={() => setFailure(undefined)}>
-            ×
+            <Icon name="close" />
           </Button>
         </div>
       ) : null}
@@ -226,7 +228,7 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
               aria-labelledby={headId}
               data-over={over === col.value || undefined}
               className={cn(
-                'flex w-64 shrink-0 flex-col gap-2 rounded-sd bg-surface-2 p-2',
+                'flex max-w-80 min-w-64 flex-1 flex-col gap-2 rounded-sd bg-surface-2 p-2 sm:min-w-48',
                 over === col.value && 'ring-2 ring-focus',
                 lifted?.to === col.value && lifted.from !== col.value && 'ring-2 ring-accent',
               )}
@@ -246,6 +248,13 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
               }}
             >
               <h2 id={headId} className="flex items-center gap-2 px-1 text-sm font-semibold">
+                {col.tone ? (
+                  <span
+                    aria-hidden
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: markColor(col) }}
+                  />
+                ) : null}
                 <span className="flex-1">{col.label}</span>
                 <span
                   className={cn('tabular-nums text-muted', full && 'text-danger')}
@@ -280,23 +289,23 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
                       onKeyDown={(e) => onCardKey(e, card)}
                       onClick={() => void navigate(card.href)}
                       style={
-                        card.color === undefined
-                          ? undefined
-                          : { borderInlineStart: `4px solid ${seriesColor(card.color)}` }
+                        markColor(card)
+                          ? { borderInlineStart: `3px solid ${markColor(card)}` }
+                          : undefined
                       }
                       className={cn(
-                        'flex cursor-pointer flex-col gap-0.5 rounded-sd-sm border border-border bg-surface p-2 text-sm shadow-sm focus-visible:outline-2 focus-visible:outline-focus',
+                        'flex cursor-pointer flex-col gap-0.5 rounded-sd-sm border border-border bg-surface p-2.5 text-sm shadow-xs transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-focus',
                         lifted?.id === card.id && 'rotate-1 shadow-md ring-2 ring-accent',
                         moved[card.id] !== undefined && 'opacity-60',
                       )}
                     >
                       <span className="font-medium">{card.title}</span>
-                      {card.color !== undefined ? (
+                      {card.colorLabel ? (
                         <span className="flex items-center gap-1 text-xs">
                           <span
                             aria-hidden
                             className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ background: seriesColor(card.color) }}
+                            style={{ background: markColor(card) }}
                           />
                           {card.colorLabel}
                         </span>

@@ -1,8 +1,8 @@
-[form ticket Harbor 5] v1
+[form ticket New phone does not get email] v1
 == Request ==
-Subject*: Harbor 5
-Description: Harbor notes for record 5.
-Customer*: NAM-002
+Subject*: New phone does not get email
+Description: It started this morning and happens every time.
+Customer*: Nova Print
 Contact: —
 Category: —
 Priority: Normal
@@ -11,13 +11,13 @@ Attachments: —
 == Handling ==
 Status: New (read-only)
 Assigned To: Sample User
-Due At: —
+Due At: Jan 8, 2027, 1:09 AM
 First Answered At: — (read-only)
-Resolution: Cedar notes for record 5.
+Resolution: Corrected the setting and confirmed with the customer.
 Resolved At: — (read-only)
 Hours to resolve = —
 Resolved in time = —
-Internal Notes: Harbor notes for record 5.
+Internal Notes: Bravo notes for record 5.
 actions: save, delete
 transitions: open -> open
 >> Ticket (0) · by customer · new

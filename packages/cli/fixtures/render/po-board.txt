@@ -1,10 +1,10 @@
 [board purchase_order board] 5 cards · group status
 -- Draft (5) --
-  - PO-2027-00001 · SUP-005 · Dec 22, 2026 · €516,910.09 · -> pending_approval, cancelled
-  - PO-2027-00002 · SUP-004 · Jan 15, 2027 · €20,753.48 · -> pending_approval, cancelled
-  - PO-2027-00003 · SUP-004 · Feb 9, 2027 · €1,128,094.73 · -> pending_approval, cancelled
-  - PO-2027-00004 · SUP-002 · Jan 31, 2027 · €36,159.30 · -> pending_approval, cancelled
-  - PO-2027-00005 · SUP-004 · Jan 15, 2027 · €47,696.53 · -> pending_approval, cancelled
+  - PO-2027-00001 · Rijnmond Metals · Jan 15, 2027 · €453.60 · -> pending_approval, cancelled
+  - PO-2027-00002 · Rijnmond Metals · Jan 3, 2027 · €769.50 · -> pending_approval, cancelled
+  - PO-2027-00003 · Safeline Workwear · Jan 15, 2027 · €684.00 · -> pending_approval, cancelled
+  - PO-2027-00004 · Safeline Workwear · Dec 16, 2026 · €1,843.20 · -> pending_approval, cancelled
+  - PO-2027-00005 · Safeline Workwear · Jan 2, 2027 · €204.00 · -> pending_approval, cancelled
 -- Pending approval (0) --
   (empty)
 -- Approved (0) --

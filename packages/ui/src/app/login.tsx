@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../components/button.js';
 import { ErrorState } from '../components/feedback.js';
 import { Input } from '../components/fields.js';
+import { Logo } from '../components/logo.js';
 import { label, t, type Lang } from '../i18n.js';
 import { useAppTheme } from './theme.js';
 import {
@@ -121,18 +122,12 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
     <main className="flex min-h-screen items-center justify-center bg-bg p-4">
       <form
         onSubmit={(e) => void submit(e)}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-sd border border-border bg-surface p-6 shadow-sm"
+        className="flex w-full max-w-sm flex-col gap-4 rounded-sd border border-border bg-surface p-7 shadow-lg shadow-black/5"
         aria-labelledby="login-title"
       >
         {brand ? (
           <div className="flex items-center gap-2">
-            {brand.theme?.logo && source.assetUrl ? (
-              <img
-                src={source.assetUrl(brand.theme.logo)}
-                alt=""
-                className="h-8 w-auto max-w-32 object-contain"
-              />
-            ) : null}
+            <Logo theme={brand.theme} url={source.assetUrl} className="h-8 max-w-32" />
             <p className="font-semibold">{label(brand.label, lang)}</p>
           </div>
         ) : null}
@@ -145,12 +140,14 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
             <h2 id="demo-title" className="text-sm font-medium">
               {t('login.demo', lang)}
             </h2>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {demo.roles.map((r) => (
                 <Button
                   key={r}
                   type="button"
-                  variant="primary"
+                  variant="secondary"
+                  icon="user"
+                  className="justify-start"
                   disabled={busy}
                   onClick={() => void demoSignIn(r)}
                 >
@@ -158,7 +155,9 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
                 </Button>
               ))}
             </div>
-            <p className="text-xs text-muted">{t('login.or', lang)}</p>
+            <p className="mt-2 border-t border-border pt-3 text-xs text-muted">
+              {t('login.or', lang)}
+            </p>
           </section>
         ) : null}
         {sso ? (
@@ -211,11 +210,7 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
         ) : null}
         {error.length ? <ErrorState lang={lang} lines={error} /> : null}
         {passwords ? (
-          <Button
-            type="submit"
-            variant={demo?.roles.length || sso ? 'secondary' : 'primary'}
-            loading={busy}
-          >
+          <Button type="submit" variant={sso ? 'secondary' : 'primary'} loading={busy}>
             {t('action.signIn', lang)}
           </Button>
         ) : null}

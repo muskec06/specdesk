@@ -1,8 +1,5 @@
-[list ticket] 4 of 4 · view mine · sort -priority_rank,due_at
-| Number      | Subject  | Customer | Priority | Status | Due At                 |
-| T-2027-0003 | Fjord 3  | NAM-001  | Normal   | New    | Jan 11, 2027, 8:52 PM  |
-| T-2027-0004 | Cedar 4  | NAM-005  | Normal   | New    |                        |
-| T-2027-0005 | Harbor 5 | NAM-002  | Normal   | New    |                        |
-| T-2027-0001 | Harbor 1 | NAM-005  | Low      | New    | Jan 11, 2027, 10:01 AM |
+[list ticket] 1 of 1 · view mine · sort -priority_rank,due_at
+| Number      | Subject                      | Customer   | Priority | Status | Due At               |
+| T-2027-0005 | New phone does not get email | Nova Print | Normal   | New    | Jan 8, 2027, 1:09 AM |
 actions: new
 selection: delete, set customer|contact|category|priority|channel|assigned_to

@@ -1,10 +1,11 @@
 object: item
+icon: package
 title_field: name
 fields:
-  sku: {type: text, required: true, unique: true}
-  name: {type: text, required: true}
+  sku: {type: text, required: true, unique: true, sample: [BRG-6204, BLT-M8, FLT-10, GRS-2, BLT-V13, SEN-T1, HOS-12, PMP-40]}
+  name: {type: text, required: true, sample: [Ball bearing 6204, Hex bolt M8, Oil filter, Bearing grease, V-belt 13 mm, Temperature sensor, Hose 12 mm, Water pump]}
   unit: {type: select, options: [pcs, kg, l]}
-  reorder_level: decimal
+  reorder_level: {type: decimal, sample: [20, 200, 15, 10, 8]}
 permissions:
   manager: all
   storekeeper: [read]

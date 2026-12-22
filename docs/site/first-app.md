@@ -45,7 +45,7 @@ specdesk render --text library /book
 ```text
 [list book] 5 of 5
 | Title   | Author  | Pages | Status    |
-| Bravo 5 |         |    60 | Available |
+| Fjord 5 | Cedar 5 |       | Available |
 ...
 actions: new
 selection: delete, set status

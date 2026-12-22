@@ -10,7 +10,9 @@ import {
   createRecordService,
   loadHooks,
   memoryStore,
+  ident,
   sampleData,
+  sql,
   toPhysical,
   type Db,
   type FileStore,
@@ -53,16 +55,31 @@ export async function seedDemo(
   }
   const records = createRecordService(db, model);
   const first = Object.values(users)[0];
+  const physical = toPhysical(model);
+  const tableOf = (object: string) =>
+    ident(physical.schema, physical.tables.find((t) => t.name === object && !t.parent)!.name);
   await sampleData(
     records,
     model,
     { tenantId: tenant.id, ...(first ? { userId: first } : {}) },
     {
-      perObject: opts.perObject ?? 8,
+      perObject: opts.perObject ?? 12,
       seed: opts.seed ?? 1,
       now: new Date(),
+      users: Object.values(users),
+      userOf: (roles) => users[roles.find((r) => users[r]) ?? ''],
+      history: async (object, id, at) => {
+        await db.query(sql`UPDATE ${tableOf(object)} SET created_at = ${at} WHERE id = ${id}`);
+      },
     },
   );
+  // The activity follows the same story: made, then changed a few hours apart.
+  for (const o of model.objects)
+    await db.query(sql`UPDATE sd_core.audit a SET at = x.at FROM (
+      SELECT b.id, least(now(), r.created_at +
+        (row_number() OVER (PARTITION BY b.record_id ORDER BY b.at) - 1) * interval '7 hours') AS at
+      FROM sd_core.audit b JOIN ${tableOf(o.name)} r ON r.id = b.record_id
+      WHERE b.object = ${o.name}) x WHERE x.id = a.id`);
   return { db, files: memoryStore(), tenantId: tenant.id, users };
 }
 

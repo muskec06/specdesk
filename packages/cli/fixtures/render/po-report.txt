@@ -1,7 +1,6 @@
-[report purchase_order.spend] Spend by supplier · 4 group(s) · filter status[ne]=cancelled · chart bar
-| Supplier | Order date | Orders |         Spend |
-| SUP-002  | Jan 2027   |      1 |    €36,159.30 |
-| SUP-004  | Jan 2027   |      2 |    €68,450.01 |
-| SUP-004  | Feb 2027   |      1 | €1,128,094.73 |
-| SUP-005  | Dec 2026   |      1 |   €516,910.09 |
-| Total    |            |      5 | €1,749,614.13 |
+[report purchase_order.spend] Spend by supplier · 3 group(s) · filter status[ne]=cancelled · chart bar
+| Supplier          | Order date | Orders |     Spend |
+| Safeline Workwear | Dec 2026   |      1 | €1,843.20 |
+| Rijnmond Metals   | Jan 2027   |      2 | €1,223.10 |
+| Safeline Workwear | Jan 2027   |      2 |   €888.00 |
+| Total             |            |      5 | €3,954.30 |

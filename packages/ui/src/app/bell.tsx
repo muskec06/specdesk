@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
+import { Icon } from '../components/icon.js';
 import { t } from '../i18n.js';
 import { loadInbox, type InboxItem } from '../model/inbox.js';
 import { useApp } from './context.js';
@@ -69,7 +70,7 @@ export function Bell() {
         aria-controls="inbox-panel"
         onClick={() => setOpen((o) => !o)}
       >
-        <span aria-hidden="true">🔔</span>
+        <Icon name="bell" />
         {unread ? (
           <span
             aria-hidden="true"

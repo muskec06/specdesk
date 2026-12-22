@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Button } from '../components/button.js';
-import { ErrorState, Spinner } from '../components/feedback.js';
+import { Avatar, ErrorState, Spinner } from '../components/feedback.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n.js';
 import { SourceError, type Member } from '../model/source.js';
@@ -219,10 +219,10 @@ export function Comments({
 
   return (
     <section
-      className="flex flex-col gap-3 rounded-sd border border-border p-pad"
+      className="flex flex-col gap-3 rounded-sd border border-border bg-surface p-4"
       aria-label={t('comments.title', lang)}
     >
-      <h2 className="text-sm font-medium">
+      <h2 className="text-sm font-semibold">
         {t('comments.title', lang)}
         {items.length ? ` (${items.length})` : ''}
       </h2>
@@ -234,7 +234,8 @@ export function Comments({
       <ol className="flex flex-col gap-3 text-sm">
         {items.map((c) => (
           <li key={c.id} className="flex flex-col gap-1">
-            <p className="text-xs text-muted">
+            <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+              <Avatar name={c.author} />
               <span className="font-medium text-text">{c.author}</span> · {c.at}
               {c.edited ? ` · ${t('comments.edited', lang)}` : ''}
             </p>

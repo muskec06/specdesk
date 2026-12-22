@@ -58,7 +58,7 @@ export function ColumnChooser({
 
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="secondary" icon="columns" onClick={() => setOpen(true)}>
         {t('columns.open', lang)}
       </Button>
       <Dialog open={open} onOpenChange={setOpen} title={t('columns.title', lang)}>

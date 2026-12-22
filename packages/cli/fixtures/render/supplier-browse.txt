@@ -1,21 +1,21 @@
 [list supplier] 5 of 5 · view browse · sort supplier_name
-| Name    | Email | Active |
-| SUP-001 |       | Yes    |
-| SUP-002 |       | Yes    |
-| SUP-003 |       | Yes    |
-| SUP-004 |       | Yes    |
-| SUP-005 |       | Yes    |
+| Name                    | Email               | Active |
+| Baltic Paper Co.        | alpha3@example.com  | Yes    |
+| Northwind Office Supply | bravo1@example.com  | Yes    |
+| Rijnmond Metals         | harbor2@example.com | Yes    |
+| Safeline Workwear       |                     | Yes    |
+| Voltara Electrics       | fjord5@example.com  | Yes    |
 actions: new
 selection: set active
 
-[form supplier SUP-001] v1
-Name*: SUP-001
-Tax ID: TAX-001
-Email: —
-Phone: +90 555 000 1000
-Website: https://example.com/supplier/1
-Address: Alpha notes for record 1.
-Payment terms (days): 30
+[form supplier Baltic Paper Co.] v1
+Name*: Baltic Paper Co.
+Tax ID: DE129273398
+Email: alpha3@example.com
+Phone: —
+Website: https://example.com/supplier/3
+Address: Organize Sanayi 7. Cadde, Bursa
+Payment terms (days): 60
 Active: Yes
 actions: save
 >> Purchase Order (0) · by supplier · new

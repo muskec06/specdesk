@@ -1,9 +1,11 @@
 object: purchase_request
 label: { en: Purchase Request, tr: Satınalma Talebi }
+icon: clipboard
 naming: "PR-{YYYY}-{#####}"
 title_field: subject
 fields:
-  subject: { type: text, label: { en: Subject, tr: Konu }, required: true, max_length: 140 }
+  subject: { type: text, label: { en: Subject, tr: Konu }, required: true, max_length: 140,
+      sample: [New chairs for the meeting room, Monitors for the design team, Copy paper for the third quarter, Protective gloves for the workshop, Cable for the second hall, Oil change of press 3, Steel for the shelf project, Cleaning supplies, Boxes for the autumn campaign, Yearly maintenance of the forklift, LED lights for the corridor, Desks for new colleagues] }
   request_date: { type: date, label: { en: Request date, tr: Talep tarihi }, default: today, required: true }
   needed_by: { type: date, label: { en: Needed by, tr: İhtiyaç tarihi } }
   status:
@@ -17,16 +19,16 @@ fields:
       - { value: approved, label: { en: Approved, tr: Onaylandı } }
       - { value: rejected, label: { en: Rejected, tr: Reddedildi } }
       - { value: ordered, label: { en: Ordered, tr: Siparişe dönüştü } }
-  reason: { type: longtext, label: { en: Reason, tr: Gerekçe } }
+  reason: { type: longtext, label: { en: Reason, tr: Gerekçe }, sample: [The current stock ends this month., Three colleagues start next week., The old equipment is worn out., Needed for a customer project.] }
   lines:
     type: table
     label: { en: Items, tr: Kalemler }
     required: true
     fields:
       item: { type: link, to: item, label: { en: Item, tr: Malzeme }, required: true }
-      qty: { type: decimal, label: { en: Quantity, tr: Miktar }, required: true, min: 0, precision: 18, scale: 3 }
-      estimated_price: { type: money, label: { en: Estimated price, tr: Tahmini fiyat }, min: 0, fetch: item.last_price }
-      note: { type: text, label: { en: Note, tr: Not }, max_length: 140 }
+      qty: { type: decimal, label: { en: Quantity, tr: Miktar }, required: true, min: 0, precision: 18, scale: 3, sample: [6, 3, 40, 12, 100, 5, 8, 2] }
+      estimated_price: { type: money, label: { en: Estimated price, tr: Tahmini fiyat }, min: 0, fetch: item.last_price, sample: [185, 299, 24.5, 18, 6.2, 92, 130, 60] }
+      note: { type: text, label: { en: Note, tr: Not }, max_length: 140, sample: [Same model as last year, Any color, Urgent] }
   estimated_total:
     type: money
     label: { en: Estimated total, tr: Tahmini toplam }

@@ -5,6 +5,7 @@ import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../cn.js';
 import { Input } from '../components/fields.js';
+import { Icon } from '../components/icon.js';
 import { t, type Lang } from '../i18n.js';
 import { recordTitle } from '../model/format.js';
 import { SourceError } from '../model/source.js';
@@ -123,6 +124,7 @@ export function LinkPicker({
       <Input
         id={id}
         {...aria}
+        className={cn(value && !open && 'pr-14')}
         role="combobox"
         autoComplete="off"
         aria-autocomplete="list"
@@ -147,25 +149,25 @@ export function LinkPicker({
         onKeyDown={onKey}
       />
       {value && !open ? (
-        <>
+        <span className="absolute inset-y-0 right-1.5 flex items-center gap-0.5">
           {target !== 'user' ? (
             <Link
               to={`/${target}/${value}`}
-              className="px-1 text-muted hover:text-accent"
+              className="rounded-sd-sm p-1 text-muted hover:bg-surface-2 hover:text-accent"
               aria-label={t('link.open', lang, { title: text })}
             >
-              ↗
+              <Icon name="open" className="h-3.5 w-3.5" />
             </Link>
           ) : null}
           <button
             type="button"
-            className="px-1 text-muted hover:text-danger"
+            className="rounded-sd-sm p-1 text-muted hover:bg-surface-2 hover:text-danger"
             aria-label={t('link.clear', lang, { title: text })}
             onClick={() => pick(null)}
           >
-            ×
+            <Icon name="close" className="h-3.5 w-3.5" />
           </button>
-        </>
+        </span>
       ) : null}
       {open ? (
         <ul

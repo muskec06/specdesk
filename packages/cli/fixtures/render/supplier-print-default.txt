@@ -1,11 +1,11 @@
 [print supplier SUP-00005] default format · en
 Acme Trading Ltd · 1 Harbour Road, Rotterdam · logo assets/logo.svg
-# Supplier SUP-00005 — SUP-005
-Name: SUP-005
-Tax ID: —
-Email: —
+# Supplier SUP-00005 — Voltara Electrics
+Name: Voltara Electrics
+Tax ID: NL8012345601 2
+Email: fjord5@example.com
 Phone: +90 555 000 1004
 Website: —
-Address: Delta notes for record 5.
-Payment terms (days): 96
+Address: 12 Quay Street, Rotterdam
+Payment terms (days): 30
 Active: Yes

@@ -1,16 +1,14 @@
-[form supplier SUP-005] v1
-Name*: SUP-005
-Tax ID: —
-Email: —
+[form supplier Voltara Electrics] v1
+Name*: Voltara Electrics
+Tax ID: NL8012345601 2
+Email: fjord5@example.com
 Phone: +90 555 000 1004
 Website: —
-Address: Delta notes for record 5.
-Payment terms (days): 96
+Address: 12 Quay Street, Rotterdam
+Payment terms (days): 30
 Active: Yes
 actions: save
->> Purchase Order (1) · by supplier · new
-  | Number        | Order date   | Status    |       Total |
-  | PO-2027-00001 | Dec 22, 2026 | 1/5 Draft | €516,910.09 |
+>> Purchase Order (0) · by supplier · new
 >> Contact (0) · by supplier · new
 comments: none
 activity (1):

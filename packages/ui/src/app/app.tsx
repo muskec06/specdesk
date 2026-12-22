@@ -29,10 +29,14 @@ import { MasterDetailPage } from './master-detail.js';
 import { PrintPage } from './print.js';
 import { ReportPage } from './report.js';
 import { Shell } from './shell.js';
-import { StudioPage } from './studio.js';
-import { ProposalsPage } from './proposals.js';
+import { lazyPage } from './lazy-page.js';
 import { WorkPage } from './work.js';
-import { IntegrationsPage } from './integrations.js';
+
+const StudioPage = lazyPage(() => import('./studio.js').then((m) => m.StudioPage));
+const ProposalsPage = lazyPage(() => import('./proposals.js').then((m) => m.ProposalsPage));
+const IntegrationsPage = lazyPage(() =>
+  import('./integrations.js').then((m) => m.IntegrationsPage),
+);
 
 export interface AppProps {
   source: AppSource;

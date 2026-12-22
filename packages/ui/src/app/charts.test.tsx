@@ -2,7 +2,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ChartModel } from '../model/dashboard.js';
-import { Chart } from './charts.js';
+import { Chart, partColors, seriesColor } from './charts.js';
+import { tidyNumber } from './widgets.js';
 
 const model = (chart: ChartModel['chart']): ChartModel => ({
   kind: 'chart',
@@ -16,6 +17,30 @@ const model = (chart: ChartModel['chart']): ChartModel => ({
     { key: 'a', label: 'Acme Tools', value: 3, text: '3' },
     { key: 'b', label: 'Bolt & Co', value: 1, text: '1' },
   ],
+});
+
+describe('part colors (D-203)', () => {
+  it('means something when every part has a tone, else tells the parts apart', () => {
+    expect(partColors([{ tone: 'danger' }, {}])).toEqual([seriesColor(0), seriesColor(1)]);
+    const colors = partColors([{ tone: 'success' }, { tone: 'warning' }, { tone: 'success' }]);
+    expect(new Set(colors).size).toBe(3);
+    expect(colors[2]).toContain(colors[0]);
+  });
+});
+
+describe('tidyNumber', () => {
+  it('drops padding zeros, never digits', () => {
+    const cases: [string, boolean, string][] = [
+      ['3.000', false, '3'],
+      ['2.500', false, '2.5'],
+      ['100', false, '100'],
+      ['129.0000', true, '129.00'],
+      ['0.2550', true, '0.255'],
+      ['5.00', true, '5.00'],
+      ['abc.0', false, 'abc.0'],
+    ];
+    for (const [from, money, to] of cases) expect(tidyNumber(from, money)).toBe(to);
+  });
 });
 
 describe('charts (faz-12/05c)', () => {

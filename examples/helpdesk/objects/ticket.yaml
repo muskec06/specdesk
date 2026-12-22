@@ -1,11 +1,12 @@
 object: ticket
 naming: 'T-{YYYY}-{####}'
 title_field: subject
+icon: ticket
 search: [ subject, description ]
 comments: true
 fields:
-  subject: { type: text, required: true }
-  description: longtext
+  subject: { type: text, required: true, sample: [ Cannot sign in after the update, Invoice shows the wrong address, Printer prints blank pages, Report export stops halfway, New phone does not get email, Page loads very slowly, Please add two users, Password reset mail never arrives, Shared folder is missing, Calendar shows the wrong time, Payment was charged twice, How do I change the language ] }
+  description: { type: longtext, sample: [ It started this morning and happens every time., Two colleagues see the same problem., It worked last week. Nothing changed on our side., A screenshot is attached. ] }
   customer: { type: link, to: customer, required: true }
   contact: { type: link, to: contact, filter: 'customer={customer}' }
   category: { type: link, to: category }
@@ -24,7 +25,7 @@ fields:
     options: [ new, open, waiting, resolved, closed ]
   first_answered_at: { type: datetime, readonly: true }
   resolved_at: { type: datetime, readonly: true }
-  resolution: { type: longtext, write: [ agent, lead ] }
+  resolution: { type: longtext, write: [ agent, lead ], sample: [ Reset the session and signed in again., Corrected the setting and confirmed with the customer., Fixed in the latest version. ] }
   internal_notes: { type: longtext, read: [ agent, lead ] }
   attachments: { type: attachment, multiple: true, max_size: 10MB }
   priority_rank: { type: int, readonly: true, label: Urgency, computed: 'if(priority = "urgent", 4, if(priority = "high", 3, if(priority = "normal", 2, 1)))', hidden: true }

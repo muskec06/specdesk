@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ICON_NAMES } from './icons.js';
+import { TONES } from './tone.js';
 import { THEME_DENSITIES, THEME_FONTS, THEME_NEUTRALS, THEME_RADII } from './theme.js';
 import { z } from 'zod';
 import { NAME_MAX, NAME_RE } from './util.js';
@@ -82,9 +84,18 @@ const numRange = {
   gt: z.number().optional(),
   lt: z.number().optional(),
 };
+/** Values sample data takes in turn (`serve --demo`, `render`); never a default. */
+const sampleText = z.array(z.string().min(1)).min(1).optional();
+const sampleNumber = z.array(z.number()).min(1).optional();
+
 const option = z.union([
   z.string().min(1),
-  z.strictObject({ value: z.string().min(1), label: label.optional() }),
+  z.strictObject({
+    value: z.string().min(1),
+    label: label.optional(),
+    /** Meaning of its color (D-203); default from common words and the workflow. */
+    tone: z.enum(TONES).optional(),
+  }),
 ]);
 
 export const FIELD_SCHEMAS = {
@@ -94,11 +105,13 @@ export const FIELD_SCHEMAS = {
     default: z.string().optional(),
     max_length: z.number().int().min(1).optional(),
     format: z.enum(TEXT_FORMATS).optional(),
+    sample: sampleText,
   }),
   longtext: z.strictObject({
     type: z.literal('longtext'),
     ...base,
     default: z.string().optional(),
+    sample: sampleText,
   }),
   int: z.strictObject({
     type: z.literal('int'),
@@ -108,6 +121,7 @@ export const FIELD_SCHEMAS = {
     max: z.number().int().optional(),
     gt: z.number().int().optional(),
     lt: z.number().int().optional(),
+    sample: z.array(z.number().int()).min(1).optional(),
   }),
   decimal: z.strictObject({
     type: z.literal('decimal'),
@@ -116,12 +130,14 @@ export const FIELD_SCHEMAS = {
     ...numRange,
     precision: z.number().int().min(1).max(38).optional(),
     scale: z.number().int().min(0).max(38).optional(),
+    sample: sampleNumber,
   }),
   money: z.strictObject({
     type: z.literal('money'),
     ...base,
     default: z.number().optional(),
     ...numRange,
+    sample: sampleNumber,
   }),
   bool: z.strictObject({ type: z.literal('bool'), ...base, default: z.boolean().optional() }),
   date: z.strictObject({
@@ -235,6 +251,8 @@ export const objectSchema = z.strictObject({
   object: name,
   label: label.optional(),
   description: z.string().optional(),
+  /** Shown in the menu and on the object's screens (D-203). */
+  icon: z.enum(ICON_NAMES).optional(),
   naming: z.string().min(1).optional(),
   title_field: z.string().optional(),
   renamed_from: name.optional(),
@@ -306,6 +324,11 @@ export const appSchema = z.strictObject({
       density: z.enum(THEME_DENSITIES).optional(),
       font: z.enum(THEME_FONTS).optional(),
       logo: z
+        .string()
+        .regex(/^assets\/(?!.*\.\.)[A-Za-z0-9_./-]+\.(png|jpe?g|svg|webp)$/)
+        .optional(),
+      /** Logo for dark mode; without it the logo stands on a light plate there. */
+      logo_dark: z
         .string()
         .regex(/^assets\/(?!.*\.\.)[A-Za-z0-9_./-]+\.(png|jpe?g|svg|webp)$/)
         .optional(),

@@ -13,6 +13,7 @@ import {
 } from './filter.js';
 import { z } from 'zod';
 import { checkProps, type ComponentInfo } from './components.js';
+import { ICON_NAMES } from './icons.js';
 import { parseWith } from './issues.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
@@ -313,6 +314,7 @@ const appViewsSchema = z.strictObject({
 const pageSchema = z.strictObject({
   type: z.enum(PAGE_TYPES),
   label: label.optional(),
+  icon: z.enum(ICON_NAMES).optional(),
   /** Grid columns on wide screens (faz-12/02); 2 on tablets, 1 on phones. */
   columns: z.number().int().min(1).max(4).optional(),
   header: z
@@ -483,6 +485,7 @@ export function parseViews(
       name: pname,
       type: p.type,
       label: i18n(p.label, pname),
+      ...(p.icon ? { icon: p.icon } : {}),
       columns,
       blocks,
     };

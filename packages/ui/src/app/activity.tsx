@@ -91,10 +91,10 @@ export function Activity({
   const items = shown.data ?? [];
   return (
     <section
-      className="flex flex-col gap-3 rounded-sd border border-border p-pad"
+      className="flex flex-col gap-3 rounded-sd border border-border bg-surface p-4"
       aria-label={t('activity.title', lang)}
     >
-      <h2 className="text-sm font-medium">{t('activity.title', lang)}</h2>
+      <h2 className="text-sm font-semibold">{t('activity.title', lang)}</h2>
       {pages.isPending ? <Spinner size="sm" label={t('activity.title', lang)} /> : null}
       {pages.isError ? <ErrorState lang={lang} lines={errorLines(pages.error)} /> : null}
       {pages.isSuccess && !events.length ? (

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { fillFilter, type Field } from '@specdesk/spec/browser';
+import { useState } from 'react';
 import { cn } from '../cn.js';
-import { Checkbox, Input, NativeSelect, Textarea } from '../components/fields.js';
+import { Checkbox, Input, NativeSelect, Textarea, type InputProps } from '../components/fields.js';
 import { t, type Lang } from '../i18n.js';
 import { LinkPicker } from './link-picker.js';
 
@@ -43,6 +44,37 @@ function toEditor(type: Field['type'], v: unknown): string {
   if (v === null || v === undefined) return '';
   if (type === 'datetime' && typeof v === 'string') return v.slice(0, 16);
   return String(v);
+}
+
+/** A stored amount without its padding zeros: 3.000 → 3, 129.0000 → 129.00 (money). */
+export const tidyNumber = (v: string, money: boolean): string =>
+  /^-?\d+\.\d+$/.test(v) ? v.replace(money ? /(\.\d\d\d*?)0+$/ : /\.?0+$/, money ? '$1' : '') : v;
+
+/** Decimal and money editor: tidy until the user types, then exactly what they typed. */
+function NumberInput({
+  value,
+  money,
+  onChange,
+  ...rest
+}: Omit<InputProps, 'value' | 'onChange'> & {
+  value: string;
+  money: boolean;
+  onChange: (v: string) => void;
+}) {
+  const [typed, setTyped] = useState<string>();
+  return (
+    <Input
+      {...rest}
+      type="text"
+      inputMode="decimal"
+      className="text-right tabular-nums"
+      value={typed === value ? value : tidyNumber(value, money)}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        onChange(e.target.value);
+      }}
+    />
+  );
 }
 
 const INPUT_TYPE: Partial<Record<Field['type'], string>> = {
@@ -144,16 +176,23 @@ export function Widget({
           ))}
         </NativeSelect>
       );
+    case 'decimal':
+    case 'money':
+      return (
+        <NumberInput
+          {...common}
+          money={f.type === 'money'}
+          value={toEditor(f.type, value)}
+          onChange={onChange}
+        />
+      );
     default: {
       const type = INPUT_TYPE[f.type] ?? (f.format ? FORMAT_TYPE[f.format] : undefined) ?? 'text';
-      const numeric = f.type === 'decimal' || f.type === 'money';
       return (
         <div className="flex items-center gap-2">
           <Input
             {...common}
             type={type}
-            inputMode={numeric ? 'decimal' : undefined}
-            className={cn(numeric && 'text-right tabular-nums')}
             value={toEditor(f.type, value)}
             onChange={(e) => onChange(e.target.value)}
           />

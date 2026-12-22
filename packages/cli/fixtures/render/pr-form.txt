@@ -1,17 +1,19 @@
-[form purchase_request Alpha 5] v1
-Subject*: Alpha 5
-Request date*: Jan 15, 2027
-Needed by: Jan 8, 2027
+[form purchase_request Cable for the second hall] v1
+Subject*: Cable for the second hall
+Request date*: Jan 17, 2027
+Needed by: —
 Status: Draft (read-only)
 Reason: —
 Items*: 1 row(s)
-  | Item     | Quantity | Estimated price | Note     |
-  | Harbor 5 |  307.949 |         €525.88 | Grove 13 |
-Estimated total = €161,944.22
+  | Item         | Quantity | Estimated price | Note |
+  | Office chair |      100 |           €6.20 |      |
+Estimated total = €620.00
 Attachments: —
 actions: save
-transitions: submit -> submitted
->> Purchase Order (0) · by request · new
+transitions: submit -> submitted (blocked: 'needed_by' is required for 'submit')
+>> Purchase Order (1) · by request · new
+  | Number        | Supplier        | Status    |   Total |
+  | PO-2027-00001 | Rijnmond Metals | 1/5 Draft | €453.60 |
 comments: none
 activity (1):
   Jan 15, 2027, 9:00 AM · Sample User created the record

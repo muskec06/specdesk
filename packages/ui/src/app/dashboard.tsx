@@ -17,6 +17,7 @@ import {
 import { SourceError } from '../model/source.js';
 import { Chart } from './charts.js';
 import { ActivityItem } from './activity.js';
+import { CellText } from './cell-text.js';
 import { useApp } from './context.js';
 import { ComponentBlock } from './component-view.js';
 import { Markdown } from './markdown.js';
@@ -27,7 +28,7 @@ const GRID_MD = ['', 'md:grid-cols-1', 'md:grid-cols-2'];
 const GRID_LG = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4'];
 const SPAN_MD = ['', 'md:col-span-1', 'md:col-span-2'];
 const SPAN_LG = ['', 'lg:col-span-1', 'lg:col-span-2', 'lg:col-span-3', 'lg:col-span-4'];
-const CARD = 'rounded-sd border border-border bg-surface p-pad';
+const CARD = 'rounded-sd border border-border bg-surface p-4';
 
 /** A grid of `columns` on wide screens; each cell takes its span. */
 export function Grid({ columns, blocks }: { columns: number; blocks: BlockModel[] }) {
@@ -37,7 +38,10 @@ export function Grid({ columns, blocks }: { columns: number; blocks: BlockModel[
       className={cn('grid grid-cols-1 gap-3', GRID_MD[Math.min(columns, 2)], GRID_LG[columns])}
     >
       {blocks.map((b, i) => (
-        <div key={i} className={cn('col-span-1 min-w-0', SPAN_MD[b.spanMd], SPAN_LG[b.span])}>
+        <div
+          key={i}
+          className={cn('col-span-1 min-w-0 *:h-full', SPAN_MD[b.spanMd], SPAN_LG[b.span])}
+        >
           <BlockView b={b} />
         </div>
       ))}
@@ -247,10 +251,12 @@ function BlockView({ b }: { b: BlockModel }) {
           {b.previous !== undefined ? (
             <span className="text-xs text-muted">
               {b.change !== undefined ? (
-                <span className="font-medium text-text">
-                  {`${b.change > 0 ? '▲ +' : b.change < 0 ? '▼ ' : ''}${b.change}% `}
+                // No green or red: only the app knows whether more is good.
+                <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-medium text-text">
+                  {`${b.change > 0 ? '▲ +' : b.change < 0 ? '▼ ' : ''}${b.change}%`}
                 </span>
               ) : null}
+              {b.change !== undefined ? ' ' : null}
               {t('dash.previous', lang, { period: b.period ?? '', value: b.previous })}
             </span>
           ) : null}
@@ -268,7 +274,7 @@ function BlockView({ b }: { b: BlockModel }) {
         <section className={card} aria-label={b.label}>
           <header className="mb-2 flex items-center">
             <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
-            <Link to={b.href} className="text-xs text-muted underline">
+            <Link to={b.href} className="text-xs text-muted hover:text-text hover:underline">
               {t('dash.open', lang)}
             </Link>
           </header>
@@ -299,7 +305,13 @@ function BlockView({ b }: { b: BlockModel }) {
                             b.list.columns[i]!.align === 'right' && 'text-right tabular-nums',
                           )}
                         >
-                          {i === 0 ? <Link to={r.href}>{c.text || '—'}</Link> : c.text}
+                          {i === 0 ? (
+                            <Link to={r.href} className="font-medium text-accent hover:underline">
+                              {c.text || '—'}
+                            </Link>
+                          ) : (
+                            <CellText cell={c} />
+                          )}
                         </td>
                       ))}
                     </tr>
@@ -338,7 +350,7 @@ function BlockView({ b }: { b: BlockModel }) {
         <section className={card} aria-label={b.label}>
           <header className="mb-2 flex items-center">
             <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
-            <Link to={b.href} className="text-xs text-muted underline">
+            <Link to={b.href} className="text-xs text-muted hover:text-text hover:underline">
               {t('dash.open', lang)}
             </Link>
           </header>
@@ -370,7 +382,7 @@ function BlockView({ b }: { b: BlockModel }) {
         <section className={card} aria-label={b.label}>
           <header className="mb-2 flex items-center">
             <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
-            <Link to={b.href} className="text-xs text-muted underline">
+            <Link to={b.href} className="text-xs text-muted hover:text-text hover:underline">
               {t('dash.open', lang)}
             </Link>
           </header>
@@ -479,7 +491,7 @@ function BlockView({ b }: { b: BlockModel }) {
             <header className="mb-2 flex items-center">
               <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
               {b.href ? (
-                <Link to={b.href} className="text-xs text-muted underline">
+                <Link to={b.href} className="text-xs text-muted hover:text-text hover:underline">
                   {t('dash.open', lang)}
                 </Link>
               ) : null}

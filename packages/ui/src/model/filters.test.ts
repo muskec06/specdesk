@@ -16,6 +16,7 @@ import {
   sortOf,
   toggleSort,
 } from './filters.js';
+import { currentHref } from './views.js';
 
 describe('list query helpers', () => {
   it('reads filters as written and skips paging and sort', () => {
@@ -66,6 +67,16 @@ describe('list query helpers', () => {
     expect(operatorsFor('date')).not.toContain('like');
     expect(operatorsFor('bool')).toEqual(['eq']);
     expect(operatorsFor('table')).toEqual([]);
+  });
+});
+
+describe('currentHref', () => {
+  it('marks one menu item: the longest address the page is under', () => {
+    const menu = ['/', '/ticket', '/ticket/views/board', '/tick'];
+    expect(currentHref('/', menu)).toBe('/');
+    expect(currentHref('/ticket/t1', menu)).toBe('/ticket');
+    expect(currentHref('/ticket/views/board', menu)).toBe('/ticket/views/board');
+    expect(currentHref('/other', menu)).toBeUndefined();
   });
 });
 

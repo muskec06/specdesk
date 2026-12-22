@@ -5,7 +5,15 @@ import { isMap, parseDocument } from 'yaml';
 import type { PatchOp } from './object-editor.js';
 
 export type ThemeKey = keyof ThemeDef;
-export const THEME_KEYS: ThemeKey[] = ['accent', 'neutral', 'radius', 'density', 'font', 'logo'];
+export const THEME_KEYS: ThemeKey[] = [
+  'accent',
+  'neutral',
+  'radius',
+  'density',
+  'font',
+  'logo',
+  'logo_dark',
+];
 
 /** The theme in app.yaml text; {} when there is none or the text does not parse. */
 export function themeOf(text: string): ThemeDef {

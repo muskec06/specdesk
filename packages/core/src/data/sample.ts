@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { fillFilter, filterRefs, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  fillFilter,
+  filterRefs,
+  type Field,
+  type ObjectDef,
+  type Operation,
+  type SpecModel,
+  type Transition,
+} from '@specdesk/spec';
 import type { Ctx, Doc, RecordService } from './records.js';
+import { DataError } from './errors.js';
+import { ValidationError } from './validate.js';
 
 export interface SampleOptions {
   /** Records per object (default 5). */
@@ -11,6 +21,16 @@ export interface SampleOptions {
   now?: Date;
   /** Use the newest records of objects that have some instead of adding more. */
   reuse?: boolean;
+  /**
+   * Looks lived in (demos): records are spread over the weeks before `now` and workflow records
+   * over their states, through the real transitions. The function stores a record's made time
+   * (`created_at` belongs to the database), before its transitions compute with it.
+   */
+  history?: (object: string, id: string, madeAt: Date) => Promise<void>;
+  /** People that `to: user` fields pick from (default: the acting user). */
+  users?: readonly string[];
+  /** Who has one of these roles: makes and moves records with `history` (default: `ctx`). */
+  userOf?: (roles: readonly string[]) => string | undefined;
 }
 
 /** Small deterministic random generator (mulberry32). */
@@ -93,16 +113,41 @@ export function creationOrder(model: SpecModel): ObjectDef[] {
 export function makeFiller(
   ctx: Ctx,
   made: ReadonlyMap<string, Doc[]>,
-  opts: { seed?: number; now?: Date } = {},
+  opts: {
+    seed?: number;
+    now?: Date;
+    users?: readonly string[];
+    /** When the record being filled was made: its dates follow (history). */
+    madeAt?: () => Date | undefined;
+  } = {},
 ): {
   fill: (fields: Field[], i: number, owner: string) => Record<string, unknown>;
+  value: (f: Field, i: number, owner: string) => unknown;
   rand: () => number;
 } {
   const now = opts.now ?? SAMPLE_NOW;
   const rand = rng(opts.seed ?? 1);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
 
-  const value = (f: Field, i: number, owner: string, at: (name: string) => unknown): unknown => {
+  /** The field's own `sample:` values in turn, kept inside its limits; unique ones numbered. */
+  const sampled = (f: Field, i: number): unknown => {
+    const list = f.sample!;
+    const v = list[i % list.length]!;
+    if (typeof v === 'number') {
+      const x = Math.min(Math.max(v, f.min ?? v), f.max ?? v);
+      return f.type === 'int' ? x : String(x);
+    }
+    const round = Math.floor(i / list.length);
+    return (f.unique && round ? `${v} ${round + 1}` : v).slice(0, f.max_length ?? undefined);
+  };
+
+  const value = (
+    f: Field,
+    i: number,
+    owner: string,
+    at: (name: string) => unknown = () => undefined,
+  ): unknown => {
+    if (f.sample?.length) return sampled(f, i);
     switch (f.type) {
       case 'text': {
         if (f.format === 'email') return `${pick(WORDS).toLowerCase()}${i + 1}@example.com`;
@@ -128,17 +173,29 @@ export function makeFiller(
         return (lo + rand() * (hi - lo)).toFixed(scale);
       }
       case 'bool':
-        return i % 2 === 0;
+        // Mostly yes: flags like `active` read that way.
+        return i % 4 !== 3;
       case 'date': {
+        const made = opts.madeAt?.();
+        if (made)
+          return new Date(made.getTime() + Math.floor(4 + rand() * 21) * 86_400_000)
+            .toISOString()
+            .slice(0, 10);
         const d = new Date(now.getTime() + Math.floor(rand() * 60 - 30) * 86_400_000);
         return d.toISOString().slice(0, 10);
       }
-      case 'datetime':
-        return new Date(now.getTime() - Math.floor(rand() * 30 * 86_400_000)).toISOString();
+      case 'datetime': {
+        const made = opts.madeAt?.();
+        if (made)
+          return new Date(
+            made.getTime() + Math.floor((1 + rand() * 11) * 86_400_000),
+          ).toISOString();
+        return new Date(now.getTime() + Math.floor((rand() * 40 - 12) * 86_400_000)).toISOString();
+      }
       case 'select':
         return f.options?.length ? f.options[i % f.options.length]!.value : undefined;
       case 'link': {
-        if (f.to === 'user') return ctx.userId;
+        if (f.to === 'user') return opts.users?.length ? pick(opts.users) : ctx.userId;
         const pool = matching(
           made.get(f.to ?? '') ?? [],
           f.filter && fillFilter(f.filter, at),
@@ -172,15 +229,77 @@ export function makeFiller(
         );
         continue;
       }
-      // Optional fields: about two in three get a value.
-      if (!f.required && f.default === undefined && rand() < 0.33) continue;
-      if (f.default !== undefined && rand() < 0.5) continue;
+      // Optional fields: about two in three get a value; numbers with `sample:` always, so
+      // totals are not zero.
+      const picked = f.sample && f.type !== 'text' && f.type !== 'longtext';
+      if (!f.required && f.default === undefined && !picked && rand() < 0.33) continue;
+      // A record's own day (default today) stays the day it was made.
+      if (f.default !== undefined && (opts.madeAt?.() !== undefined || rand() < 0.5))
+        if (f.type !== 'select' || rand() < 0.4) continue;
       const v = value(f, i, owner, at);
       if (v !== undefined) out[f.name] = v;
     }
     return out;
   };
-  return { fill, rand };
+  return { fill, value, rand };
+}
+
+/** When record `i` of `n` was made: evenly over the eight weeks before `now`, newest last. */
+export function madeAt(now: Date, i: number, n: number): Date {
+  return new Date(now.getTime() - ((n - 1 - i) / n) * 56 * 86_400_000 - 3 * 3_600_000);
+}
+
+/**
+ * Moves a new record to state `i` of its workflow (states in option order, in turn) through the
+ * real transitions, a few hours apart, filling what a transition requires. A step the record
+ * cannot take leaves it where it is.
+ */
+async function advance(
+  svc: RecordService,
+  as: (roles: readonly string[]) => Ctx,
+  o: ObjectDef,
+  doc: Doc,
+  i: number,
+  at: Date,
+  now: Date,
+  value: (f: Field, i: number, owner: string) => unknown,
+): Promise<Doc> {
+  const wf = o.workflow;
+  const states = o.fields.find((f) => f.name === wf?.field)?.options?.map((x) => x.value) ?? [];
+  const goal = states[i % (states.length || 1)];
+  if (!wf || goal === undefined || goal === wf.initial) return doc;
+  // Shortest way from the initial state to the goal.
+  const via = new Map<string, { from: string; t: Transition }>();
+  const queue = [wf.initial];
+  for (const from of queue)
+    for (const t of wf.transitions)
+      if (t.from.includes(from) && t.to !== wf.initial && !via.has(t.to)) {
+        via.set(t.to, { from, t });
+        queue.push(t.to);
+      }
+  const steps: Transition[] = [];
+  for (let step = via.get(goal); step; step = via.get(step.from)) steps.unshift(step.t);
+  let cur = doc;
+  let time = at.getTime();
+  for (const t of steps) {
+    time = Math.min(time + (2 + (i % 5) * 7) * 3_600_000, now.getTime());
+    const values: Record<string, unknown> = {};
+    for (const n of t.require ?? []) {
+      const f = o.fields.find((x) => x.name === n);
+      const v = f && (cur[n] === null || cur[n] === undefined) ? value(f, i, o.name) : undefined;
+      if (v !== undefined) values[n] = v;
+    }
+    try {
+      cur = await svc.transition(as(t.roles), o.name, cur.id, t.name, cur.version, {
+        now: new Date(time),
+        values,
+      });
+    } catch (e) {
+      if (e instanceof DataError || e instanceof ValidationError) return cur;
+      throw e;
+    }
+  }
+  return cur;
 }
 
 /**
@@ -196,8 +315,20 @@ export async function sampleData(
   const n = opts.perObject ?? 5;
   const now = opts.now ?? SAMPLE_NOW;
   const made = new Map<string, Doc[]>();
-  const { fill } = makeFiller(ctx, made, { seed: opts.seed ?? 1, now });
+  let clock: Date | undefined;
+  const { fill, value } = makeFiller(ctx, made, {
+    madeAt: () => clock,
+    seed: opts.seed ?? 1,
+    now,
+    ...(opts.users ? { users: opts.users } : {}),
+  });
 
+  const as = (roles: readonly string[]): Ctx => {
+    const userId = opts.history && opts.userOf?.(roles);
+    return userId ? { ...ctx, userId } : ctx;
+  };
+  const may = (o: ObjectDef, op: Operation) =>
+    Object.keys(o.permissions).filter((r) => o.permissions[r]!.ops.includes(op));
   for (const o of creationOrder(model)) {
     const old = opts.reuse ? (await svc.list(ctx, o.name, { limit: n })).rows : [];
     if (old.length) {
@@ -206,7 +337,14 @@ export async function sampleData(
     }
     const docs: Doc[] = [];
     for (let i = 0; i < n; i++) {
-      docs.push(await svc.insert(ctx, o.name, fill(o.fields, i, o.name), { now, system: true }));
+      const at = opts.history ? madeAt(now, i, n) : now;
+      if (opts.history) clock = at;
+      const doc = await svc.insert(as(may(o, 'create')), o.name, fill(o.fields, i, o.name), {
+        now: at,
+        system: true,
+      });
+      if (opts.history) await opts.history(o.name, doc.id, at);
+      docs.push(opts.history ? await advance(svc, as, o, doc, i, at, now, value) : doc);
     }
     made.set(o.name, docs);
   }

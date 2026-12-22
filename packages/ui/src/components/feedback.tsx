@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ReactNode } from 'react';
+import { Icon, type UiIconName } from './icon.js';
 import { cn } from '../cn.js';
 import { t, type Lang } from '../i18n.js';
 
@@ -8,8 +9,8 @@ export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 const TONES: Record<Tone, string> = {
   neutral: 'bg-surface-2 text-muted',
   accent: 'bg-accent-soft text-accent',
-  success: 'bg-surface-2 text-success',
-  warning: 'bg-surface-2 text-warning',
+  success: 'bg-success-soft text-success',
+  warning: 'bg-warning-soft text-warning',
   danger: 'bg-danger-soft text-danger',
 };
 
@@ -17,12 +18,31 @@ export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: R
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap',
         TONES[tone],
       )}
     >
       {children}
     </span>
+  );
+}
+
+/** A person's initials on a soft disc; decorative, the name stands beside it. */
+export function Avatar({ name, className }: { name: string; className?: string }) {
+  const words = name.split(/[\s@._-]+/).filter(Boolean);
+  const text = [words[0], words.length > 1 ? words.at(-1) : undefined]
+    .map((w) => w?.charAt(0) ?? '')
+    .join('')
+    .toUpperCase();
+  return (
+    <span
+      aria-hidden="true"
+      data-initials={text}
+      className={cn(
+        'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[10px] font-semibold text-accent before:content-[attr(data-initials)]',
+        className,
+      )}
+    />
   );
 }
 
@@ -47,12 +67,22 @@ export interface EmptyStateProps {
   title?: string;
   description?: string;
   action?: ReactNode;
+  icon?: UiIconName;
   lang?: Lang;
 }
 
-export function EmptyState({ title, description, action, lang = 'en' }: EmptyStateProps) {
+export function EmptyState({
+  title,
+  description,
+  action,
+  icon = 'inbox',
+  lang = 'en',
+}: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-2 p-8 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-sd border border-dashed border-border bg-surface p-10 text-center">
+      <span className="mb-1 flex h-10 w-10 items-center justify-center rounded-full bg-surface-2 text-muted">
+        <Icon name={icon} className="h-5 w-5" />
+      </span>
       <p className="font-medium">{title ?? t('state.empty', lang)}</p>
       {description ? <p className="text-sm text-muted">{description}</p> : null}
       {action}

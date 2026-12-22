@@ -1,8 +1,6 @@
-[report purchase_order.items_bought] Quantity by item · 5 group(s) · filter status[ne]=cancelled
-| Item     |  Quantity |        Amount |
-| Fjord 3  | 1,115.267 |   €589,455.91 |
-| Harbor 5 | 1,265.028 |   €364,890.38 |
-| Grove 1  |   715.646 |   €269,690.12 |
-| Grove 2  |   712.575 |    €95,841.34 |
-| Cedar 4  |    33.733 |    €27,055.22 |
-| Total    | 3,842.249 | €1,346,932.97 |
+[report purchase_order.items_bought] Quantity by item · 3 group(s) · filter status[ne]=cancelled
+| Item                   | Quantity |    Amount |
+| Office chair           |        8 | €1,828.00 |
+| A4 copy paper (box)    |       45 |   €878.50 |
+| Height-adjustable desk |        7 |   €588.75 |
+| Total                  |       60 | €3,295.25 |

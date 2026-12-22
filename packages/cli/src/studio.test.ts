@@ -374,8 +374,8 @@ describe('report editor writes', () => {
       ops,
       route: '/purchase_order/views/spend',
     });
-    expect(String(preview.data?.text).split('\n')[1]).toBe(
-      '| Supplier | Order date | Orders |         Spend |     Average |',
+    expect(String(preview.data?.text).split('\n')[1]).toMatch(
+      /^\| Supplier +\| Order date \| Orders \| +Spend \| +Average \|$/,
     );
     const r = await be.patch(path, ops, { dryRun: false, base: tagOf(original) });
     expect(r.diagnostics).toEqual([]);
@@ -476,7 +476,7 @@ describe('page block writes', () => {
     ];
     const preview = await call('POST', '/preview', { path, ops, route: '/p/overview' });
     expect(preview.data?.code).toBe(0);
-    expect(String(preview.data?.text)).toMatch(/^# Items: 3$/m);
+    expect(String(preview.data?.text)).toMatch(/^# Items: 4$/m);
     const r = await be.patch(path, ops, { dryRun: false, base: tagOf(read(path)) });
     expect(r.diagnostics).toEqual([]);
     const file = join(GOLDEN, 'app-pages.yaml');

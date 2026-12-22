@@ -1,9 +1,11 @@
 object: item
+icon: package
 label: { en: Item, tr: Ürün }
 title_field: item_name
 fields:
-  item_code: { type: text, label: { en: Code, tr: Kod }, required: true, unique: true, max_length: 50 }
-  item_name: { type: text, label: { en: Name, tr: Ad }, required: true, max_length: 140, index: true }
+  item_code: { type: text, label: { en: Code, tr: Kod }, required: true, unique: true, max_length: 50, sample: [CHR-210, DSK-160, MON-270, PAP-A4, GLV-L, CBL-CU, OIL-46, STL-20, CLN-05, BOX-M, SVC-MNT, LMP-LED] }
+  item_name: { type: text, label: { en: Name, tr: Ad }, required: true, max_length: 140, index: true,
+      sample: [Office chair, Height-adjustable desk, 27-inch monitor, A4 copy paper (box), Work gloves size L, Copper cable, Hydraulic oil ISO 46, Steel bar 20 mm, Floor cleaner, Shipping box M, Maintenance service, LED panel light] }
   unit:
     type: select
     label: { en: Unit, tr: Birim }

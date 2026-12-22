@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
+import { Icon } from '../components/icon.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { label, t } from '../i18n.js';
 import {
@@ -16,7 +17,7 @@ import {
 } from '../model/calendar.js';
 import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
-import { seriesColor } from './charts.js';
+import { markColor } from './charts.js';
 import { useApp } from './context.js';
 import { FilterBar, ViewTabs } from './list.js';
 
@@ -171,7 +172,7 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
             aria-label={t('cal.prev', lang)}
             onClick={() => setParams({ _at: vm.prev })}
           >
-            ‹
+            <Icon name="chevron_left" />
           </Button>
           <Button size="sm" onClick={() => setParams({ _at: null })}>
             {t('cal.today', lang)}
@@ -182,13 +183,13 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
             aria-label={t('cal.next', lang)}
             onClick={() => setParams({ _at: vm.next })}
           >
-            ›
+            <Icon name="chevron_right" />
           </Button>
           {(['month', 'week'] as CalendarMode[]).map((m) => (
             <Button
               key={m}
               size="sm"
-              variant={vm.mode === m ? 'primary' : 'ghost'}
+              variant={vm.mode === m ? 'secondary' : 'ghost'}
               aria-pressed={vm.mode === m}
               onClick={() => setParams({ _mode: m === 'month' ? null : m, _at: vm.anchor })}
             >
@@ -237,7 +238,7 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
                   data-date={d.date}
                   className={cn(
                     'h-24 border border-border p-1 align-top',
-                    !d.inRange && 'bg-surface-2 text-muted',
+                    d.inRange ? 'bg-surface' : 'bg-surface-2 text-muted',
                     lifted?.to === d.date && 'ring-2 ring-inset ring-accent',
                   )}
                   onDragOver={(e) => {
@@ -298,11 +299,11 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
                             moved[e.id] !== undefined && 'opacity-60',
                           )}
                         >
-                          {e.color !== undefined ? (
+                          {markColor(e) ? (
                             <span
                               aria-hidden
                               className="h-2 w-2 shrink-0 rounded-full"
-                              style={{ background: seriesColor(e.color) }}
+                              style={{ background: markColor(e) }}
                             />
                           ) : null}
                           {e.time ? (

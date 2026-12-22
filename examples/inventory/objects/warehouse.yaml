@@ -1,9 +1,10 @@
 object: warehouse
+icon: warehouse
 title_field: name
 fields:
-  code: {type: text, required: true, unique: true}
-  name: {type: text, required: true}
-  address: text
+  code: {type: text, required: true, unique: true, sample: [MAIN, NORTH, PORT, SPARE]}
+  name: {type: text, required: true, sample: [Main warehouse, North depot, Port store, Spare parts room]}
+  address: {type: text, sample: ["1 Harbour Road", "48 Mill Lane", "Pier 7", "Building C"]}
 permissions:
   manager: all
   storekeeper: [read]

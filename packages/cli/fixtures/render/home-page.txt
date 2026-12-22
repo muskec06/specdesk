@@ -9,15 +9,15 @@ row: [4] links
 links: New request /purchase_request/new · Urgent request /purchase_request/new?reason=Urgent · Overview /p/overview
 row: [1] Requests to approve · [1] Orders this month
 # Requests to approve: 0
-# Orders this month: 3 (this month; previous 1, +200%)
+# Orders this month: 4 (this month; previous 1, +300%)
 row: [4] Latest requests
 ## Latest requests
 [list purchase_request] 5 of 5
-| Number        | Subject | Request date | Needed by    | Status | Estimated total |
-| PR-2027-00005 | Alpha 5 | Jan 15, 2027 | Jan 8, 2027  | Draft  |     €161,944.22 |
-| PR-2027-00004 | Alpha 4 | Jan 15, 2027 | Jan 17, 2027 | Draft  |     €575,436.82 |
-| PR-2027-00003 | Grove 3 | Dec 23, 2026 | Jan 16, 2027 | Draft  |   €1,071,383.57 |
-| PR-2027-00002 | Cedar 2 | Jan 2, 2027  |              | Draft  |           €0.00 |
-| PR-2027-00001 | Cedar 1 | Jan 15, 2027 | Jan 27, 2027 | Draft  |     €186,605.33 |
+| Number        | Subject                          | Request date | Needed by    | Status | Estimated total |
+| PR-2027-00005 | Cable for the second hall        | Jan 17, 2027 |              | Draft  |         €620.00 |
+| PR-2027-00004 | Protective gloves for the works… | Jan 15, 2027 | Dec 20, 2026 | Draft  |       €2,093.00 |
+| PR-2027-00003 | Copy paper for the third quarter | Dec 23, 2026 | Dec 25, 2026 | Draft  |       €1,040.00 |
+| PR-2027-00002 | Monitors for the design team     | Jan 15, 2027 | Jan 2, 2027  | Draft  |         €836.00 |
+| PR-2027-00001 | New chairs for the meeting room  | Jan 9, 2027  |              | Draft  |       €2,987.00 |
 actions: new
 selection: set request_date|needed_by

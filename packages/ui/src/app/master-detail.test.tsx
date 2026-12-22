@@ -133,7 +133,8 @@ describe('related lists', () => {
       'Acme Tools',
     );
     // Pre-filled values are the starting point, not unsaved edits: leaving does not ask.
-    await userEvent.click(screen.getByRole('link', { name: '← Purchase Order' }));
+    const main = within(screen.getByRole('main'));
+    await userEvent.click(main.getByRole('link', { name: 'Purchase Order' }));
     expect(await screen.findByRole('table', { name: 'Purchase Order' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
   });

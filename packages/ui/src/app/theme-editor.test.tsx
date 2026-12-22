@@ -14,6 +14,8 @@ const appYaml = readFileSync(resolve(APP, 'app.yaml'), 'utf8');
 let model: SpecModel;
 
 beforeAll(async () => {
+  // Its own chunk: load it here, not within a find's second.
+  await import('./studio.js');
   model = (await loadSpecDir(APP)).model!;
 });
 beforeEach(() => {
@@ -28,6 +30,7 @@ describe('theme editor model', () => {
       neutral: 'slate',
       radius: 'large',
       logo: 'assets/logo.svg',
+      logo_dark: 'assets/logo-dark.svg',
     });
     expect(themeOf('app: x\n')).toEqual({});
     expect(themeOps(theme, 'accent', 'red')).toEqual([{ at: 'theme.accent', set: 'red' }]);

@@ -15,10 +15,11 @@ import {
   type ObjectDef,
   type SpecModel,
   type ViewDef,
+  type IconName,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
-import { stateBadge, type StateBadge, type StateTone } from './workflow.js';
+import { stateBadge, tonesOf, type StateBadge, type StateTone } from './workflow.js';
 import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
 import { widgetText } from './components.js';
 import {
@@ -64,6 +65,22 @@ export interface NavItem {
   object: string;
   label: string;
   href: string;
+  /** The object's or page's `icon:`, or the one of the view type (D-203). */
+  icon: IconName;
+}
+
+const VIEW_ICONS: Partial<Record<ViewDef['type'], IconName>> = {
+  kanban: 'board',
+  calendar: 'calendar',
+  report: 'chart',
+  list: 'list',
+};
+
+/** The link that stands for `path` in a menu: the longest one it equals or lies under. */
+export function currentHref(path: string, hrefs: readonly string[]): string | undefined {
+  return hrefs
+    .filter((h) => path === h || (h !== '/' && path.startsWith(`${h}/`)))
+    .sort((a, b) => b.length - a.length)[0];
 }
 
 export interface Column {
@@ -81,7 +98,7 @@ export interface Cell {
   value: unknown;
   /** Target of a link value. */
   href?: string;
-  /** Workflow state cells: badge tone (D-074). */
+  /** Select cells: badge tone (D-074, D-203); none for plain categories. */
   tone?: StateTone;
   /** Shown by an app component (field `widget`, faz-12/04b); `text` is its text form. */
   widget?: { name: string; record: DocLike | undefined };
@@ -359,7 +376,12 @@ export function objectDef(model: SpecModel, object: string): ObjectDef {
 export function navigation(model: SpecModel, o: ViewOptions): NavItem[] {
   return model.objects
     .filter((d) => can(d, o.roles, 'read'))
-    .map((d) => ({ object: d.name, label: label(d.label, o.lang), href: `/${d.name}` }));
+    .map((d) => ({
+      object: d.name,
+      label: label(d.label, o.lang),
+      href: `/${d.name}`,
+      icon: d.icon ?? 'file',
+    }));
 }
 
 /** Navigation in menu groups (views/_app.yaml), unlisted readable objects last (D-052). */
@@ -375,7 +397,14 @@ export function navGroups(model: SpecModel, o: ViewOptions): NavGroup[] {
         if (n.startsWith('page:')) {
           const page = model.pages?.find((p) => p.name === n.slice(5));
           return page
-            ? [{ object: n, label: label(page.label, o.lang), href: `/p/${page.name}` }]
+            ? [
+                {
+                  object: n,
+                  label: label(page.label, o.lang),
+                  href: `/p/${page.name}`,
+                  icon: page.icon ?? 'dashboard',
+                },
+              ]
             : [];
         }
         const [obj = '', view] = n.split('/');
@@ -384,7 +413,8 @@ export function navGroups(model: SpecModel, o: ViewOptions): NavGroup[] {
           const v = by.has(obj) ? findView(model, obj, view) : undefined;
           if (!v) return [];
           const href = view === 'list' ? `/${obj}` : `/${obj}/views/${view}`;
-          return [{ object: n, label: label(v.label, o.lang), href }];
+          const icon = VIEW_ICONS[v.type] ?? 'table';
+          return [{ object: n, label: label(v.label, o.lang), href, icon }];
         }
         const it = by.get(n);
         if (it) used.add(n);
@@ -594,7 +624,7 @@ export async function loadTitles(
 }
 
 /** @internal Shared with the other view models. */
-/** A cell of an object's field; workflow state cells carry their badge tone. */
+/** A cell of an object's field; select cells carry the tone of their value (D-203). */
 function objectCell(
   def: ObjectDef,
   f: Field,
@@ -608,9 +638,9 @@ function objectCell(
     c.text = w;
     c.widget = { name: f.widget!, record };
   }
-  if (def.workflow?.field === f.name) {
-    const b = stateBadge(def, v, fmt.lang);
-    if (b) c.tone = b.tone;
+  if (f.type === 'select' && typeof v === 'string') {
+    const tone = tonesOf(def, f.name)?.[v];
+    if (tone) c.tone = tone;
   }
   return c;
 }

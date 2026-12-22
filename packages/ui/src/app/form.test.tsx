@@ -235,6 +235,19 @@ describe('workflow', () => {
     expect(await screen.findByText('Approved', { selector: 'span' })).toBeTruthy();
   });
 
+  it('has one main button: the next step, or Save once something changed', async () => {
+    wfSetup(['buyer'], order({ status: 'draft' }));
+    await screen.findByRole('heading', { name: 'PO-1' });
+    const main = () =>
+      within(document.querySelector('main header')!)
+        .getAllByRole('button')
+        .filter((b) => b.className.split(' ').includes('bg-accent'))
+        .map((b) => b.textContent);
+    expect(main()).toEqual(['Submit for approval']);
+    await userEvent.type(field('Notes'), 'x');
+    expect(main()).toEqual(['Save']);
+  });
+
   it('disables blocked transitions with their reason', async () => {
     wfSetup(['approver'], order({ grand_total: '0.00' }));
     const approve = await screen.findByRole('button', { name: 'Approve' });

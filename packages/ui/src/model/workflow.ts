@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Workflow state display (D-074): one badge rule for forms, lists and boards. */
-import type { ObjectDef } from '@specdesk/spec/browser';
+import { optionTones, type ObjectDef, type OptionTone } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
 
-/** initial = not started, final = finished, anything else = in progress. */
-export type StateTone = 'neutral' | 'accent' | 'success';
+/** Meaning of a value's color; the rule is `optionTones` (D-203). */
+export type StateTone = OptionTone;
+
+const cache = new WeakMap<ObjectDef, Map<string, Record<string, StateTone> | undefined>>();
+
+/** Tone per value of a select field, or undefined when its options are only categories. */
+export function tonesOf(def: ObjectDef, field: string): Record<string, StateTone> | undefined {
+  const known = cache.get(def) ?? new Map<string, Record<string, StateTone> | undefined>();
+  cache.set(def, known);
+  if (!known.has(field)) {
+    const f = def.fields.find((x) => x.name === field);
+    known.set(field, f?.options ? optionTones(f, def.workflow) : undefined);
+  }
+  return known.get(field);
+}
 
 export interface StateBadge {
   value: string;
@@ -17,7 +30,6 @@ export function stateBadge(def: ObjectDef, value: unknown, lang: Lang): StateBad
   const wf = def.workflow;
   if (!wf || typeof value !== 'string') return undefined;
   const opt = def.fields.find((f) => f.name === wf.field)?.options?.find((o) => o.value === value);
-  const tone: StateTone =
-    value === wf.initial ? 'neutral' : wf.final.includes(value) ? 'success' : 'accent';
+  const tone = tonesOf(def, wf.field)?.[value] ?? 'neutral';
   return { value, label: opt ? label(opt.label, lang) : value, tone };
 }

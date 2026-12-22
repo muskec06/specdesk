@@ -127,7 +127,7 @@ describe('list view', () => {
   it('filters with the filter bar and removes the filter', async () => {
     const source = setup('/purchase_order');
     await waitFor(() => expect(dataRows()).toHaveLength(50));
-    await userEvent.click(screen.getByRole('button', { name: '+ Add filter' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add filter' }));
     const form = screen.getByRole('form', { name: 'Add filter' });
     await userEvent.selectOptions(within(form).getByLabelText('Field'), 'status');
     expect(
@@ -216,7 +216,7 @@ describe('list view', () => {
   it('offers typed value editors per field type', async () => {
     setup('/purchase_order');
     await waitFor(() => expect(dataRows()).toHaveLength(50));
-    await userEvent.click(screen.getByRole('button', { name: '+ Add filter' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add filter' }));
     const form = screen.getByRole('form', { name: 'Add filter' });
     await userEvent.selectOptions(within(form).getByLabelText('Field'), 'order_date');
     expect(within(form).getByLabelText('Value').getAttribute('type')).toBe('date');
@@ -305,7 +305,7 @@ describe('list keyboard', () => {
   it('creates with n, unless typing or not allowed', async () => {
     setup('/purchase_order');
     await waitFor(() => expect(dataRows()).toHaveLength(50));
-    await userEvent.click(screen.getByRole('button', { name: '+ Add filter' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add filter' }));
     await userEvent.type(screen.getByLabelText('Value'), 'n');
     expect(screen.queryByRole('heading', { name: 'New Purchase Order' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));

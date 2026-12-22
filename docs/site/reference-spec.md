@@ -10,16 +10,16 @@ The whole spec language on one page, as `specdesk schema`, `specdesk schema view
 specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
 app.yaml: app*, label, description, roles, use, currency, languages, company, theme, jobs, webhooks
-app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, font: system|inter|serif|mono, logo}
-object file: object*, label, description, naming, title_field, renamed_from, fields*, permissions, hooks, workflow, comments, search
+app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, font: system|inter|serif|mono, logo, logo_dark}
+object file: object*, label, description, icon, naming, title_field, renamed_from, fields*, permissions, hooks, workflow, comments, search
 fields: map of <name>: <type> | {type: <type>, ...keys}
 field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from, widget, read, write
 type-specific keys:
-  text: default, max_length, format
-  longtext: default
-  int: default, min, max, gt, lt
-  decimal: default, min, max, gt, lt, precision, scale
-  money: default, min, max, gt, lt
+  text: default, max_length, format, sample
+  longtext: default, sample
+  int: default, min, max, gt, lt, sample
+  decimal: default, min, max, gt, lt, precision, scale, sample
+  money: default, min, max, gt, lt, sample
   bool: default
   date: default
   datetime: default
@@ -27,11 +27,11 @@ type-specific keys:
   link: to*, filter
   table: fields*
   attachment: accept, max_size, multiple
-table: fields = map of child fields (no nested table, unique or index); select options: [a, b] or [{value, label}]
+table: fields = map of child fields (no nested table, unique or index); select options: [a, b] or [{value, label, tone}]; tone (color): neutral|accent|success|warning|danger, default by meaning (urgent, approved)
 defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ
 computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today(), hours_between(a,b)
 text format: email|phone|url; title_field: shown for a record in links and titles; search: [fields] for q=
-label: text | {en: Text, tr: Metin}; omitted -> humanized name
+label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... (a wrong name lists all); sample: [values] for demo data
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
 permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created); roles from app.yaml if declared; a field's read, write: [roles] limit it further
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save
@@ -58,7 +58,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   kanban group_by, color_by: select field; date_field/end_field: date|datetime
   print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label}]; table.field: child rows; sort: group|measure
-views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>; page home is the start screen
+views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>; page home is the start screen
   blocks: one kind key each, every setting inside it: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, limit} | links: [{label, to}]
   timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group} | activity: {object, limit}
   image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}

@@ -1,4 +1,5 @@
 object: stock_move
+icon: truck
 naming: "SM-{YYYY}-{####}"
 fields:
   date: {type: date, required: true, default: today}
@@ -6,13 +7,13 @@ fields:
   from_warehouse: {type: link, to: warehouse}
   to_warehouse: {type: link, to: warehouse}
   supplier: {type: link, to: contact}
-  note: longtext
+  note: {type: longtext, sample: [Weekly delivery., For production line 2., Moved to free up space.]}
   status: {type: select, options: [draft, submitted, done], readonly: true}
   lines:
     type: table
     fields:
       item: {type: link, to: item, required: true}
-      quantity: {type: decimal, required: true, gt: 0}
+      quantity: {type: decimal, required: true, gt: 0, sample: [10, 200, 4, 25, 60, 12]}
   total_qty:
     type: decimal
     readonly: true

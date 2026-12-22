@@ -2,11 +2,22 @@
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { t, type Lang } from '../i18n.js';
 import type { ChartModel } from '../model/dashboard.js';
+import type { StateTone } from '../model/workflow.js';
 
 /** Categorical series colors in fixed order (tokens.css `--sd-chart-N`); never cycled. */
 export const SERIES = 8;
 /** Chart color of option or series `i`; boards and calendars mark records with it too. */
 export const seriesColor = (i: number) => `var(--sd-chart-${(i % SERIES) + 1})`;
+
+/** Color of a record's mark: what the value means, else its place among the options (D-203). */
+export const markColor = (m: { tone?: StateTone; color?: number }): string | undefined =>
+  m.tone
+    ? `var(--sd-${m.tone === 'neutral' ? 'muted' : m.tone})`
+    : m.color === undefined
+      ? undefined
+      : seriesColor(m.color);
+/** One series says nothing by its color: it wears the app's accent. */
+const ONE_SERIES = 'var(--sd-accent)';
 
 /** Default width before the box is measured (and in jsdom); charts draw at real pixels. */
 const W = 320;
@@ -96,7 +107,7 @@ function Bars({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
                 onTip({ x: x + bw / 2, y: base - h, text: `${p.label}: ${p.text}` })
               }
             />
-            <path d={roundTop(x, base - h, bw, h)} fill={seriesColor(0)} pointerEvents="none" />
+            <path d={roundTop(x, base - h, bw, h)} fill={ONE_SERIES} pointerEvents="none" />
             {slot >= 28 && h > 0 ? (
               <text
                 x={x + bw / 2}
@@ -116,7 +127,7 @@ function Bars({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
                 className="fill-muted text-[10px]"
                 pointerEvents="none"
               >
-                {fit(p.label, Math.max(4, chars * every))}
+                {fit(p.axis ?? p.label, Math.max(4, chars * every))}
               </text>
             ) : null}
           </g>
@@ -161,7 +172,7 @@ function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
       <polyline
         points={pts}
         fill="none"
-        stroke={seriesColor(0)}
+        stroke={ONE_SERIES}
         strokeWidth={2}
         strokeLinejoin="round"
         pointerEvents="none"
@@ -184,7 +195,7 @@ function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
             cx={x(i)}
             cy={y(p.value)}
             r={at === i ? 5 : 4}
-            fill={seriesColor(0)}
+            fill={ONE_SERIES}
             className="stroke-surface"
             strokeWidth={2}
             pointerEvents="none"
@@ -215,7 +226,24 @@ function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
   );
 }
 
-/** Donut of up to 8 groups in the categorical order, with a legend that names each. */
+/**
+ * Colors of a donut's parts: what the values mean when all have a tone (the second value of the
+ * same tone is lighter), else the categorical order.
+ */
+export function partColors(points: { tone?: StateTone }[]): string[] {
+  if (!points.every((p) => p.tone)) return points.map((_, i) => seriesColor(i));
+  const seen = new Map<StateTone, number>();
+  return points.map((p) => {
+    const n = seen.get(p.tone!) ?? 0;
+    seen.set(p.tone!, n + 1);
+    const base = markColor(p)!;
+    return n
+      ? `color-mix(in oklab, ${base} ${Math.max(20, 80 - n * 30)}%, var(--sd-surface))`
+      : base;
+  });
+}
+
+/** Donut of up to 8 groups, with a legend that names each. */
 function Donut({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
   const total = c.points.reduce((a, p) => a + p.value, 0) || 1;
   const r = 56;
@@ -223,6 +251,7 @@ function Donut({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
   const cx = r + 20;
   const cy = H / 2;
   const shown = c.points.slice(0, SERIES);
+  const colors = partColors(shown);
   const legendX = cx + r + 28;
   // Legend rows of 18px, centred; label and value cut to the room left (about 6px a character).
   const top = Math.max(8, cy - (shown.length * 18) / 2);
@@ -240,7 +269,7 @@ function Donut({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
               key={p.key ?? ''}
               r={r}
               fill="none"
-              stroke={seriesColor(i)}
+              stroke={colors[i]}
               strokeWidth={22}
               strokeDasharray={`${Math.max(0, part - gap)} ${len}`}
               strokeDashoffset={-at}
@@ -259,9 +288,9 @@ function Donut({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
       </g>
       {shown.map((p, i) => (
         <g key={p.key ?? ''} transform={`translate(${legendX},${top + i * 18})`}>
-          <rect width={10} height={10} rx={2} fill={seriesColor(i)} />
+          <rect width={10} height={10} rx={2} fill={colors[i]} />
           <text x={16} y={9} className="fill-text text-[11px]">
-            {fit(`${p.label} · ${p.text}`, chars)}
+            {fit(p.label, Math.max(4, chars - p.text.length - 3))} · {p.text}
           </text>
         </g>
       ))}

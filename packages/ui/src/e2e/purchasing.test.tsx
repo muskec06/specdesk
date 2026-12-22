@@ -60,7 +60,7 @@ describe('purchasing flow over HTTP', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'New' }));
     await screen.findByRole('heading', { name: 'New Purchase Request' });
     await userEvent.type(screen.getByLabelText('Subject'), 'Safety gloves');
-    await userEvent.click(screen.getByRole('button', { name: '+ Add row' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
     await pick(screen.getByRole('combobox', { name: 'Item 1' }), 'bolt', /^Bolt M10/);
     await userEvent.type(screen.getByRole('textbox', { name: 'Quantity 1' }), '50');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -68,7 +68,8 @@ describe('purchasing flow over HTTP', () => {
     expect(screen.getByLabelText('Status').textContent).toBe('Draft');
     expect(screen.getByRole('combobox', { name: 'Item 1' })).toHaveProperty('value', 'Bolt M10');
 
-    await userEvent.click(screen.getByRole('link', { name: '← Purchase Request' }));
+    const main = within(screen.getByRole('main'));
+    await userEvent.click(main.getByRole('link', { name: 'Purchase Request' }));
     const table = await screen.findByRole('table', { name: 'Purchase Request' });
     expect(within(table).getByText('Safety gloves')).toBeTruthy();
     expect(within(table).getByRole('link', { name: /^PR-\d{4}-\d{5}$/ })).toBeTruthy();
@@ -94,7 +95,7 @@ describe('purchasing flow over HTTP', () => {
     await screen.findByRole('heading', { name: 'New Purchase Order' });
     await pick(screen.getByRole('combobox', { name: 'Supplier' }), 'acme', /^Acme Tools/);
     await pick(screen.getByRole('combobox', { name: 'Purchase request' }), 'gloves', /^Safety/);
-    await userEvent.click(screen.getByRole('button', { name: '+ Add row' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
     await pick(screen.getByRole('combobox', { name: 'Item 1' }), 'nut', /^Nut M8/);
     await userEvent.type(screen.getByRole('textbox', { name: 'Quantity 1' }), '3');
     await userEvent.type(screen.getByRole('textbox', { name: 'Unit price 1' }), '1.25');
@@ -159,7 +160,7 @@ describe('purchasing flow over HTTP', () => {
 
     await userEvent.click(within(tabs()).getByRole('link', { name: 'List' }));
     await screen.findByRole('table', { name: 'Item' });
-    await userEvent.click(await screen.findByRole('button', { name: '+ Add filter' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add filter' }));
     const form = screen.getByRole('form', { name: 'Add filter' });
     await userEvent.selectOptions(within(form).getByLabelText('Field'), 'unit');
     await userEvent.selectOptions(within(form).getByLabelText('Value'), 'kg');
@@ -204,7 +205,7 @@ describe('purchasing logic over HTTP', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'New' }));
     await screen.findByRole('heading', { name: 'New Purchase Request' });
     await userEvent.type(screen.getByLabelText('Subject'), 'Hard hats');
-    await userEvent.click(screen.getByRole('button', { name: '+ Add row' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
     await pick(screen.getByRole('combobox', { name: 'Item 1' }), 'hard', /^Hard hat/);
     await waitFor(() =>
       expect(
@@ -253,7 +254,7 @@ describe('purchasing logic over HTTP', () => {
     await pick(screen.getByRole('combobox', { name: 'Supplier' }), 'bolt', /^Bolt & Co/);
     await pick(screen.getByRole('combobox', { name: 'Purchase request' }), 'hard', /^Hard hats/);
     await userEvent.type(screen.getByLabelText('Delivery date'), '2099-03-01');
-    await userEvent.click(screen.getByRole('button', { name: '+ Add row' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
     await pick(screen.getByRole('combobox', { name: 'Item 1' }), 'hard', /^Hard hat/);
     await waitFor(() =>
       expect(

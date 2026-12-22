@@ -14,6 +14,7 @@ theme:
   neutral: slate
   radius: large
   logo: assets/logo.svg
+  logo_dark: assets/logo-dark.svg
 jobs:
   overdue_orders:
     cron: "0 6 * * *"

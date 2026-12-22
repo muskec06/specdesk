@@ -38,6 +38,7 @@ views:
     measures:
       - { measure: count, label: { en: Orders, tr: Sipariş } }
       - { measure: "sum:grand_total", label: { en: Spend, tr: Harcama } }
+    sort: "-sum:grand_total"
     totals: true
     chart: bar
   items_bought:

@@ -9,14 +9,14 @@ row: [4] links
 links: Genel bakış /p/overview
 row: [1] Onay bekleyen talepler · [1] Bu ayki siparişler
 # Onay bekleyen talepler: 0
-# Bu ayki siparişler: 3 (this ay; previous 1, +200%)
+# Bu ayki siparişler: 4 (this ay; previous 1, +300%)
 row: [4] Son talepler
 ## Son talepler
 [list purchase_request] 5 of 5
-| Numara        | Konu    | Talep tarihi | İhtiyaç tarihi | Durum  | Tahmini toplam |
-| PR-2027-00005 | Alpha 5 | 15 Oca 2027  | 8 Oca 2027     | Taslak |    €161.944,22 |
-| PR-2027-00004 | Alpha 4 | 15 Oca 2027  | 17 Oca 2027    | Taslak |    €575.436,82 |
-| PR-2027-00003 | Grove 3 | 23 Ara 2026  | 16 Oca 2027    | Taslak |  €1.071.383,57 |
-| PR-2027-00002 | Cedar 2 | 2 Oca 2027   |                | Taslak |          €0,00 |
-| PR-2027-00001 | Cedar 1 | 15 Oca 2027  | 27 Oca 2027    | Taslak |    €186.605,33 |
+| Numara        | Konu                             | Talep tarihi | İhtiyaç tarihi | Durum  | Tahmini toplam |
+| PR-2027-00005 | Cable for the second hall        | 17 Oca 2027  |                | Taslak |        €620,00 |
+| PR-2027-00004 | Protective gloves for the works… | 15 Oca 2027  | 20 Ara 2026    | Taslak |      €2.093,00 |
+| PR-2027-00003 | Copy paper for the third quarter | 23 Ara 2026  | 25 Ara 2026    | Taslak |      €1.040,00 |
+| PR-2027-00002 | Monitors for the design team     | 15 Oca 2027  | 2 Oca 2027     | Taslak |        €836,00 |
+| PR-2027-00001 | New chairs for the meeting room  | 9 Oca 2027   |                | Taslak |      €2.987,00 |
 selection: set request_date|needed_by

@@ -7,6 +7,7 @@ import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Badge, ErrorState } from '../components/feedback.js';
+import { Icon } from '../components/icon.js';
 import { Dialog, DropdownMenu } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
 import { formatValue } from '../model/format.js';
@@ -27,6 +28,7 @@ import { Activity } from './activity.js';
 import { Assignees } from './assignments.js';
 import { Comments } from './comments.js';
 import { WidgetView } from './component-view.js';
+import { CellText } from './cell-text.js';
 import { useApp } from './context.js';
 import { FileField } from './file-field.js';
 import { TableEditor } from './table-editor.js';
@@ -94,52 +96,61 @@ function RelatedLists({
         <section
           key={`${r.object}.${r.linkField}`}
           aria-labelledby={`rel-${r.object}-${r.linkField}`}
+          className={PANEL}
         >
-          <header className="mb-1 flex items-center gap-2">
+          <header className="mb-2 flex items-center gap-2">
             <h2 id={`rel-${r.object}-${r.linkField}`} className="text-sm font-semibold">
               {r.title}
             </h2>
-            <Link to={r.href} className="text-sm text-muted underline">
+            <Link to={r.href} className="text-sm text-muted hover:underline">
               {t('related.all', lang, { n: r.total })}
             </Link>
             {r.newHref ? (
-              <Link to={r.newHref} className="ml-auto text-sm text-accent underline">
+              <Link to={r.newHref} className="ml-auto text-sm text-accent hover:underline">
                 {t('related.new', lang, { object: r.title })}
               </Link>
             ) : null}
           </header>
           {r.rows.length ? (
-            <table className="w-full text-sm" aria-label={r.title}>
-              <thead>
-                <tr className="text-left text-muted">
-                  {r.columns.map((c) => (
-                    <th
-                      key={c.field}
-                      className={cn('px-2 py-1 font-medium', c.align === 'right' && 'text-right')}
-                    >
-                      {c.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {r.rows.map((row) => (
-                  <tr key={row.id} className="border-t border-border">
-                    {row.cells.map((c, i) => (
-                      <td
-                        key={r.columns[i]!.field}
-                        className={cn(
-                          'px-2 py-1',
-                          r.columns[i]!.align === 'right' && 'text-right tabular-nums',
-                        )}
+            <div className="relative overflow-x-auto">
+              <table className="w-full text-sm whitespace-nowrap" aria-label={r.title}>
+                <thead>
+                  <tr className="text-left text-muted">
+                    {r.columns.map((c) => (
+                      <th
+                        key={c.field}
+                        className={cn('px-2 py-1 font-medium', c.align === 'right' && 'text-right')}
                       >
-                        {i === 0 ? <Link to={row.href}>{c.text || '—'}</Link> : c.text}
-                      </td>
+                        {c.label}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {r.rows.map((row) => (
+                    <tr key={row.id} className="border-t border-border">
+                      {row.cells.map((c, i) => (
+                        <td
+                          key={r.columns[i]!.field}
+                          className={cn(
+                            'px-2 py-1',
+                            r.columns[i]!.align === 'right' && 'text-right tabular-nums',
+                          )}
+                        >
+                          {i === 0 ? (
+                            <Link to={row.href} className="font-medium text-accent hover:underline">
+                              {c.text || '—'}
+                            </Link>
+                          ) : (
+                            <CellText cell={c} />
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <p className="text-sm text-muted">{t('related.none', lang)}</p>
           )}
@@ -182,10 +193,7 @@ function History({ def, id }: { def: ObjectDef; id: string }) {
     return tr ? label(tr.label, lang) : name;
   };
   return (
-    <details
-      className="rounded-sd border border-border p-pad"
-      onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
-    >
+    <details className={PANEL} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary className="cursor-pointer text-sm font-medium">{t('form.history', lang)}</summary>
       {entries.data?.length === 0 ? (
         <p className="mt-2 text-sm text-muted">{t('form.historyEmpty', lang)}</p>
@@ -513,7 +521,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
     void client.invalidateQueries({ queryKey: ['history', object, updated.id] });
   };
 
-  const field = (f: FormField) => {
+  const field = (f: FormField, titled = false) => {
     const fdef = defOf(f.name);
     const wide = f.type === 'longtext' || f.type === 'table';
     const editable = !f.readonly && editableField(fdef);
@@ -526,7 +534,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
             {f.label}
           </label>
         ) : (
-          <span id={`f-${f.name}-label`} className={labelClass(f.required)}>
+          <span id={`f-${f.name}-label`} className={titled ? 'sr-only' : labelClass(f.required)}>
             {f.label}
           </span>
         )}
@@ -577,109 +585,131 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
     );
   };
 
+  const next = vm.transitions?.find((x) => x.allowed);
+  /** Saved records have a side column: who works on it, what was said, what happened. */
+  const side = Boolean(vm.id);
   return (
-    <section className="flex max-w-3xl flex-col gap-4">
+    <section className="@container flex max-w-7xl flex-col gap-4">
       <nav className="text-sm">
-        <Link to={`/${object}`} className="text-muted hover:underline">
-          ← {label(def.label, lang)}
+        <Link
+          to={`/${object}`}
+          className="inline-flex items-center gap-1.5 text-muted hover:text-text"
+        >
+          <Icon name="back" />
+          {label(def.label, lang)}
         </Link>
       </nav>
-      <form
-        onSubmit={submit}
-        aria-labelledby="form-title"
-        className="flex flex-col gap-4"
-        noValidate
-      >
-        <header className="flex flex-wrap items-center gap-2">
-          <h1 id="form-title" className="text-xl font-semibold">
-            {vm.title}
-          </h1>
-          {vm.state ? <Badge tone={vm.state.tone}>{vm.state.label}</Badge> : null}
-          <span className="sd-fade-in text-sm text-muted" role="status">
-            {dirty ? t('form.unsaved', lang) : saved ? t('form.saved', lang) : ''}
-          </span>
-          <div className="ml-auto flex flex-wrap gap-2">
-            {(vm.transitions ?? []).map((tr) => {
-              const first = vm.transitions!.find((x) => x.allowed) === tr;
-              const why = dirty ? t('form.saveFirst', lang) : tr.reason;
-              return (
-                <span key={tr.name} title={why} className="inline-flex">
-                  <Button
-                    variant={first && !dirty ? 'primary' : 'secondary'}
-                    disabled={!tr.allowed || dirty || busy}
-                    aria-description={why}
-                    data-transition={tr.name}
-                    onClick={() => startTransition(tr)}
-                  >
-                    {tr.label}
-                  </Button>
-                </span>
-              );
-            })}
-            {vm.id ? <PrintAction object={object} id={vm.id} /> : null}
-            {vm.canDelete ? (
-              <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-                {t('action.delete', lang)}
-              </Button>
-            ) : null}
-            {vm.canSave ? (
-              <Button
-                type="submit"
-                variant="primary"
-                loading={busy}
-                aria-keyshortcuts="Control+S Meta+S"
-              >
-                {t('action.save', lang)}
-              </Button>
-            ) : null}
-          </div>
-        </header>
-        {vm.id && source.assignments ? (
-          <Assignees object={object} id={vm.id} canAssign={vm.canSave} />
-        ) : null}
-        {remote && !remote.applied ? (
-          <div
-            role="alert"
-            className="flex items-center gap-3 rounded-sd border border-warning p-pad text-sm"
-          >
-            <p className="flex-1">
-              {t(remote.deleted ? 'live.deleted' : 'live.changed', lang, { name: remoteName })}
-            </p>
-            {remote.deleted ? null : (
-              <Button size="sm" onClick={() => void reload()}>
-                {t('live.reload', lang)}
-              </Button>
-            )}
-          </div>
-        ) : null}
-        {remote?.applied && !dirty ? (
-          <p role="status" className="sd-fade-in text-sm text-muted">
-            {t('live.updated', lang, { name: remoteName })}
-          </p>
-        ) : null}
-        {conflict ? (
-          <div
-            role="alert"
-            className="flex items-center gap-3 rounded-sd border border-warning p-pad text-sm"
-          >
-            <p className="flex-1">{t('form.conflict', lang)}</p>
-            <Button size="sm" onClick={() => void reload()}>
-              {t('form.reload', lang)}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 id="form-title" className="text-xl font-semibold">
+          {vm.title}
+        </h1>
+        {vm.state ? <Badge tone={vm.state.tone}>{vm.state.label}</Badge> : null}
+        <span className="sd-fade-in text-sm text-muted" role="status">
+          {dirty ? t('form.unsaved', lang) : saved ? t('form.saved', lang) : ''}
+        </span>
+        <div className="ml-auto flex flex-wrap gap-2">
+          {vm.id ? <PrintAction object={object} id={vm.id} /> : null}
+          {vm.canDelete ? (
+            <Button variant="danger-quiet" icon="trash" onClick={() => setConfirmDelete(true)}>
+              {t('action.delete', lang)}
             </Button>
+          ) : null}
+          {(vm.transitions ?? []).map((tr) => {
+            const why = dirty ? t('form.saveFirst', lang) : tr.reason;
+            return (
+              <span key={tr.name} title={why} className="inline-flex">
+                <Button
+                  variant={tr === next && !dirty ? 'primary' : 'secondary'}
+                  disabled={!tr.allowed || dirty || busy}
+                  aria-description={why}
+                  data-transition={tr.name}
+                  onClick={() => startTransition(tr)}
+                >
+                  {tr.label}
+                </Button>
+              </span>
+            );
+          })}
+          {vm.canSave ? (
+            // One main action (D-203): the next workflow step, or Save while there are changes.
+            <Button
+              type="submit"
+              form="record-form"
+              variant={next && !dirty ? 'secondary' : 'primary'}
+              loading={busy}
+              aria-keyshortcuts="Control+S Meta+S"
+            >
+              {t('action.save', lang)}
+            </Button>
+          ) : null}
+        </div>
+      </header>
+      <div
+        className={cn(
+          'grid items-start gap-4',
+          side ? '@4xl:grid-cols-[minmax(0,1fr)_19rem]' : 'max-w-4xl',
+        )}
+      >
+        <div className="flex min-w-0 flex-col gap-4">
+          <form
+            id="record-form"
+            onSubmit={submit}
+            aria-labelledby="form-title"
+            className="flex flex-col gap-4"
+            noValidate
+          >
+            {remote && !remote.applied ? (
+              <div
+                role="alert"
+                className="flex items-center gap-3 rounded-sd border border-warning p-pad text-sm"
+              >
+                <p className="flex-1">
+                  {t(remote.deleted ? 'live.deleted' : 'live.changed', lang, { name: remoteName })}
+                </p>
+                {remote.deleted ? null : (
+                  <Button size="sm" onClick={() => void reload()}>
+                    {t('live.reload', lang)}
+                  </Button>
+                )}
+              </div>
+            ) : null}
+            {remote?.applied && !dirty ? (
+              <p role="status" className="sd-fade-in text-sm text-muted">
+                {t('live.updated', lang, { name: remoteName })}
+              </p>
+            ) : null}
+            {conflict ? (
+              <div
+                role="alert"
+                className="flex items-center gap-3 rounded-sd border border-warning p-pad text-sm"
+              >
+                <p className="flex-1">{t('form.conflict', lang)}</p>
+                <Button size="sm" onClick={() => void reload()}>
+                  {t('form.reload', lang)}
+                </Button>
+              </div>
+            ) : null}
+            {vm.errors.length ? <ErrorState lang={lang} lines={vm.errors} /> : null}
+            <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
+            {vm.canSave ? <p className="text-xs text-muted">{t('form.keys', lang)}</p> : null}
+          </form>
+          {vm.id ? <RelatedLists object={object} id={vm.id} version={vm.version} /> : null}
+        </div>
+        {side ? (
+          <div className="flex min-w-0 flex-col gap-4">
+            {vm.id && source.assignments ? (
+              <Assignees object={object} id={vm.id} canAssign={vm.canSave} />
+            ) : null}
+            {vm.id && source.comments && def.comments !== false ? (
+              <Comments object={object} id={vm.id} canDelete={vm.canDelete} />
+            ) : null}
+            {vm.id && source.timeline ? (
+              <Activity object={object} id={vm.id} version={vm.version} />
+            ) : null}
+            {vm.id && !source.timeline ? <History def={def} id={vm.id} /> : null}
           </div>
         ) : null}
-        {vm.errors.length ? <ErrorState lang={lang} lines={vm.errors} /> : null}
-        <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
-        {vm.canSave ? <p className="text-xs text-muted">{t('form.keys', lang)}</p> : null}
-      </form>
-      {vm.id ? <RelatedLists object={object} id={vm.id} version={vm.version} /> : null}
-      {vm.id && source.comments && def.comments !== false ? (
-        <Comments object={object} id={vm.id} canDelete={vm.canDelete} />
-      ) : null}
-      {vm.id && source.timeline ? (
-        <Activity object={object} id={vm.id} version={vm.version} />
-      ) : null}
-      {vm.id && !source.timeline ? <History def={def} id={vm.id} /> : null}
+      </div>
 
       <Dialog
         open={confirmDelete}
@@ -735,6 +765,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
   );
 }
 
+const PANEL = 'rounded-sd border border-border bg-surface p-4';
 const GRID = { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' } as const;
 
 /** The fields of one section in a grid of its column count. */
@@ -745,13 +776,13 @@ function Grid({
 }: {
   sec: FormSectionModel;
   vm: FormViewModel;
-  field: (f: FormField) => ReactNode;
+  field: (f: FormField, titled?: boolean) => ReactNode;
 }) {
   return (
     <div className={cn('grid grid-cols-1 gap-x-6 gap-y-3', GRID[sec.columns])}>
       {sec.fields.map((n) => {
         const f = vm.fields.find((x) => x.name === n);
-        return f ? field(f) : null;
+        return f ? field(f, sec.fields.length === 1 && sec.label === f.label) : null;
       })}
     </div>
   );
@@ -768,7 +799,7 @@ function Sections({
   onTab,
 }: {
   vm: FormViewModel;
-  field: (f: FormField) => ReactNode;
+  field: (f: FormField, titled?: boolean) => ReactNode;
   tab: number;
   onTab: (i: number) => void;
 }) {
@@ -782,15 +813,15 @@ function Sections({
   const failed = (sec: FormSectionModel) =>
     sec.fields.some((n) => vm.fields.find((f) => f.name === n)?.error);
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {groups.map((g, gi) => {
         const first = g[0]!;
         if (first.kind === 'section') {
           const id = `sec-${gi}`;
           return (
-            <section key={id} aria-labelledby={first.label ? id : undefined}>
+            <section key={id} aria-labelledby={first.label ? id : undefined} className={PANEL}>
               {first.label ? (
-                <h2 id={id} className="mb-2 border-b border-border pb-1 text-sm font-semibold">
+                <h2 id={id} className="mb-3 text-sm font-semibold">
                   {first.label}
                 </h2>
               ) : null}
@@ -804,7 +835,7 @@ function Sections({
           document.getElementById(`tab-${gi}-${i}`)?.focus();
         };
         return (
-          <div key={`tabs-${gi}`}>
+          <div key={`tabs-${gi}`} className={PANEL}>
             <div role="tablist" className="mb-3 flex gap-1 border-b border-border">
               {g.map((sec, i) => (
                 <button
@@ -857,7 +888,12 @@ function PrintAction({ object, id }: { object: string; id: string }) {
   if (formats.length > 1)
     return (
       <DropdownMenu
-        trigger={<Button variant="secondary">{t('action.print', lang)} ▾</Button>}
+        trigger={
+          <Button variant="ghost" icon="printer">
+            {t('action.print', lang)}
+            <Icon name="chevron_down" />
+          </Button>
+        }
         items={formats.map((f) => ({
           label: f.label ? label(f.label, lang) : f.name,
           onSelect: () => void navigate(`${base}/${encodeURIComponent(f.name)}`),
@@ -865,8 +901,11 @@ function PrintAction({ object, id }: { object: string; id: string }) {
       />
     );
   return (
-    <Button asChild variant="secondary">
-      <Link to={base}>{t('action.print', lang)}</Link>
+    <Button asChild variant="ghost">
+      <Link to={base}>
+        <Icon name="printer" />
+        {t('action.print', lang)}
+      </Link>
     </Button>
   );
 }

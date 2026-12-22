@@ -8,6 +8,7 @@ pages:
   catalog:
     type: dashboard
     label: { en: Catalog, tr: Katalog }
+    icon: book
     columns: 3
     header:
       subtitle: { en: What we buy and how it is counted, tr: "Ne satın alıyoruz, nasıl sayıyoruz" }
@@ -59,7 +60,7 @@ pages:
           object: purchase_order
           measure: "sum:grand_total"
           filter: "status[ne]=cancelled"
-          goal: 2000000
+          goal: 50000
           label: { en: Order value against the budget, tr: Bütçeye göre sipariş tutarı }
       - progress:
           object: supplier
@@ -142,6 +143,7 @@ pages:
   overview:
     type: dashboard
     label: { en: Overview, tr: Genel bakış }
+    icon: chart
     columns: 3
     header:
       subtitle:

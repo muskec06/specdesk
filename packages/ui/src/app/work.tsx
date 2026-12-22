@@ -59,7 +59,7 @@ export function WorkPage() {
               <Badge tone="danger">{t('work.overdue', lang, { n: vm.overdue })}</Badge>
             ) : null}
           </h2>
-          <ul className="divide-y divide-border rounded-sd border border-border">
+          <ul className="divide-y divide-border rounded-sd border border-border bg-surface">
             {vm.assignments.map((a) => (
               <li key={a.id} className="flex items-center gap-3 p-pad text-sm">
                 <div className="min-w-0 flex-1">

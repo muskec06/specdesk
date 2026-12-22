@@ -145,6 +145,20 @@ function report(
         }
         break;
       }
+      case 'invalid_union': {
+        // The map form was used and something in it is wrong: say what, not only which key.
+        const inside = isPlainObject(input)
+          ? issue.errors.filter(
+              (e) => e.length > 0 && e.every((i) => i.path.length > 0 && i.code !== 'invalid_key'),
+            )
+          : [];
+        if (inside.length === 1) {
+          report(src, inside[0]!, path, (r) => keysAt([...rel, ...r]));
+          break;
+        }
+        src.diag('SD012', path, `invalid value for '${key}'`, { hint: UNION_HINTS[key] });
+        break;
+      }
       default:
         src.diag('SD012', path, `invalid value for '${key}'`, {
           hint: UNION_HINTS[key] ?? issue.message,

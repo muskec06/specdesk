@@ -108,6 +108,15 @@ Phase 17 (third reference app):
 - **Breaking:** fields named `q`, `sort`, `limit` or `offset` are refused by `specdesk check`
   (SD032), as lists read those parameters themselves. Rename them with `renamed_from`.
 
+- The default screens have a visual pass: icons in the menu and on buttons, one main action per
+  screen, forms on cards with assignees, comments and activity beside them on wide screens, and
+  numbers without padding zeros.
+- `icon:` on objects and pages, `tone:` on select options (common words and workflow states get a
+  color by themselves), `logo_dark` in the theme, `sample:` values on text and number fields.
+- The demo has 12 records per object, spread over eight weeks and over the workflow states.
+- A report's chart shows the measure the report is sorted by, and its sections follow the sort.
+- The studio, proposals and integrations screens load when opened; the first download is smaller.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

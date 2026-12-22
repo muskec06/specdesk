@@ -157,9 +157,9 @@ describe('dashboard', () => {
     expect(grid.className).toContain('grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3');
     const cells = [...grid.children].map((c) => c.className);
     expect(cells.slice(0, 3)).toEqual(
-      Array(3).fill('col-span-1 min-w-0 md:col-span-1 lg:col-span-1'),
+      Array(3).fill('col-span-1 min-w-0 *:h-full md:col-span-1 lg:col-span-1'),
     );
-    expect(cells[3]).toBe('col-span-1 min-w-0 md:col-span-2 lg:col-span-3');
+    expect(cells[3]).toBe('col-span-1 min-w-0 *:h-full md:col-span-2 lg:col-span-3');
     const trends = screen.getByRole('region', { name: 'Trends' });
     expect(within(trends).getByText('Purchase orders by status and by month')).toBeTruthy();
 

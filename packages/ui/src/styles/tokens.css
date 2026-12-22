@@ -15,8 +15,10 @@
   --sd-accent-soft: #e7ecfd;
   --sd-danger: #c92a2a;
   --sd-danger-soft: #fdecec;
-  --sd-success: #237a35;
-  --sd-warning: #9a4f00;
+  --sd-success: #1f7332;
+  --sd-success-soft: #e4f4e8;
+  --sd-warning: #8f4a00;
+  --sd-warning-soft: #fdf0dc;
   --sd-focus: #4c6ef5;
   /* Chart series, fixed categorical order (validated palette, D-059). */
   --sd-chart-1: #257de0;
@@ -49,7 +51,9 @@
   --sd-danger: #ff6b6b;
   --sd-danger-soft: #3a1d1f;
   --sd-success: #51cf66;
+  --sd-success-soft: #17301d;
   --sd-warning: #ffa94d;
+  --sd-warning-soft: #38270f;
   --sd-focus: #91a7ff;
   --sd-chart-1: #338ced;
   --sd-chart-2: #e76624;
@@ -79,7 +83,9 @@
   --color-danger: var(--sd-danger);
   --color-danger-soft: var(--sd-danger-soft);
   --color-success: var(--sd-success);
+  --color-success-soft: var(--sd-success-soft);
   --color-warning: var(--sd-warning);
+  --color-warning-soft: var(--sd-warning-soft);
   --color-focus: var(--sd-focus);
   --radius-sd: var(--sd-radius);
   --radius-sd-sm: var(--sd-radius-sm);

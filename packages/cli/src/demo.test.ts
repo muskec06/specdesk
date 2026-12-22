@@ -55,7 +55,7 @@ describe('serve --demo (D-123)', () => {
       });
       const token = login.body.data.token as string;
       const list = await call('GET', '/supplier', { token });
-      expect(list.body.data).toHaveLength(8);
+      expect(list.body.data).toHaveLength(12);
 
       const bad = await call('POST', '/_demo/login', { body: { role: 'root' } });
       expect(bad.status).toBe(400);
@@ -89,14 +89,14 @@ describe('serve --demo (D-123)', () => {
         body: { supplier_name: 'Visitor Co' },
       });
       expect(made.status).toBe(201);
-      expect((await call('GET', '/supplier', { token })).body.data).toHaveLength(9);
+      expect((await call('GET', '/supplier', { token })).body.data).toHaveLength(13);
 
       await s.reset!();
       // The old session belonged to the old data.
       expect((await call('GET', '/supplier', { token })).status).toBe(401);
       const again = (await call('POST', '/_demo/login', { body: { role: 'buyer' } })).body.data
         .token as string;
-      expect((await call('GET', '/supplier', { token: again })).body.data).toHaveLength(8);
+      expect((await call('GET', '/supplier', { token: again })).body.data).toHaveLength(12);
     } finally {
       await s.close!(100);
     }

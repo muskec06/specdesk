@@ -12,6 +12,7 @@ theme:
   density: compact # comfortable (default), compact
   font: system # system (default), inter, serif, mono
   logo: assets/logo.svg # sidebar and login page
+  logo_dark: assets/logo-dark.svg # the same in dark mode
 ```
 
 Every key is optional. An app without `theme:` looks as before.
@@ -56,6 +57,43 @@ steps. Users still switch between light and dark in the header.
 appears next to the app name in the sidebar and on the login page. The login page reads
 the name and theme from the public `GET /api/v1/_brand`, which returns nothing else from
 the spec.
+
+A logo with dark text disappears on a dark page. `logo_dark` names the version for dark mode;
+without it the logo gets a light plate there.
+
+## Icons and colors of values
+
+`icon:` on an object or a page picks its menu icon from a fixed set. A wrong name is an error
+that lists the names. Objects without one get a plain icon.
+
+```yaml
+object: ticket
+icon: ticket
+fields:
+  priority:
+    type: select
+    options:
+      - low
+      - { value: vip, label: VIP, tone: warning }
+      - urgent
+```
+
+Badges, board cards, calendar entries and donut charts color a select value by what it means:
+
+1. `tone:` on the option: `neutral`, `accent`, `success`, `warning` or `danger`.
+2. Common words in the value: `urgent` is danger, `pending` is warning, `approved` is success.
+3. For workflow states without a known word, the place in the workflow: first, on the way, end.
+
+Options that are only categories (`web`, `phone`, `email`) stay without a color.
+
+## Sample data that reads like yours
+
+`specdesk serve --demo` and `data seed` invent records. `sample:` on a text or number field
+gives the values to use, in turn:
+
+```yaml
+subject: { type: text, sample: [Printer prints blank pages, Invoice shows the wrong address] }
+```
 
 ## Studio and text form
 

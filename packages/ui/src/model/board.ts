@@ -2,6 +2,7 @@
 import { can, transitionsFrom, type KanbanViewDef, type SpecModel } from '@specdesk/spec/browser';
 import { label } from '../i18n.js';
 import { withDefaults } from './filters.js';
+import { tonesOf, type StateTone } from './workflow.js';
 import { recordTitle } from './format.js';
 import type { DataSource, DocLike, ListPage } from './source.js';
 import {
@@ -27,6 +28,8 @@ export interface BoardCard {
   fields: { field: string; label: string; text: string; files?: unknown }[];
   /** Index of the `color_by` option (categorical order) and its label. */
   color?: number;
+  /** Meaning of the value, when its field has tones (D-203); used instead of `color`. */
+  tone?: StateTone;
   colorLabel?: string;
   /** Workflow boards: target column → transition the user may run now (D-074). */
   moves?: Record<string, string>;
@@ -36,6 +39,7 @@ export interface BoardColumn {
   /** Option value of the group field ('' = no value). */
   value: string;
   label: string;
+  tone?: StateTone;
   /** WIP limit of the column, if any. */
   limit?: number;
   cards: BoardCard[];
@@ -110,7 +114,9 @@ export function boardView(
     };
     const ci = colorField?.options?.findIndex((x) => x.value === d[colorField.name]) ?? -1;
     if (ci >= 0) {
-      c.color = ci;
+      const tone = tonesOf(def, colorField!.name)?.[colorField!.options![ci]!.value];
+      if (tone) c.tone = tone;
+      else c.color = ci;
       c.colorLabel = label(colorField!.options![ci]!.label, o.lang);
     }
     if (workflow) {
@@ -122,6 +128,8 @@ export function boardView(
   };
   const columns: BoardColumn[] = (group.options ?? []).map((opt) => {
     const c: BoardColumn = { value: opt.value, label: label(opt.label, o.lang), cards: [] };
+    const tone = tonesOf(def, group.name)?.[opt.value];
+    if (tone) c.tone = tone;
     const limit = v.limits?.[opt.value];
     if (limit !== undefined) c.limit = limit;
     return c;

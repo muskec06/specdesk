@@ -1,10 +1,10 @@
 [board ticket board] 5 cards · group status
 -- New (5) --
-  - Harbor 1 · [Low] · NAM-005 · Jan 11, 2027, 10:01 AM · -> open
-  - Cedar 2 · [Normal] · NAM-003 · -> open
-  - Fjord 3 · [Normal] · NAM-001 · Jan 11, 2027, 8:52 PM · -> open
-  - Cedar 4 · [Normal] · NAM-005 · -> open
-  - Harbor 5 · [Normal] · NAM-002 · -> open
+  - Cannot sign in after the update · [Low] · Harbor Hotels · Feb 1, 2027, 2:34 AM · -> open
+  - Invoice shows the wrong address · [Normal] · Greenfield School · -> open
+  - Printer prints blank pages · [High] · Greenfield School · Jan 9, 2027, 9:29 PM · -> open
+  - Report export stops halfway · [Urgent] · Altin Foods · -> open
+  - New phone does not get email · [Normal] · Nova Print · Jan 8, 2027, 1:09 AM · -> open
 -- Open (0) --
   (empty)
 -- Waiting (0) --

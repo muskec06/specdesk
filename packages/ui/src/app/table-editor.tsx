@@ -3,6 +3,7 @@ import { defaultValue, type Field } from '@specdesk/spec/browser';
 import { clearedLinks } from '../model/filters.js';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
+import { Icon } from '../components/icon.js';
 import { t, type Lang } from '../i18n.js';
 import type { FormField } from '../model/views.js';
 import { Widget, editableField } from './widgets.js';
@@ -91,14 +92,26 @@ export function TableEditor({
               const vmRow = vmRows[i];
               return (
                 <tr key={i} className="border-t border-border align-top">
-                  <td className="px-2 py-1 text-muted tabular-nums">{n}</td>
+                  <td className="px-2 py-1 text-muted tabular-nums">
+                    <span className="flex h-row items-center">{n}</span>
+                  </td>
                   {cols.map((c, j) => {
                     const id = `f-${field.name}-${i}-${c.name}`;
                     const cell = vmRow?.cells[j];
                     const error = vmRow?.issues[c.name];
                     const colLabel = field.table?.columns[j]?.label ?? c.name;
                     return (
-                      <td key={c.name} className="min-w-28 px-1 py-1">
+                      <td
+                        key={c.name}
+                        className={cn(
+                          'px-1 py-1',
+                          field.table?.columns[j]?.align === 'right'
+                            ? 'min-w-20'
+                            : c.type === 'link'
+                              ? 'min-w-44'
+                              : 'min-w-32',
+                        )}
+                      >
                         {editableField(c) && !field.readonly ? (
                           <Widget
                             id={id}
@@ -122,9 +135,9 @@ export function TableEditor({
                         ) : (
                           <p
                             className={cn(
-                              'px-1 py-1',
+                              'flex min-h-row items-center px-1',
                               field.table?.columns[j]?.align === 'right' &&
-                                'text-right tabular-nums',
+                                'justify-end tabular-nums',
                             )}
                             aria-label={`${colLabel} ${n}`}
                           >
@@ -139,12 +152,13 @@ export function TableEditor({
                       </td>
                     );
                   })}
-                  <td className="px-1 py-1 whitespace-nowrap">
+                  <td className="px-1 py-2 whitespace-nowrap">
                     {field.readonly ? null : (
                       <>
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="px-1.5"
                           aria-label={t('table.up', lang, { n })}
                           disabled={i === 0}
                           onClick={() => move(i, -1)}
@@ -154,6 +168,7 @@ export function TableEditor({
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="px-1.5"
                           aria-label={t('table.down', lang, { n })}
                           disabled={i === rows.length - 1}
                           onClick={() => move(i, 1)}
@@ -163,10 +178,11 @@ export function TableEditor({
                         <Button
                           size="sm"
                           variant="ghost"
+                          className="px-1.5"
                           aria-label={t('table.remove', lang, { n })}
                           onClick={() => onChange(rows.filter((_, j) => j !== i))}
                         >
-                          ×
+                          <Icon name="close" />
                         </Button>
                       </>
                     )}
@@ -178,8 +194,13 @@ export function TableEditor({
         </table>
       </div>
       {field.readonly ? null : (
-        <Button size="sm" className="self-start" onClick={() => onChange([...rows, newRow(def)])}>
-          + {t('table.add', lang)}
+        <Button
+          size="sm"
+          icon="plus"
+          className="self-start"
+          onClick={() => onChange([...rows, newRow(def)])}
+        >
+          {t('table.add', lang)}
         </Button>
       )}
     </div>

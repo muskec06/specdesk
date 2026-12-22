@@ -12,6 +12,8 @@ const APP = resolve(import.meta.dirname, '../../../../examples/purchasing');
 let model: SpecModel;
 
 beforeAll(async () => {
+  // Its own chunk: load it here, not within a find's second.
+  await import('./studio.js');
   model = (await loadSpecDir(APP)).model!;
 });
 beforeEach(() => {

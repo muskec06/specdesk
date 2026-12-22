@@ -91,6 +91,14 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
             onBlur={(e) => set('logo', e.target.value)}
           />
         </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {t('studio.theme.logo_dark', lang)}
+          <Input
+            placeholder="assets/logo-dark.svg"
+            defaultValue={theme.logo_dark ?? ''}
+            onBlur={(e) => set('logo_dark', e.target.value)}
+          />
+        </label>
       </fieldset>
       {d.diagnostics.length ? (
         <ul className="flex flex-col gap-1 text-sm" aria-label={t('studio.check', lang)}>

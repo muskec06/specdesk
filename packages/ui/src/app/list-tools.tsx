@@ -3,6 +3,7 @@ import type { ObjectDef } from '@specdesk/spec/browser';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../components/button.js';
+import { Icon } from '../components/icon.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
@@ -162,7 +163,7 @@ export function SavedFilters({
           aria-label={t('saved.delete', lang, { name: active.name })}
           onClick={() => void source.deleteFilter(active.id).then(refresh)}
         >
-          ×
+          <Icon name="close" />
         </Button>
       ) : null}
       {view?.dropped?.length ? (
@@ -322,7 +323,13 @@ export function BulkBar({
           </>
         ) : null}
         {vm.canDelete ? (
-          <Button size="sm" variant="danger" className="ml-auto" onClick={() => setConfirm(true)}>
+          <Button
+            size="sm"
+            variant="danger-quiet"
+            icon="trash"
+            className="ml-auto"
+            onClick={() => setConfirm(true)}
+          >
             {t('bulk.delete', lang)}
           </Button>
         ) : null}

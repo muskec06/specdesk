@@ -1,9 +1,9 @@
 [list item] 5 of 5 · sort item_code
-| Name     | Code    | Unit     | Default supplier | Last price | Active |
-| Grove 1  | ITE-001 | Pieces   |                  |            | Yes    |
-| Grove 2  | ITE-002 | Kilogram |                  |            | Yes    |
-| Fjord 3  | ITE-003 | Metre    |                  |            | Yes    |
-| Cedar 4  | ITE-004 | Litre    |                  |            | No     |
-| Harbor 5 | ITE-005 | Hour     |                  |            | Yes    |
+| Name                   | Code    | Unit     | Default supplier | Last price | Active |
+| Office chair           | CHR-210 | Pieces   |                  |            | Yes    |
+| Height-adjustable desk | DSK-160 | Kilogram |                  |            | Yes    |
+| Work gloves size L     | GLV-L   | Hour     |                  |            | Yes    |
+| 27-inch monitor        | MON-270 | Metre    |                  |            | Yes    |
+| A4 copy paper (box)    | PAP-A4  | Pieces   |                  |            | Yes    |
 actions: new
 selection: delete, set unit|default_supplier|active

@@ -1,14 +1,14 @@
-[form item Cedar 4] v1
+[form item A4 copy paper (box)] v1
 -- Item --
-Code*: ITE-004
-Name*: Cedar 4
-Unit*: Litre
-Active: No
+Code*: PAP-A4
+Name*: A4 copy paper (box)
+Unit*: Pieces
+Active: Yes
 -- Buying --
 Default supplier: —
 Last price: —
 == Details ==
-Description: Grove notes for record 4.
+Description: Bravo notes for record 4.
 Image: —
 actions: (read only)
 comments: none
