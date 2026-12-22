@@ -1,14 +1,15 @@
 # specdesk — agent guide
 
-Business apps from spec files: YAML for objects, fields, permissions, views, workflows; small
-TypeScript hooks for logic. The platform derives the database, REST API and UI.
-The spec is the only source: never hand-write tables, routes or screens.
+Business apps from YAML spec files plus small TypeScript hooks for logic. The platform derives
+the database, REST API and UI: never hand-write tables, routes or screens.
 
 ## App layout
-- app.yaml: `app: <name>`, `roles: [..]`, optional `jobs:` (cron + hook)
+- app.yaml: `app`, `roles: [..]`, `currency`, optional `jobs:`; change it with spec_patch
 - objects/<object>.yaml: `object`, `fields`, `permissions` (role: all | [read, create, ...]),
   optional `hooks`, `workflow`, `naming`, `title_field`
-- views/<object>.yaml: list, form, kanban, calendar, master_detail, report, print views; views/_app.yaml: menu, pages
+- views/<object>.yaml: `object`, `views: {list: {type: list, columns: [..]}, ..}` (also form, kanban,
+  calendar, master_detail, report, print); optional: defaults exist
+- views/_app.yaml: `menu: [{items: [<object>]}]`, pages; other objects are listed anyway
 - hooks/<object>.ts: exported functions named in the spec; hooks/_jobs.ts, hooks/_shared.ts
 
 ## Loop
@@ -35,7 +36,7 @@ specdesk db plan|apply <dir> --pglite <path> | render --text <dir> <route> | ser
 specdesk print <dir> <object> <id> --out f.pdf | i18n export|import <dir> --lang tr (app.yaml languages)
 
 ## Compact fields (scaffold object)
-`name:type` then `>target` (link), `=a|b|c` (select), `!` (required), comma separated.
+`name:type` then `>object` (link; YAML `to: object`), `=a|b|c` (select), `!` (required), comma separated.
 Types: text longtext int decimal money bool date datetime select link attachment; tables in YAML.
 
 ## Expressions and logic
@@ -43,17 +44,16 @@ Types: text longtext int decimal money bool date datetime select link attachment
 - fetch: item.last_price copies a value from a linked record when empty
 - hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops the write; ctx.records,
   notify, attachPdf: read schema hooks before writing one
-- workflow: field (readonly select), transitions {from, to, roles, if, require, set, notify, hook}
+- workflow: field (readonly select), transitions {<name>: {from, to, roles, if, set, notify}}
   The state field changes only through transitions.
 
 ## Files, reports, print, import
 - attachment: `{type: attachment, accept: [image/png], max_size: 2MB, multiple: true}`
 - report view: group_by [supplier, order_date:month], measures [count, "sum:grand_total"], totals, chart
-- print view: header [..], sections [{label, fields}], tables {lines: [cols]}, totals, footer;
-  app.yaml company {name, address, logo: assets/logo.svg}; PDF via specdesk print or /pdf
+- print view: keys in schema views; app.yaml company {name, address, logo}; PDF: specdesk print, /pdf
 - data import: CSV with field names as header; dry_run first; upsert=<unique field> updates
 - packages: add_package contacts writes app.yaml use;
-  a file `extend: contact` grants permissions, adds fields
+  objects/contact.yaml `extend: contact` (no `object`) grants permissions, adds fields
 
 ## Code families
 SD spec, EX expressions, VW views, WF workflows, HK hooks, JB jobs, SC scaffold, FL files,

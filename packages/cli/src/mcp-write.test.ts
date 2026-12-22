@@ -199,4 +199,15 @@ describe('specdesk mcp (write tools)', () => {
     ]);
     expect(droppedKeys(app, 'menu: [a]\n')).toEqual(['pages']);
   });
+
+  it('says that an object without permissions is closed to every role (faz-17/05)', async () => {
+    const path = 'objects/shelf.yaml';
+    const bare = 'object: shelf\nfields: { name: text }\n';
+    const note = 'note: no permissions, so no role can use it';
+    expect((await call('spec_write', { path, yaml: bare })).text).toContain(note);
+    const open = `${bare}permissions: { buyer: all }\n`;
+    const r = await call('spec_write', { path, yaml: open });
+    expect(r.text).not.toContain(note);
+    expect((await call('spec_write', { path, yaml: '' })).error).toBe(false);
+  });
 });

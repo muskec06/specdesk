@@ -1037,3 +1037,47 @@ describe('field widgets (faz-12/04b)', () => {
     ]);
   });
 });
+
+describe('a view file without its keys (faz-17/05)', () => {
+  const at = (text: string) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: a\nroles: [r]\n' },
+      { path: 'objects/book.yaml', text: 'object: book\nfields: { t: text }\n' },
+      { path: 'views/book.yaml', text },
+    ]).diagnostics.map((d) => `${d.file} ${d.code} ${d.message}`);
+
+  it('asks for views and object, not for fields', () => {
+    expect(at('object: book\nlist:\n  columns: [t]\n')).toEqual([
+      "views/book.yaml SD011 missing required key 'views'",
+    ]);
+    expect(at('list:\n  columns: [t]\n')).toEqual([
+      "views/book.yaml SD011 missing required key 'object'",
+    ]);
+  });
+});
+
+describe('shapes agents get wrong (faz-17/05)', () => {
+  it('reads object beside extend as an extension: one error', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: a\nroles: [r]\n' },
+      { path: 'objects/book.yaml', text: 'object: book\nfields: { t: text }\n' },
+      { path: 'objects/more.yaml', text: 'object: book\nextend: book\nfields: { u: text }\n' },
+    ]);
+    expect(r.diagnostics.map((d) => `${d.file}:${d.line} ${d.code} ${d.message}`)).toEqual([
+      "objects/more.yaml:1 SD010 'object' cannot stand beside 'extend'",
+    ]);
+  });
+
+  it('shows the shape of transitions', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: a\nroles: [r]\n' },
+      {
+        path: 'objects/job.yaml',
+        text: 'object: job\nfields: { s: { type: select, options: [a, b], readonly: true } }\nworkflow:\n  field: s\n  transitions:\n    - { from: a, to: b }\n',
+      },
+    ]);
+    expect(r.diagnostics.map((d) => `${d.code} ${d.hint}`)).toEqual([
+      'SD012 <name>: { from: <state>, to: <state>, roles: [..] }',
+    ]);
+  });
+});

@@ -152,6 +152,11 @@ describe('specdesk scaffold', () => {
   });
 
   it('parses the compact syntax', () => {
+    expect(parseFields('b>c!,d:link!>e,f:select!=x|y')).toEqual([
+      { name: 'b', type: 'link', required: true, to: 'c' },
+      { name: 'd', type: 'link', required: true, to: 'e' },
+      { name: 'f', type: 'select', required: true, options: ['x', 'y'] },
+    ]);
     expect(parseFields('a:select=x|y!,b:link>c')).toEqual([
       { name: 'a', type: 'select', required: true, options: ['x', 'y'] },
       { name: 'b', type: 'link', required: false, to: 'c' },

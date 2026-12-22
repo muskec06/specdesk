@@ -4,6 +4,12 @@ import type { PathSeg, SourceFile } from './source.js';
 import { UNION_HINTS } from './schema.js';
 import { describeValue, didYouMean, isPlainObject } from './util.js';
 
+/** Shapes agents get wrong the first time (faz-17/05). */
+const SHAPE_HINTS: Record<string, string> = {
+  transitions: '<name>: { from: <state>, to: <state>, roles: [..] }',
+  notify: '[{ to: <role>, title: "text {field}" }]',
+};
+
 function lastKey(path: readonly PathSeg[]): string {
   for (let i = path.length - 1; i >= 0; i--)
     if (typeof path[i] === 'string') return path[i] as string;
@@ -103,6 +109,7 @@ function report(
             'SD012',
             path,
             `'${key}' must be ${issue.expected}, got ${describeValue(input)}`,
+            { hint: SHAPE_HINTS[key] },
           );
         }
         break;

@@ -152,7 +152,7 @@ export async function addCommand(args: readonly string[]): Promise<CliResult> {
   const lines = [`added ${written} to ${appFile}`, check.stdout];
   for (const o of closed)
     lines.push(
-      `${o.name} has no permissions yet: add objects/${o.name}.yaml with 'extend: ${o.name}' and permissions`,
+      `${o.name} has no permissions yet: add objects/${o.name}.yaml with 'extend: ${o.name}' (no object key) and permissions`,
     );
   return ok(lines.join('\n'));
 }

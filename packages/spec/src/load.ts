@@ -149,9 +149,16 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       else appViewFiles.push({ src, data });
       continue;
     }
-    if (isPlainObject(data) && 'extend' in data && !('object' in data)) {
+    if (isPlainObject(data) && 'extend' in data) {
       const keys = Object.keys(extendSchema.shape);
-      const def = parseWith(src, extendSchema, data, [], () => keys);
+      const { object, ...rest } = data;
+      // Read as an extension: one error, not a second object and its missing fields (faz-17/05).
+      if (object !== undefined)
+        src.diag('SD010', ['object'], "'object' cannot stand beside 'extend'", {
+          key: true,
+          hint: "delete the 'object' line: extend names the object",
+        });
+      const def = parseWith(src, extendSchema, rest, [], () => keys);
       const raw = data['fields'];
       const fields = isPlainObject(raw) ? parseFields(src, raw, ['fields'], false) : [];
       const rawPerms = data['permissions'];
@@ -165,6 +172,14 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     }
     if (pkg !== undefined && isPlainObject(data) && 'app' in data) {
       src.diag('PK005', ['app'], 'a package cannot define an app', { key: true });
+      continue;
+    }
+    // views/<object>.yaml with the views at the top level (faz-17/05).
+    if (isPlainObject(data) && !('app' in data) && /(^|\/)views\/(?!_app\.)[^/]+$/.test(src.path)) {
+      const lacks = 'object' in data ? 'views' : 'object';
+      src.diag('SD011', [], `missing required key '${lacks}'`, {
+        hint: 'object: <object>, views: { list: { type: list, columns: [<field>] } }; see schema views',
+      });
       continue;
     }
     if (!isPlainObject(data) || (!('object' in data) && !('app' in data))) {

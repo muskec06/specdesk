@@ -30,6 +30,8 @@ interface Logged {
   bytes: number;
   error: boolean;
   first: string;
+  /** The arguments, to see what a run wasted calls on (not part of the results). */
+  args: string;
 }
 
 async function findTask(name: string): Promise<Task> {
@@ -104,6 +106,7 @@ async function main(argv: string[]): Promise<number> {
         bytes: Buffer.byteLength(r.text),
         error: r.error,
         first: problemLine(r.text),
+        args: a3 ?? '',
       };
       appendFileSync(join(wd, 'calls.jsonl'), `${JSON.stringify(entry)}\n`);
       console.log(r.text);

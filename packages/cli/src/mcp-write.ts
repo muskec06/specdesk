@@ -62,7 +62,15 @@ async function writeAndCheck(dir: string, file: string, text: string, dry: boole
   const note = lost.length
     ? `; dropped ${lost.slice(0, 6).join(', ')}${lost.length > 6 ? ', ...' : ''} (spec_patch changes part of a file)`
     : '';
-  return { ...r, stdout: `wrote ${relative(dir, file)}${note}\n${r.stdout}` };
+  return { ...r, stdout: `wrote ${relative(dir, file)}${note}\n${unusable(text)}${r.stdout}` };
+}
+
+/** An object nobody has permissions on passes the check but every call fails with PE001. */
+function unusable(text: string): string {
+  const v = parseDocument(text).toJS() as unknown;
+  if (!v || typeof v !== 'object' || !('object' in v) || 'views' in v || 'permissions' in v)
+    return '';
+  return 'note: no permissions, so no role can use it; add permissions: { <role>: all }\n';
 }
 
 /** Keys (two levels deep, e.g. pages.overview) in `before` that `after` no longer has. */
@@ -312,7 +320,7 @@ async function dropObjectRefs(dir: string, file: string): Promise<string[]> {
   const menu = existsSync(app) ? removeFromMenu(await readFile(app, 'utf8'), m[1]!) : undefined;
   if (menu === '') {
     await rm(app);
-    gone.push('views/_app.yaml (menu now empty)');
+    gone.push('views/_app.yaml (no menu needed: it lists every object)');
   } else if (menu !== undefined) {
     await writeFile(app, menu);
     gone.push(`menu item ${m[1]}`);

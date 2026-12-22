@@ -301,3 +301,41 @@ build scores 21 of 27 on it. Same token measure as above; round 2 in the same fi
 One run each, so the size of the gain is a rough figure. The agent reported 50 calls; the log
 has 59. Its article, contact filter, overdue and "mine" views need no hook, copy or job any more
 (5 objects, 1 hook file instead of 7 and 4).
+
+## 2026-12-22 — Haiku subagent, six tasks × 3 (faz-17/05)
+
+The six tasks Haiku failed most on 2026-12-16, now as a Claude Code subagent that calls the tools
+through `agent-cli`. Cells: calls / tool errors / tokens (context growth plus output, without the
+fixed agent prompt). Round 1 is the state of faz-17/04c2, round 2 after the first group of fixes
+below, round 3 after the second. File: `2026-12-22-haiku-subagent.jsonl`.
+
+| task | round 1 | round 2 | round 3 | Sonnet, round 2 |
+| --- | --- | --- | --- | --- |
+| add-field | pass 8 / 0 / 12.4k | pass 5 / 0 / 8.8k | pass 5 / 0 / 8.6k |  |
+| add-package | pass 7 / 1 / 11.2k | fail 10 / 4 / 20.8k | pass 6 / 0 / 11.3k |  |
+| computed-total | pass 10 / 2 / 16.3k | pass 8 / 1 / 14.7k | pass 6 / 0 / 11.6k | pass 4 / 0 / 7.3k |
+| hook-rule | pass 6 / 1 / 11.1k | pass 7 / 1 / 12.2k | pass 7 / 1 / 11.5k |  |
+| studio-extend | pass 9 / 0 / 16.0k | pass 11 / 1 / 15.1k | pass 11 / 2 / 17.0k |  |
+| workflow-notify | pass 13 / 3 / 18.0k | pass 8 / 3 / 15.3k | pass 7 / 2 / 13.6k | pass 5 / 0 / 8.4k |
+| **total** | 6/6 · 53 / 7 / 85k | 5/6 · 49 / 10 / 87k | 6/6 · 42 / 5 / 74k | 2/2 · 9 / 0 / 16k |
+
+The pass rate had no room to improve: round 1 already passed all six. The old 13–19 of 36 came
+from OpenRouter with another agent loop (and before phases 12–17), so the two are not comparable;
+how much of that gain is the platform's is unknown. With one run per cell, the drop in calls
+(53 to 42) is a tendency, not a measurement: hook-rule and studio-extend did not get cheaper.
+
+What wasted calls, fixed before round 2:
+
+- Deleting the sample `note` answered "menu now empty", so agents wrote a menu that is not needed.
+- The guide did not show the shape of a view file or the menu (`schema views` first, or an error).
+- A view file without `views:` was read as an object: "missing required key 'fields'". Now SD011
+  names `views`.
+- app.yaml rewritten whole lost `currency` (then SD043): the guide says spec_patch.
+
+Fixed before round 3:
+
+- `object:` beside `extend:` gave SD031 and a chain of view errors (the failed run): one SD010 now.
+- An object without permissions passed the check and failed at the first insert: the write says so.
+- `transitions` or `notify` in the wrong shape: the SD012 hint shows the right one.
+
+Fixed after round 3, not measured: compact fields `book>book!` and `book:link!>book` are accepted.

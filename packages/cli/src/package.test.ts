@@ -65,7 +65,7 @@ describe('an app that uses a local package (D-125)', () => {
     expect(added.stdout.split('\n')).toEqual([
       `added contacts@^1.2.0 to ${join(app, 'app.yaml')}`,
       'ok crm: 2 objects, 4 fields, 1 views',
-      "contact has no permissions yet: add objects/contact.yaml with 'extend: contact' and permissions",
+      "contact has no permissions yet: add objects/contact.yaml with 'extend: contact' (no object key) and permissions",
     ]);
     expect(readFileSync(join(app, 'app.yaml'), 'utf8')).toContain('use: [contacts@^1.2.0]\n');
     expect((await run(['add', app, 'contacts'])).stderr).toMatch(/already uses 'contacts'/);

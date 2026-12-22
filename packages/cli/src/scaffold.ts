@@ -49,7 +49,11 @@ export function parseFields(spec: string): CompactField[] | string[] {
     .forEach((item, i) => {
       const bad = (msg: string, hint: string) =>
         errors.push(`--fields:${i + 1} SC001 ${msg} in '${item}'\n  hint: ${hint}`);
-      const m = /^([^:]+):([a-z]+)(?:>([^!=]+)|=([^!]+))?(!)?$/.exec(item);
+      // `book>book!` and `book:link!>book` can only mean one thing (faz-17/05).
+      const plain = item
+        .replace(/^(\w+)>/, '$1:link>')
+        .replace(/^(\w+:[a-z]+)!([>=][^!]+)$/, '$1$2!');
+      const m = /^([^:]+):([a-z]+)(?:>([^!=]+)|=([^!]+))?(!)?$/.exec(plain);
       if (!m) return bad('not name:type', 'write name:type, e.g. qty:decimal or code:text!');
       const [, name, type, to, opts, req] = m as unknown as [
         string,

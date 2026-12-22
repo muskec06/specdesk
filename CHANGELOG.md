@@ -76,6 +76,9 @@ Phase 17 (third reference app):
 - Hook calls say what is wrong: an unknown key in `ctx.records.list` or an update without a version
   used to read any records or answer "not found". `specdesk schema hooks` lists what a hook can
   call; MCP `data` lists users; `scaffold hook` never names a hook twice.
+- Fewer calls for agents: clearer errors for view files without `views`, `object` beside `extend`
+  and wrongly shaped transitions; a note when a new object has no permissions; `scaffold` takes
+  `book>book!`; the guide shows view and menu files.
 - A link to a user takes the user's email in the API, MCP `data` and CSV imports.
 - **Breaking:** values a `before_save` or transition hook writes into the record are checked like user
   input: type, options, required, links and their filters (DV codes). Until now a wrong option was
