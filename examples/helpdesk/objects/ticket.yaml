@@ -7,7 +7,7 @@ fields:
   subject: { type: text, required: true }
   description: longtext
   customer: { type: link, to: customer, required: true }
-  contact: { type: link, to: contact }
+  contact: { type: link, to: contact, filter: 'customer={customer}' }
   category: { type: link, to: category }
   priority:
     type: select
@@ -28,10 +28,6 @@ fields:
   priority_rank: { type: int, readonly: true, label: Urgency, computed: 'if(priority = "urgent", 4, if(priority = "high", 3, if(priority = "normal", 2, 1)))', hidden: true }
   resolve_hours: { type: decimal, readonly: true, label: Hours to resolve, scale: 1 }
   resolved_in_time: { type: int, readonly: true, label: Resolved in time (100 = yes) }
-  overdue:
-    type: bool
-    readonly: true
-    default: false
 permissions:
   requester: { ops: [ read, create, update ], only: own }
   agent: [ read, create, update ]

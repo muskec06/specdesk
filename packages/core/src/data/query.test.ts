@@ -8,6 +8,7 @@ import { toPhysical } from '../schema/physical.js';
 import { parseAggregate } from './aggregate.js';
 import { formatQueryIssue, parseQuery, QUERY_CODES, type ListQuery } from './query.js';
 import { createRecordService, type Ctx, type RecordService } from './records.js';
+import { sampleData } from './sample.js';
 import { uuidv7 } from './uuid.js';
 
 const TASK = `object: task
@@ -97,7 +98,7 @@ describe('parseQuery', () => {
       "limit QL005 invalid limit '900' | limit 1..500, offset >= 0",
       "offset QL005 invalid offset '-1' | limit 1..500, offset >= 0",
       "owner[null] QL004 'yes' is not valid for [null] | use true or false",
-      "due QL004 '2027-13-45' is not valid for due | expected a date YYYY-MM-DD",
+      "due QL004 '2027-13-45' is not valid for due | expected a date YYYY-MM-DD, or $today, $today-7d, $today+2w",
     ]);
   });
 
@@ -210,5 +211,88 @@ describe('list with conditions', () => {
       svc.list(T, 'task', { where: [{ field: 'tenant_id', op: 'eq', value: 'x' }] }),
     ).rejects.toThrow("task.tenant_id DA005 cannot filter on 'tenant_id'");
     await expect(svc.list(T, 'task', { sort: [{ field: 'lines' }] })).rejects.toThrow('DA005');
+  });
+});
+
+describe('link filters on a field of the record (faz-17/04a)', () => {
+  const files = [
+    { path: 'app.yaml', text: 'app: lf\n' },
+    { path: 'objects/firm.yaml', text: 'object: firm\nfields:\n  name: text\n' },
+    {
+      path: 'objects/person.yaml',
+      text: 'object: person\nfields:\n  name: text\n  firm: { type: link, to: firm }\n',
+    },
+    {
+      path: 'objects/visit.yaml',
+      text: `object: visit
+fields:
+  person: { type: link, to: person, filter: 'firm={firm}' }
+  firm: { type: link, to: firm }
+  note: text
+  guests:
+    type: table
+    fields:
+      who: { type: link, to: person, filter: 'firm={firm}' }
+      stand_in: { type: link, to: person, filter: 'id[ne]={who}' }
+`,
+    },
+  ];
+  it('applies to child rows, to later changes of the field, and to sample data', async () => {
+    const r = loadSpec(files);
+    expect(r.diagnostics).toEqual([]);
+    const db = await testDb();
+    try {
+      await applyMigration(db, toPhysical(r.model!));
+      const svc = createRecordService(db, r.model!);
+      const ctx: Ctx = { tenantId: uuidv7(), userId: uuidv7() };
+      const f1 = await svc.insert(ctx, 'firm', { name: 'F1' });
+      const f2 = await svc.insert(ctx, 'firm', { name: 'F2' });
+      const ann = await svc.insert(ctx, 'person', { name: 'Ann', firm: f1.id });
+      const bob = await svc.insert(ctx, 'person', { name: 'Bob', firm: f2.id });
+      const targets = (p: Promise<unknown>) =>
+        p.then(
+          () => [],
+          (e: { issues: { target: string; code: string }[] }) =>
+            e.issues.map((i) => `${i.target} ${i.code}`),
+        );
+      const guests = [{ who: ann.id, stand_in: bob.id }];
+      expect(await targets(svc.insert(ctx, 'visit', { firm: f2.id, guests }))).toEqual([
+        'visit.guests[0].who DV013',
+      ]);
+      const twice = [{ who: ann.id, stand_in: ann.id }];
+      expect(await targets(svc.insert(ctx, 'visit', { firm: f1.id, guests: twice }))).toEqual([
+        'visit.guests[0].stand_in DV013',
+      ]);
+      // Without a firm any person fits; setting one later checks the stored links.
+      const v = await svc.insert(ctx, 'visit', { person: ann.id, guests });
+      const set = (firm: string) => svc.update(ctx, 'visit', v.id, { version: 1, firm });
+      expect(await targets(set(f2.id))).toEqual([
+        'visit.person DV013',
+        'visit.guests[0].who DV013',
+      ]);
+      expect((await set(f1.id)).version).toBe(2);
+      // An unrelated change does not look at them again.
+      await svc.update(ctx, 'person', ann.id, { version: 1, firm: f2.id });
+      const note = await svc.update(ctx, 'visit', v.id, { version: 2, note: 'x', firm: f1.id });
+      expect(note.version).toBe(3);
+      const sample = await sampleData(svc, r.model!, { ...ctx, tenantId: uuidv7() });
+      expect(sample.get('visit')).toHaveLength(5);
+    } finally {
+      await db.close();
+    }
+  });
+});
+
+describe('dynamic values', () => {
+  it('resolve in queries and aggregates', () => {
+    const now = new Date('2027-01-15T09:30:00Z');
+    const p = () => new URLSearchParams('created_by=$user&due[lte]=$today+7d');
+    const where = [
+      { field: 'created_by', op: 'eq', value: ID },
+      { field: 'due', op: 'lte', value: '2027-01-22' },
+    ];
+    expect(parseQuery(task, p(), { userId: ID, now })).toEqual({ where });
+    expect(parseAggregate(task, p(), { userId: ID, now })).toMatchObject({ where });
+    expect(parseQuery(task, { owner: '$user' })).toMatchObject([{ code: 'QL004' }]);
   });
 });

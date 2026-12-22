@@ -9,6 +9,8 @@ import {
   type ObjectDef,
   type Operation,
   type SpecModel,
+  fillFilter,
+  filterRefs,
 } from '@specdesk/spec';
 import {
   HookError,
@@ -392,10 +394,47 @@ export function createRecordService(
     return { input: out, issues };
   }
 
-  async function checkLinks(tx: Db, ctx: Ctx, checked: Validated): Promise<void> {
+  /**
+   * Stored links whose filter names a field this write changes (D-194), so that a new
+   * customer does not keep the old customer's contact.
+   */
+  function dependentLinks(def: ObjectDef, checked: Validated, before: Doc): LinkRef[] {
+    const { values } = checked;
+    const changed = (n: string) =>
+      Object.hasOwn(values, n) && String(values[n] ?? '') !== String(before[n] ?? '');
+    const out: LinkRef[] = [];
+    const add = (f: Field, id: unknown, target: string, row?: Record<string, unknown>) => {
+      if (typeof id !== 'string') return;
+      out.push({ target, object: f.to!, id, filter: f.filter!, ...(row ? { row } : {}) });
+    };
+    for (const f of def.fields) {
+      if (Object.hasOwn(values, f.name)) continue;
+      if (f.type === 'link' && filterRefs(f.filter).some(changed))
+        add(f, before[f.name], `${def.name}.${f.name}`);
+      const own = new Set(f.fields?.map((c) => c.name));
+      for (const c of f.fields ?? [])
+        if (c.type === 'link' && filterRefs(c.filter).some((n) => !own.has(n) && changed(n)))
+          ((before[f.name] as Record<string, unknown>[] | undefined) ?? []).forEach((row, i) =>
+            add(c, row[c.name], `${def.name}.${f.name}[${i}].${c.name}`, row),
+          );
+    }
+    return out;
+  }
+
+  async function checkLinks(
+    tx: Db,
+    ctx: Ctx,
+    def: ObjectDef,
+    checked: Validated,
+    before?: Doc,
+    now?: Date,
+  ): Promise<void> {
+    const links = before
+      ? [...checked.links, ...dependentLinks(def, checked, before)]
+      : checked.links;
     const issues = [...checked.issues];
     const byObject = new Map<string, Set<string>>();
-    for (const l of checked.links) {
+    for (const l of links) {
       if (!byObject.has(l.object)) byObject.set(l.object, new Set());
       byObject.get(l.object)!.add(l.id);
     }
@@ -415,23 +454,41 @@ export function createRecordService(
       );
       for (const r of rows) found.add(`${target}:${r.id}`);
     }
-    for (const l of checked.links) {
+    for (const l of links) {
       if (!found.has(`${l.object}:${l.id}`)) {
         issues.push({ target: l.target, code: 'DV010', message: `${l.object} ${l.id} not found` });
       }
     }
-    // Link filters (D-067): one query per target and filter.
-    const filtered = new Map<string, LinkRef[]>();
-    for (const l of checked.links)
+    // Link filters (D-067): one query per target and filter, `{field}` filled in (D-194).
+    const all = { ...before, ...checked.values };
+    const filtered = new Map<string, { filter: string; refs: LinkRef[] }>();
+    for (const l of links)
       if (l.filter !== undefined && found.has(`${l.object}:${l.id}`)) {
-        const key = `${l.object}?${l.filter}`;
-        filtered.set(key, [...(filtered.get(key) ?? []), l]);
+        const filter = fillFilter(l.filter, (n) =>
+          l.row && Object.hasOwn(l.row, n) ? l.row[n] : all[n],
+        );
+        const key = `${l.object}?${filter}`;
+        const group = filtered.get(key) ?? { filter, refs: [] };
+        group.refs.push(l);
+        filtered.set(key, group);
       }
-    for (const refs of filtered.values()) {
-      const { object: target, filter } = refs[0]! as LinkRef & { filter: string };
+    for (const { filter, refs } of filtered.values()) {
+      const target = refs[0]!.object;
       const t = objects.get(target)!;
-      const q = parseQuery(t.def, new URLSearchParams(filter));
-      if (Array.isArray(q)) continue; // the spec checker reports bad filters (SD044)
+      const q = parseQuery(t.def, new URLSearchParams(filter), {
+        userId: ctx.userId,
+        now,
+      });
+      // The spec check refuses such filters (SD044); without it, refuse the link.
+      if (Array.isArray(q)) {
+        for (const l of refs)
+          issues.push({
+            target: l.target,
+            code: 'DV013',
+            message: `filter ${l.filter} cannot be applied: ${q[0]!.message}`,
+          });
+        continue;
+      }
       const conds: Condition[] = [
         ...Object.entries(q.filter ?? {}).map(([field, v]): Condition =>
           v === null ? { field, op: 'null', value: true } : { field, op: 'eq', value: v },
@@ -453,7 +510,7 @@ export function createRecordService(
           issues.push({
             target: l.target,
             code: 'DV013',
-            message: `${target} ${l.id} does not match ${filter}`,
+            message: `${target} ${l.id} does not match ${l.filter}`,
           });
     }
     if (issues.length) throw new ValidationError(issues);
@@ -741,7 +798,7 @@ export function createRecordService(
       if (o.def.workflow) checked.values[o.def.workflow.field] = o.def.workflow.initial;
       const id = uuidv7();
       return db.transaction(async (tx) => {
-        await checkLinks(tx, ctx, checked);
+        await checkLinks(tx, ctx, o.def, checked, undefined, opts.now);
         await fillFetched(tx, ctx, o.def, checked.values, undefined);
         const now = opts.now ?? new Date();
         if (hasComputed(o.def)) withComputed(o.def, checked.values, undefined, now);
@@ -805,8 +862,8 @@ export function createRecordService(
         ...keyed.issues,
       ];
       return db.transaction(async (tx) => {
-        await checkLinks(tx, ctx, checked);
         const before = await read(tx, ctx, object, id, scope);
+        await checkLinks(tx, ctx, o.def, checked, before, opts.now);
         return save(tx, ctx, o, object, id, checked.values, before, version, scope, opts.now);
       });
     },
@@ -852,7 +909,7 @@ export function createRecordService(
           transition: true,
           now,
         });
-        await checkLinks(tx, ctx, checked);
+        await checkLinks(tx, ctx, o.def, checked, before, now);
         const doc = await save(
           tx,
           ctx,

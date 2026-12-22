@@ -350,7 +350,7 @@ async function dataCall(
               model,
               await searchApp(svc, model, ctx, new URLSearchParams(a.query ?? '').get('q') ?? ''),
             );
-          const q = parseQuery(o, new URLSearchParams(a.query ?? 'limit=20'));
+          const q = parseQuery(o, new URLSearchParams(a.query ?? 'limit=20'), ctx);
           if (Array.isArray(q))
             return {
               code: 1,

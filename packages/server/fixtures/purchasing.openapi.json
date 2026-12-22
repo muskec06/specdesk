@@ -2298,7 +2298,7 @@
           "contact"
         ],
         "summary": "List Contact records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -3683,7 +3683,7 @@
           "item"
         ],
         "summary": "List Item records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -5108,7 +5108,7 @@
           "purchase_order"
         ],
         "summary": "List Purchase Order records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -6697,7 +6697,7 @@
           "purchase_request"
         ],
         "summary": "List Purchase Request records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -8260,7 +8260,7 @@
           "supplier"
         ],
         "summary": "List Supplier records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",

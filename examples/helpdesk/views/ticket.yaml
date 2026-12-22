@@ -13,9 +13,10 @@ views:
         fields: [subject, description, customer, contact, category, priority, channel, attachments]
       - tab: Handling
         columns: 2
-        fields: [status, assigned_to, due_at, overdue, first_answered_at, resolution, resolved_at, resolve_hours, resolved_in_time]
+        fields: [status, assigned_to, due_at, first_answered_at, resolution, resolved_at, resolve_hours, resolved_in_time]
     related:
       - {object: ticket_note, link_field: ticket, columns: [note]}
+      - {object: ticket, link_field: customer, match: customer, columns: [record_name, subject, priority, status], sort: -created_at}
   board:
     type: kanban
     label: Board
@@ -29,15 +30,15 @@ views:
     sort: -priority_rank,due_at
   mine:
     type: list
-    label: Open tickets by assignee
-    columns: [record_name, subject, assigned_to, customer, priority, status, due_at]
-    filter: assigned_to[null]=false&status[in]=new,open,waiting
+    label: My open tickets
+    columns: [record_name, subject, customer, priority, status, due_at]
+    filter: assigned_to=$user&status[in]=new,open,waiting
     sort: -priority_rank,due_at
   overdue:
     type: list
     label: Overdue
     columns: [record_name, subject, customer, priority, status, due_at]
-    filter: overdue=true&status[in]=new,open,waiting
+    filter: due_at[lt]=$now&status[in]=new,open,waiting
     sort: due_at
   calendar:
     type: calendar

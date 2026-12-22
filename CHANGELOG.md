@@ -57,6 +57,13 @@ Phase 17 (third reference app):
   notify the people who may decide.
 - My work (`/_work`, `GET /api/v1/_work`): your open assignments across objects, overdue first, and
   the proposals you may decide, with a live count in the menu.
+- Filters know the user and the time: `$user`, `$now` and `$today` with offsets (`$now-4h`,
+  `$today+7d`) in views, blocks, saved filters and the API. A link field's filter takes `{field}`
+  of the same record (`customer={customer}`), in the picker and on save, also when that field
+  changes; form `related` lists take `match: <link field>` for records that share a link.
+- **Breaking:** `specdesk check` validates filter values (VW004, SD044), not only field names:
+  a value the API would refuse, such as `status=nope` or an empty `field=`, is now an error.
+  Write `field[null]=true` for empty values.
 - **Breaking:** fields named `q`, `sort`, `limit` or `offset` are refused by `specdesk check`
   (SD032), as lists read those parameters themselves. Rename them with `renamed_from`.
 

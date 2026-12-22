@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  FILTER_OPS,
   LIST_PARAMS,
+  SYSTEM_FILTER_FIELDS,
   didYouMean,
+  filterField,
+  filterProblem,
+  filterValue,
   searchFields,
   type FieldType,
+  type FilterContext,
+  type FilterOp,
   type ObjectDef,
 } from '@specdesk/spec';
-import { isUuid } from './uuid.js';
 
-/** Operators of the query language (D-031). `eq` is the plain `field=value` form. */
-export const FILTER_OPS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'null'] as const;
-export type FilterOp = (typeof FILTER_OPS)[number];
+export { FILTER_OPS, type FilterOp };
 
 export type Scalar = string | number | boolean;
 
@@ -75,23 +79,14 @@ export function formatQueryIssue(i: QueryIssue): string {
   return `${i.target} ${i.code} ${i.message}\n  hint: ${i.hint}`;
 }
 
-/** Type of each queryable column: system columns plus scalar fields. */
 type ValueKind = FieldType | 'uuid';
-const SYSTEM: Record<string, ValueKind> = {
-  id: 'uuid',
-  record_name: 'text',
-  created_at: 'datetime',
-  created_by: 'uuid',
-  updated_at: 'datetime',
-  updated_by: 'uuid',
-  version: 'int',
-};
-const TEXTUAL = new Set<ValueKind>(['text', 'longtext', 'select']);
 const RESERVED_PARAMS = new Set<string>(LIST_PARAMS);
 
 /** Fields a list may filter and sort on, with their value kind. */
 export function queryableFields(object: ObjectDef): Map<string, ValueKind> {
-  const out = new Map<string, ValueKind>(Object.entries(SYSTEM));
+  const out = new Map<string, ValueKind>(
+    Object.entries(SYSTEM_FILTER_FIELDS).map(([k, f]) => [k, f.type === 'link' ? 'uuid' : f.type]),
+  );
   for (const f of object.fields) {
     if (f.type === 'table' || f.type === 'attachment') continue;
     out.set(f.name, f.type === 'link' ? 'uuid' : f.type);
@@ -99,58 +94,17 @@ export function queryableFields(object: ObjectDef): Map<string, ValueKind> {
   return out;
 }
 
-const DECIMAL = /^-?\d+(\.\d+)?$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Converts query text to the field's value type; undefined when invalid. */
-function typed(kind: ValueKind, raw: string, options?: string[]): Scalar | undefined {
-  switch (kind) {
-    case 'int':
-      return /^-?\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : undefined;
-    case 'decimal':
-    case 'money':
-      return DECIMAL.test(raw) ? raw : undefined;
-    case 'bool':
-      return raw === 'true' ? true : raw === 'false' ? false : undefined;
-    case 'date':
-      return DATE.test(raw) && !Number.isNaN(Date.parse(`${raw}T00:00:00Z`)) ? raw : undefined;
-    case 'datetime': {
-      const t = Date.parse(raw);
-      return /^\d{4}-\d{2}-\d{2}/.test(raw) && !Number.isNaN(t)
-        ? new Date(t).toISOString()
-        : undefined;
-    }
-    case 'uuid':
-      return isUuid(raw) ? raw : undefined;
-    case 'select':
-      return !options || options.includes(raw) ? raw : undefined;
-    default:
-      return raw;
-  }
-}
-
-const EXPECT: Partial<Record<ValueKind, string>> = {
-  int: 'an integer',
-  decimal: 'a number like 12.50',
-  money: 'a number like 12.50',
-  bool: 'true or false',
-  date: 'a date YYYY-MM-DD',
-  datetime: 'a UTC time like 2026-01-31T09:00:00Z',
-  uuid: 'an id (UUID)',
-};
-
 /**
  * Parses query string parameters (D-031): `field=v`, `field[op]=v`, `sort=-a,b`,
- * `limit`, `offset`, `_assigned=me`. Returns the query, or every issue found.
+ * `limit`, `offset`, `_assigned=me`. `ctx` gives `$user` and `$now` their values (D-194).
+ * Returns the query, or every issue found.
  */
 export function parseQuery(
   object: ObjectDef,
   params: URLSearchParams | Record<string, string | string[]>,
+  ctx: FilterContext = {},
 ): ListQuery | QueryIssue[] {
   const fields = queryableFields(object);
-  const options = new Map(
-    object.fields.flatMap((f) => (f.options ? [[f.name, f.options.map((o) => o.value)]] : [])),
-  );
   const entries: [string, string][] =
     params instanceof URLSearchParams
       ? [...params.entries()]
@@ -218,46 +172,25 @@ export function parseQuery(
       issue(key, 'QL002', `unknown operator '${op}'`, didYouMean(op, FILTER_OPS));
       continue;
     }
-    const kind = fields.get(name)!;
-    const value = (text: string): Scalar | undefined => {
-      const v = typed(kind, text, options.get(name));
-      if (v === undefined) {
-        const opts = options.get(name);
-        issue(
-          key,
-          'QL004',
-          `'${text}' is not valid for ${name}`,
-          opts ? `options: ${opts.join(', ')}` : `expected ${EXPECT[kind] ?? 'text'}`,
-        );
-      }
-      return v;
-    };
+    const field = filterField(object, name)!;
+    const problem = filterProblem(name, field, op as FilterOp, raw);
+    if (problem) {
+      issue(key, problem.kind === 'op' ? 'QL003' : 'QL004', problem.message, problem.hint);
+      continue;
+    }
+    const value = (text: string): Scalar => filterValue(field, text, ctx)!;
     switch (op as FilterOp) {
       case 'null':
-        if (raw !== 'true' && raw !== 'false') {
-          issue(key, 'QL004', `'${raw}' is not valid for [null]`, 'use true or false');
-        } else where.push({ field: name, op: 'null', value: raw === 'true' });
+        where.push({ field: name, op: 'null', value: raw === 'true' });
         break;
       case 'like':
-        if (!TEXTUAL.has(kind)) {
-          issue(key, 'QL003', `like is not allowed on ${kind} field '${name}'`);
-        } else where.push({ field: name, op: 'like', value: raw });
+        where.push({ field: name, op: 'like', value: raw });
         break;
-      case 'in': {
-        const vals = raw.split(',').map(value);
-        if (vals.every((v) => v !== undefined)) {
-          where.push({ field: name, op: 'in', value: vals as Scalar[] });
-        }
+      case 'in':
+        where.push({ field: name, op: 'in', value: raw.split(',').map(value) });
         break;
-      }
-      default: {
-        if (kind === 'bool' && op !== 'eq' && op !== 'ne') {
-          issue(key, 'QL003', `${op} is not allowed on bool field '${name}'`, 'use eq or ne');
-          break;
-        }
-        const v = value(raw);
-        if (v !== undefined) where.push({ field: name, op: op as 'eq', value: v });
-      }
+      default:
+        where.push({ field: name, op: op as 'eq', value: value(raw) });
     }
   }
   if (issues.length) return issues;

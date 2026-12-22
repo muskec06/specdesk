@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field, ObjectDef, SpecModel } from '@specdesk/spec';
+import { fillFilter, filterRefs, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import type { Ctx, Doc, RecordService } from './records.js';
 
 export interface SampleOptions {
@@ -32,12 +32,26 @@ export const SAMPLE_NOW = new Date('2027-01-15T09:00:00Z');
  * Records that meet a link filter's plain `field=value` terms, so sample links pass DV013;
  * other terms (operators) are not checked here.
  */
-export function matching(pool: Doc[], filter: string | undefined): Doc[] {
+export function matching(pool: Doc[], filter: string | undefined, userId?: string): Doc[] {
   if (filter === undefined) return pool;
   const terms = [...new URLSearchParams(filter)].filter(([k]) => /^[a-z][a-z0-9_]*$/.test(k));
-  return pool.filter((d) =>
-    terms.every(([k, v]) => (v === '' ? d[k] == null : String(d[k]) === v)),
-  );
+  return pool.filter((d) => terms.every(([k, v]) => String(d[k]) === (v === '$user' ? userId : v)));
+}
+
+/** Fields in order, those whose link filter names another field (`{customer}`) after it. */
+function fillOrder(fields: readonly Field[]): Field[] {
+  const depth = (f: Field, seen: readonly string[] = []): number => {
+    const own = new Set(f.fields?.map((c) => c.name));
+    const refs = [
+      ...filterRefs(f.filter),
+      ...(f.fields ?? []).flatMap((c) => filterRefs(c.filter).filter((n) => !own.has(n))),
+    ].filter((n) => !seen.includes(n));
+    return refs.reduce((max, n) => {
+      const to = fields.find((x) => x.name === n);
+      return to ? Math.max(max, 1 + depth(to, [...seen, f.name])) : max;
+    }, 0);
+  };
+  return [...fields].sort((a, b) => depth(a) - depth(b));
 }
 
 /** Objects ordered so required link targets come first (optional links may point back). */
@@ -88,7 +102,7 @@ export function makeFiller(
   const rand = rng(opts.seed ?? 1);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
 
-  const value = (f: Field, i: number, owner: string): unknown => {
+  const value = (f: Field, i: number, owner: string, at: (name: string) => unknown): unknown => {
     switch (f.type) {
       case 'text': {
         if (f.format === 'email') return `${pick(WORDS).toLowerCase()}${i + 1}@example.com`;
@@ -125,7 +139,11 @@ export function makeFiller(
         return f.options?.length ? f.options[i % f.options.length]!.value : undefined;
       case 'link': {
         if (f.to === 'user') return ctx.userId;
-        const pool = matching(made.get(f.to ?? '') ?? [], f.filter);
+        const pool = matching(
+          made.get(f.to ?? '') ?? [],
+          f.filter && fillFilter(f.filter, at),
+          ctx.userId,
+        );
         return pool.length ? pick(pool).id : undefined;
       }
       default:
@@ -133,21 +151,27 @@ export function makeFiller(
     }
   };
 
-  const fill = (fields: Field[], i: number, owner: string): Record<string, unknown> => {
+  const fill = (
+    fields: Field[],
+    i: number,
+    owner: string,
+    parent: Record<string, unknown> = {},
+  ): Record<string, unknown> => {
     const out: Record<string, unknown> = {};
-    for (const f of fields) {
+    const at = (n: string) => (fields.some((x) => x.name === n) ? out[n] : parent[n]);
+    for (const f of fillOrder(fields)) {
       if (f.readonly || f.computed !== undefined || f.hidden || f.type === 'attachment') continue;
       if (f.type === 'table') {
         const rows = 1 + Math.floor(rand() * 3);
         out[f.name] = Array.from({ length: rows }, (_, r) =>
-          fill(f.fields ?? [], i * 3 + r, owner),
+          fill(f.fields ?? [], i * 3 + r, owner, out),
         );
         continue;
       }
       // Optional fields: about two in three get a value.
       if (!f.required && f.default === undefined && rand() < 0.33) continue;
       if (f.default !== undefined && rand() < 0.5) continue;
-      const v = value(f, i, owner);
+      const v = value(f, i, owner, at);
       if (v !== undefined) out[f.name] = v;
     }
     return out;

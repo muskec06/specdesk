@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** An in-memory AppSource for UI tests: canned records, simple eq filters, sort and paging. */
-import { acceptsFile, can, formatSize, searchFields, type SpecModel } from '@specdesk/spec/browser';
+import {
+  acceptsFile,
+  can,
+  formatSize,
+  resolveFilter,
+  searchFields,
+  type SpecModel,
+} from '@specdesk/spec/browser';
 import { isSeq, parseDocument, type Scalar, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
 import type {
@@ -337,6 +344,11 @@ export function fakeSource(o: FakeOptions): FakeSource {
       ]);
     return p;
   };
+  /** Dynamic filter values as the server resolves them (D-194). */
+  const resolved = (object: string, p: URLSearchParams) => {
+    const def = o.model.objects.find((x) => x.name === object);
+    return def ? resolveFilter(def, p, { userId: fakeUser.id }) : p;
+  };
   const src: FakeSource = {
     search(q: string, limit = 5) {
       src.calls.push(`_search?q=${q}`);
@@ -532,7 +544,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
       src.calls.push(`${object}?${query}`);
       if (src.listError) return Promise.reject(src.listError);
       const p = new URLSearchParams(query);
-      let rows = filtered(records[object] ?? [], p, searchOf(object));
+      let rows = filtered(records[object] ?? [], resolved(object, p), searchOf(object));
       if (p.get('_assigned') === 'me')
         rows = rows.filter((r) =>
           (src.assignmentStore[`${object}/${r.id}`] ?? []).some(
@@ -557,7 +569,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     aggregate(object, query) {
       src.calls.push(`${object}/_aggregate?${query}`);
       const p = new URLSearchParams(query);
-      const rows = filtered(records[object] ?? [], p, searchOf(object));
+      const rows = filtered(records[object] ?? [], resolved(object, p), searchOf(object));
       const measures = [...p].filter(([k]) => ['count', 'sum', 'avg', 'min', 'max'].includes(k));
       if (!measures.length) measures.push(['count', '']);
       const group = p.get('group');
@@ -608,7 +620,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
       for (const [k, x] of new URLSearchParams(v.filter ?? ''))
         if (!names.has(k.replace(/\[.*$/, ''))) p.append(k, x);
       for (const [k, x] of runtime) p.append(k, x);
-      const rows = filtered(records[object] ?? [], p);
+      const rows = filtered(records[object] ?? [], resolved(object, p));
       const measure = (group: DocLike[]) =>
         v.measures.map(({ measure: m }) => {
           const [fn, f = ''] = m.split(':');

@@ -4,7 +4,7 @@ views:
     type: list
     columns: [record_name, supplier, date, status, total]
     sort: -date,record_name
-    filter: status[ne]=cancelled
+    filter: status[ne]=draft
     page_size: 25
   form:
     type: form

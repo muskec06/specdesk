@@ -37,7 +37,7 @@ export interface Field {
   scale?: number;
   options?: SelectOption[];
   to?: string;
-  /** Link fields: query-language filter on the target that limits the picker (D-058). */
+  /** Link fields: filter on the target; `{field}` is a value of this record (D-058, D-194). */
   filter?: string;
   fields?: Field[];
   accept?: string[];
@@ -192,6 +192,8 @@ export interface RelatedList {
   object: string;
   /** Link field in `object` that points at the form's record. */
   link_field: string;
+  /** Link field of the form's object: list the records with the same link instead (D-194). */
+  match?: string;
   columns?: string[];
   sort?: string;
 }

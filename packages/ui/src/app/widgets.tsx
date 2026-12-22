@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field } from '@specdesk/spec/browser';
+import { fillFilter, type Field } from '@specdesk/spec/browser';
 import { cn } from '../cn.js';
 import { Checkbox, Input, NativeSelect, Textarea } from '../components/fields.js';
 import { t, type Lang } from '../i18n.js';
@@ -66,6 +66,8 @@ export interface WidgetProps {
   error?: string | undefined;
   options?: { value: string; label: string }[] | undefined;
   onChange: (v: unknown) => void;
+  /** Values of the record being edited, for a link filter's `{field}` (D-194). */
+  valueOf?: ((name: string) => unknown) | undefined;
   /** A picked link's title, to show it before the record is saved. */
   onTitle?: (key: string, title: string) => void;
   lang: Lang;
@@ -82,6 +84,7 @@ export function Widget({
   error,
   options,
   onChange,
+  valueOf,
   onTitle,
   lang,
 }: WidgetProps) {
@@ -98,7 +101,7 @@ export function Widget({
         <LinkPicker
           {...common}
           target={f.to ?? ''}
-          filter={f.filter}
+          filter={f.filter && fillFilter(f.filter, valueOf ?? (() => undefined))}
           value={typeof value === 'string' ? value : null}
           text={text}
           onPick={(picked) => {

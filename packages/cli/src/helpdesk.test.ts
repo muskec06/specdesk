@@ -8,11 +8,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
   createPgliteDb,
+  createPlatform,
   createRecordService,
+  formatQueryIssue,
   loadHooks,
-  loadJobs,
+  parseQuery,
   uuidv7,
-  type JobContext,
 } from '@specdesk/core';
 import { loadSpecDir } from '@specdesk/spec';
 import { describe, expect, it } from 'vitest';
@@ -35,7 +36,11 @@ describe('examples/helpdesk', () => {
     try {
       const model = (await loadSpecDir(APP)).model!;
       const svc = createRecordService(pg, model, { hooks: await loadHooks(APP, model) });
-      const ctx = { tenantId: tenant, userId: uuidv7(), roles: ['agent', 'lead'] };
+      const pf = createPlatform(pg);
+      const user = (await pf.createUser({ email: 'lee@desk.example', password: 'secret-pass-1' }))
+        .id;
+      await pf.addMember(tenant, user, ['agent', 'lead']);
+      const ctx = { tenantId: tenant, userId: user, roles: ['agent', 'lead'] };
       const acme = await svc.insert(ctx, 'customer', { name: 'Acme' });
       const other = await svc.insert(ctx, 'customer', { name: 'Other' });
       const ann = await svc.insert(ctx, 'contact', {
@@ -45,7 +50,7 @@ describe('examples/helpdesk', () => {
       });
       await expect(
         svc.insert(ctx, 'ticket', { subject: 'S', customer: other.id, contact: ann.id }),
-      ).rejects.toThrow(/ticket\.contact HLP001/);
+      ).rejects.toThrow(/ticket\.contact DV013/);
 
       const HOUR = 3_600_000;
       const start = Date.now();
@@ -53,33 +58,33 @@ describe('examples/helpdesk', () => {
       let t = await svc.insert(ctx, 'ticket', input);
       const due = new Date(t['due_at'] as string).getTime();
       expect(Math.abs(due - start - 4 * HOUR)).toBeLessThan(60_000);
-      expect(t['overdue']).toBe(false);
 
-      // The job marks it once the due time has passed.
-      const job = (await loadJobs(APP, model)).get('mark_overdue')!;
-      const jobCtx = (now: Date): JobContext => ({
-        tenantId: tenant,
-        now,
-        job: 'mark_overdue',
-        records: {
-          get: (o, id) => svc.get(ctx, o, id),
-          list: (o, q) => svc.list(ctx, o, q),
-          insert: (o, v) => svc.insert(ctx, o, v, { system: true, now }),
-          update: (o, id, v) => svc.update(ctx, o, id, v, { system: true, now }),
-          remove: (o, id, v) => svc.remove(ctx, o, id, v),
-        },
-        notify: async () => {},
+      // The link filter follows the ticket's customer (gap 1): on insert, and when it changes.
+      const both = { version: t.version, customer: other.id };
+      await expect(svc.update(ctx, 'ticket', t.id, both)).rejects.toThrow(
+        /ticket\.contact DV013 contact .* does not match customer=\{customer\}/,
+      );
+      t = await svc.update(ctx, 'ticket', t.id, { ...both, contact: null });
+      t = await svc.update(ctx, 'ticket', t.id, {
+        version: t.version,
+        customer: acme.id,
+        contact: ann.id,
+        assigned_to: user,
       });
-      await job(jobCtx(new Date()));
-      expect((await svc.get(ctx, 'ticket', t.id))!['overdue']).toBe(false);
-      // Its save runs before_save, which reads the clock: let a short due time really pass.
-      const soon = new Date(Date.now() + 1500).toISOString();
-      t = await svc.update(ctx, 'ticket', t.id, { version: t.version, due_at: soon });
-      expect(t['overdue']).toBe(false);
-      await new Promise((r) => setTimeout(r, 1700));
-      await job(jobCtx(new Date()));
-      t = (await svc.get(ctx, 'ticket', t.id))!;
-      expect(t['overdue']).toBe(true);
+
+      // Overdue and "mine" are filters now (gap 2): no flag, no job.
+      const def = model.objects.find((o) => o.name === 'ticket')!;
+      const count = async (view: string, userId: string, now: Date) => {
+        const v = model.views!.find((x) => x.object === 'ticket' && x.name === view)!;
+        const filter = v.type === 'list' ? v.filter! : '';
+        const q = parseQuery(def, new URLSearchParams(filter), { userId, now });
+        if (Array.isArray(q)) throw new Error(q.map(formatQueryIssue).join());
+        return (await svc.list(ctx, 'ticket', q)).total;
+      };
+      expect(await count('overdue', user, new Date())).toBe(0);
+      expect(await count('overdue', user, new Date(due + 1000))).toBe(1);
+      expect(await count('mine', user, new Date())).toBe(1);
+      expect(await count('mine', uuidv7(), new Date())).toBe(0);
 
       t = await svc.transition(ctx, 'ticket', t.id, 'open', t.version);
       await expect(svc.transition(ctx, 'ticket', t.id, 'resolve', t.version)).rejects.toThrow(
@@ -88,7 +93,7 @@ describe('examples/helpdesk', () => {
       t = await svc.update(ctx, 'ticket', t.id, { version: t.version, resolution: 'Done' });
       const now = new Date(due + HOUR);
       t = await svc.transition(ctx, 'ticket', t.id, 'resolve', t.version, { now });
-      expect(t).toMatchObject({ status: 'resolved', resolved_in_time: 0, overdue: false });
+      expect(t).toMatchObject({ status: 'resolved', resolved_in_time: 0 });
 
       // Requesters read a copy of published articles only.
       const reader = { ...ctx, roles: ['requester'] };
@@ -104,8 +109,23 @@ describe('examples/helpdesk', () => {
       await svc.update(ctx, 'article', draft.id, { version: again.version, status: 'draft' });
       expect(await titles()).toEqual([]);
       await expect(svc.list(reader, 'ticket_note')).rejects.toThrow(/PE001/);
+      const past = new Date(Date.now() - HOUR).toISOString();
+      const late = { subject: 'Late', customer: acme.id, assigned_to: user, due_at: past };
+      await svc.insert(ctx, 'ticket', late);
+      await svc.insert(ctx, 'ticket', { subject: 'Free', customer: acme.id });
     } finally {
       await pg.close();
     }
+
+    // The screens resolve the same values: my tickets, and the customer's other tickets.
+    const screen = async (route: string) =>
+      (await run(['render', '--text', APP, route, '--pglite', data, '--user', 'lee@desk.example']))
+        .stdout;
+    for (const view of ['mine', 'overdue']) {
+      const text = await screen(`/ticket/views/${view}`);
+      expect(text).toMatch(/^\[list ticket\] 1 of 1 /);
+      expect(text).toContain('Late');
+    }
+    expect(await screen('/ticket/@1')).toMatch(/Free[^]*Late/);
   }, 60_000);
 });

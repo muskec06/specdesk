@@ -645,7 +645,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
 
       api.get<{ Params: { object: string } }>('/:object/_aggregate', async (req) => {
         const def = object(req.params.object);
-        const q = parseAggregate(def, new URLSearchParams(req.url.split('?')[1] ?? ''));
+        const q = parseAggregate(def, new URLSearchParams(req.url.split('?')[1] ?? ''), req.ctx);
         if (Array.isArray(q)) throw new QueryError(q);
         return { data: await records.aggregate(req.ctx, def.name, q) };
       });
@@ -655,7 +655,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         const qs = new URLSearchParams(req.url.split('?')[1] ?? '');
         const format = qs.get('format');
         if (format !== null) return sendExport(req, reply, def, qs);
-        const q = parseQuery(def, qs);
+        const q = parseQuery(def, qs, req.ctx);
         if (Array.isArray(q)) throw new QueryError(q);
         const r = await records.list(req.ctx, def.name, q);
         return {
@@ -684,7 +684,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         const lang = qs.get('lang') ?? 'en';
         const columns = qs.get('columns')?.split(',').filter(Boolean);
         for (const k of ['format', 'headers', 'lang', 'columns', 'limit', 'offset']) qs.delete(k);
-        const q = parseQuery(def, qs);
+        const q = parseQuery(def, qs, req.ctx);
         if (Array.isArray(q)) throw new QueryError(q);
         const rows = exportRows(records, model, req.ctx, def.name, q, {
           format: format as ExportFormat,

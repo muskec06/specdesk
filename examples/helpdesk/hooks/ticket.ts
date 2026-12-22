@@ -7,30 +7,20 @@ import type { HookContext, HookDoc } from '@specdesk/core';
 
 const HOUR = 3_600_000;
 const DUE_HOURS: Record<string, number> = { urgent: 4, high: 24, normal: 72, low: 168 };
-const ACTIVE = ['new', 'open', 'waiting'];
 
 const time = (v: unknown): number => new Date(v as string).getTime();
 
-/** before_save: due time from the priority, assignee from the category, contact of the customer. */
+/** before_save: due time from the priority, assignee from the category. */
 export async function fill_ticket(ctx: HookContext, doc: HookDoc): Promise<void> {
   if (!doc['due_at']) {
     const start = doc['created_at'] ? time(doc['created_at']) : ctx.now.getTime();
     const hours = DUE_HOURS[doc['priority'] as string] ?? 72;
     doc['due_at'] = new Date(start + hours * HOUR).toISOString();
   }
-  if (doc['contact']) {
-    const contact = await ctx.records.get('contact', doc['contact'] as string);
-    if (contact && contact['customer'] !== doc['customer'])
-      ctx.fail('contact', 'HLP001', "the contact does not belong to the ticket's customer");
-  }
   if (!doc['assigned_to'] && doc['category']) {
     const category = await ctx.records.get('category', doc['category'] as string);
     if (category?.['default_assignee']) doc['assigned_to'] = category['default_assignee'];
   }
-  // Filters cannot compare with the current time, so overdue is stored (see hooks/_jobs.ts).
-  doc['overdue'] =
-    ACTIVE.includes((doc['status'] as string | undefined) ?? 'new') &&
-    time(doc['due_at']) < ctx.now.getTime();
 }
 
 /** after_save: the assigned user hears about a new ticket. */

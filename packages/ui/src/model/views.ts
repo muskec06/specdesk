@@ -830,11 +830,12 @@ export function formView(
   const formDef = fv?.type === 'form' ? fv : undefined;
   const vals: Record<string, unknown> = Object.fromEntries(fields.map((f) => [f.name, f.value]));
   const hidden = new Set<string>();
+  const who = { userId: o.userId, now: o.now };
   for (const [name, r] of Object.entries(formDef?.rules ?? {})) {
     const f = fields.find((x) => x.name === name);
     if (!f) continue;
-    if (r.show_if && !matches(r.show_if, vals)) hidden.add(name);
-    if (r.require_if && matches(r.require_if, vals)) f.required = true;
+    if (r.show_if && !matches(r.show_if, vals, def, who)) hidden.add(name);
+    if (r.require_if && matches(r.require_if, vals, def, who)) f.required = true;
   }
   const shown = fields.filter((f) => !hidden.has(f.name));
   let sections: FormSectionModel[] = [
@@ -979,12 +980,18 @@ export async function loadRelated(
   o: ViewOptions,
 ): Promise<RelatedListModel[]> {
   const fv = findView(model, object, 'form');
+  const lists = fv?.type === 'form' ? (fv.related ?? []) : [];
+  // `match` lists the records that share a link with this one (D-194).
+  const doc = lists.some((r) => r.match !== undefined) ? await source.get(object, id) : undefined;
   const out: RelatedListModel[] = [];
-  for (const r of fv?.type === 'form' ? (fv.related ?? []) : []) {
+  for (const r of lists) {
     const def = objectDef(model, r.object);
     if (!can(def, o.roles, 'read')) continue;
-    const by = `${r.link_field}=${encodeURIComponent(id)}`;
-    const q = [by, r.sort ? `sort=${r.sort}` : '', `limit=${RELATED_LIMIT}`]
+    const key = r.match === undefined ? id : doc?.[r.match];
+    if (typeof key !== 'string') continue;
+    const by = `${r.link_field}=${encodeURIComponent(key)}`;
+    const others = r.match !== undefined && r.object === object ? `id[ne]=${id}` : '';
+    const q = [by, others, r.sort ? `sort=${r.sort}` : '', `limit=${RELATED_LIMIT}`]
       .filter(Boolean)
       .join('&');
     const page = await source.list(r.object, q);

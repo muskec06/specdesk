@@ -18,6 +18,7 @@ import { label, t, type Lang } from '../i18n.js';
 import {
   addFilter,
   assignedToMe,
+  dynamicText,
   filterableFields,
   operatorsFor,
   pageQuery,
@@ -73,7 +74,10 @@ function valueText(field: Field | undefined, f: Filter, lang: Lang): string {
       })
       .join(', ');
   }
-  return f.value;
+  return f.value
+    .split(',')
+    .map((v) => dynamicText(v, lang))
+    .join(', ');
 }
 
 /**

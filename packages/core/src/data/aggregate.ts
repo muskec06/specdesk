@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { ObjectDef } from '@specdesk/spec';
+import type { FilterContext, ObjectDef } from '@specdesk/spec';
 import { didYouMean } from '@specdesk/spec';
 import {
   parseQuery,
@@ -65,6 +65,7 @@ const KEYS = new Set(['group', 'by', ...AGGREGATE_FNS]);
 export function parseAggregate(
   object: ObjectDef,
   params: URLSearchParams,
+  ctx: FilterContext = {},
 ): AggregateQuery | QueryIssue[] {
   const fields = queryableFields(object);
   const issues: QueryIssue[] = [];
@@ -99,7 +100,7 @@ export function parseAggregate(
   else if (q.group?.by && !['date', 'datetime'].includes(fields.get(q.group.field) ?? ''))
     bad('by', `'${q.group.field}' is not a date field`);
   if (!q.measures.length) q.measures.push({ fn: 'count' });
-  const list = parseQuery(object, rest);
+  const list = parseQuery(object, rest, ctx);
   if (Array.isArray(list)) issues.push(...list);
   else if (list.where?.length || list.filter) {
     q.where = [

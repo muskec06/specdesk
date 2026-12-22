@@ -55,7 +55,7 @@ export async function searchApp(
   const issues: QueryIssue[] = [];
   const found = await Promise.all(
     readable.map(async (def, order) => {
-      const query = parseQuery(def, { q: words, limit: String(n) });
+      const query = parseQuery(def, { q: words, limit: String(n) }, ctx);
       if (Array.isArray(query)) {
         issues.push(...query);
         return undefined;

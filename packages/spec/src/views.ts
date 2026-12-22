@@ -3,6 +3,14 @@
  * View files (D-052): `views/<object>.yaml` (`object:` + named `views:`) and `views/_app.yaml`
  * (`menu:`, `pages:`). Parsed with positions, checked against the objects, made canonical.
  */
+import {
+  FILTER_OPS,
+  filterProblem,
+  filterRef,
+  filterTerms,
+  SYSTEM_FILTER_FIELDS,
+  type FilterOp,
+} from './filter.js';
 import { z } from 'zod';
 import { checkProps, type ComponentInfo } from './components.js';
 import { parseWith } from './issues.js';
@@ -78,6 +86,7 @@ const section = z.strictObject({
 const related = z.strictObject({
   object: name,
   link_field: name,
+  match: name.optional(),
   columns: fieldList.optional(),
   sort: query.optional(),
 });
@@ -347,7 +356,6 @@ const SYSTEM_TYPES: Record<string, FieldType | 'system'> = {
   created_by: 'link',
   updated_by: 'link',
 };
-const FILTER_OPS = new Set(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'null']);
 const NUMERIC = new Set<string>(['int', 'decimal', 'money']);
 /** Field types a report (and the aggregate API) can group by. */
 const GROUPABLE = ['text', 'select', 'bool', 'link', 'int', 'date', 'datetime'];
@@ -561,12 +569,15 @@ function fieldRefs(
   });
 }
 
-/** Checks query-language text: `filter` (params) or `sort` (comma list). */
+/**
+ * Checks query-language text, values included: `filter` (params), `rule` (a filter on the form's
+ * own values, which can also ask whether a table or attachment is empty) or `sort` (comma list).
+ */
 function checkQuery(
   src: SourceFile,
   path: readonly PathSeg[],
   text: string | undefined,
-  kind: 'filter' | 'sort',
+  kind: 'filter' | 'rule' | 'sort',
   fields: Map<string, FieldInfo>,
 ): void {
   if (text === undefined) return;
@@ -579,16 +590,27 @@ function checkQuery(
     }
     return;
   }
-  for (const part of text.split('&').filter(Boolean)) {
-    const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)(?:\[([a-z]+)\])?=(.*)$/.exec(part);
-    if (!m) {
-      bad(`'${part}' is not field=value or field[op]=value`);
+  for (const term of filterTerms(text)) {
+    if (term.key === undefined) {
+      bad(`'${term.text}' is not field=value or field[op]=value`);
       continue;
     }
-    const [, f, op] = m;
-    if (!fields.has(f!)) bad(`unknown filter field '${f}'`, hintFor(f!, fields.keys(), 'fields'));
-    else if (op !== undefined && !FILTER_OPS.has(op))
-      bad(`unknown operator '${op}'`, `operators: ${[...FILTER_OPS].join(', ')}`);
+    const { field: f, op, value } = term;
+    const info = fields.get(f);
+    if (!info) bad(`unknown filter field '${f}'`, hintFor(f, fields.keys(), 'fields'));
+    else if (!(FILTER_OPS as readonly string[]).includes(op))
+      bad(`unknown operator '${op}'`, `operators: ${FILTER_OPS.join(', ')}`);
+    else if (kind === 'filter' && (info.type === 'table' || info.type === 'attachment'))
+      bad(`cannot filter on ${info.type} field '${f}'`, 'use a scalar or link field');
+    else {
+      const ff = info.type === 'system' ? SYSTEM_FILTER_FIELDS[f] : { ...info, type: info.type };
+      const p = ff && filterProblem(f, ff, op as FilterOp, value);
+      if (p)
+        bad(
+          p.message,
+          filterRef(value) ? "{field} works in a link field's own filter only" : p.hint,
+        );
+    }
   }
 }
 
@@ -639,8 +661,8 @@ function checkView(
         Record<string, { show_if?: string; require_if?: string }> | undefined;
       for (const [f, r] of Object.entries(rules ?? {})) {
         fieldRef(src, [...at, 'rules', f], f, fields);
-        checkQuery(src, [...at, 'rules', f, 'show_if'], r.show_if, 'filter', fields);
-        checkQuery(src, [...at, 'rules', f, 'require_if'], r.require_if, 'filter', fields);
+        checkQuery(src, [...at, 'rules', f, 'show_if'], r.show_if, 'rule', fields);
+        checkQuery(src, [...at, 'rules', f, 'require_if'], r.require_if, 'rule', fields);
       }
       const rel = v['related'] as z.infer<typeof related>[] | undefined;
       rel?.forEach((r, i) => {
@@ -656,7 +678,21 @@ function checkView(
           types: ['link'],
           what: 'related lists need a link field',
         });
-        if (link && link.to !== object)
+        // `match`: records that link to the same record as this one's link field (D-194).
+        const same =
+          r.match === undefined
+            ? undefined
+            : fieldRef(src, [...p, 'match'], r.match, fields, {
+                types: ['link'],
+                what: 'match needs a link field of this object',
+              });
+        if (link && same && link.to !== same.to)
+          src.diag(
+            'VW003',
+            [...p, 'match'],
+            `'${r.match}' links to ${same.to}, but '${r.link_field}' links to ${link.to}`,
+          );
+        if (link && r.match === undefined && link.to !== object)
           src.diag(
             'VW003',
             [...p, 'link_field'],
@@ -671,6 +707,7 @@ function checkView(
       if (rel)
         out.related = rel.map((r) => {
           const x: RelatedList = { object: r.object, link_field: r.link_field };
+          if (r.match !== undefined) x.match = r.match;
           if (r.columns) x.columns = r.columns;
           if (r.sort !== undefined) x.sort = r.sort;
           return x;

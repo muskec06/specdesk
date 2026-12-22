@@ -95,6 +95,8 @@ export interface LinkRef {
   id: string;
   /** The link field's filter (D-058), enforced on save (D-067). */
   filter?: string;
+  /** The values written beside the link (a child row, else the record), for `{field}` (D-194). */
+  row?: Record<string, unknown>;
 }
 
 export interface Validated {
@@ -309,7 +311,7 @@ function checkFields(
           target,
           object: f.to!,
           id: norm as string,
-          ...(f.filter === undefined ? {} : { filter: f.filter }),
+          ...(f.filter === undefined ? {} : { filter: f.filter, row: values }),
         });
     }
   }

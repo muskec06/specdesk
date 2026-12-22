@@ -261,7 +261,7 @@ export async function renderCommand(
   if (v.as !== undefined) ctx = { ...ctx, roles: [v.as] };
 
   try {
-    const source = createRecordSource(db, model, ctx);
+    const source = createRecordSource(db, model, ctx, now);
     const o: ViewOptions = { lang, roles: ctx.roles!, userId: ctx.userId!, now };
     const [path = '', query = ''] = route.split('?');
     const [object, id, ...more] = path.split('/').filter(Boolean);

@@ -59,6 +59,7 @@ describe('matching', () => {
   it('keeps records that meet plain field=value terms of a link filter', () => {
     expect(matching(pool, undefined)).toHaveLength(3);
     expect(matching(pool, 'active=true').map((d) => d.id)).toEqual(['a']);
-    expect(matching(pool, 'active=').map((d) => d.id)).toEqual(['c']);
+    const mine = [doc('d', { owner: 'u1' }), doc('e', { owner: 'u2' })];
+    expect(matching(mine, 'owner=$user', 'u2').map((d) => d.id)).toEqual(['e']);
   });
 });

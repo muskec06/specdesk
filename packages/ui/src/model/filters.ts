@@ -3,10 +3,19 @@
  * List query state as query-language text (D-031): filters, sort and paging are read from and
  * written to the same string the API, the URL and `render --text` use.
  */
-import type { Field, ObjectDef } from '@specdesk/spec/browser';
+import {
+  FILTER_OPS,
+  filterRefs,
+  resolveFilter,
+  timeParts,
+  type Field,
+  type FilterContext,
+  type FilterOp,
+  type ObjectDef,
+} from '@specdesk/spec/browser';
+import { t, type Lang } from '../i18n.js';
 
-export const FILTER_OPS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'null'] as const;
-export type FilterOp = (typeof FILTER_OPS)[number];
+export { FILTER_OPS, type FilterOp };
 
 export interface Filter {
   field: string;
@@ -156,9 +165,25 @@ export function withDefaults(query: string, d: { sort?: string; limit?: number }
   return text(p);
 }
 
+/** A dynamic filter value (D-194) in words: `$user` → "me", `$now-4h` → "now − 4 h". */
+export function dynamicText(value: string, lang: Lang): string {
+  if (value === '$user') return t('value.me', lang);
+  const p = timeParts(value);
+  if (!p) return value;
+  const base = t(p.base === 'now' ? 'value.now' : 'value.today', lang);
+  if (!p.unit) return base;
+  return `${base} ${p.sign === '-' ? '−' : '+'} ${p.n} ${t(`unit.${p.unit}`, lang)}`;
+}
+
 /** Whether a record's values meet a filter (form rules, D-052); same operators as the API. */
-export function matches(filter: string, values: Record<string, unknown>): boolean {
-  return parseFilters(filter).every((f) => {
+export function matches(
+  filter: string,
+  values: Record<string, unknown>,
+  def?: ObjectDef,
+  ctx: FilterContext = {},
+): boolean {
+  const literal = def ? resolveFilter(def, params(filter), ctx).toString() : filter;
+  return parseFilters(literal).every((f) => {
     const v = values[f.field];
     const empty = v === undefined || v === null || v === '';
     const s = empty ? '' : String(v);
@@ -182,4 +207,22 @@ export function matches(filter: string, values: Record<string, unknown>): boolea
       }
     }
   });
+}
+
+/**
+ * Links to empty when `name` changes to `value`: their filter names that field (`{customer}`),
+ * so what was picked before no longer fits (the server would refuse it, DV013).
+ */
+export function clearedLinks(
+  fields: readonly Field[],
+  name: string,
+  value: unknown,
+  values: Record<string, unknown>,
+): Record<string, null> {
+  if (value === values[name]) return {};
+  return Object.fromEntries(
+    fields
+      .filter((f) => f.type === 'link' && values[f.name] && filterRefs(f.filter).includes(name))
+      .map((f) => [f.name, null]),
+  );
 }

@@ -6,6 +6,7 @@
 import {
   parseMeasure,
   parseSides,
+  type FilterContext,
   type ObjectDef,
   type ReportGroup,
   type ReportMeasure,
@@ -56,18 +57,18 @@ export function reportFilter(view: ReportViewDef, runtime: URLSearchParams): str
 }
 
 /** Conditions of a filter text (measure `where`/`minus`); the spec check already passed it. */
-function conditionsOf(rdef: ObjectDef, text: string): Condition[] {
-  const q = parseAggregate(rdef, new URLSearchParams(text));
+function conditionsOf(rdef: ObjectDef, text: string, ctx: FilterContext): Condition[] {
+  const q = parseAggregate(rdef, new URLSearchParams(text), ctx);
   if (Array.isArray(q)) throw new Error(`report filter '${text}': ${q[0]?.message ?? ''}`);
   return q.where ?? [];
 }
 
-function measureOf(rdef: ObjectDef, text: string): Measure {
+function measureOf(rdef: ObjectDef, text: string, ctx: FilterContext): Measure {
   const p = parseMeasure(text);
   if (!p) throw new Error(`invalid measure '${text}'`);
   const conds = {
-    ...(p.where ? { where: conditionsOf(rdef, p.where) } : {}),
-    ...(p.minus ? { minus: conditionsOf(rdef, p.minus) } : {}),
+    ...(p.where ? { where: conditionsOf(rdef, p.where, ctx) } : {}),
+    ...(p.minus ? { minus: conditionsOf(rdef, p.minus, ctx) } : {}),
   };
   return p.fn === 'count' || !p.field
     ? { fn: 'count', ...conds }
@@ -90,6 +91,7 @@ export function reportQuery(
   def: ObjectDef,
   view: ReportViewDef,
   runtime: URLSearchParams,
+  ctx: FilterContext = {},
 ): AggregateQuery | QueryIssue[] {
   const issues: QueryIssue[] = [];
   for (const k of runtime.keys())
@@ -102,7 +104,7 @@ export function reportQuery(
       });
   if (issues.length) return issues;
   const rdef = reportDef(def);
-  const parsed = parseAggregate(rdef, new URLSearchParams(reportFilter(view, runtime)));
+  const parsed = parseAggregate(rdef, new URLSearchParams(reportFilter(view, runtime)), ctx);
   if (Array.isArray(parsed)) return parsed;
   return {
     ...(parsed.where ? { where: parsed.where } : {}),
@@ -110,7 +112,7 @@ export function reportQuery(
       const sides = parseSides(g.field);
       return sides ? { ...g, sides } : { ...g };
     }),
-    measures: view.measures.map((m) => measureOf(rdef, m.measure)),
+    measures: view.measures.map((m) => measureOf(rdef, m.measure, ctx)),
     limit: AGGREGATE_GROUPS + 1,
   };
 }
@@ -132,8 +134,9 @@ export async function runReport(
   def: ObjectDef,
   view: ReportViewDef,
   runtime: URLSearchParams = new URLSearchParams(),
+  now?: Date,
 ): Promise<ReportResult | QueryIssue[]> {
-  const q = reportQuery(def, view, runtime);
+  const q = reportQuery(def, view, runtime, { userId: ctx.userId, now });
   if (Array.isArray(q)) return q;
   const sides = q.groups?.find((g) => g.sides)?.sides;
   // The totals query runs beside the grouped one (faz-9/07).

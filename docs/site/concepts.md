@@ -37,6 +37,20 @@ per object (`render --text /_search?q=...`; MCP `data` list with `object: *`). T
 palette (Ctrl/Cmd+K) shows those hits under its commands and, when empty, the records you
 opened last.
 
+Filter values can depend on who asks and when, in views, page blocks, saved filters and API
+calls alike: `$user` on links to `user` (and `created_by`, `updated_by`), `$now` on
+date-times, `$today` on dates and date-times. The times take an offset in hours, days or
+weeks and are in UTC: `assigned_to=$user`, `due_at[lt]=$now`, `due_date[lte]=$today+7d`,
+`created_at[gte]=$now-4h`. `specdesk check` checks every filter value in the spec against
+the field's type.
+
+A link field's own filter can also use the record being edited:
+`contact: { type: link, to: contact, filter: "customer={customer}" }` offers only contacts of
+the chosen customer. The value is a field of the same record; in a child row, the row's own
+field first, then the parent's. While that field is empty its condition is left out. A save
+that does not match is refused (DV013), also when the customer changes and the contact does
+not; the form empties the contact then.
+
 A saved filter can also keep the list's columns (order, width) and density: it is then a
 list view. Each user may make one view, their own or a shared one, the default of an
 object's list; it applies when the list opens without a query, and the spec's view stays
@@ -65,7 +79,7 @@ name adds a tab at `/<object>/views/<name>`:
 | Type | Shows |
 | --- | --- |
 | `list` | columns, sort, filter, page size |
-| `form` | sections and tabs, show/require rules, related lists |
+| `form` | sections and tabs, show/require rules, related lists (records that link here, or with `match` those that share a link) |
 | `kanban` | cards grouped by a select field |
 | `calendar` | records on their dates |
 | `master_detail` | a list with the selected record beside it |

@@ -9,7 +9,7 @@ pages:
     columns: 4
     blocks:
       - kpi: {object: ticket, measure: count, label: Open, filter: 'status[in]=new,open,waiting'}
-      - kpi: {object: ticket, measure: count, label: Overdue, filter: 'overdue=true&status[in]=new,open,waiting'}
+      - kpi: {object: ticket, measure: count, label: Overdue, filter: 'due_at[lt]=$now&status[in]=new,open,waiting'}
       - kpi: {object: ticket, measure: count, label: Unassigned, filter: 'assigned_to[null]=true&status[in]=new,open,waiting'}
       - chart: {object: ticket, chart: donut, group: priority, measure: count, label: Tickets by priority, span: 2}
       - chart: {object: ticket, chart: bar, group: created_at, by: week, measure: count, label: Tickets created per week, span: 2}

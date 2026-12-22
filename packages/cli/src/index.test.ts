@@ -130,8 +130,9 @@ describe('specdesk schema', () => {
     const r = await run(['schema']);
     expect(r.code).toBe(0);
     for (const t of FIELD_TYPES) expect(r.stdout).toContain(`\n  ${t}`);
-    // 2300 → 2450 for the theme line (faz-12/01), → 2500 for search and q= (faz-16/01a).
-    expect(r.stdout.length).toBeLessThan(2500);
+    // 2300 → 2450 for the theme line (faz-12/01), → 2500 for search and q= (faz-16/01a),
+    // → 2590 for $user, $now and {field} in filters (faz-17/04a).
+    expect(r.stdout.length).toBeLessThan(2590);
   });
 
   it('describes the view language on request', async () => {
@@ -139,7 +140,7 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const t of ['list', 'form', 'kanban', 'calendar', 'master_detail', 'dashboard'])
       expect(r.stdout).toContain(t);
-    expect(r.stdout.length).toBeLessThan(2650); // +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a)
+    expect(r.stdout.length).toBeLessThan(2720); // +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a)
   });
 
   it('describes the workflow language on request', async () => {

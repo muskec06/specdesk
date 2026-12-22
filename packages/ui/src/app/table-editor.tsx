@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { defaultValue, type Field } from '@specdesk/spec/browser';
+import { clearedLinks } from '../model/filters.js';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { t, type Lang } from '../i18n.js';
@@ -15,6 +16,8 @@ export interface TableEditorProps {
   rows: Row[];
   onChange: (rows: Row[]) => void;
   onTitle: (key: string, title: string) => void;
+  /** The parent record's values, for link filters of the rows. */
+  valueOf?: (name: string) => unknown;
   lang: Lang;
 }
 
@@ -29,11 +32,23 @@ export function newRow(def: Field, now = new Date()): Row {
 }
 
 /** Child rows: a grid of typed widgets with add, remove and reorder (computed cells read-only). */
-export function TableEditor({ field, def, rows, onChange, onTitle, lang }: TableEditorProps) {
+export function TableEditor({
+  field,
+  def,
+  rows,
+  onChange,
+  onTitle,
+  valueOf,
+  lang,
+}: TableEditorProps) {
   const cols = (def.fields ?? []).filter((c) => !c.hidden);
   const vmRows = field.table?.rows ?? [];
   const set = (i: number, name: string, v: unknown) =>
-    onChange(rows.map((r, j) => (j === i ? { ...r, [name]: v } : r)));
+    onChange(
+      rows.map((r, j) =>
+        j === i ? { ...r, ...clearedLinks(def.fields ?? [], name, v, r), [name]: v } : r,
+      ),
+    );
   const move = (i: number, by: number) => {
     const next = [...rows];
     const [r] = next.splice(i, 1);
@@ -99,6 +114,9 @@ export function TableEditor({ field, def, rows, onChange, onTitle, lang }: Table
                             }))}
                             onChange={(v) => set(i, c.name, v)}
                             onTitle={onTitle}
+                            valueOf={(n) =>
+                              def.fields?.some((x) => x.name === n) ? r[n] : valueOf?.(n)
+                            }
                             lang={lang}
                           />
                         ) : (

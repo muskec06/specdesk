@@ -36,6 +36,14 @@ import {
 } from './schema.js';
 import { SEARCH_TYPES } from './search.js';
 import { SourceFile, type PathSeg } from './source.js';
+import {
+  FILTER_OPS,
+  filterProblem,
+  filterRef,
+  filterTerms,
+  SYSTEM_FILTER_FIELDS,
+  type FilterOp,
+} from './filter.js';
 import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
@@ -300,6 +308,86 @@ function fieldsOf(o: ParsedObject) {
   };
 }
 
+const TEXTS = new Set<string>(['text', 'longtext', 'select']);
+const NUMBERS = new Set<string>(['int', 'decimal', 'money']);
+const kindOf = (t: string) => (TEXTS.has(t) ? 'text' : NUMBERS.has(t) ? 'number' : t);
+
+/**
+ * A link field's filter (SD044): fields and operators of the target, values that fit, and
+ * `{field}` references to stored fields of the same record (a child row's own fields first).
+ */
+function checkLinkFilter(
+  o: ParsedObject,
+  link: ParsedField,
+  siblings: ParsedField[],
+  objects: ReturnType<typeof objectFields>,
+): void {
+  const def = link.def as FieldInput & { to: string; filter: string };
+  const bad = (message: string, hint: string | undefined) =>
+    (link.src ?? o.src).diag('SD044', [...link.path, 'filter'], message, { hint });
+  if (def.to === 'user') return bad('a link to user takes no filter', 'remove the filter');
+  const target = objects.get(def.to);
+  if (!target) return; // SD030
+  for (const term of filterTerms(def.filter)) {
+    if (term.key === undefined) {
+      bad(
+        `'${term.text}' is not field=value or field[op]=value`,
+        `operators: ${FILTER_OPS.join(', ')}`,
+      );
+      continue;
+    }
+    const { field: name, op, value } = term;
+    const info = target.get(name);
+    if (!info || info.type === 'table' || info.type === 'attachment') {
+      bad(
+        info
+          ? `cannot filter on ${info.type} field '${name}'`
+          : `'${name}' is not a field of ${def.to}`,
+        info ? 'use a scalar or link field' : didYouMean(name, [...target.keys()]),
+      );
+      continue;
+    }
+    if (!(FILTER_OPS as readonly string[]).includes(op)) {
+      bad(`unknown operator '${op}'`, `operators: ${FILTER_OPS.join(', ')}`);
+      continue;
+    }
+    const f = info.type === 'system' ? SYSTEM_FILTER_FIELDS[name]! : { ...info, type: info.type };
+    const refName = filterRef(value);
+    if (refName === undefined) {
+      const p = filterProblem(name, f, op as FilterOp, value);
+      if (p) bad(p.message, /[{}]/.test(value) ? 'write one {field} as the whole value' : p.hint);
+      continue;
+    }
+    const from =
+      siblings.find((x) => x.name === refName) ?? o.fields.find((x) => x.name === refName);
+    if (!from) {
+      bad(
+        `'${refName}' is not a field of ${o.def.object}`,
+        didYouMean(
+          refName,
+          [...siblings, ...o.fields].map((x) => x.name),
+        ),
+      );
+      continue;
+    }
+    const d = from.def as FieldInput & { to?: string; fetch?: string; computed?: string };
+    const to = name === 'id' ? def.to : f.to;
+    if (from === link) bad(`'${refName}' is the link itself`, 'refer to another field');
+    else if (d.computed !== undefined || d.fetch !== undefined)
+      bad(
+        `'${refName}' is ${d.fetch === undefined ? 'computed' : 'fetched'} on save`,
+        'refer to a field the user fills',
+      );
+    else if (op === 'null' || op === 'in' || op === 'like')
+      bad(`{${refName}} does not work with [${op}]`, 'use eq, ne, gt, gte, lt or lte');
+    else if (kindOf(d.type) !== kindOf(f.type) || d.to !== to)
+      bad(
+        `'${refName}' (${d.to ? `link to ${d.to}` : d.type}) cannot match ${def.to}.${name} (${to ? `link to ${to}` : f.type})`,
+        'both sides need the same type',
+      );
+  }
+}
+
 function checkApp(
   apps: { src: SourceFile; def: AppInput }[],
 ): { src: SourceFile; def: AppInput } | undefined {
@@ -450,36 +538,18 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
   }
 
   const roles = app?.roles ? new Set(app.roles) : undefined;
+  const fieldMap = objectFields(objects.map(fieldsOf));
   for (const o of objects) {
-    const visit = (fields: ParsedField[]): void => {
+    const visit = (fields: ParsedField[], siblings: ParsedField[] = []): void => {
       for (const f of fields) {
         if (f.def.type === 'link' && !byName.has(f.def.to) && f.def.to !== 'user') {
           (f.src ?? o.src).diag('SD030', [...f.path, 'to'], `link target '${f.def.to}' not found`, {
             hint: didYouMean(f.def.to, [...byName.keys(), 'user']),
           });
         }
-        if (f.def.type === 'link' && f.def.filter !== undefined) {
-          const target = byName.get(f.def.to);
-          const names = target ? [...target.fields.map((x) => x.name), ...LINK_SYSTEM] : [];
-          for (const part of f.def.filter.split('&').filter(Boolean)) {
-            const m = /^([a-z][a-z0-9_]*)(?:\[([a-z]+)\])?=.*$/.exec(part);
-            const bad = !m
-              ? `'${part}' is not field=value or field[op]=value`
-              : target && !names.includes(m[1]!)
-                ? `'${m[1]}' is not a field of ${f.def.to}`
-                : m[2] !== undefined && !LINK_FILTER_OPS.includes(m[2])
-                  ? `unknown operator '${m[2]}'`
-                  : undefined;
-            if (bad)
-              (f.src ?? o.src).diag('SD044', [...f.path, 'filter'], bad, {
-                hint:
-                  m && target && !names.includes(m[1]!)
-                    ? didYouMean(m[1]!, names)
-                    : `operators: ${LINK_FILTER_OPS.join(', ')}`,
-              });
-          }
-        }
-        visit(f.children);
+        if (f.def.type === 'link' && f.def.filter !== undefined)
+          checkLinkFilter(o, f, siblings, fieldMap);
+        visit(f.children, f.children);
       }
     };
     visit(o.fields);
@@ -910,9 +980,6 @@ function i18n(label: string | Record<string, string> | undefined, name: string):
   if (typeof label === 'string') return { en: label };
   return { ...label };
 }
-
-const LINK_SYSTEM = ['id', 'record_name', 'created_by', 'updated_by', 'created_at', 'updated_at'];
-const LINK_FILTER_OPS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'null'];
 
 const FIELD_KEYS = [
   'description',

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { clearedLinks } from '../model/filters.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -123,7 +124,14 @@ function QuickEntry({ b, card }: { b: RecordBlockModel; card: string }) {
                 text={f.text}
                 error={f.error}
                 options={f.options}
-                onChange={(v) => setValues((s) => ({ ...s, [f.name]: v }))}
+                onChange={(v) =>
+                  setValues((s) => ({
+                    ...s,
+                    ...clearedLinks(def.fields, f.name, v, s),
+                    [f.name]: v,
+                  }))
+                }
+                valueOf={(n) => vm.fields.find((x) => x.name === n)?.value}
                 lang={lang}
               />
               {f.error ? (

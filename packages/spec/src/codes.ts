@@ -148,7 +148,7 @@ export const CODES = {
     title: 'invalid link filter',
     hint: 'write field=value or field[op]=value with fields of the target object',
     explain:
-      "A link field's filter limits which target records the picker offers; it uses the list query language on the target object.\nExample: supplier: { type: link, to: supplier, filter: active=true }",
+      "A link field's filter limits which target records the picker offers; it uses the list query language on the target object. A value can be {field}: a stored field of the same record.\nExample: supplier: { type: link, to: supplier, filter: active=true }; contact: { type: link, to: contact, filter: 'customer={customer}' }",
   },
   SD046: {
     title: 'invalid search field',
@@ -334,7 +334,7 @@ export const CODES = {
     title: 'invalid query in a view',
     hint: 'write filters as field=value or field[op]=value joined by &, sorts as -a,b',
     explain:
-      "View filters, sorts and rules use the list query language of the API.\nExample: 'filter: status != cancelled' -> 'filter: status[ne]=cancelled'",
+      "View filters, sorts and rules use the list query language of the API; values must fit the field. Dynamic values: $user on user links, $now-4h on datetimes, $today+7d on dates.\nExample: 'filter: status != cancelled' -> 'filter: status[ne]=cancelled'",
   },
   VW005: {
     title: 'duplicate in views',

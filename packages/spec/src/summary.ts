@@ -43,7 +43,7 @@ function keys(schema: z.ZodObject, skip: readonly string[] = []): string {
  */
 /** One-line form of the list query language (D-031), shared by API, CLI and agent docs. */
 export const QUERY_SYNTAX =
-  'query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset';
+  'query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset';
 
 export function schemaSummary(): string {
   const types = FIELD_TYPES.map((t) => {
@@ -67,7 +67,7 @@ export function schemaSummary(): string {
     'label: text | {en: Text, tr: Metin}; omitted -> humanized name',
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
     `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops, only: own} (own = rows the user created); roles from app.yaml if declared`,
-    'links: to: <object> or user (tenant users); filter: <query on target> limits picks; fetch: <link>.<field> fills an empty value on save',
+    'links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save',
     'views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow',
     'hooks: {before_save|after_save|before_delete|after_delete: name}: export function name(ctx, doc, prev) in hooks/<object>.ts',
     QUERY_SYNTAX,
@@ -83,7 +83,7 @@ export function viewsSummary(): string {
     'views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names list/form replace the defaults; others at /<object>/views/<name>',
     ...types,
     '  form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}',
-    '  form related: [{object, link_field (to this object), columns, sort}]',
+    '  form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]',
     '  kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime',
     '  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}',
     `  report group_by: [<field> | <date>:<unit> | a|-b] (max ${REPORT_MAX_GROUPS}; a|-b: per side); measures: [<measure>[ where|minus <filter>] | {measure, label}]; table.field: child rows; sort: group|measure`,

@@ -110,7 +110,7 @@ export function createSavedFilters(db: Db, model: SpecModel) {
     if (input.query !== undefined) {
       const p = new URLSearchParams(String(input.query));
       p.delete('offset');
-      const q = parseQuery(def, p);
+      const q = parseQuery(def, p, ctx);
       if (Array.isArray(q)) {
         const i = q[0]!;
         throw new PlatformError('filter.query', 'PL008', `${i.target} ${i.code} ${i.message}`);

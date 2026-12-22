@@ -24,9 +24,10 @@ import { SourceError, type DataSource, type DocLike } from '../model/source.js';
 
 /**
  * DataSource over the record service, without HTTP (tests, `specdesk render`).
- * Errors come out exactly as the API would send them.
+ * Errors come out exactly as the API would send them. `now`: the clock of `$now` in filters.
  */
-export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSource {
+export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Date): DataSource {
+  const who = () => ({ userId: ctx.userId, now });
   const records = createRecordService(db, model);
   const platform = createPlatform(db);
   const saved = createSavedFilters(db, model);
@@ -60,7 +61,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
   return {
     list: (object, query = '') =>
       wrap(async () => {
-        const q = parseQuery(def(object), new URLSearchParams(query.replace(/^\?/, '')));
+        const q = parseQuery(def(object), new URLSearchParams(query.replace(/^\?/, '')), who());
         if (Array.isArray(q)) throw new QueryError(q);
         const r = await records.list(ctx, object, q);
         return {
@@ -119,7 +120,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
       }),
     aggregate: (object, query) =>
       wrap(async () => {
-        const q = parseAggregate(def(object), new URLSearchParams(query.replace(/^\?/, '')));
+        const q = parseAggregate(def(object), new URLSearchParams(query.replace(/^\?/, '')), who());
         if (Array.isArray(q)) throw new QueryError(q);
         return records.aggregate(ctx, object, q);
       }),
@@ -141,6 +142,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx): DataSour
           d,
           v,
           new URLSearchParams(query.replace(/^\?/, '')),
+          now,
         );
         if (Array.isArray(r)) throw new QueryError(r);
         return r;

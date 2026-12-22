@@ -29,12 +29,16 @@ Manual changes after the agent: the hooks got types and error codes; `list` and 
 `article.ts` and `_jobs.ts` were corrected (gap 4); `fill_ticket` was listed twice (gap 9); the
 filter `customer={customer}` was removed from `ticket.contact` (gap 1).
 
+Since then (faz-17/04a) gaps 1, 2 and 8 are closed in the platform: the contact filter is back and
+its hook check gone, "My open tickets" uses `$user`, overdue is the filter `due_at[lt]=$now` instead
+of a flag and a job, and a ticket lists the customer's other tickets.
+
 ## Gaps found, by cost
 
 Requirements that could not be met, or silently wrong:
-1. A link filter cannot use another field of the record. `customer={customer}` passes `check`,
+1. **Done (04a).** A link filter cannot use another field of the record. `customer={customer}` passes `check`,
    then the server skips it, so any contact is accepted. A hook refuses the wrong contact.
-2. Filters know neither the acting user nor the current time: no "my open tickets", and
+2. **Done (04a).** Filters know neither the acting user nor the current time: no "my open tickets", and
    overdue is a stored flag plus a job. `check` accepts `assigned_to=$user` and
    `due_at[lt]=now`; only render and data refuse them (QL004). About 7 calls.
 3. No permission by row value or by field: published articles are copied into a second object,
@@ -50,7 +54,7 @@ Smaller:
 6. `render` with sample data crashes with a stack trace on an object with a required readonly
    field (`specdesk render --text examples/helpdesk /ticket/new`).
 7. A board has no way to make cards stand out (no `color_by`).
-8. A record's form cannot list its siblings (other tickets of the same customer).
+8. **Done (04a).** A record's form cannot list its siblings (other tickets of the same customer).
 9. `scaffold hook` on a hook already named in the object writes the name a second time, and it
    then runs twice.
 10. A page named `home` is the start screen, but the schema text does not say so.

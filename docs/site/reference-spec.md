@@ -34,10 +34,10 @@ text format: email|phone|url; title_field: shown for a record in links and title
 label: text | {en: Text, tr: Metin}; omitted -> humanized name
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
 permissions: <role>: all | [read, create, update, delete] | {ops, only: own} (own = rows the user created); roles from app.yaml if declared
-links: to: <object> or user (tenant users); filter: <query on target> limits picks; fetch: <link>.<field> fills an empty value on save
+links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save
 views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
 hooks: {before_save|after_save|before_delete|after_delete: name}: export function name(ctx, doc, prev) in hooks/<object>.ts
-query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset
+query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset
 names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
 reserved field names: id, tenant_id, created_at, updated_at, created_by, updated_by, deleted_at, version, parent_id, idx, record_name; object prefix: sd_
 ```
@@ -54,7 +54,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   report: label, filter, group_by, measures, sort, totals, chart
   print: label, title, header, sections, tables, totals, footer
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
-  form related: [{object, link_field (to this object), columns, sort}]
+  form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]
   kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime
   print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | {measure, label}]; table.field: child rows; sort: group|measure
@@ -66,7 +66,7 @@ views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | pag
   component: {name, props}: components/<name>.ts(x), from `scaffold component`; field key widget: <name>
   section: {label, description, columns, collapsible|collapsed, card, blocks} | tabs: [{label, blocks}]; top level only
   measure: count | sum|avg|min|max:<number field>; period/by: day|week|month|quarter|year; filter/sort: query language
-query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; q=words; sort=-a,b; limit<=500; offset
+query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset
 ```
 
 ## Workflows

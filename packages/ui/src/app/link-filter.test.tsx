@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Filters that know the record and the user (faz-17/04a), on the helpdesk's own spec. */
+import { resolve } from 'node:path';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { DocLike } from '../model/source.js';
+import { fakeSource, fakeUser } from '../testing/fake-source.js';
+import { App } from './app.js';
+
+let model: SpecModel;
+beforeAll(async () => {
+  model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/helpdesk'))).model!;
+});
+beforeEach(() => localStorage.clear());
+
+const doc = (id: string, v: Record<string, unknown>): DocLike => ({
+  id,
+  record_name: id.toUpperCase(),
+  version: 1,
+  created_at: '2026-01-01T00:00:00.000Z',
+  ...v,
+});
+const ticket = (id: string, v: Record<string, unknown>) =>
+  doc(id, { subject: `Subject ${id}`, status: 'open', customer: 'acme', ...v });
+
+function setup(path: string) {
+  const source = fakeSource({
+    model,
+    roles: ['agent', 'lead'],
+    signedIn: true,
+    records: {
+      customer: [doc('acme', { name: 'Acme' }), doc('bolt', { name: 'Bolt' })],
+      contact: [
+        doc('ann', { name: 'Ann', customer: 'acme' }),
+        doc('bob', { name: 'Bob', customer: 'bolt' }),
+      ],
+      ticket: [
+        ticket('t1', { contact: 'ann', assigned_to: fakeUser.id, due_at: '2020-01-01T00:00:00Z' }),
+        ticket('t2', { assigned_to: 'someone', due_at: '2999-01-01T00:00:00Z' }),
+        ticket('t3', { customer: 'bolt' }),
+      ],
+    },
+  });
+  render(<App source={source} initialPath={path} />);
+  return source;
+}
+
+describe('filters that know the record and the user', () => {
+  it('offers contacts of the chosen customer and empties the contact when it changes', async () => {
+    const source = setup('/ticket/t1');
+    const contact = await screen.findByRole('combobox', { name: 'Contact' });
+    const customer = screen.getByRole('combobox', { name: 'Customer' });
+    await userEvent.click(contact);
+    expect(await screen.findByRole('option', { name: /Ann/ })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /Bob/ })).toBeNull();
+    expect(source.calls.some((c) => c.startsWith('contact?customer=acme&'))).toBe(true);
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(customer);
+    await userEvent.click(await screen.findByRole('option', { name: /Bolt/ }));
+    await userEvent.click(contact);
+    expect(await screen.findByRole('option', { name: /Bob/ })).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /Ann/ })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(source.writes).toHaveLength(1));
+    expect(source.writes[0]).toContain('"customer":"bolt"');
+    expect(source.writes[0]).toContain('"contact":null');
+  });
+
+  it("lists the customer's other tickets", async () => {
+    setup('/ticket/t1');
+    const siblings = await screen.findByRole('region', { name: 'Ticket' });
+    expect(within(siblings).getByText('Subject t2')).toBeTruthy();
+    expect(within(siblings).queryByText('Subject t1')).toBeNull();
+    expect(within(siblings).queryByText('Subject t3')).toBeNull();
+  });
+
+  it('shows my tickets and the overdue ones', async () => {
+    setup('/ticket/views/mine');
+    expect(await screen.findByText('Subject t1')).toBeTruthy();
+    expect(screen.queryByText('Subject t2')).toBeNull();
+  });
+
+  it('shows dynamic values in words on the filter chips', async () => {
+    setup('/ticket?due_at[lt]=$now');
+    expect(await screen.findByText('Subject t1')).toBeTruthy();
+    expect(screen.queryByText('Subject t2')).toBeNull();
+    expect(screen.getByText(/Due At before \/ less than now/i)).toBeTruthy();
+  });
+});

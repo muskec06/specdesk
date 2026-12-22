@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Field } from '@specdesk/spec/browser';
 import { describe, expect, it } from 'vitest';
 import {
+  clearedLinks,
+  dynamicText,
   matches,
   withDefaults,
   addFilter,
@@ -80,5 +83,18 @@ describe('view helpers', () => {
     expect(matches('note[like]=ell', v)).toBe(true);
     expect(matches('empty[null]=true&status[ne]=x', v)).toBe(true);
     expect(matches('n[lt]=3', {})).toBe(false);
+  });
+
+  it('shows dynamic values in words and empties links that depend on a field', () => {
+    expect(['$user', '$now', '$now-4h', '$today 7d', 'x'].map((v) => dynamicText(v, 'en'))).toEqual(
+      ['me', 'now', 'now − 4 h', 'today + 7 days', 'x'],
+    );
+    const link = { name: 'contact', type: 'link', to: 'contact', filter: 'firm={firm}' };
+    const fields = [link as unknown as Field];
+    expect(clearedLinks(fields, 'firm', 'f2', { firm: 'f1', contact: 'c1' })).toEqual({
+      contact: null,
+    });
+    expect(clearedLinks(fields, 'firm', 'f1', { firm: 'f1', contact: 'c1' })).toEqual({});
+    expect(clearedLinks(fields, 'note', 'x', { contact: 'c1' })).toEqual({});
   });
 });

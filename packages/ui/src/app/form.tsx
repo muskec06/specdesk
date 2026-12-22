@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Field, ObjectDef } from '@specdesk/spec/browser';
+import { clearedLinks } from '../model/filters.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
@@ -72,10 +73,18 @@ function ReadOnly({
 }
 
 /** Records of other objects that link to this one (form view `related`, D-058). */
-function RelatedLists({ object, id }: { object: string; id: string }) {
+function RelatedLists({
+  object,
+  id,
+  version,
+}: {
+  object: string;
+  id: string;
+  version: number | undefined;
+}) {
   const { source, model, me, lang } = useApp();
   const related = useQuery({
-    queryKey: ['related', object, id, lang],
+    queryKey: ['related', object, id, lang, version],
     queryFn: () => loadRelated(source, model, object, id, { lang, roles: me.roles }),
   });
   if (!related.data?.length) return null;
@@ -457,11 +466,17 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
     }
   };
 
+  const current = (n: string) =>
+    n in values ? values[n] : (vm?.fields.find((x) => x.name === n)?.value ?? data.data?.doc?.[n]);
   const change = (name: string) => (v: unknown) => {
     setSaved(false);
     const fd = defOf(name);
-    const current = (n: string) =>
-      n in values ? values[n] : vm?.fields.find((x) => x.name === n)?.value;
+    const cleared = clearedLinks(
+      def.fields,
+      name,
+      v,
+      Object.fromEntries(def.fields.map((f) => [f.name, current(f.name)])),
+    );
     if (fd.type === 'table' && Array.isArray(v)) {
       const old = (Array.isArray(current(name)) ? current(name) : []) as Record<string, unknown>[];
       const rows = v as Record<string, unknown>[];
@@ -485,7 +500,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
         setValues((prev) => (prev[n] ? prev : { ...prev, [n]: x })),
       );
     }
-    setValues((old) => ({ ...old, [name]: v }));
+    setValues((old) => ({ ...old, ...cleared, [name]: v }));
   };
 
   /** An upload or removal saved the record: take its new version. */
@@ -533,6 +548,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
             rows={Array.isArray(value) ? (value as Record<string, unknown>[]) : []}
             onChange={change(f.name)}
             onTitle={onTitle}
+            valueOf={current}
             lang={lang}
           />
         ) : editable ? (
@@ -546,6 +562,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
             options={f.options}
             onChange={change(f.name)}
             onTitle={onTitle}
+            valueOf={current}
             lang={lang}
           />
         ) : (
@@ -655,7 +672,7 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
         <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
         {vm.canSave ? <p className="text-xs text-muted">{t('form.keys', lang)}</p> : null}
       </form>
-      {vm.id ? <RelatedLists object={object} id={vm.id} /> : null}
+      {vm.id ? <RelatedLists object={object} id={vm.id} version={vm.version} /> : null}
       {vm.id && source.comments && def.comments !== false ? (
         <Comments object={object} id={vm.id} canDelete={vm.canDelete} />
       ) : null}

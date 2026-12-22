@@ -5,6 +5,21 @@
  */
 export type * from './model.js';
 export { SEARCH_TYPES, searchFields } from './search.js';
+export {
+  expectedValue,
+  fillFilter,
+  FILTER_OPS,
+  filterField,
+  filterProblem,
+  filterRefs,
+  filterValue,
+  resolveFilter,
+  SYSTEM_FILTER_FIELDS,
+  timeParts,
+  type FilterContext,
+  type FilterField,
+  type FilterOp,
+} from './filter.js';
 export type { FieldType, HookEvent, Operation } from './schema.js';
 export { access, can, type Access } from './permissions.js';
 export { defaultValue } from './defaults.js';
