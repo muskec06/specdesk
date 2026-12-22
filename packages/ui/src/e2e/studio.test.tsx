@@ -10,7 +10,9 @@ import { App } from '../app/app.js';
 import { createHttpSource } from '../model/source.js';
 import { PASSWORD } from './users.js';
 
-configure({ asyncUtilTimeout: 10000 });
+// A save loads the spec, the migration plan and every open query again; on a busy CI machine that
+// took over 10 s (faz-17/04b2).
+configure({ asyncUtilTimeout: 30_000 });
 
 beforeEach(() => {
   localStorage.clear();
