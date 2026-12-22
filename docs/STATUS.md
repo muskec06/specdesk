@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-leftovers
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02b-search-speed
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-17-faz-sonu.md](reports/2026-12-22-faz-17-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
 
@@ -37,7 +37,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-report-measures](steps/faz-18/01-report-measures.md) | done | 30e41f7 |
-| [02a-leftovers](steps/faz-18/02a-leftovers.md) | pending | |
+| [02a-leftovers](steps/faz-18/02a-leftovers.md) | done | 98eba34 |
 | [02b-search-speed](steps/faz-18/02b-search-speed.md) | pending | |
 | [03-phone-layout](steps/faz-18/03-phone-layout.md) | pending | |
 | [04-installable](steps/faz-18/04-installable.md) | pending | |
@@ -45,6 +45,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-18-close](steps/faz-18/06-phase-18-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-18/02a-leftovers — done (98eba34)
+- Has: core hooks/calls.ts `createHookCalls` (call, run, close), used by data/records.ts `runHooks` and jobs/runner.ts; records.ts `hookRows`, `mismatches` (DV013 in words); ui model/views.ts leaves out transitions of other roles; cli mcp-write.ts `sampleFor`
+- Next step uses: core data/query.ts and conditions.ts (`search` condition), schema/physical.ts indexes, migrate/, scripts/bench.mjs
+- Run: `npx vitest run packages/core/src/hooks packages/core/src/jobs packages/cli/src/mcp-write.test.ts`
+- Decision: D-201; step 02 split: search speed is 02b
+- Open: rows a hook left alone are not validated again (on purpose); the API still lists transitions of other roles with their blockers
 
 ### faz-18/01-report-measures — done (30e41f7)
 - Has: spec measure.ts `share where <f>[ of <f>]` (MeasureParts `of`), expr.ts `hours_between(a, b)`; core aggregate.ts/report.ts/records.ts share in SQL; ui model/report.ts `SHARE_FIELD`, format.ts `percentText`, view-editor.tsx edits measures with conditions as text; helpdesk `in_time`, `resolve_hours` computed, hook `measure_resolution` gone
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/helpdesk.test.ts`
 - Decision: D-199 (Phase 18 = mobile; offline reading is opt-in per app)
 - Open: release decisions (docs/RELEASE.md) still with the user; search p95 rose in the nightly
-
-### faz-17/05-small-models — done (ba7769e)
-- Has: clearer answers for agents: spec load.ts (view file without `views`, `object` beside `extend`), issues.ts `SHAPE_HINTS`, mcp-write.ts `unusable` note, scaffold.ts lenient compact fields; llms.txt shows view and menu files (4078 of 4096 bytes)
-- Results: Haiku subagent, six tasks: 53 calls and 6/6 before, 42 and 6/6 after (5/6 in between), one run per cell; packages/evals/results/README.md
-- Next step uses: results README and docs/reports/2026-12-22-faz-17-ara-2.md for the phase report
-- Run: `npx vitest run packages/spec packages/cli/src/mcp-write.test.ts`
-- Open: hook-rule and studio-extend did not get cheaper; the sample `note` still costs one call and one SD036; the last compact-field fix is not measured
 
 ## Tried and dropped
 - (none)

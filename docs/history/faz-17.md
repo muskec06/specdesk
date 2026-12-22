@@ -74,3 +74,10 @@ Older handoff notes of Phase 17 (moved from STATUS.md).
 - Run: `npx vitest run packages/evals packages/core/src/hooks`
 - Decision: D-198
 - Open: un-awaited `ctx.records` calls run outside the write; child rows a hook changes are not validated; gap 14 (share, duration); DV013 names the contact by id
+
+### faz-17/05-small-models — done (ba7769e)
+- Has: clearer answers for agents: spec load.ts (view file without `views`, `object` beside `extend`), issues.ts `SHAPE_HINTS`, mcp-write.ts `unusable` note, scaffold.ts lenient compact fields; llms.txt shows view and menu files (4078 of 4096 bytes)
+- Results: Haiku subagent, six tasks: 53 calls and 6/6 before, 42 and 6/6 after (5/6 in between), one run per cell; packages/evals/results/README.md
+- Next step uses: results README and docs/reports/2026-12-22-faz-17-ara-2.md for the phase report
+- Run: `npx vitest run packages/spec packages/cli/src/mcp-write.test.ts`
+- Open: hook-rule and studio-extend did not get cheaper; the sample `note` still costs one call and one SD036; the last compact-field fix is not measured
