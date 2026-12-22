@@ -124,7 +124,7 @@ export function LinkPicker({
       <Input
         id={id}
         {...aria}
-        className={cn(value && !open && 'pr-14')}
+        className={cn(value && !open && 'pr-14 touch:pr-24')}
         role="combobox"
         autoComplete="off"
         aria-autocomplete="list"
@@ -149,11 +149,11 @@ export function LinkPicker({
         onKeyDown={onKey}
       />
       {value && !open ? (
-        <span className="absolute inset-y-0 right-1.5 flex items-center gap-0.5">
+        <span className="absolute inset-y-0 right-1.5 flex items-center gap-0.5 touch:right-0 touch:gap-0">
           {target !== 'user' ? (
             <Link
               to={`/${target}/${value}`}
-              className="rounded-sd-sm p-1 text-muted hover:bg-surface-2 hover:text-accent"
+              className="rounded-sd-sm p-1 text-muted hover:bg-surface-2 hover:text-accent touch:p-[15px]"
               aria-label={t('link.open', lang, { title: text })}
             >
               <Icon name="open" className="h-3.5 w-3.5" />
@@ -161,7 +161,7 @@ export function LinkPicker({
           ) : null}
           <button
             type="button"
-            className="rounded-sd-sm p-1 text-muted hover:bg-surface-2 hover:text-danger"
+            className="rounded-sd-sm p-1 text-muted hover:bg-surface-2 hover:text-danger touch:p-[15px]"
             aria-label={t('link.clear', lang, { title: text })}
             onClick={() => pick(null)}
           >
@@ -192,7 +192,10 @@ export function LinkPicker({
                 id={`${listId}-${i}`}
                 role="option"
                 aria-selected={i === active}
-                className={cn('cursor-pointer px-2 py-1 text-sm', i === active && 'bg-accent-soft')}
+                className={cn(
+                  'cursor-pointer px-2 py-1 text-sm touch:py-3',
+                  i === active && 'bg-accent-soft',
+                )}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   pick(o);

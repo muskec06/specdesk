@@ -116,6 +116,9 @@ Phase 17 (third reference app):
 - The demo has 12 records per object, spread over eight weeks and over the workflow states.
 - A report's chart shows the measure the report is sorted by, and its sections follow the sort.
 - The studio, proposals and integrations screens load when opened; the first download is smaller.
+- Phone layout: lists, child tables and related lists are cards below 640 px, form actions stay
+  at the bottom of the screen, boards snap and have a Move menu, the month calendar lists the
+  picked day, and touch targets are at least 44 px. Nothing to set in the spec.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

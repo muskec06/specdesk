@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Icon } from '../components/icon.js';
+import { DropdownMenu } from '../components/overlays.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { label, t } from '../i18n.js';
 import { loadBoardView, moveCard, type BoardCard, type BoardColumn } from '../model/board.js';
@@ -182,6 +183,26 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
   }
 
   const movable = !vm.readonly;
+  /** Touch screens have no drag and drop: the columns a card may go to, as a menu. */
+  const moveMenu = (card: BoardCard, from: string) => {
+    const to = columns.filter((c) => c.value !== from && canLand(card.id, c.value));
+    if (!to.length) return null;
+    return (
+      <span className="absolute top-0 right-0 hidden touch:block">
+        <DropdownMenu
+          trigger={
+            <Button
+              size="sm"
+              variant="ghost"
+              icon="more"
+              aria-label={t('board.move', lang, { card: card.title })}
+            />
+          }
+          items={to.map((c) => ({ label: c.label, onSelect: () => void commit(card.id, c.value) }))}
+        />
+      </span>
+    );
+  };
   return (
     <section className="flex flex-col gap-3">
       <header className="flex items-center gap-2">
@@ -218,7 +239,7 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
       <p role="status" aria-live="polite" className="sr-only">
         {notice}
       </p>
-      <div className="relative flex gap-3 overflow-x-auto pb-2">
+      <div className="relative flex gap-3 overflow-x-auto pb-2 max-sm:snap-x max-sm:snap-mandatory">
         {columns.map((col) => {
           const full = col.limit !== undefined && col.cards.length > col.limit;
           const headId = `col-${col.value || 'none'}`;
@@ -228,7 +249,7 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
               aria-labelledby={headId}
               data-over={over === col.value || undefined}
               className={cn(
-                'flex max-w-80 min-w-64 flex-1 flex-col gap-2 rounded-sd bg-surface-2 p-2 sm:min-w-48',
+                'flex max-w-80 min-w-64 flex-1 flex-col gap-2 rounded-sd bg-surface-2 p-2 max-sm:w-[82vw] max-sm:max-w-none max-sm:flex-none max-sm:snap-start sm:min-w-48',
                 over === col.value && 'ring-2 ring-focus',
                 lifted?.to === col.value && lifted.from !== col.value && 'ring-2 ring-accent',
               )}
@@ -267,7 +288,7 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
               </h2>
               <ul className="flex min-h-12 flex-col gap-2">
                 {col.cards.map((card) => (
-                  <li key={card.id}>
+                  <li key={card.id} className="relative">
                     <div
                       ref={(el) => {
                         cardRefs.current.set(card.id, el);
@@ -299,7 +320,9 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
                         moved[card.id] !== undefined && 'opacity-60',
                       )}
                     >
-                      <span className="font-medium">{card.title}</span>
+                      <span className={cn('font-medium', movable && 'touch:pr-9')}>
+                        {card.title}
+                      </span>
                       {card.colorLabel ? (
                         <span className="flex items-center gap-1 text-xs">
                           <span
@@ -330,6 +353,7 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
                           </span>
                         ))}
                     </div>
+                    {movable ? moveMenu(card, col.value) : null}
                   </li>
                 ))}
               </ul>

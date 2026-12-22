@@ -149,6 +149,15 @@ export function toggleSort(query: string, field: string, none = true): string {
   return text(p);
 }
 
+/** The query sorted by one key (`field` or `-field`); '' goes back to the default order. */
+export function setSort(query: string, key: string): string {
+  const p = params(query);
+  p.delete('offset');
+  if (key) p.set('sort', key);
+  else p.delete('sort');
+  return text(p);
+}
+
 /** The query at another page offset (0 drops the parameter). */
 export function pageQuery(query: string, offset: number): string {
   const p = params(query);

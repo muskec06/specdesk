@@ -92,7 +92,7 @@ export function MasterDetailPage({
             aria-selected={r.id === id}
             onClick={() => open(r.id)}
             className={cn(
-              'flex cursor-pointer flex-col border-b border-border px-pad py-1.5 text-sm last:border-b-0',
+              'flex min-h-11 cursor-pointer flex-col justify-center border-b border-border px-pad py-1.5 text-sm last:border-b-0',
               r.id === id ? 'bg-accent-soft' : 'hover:bg-surface-2',
             )}
           >
@@ -120,12 +120,15 @@ export function MasterDetailPage({
       <ViewTabs tabs={listViews(model, object, lang)} />
       <FilterBar def={def} query={query} onChange={(next) => void navigate({ search: next })} />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(14rem,1fr)_2fr]">
-        <div>{list}</div>
+        {/* A phone shows the list or the record, not one under the other. */}
+        <div className={cn(id && 'max-md:hidden')}>{list}</div>
         <div>
           {id ? (
-            <FormPage key={id} def={def} id={id} />
+            <FormPage key={id} def={def} id={id} back={`${base}${search}`} />
           ) : (
-            <p className="p-8 text-center text-sm text-muted">{t('detail.pick', lang)}</p>
+            <p className="p-8 text-center text-sm text-muted max-md:hidden">
+              {t('detail.pick', lang)}
+            </p>
           )}
         </div>
       </div>

@@ -17,8 +17,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   'danger-quiet': 'bg-transparent text-danger hover:bg-danger-soft',
 };
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-2.5 text-sm gap-1.5',
-  md: 'h-row px-pad text-sm gap-2',
+  sm: 'h-8 px-2.5 text-sm gap-1.5 touch:h-11 touch:min-w-11',
+  md: 'h-row px-pad text-sm gap-2 touch:min-w-11',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
@@ -30,7 +31,10 @@ export function DemoBanner() {
         ? t('demo.bannerSoon', lang)
         : t('demo.banner', lang, { minutes: String(Math.floor(left / 60_000)) });
   return (
-    <div role="status" className="bg-accent-soft px-3 py-1.5 text-center text-sm text-accent">
+    <div
+      role="status"
+      className="bg-accent-soft px-3 py-1.5 text-center text-sm text-accent max-sm:py-1 max-sm:text-xs"
+    >
       {text}
     </div>
   );
@@ -66,7 +70,7 @@ function Nav({ onPick }: { onPick?: () => void }) {
       onClick={onPick}
       aria-current={current === to ? 'page' : undefined}
       className={cn(
-        'flex items-center gap-2.5 rounded-sd-sm px-2 py-1.5 text-sm',
+        'flex items-center gap-2.5 rounded-sd-sm px-2 py-1.5 text-sm touch:min-h-11',
         current === to ? 'bg-accent-soft font-medium text-accent' : 'hover:bg-surface-2',
       )}
     >
@@ -130,6 +134,38 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const settings = (
+    <>
+      {langs.length > 1 ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setLang(nextLang)}
+          lang={nextLang}
+          title={LANG_NAMES[nextLang]}
+        >
+          {LANG_NAMES[nextLang]}
+        </Button>
+      ) : null}
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={theme === 'light' ? 'moon' : 'sun'}
+        aria-label={t('theme.toggle', lang)}
+        title={t('theme.toggle', lang)}
+        onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+      />
+      <Button
+        variant="ghost"
+        size="sm"
+        icon="sign_out"
+        aria-label={t('action.signOut', lang)}
+        title={t('action.signOut', lang)}
+        onClick={() => void signOut()}
+      />
+    </>
+  );
+
   return (
     <div className="flex min-h-screen bg-bg text-text">
       <aside className="hidden w-60 shrink-0 border-r border-border bg-surface md:block">
@@ -138,27 +174,43 @@ export function Shell({ children }: { children: ReactNode }) {
           <Nav />
         </div>
       </aside>
-      {drawer ? (
-        <div
-          className="fixed inset-0 z-40 md:hidden"
-          role="dialog"
-          aria-label={t('nav.menu', lang)}
-        >
-          <button
-            type="button"
-            aria-label={t('action.close', lang)}
-            className="sd-fade-in absolute inset-0 bg-black/40"
-            onClick={() => setDrawer(false)}
-          />
-          <aside className="sd-slide-in absolute inset-y-0 left-0 w-64 overflow-y-auto bg-surface">
-            <AppName name={label(model.app.label, lang)} />
-            <Nav onPick={() => setDrawer(false)} />
-          </aside>
-        </div>
-      ) : null}
+      <DialogPrimitive.Root open={drawer} onOpenChange={setDrawer}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="sd-fade-in fixed inset-0 z-40 bg-black/40 md:hidden" />
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="sd-slide-in fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-surface text-text md:hidden"
+          >
+            <DialogPrimitive.Title className="sr-only">{t('nav.menu', lang)}</DialogPrimitive.Title>
+            <div className="flex items-center pr-1">
+              <div className="min-w-0 flex-1">
+                <AppName name={label(model.app.label, lang)} />
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon="close"
+                aria-label={t('action.close', lang)}
+                onClick={() => setDrawer(false)}
+              />
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <Nav onPick={() => setDrawer(false)} />
+            </div>
+            {/* What the narrow top bar has no room for. */}
+            <div className="flex flex-col gap-1 border-t border-border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
+              <p className="flex items-center gap-2 px-2 py-1 text-sm">
+                <Avatar name={me.user.full_name ?? me.user.email} />
+                <span className="min-w-0 truncate">{me.user.full_name ?? me.user.email}</span>
+              </p>
+              <div className="flex">{settings}</div>
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
       <div className="flex min-w-0 flex-1 flex-col">
         <DemoBanner />
-        <header className="flex h-12 items-center gap-2 border-b border-border bg-surface px-3">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
           <Button
             variant="ghost"
             size="sm"
@@ -167,6 +219,9 @@ export function Shell({ children }: { children: ReactNode }) {
             aria-label={t('nav.menu', lang)}
             onClick={() => setDrawer(true)}
           />
+          <span aria-hidden className="min-w-0 truncate text-sm font-semibold sm:hidden">
+            {label(model.app.label, lang)}
+          </span>
           <span className="hidden truncate text-sm text-muted sm:inline">{me.tenant?.name}</span>
           <div className="ml-auto flex items-center gap-1">
             <Button
@@ -188,39 +243,11 @@ export function Shell({ children }: { children: ReactNode }) {
               />
             </Button>
             <Bell />
-            {langs.length > 1 ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setLang(nextLang)}
-                lang={nextLang}
-                title={LANG_NAMES[nextLang]}
-              >
-                {/* Phones get the short code: the shown text is the name, as axe asks. */}
-                <span className="sm:hidden">{nextLang.toUpperCase()}</span>
-                <span className="hidden sm:inline">{LANG_NAMES[nextLang]}</span>
-              </Button>
-            ) : null}
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={theme === 'light' ? 'moon' : 'sun'}
-              aria-label={t('theme.toggle', lang)}
-              title={t('theme.toggle', lang)}
-              onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-            />
             <span className="hidden items-center gap-2 px-2 text-sm sm:inline-flex">
               <Avatar name={me.user.full_name ?? me.user.email} />
               {me.user.full_name ?? me.user.email}
             </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="sign_out"
-              aria-label={t('action.signOut', lang)}
-              title={t('action.signOut', lang)}
-              onClick={() => void signOut()}
-            />
+            <span className="hidden items-center gap-1 sm:flex">{settings}</span>
           </div>
         </header>
         <main className="min-w-0 flex-1 p-4">{children}</main>

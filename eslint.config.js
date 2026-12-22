@@ -13,6 +13,7 @@ export default tseslint.config(
       'coverage/**',
       'smoke-out/**',
       'visual-out/**',
+      'phone-out/**',
       'e2e-out/**',
       'bench-out/**',
       'docs-dist/**',

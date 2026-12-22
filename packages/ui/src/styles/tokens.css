@@ -70,6 +70,35 @@
   --sd-pad: 8px;
 }
 
+/*
+ * Thumbs (faz-18/03): on a phone or any touch screen controls are 44 px high whatever the
+ * density, and text inputs use 16 px, below which iOS zooms the page on focus.
+ */
+@custom-variant touch {
+  @media (width < 40rem), (pointer: coarse) {
+    @slot;
+  }
+}
+@media (width < 40rem), (pointer: coarse) {
+  :root,
+  [data-density] {
+    --sd-row: 44px !important; /* also over an app theme's compact density */
+  }
+  /* A small text link or icon keeps its look and gets a 44 px touch area around it. */
+  .sd-tap {
+    position: relative;
+  }
+  .sd-tap::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
+
 @theme inline {
   --color-bg: var(--sd-bg);
   --color-surface: var(--sd-surface);

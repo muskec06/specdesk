@@ -92,7 +92,10 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
   const [closed, setClosed] = useState<Set<string>>(new Set());
   const num = (i: number) => vm.columns[i]?.align === 'right';
   const cellClass = (i: number) =>
-    cn('px-3 py-1.5 whitespace-nowrap', num(i) ? 'text-right tabular-nums' : 'text-left');
+    cn(
+      'px-3 py-1.5 whitespace-nowrap touch:py-3',
+      num(i) ? 'text-right tabular-nums' : 'text-left',
+    );
   const measures = vm.columns.length - vm.groups;
   const row = (i: number, lead: number) => {
     const r = vm.rows[i]!;
@@ -105,7 +108,7 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
             <td key={j} className={cellClass(j)}>
               <Link
                 to={r.href}
-                className="text-accent hover:underline"
+                className="sd-tap text-accent hover:underline"
                 aria-label={t('report.records', lang, {
                   group: r.cells.slice(0, vm.groups).join(' · '),
                 })}
@@ -154,7 +157,7 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
                     >
                       <button
                         type="button"
-                        className="mr-1 inline-block w-4 text-muted"
+                        className="mr-1 inline-block w-4 text-muted touch:-my-3 touch:-ml-3 touch:h-11 touch:w-11"
                         aria-expanded={open}
                         aria-label={t(open ? 'report.collapse' : 'report.expand', lang, {
                           group: s.label,
@@ -163,7 +166,7 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
                       >
                         {open ? '▾' : '▸'}
                       </button>
-                      <Link to={s.href} className="hover:underline">
+                      <Link to={s.href} className="sd-tap hover:underline">
                         {s.label}
                       </Link>
                     </th>

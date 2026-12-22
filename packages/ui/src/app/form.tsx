@@ -30,6 +30,8 @@ import { Comments } from './comments.js';
 import { WidgetView } from './component-view.js';
 import { CellText } from './cell-text.js';
 import { useApp } from './context.js';
+import { usePhone } from './phone.js';
+import { RecordCards } from './record-cards.js';
 import { FileField } from './file-field.js';
 import { TableEditor } from './table-editor.js';
 import { Widget, editableField, labelClass, rowsToApi, toApi } from './widgets.js';
@@ -85,6 +87,7 @@ function RelatedLists({
   version: number | undefined;
 }) {
   const { source, model, me, lang } = useApp();
+  const phone = usePhone();
   const related = useQuery({
     queryKey: ['related', object, id, lang, version],
     queryFn: () => loadRelated(source, model, object, id, { lang, roles: me.roles }),
@@ -98,20 +101,22 @@ function RelatedLists({
           aria-labelledby={`rel-${r.object}-${r.linkField}`}
           className={PANEL}
         >
-          <header className="mb-2 flex items-center gap-2">
+          <header className="mb-2 flex items-center gap-2 touch:min-h-11">
             <h2 id={`rel-${r.object}-${r.linkField}`} className="text-sm font-semibold">
               {r.title}
             </h2>
-            <Link to={r.href} className="text-sm text-muted hover:underline">
+            <Link to={r.href} className="sd-tap text-sm text-muted hover:underline">
               {t('related.all', lang, { n: r.total })}
             </Link>
             {r.newHref ? (
-              <Link to={r.newHref} className="ml-auto text-sm text-accent hover:underline">
+              <Link to={r.newHref} className="sd-tap ml-auto text-sm text-accent hover:underline">
                 {t('related.new', lang, { object: r.title })}
               </Link>
             ) : null}
           </header>
-          {r.rows.length ? (
+          {r.rows.length && phone ? (
+            <RecordCards label={r.title} columns={r.columns} rows={r.rows} />
+          ) : r.rows.length ? (
             <div className="relative overflow-x-auto">
               <table className="w-full text-sm whitespace-nowrap" aria-label={r.title}>
                 <thead>
@@ -223,7 +228,16 @@ function History({ def, id }: { def: ObjectDef; id: string }) {
 }
 
 /** Create (id undefined) or edit one record: typed widgets, errors at fields, delete, history. */
-export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }) {
+export function FormPage({
+  def,
+  id,
+  back,
+}: {
+  def: ObjectDef;
+  id: string | undefined;
+  /** Where the link above the title leads (default: the object's list). */
+  back?: string;
+}) {
   const { model, source, me, lang, live } = useApp();
   const object = def.name;
   const navigate = useNavigate();
@@ -589,11 +603,11 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
   /** Saved records have a side column: who works on it, what was said, what happened. */
   const side = Boolean(vm.id);
   return (
-    <section className="@container flex max-w-7xl flex-col gap-4">
+    <section className="flex max-w-7xl flex-col gap-4 max-sm:pb-20">
       <nav className="text-sm">
         <Link
-          to={`/${object}`}
-          className="inline-flex items-center gap-1.5 text-muted hover:text-text"
+          to={back ?? `/${object}`}
+          className="sd-tap inline-flex items-center gap-1.5 text-muted hover:text-text"
         >
           <Icon name="back" />
           {label(def.label, lang)}
@@ -614,101 +628,113 @@ export function FormPage({ def, id }: { def: ObjectDef; id: string | undefined }
               {t('action.delete', lang)}
             </Button>
           ) : null}
-          {(vm.transitions ?? []).map((tr) => {
-            const why = dirty ? t('form.saveFirst', lang) : tr.reason;
-            return (
-              <span key={tr.name} title={why} className="inline-flex">
-                <Button
-                  variant={tr === next && !dirty ? 'primary' : 'secondary'}
-                  disabled={!tr.allowed || dirty || busy}
-                  aria-description={why}
-                  data-transition={tr.name}
-                  onClick={() => startTransition(tr)}
-                >
-                  {tr.label}
-                </Button>
-              </span>
-            );
-          })}
-          {vm.canSave ? (
-            // One main action (D-203): the next workflow step, or Save while there are changes.
-            <Button
-              type="submit"
-              form="record-form"
-              variant={next && !dirty ? 'secondary' : 'primary'}
-              loading={busy}
-              aria-keyshortcuts="Control+S Meta+S"
-            >
-              {t('action.save', lang)}
-            </Button>
-          ) : null}
         </div>
-      </header>
-      <div
-        className={cn(
-          'grid items-start gap-4',
-          side ? '@4xl:grid-cols-[minmax(0,1fr)_19rem]' : 'max-w-4xl',
-        )}
-      >
-        <div className="flex min-w-0 flex-col gap-4">
-          <form
-            id="record-form"
-            onSubmit={submit}
-            aria-labelledby="form-title"
-            className="flex flex-col gap-4"
-            noValidate
-          >
-            {remote && !remote.applied ? (
-              <div
-                role="alert"
-                className="flex items-center gap-3 rounded-sd border border-warning p-pad text-sm"
-              >
-                <p className="flex-1">
-                  {t(remote.deleted ? 'live.deleted' : 'live.changed', lang, { name: remoteName })}
-                </p>
-                {remote.deleted ? null : (
-                  <Button size="sm" onClick={() => void reload()}>
-                    {t('live.reload', lang)}
+        {vm.canSave || vm.transitions?.length ? (
+          // On a phone the main actions stay at the bottom, in reach of the thumb (faz-18/03).
+          <div className="flex flex-wrap gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:border-t max-sm:border-border max-sm:bg-surface max-sm:p-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:*:flex-auto max-sm:[&_button]:flex-1 max-sm:[&_button]:whitespace-nowrap">
+            {(vm.transitions ?? []).map((tr) => {
+              const why = dirty ? t('form.saveFirst', lang) : tr.reason;
+              return (
+                <span key={tr.name} title={why} className="inline-flex">
+                  <Button
+                    variant={tr === next && !dirty ? 'primary' : 'secondary'}
+                    disabled={!tr.allowed || dirty || busy}
+                    aria-description={why}
+                    data-transition={tr.name}
+                    onClick={() => startTransition(tr)}
+                  >
+                    {tr.label}
                   </Button>
-                )}
-              </div>
-            ) : null}
-            {remote?.applied && !dirty ? (
-              <p role="status" className="sd-fade-in text-sm text-muted">
-                {t('live.updated', lang, { name: remoteName })}
-              </p>
-            ) : null}
-            {conflict ? (
-              <div
-                role="alert"
-                className="flex items-center gap-3 rounded-sd border border-warning p-pad text-sm"
+                </span>
+              );
+            })}
+            {vm.canSave ? (
+              // One main action (D-203): the next workflow step, or Save while there are changes.
+              <Button
+                type="submit"
+                form="record-form"
+                variant={next && !dirty ? 'secondary' : 'primary'}
+                loading={busy}
+                aria-keyshortcuts="Control+S Meta+S"
               >
-                <p className="flex-1">{t('form.conflict', lang)}</p>
-                <Button size="sm" onClick={() => void reload()}>
-                  {t('form.reload', lang)}
-                </Button>
-              </div>
+                {t('action.save', lang)}
+              </Button>
             ) : null}
-            {vm.errors.length ? <ErrorState lang={lang} lines={vm.errors} /> : null}
-            <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
-            {vm.canSave ? <p className="text-xs text-muted">{t('form.keys', lang)}</p> : null}
-          </form>
-          {vm.id ? <RelatedLists object={object} id={vm.id} version={vm.version} /> : null}
-        </div>
-        {side ? (
-          <div className="flex min-w-0 flex-col gap-4">
-            {vm.id && source.assignments ? (
-              <Assignees object={object} id={vm.id} canAssign={vm.canSave} />
-            ) : null}
-            {vm.id && source.comments && def.comments !== false ? (
-              <Comments object={object} id={vm.id} canDelete={vm.canDelete} />
-            ) : null}
-            {vm.id && source.timeline ? (
-              <Activity object={object} id={vm.id} version={vm.version} />
-            ) : null}
-            {vm.id && !source.timeline ? <History def={def} id={vm.id} /> : null}
           </div>
         ) : null}
+      </header>
+      {/* Its own container: the fixed bar above would stick to it instead of the screen. */}
+      <div className="@container">
+        <div
+          className={cn(
+            'grid items-start gap-4',
+            side ? '@4xl:grid-cols-[minmax(0,1fr)_19rem]' : 'max-w-4xl',
+          )}
+        >
+          <div className="flex min-w-0 flex-col gap-4">
+            <form
+              id="record-form"
+              onSubmit={submit}
+              aria-labelledby="form-title"
+              className="flex flex-col gap-4"
+              noValidate
+            >
+              {remote && !remote.applied ? (
+                <div
+                  role="alert"
+                  className="flex items-center gap-3 rounded-sd border border-warning p-pad text-sm"
+                >
+                  <p className="flex-1">
+                    {t(remote.deleted ? 'live.deleted' : 'live.changed', lang, {
+                      name: remoteName,
+                    })}
+                  </p>
+                  {remote.deleted ? null : (
+                    <Button size="sm" onClick={() => void reload()}>
+                      {t('live.reload', lang)}
+                    </Button>
+                  )}
+                </div>
+              ) : null}
+              {remote?.applied && !dirty ? (
+                <p role="status" className="sd-fade-in text-sm text-muted">
+                  {t('live.updated', lang, { name: remoteName })}
+                </p>
+              ) : null}
+              {conflict ? (
+                <div
+                  role="alert"
+                  className="flex items-center gap-3 rounded-sd border border-warning p-pad text-sm"
+                >
+                  <p className="flex-1">{t('form.conflict', lang)}</p>
+                  <Button size="sm" onClick={() => void reload()}>
+                    {t('form.reload', lang)}
+                  </Button>
+                </div>
+              ) : null}
+              {vm.errors.length ? <ErrorState lang={lang} lines={vm.errors} /> : null}
+              <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
+              {vm.canSave ? (
+                <p className="text-xs text-muted max-sm:hidden">{t('form.keys', lang)}</p>
+              ) : null}
+            </form>
+            {vm.id ? <RelatedLists object={object} id={vm.id} version={vm.version} /> : null}
+          </div>
+          {side ? (
+            <div className="flex min-w-0 flex-col gap-4">
+              {vm.id && source.assignments ? (
+                <Assignees object={object} id={vm.id} canAssign={vm.canSave} />
+              ) : null}
+              {vm.id && source.comments && def.comments !== false ? (
+                <Comments object={object} id={vm.id} canDelete={vm.canDelete} />
+              ) : null}
+              {vm.id && source.timeline ? (
+                <Activity object={object} id={vm.id} version={vm.version} />
+              ) : null}
+              {vm.id && !source.timeline ? <History def={def} id={vm.id} /> : null}
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <Dialog
@@ -836,7 +862,7 @@ function Sections({
         };
         return (
           <div key={`tabs-${gi}`} className={PANEL}>
-            <div role="tablist" className="mb-3 flex gap-1 border-b border-border">
+            <div role="tablist" className="mb-3 flex gap-1 overflow-x-auto border-b border-border">
               {g.map((sec, i) => (
                 <button
                   key={i}
@@ -852,7 +878,7 @@ function Sections({
                     if (e.key === 'ArrowLeft') select((i - 1 + g.length) % g.length);
                   }}
                   className={cn(
-                    '-mb-px border-b-2 px-3 py-1.5 text-sm',
+                    '-mb-px shrink-0 border-b-2 px-3 py-1.5 text-sm whitespace-nowrap touch:min-h-11',
                     i === active ? 'border-accent font-medium' : 'border-transparent text-muted',
                     failed(sec) && 'text-danger',
                   )}

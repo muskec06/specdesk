@@ -19,6 +19,8 @@ import { Chart } from './charts.js';
 import { ActivityItem } from './activity.js';
 import { CellText } from './cell-text.js';
 import { useApp } from './context.js';
+import { usePhone } from './phone.js';
+import { RecordCards } from './record-cards.js';
 import { ComponentBlock } from './component-view.js';
 import { Markdown } from './markdown.js';
 import { RecordBlock } from './record-block.js';
@@ -106,7 +108,7 @@ function TabsView({ b, columns }: { b: TabsModel; columns: number }) {
             tabIndex={i === active ? 0 : -1}
             onClick={() => setActive(i)}
             className={cn(
-              '-mb-px shrink-0 border-b-2 px-3 py-1.5 text-sm whitespace-nowrap',
+              '-mb-px shrink-0 border-b-2 px-3 py-1.5 text-sm whitespace-nowrap touch:min-h-11',
               i === active
                 ? 'border-accent font-medium text-accent'
                 : 'border-transparent text-muted hover:text-text',
@@ -169,7 +171,7 @@ function ActionLink({ href, label, onBand }: { href: string; label: string; onBa
     <Link
       to={href}
       className={cn(
-        'rounded-sd border px-3 py-1.5 text-sm',
+        'rounded-sd border px-3 py-1.5 text-sm touch:py-3',
         onBand
           ? primary
             ? 'border-accent-text bg-accent-text text-accent'
@@ -239,6 +241,7 @@ function Figure({
 
 function BlockView({ b }: { b: BlockModel }) {
   const { lang } = useApp();
+  const phone = usePhone();
   const card = 'card' in b && b.card === false ? '' : CARD;
   switch (b.kind) {
     case 'text':
@@ -272,14 +275,16 @@ function BlockView({ b }: { b: BlockModel }) {
     case 'list':
       return (
         <section className={card} aria-label={b.label}>
-          <header className="mb-2 flex items-center">
+          <header className="mb-2 flex items-center touch:min-h-11">
             <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
-            <Link to={b.href} className="text-xs text-muted hover:text-text hover:underline">
+            <Link to={b.href} className="sd-tap text-xs text-muted hover:text-text hover:underline">
               {t('dash.open', lang)}
             </Link>
           </header>
-          {b.list.rows.length ? (
-            // A phone scrolls the table sideways instead of breaking values (faz-12/05b).
+          {b.list.rows.length && phone ? (
+            <RecordCards label={b.label} columns={b.list.columns} rows={b.list.rows} />
+          ) : b.list.rows.length ? (
+            // A narrow window scrolls the table sideways instead of breaking values (faz-12/05b).
             <div className="relative overflow-x-auto">
               <table className="w-full text-sm whitespace-nowrap">
                 <thead>
@@ -332,7 +337,7 @@ function BlockView({ b }: { b: BlockModel }) {
               key={l.href}
               to={l.href}
               className={cn(
-                'rounded-sd border px-3 py-1.5 text-sm',
+                'rounded-sd border px-3 py-1.5 text-sm touch:py-3',
                 /\/new(\?|$)/.test(l.href)
                   ? 'border-accent bg-accent text-accent-text'
                   : 'border-border hover:border-accent',
@@ -348,9 +353,9 @@ function BlockView({ b }: { b: BlockModel }) {
     case 'timeline':
       return (
         <section className={card} aria-label={b.label}>
-          <header className="mb-2 flex items-center">
+          <header className="mb-2 flex items-center touch:min-h-11">
             <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
-            <Link to={b.href} className="text-xs text-muted hover:text-text hover:underline">
+            <Link to={b.href} className="sd-tap text-xs text-muted hover:text-text hover:underline">
               {t('dash.open', lang)}
             </Link>
           </header>
@@ -380,9 +385,9 @@ function BlockView({ b }: { b: BlockModel }) {
     case 'activity':
       return (
         <section className={card} aria-label={b.label}>
-          <header className="mb-2 flex items-center">
+          <header className="mb-2 flex items-center touch:min-h-11">
             <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
-            <Link to={b.href} className="text-xs text-muted hover:text-text hover:underline">
+            <Link to={b.href} className="sd-tap text-xs text-muted hover:text-text hover:underline">
               {t('dash.open', lang)}
             </Link>
           </header>
@@ -488,10 +493,13 @@ function BlockView({ b }: { b: BlockModel }) {
       return (
         <section className={card} aria-label={b.label ?? t('dash.image', lang)}>
           {b.label || b.href ? (
-            <header className="mb-2 flex items-center">
+            <header className="mb-2 flex items-center touch:min-h-11">
               <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
               {b.href ? (
-                <Link to={b.href} className="text-xs text-muted hover:text-text hover:underline">
+                <Link
+                  to={b.href}
+                  className="sd-tap text-xs text-muted hover:text-text hover:underline"
+                >
                   {t('dash.open', lang)}
                 </Link>
               ) : null}

@@ -18,9 +18,13 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="sd-fade-in fixed inset-0 bg-black/40" />
+        <DialogPrimitive.Overlay className="sd-fade-in fixed inset-0 z-40 bg-black/40" />
         <DialogPrimitive.Content
-          className="sd-pop-in fixed left-1/2 top-1/2 w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-sd border border-border bg-surface p-6 shadow-xl"
+          // A phone gets a sheet at the bottom, where the thumb is.
+          className={cn(
+            'sd-pop-in fixed left-1/2 top-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sd border border-border bg-surface p-6 shadow-xl',
+            'max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]',
+          )}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
           <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>
@@ -30,7 +34,9 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
             </DialogPrimitive.Description>
           ) : null}
           <div className="mt-4">{children}</div>
-          {footer ? <div className="mt-6 flex justify-end gap-2">{footer}</div> : null}
+          {footer ? (
+            <div className="mt-6 flex justify-end gap-2 max-sm:*:flex-1">{footer}</div>
+          ) : null}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -59,7 +65,7 @@ export function DropdownMenu({ trigger, items }: { trigger: ReactElement; items:
               onSelect={i.onSelect}
               {...(i.disabled ? { disabled: true } : {})}
               className={cn(
-                'cursor-default rounded-sd-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-surface-2',
+                'cursor-default rounded-sd-sm px-2 py-1.5 text-sm outline-none touch:flex touch:min-h-11 touch:items-center data-[highlighted]:bg-surface-2',
                 i.danger && 'text-danger',
               )}
             >

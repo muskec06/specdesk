@@ -9,6 +9,7 @@ docs/
 examples/**/*.yaml
 smoke-out/
 visual-out/
+phone-out/
 e2e-out/
 bench-out/
 docs-dist/

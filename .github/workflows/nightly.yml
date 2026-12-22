@@ -61,6 +61,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ui-visual, path: visual-out/, if-no-files-found: ignore }
+      - run: node scripts/ui-phone.mjs
+        if: always()
+      - run: cat phone-out/summary.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ui-phone, path: phone-out/, if-no-files-found: ignore }
   bench:
     runs-on: ubuntu-latest
     services:

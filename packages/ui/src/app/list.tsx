@@ -29,6 +29,7 @@ import {
   setSearch,
   sortOf,
   toggleAssigned,
+  setSort,
   toggleSort,
   type Filter,
   type FilterOp,
@@ -50,6 +51,8 @@ import { WidgetView } from './component-view.js';
 import { useApp } from './context.js';
 import { ImportDialog } from './import-dialog.js';
 import { FileThumb } from './file-field.js';
+import { usePhone } from './phone.js';
+import { RecordCards } from './record-cards.js';
 import { ColumnChooser, ResizeHandle } from './columns.js';
 import { BulkBar, SavedFilters } from './list-tools.js';
 
@@ -118,13 +121,13 @@ export function SearchBox({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <span className="relative w-56">
+    <span className="relative w-56 max-sm:w-full">
       <Icon name="search" className="absolute top-1/2 left-2.5 -translate-y-1/2 text-muted" />
       <Input
         ref={ref}
         type="search"
         role="searchbox"
-        className="h-8! pl-8"
+        className="h-8! pl-8 touch:h-11!"
         value={text}
         placeholder={t('list.search', lang)}
         aria-label={t('list.search', lang)}
@@ -264,12 +267,12 @@ export function FilterBar({
         return (
           <span
             key={`${i}-${f.field}`}
-            className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent"
+            className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent touch:py-2.5 touch:text-sm"
           >
             {chip}
             <button
               type="button"
-              className="rounded-full p-0.5 hover:bg-surface"
+              className="sd-tap rounded-full p-0.5 hover:bg-surface"
               aria-label={t('list.removeFilter', lang, { filter: chip })}
               onClick={() => onChange(removeFilter(query, i))}
             >
@@ -285,7 +288,7 @@ export function FilterBar({
       ) : null}
       {fields.length === 0 ? null : adding ? (
         <form
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:*:w-full"
           aria-label={t('list.addFilter', lang)}
           onSubmit={submit}
         >
@@ -404,9 +407,18 @@ function Skeleton() {
 /** Links between the list-like views of an object (shown when there is more than one). */
 export function ViewTabs({ tabs }: { tabs: ViewTab[] }) {
   const { lang } = useApp();
+  const row = useRef<HTMLElement>(null);
+  const path = useLocation().pathname;
+  // In a narrow window the row scrolls: show the open view's tab, not only the first ones.
+  useEffect(() => {
+    const el = row.current;
+    const tab = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && tab) el.scrollLeft = tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2;
+  }, [path, tabs.length]);
   if (tabs.length < 2) return null;
   return (
     <nav
+      ref={row}
       aria-label={t('view.tabs', lang)}
       className="relative flex gap-1 overflow-x-auto border-b border-border"
     >
@@ -417,7 +429,7 @@ export function ViewTabs({ tabs }: { tabs: ViewTab[] }) {
           end
           className={({ isActive }) =>
             cn(
-              '-mb-px shrink-0 border-b-2 px-3 py-1.5 text-sm whitespace-nowrap',
+              '-mb-px inline-flex min-w-11 shrink-0 items-center justify-center border-b-2 px-3 py-1.5 text-sm whitespace-nowrap touch:min-h-11',
               isActive
                 ? 'border-accent text-accent'
                 : 'border-transparent text-muted hover:text-text',
@@ -434,6 +446,9 @@ export function ViewTabs({ tabs }: { tabs: ViewTab[] }) {
 /** The default list of an object (D-043): filter bar, sortable table, paging; state in the URL. */
 export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string }) {
   const { model, source, me, lang } = useApp();
+  const phone = usePhone();
+  /** A phone shows the lesser list tools only when asked. */
+  const [tools, setTools] = useState(false);
   const object = def.name;
   const location = useLocation();
   const navigate = useNavigate();
@@ -573,6 +588,14 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   };
 
   const selected = Object.keys(selection).length;
+  /** Sorting without column headers (phone); of several keys the first one shows. */
+  const sortKey = new URLSearchParams(sorted).get('sort')?.split(',')[0] ?? '';
+  const sort = (vm?.columns ?? []).flatMap((c) =>
+    (['asc', 'desc'] as const).map((dir) => ({
+      key: dir === 'asc' ? c.field : `-${c.field}`,
+      text: `${c.label} ${dir === 'asc' ? '↑' : '↓'}`,
+    })),
+  );
   const filtered = parseFilters(query).length > 0 || searchOf(query) !== '';
   let body;
   if (q.isPending) body = <Skeleton />;
@@ -611,118 +634,166 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   } else if (vm) {
     const from = vm.rows.length ? vm.offset + 1 : 0;
     const to = vm.offset + vm.rows.length;
-    body = (
+    const cards = (
       <>
-        <div
+        {selected ? (
+          <label className="flex min-h-11 items-center gap-3 px-3 text-sm">
+            <Checkbox
+              aria-label={t('list.selectAll', lang)}
+              checked={table.getIsAllRowsSelected()}
+              onCheckedChange={(v) => table.toggleAllRowsSelected(v)}
+            />
+            <span aria-hidden>{t('list.selectAll', lang)}</span>
+          </label>
+        ) : null}
+        <RecordCards
+          label={vm.title}
+          columns={vm.columns}
+          rows={vm.rows}
           className={cn(
-            // relative: screen-reader-only text in cells stays inside the scroll box.
-            'relative overflow-x-auto rounded-sd border border-border bg-surface',
+            'rounded-sd border border-border bg-surface px-3',
             q.isPlaceholderData && 'opacity-60',
           )}
-        >
-          <table
+          lead={(r) => (
+            <Checkbox
+              aria-label={t('list.selectRow', lang, { name: r.cells[0]?.text ?? '' })}
+              checked={selection[r.id] === true}
+              onCheckedChange={(v) => table.getRow(r.id).toggleSelected(v)}
+            />
+          )}
+          value={(r, c, cell) =>
+            cell.widget || c.type === 'attachment' ? (
+              <CellView
+                column={c}
+                cell={cell}
+                first={false}
+                href={r.href}
+                object={vm.object}
+                id={r.id}
+              />
+            ) : undefined
+          }
+        />
+      </>
+    );
+    body = (
+      <>
+        {phone ? (
+          cards
+        ) : (
+          <div
             className={cn(
-              'w-full border-collapse',
-              vm.density === 'compact' ? 'text-xs' : 'text-sm',
+              // relative: screen-reader-only text in cells stays inside the scroll box.
+              'relative overflow-x-auto rounded-sd border border-border bg-surface',
+              q.isPlaceholderData && 'opacity-60',
             )}
-            aria-label={vm.title}
-            data-density={vm.density}
           >
-            <thead className="bg-surface-2 text-left text-xs text-muted">
-              {table.getHeaderGroups().map((hg) => (
-                <tr key={hg.id}>
-                  {hg.headers.map((h) => {
-                    if (h.id === '_select') {
+            <table
+              className={cn(
+                'w-full border-collapse',
+                vm.density === 'compact' ? 'text-xs' : 'text-sm',
+              )}
+              aria-label={vm.title}
+              data-density={vm.density}
+            >
+              <thead className="bg-surface-2 text-left text-xs text-muted">
+                {table.getHeaderGroups().map((hg) => (
+                  <tr key={hg.id}>
+                    {hg.headers.map((h) => {
+                      if (h.id === '_select') {
+                        return (
+                          <th key={h.id} className="w-8 px-pad py-2">
+                            {flexRender(h.column.columnDef.header, h.getContext())}
+                          </th>
+                        );
+                      }
+                      const c = vm.columns.find((x) => x.field === h.id)!;
+                      const dir = sortOf(sorted, c.field);
+                      const width = widthOf(c.field);
                       return (
-                        <th key={h.id} className="w-8 px-pad py-2">
-                          {flexRender(h.column.columnDef.header, h.getContext())}
+                        <th
+                          key={h.id}
+                          ref={(el) => {
+                            headRefs.current[c.field] = el;
+                          }}
+                          style={width ? { width, minWidth: width, maxWidth: width } : undefined}
+                          className={cn(
+                            'relative px-pad py-2 font-medium whitespace-nowrap',
+                            c.align === 'right' && 'text-right',
+                          )}
+                          aria-sort={
+                            dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined
+                          }
+                        >
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 hover:text-text"
+                            onClick={() => go(toggleSort(sorted, c.field, !viewSort))}
+                          >
+                            {c.label}
+                            <span aria-hidden>
+                              {dir === 'asc' ? '↑' : dir === 'desc' ? '↓' : ''}
+                            </span>
+                          </button>
+                          <ResizeHandle
+                            name={c.label}
+                            width={() =>
+                              widthOf(c.field) ??
+                              headRefs.current[c.field]?.getBoundingClientRect().width ??
+                              0
+                            }
+                            onWidth={(px) => setWidth(c.field, px)}
+                          />
                         </th>
                       );
-                    }
-                    const c = vm.columns.find((x) => x.field === h.id)!;
-                    const dir = sortOf(sorted, c.field);
-                    const width = widthOf(c.field);
-                    return (
-                      <th
-                        key={h.id}
-                        ref={(el) => {
-                          headRefs.current[c.field] = el;
-                        }}
-                        style={width ? { width, minWidth: width, maxWidth: width } : undefined}
-                        className={cn(
-                          'relative px-pad py-2 font-medium whitespace-nowrap',
-                          c.align === 'right' && 'text-right',
-                        )}
-                        aria-sort={
-                          dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined
-                        }
-                      >
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 hover:text-text"
-                          onClick={() => go(toggleSort(sorted, c.field, !viewSort))}
-                        >
-                          {c.label}
-                          <span aria-hidden>{dir === 'asc' ? '↑' : dir === 'desc' ? '↓' : ''}</span>
-                        </button>
-                        <ResizeHandle
-                          name={c.label}
-                          width={() =>
-                            widthOf(c.field) ??
-                            headRefs.current[c.field]?.getBoundingClientRect().width ??
-                            0
+                    })}
+                  </tr>
+                ))}
+              </thead>
+              <tbody>
+                {table.getRowModel().rows.map((r, i) => (
+                  <tr
+                    key={r.id}
+                    ref={(el) => {
+                      rowRefs.current[i] = el;
+                    }}
+                    tabIndex={i === focus ? 0 : -1}
+                    aria-selected={r.getIsSelected()}
+                    className="cursor-pointer border-t border-border hover:bg-surface-2 focus:bg-accent-soft focus:outline-none"
+                    onFocus={() => setFocus(i)}
+                    onKeyDown={(e) => onRowKey(e, i, r.original)}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('button, a, [role="checkbox"]')) return;
+                      void navigate(r.original.href);
+                    }}
+                  >
+                    {r.getVisibleCells().map((cell) => {
+                      const c = vm.columns.find((x) => x.field === cell.column.id);
+                      const width = c && widthOf(c.field);
+                      return (
+                        <td
+                          key={cell.id}
+                          style={width ? { maxWidth: width } : undefined}
+                          className={cn(
+                            'px-pad whitespace-nowrap',
+                            pad,
+                            !!width && 'overflow-hidden text-ellipsis',
+                            c?.align === 'right' && 'text-right tabular-nums',
+                          )}
+                          onClick={
+                            cell.column.id === '_select' ? (e) => e.stopPropagation() : undefined
                           }
-                          onWidth={(px) => setWidth(c.field, px)}
-                        />
-                      </th>
-                    );
-                  })}
-                </tr>
-              ))}
-            </thead>
-            <tbody>
-              {table.getRowModel().rows.map((r, i) => (
-                <tr
-                  key={r.id}
-                  ref={(el) => {
-                    rowRefs.current[i] = el;
-                  }}
-                  tabIndex={i === focus ? 0 : -1}
-                  aria-selected={r.getIsSelected()}
-                  className="cursor-pointer border-t border-border hover:bg-surface-2 focus:bg-accent-soft focus:outline-none"
-                  onFocus={() => setFocus(i)}
-                  onKeyDown={(e) => onRowKey(e, i, r.original)}
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest('button, a, [role="checkbox"]')) return;
-                    void navigate(r.original.href);
-                  }}
-                >
-                  {r.getVisibleCells().map((cell) => {
-                    const c = vm.columns.find((x) => x.field === cell.column.id);
-                    const width = c && widthOf(c.field);
-                    return (
-                      <td
-                        key={cell.id}
-                        style={width ? { maxWidth: width } : undefined}
-                        className={cn(
-                          'px-pad whitespace-nowrap',
-                          pad,
-                          !!width && 'overflow-hidden text-ellipsis',
-                          c?.align === 'right' && 'text-right tabular-nums',
-                        )}
-                        onClick={
-                          cell.column.id === '_select' ? (e) => e.stopPropagation() : undefined
-                        }
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                        >
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <div className="flex items-center gap-2 text-sm text-muted">
           {selected ? null : <span className="hidden sm:inline">{t('list.keys', lang)}</span>}
           <nav
@@ -774,64 +845,101 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
       <ViewTabs tabs={tabs} />
       <div className="flex flex-wrap items-start gap-2">
         {searchFields(def).length ? <SearchBox query={query} onChange={go} /> : null}
-        <div className="flex-1">
+        <div className="flex-1 has-[form]:max-sm:basis-full">
           <FilterBar def={def} query={query} onChange={go} />
         </div>
-        {source.assignments ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            icon="assigned"
-            className={assignedToMe(query) ? 'border-accent bg-accent-soft text-accent' : undefined}
-            aria-pressed={assignedToMe(query)}
-            onClick={() => go(toggleAssigned(query))}
+        {phone && vm ? (
+          <NativeSelect
+            aria-label={t('list.sort', lang)}
+            className="max-w-40"
+            value={sort.some((x) => x.key === sortKey) ? sortKey : ''}
+            onChange={(e) => go(setSort(query, e.target.value))}
           >
-            {t('assign.mine', lang)}
-          </Button>
+            <option value="">{t('list.sort', lang)}</option>
+            {sort.map((x) => (
+              <option key={x.key} value={x.key}>
+                {x.text}
+              </option>
+            ))}
+          </NativeSelect>
         ) : null}
-        {vm ? (
-          <ColumnChooser
-            def={def}
-            columns={layout()}
-            density={draft.density ?? vm.density}
-            onChange={(d) => setDraft(d)}
-          />
-        ) : null}
-        {vm ? (
-          <SavedFilters
-            object={object}
-            vm={vm}
-            query={query}
-            draft={draft}
-            onApply={go}
-            onReset={() => setDraft({})}
-          />
-        ) : null}
-        {vm && source.exportUrl ? (
-          <Button asChild size="sm" variant="secondary">
-            <a
-              href={source.exportUrl(object, listQuery(model, object, query, view), {
-                format: 'csv',
-                columns: vm.columns
-                  .map((c) => c.field)
-                  .filter((n) => def.fields.some((f) => f.name === n && f.type !== 'table')),
-                lang,
-              })}
-              download
+        <Button
+          size="sm"
+          icon="more"
+          className="sm:hidden"
+          aria-label={t('list.tools', lang)}
+          aria-expanded={tools}
+          onClick={() => setTools((o) => !o)}
+        />
+        <div
+          className={cn(
+            'contents',
+            tools ? 'max-sm:flex max-sm:w-full max-sm:flex-wrap max-sm:gap-2' : 'max-sm:hidden',
+          )}
+        >
+          {source.assignments ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              icon="assigned"
+              className={
+                assignedToMe(query) ? 'border-accent bg-accent-soft text-accent' : undefined
+              }
+              aria-pressed={assignedToMe(query)}
+              onClick={() => go(toggleAssigned(query))}
             >
-              <Icon name="download" />
-              {t('list.export', lang)}
-            </a>
-          </Button>
-        ) : null}
-        {canCreate && source.importCsv ? (
-          <>
-            <Button size="sm" variant="secondary" icon="upload" onClick={() => setImporting(true)}>
-              {t('import.open', lang)}
+              {t('assign.mine', lang)}
             </Button>
-            <ImportDialog def={def} open={importing} onOpenChange={setImporting} />
-          </>
-        ) : null}
+          ) : null}
+          {vm ? (
+            <ColumnChooser
+              def={def}
+              columns={layout()}
+              density={draft.density ?? vm.density}
+              onChange={(d) => setDraft(d)}
+            />
+          ) : null}
+          {vm ? (
+            <SavedFilters
+              object={object}
+              vm={vm}
+              query={query}
+              draft={draft}
+              onApply={go}
+              onReset={() => setDraft({})}
+            />
+          ) : null}
+          {vm && source.exportUrl ? (
+            <Button asChild size="sm" variant="secondary">
+              <a
+                href={source.exportUrl(object, listQuery(model, object, query, view), {
+                  format: 'csv',
+                  columns: vm.columns
+                    .map((c) => c.field)
+                    .filter((n) => def.fields.some((f) => f.name === n && f.type !== 'table')),
+                  lang,
+                })}
+                download
+              >
+                <Icon name="download" />
+                {t('list.export', lang)}
+              </a>
+            </Button>
+          ) : null}
+          {canCreate && source.importCsv ? (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon="upload"
+                onClick={() => setImporting(true)}
+              >
+                {t('import.open', lang)}
+              </Button>
+              <ImportDialog def={def} open={importing} onOpenChange={setImporting} />
+            </>
+          ) : null}
+        </div>
       </div>
       {vm ? (
         <BulkBar def={def} vm={vm} ids={Object.keys(selection)} onDone={() => setSelection({})} />

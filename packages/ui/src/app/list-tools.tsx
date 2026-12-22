@@ -241,7 +241,7 @@ export function BulkBar({
       <div
         role="toolbar"
         aria-label={t('bulk.toolbar', lang)}
-        className="flex flex-wrap items-center gap-2 rounded-sd border border-border bg-surface-2 px-pad py-1.5 text-sm"
+        className="flex flex-wrap items-center gap-2 rounded-sd border border-border bg-surface-2 px-pad py-1.5 text-sm max-sm:sticky max-sm:bottom-0 max-sm:z-20"
       >
         <span>{t('list.selected', lang, { n: rows.length })}</span>
         {vm.bulk.length ? (
@@ -267,7 +267,7 @@ export function BulkBar({
             </NativeSelect>
             {fdef ? (
               <>
-                <div className="w-56">
+                <div className="w-56 max-sm:w-full">
                   <Widget
                     id="bulk-value"
                     field={fdef}

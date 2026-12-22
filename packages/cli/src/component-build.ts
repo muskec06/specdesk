@@ -27,11 +27,13 @@ async function exportNames(id: string): Promise<string[]> {
   return names.filter((n) => n !== 'default' && IDENT.test(n));
 }
 
-/** The @theme block of the UI's tokens, so app views use the same colors and radii. */
+/** The @theme block and own variants of the UI's tokens: the same colors, radii and `touch:`. */
 function themeBlock(): string {
   const ui = dirname(require.resolve('@specdesk/ui/package.json'));
   const css = readFileSync(join(ui, 'src/styles/tokens.css'), 'utf8');
-  return /@theme inline \{[^}]*\}/.exec(css)?.[0] ?? '';
+  // A variant ends with the first brace at the start of a line.
+  const variants = css.match(/^@custom-variant [\s\S]*?^\}/gm) ?? [];
+  return [...variants, /@theme inline \{[^}]*\}/.exec(css)?.[0] ?? ''].join('\n');
 }
 
 export interface ComponentBundle {

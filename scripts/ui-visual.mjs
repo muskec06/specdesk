@@ -164,7 +164,8 @@ try {
       for (const [name, path] of SCREENS) {
         if (path.startsWith('first:')) {
           await page.goto(`${base}${path.slice(6)}`);
-          await page.getByRole('table').getByRole('link').first().click();
+          // A table on a desktop, cards on a phone.
+          await page.locator('main :is(td, li) a').first().click();
           await page.getByRole('heading', { level: 1 }).first().waitFor();
         } else {
           await page.goto(`${base}${path}`);

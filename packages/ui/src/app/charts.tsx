@@ -57,7 +57,7 @@ const fit = (s: string, chars: number) =>
 function DataTable({ c, lang }: { c: ChartModel; lang: Lang }) {
   return (
     <details className="mt-1 text-xs">
-      <summary className="cursor-pointer text-muted">{t('chart.table', lang)}</summary>
+      <summary className="cursor-pointer text-muted touch:py-3.5">{t('chart.table', lang)}</summary>
       <table className="mt-1 w-full">
         <thead>
           <tr className="text-left text-muted">
@@ -88,6 +88,9 @@ function Bars({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
   // Labels where they fit: about 6px per character at 10px; otherwise every k-th label.
   const chars = Math.floor(slot / 6);
   const every = chars >= 4 ? 1 : Math.ceil(24 / slot);
+  // Long amounts would touch in narrow slots: then only the first highest bar has its value.
+  const roomy = Math.max(...c.points.map((p) => p.text.length)) <= chars;
+  const top = c.points.findIndex((p) => p.value === max);
   return (
     <>
       <line x1={PAD.left} x2={w - PAD.right} y1={base} y2={base} className="stroke-border" />
@@ -108,7 +111,7 @@ function Bars({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
               }
             />
             <path d={roundTop(x, base - h, bw, h)} fill={ONE_SERIES} pointerEvents="none" />
-            {slot >= 28 && h > 0 ? (
+            {slot >= 28 && h > 0 && (roomy || i === top) ? (
               <text
                 x={x + bw / 2}
                 y={base - h - 4}
@@ -116,7 +119,7 @@ function Bars({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
                 className="fill-text text-[10px] tabular-nums"
                 pointerEvents="none"
               >
-                {fit(p.text, chars + 2)}
+                {p.text}
               </text>
             ) : null}
             {i % every === 0 ? (

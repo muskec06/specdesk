@@ -6,6 +6,7 @@ import { Button } from '../components/button.js';
 import { Icon } from '../components/icon.js';
 import { t, type Lang } from '../i18n.js';
 import type { FormField } from '../model/views.js';
+import { usePhone } from './phone.js';
 import { Widget, editableField } from './widgets.js';
 
 type Row = Record<string, unknown>;
@@ -42,6 +43,7 @@ export function TableEditor({
   valueOf,
   lang,
 }: TableEditorProps) {
+  const phone = usePhone();
   const cols = (def.fields ?? []).filter((c) => !c.hidden);
   const vmRows = field.table?.rows ?? [];
   const set = (i: number, name: string, v: unknown) =>
@@ -56,6 +58,144 @@ export function TableEditor({
     next.splice(i + by, 0, r!);
     onChange(next);
   };
+  const isNumber = (j: number) => field.table?.columns[j]?.align === 'right';
+  const labelOf = (j: number) => field.table?.columns[j]?.label ?? cols[j]!.name;
+  /** The editor or value of one cell, with its error. */
+  const cellOf = (r: Row, i: number, j: number) => {
+    const c = cols[j]!;
+    const n = i + 1;
+    const id = `f-${field.name}-${i}-${c.name}`;
+    const cell = vmRows[i]?.cells[j];
+    const error = vmRows[i]?.issues[c.name];
+    return (
+      <>
+        {editableField(c) && !field.readonly ? (
+          <Widget
+            id={id}
+            field={c}
+            label={labelOf(j)}
+            ariaLabel={`${labelOf(j)} ${n}`}
+            value={r[c.name]}
+            text={cell?.text ?? ''}
+            error={error}
+            options={c.options?.map((o) => ({
+              value: o.value,
+              label: o.label[lang] ?? o.label['en'] ?? o.value,
+            }))}
+            onChange={(v) => set(i, c.name, v)}
+            onTitle={onTitle}
+            valueOf={(name) =>
+              def.fields?.some((x) => x.name === name) ? r[name] : valueOf?.(name)
+            }
+            lang={lang}
+          />
+        ) : (
+          <p
+            className={cn(
+              'flex min-h-row items-center px-1',
+              isNumber(j) && 'justify-end tabular-nums',
+            )}
+            aria-label={`${labelOf(j)} ${n}`}
+          >
+            {cell?.text || '—'}
+          </p>
+        )}
+        {error ? (
+          <p id={`${id}-error`} className="px-1 text-xs text-danger">
+            {error}
+          </p>
+        ) : null}
+      </>
+    );
+  };
+  /** Up, down and remove for row `i`. */
+  const rowActions = (i: number) => {
+    const n = i + 1;
+    return field.readonly ? null : (
+      <>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="px-1.5"
+          aria-label={t('table.up', lang, { n })}
+          disabled={i === 0}
+          onClick={() => move(i, -1)}
+        >
+          ↑
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="px-1.5"
+          aria-label={t('table.down', lang, { n })}
+          disabled={i === rows.length - 1}
+          onClick={() => move(i, 1)}
+        >
+          ↓
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="px-1.5"
+          aria-label={t('table.remove', lang, { n })}
+          onClick={() => onChange(rows.filter((_, j) => j !== i))}
+        >
+          <Icon name="close" />
+        </Button>
+      </>
+    );
+  };
+  const addRow = field.readonly ? null : (
+    <Button
+      size="sm"
+      icon="plus"
+      className="self-start"
+      onClick={() => onChange([...rows, newRow(def)])}
+    >
+      {t('table.add', lang)}
+    </Button>
+  );
+
+  // A phone has no room for columns: each row is a card with labelled values (faz-18/03).
+  if (phone)
+    return (
+      <div className="flex flex-col gap-2">
+        {rows.length === 0 ? (
+          <p className="rounded-sd border border-border p-3 text-center text-sm text-muted">
+            {t('table.empty', lang)}
+          </p>
+        ) : null}
+        <ol aria-labelledby={`f-${field.name}-label`} className="flex flex-col gap-2 empty:hidden">
+          {rows.map((r, i) => (
+            <li key={i} className="rounded-sd border border-border p-2 text-sm">
+              <div className="flex items-center">
+                <span className="flex-1 px-1 text-xs text-muted tabular-nums">#{i + 1}</span>
+                {rowActions(i)}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {cols.map((c, j) => (
+                  <div key={c.name} className={cn('min-w-0', !isNumber(j) && 'col-span-2')}>
+                    {/* The editor carries the name with the row number; this is for the eye. */}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'mb-1 block px-1 text-xs text-muted',
+                        isNumber(j) && 'text-right',
+                      )}
+                    >
+                      {labelOf(j)}
+                    </span>
+                    {cellOf(r, i, j)}
+                  </div>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ol>
+        {addRow}
+      </div>
+    );
+
   return (
     <div className="flex flex-col gap-2">
       <div className="relative overflow-x-auto rounded-sd border border-border">
@@ -66,12 +206,9 @@ export function TableEditor({
               {cols.map((c, j) => (
                 <th
                   key={c.name}
-                  className={cn(
-                    'px-2 py-1 font-medium',
-                    field.table?.columns[j]?.align === 'right' && 'text-right',
-                  )}
+                  className={cn('px-2 py-1 font-medium', isNumber(j) && 'text-right')}
                 >
-                  {field.table?.columns[j]?.label ?? c.name}
+                  {labelOf(j)}
                 </th>
               ))}
               <th className="w-24">
@@ -87,122 +224,29 @@ export function TableEditor({
                 </td>
               </tr>
             ) : null}
-            {rows.map((r, i) => {
-              const n = i + 1;
-              const vmRow = vmRows[i];
-              return (
-                <tr key={i} className="border-t border-border align-top">
-                  <td className="px-2 py-1 text-muted tabular-nums">
-                    <span className="flex h-row items-center">{n}</span>
-                  </td>
-                  {cols.map((c, j) => {
-                    const id = `f-${field.name}-${i}-${c.name}`;
-                    const cell = vmRow?.cells[j];
-                    const error = vmRow?.issues[c.name];
-                    const colLabel = field.table?.columns[j]?.label ?? c.name;
-                    return (
-                      <td
-                        key={c.name}
-                        className={cn(
-                          'px-1 py-1',
-                          field.table?.columns[j]?.align === 'right'
-                            ? 'min-w-20'
-                            : c.type === 'link'
-                              ? 'min-w-44'
-                              : 'min-w-32',
-                        )}
-                      >
-                        {editableField(c) && !field.readonly ? (
-                          <Widget
-                            id={id}
-                            field={c}
-                            label={colLabel}
-                            ariaLabel={`${colLabel} ${n}`}
-                            value={r[c.name]}
-                            text={cell?.text ?? ''}
-                            error={error}
-                            options={c.options?.map((o) => ({
-                              value: o.value,
-                              label: o.label[lang] ?? o.label['en'] ?? o.value,
-                            }))}
-                            onChange={(v) => set(i, c.name, v)}
-                            onTitle={onTitle}
-                            valueOf={(n) =>
-                              def.fields?.some((x) => x.name === n) ? r[n] : valueOf?.(n)
-                            }
-                            lang={lang}
-                          />
-                        ) : (
-                          <p
-                            className={cn(
-                              'flex min-h-row items-center px-1',
-                              field.table?.columns[j]?.align === 'right' &&
-                                'justify-end tabular-nums',
-                            )}
-                            aria-label={`${colLabel} ${n}`}
-                          >
-                            {cell?.text || '—'}
-                          </p>
-                        )}
-                        {error ? (
-                          <p id={`${id}-error`} className="px-1 text-xs text-danger">
-                            {error}
-                          </p>
-                        ) : null}
-                      </td>
-                    );
-                  })}
-                  <td className="px-1 py-2 whitespace-nowrap">
-                    {field.readonly ? null : (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="px-1.5"
-                          aria-label={t('table.up', lang, { n })}
-                          disabled={i === 0}
-                          onClick={() => move(i, -1)}
-                        >
-                          ↑
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="px-1.5"
-                          aria-label={t('table.down', lang, { n })}
-                          disabled={i === rows.length - 1}
-                          onClick={() => move(i, 1)}
-                        >
-                          ↓
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="px-1.5"
-                          aria-label={t('table.remove', lang, { n })}
-                          onClick={() => onChange(rows.filter((_, j) => j !== i))}
-                        >
-                          <Icon name="close" />
-                        </Button>
-                      </>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-t border-border align-top">
+                <td className="px-2 py-1 text-muted tabular-nums">
+                  <span className="flex h-row items-center">{i + 1}</span>
+                </td>
+                {cols.map((c, j) => (
+                  <td
+                    key={c.name}
+                    className={cn(
+                      'px-1 py-1',
+                      isNumber(j) ? 'min-w-20' : c.type === 'link' ? 'min-w-44' : 'min-w-32',
                     )}
+                  >
+                    {cellOf(r, i, j)}
                   </td>
-                </tr>
-              );
-            })}
+                ))}
+                <td className="px-1 py-2 whitespace-nowrap">{rowActions(i)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
-      {field.readonly ? null : (
-        <Button
-          size="sm"
-          icon="plus"
-          className="self-start"
-          onClick={() => onChange([...rows, newRow(def)])}
-        >
-          {t('table.add', lang)}
-        </Button>
-      )}
+      {addRow}
     </div>
   );
 }

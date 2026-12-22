@@ -18,7 +18,10 @@ from its screenshots (visual-out/, the `ui-visual` artifact) when a screen chang
 6. Contrast: text and controls pass WCAG AA in both modes, including accent text on its
    soft tint (auto: axe, zero issues of any impact; theme tokens step colors until they pass).
 7. Phone: no screen scrolls sideways; wide tables, tab rows and boards scroll in their own
-   box; cells do not wrap mid-value (auto: scroll width check).
+   box; cells do not wrap mid-value (auto: scroll width check). Every control has a touch area
+   of 44 px and none is covered (auto: `scripts/ui-phone.mjs`, all three examples; its
+   screenshots are in phone-out/, the `ui-phone` artifact). Lists are cards, the main form
+   actions stay at the bottom.
 8. Names: visible text is part of each control's accessible name; tables have headers
    (auto: axe).
 9. Motion: overlays, panels and notices enter in at most 180 ms and not at all with
@@ -39,6 +42,5 @@ from its screenshots (visual-out/, the `ui-visual` artifact) when a screen chang
 | dashboard | pass               | pass       | band subtitle contrast; compare table header         |
 | page      | pass               | pass       | —                                                    |
 
-Open: month calendar events are cut to a few letters on a phone (week view reads well);
-the example's logo has dark text that does not read on the dark sidebar (an app
+Open: the example's logo has dark text that does not read on the dark sidebar (an app
 asset, not the UI); charts are reviewed in 05c.

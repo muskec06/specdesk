@@ -6,7 +6,7 @@ import { cn } from '../cn.js';
 import { Icon } from './icon.js';
 
 const FIELD =
-  'w-full rounded-sd-sm border border-border bg-surface px-pad text-sm text-text placeholder:text-muted ' +
+  'w-full rounded-sd-sm border border-border bg-surface px-pad text-sm text-text placeholder:text-muted touch:text-base ' +
   'disabled:opacity-60 aria-[invalid=true]:border-danger';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -97,7 +97,7 @@ export function Select({
               <SelectPrimitive.Item
                 key={o.value}
                 value={o.value}
-                className="cursor-default rounded-sd-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-accent-soft"
+                className="cursor-default rounded-sd-sm px-2 py-1.5 text-sm outline-none touch:py-3 data-[highlighted]:bg-accent-soft"
               >
                 <SelectPrimitive.ItemText>{o.label}</SelectPrimitive.ItemText>
               </SelectPrimitive.Item>
@@ -124,7 +124,7 @@ export function Checkbox({ checked, onCheckedChange, disabled, id, ...aria }: Ch
       {...(checked === undefined ? {} : { checked })}
       {...(onCheckedChange ? { onCheckedChange: (c) => onCheckedChange(c === true) } : {})}
       {...(disabled === undefined ? {} : { disabled })}
-      className="inline-flex h-4 w-4 items-center justify-center rounded-[4px] border border-muted/60 bg-surface align-middle data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-accent-text"
+      className="sd-tap inline-flex h-4 w-4 items-center justify-center rounded-[4px] border border-muted/60 bg-surface align-middle data-[state=checked]:border-accent data-[state=checked]:bg-accent data-[state=checked]:text-accent-text"
       {...aria}
     >
       <CheckboxPrimitive.Indicator aria-hidden>

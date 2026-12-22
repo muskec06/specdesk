@@ -294,7 +294,7 @@ export function Comments({
         <Button size="sm" variant="primary" loading={busy} disabled={!draft.trim()} onClick={add}>
           {t('comments.add', lang)}
         </Button>
-        <span className="text-xs text-muted">{t('comments.keys', lang)}</span>
+        <span className="text-xs text-muted max-sm:hidden">{t('comments.keys', lang)}</span>
       </div>
       <Dialog
         open={removing !== null}

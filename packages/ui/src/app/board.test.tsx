@@ -69,6 +69,11 @@ const column = (name: string) => screen.getByRole('region', { name: new RegExp(`
 const cardsIn = (name: string) =>
   within(column(name))
     .queryAllByRole('button')
+    .filter(
+      (b) =>
+        b.hasAttribute('aria-roledescription') ||
+        !b.getAttribute('aria-label')?.startsWith('Move '),
+    )
     .map((b) => b.querySelector('span')?.textContent);
 const card = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}`) });
 
