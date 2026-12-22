@@ -1,5 +1,22 @@
 # Phase 16 — history
 
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01a-search-query](../steps/faz-16/01a-search-query.md) | done | d3e569d |
+| [01b-search-ui](../steps/faz-16/01b-search-ui.md) | done | bcbd899 |
+| [02a-search-api](../steps/faz-16/02a-search-api.md) | done | 951952b |
+| [02b-search-palette](../steps/faz-16/02b-search-palette.md) | done | 505e8e9 |
+| [03a-views-api](../steps/faz-16/03a-views-api.md) | done | 8350178 |
+| [03b-views-ui](../steps/faz-16/03b-views-ui.md) | done | 68af36f |
+| [04a-proposal-notices](../steps/faz-16/04a-proposal-notices.md) | done | 4d7e90b |
+| [04b-live-ticket](../steps/faz-16/04b-live-ticket.md) | done | e36c90c |
+| [05-search-eval](../steps/faz-16/05-search-eval.md) | done | 6334a47 |
+| [06-phase-16-close](../steps/faz-16/06-phase-16-close.md) | done | this commit |
+
+## Handoff notes
+
 Older handoff notes of Phase 16 (moved from STATUS.md).
 
 ### faz-16/01a-search-query — done (d3e569d)
@@ -40,3 +57,10 @@ Older handoff notes of Phase 16 (moved from STATUS.md).
 - Next step uses: nothing new; proposals code (core proposals.ts, ui proposals.tsx) for 16/04
 - Run: `npx vitest run packages/ui/src/app/columns.test.tsx`
 - Open: a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes (trim before adding)
+
+### faz-16/04a-proposal-notices — done (4d7e90b)
+- Has: core proposals.ts `notifyDeciders` (ProposalServices.notifier; members who pass `mayDecide`, one notice "X proposes …" → /_proposals; agent key owner included); server wires the app notifier (email with the outbox); ui proposals.tsx selection (checkbox, X key), toolbar "Approve N"/"Reject N", `useDecide().approveMany/rejectMany` (one call each, failures listed)
+- Next step uses: server live route (`/_live`, createLiveHub), auth.ts bearer handling, ui http source `live()`
+- Run: `npx vitest run packages/core/src/data/proposals.test.ts packages/ui/src/app/proposals.test.tsx`
+- Decision: D-189 (deciders notified at propose time; bulk decide is per-item calls)
+- Open: step 04 split into 04a/04b; a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes
