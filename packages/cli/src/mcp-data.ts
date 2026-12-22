@@ -11,6 +11,9 @@ import {
   createRecordService,
   createComments,
   createProposals,
+  createNotifier,
+  emailOutboxChannel,
+  inAppChannel,
   DataError,
   PlatformError,
   PLATFORM_CODES,
@@ -323,6 +326,10 @@ async function dataCall(
         const p = await createProposals(db, model, {
           records: (tx) => createRecordService(tx, model, { hooks }),
           comments: (tx) => createComments(tx, model),
+          // By email too when this process has the mail settings of `serve`.
+          notifier: createNotifier(
+            process.env['SMTP_URL'] ? [inAppChannel, emailOutboxChannel] : [inAppChannel],
+          ),
         }).propose(ctx, {
           object: o.name,
           operation: a.op as 'insert',

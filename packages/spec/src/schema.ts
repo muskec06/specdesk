@@ -38,6 +38,8 @@ export const RESERVED_FIELD_NAMES = [
   'idx',
   'record_name',
 ] as const;
+/** List query parameters: `?q=…` could not also filter a field with that name. */
+export const LIST_PARAMS = ['q', 'sort', 'limit', 'offset'] as const;
 /** Object names starting with this prefix belong to the platform. */
 export const RESERVED_OBJECT_PREFIX = 'sd_';
 /** Platform objects a link may point to (`to: user`); apps cannot define them. */

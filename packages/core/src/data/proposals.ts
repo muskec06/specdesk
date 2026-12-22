@@ -14,6 +14,7 @@ import { mayUpdate, readableRecord, recordTitle, userName } from './record-acces
 import type { Notifier } from '../notify/notify.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
+import { checkInput } from './validate.js';
 import { publishLive } from '../live/live.js';
 
 export type ProposalOperation = 'insert' | 'update' | 'transition' | 'comment';
@@ -269,6 +270,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       let owner: unknown = ctx.userId;
       if (op === 'insert') {
         if (input.id !== undefined) throw bad('id', 'an insert has no id');
+        checkInput(def, values, 'insert');
       } else {
         if (!input.id) throw bad('id', `${op} needs the record id`);
         const doc = await readableRecord(db, model, ctx, def, input.id);
@@ -276,6 +278,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
           if (!Number.isInteger(input.version))
             throw bad('version', 'update needs the version the change was made against');
           if (!Object.keys(values).length) throw bad('values', 'update needs values to change');
+          checkInput(def, values, 'update');
         }
         if (op === 'transition') {
           const t = def.workflow?.transitions.find((x) => x.name === input.transition);

@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { didYouMean, searchFields, type FieldType, type ObjectDef } from '@specdesk/spec';
+import {
+  LIST_PARAMS,
+  didYouMean,
+  searchFields,
+  type FieldType,
+  type ObjectDef,
+} from '@specdesk/spec';
 import { isUuid } from './uuid.js';
 
 /** Operators of the query language (D-031). `eq` is the plain `field=value` form. */
@@ -81,7 +87,7 @@ const SYSTEM: Record<string, ValueKind> = {
   version: 'int',
 };
 const TEXTUAL = new Set<ValueKind>(['text', 'longtext', 'select']);
-const RESERVED_PARAMS = new Set(['sort', 'limit', 'offset']);
+const RESERVED_PARAMS = new Set<string>(LIST_PARAMS);
 
 /** Fields a list may filter and sort on, with their value kind. */
 export function queryableFields(object: ObjectDef): Map<string, ValueKind> {

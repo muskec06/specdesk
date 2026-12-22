@@ -310,6 +310,24 @@ describe('specdesk mcp (database and data tools)', () => {
     expect((await call('data', { op: 'insert', object: 'supplier', values: {} })).text).toContain(
       'needs reason',
     );
+    // Refused at once, with the field names (faz-17/01).
+    const bad = await call('data', {
+      op: 'insert',
+      object: 'supplier',
+      values: { suplier_name: 'X' },
+      reason: 'r',
+    });
+    expect(bad.error).toBe(true);
+    expect(bad.text).toMatch(
+      /DA002 .*\n {2}hint: did you mean 'supplier_name'\? fields: supplier_n/,
+    );
+    // The people who may decide hear about it, as over the API.
+    const db = await createPgliteDb(pglite);
+    const notes = await db.query<{ title: string }>(
+      sql`SELECT title FROM sd_core.notifications WHERE link = '/_proposals'`,
+    );
+    await db.close();
+    expect(notes.map((n) => n.title)).toEqual([expect.stringMatching(/ proposes a new supplier$/)]);
     const page = (await call('render', { route: '/_proposals' })).text;
     expect(page).toMatch(/^\[proposals\] Agent proposals · open 1\n {2}Supplier · New Supplier · /);
     expect(page).toContain('    Name: Proposed Co\n    seen on an invoice');

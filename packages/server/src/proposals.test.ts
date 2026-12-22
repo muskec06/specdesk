@@ -84,6 +84,16 @@ describe('proposals API (faz-15/05a)', () => {
     expect(p.statusCode).toBe(201);
     expect(p.json().data).toMatchObject({ status: 'open', operation: 'update', base_version: 1 });
     const bad = await call('bot', 'POST', '/_proposals', { object: 'supplier', operation: 'x' });
+    const unknown = await call('bot', 'POST', '/_proposals', {
+      object: 'supplier',
+      operation: 'insert',
+      values: { name: 'X' },
+      reason: 'r',
+    });
+    expect(unknown.statusCode).toBe(422);
+    expect(unknown.json()).toMatchObject({
+      errors: [{ target: 'supplier.name', code: 'DA002', hint: expect.stringMatching(/fields: /) }],
+    });
     expect(bad.statusCode).toBe(422);
     const list = await call('ada', 'GET', `/_proposals?object=supplier&id=${supplier}`);
     expect(list.json().data).toHaveLength(1);

@@ -266,4 +266,46 @@ describe('proposals (faz-15/05a)', () => {
     expect(await notices(ctx.ria)).not.toContain('BOB proposes a new supplier /_proposals');
     expect(await notices(ctx.ada)).not.toContain('BOB proposes a new supplier /_proposals');
   });
+
+  it('refuses values that can never be applied, naming the fields (faz-17/01)', async () => {
+    const before = (await p.list(ctx.bob, { status: 'all', limit: 200 })).length;
+    const propose = (object: string, values: Record<string, unknown>, id?: string) =>
+      p
+        .propose(ctx.bot, {
+          object,
+          operation: id ? 'update' : 'insert',
+          ...(id ? { id, version: 1 } : {}),
+          values,
+          reason: 'r',
+        })
+        .then(
+          () => 'ok',
+          (e: Error & { hint?: string }) => `${e.message}${e.hint ? ` | ${e.hint}` : ''}`,
+        );
+    expect(await propose('supplier', { taxid: 'TX-1' }, supplier)).toBe(
+      "supplier.taxid DA002 unknown field 'taxid' | did you mean 'tax_id'? fields: supplier_name, tax_id, email, phone, website, address, payment_terms_days, active",
+    );
+    expect(await propose('supplier', { email: 'x', payment_terms_days: 'soon' }, supplier)).toBe(
+      "supplier.email DV007 'email' is not a valid email\nsupplier.payment_terms_days DV002 'payment_terms_days' must be a number, got string",
+    );
+    expect(await propose('supplier', { tax_id: 'TX-5' })).toBe(
+      "supplier.supplier_name DV001 'supplier_name' is required",
+    );
+    expect(await propose('item', { last_price: 5 }, supplier)).toMatch(/DA003/); // not an item
+    const order = { supplier: 'Acme', order_date: '2027-01-01' };
+    expect(await propose('purchase_order', { ...order, lines: [{ itm: 'X' }] })).toMatch(
+      /^purchase_order\.lines\[0\]\.itm DA002 .*did you mean 'item'\?/,
+    );
+    expect(await propose('purchase_order', { ...order, status: 'approved', lines: [] })).toMatch(
+      /purchase_order\.status DV014/,
+    );
+    expect(await propose('purchase_request', { subject: 'S', estimated_total: 5 })).toMatch(
+      /estimated_total DV009/,
+    );
+    expect((await p.list(ctx.bob, { status: 'all', limit: 200 })).length).toBe(before);
+    // A link by key is looked up on approval: it may name a record proposed just before.
+    expect(await propose('item', { item_code: 'I', item_name: 'I', default_supplier: 'New' })).toBe(
+      'ok',
+    );
+  });
 });

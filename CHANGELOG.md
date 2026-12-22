@@ -50,6 +50,14 @@ Phase 16 (search and views):
 - A search box above every list (`/` focuses it, Esc clears it); link pickers search with
   `q=` too.
 
+Phase 17 (third reference app):
+
+- A proposal whose values cannot fit the spec (unknown field, wrong type, missing required
+  field) is refused when it is made, naming the fields; proposals made through MCP now also
+  notify the people who may decide.
+- **Breaking:** fields named `q`, `sort`, `limit` or `offset` are refused by `specdesk check`
+  (SD032), as lists read those parameters themselves. Rename them with `renamed_from`.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

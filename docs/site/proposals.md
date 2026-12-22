@@ -38,7 +38,10 @@ POST /api/v1/_proposals
 | `comment`    | `id`, `values: {"body": "…"}`                |
 
 The proposer must be able to read the object and the record. The reason (up to 1000
-characters) is required. Values are checked when the change is applied, not when proposed.
+characters) is required. `insert` and `update` values are checked against the spec at once: an
+unknown field, a wrong type or a missing required field is refused, and the answer names the
+fields. What depends on data is checked when the change is applied: permissions, links, unique
+values, hooks and the version. A link may be written as a key (a name or unique value).
 
 ## In the app
 

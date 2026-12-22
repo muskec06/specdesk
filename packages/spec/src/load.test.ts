@@ -109,6 +109,22 @@ describe('diagnostic format', () => {
   });
 });
 
+describe('list parameters as field names (faz-17/01)', () => {
+  it('refuses q, sort, limit and offset, but not in a child table', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/task.yaml',
+        text: 'object: task\nfields:\n  q: text\n  limit: int\n  rows: { type: table, fields: { sort: int } }\n',
+      },
+    ]);
+    expect(r.diagnostics.map(formatDiagnostic)).toEqual([
+      "objects/task.yaml:3 SD032 field name 'q' is a list parameter\n  hint: lists read ?q= themselves; rename it (renamed_from: q keeps the data)",
+      "objects/task.yaml:4 SD032 field name 'limit' is a list parameter\n  hint: lists read ?limit= themselves; rename it (renamed_from: limit keeps the data)",
+    ]);
+  });
+});
+
 describe('platform objects', () => {
   it('allows links to user and refuses an object named user', () => {
     const r = loadSpec([

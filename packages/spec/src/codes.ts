@@ -76,7 +76,7 @@ export const CODES = {
     title: 'reserved name',
     hint: 'rename it; the platform defines this name itself',
     explain:
-      "The platform adds some fields to every record (id, tenant_id, created_at, ...) and owns object names starting with 'sd_'. Pick another name.\nExample: field 'id' -> 'code'",
+      "The platform adds some fields to every record (id, tenant_id, created_at, ...) and owns object names starting with 'sd_'. A field also cannot be named like a list parameter (q, sort, limit, offset), except in a child table. Pick another name.\nExample: field 'id' -> 'code'",
   },
   SD033: {
     title: 'duplicate key or option',

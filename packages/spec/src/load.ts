@@ -19,6 +19,7 @@ import {
   FIELD_TYPES,
   HOOK_EVENTS,
   OPERATIONS,
+  LIST_PARAMS,
   RESERVED_FIELD_NAMES,
   RESERVED_OBJECT_PREFIX,
   BUILTIN_OBJECTS,
@@ -87,6 +88,7 @@ interface Extension {
 }
 
 const RESERVED = new Set<string>(RESERVED_FIELD_NAMES);
+const PARAMS = new Set<string>(LIST_PARAMS);
 const DATE_TOKENS = new Set(['YYYY', 'YY', 'MM', 'DD']);
 
 /** Loads, validates and normalizes a set of spec files. Pure: no file system access. */
@@ -322,6 +324,12 @@ function parseFields(
     if (!isName(name)) src.diag('SD014', path, `invalid field name '${name}'`, { key: true });
     else if (RESERVED.has(name))
       src.diag('SD032', path, `field name '${name}' is reserved`, { key: true });
+    // Child table fields are never list parameters.
+    else if (!inTable && PARAMS.has(name))
+      src.diag('SD032', path, `field name '${name}' is a list parameter`, {
+        key: true,
+        hint: `lists read ?${name}= themselves; rename it (renamed_from: ${name} keeps the data)`,
+      });
 
     const v = typeof value === 'string' ? { type: value } : value;
     if (!isPlainObject(v)) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { defaultValue, isFileRef, type Field, type ObjectDef } from '@specdesk/spec';
-import { isUuid } from './uuid.js';
+import { defaultValue, didYouMean, isFileRef, type Field, type ObjectDef } from '@specdesk/spec';
+import { DataError } from './errors.js';
+import { isUuid, uuidv7 } from './uuid.js';
 
 export const VALIDATION_CODES = {
   DV001: { title: 'value required', hint: 'give a value; required fields cannot be empty' },
@@ -339,4 +340,50 @@ export function validateRecord(
   for (const k of Object.keys(input)) if (!known.has(k)) out.values[k] = input[k];
   checkFields(object.fields, input, object.name, mode, opts, out, out.values);
   return out;
+}
+
+/**
+ * Checks input against the spec alone, before it is stored for later (a proposal, faz-17/01):
+ * throws DA002 for the first unknown field, else a ValidationError with every issue. Whether
+ * links exist is left to the write itself; a link may still be a key (D-135 looks it up then).
+ */
+export function checkInput(
+  def: ObjectDef,
+  input: Record<string, unknown>,
+  mode: 'insert' | 'update',
+): void {
+  const placeholder = uuidv7();
+  const keyed = (
+    fields: readonly Field[],
+    row: Record<string, unknown>,
+    at: string,
+    sub = false,
+  ) => {
+    const out: Record<string, unknown> = { ...row };
+    for (const [k, v] of Object.entries(row)) {
+      if (sub && (k === 'id' || k === 'idx')) continue;
+      const f = fields.find((x) => x.name === k);
+      if (!f) {
+        const names = fields
+          .filter((x) => !x.readonly && x.computed === undefined && x.type !== 'attachment')
+          .map((x) => x.name);
+        const guess = didYouMean(k, names);
+        throw new DataError(`${at}.${k}`, 'DA002', `unknown field '${k}'`, {
+          hint: `${guess ? `${guess} ` : ''}fields: ${names.join(', ')}`,
+        });
+      }
+      if (f.type === 'link' && typeof v === 'string' && v.trim() && f.to !== 'user')
+        out[k] = placeholder;
+      if (f.type === 'table' && Array.isArray(v))
+        out[k] = v.map((r: unknown, i) => {
+          const at2 = `${at}.${k}[${i}]`;
+          if (typeof r !== 'object' || r === null || Array.isArray(r))
+            throw new DataError(at2, 'DA015', 'a row must be an object of field values');
+          return keyed(f.fields ?? [], r as Record<string, unknown>, at2, true);
+        });
+    }
+    return out;
+  };
+  const { issues } = validateRecord(def, keyed(def.fields, input, def.name), mode);
+  if (issues.length) throw new ValidationError(issues);
 }
