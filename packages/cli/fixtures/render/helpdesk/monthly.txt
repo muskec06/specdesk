@@ -1,0 +1,5 @@
+[report ticket.monthly] Tickets per category and month · 2 group(s)
+| Category | Created  | Tickets | Resolved in time % | Average hours to resolve |
+| NAM-005  | Jan 2027 |       1 |                  — |                        — |
+| (none)   | Jan 2027 |       4 |                  — |                        — |
+| Total    |          |       5 |                  — |                        — |

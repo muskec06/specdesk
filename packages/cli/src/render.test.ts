@@ -55,6 +55,34 @@ const CASES: [string, string[]][] = [
   ['item-form-approver', ['/item/@2', '--as', 'approver']],
 ];
 
+/** The third app (faz-17/04c1): row and field rules, dynamic filters, a colored board. */
+const HELPDESK: [string, string[]][] = [
+  ['nav', ['/']],
+  ['home', ['/p/home']],
+  ['tickets', ['/ticket']],
+  ['ticket-new-requester', ['/ticket/new', '--as', 'requester']],
+  ['ticket', ['/ticket/@1']],
+  ['board', ['/ticket/views/board']],
+  ['mine', ['/ticket/views/mine']],
+  ['monthly', ['/ticket/views/monthly']],
+  ['articles-requester', ['/article', '--as', 'requester']],
+];
+
+describe('specdesk render --text examples/helpdesk', () => {
+  it.each(HELPDESK)(
+    '%s',
+    async (name, args) => {
+      const app = fileURLToPath(new URL('../../../examples/helpdesk', import.meta.url));
+      const r = await run(['render', '--text', app, ...args]);
+      expect(r.stderr).toBe('');
+      const file = join(FIXTURES, 'helpdesk', `${name}.txt`);
+      if (UPDATE) writeFileSync(file, `${r.stdout}\n`);
+      expect(`${r.stdout}\n`).toBe(readFileSync(file, 'utf8'));
+    },
+    30_000,
+  );
+});
+
 describe('specdesk render --text', () => {
   it.each(CASES)(
     '%s',

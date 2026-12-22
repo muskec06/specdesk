@@ -15,6 +15,7 @@ import {
   inAppChannel,
   SAMPLE_NOW,
   sampleData,
+  ident,
   sql,
   toPhysical,
   type Ctx,
@@ -107,7 +108,15 @@ async function sampleDb(model: SpecModel): Promise<{ db: Db; ctx: Ctx }> {
   const records = createRecordService(db, model);
   const ctx: Ctx = { tenantId: tenant.id, userId: user.id };
   await sampleData(records, model, ctx);
-  // Activity times are the sample clock, so renders do not change from run to run.
+  // Record and activity times are the sample clock (records keep their order), so renders do
+  // not change from run to run.
+  const physical = toPhysical(model);
+  for (const x of physical.tables.filter((t) => !t.parent)) {
+    const t = ident(physical.schema, x.name);
+    const at = sql`${SAMPLE_NOW}::timestamptz`;
+    await db.query(sql`UPDATE ${t} SET
+      created_at = ${at} + (created_at - (SELECT min(created_at) FROM ${t})), updated_at = ${at}`);
+  }
   await db.query(sql`UPDATE sd_core.audit SET at = ${SAMPLE_NOW}`);
   // Sample inbox: two notifications about the first records of the first workflow object.
   const wf = model.objects.find((o) => o.workflow);

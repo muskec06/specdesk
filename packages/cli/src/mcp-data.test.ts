@@ -159,6 +159,10 @@ describe('specdesk mcp (database and data tools)', () => {
     expect((await call('data', { op: 'get', object: '*', id: 'x' })).text).toMatch(
       /^mcp object \* works with list only/,
     );
+    // Users, for links to them (faz-17/04c1).
+    const users = await call('data', { op: 'list', object: 'user' });
+    expect(users.text).toMatch(/^1 total\n[0-9a-f-]{36} agent@example\.com Agent$/);
+    expect((await call('data', { op: 'insert', object: 'user', values: {} })).error).toBe(true);
   }, 60_000);
 
   it('scaffolds an object with a workflow and a hook, then runs it', async () => {
@@ -198,8 +202,9 @@ describe('specdesk mcp (database and data tools)', () => {
       id: job.text.split(' ')[0],
       name: 'done',
       version: 1,
+      values: { hours: 3 },
     });
-    expect(done.text).toMatch(/ v2 .*status=done$/);
+    expect(done.text).toMatch(/ v3 .*hours=3 status=done$/);
     expect(
       (await call('scaffold', { kind: 'object', object: 'x', fields: 'a:nope' })).text,
     ).toContain('SC001');

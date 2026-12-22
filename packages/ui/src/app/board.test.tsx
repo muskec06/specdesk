@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadBoardView } from '../model/board.js';
+import { navGroups, navigation } from '../model/views.js';
 import { SourceError, type DocLike } from '../model/source.js';
 import { fakeSource, type FakeSource } from '../testing/fake-source.js';
 import { renderBoard } from '../text/render.js';
@@ -102,6 +103,30 @@ describe('kanban board', () => {
       '  - Nut · N-8',
       '-- Kilogram (1/1) --',
     ]);
+  });
+
+  it('marks cards by color_by with a color and its label', async () => {
+    const views = model.views!.map((v) =>
+      v.object === 'item' && v.name === 'units' && v.type === 'kanban'
+        ? { ...v, color_by: 'unit', card: ['item_code', 'unit'] }
+        : v,
+    );
+    const source = setup('/item/views/units');
+    const o = { lang: 'en' as const, roles: ['buyer'] };
+    const vm = await loadBoardView(source, { ...model, views }, 'item', 'units', '', o);
+    expect(vm.columns[1]!.cards[0]).toMatchObject({ color: 1, colorLabel: 'Kilogram' });
+    // The mark says the value: the field is not repeated among the card's fields.
+    expect(vm.columns[1]!.cards[0]!.fields.map((f) => f.field)).toEqual(['item_code']);
+    expect(renderBoard(vm)).toContain('  - Bolt · [Pieces] · B-10');
+  });
+
+  it('leaves hidden objects out of the menu only', () => {
+    const names = (m: typeof model) =>
+      navGroups(m, { lang: 'en', roles: ['buyer'] }).flatMap((g) => g.items.map((i) => i.object));
+    expect(names(model)).toContain('item');
+    const hidden = { ...model, hidden: ['item'] };
+    expect(names(hidden)).not.toContain('item');
+    expect(navigation(hidden, { lang: 'en' }).map((i) => i.object)).toContain('item');
   });
 
   it('moves a card by pointer drag with a versioned PATCH', async () => {

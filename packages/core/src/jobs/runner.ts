@@ -11,6 +11,7 @@ import type { Db } from '../db/types.js';
 import type { Trace } from '../db/trace.js';
 import { createRecordService, type Ctx } from '../data/records.js';
 import { uuidv7 } from '../data/uuid.js';
+import { hookRecords } from '../hooks/records.js';
 import type { HookRecords, Hooks } from '../hooks/types.js';
 import { createNotifier, membersWithRole, type Notifier } from '../notify/notify.js';
 
@@ -102,13 +103,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
         notifier,
       });
       const ctx: Ctx = { tenantId };
-      const records: HookRecords = {
-        get: (ob, id) => svc.get(ctx, ob, id),
-        list: (ob, q) => svc.list(ctx, ob, q),
-        insert: (ob, input) => svc.insert(ctx, ob, input, { system: true }),
-        update: (ob, id, patch) => svc.update(ctx, ob, id, patch, { system: true }),
-        remove: (ob, id, v) => svc.remove(ctx, ob, id, v),
-      };
+      const records = hookRecords(svc, ctx);
       await fn({
         tenantId,
         now,

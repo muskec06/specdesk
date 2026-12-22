@@ -20,7 +20,8 @@ views:
     type: kanban
     label: Board
     group_by: status
-    card: [priority, customer, due_at]
+    color_by: priority
+    card: [customer, due_at]
   queue:
     type: list
     label: Unassigned queue

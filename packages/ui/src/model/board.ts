@@ -25,6 +25,9 @@ export interface BoardCard {
   title: string;
   /** The view's `card` fields, formatted; attachments also carry their files. */
   fields: { field: string; label: string; text: string; files?: unknown }[];
+  /** Index of the `color_by` option (categorical order) and its label. */
+  color?: number;
+  colorLabel?: string;
   /** Workflow boards: target column → transition the user may run now (D-074). */
   moves?: Record<string, string>;
 }
@@ -85,7 +88,11 @@ export function boardView(
   const v = boardDef(model, object, view);
   const group = def.fields.find((f) => f.name === v.group_by)!;
   const fmt = fmtOf(model, o, titles);
-  const cardFields = (v.card ?? []).map((n) => fieldOf(def, n, o.lang));
+  const colorField = v.color_by ? def.fields.find((f) => f.name === v.color_by) : undefined;
+  // The color mark already says its field's value.
+  const cardFields = (v.card ?? [])
+    .filter((n) => n !== colorField?.name)
+    .map((n) => fieldOf(def, n, o.lang));
   const workflow = def.workflow?.field === group.name;
   const now = o.now ?? new Date();
   const card = (d: DocLike): BoardCard => {
@@ -101,6 +108,11 @@ export function boardView(
         ...(f.type === 'attachment' && d[f.name] ? { files: d[f.name] } : {}),
       })),
     };
+    const ci = colorField?.options?.findIndex((x) => x.value === d[colorField.name]) ?? -1;
+    if (ci >= 0) {
+      c.color = ci;
+      c.colorLabel = label(colorField!.options![ci]!.label, o.lang);
+    }
     if (workflow) {
       c.moves = {};
       for (const { transition: t, blockers } of transitionsFrom(def, d, o, now))

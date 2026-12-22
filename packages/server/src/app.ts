@@ -872,12 +872,23 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
               'AP002',
               'a transition needs the record version',
             );
+          const { values } = body;
+          if (
+            values !== undefined &&
+            (typeof values !== 'object' || !values || Array.isArray(values))
+          )
+            throw new ApiError(
+              `${def.name}.values`,
+              'AP002',
+              'values is an object of field values',
+            );
           const doc = await records.transition(
             req.ctx,
             def.name,
             req.params.id,
             req.params.name,
             version,
+            values === undefined ? {} : { values: values as Record<string, unknown> },
           );
           return sendDoc(reply, doc);
         },

@@ -36,7 +36,7 @@ naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
 permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created); roles from app.yaml if declared; a field's read, write: [roles] limit it further
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save
 views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
-hooks: {before_save|after_save|before_delete|after_delete: name}: export function name(ctx, doc, prev) in hooks/<object>.ts
+hooks: {before_save|after_save|before_delete|after_delete: name}: name in hooks/<object>.ts; ctx API: schema hooks
 query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset
 names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
 reserved field names: id, tenant_id, created_at, updated_at, created_by, updated_by, deleted_at, version, parent_id, idx, record_name; object prefix: sd_
@@ -48,17 +48,17 @@ reserved field names: id, tenant_id, created_at, updated_at, created_by, updated
 views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names list/form replace the defaults; others at /<object>/views/<name>
   list: label, columns, sort, filter, page_size
   form: label, layout, rules, related
-  kanban: label, group_by*, card, filter, limits
+  kanban: label, group_by*, color_by, card, filter, limits
   calendar: label, date_field*, end_field, color_by, filter
   master_detail: label, columns, sort, filter
   report: label, filter, group_by, measures, sort, totals, chart
   print: label, title, header, sections, tables, totals, footer
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
   form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]
-  kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime
+  kanban group_by, color_by: select field; date_field/end_field: date|datetime
   print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | {measure, label}]; table.field: child rows; sort: group|measure
-views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>
+views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>; page home is the start screen
   blocks: one kind key each, every setting inside it: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, limit} | links: [{label, to}]
   timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group} | activity: {object, limit}
   image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}

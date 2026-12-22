@@ -364,7 +364,7 @@ export function navigation(model: SpecModel, o: ViewOptions): NavItem[] {
 
 /** Navigation in menu groups (views/_app.yaml), unlisted readable objects last (D-052). */
 export function navGroups(model: SpecModel, o: ViewOptions): NavGroup[] {
-  const items = navigation(model, o);
+  const items = navigation(model, o).filter((i) => !model.hidden?.includes(i.object));
   if (!model.menu) return [{ items }];
   const by = new Map(items.map((i) => [i.object, i]));
   const used = new Set<string>();

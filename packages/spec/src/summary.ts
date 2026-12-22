@@ -71,7 +71,7 @@ export function schemaSummary(): string {
     `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops, only: own, where: <filter>} (own: rows they created); roles from app.yaml if declared; a field's read, write: [roles] limit it further`,
     'links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save',
     'views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow',
-    'hooks: {before_save|after_save|before_delete|after_delete: name}: export function name(ctx, doc, prev) in hooks/<object>.ts',
+    'hooks: {before_save|after_save|before_delete|after_delete: name}: name in hooks/<object>.ts; ctx API: schema hooks',
     QUERY_SYNTAX,
     'names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data',
     `reserved field names: ${RESERVED_FIELD_NAMES.join(', ')}; object prefix: ${RESERVED_OBJECT_PREFIX}`,
@@ -86,10 +86,10 @@ export function viewsSummary(): string {
     ...types,
     '  form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}',
     '  form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]',
-    '  kanban group_by and calendar color_by: select field; date_field/end_field: date|datetime',
+    '  kanban group_by, color_by: select field; date_field/end_field: date|datetime',
     '  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}',
     `  report group_by: [<field> | <date>:<unit> | a|-b] (max ${REPORT_MAX_GROUPS}; a|-b: per side); measures: [<measure>[ where|minus <filter>] | {measure, label}]; table.field: child rows; sort: group|measure`,
-    'views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; pages: {<name>: {type: dashboard|page, label, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>',
+    'views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>; page home is the start screen',
     `  blocks: one kind key each, every setting inside it: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: ${CHARTS.join('|')}, group: field, by: unit if group is a date, measure} | list: {object, view, filter, limit} | links: [{label, to}]`,
     '  timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group} | activity: {object, limit}',
     '  image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}',
@@ -116,5 +116,28 @@ export function workflowSummary(): string {
     'run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers',
     'app.yaml jobs: {<name>: {cron: "m h dom mon dow" (UTC), hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant',
     'example: approve: {from: pending, to: approved, roles: [approver], if: total > 0, set: {approved_by: $user, approved_at: now()}}',
+  ].join('\n');
+}
+
+/** What a hook function can call: `specdesk schema hooks` (faz-17/04c1). */
+export function hooksSummary(): string {
+  return [
+    'object key hooks: {before_save|after_save|before_delete|after_delete: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
+    "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",
+    '  export function <name>(ctx: HookContext, doc: HookDoc, prev?: HookDoc): void | Promise<void>',
+    '  before_save: doc is the whole record to be written, change its fields in place; prev: the stored record on update (undefined on insert)',
+    '  after_save, transition: doc is the saved record; write it with ctx.records.update (runs the save hooks again)',
+    'ctx: tenantId, userId, roles, now (Date), object, event, transition',
+    "ctx.fail(field, 'XX001', message): stops the write with a field error",
+    'ctx.notify({user: id} | {role: name}, title): inbox message about this record',
+    'ctx.attachPdf(field, {view, lang, paper, name}): files the print as PDF (after_save, transition)',
+    'ctx.records: same transaction, all permissions, may set readonly fields; all calls are async',
+    '  get(object, id) -> record | undefined',
+    "  list(object, {filter: {status: 'open', owner: null}, where: [{field, op: eq|ne|gt|gte|lt|lte|like|in|null, value}], sort: {field, dir: asc|desc}, limit, offset}) -> {rows, total}; limit 50, max 500; rows have no child tables",
+    '  insert(object, {field: value}) -> record',
+    '  update(object, id, {version: rec.version, field: value}) -> record; the version is required',
+    '  remove(object, id)',
+    'record: id, record_name, version, created_at, created_by and its fields; links are ids, dates ISO strings, decimal and money strings ("12.50"), tables arrays',
+    'jobs: export async function <name>(ctx) in hooks/_jobs.ts; ctx: tenantId, now, job, records, notify(to, title, {object, id})',
   ].join('\n');
 }

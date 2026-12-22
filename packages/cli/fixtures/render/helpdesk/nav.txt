@@ -1,0 +1,15 @@
+[app helpdesk]
+Support:
+  - Ticket /ticket
+  - Board /ticket/views/board
+  - Unassigned queue /ticket/views/queue
+  - My open tickets /ticket/views/mine
+  - Overdue /ticket/views/overdue
+  - Due dates /ticket/views/calendar
+  - Tickets per category and month /ticket/views/monthly
+Knowledge:
+  - Article /article
+Setup:
+  - Customer /customer
+  - Contact /contact
+  - Category /category

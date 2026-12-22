@@ -82,12 +82,12 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       case 'list':
       case 'master_detail':
         return n.noFilter(v.filter) ? undefined : reduce(v.object, v, ['columns']);
-      case 'kanban':
-        return n.no(v.group_by) || n.noFilter(v.filter)
-          ? undefined
-          : v.card
-            ? { ...v, card: n.keep(v.card) }
-            : v;
+      case 'kanban': {
+        if (n.no(v.group_by) || n.noFilter(v.filter)) return undefined;
+        const out = v.card ? { ...v, card: n.keep(v.card) } : { ...v };
+        if (n.no(v.color_by)) delete out.color_by;
+        return out;
+      }
       case 'calendar': {
         if (n.no(v.date_field) || n.noFilter(v.filter)) return undefined;
         const out = { ...v };

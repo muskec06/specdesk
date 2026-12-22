@@ -69,6 +69,15 @@ Phase 17 (third reference app):
   that shows, filters, groups, exports or writes it; `GET /api/v1/_spec` answers the app without
   the fields, views and page blocks the caller cannot read. `check` refuses copies of such a
   field that others would see (SD048).
+- A workflow transition takes field values with it (`values` in the API and MCP `data`), saved in
+  the same transaction, so a field the transition requires needs no update first.
+- Boards mark cards by a select field (`color_by`); `hidden: [<object>]` in `views/_app.yaml` keeps
+  an object out of the menu.
+- Hook calls say what is wrong: an unknown key in `ctx.records.list` or an update without a version
+  used to read any records or answer "not found". `specdesk schema hooks` lists what a hook can
+  call; MCP `data` lists users; `scaffold hook` never names a hook twice.
+- The CSS of app components no longer overrides the UI's responsive classes (the phone menu button
+  showed on desktops).
 - **Breaking:** a user can link only records they may read (DV010, DV019 for keys); links stored
   before stay valid. Until now a link, and the values fetched through it, could reach further.
 - **Breaking:** `specdesk check` validates filter values (VW004, SD044), not only field names:

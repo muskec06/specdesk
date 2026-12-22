@@ -116,13 +116,16 @@ name adds a tab at `/<object>/views/<name>`:
 | --- | --- |
 | `list` | columns, sort, filter, page size |
 | `form` | sections and tabs, show/require rules, related lists (records that link here, or with `match` those that share a link) |
-| `kanban` | cards grouped by a select field |
+| `kanban` | cards grouped by a select field; `color_by` marks them by another one |
 | `calendar` | records on their dates |
 | `master_detail` | a list with the selected record beside it |
 | `report` | groups, measures, totals and a chart |
 | `print` | a print format, also as PDF |
 
-Dashboard pages with KPI, chart, list and link blocks are defined in `views/_app.yaml`.
+Dashboard pages with KPI, chart, list and link blocks are defined in `views/_app.yaml`; the page
+named `home` is the start screen. An object the menu does not name is still listed in it; to leave
+it out, add `hidden: [<object>]` beside `menu:`. Its screens stay reachable: `hidden` is not a
+permission.
 
 ## Workflows
 

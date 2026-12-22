@@ -655,7 +655,16 @@ function workflowPaths(o: ObjectDef, name: string, label: string, tag: string[])
             required: false,
             content: {
               'application/json': {
-                schema: { type: 'object', properties: { version: { type: 'integer' } } },
+                schema: {
+                  type: 'object',
+                  properties: {
+                    version: { type: 'integer' },
+                    values: {
+                      type: 'object',
+                      description: 'Field values to save with the transition',
+                    },
+                  },
+                },
               },
             },
           },

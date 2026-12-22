@@ -1,9 +1,9 @@
 menu:
-  - {group: Support, items: [page:dashboard, ticket, ticket/board, ticket/queue, ticket/mine, ticket/overdue, ticket/calendar, ticket/monthly]}
+  - {group: Support, items: [ticket, ticket/board, ticket/queue, ticket/mine, ticket/overdue, ticket/calendar, ticket/monthly]}
   - {group: Knowledge, items: [article]}
   - {group: Setup, items: [customer, contact, category]}
 pages:
-  dashboard:
+  home:
     type: dashboard
     label: Dashboard
     columns: 4

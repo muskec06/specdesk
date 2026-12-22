@@ -16,7 +16,7 @@ import {
 } from '../model/calendar.js';
 import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
-import { SERIES } from './charts.js';
+import { seriesColor } from './charts.js';
 import { useApp } from './context.js';
 import { FilterBar, ViewTabs } from './list.js';
 
@@ -302,7 +302,7 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
                             <span
                               aria-hidden
                               className="h-2 w-2 shrink-0 rounded-full"
-                              style={{ background: `var(--sd-chart-${(e.color % SERIES) + 1})` }}
+                              style={{ background: seriesColor(e.color) }}
                             />
                           ) : null}
                           {e.time ? (

@@ -187,7 +187,7 @@ describe('exclusive bounds and menu views (faz-10/04)', () => {
       { path: 'views/task.yaml', text: 'object: task\nviews:\n  sums: { type: report }\n' },
       {
         path: 'views/_app.yaml',
-        text: 'menu:\n  - items: [task, task/sums, task/nope, nope/sums, task]\n',
+        text: 'menu:\n  - items: [task, task/sums, task/nope, nope/sums, task]\nhidden: [nope, task]\n',
       },
     ]);
     expect(r.diagnostics.map((d) => formatDiagnostic(d).split('\n')[0])).toEqual([
@@ -197,6 +197,8 @@ describe('exclusive bounds and menu views (faz-10/04)', () => {
       "views/_app.yaml:2 VW006 unknown menu item 'task/nope'",
       "views/_app.yaml:2 VW006 unknown menu item 'nope/sums'",
       "views/_app.yaml:2 VW011 menu item 'task' is listed twice",
+      "views/_app.yaml:3 VW006 unknown object 'nope'",
+      "views/_app.yaml:3 VW011 'task' is hidden and in the menu",
     ]);
   });
 });

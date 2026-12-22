@@ -324,6 +324,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
                   ? ` (${def.workflow.transitions.map((x) => x.name).join(', ')})`
                   : ''),
             );
+          if (Object.keys(values).length) checkInput(def, values, 'update');
           transition = t.name;
         }
         if (op === 'comment') {
@@ -426,6 +427,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
                 r.record_id!,
                 r.transition!,
                 r.base_version ?? undefined,
+                { values: r.values },
               );
               break;
             case 'comment':

@@ -119,6 +119,33 @@ describe('hook events', () => {
     expect((await svc.list(c, 'item')).total).toBe(0);
   });
 
+  it('says what is wrong with a call of ctx.records', async () => {
+    const attempt = (fn: HookFn) =>
+      createRecordService(db, model, { hooks: hooks({ before_save: fn }) })
+        .insert(ctx(), 'item', { item_code: 'Z', item_name: 'Z', unit: 'pcs' })
+        .then(
+          () => 'saved',
+          (e: unknown) => (e as Error).message,
+        );
+    expect(
+      await attempt(async (c) => {
+        await c.records.list('item', { unit: 'kg' } as never);
+      }),
+    ).toMatch(
+      /failed: ctx\.records\.list\('item'\): unknown key 'unit'; write \{ filter: \{ unit: value \} \}/,
+    );
+    expect(
+      await attempt(async (c) => {
+        await c.records.list('item', 'unit=kg' as never);
+      }),
+    ).toMatch(/the query is an object/);
+    expect(
+      await attempt(async (c) => {
+        await c.records.update('item', uuidv7(), { item_name: 'A' } as never);
+      }),
+    ).toMatch(/ctx\.records\.update\('item'\): the patch needs the version read/);
+  });
+
   it('lets hooks write other records in the same transaction with full access', async () => {
     const svc = createRecordService(db, model, {
       hooks: hooks({

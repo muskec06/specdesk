@@ -109,6 +109,23 @@ describe('workflow transitions', () => {
     expect(h[0]!.changes['status']).toEqual(['pending_approval', 'approved']);
   });
 
+  it('saves values with a transition, or neither', async () => {
+    const po = await order();
+    const run = (name: string, values: Record<string, unknown>) =>
+      svc.transition(buyer, 'purchase_order', po.id, name, po.version, { values });
+    // The transition is refused after the values were written: both are rolled back.
+    expect(await failure(() => run('approve', { notes: 'Fast' }))).toMatch(/PE001|DV01/);
+    expect(await failure(() => run('submit', { status: 'approved' }))).toMatch(/status DV014/);
+    expect(await svc.get(buyer, 'purchase_order', po.id)).toMatchObject({ version: 1 });
+    const done = await run('submit', { notes: 'Fast' });
+    expect(done).toMatchObject({ notes: 'Fast', status: 'pending_approval', version: 3 });
+    const h = await svc.history(buyer, 'purchase_order', po.id);
+    expect(h.map((e) => e.action)).toEqual(['transition', 'update', 'insert']);
+    const stale = () =>
+      svc.transition(buyer, 'purchase_order', po.id, 'submit', 1, { values: { notes: 'x' } });
+    expect(await failure(stale)).toMatch(/DA004/);
+  });
+
   it('refuses the wrong state, role, condition, missing field and stale version', async () => {
     const po = await order();
     expect(

@@ -5846,6 +5846,10 @@
                 "properties": {
                   "version": {
                     "type": "integer"
+                  },
+                  "values": {
+                    "type": "object",
+                    "description": "Field values to save with the transition"
                   }
                 }
               }
@@ -7393,6 +7397,10 @@
                 "properties": {
                   "version": {
                     "type": "integer"
+                  },
+                  "values": {
+                    "type": "object",
+                    "description": "Field values to save with the transition"
                   }
                 }
               }

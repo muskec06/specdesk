@@ -35,7 +35,8 @@ of a flag and a job, and a ticket lists the customer's other tickets. Since 04b1
 published articles by a row rule (`where: status=published`); the copy `published_article` and its
 hook are gone. Since 04b2 notes are the field `internal_notes` (`read: [agent, lead]`) instead of
 the object `ticket_note`, and only agents and leads set priority, assignee, due time and
-resolution (`write`).
+resolution (`write`). Since 04c1 the board marks cards by priority and the dashboard is the
+start screen (page `home`).
 
 ## Gaps found, by cost
 
@@ -48,22 +49,22 @@ Requirements that could not be met, or silently wrong:
 3. **Done (04b1, 04b2).** No permission by row value or by field: published articles are copied into a second object,
    internal notes moved to `ticket_note`, and a requester can change every writable field of
    their own ticket (priority, assignee, due time).
-4. Hook code is written blind: the guide does not give the arguments of `ctx.records`, and
+4. **Done (04c1).** Hook code is written blind: the guide does not give the arguments of `ctx.records`, and
    mistakes are not reported. `list(object, {source: id})` ignores the unknown key and returns
    any 50 rows; `update` without a version answers "record not found" (DA003). About 6 calls
    for a probe hook, and two broken hooks in the result.
 
 Smaller:
-5. `data` cannot list users, so a link to a user needs an id from nowhere (part of the probe).
-6. `render` with sample data crashes with a stack trace on an object with a required readonly
+5. **Done (04c1).** `data` cannot list users, so a link to a user needs an id from nowhere (part of the probe).
+6. **Done (04c1).** `render` with sample data crashes with a stack trace on an object with a required readonly
    field (`specdesk render --text examples/helpdesk /ticket/new`).
-7. A board has no way to make cards stand out (no `color_by`).
+7. **Done (04c1).** A board has no way to make cards stand out (no `color_by`).
 8. **Done (04a).** A record's form cannot list its siblings (other tickets of the same customer).
-9. `scaffold hook` on a hook already named in the object writes the name a second time, and it
+9. **Done (04c1).** `scaffold hook` on a hook already named in the object writes the name a second time, and it
    then runs twice.
-10. A page named `home` is the start screen, but the schema text does not say so.
-11. An object outside the menu shows as a loose entry; it cannot be hidden (`ticket_note`, since removed).
-12. `data transition` ignores `values`, so a resolve needs an update first.
+10. **Done (04c1).** A page named `home` is the start screen, but the schema text does not say so.
+11. **Done (04c1).** An object outside the menu shows as a loose entry; it cannot be hidden (`ticket_note`, since removed).
+12. **Done (04c1).** `data transition` ignores `values`, so a resolve needs an update first.
 13. The sample `note` object still costs two failed checks when `app.yaml` changes the roles.
 14. A report cannot measure a share (`resolved_in_time` is stored as 100 or 0) or the time
     between two fields (`resolve_hours` is set by a hook).

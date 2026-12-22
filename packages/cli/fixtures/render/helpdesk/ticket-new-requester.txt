@@ -1,0 +1,20 @@
+[form ticket new] New Ticket
+== Request ==
+Subject*: —
+Description: —
+Customer*: —
+Contact: —
+Category: —
+Priority: Normal (read-only)
+Channel: Web
+Attachments: —
+== Handling ==
+Status: New (read-only)
+Assigned To: — (read-only)
+Due At: — (read-only)
+First Answered At: — (read-only)
+Resolution: — (read-only)
+Resolved At: — (read-only)
+Hours to resolve: — (read-only)
+Resolved in time (100 = yes): — (read-only)
+actions: save

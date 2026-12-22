@@ -6,7 +6,7 @@
 
 | Tool | What it does | Arguments |
 | --- | --- | --- |
-| `schema` | Spec language (topic: views, workflow). | `topic?`: views\|workflow |
+| `schema` | Spec language, by topic. | `topic?`: views\|workflow\|hooks |
 | `check` | Check the spec: `file:line code message` lines. | `all?`: boolean |
 | `objects` | Objects; with `object`: fields, permissions, hooks, transitions. | `object?`: string |
 | `render` | A screen as text, e.g. /order/@1 or /order/new. | `route`: string, `as?`: string, `lang?`: en\|tr |
@@ -18,4 +18,4 @@
 | `hook_write` | Write hooks/\<object\|_shared\|_jobs\>.ts; returns check. | `path`: string, `code`: string, `dry_run?`: boolean |
 | `db_plan` | Migration plan: database to spec. | `allow_destructive?`: boolean |
 | `db_apply` | Migrate the database to the spec. | `allow_destructive?`: boolean |
-| `data` | As user: list (query a=b&sort=-x&q=words; object *: all), get, insert, update (+version), transition, comment (values.body), import (csv); id/key; real DB: proposals (+reason). | `op`: list\|get\|insert\|update\|transition\|comment\|import, `object`: string, `id?`: string, `query?`: string, `values?`: object, `name?`: string, `version?`: number, `csv?`: string, `upsert?`: string, `dry_run?`: boolean, `reason?`: string |
+| `data` | As user: list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, comment (values.body), import (csv); id/key; real DB: proposals (+reason). | `op`: list\|get\|insert\|update\|transition\|comment\|import, `object`: string, `id?`: string, `query?`: string, `values?`: object, `name?`: string, `version?`: number, `csv?`: string, `upsert?`: string, `dry_run?`: boolean, `reason?`: string |

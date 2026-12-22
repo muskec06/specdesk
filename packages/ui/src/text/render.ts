@@ -190,6 +190,7 @@ export function renderBoard(vm: BoardViewModel): string {
     if (!c.cards.length) lines.push('  (empty)');
     for (const card of c.cards) {
       const extra = card.fields.filter((f) => f.text).map((f) => f.text);
+      if (card.colorLabel) extra.unshift(`[${card.colorLabel}]`);
       const moves = Object.keys(card.moves ?? {});
       if (moves.length) extra.push(`-> ${moves.join(', ')}`);
       lines.push(`  - ${[card.title, ...extra].join(' · ')}`);

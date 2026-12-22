@@ -1,0 +1,25 @@
+[page home] Dashboard
+grid: 4 columns
+row: [1] Open · [1] Overdue · [1] Unassigned
+# Open: 5
+# Overdue: 2
+# Unassigned: 1
+row: [2] Tickets by priority · [2] Tickets created per week
+## Tickets by priority (donut, Count)
+| Priority | Count |
+| Low      |     1 |
+| Normal   |     4 |
+## Tickets created per week (bar, Count)
+| Created              | Count |
+| Week of Jan 11, 2027 |     5 |
+row: [4] Most urgent open tickets
+## Most urgent open tickets
+[list ticket] 5 of 5 · view urgent · sort -priority_rank,due_at
+| Number      | Subject  | Priority | Status | Due At                 |
+| T-2027-0003 | Fjord 3  | Normal   | New    | Jan 11, 2027, 8:52 PM  |
+| T-2027-0002 | Cedar 2  | Normal   | New    |                        |
+| T-2027-0004 | Cedar 4  | Normal   | New    |                        |
+| T-2027-0005 | Harbor 5 | Normal   | New    |                        |
+| T-2027-0001 | Harbor 1 | Low      | New    | Jan 11, 2027, 10:01 AM |
+actions: new
+selection: delete, set customer|contact|category|priority|channel|assigned_to

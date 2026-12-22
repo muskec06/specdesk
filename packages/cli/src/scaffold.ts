@@ -128,25 +128,35 @@ export function addToMenu(text: string, name: string): string | undefined {
 }
 
 /**
- * Removes `name` from every menu group of views/_app.yaml (comments kept), dropping groups
- * left empty. Returns the new text, '' when no group is left, or undefined when unchanged.
+ * Removes `name` from every menu group and from `hidden` of views/_app.yaml (comments kept),
+ * dropping groups left empty. Returns the new text, '' when nothing is left in the file, or
+ * undefined when unchanged.
  */
 export function removeFromMenu(text: string, name: string): string | undefined {
   const doc = parseDocument(text);
   const menu = doc.get('menu', true);
-  if (!isSeq(menu)) return undefined;
   let changed = false;
-  for (const group of [...menu.items]) {
+  const hidden = doc.get('hidden', true);
+  if (isSeq(hidden)) {
+    const kept = hidden.items.filter((i) => String(isScalar(i) ? i.value : i) !== name);
+    changed = kept.length < hidden.items.length;
+    hidden.items = kept;
+    if (!kept.length) doc.delete('hidden');
+  }
+  for (const group of isSeq(menu) ? [...menu.items] : []) {
     const items = isMap(group) ? group.get('items', true) : undefined;
     if (!isSeq(items)) continue;
     const kept = items.items.filter((i) => String(isScalar(i) ? i.value : i) !== name);
     if (kept.length === items.items.length) continue;
     changed = true;
     items.items = kept;
-    if (kept.length === 0) menu.items.splice(menu.items.indexOf(group), 1);
+    if (kept.length === 0 && isSeq(menu)) menu.items.splice(menu.items.indexOf(group), 1);
   }
   if (!changed) return undefined;
-  return menu.items.length ? keepLines(text, doc.toString({ lineWidth: 0 })) : '';
+  if (isSeq(menu) && !menu.items.length) doc.delete('menu');
+  return isMap(doc.contents) && doc.contents.items.length
+    ? keepLines(text, doc.toString({ lineWidth: 0 }))
+    : '';
 }
 
 async function appRoles(dir: string): Promise<string[] | undefined> {
@@ -247,8 +257,7 @@ async function scaffoldHook(dir: string, object: string, event: string, name: st
   if ('code' in o) return o;
   const hookFile = join(dir, 'hooks', `${object}.ts`);
   const old = existsSync(hookFile) ? await readFile(hookFile, 'utf8') : HOOK_HEADER;
-  if (new RegExp(`^export\\s+(async\\s+)?function\\s+${name}\\b`, 'm').test(old))
-    return usage(`hooks/${object}.ts already exports '${name}'`);
+  const exported = new RegExp(`^export\\s+(async\\s+)?function\\s+${name}\\b`, 'm').test(old);
   const cur: unknown = o.doc.getIn(['hooks', event]);
   const names =
     cur === undefined
@@ -258,17 +267,27 @@ async function scaffoldHook(dir: string, object: string, event: string, name: st
         : isSeq(cur)
           ? (cur.toJSON() as unknown[])
           : [cur];
+  // Only what is missing: a hook named first and scaffolded later ran twice (faz-17/04c1).
+  const named = names.map(String).includes(name);
+  if (named && exported) return usage(`${object} already has the ${event} hook '${name}'`);
   if (!o.doc.has('hooks')) o.doc.set('hooks', o.doc.createNode({}));
   const value = names.length ? o.doc.createNode([...names.map(String), name]) : name;
   if (typeof value !== 'string') value.flow = true;
-  o.doc.setIn(['hooks', event], value);
-  await mkdir(join(dir, 'hooks'), { recursive: true });
-  await writeFile(hookFile, old + hookStub(event, name));
-  await writeFile(o.file, o.doc.toString({ lineWidth: 120 }));
+  const wrote: string[] = [];
+  if (!named) {
+    o.doc.setIn(['hooks', event], value);
+    await writeFile(o.file, o.doc.toString({ lineWidth: 120 }));
+    wrote.push(`objects/${object}.yaml (hooks.${event})`);
+  }
+  if (!exported) {
+    await mkdir(join(dir, 'hooks'), { recursive: true });
+    await writeFile(hookFile, old + hookStub(event, name));
+    wrote.push(`hooks/${object}.ts`);
+  }
   const r = await checkDir(dir);
   return {
     ...r,
-    stdout: `wrote objects/${object}.yaml (hooks.${event}), hooks/${object}.ts\n${r.stdout}`,
+    stdout: `wrote ${wrote.join(', ')}\n${r.stdout}`,
   };
 }
 

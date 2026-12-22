@@ -10,6 +10,7 @@ import { label, t } from '../i18n.js';
 import { loadBoardView, moveCard, type BoardCard, type BoardColumn } from '../model/board.js';
 import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
+import { seriesColor } from './charts.js';
 import { useApp } from './context.js';
 import { FileThumb } from './file-field.js';
 import { FilterBar, ViewTabs } from './list.js';
@@ -278,6 +279,11 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
                       }}
                       onKeyDown={(e) => onCardKey(e, card)}
                       onClick={() => void navigate(card.href)}
+                      style={
+                        card.color === undefined
+                          ? undefined
+                          : { borderInlineStart: `4px solid ${seriesColor(card.color)}` }
+                      }
                       className={cn(
                         'flex cursor-pointer flex-col gap-0.5 rounded-sd-sm border border-border bg-surface p-2 text-sm shadow-sm focus-visible:outline-2 focus-visible:outline-focus',
                         lifted?.id === card.id && 'rotate-1 shadow-md ring-2 ring-accent',
@@ -285,6 +291,16 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
                       )}
                     >
                       <span className="font-medium">{card.title}</span>
+                      {card.color !== undefined ? (
+                        <span className="flex items-center gap-1 text-xs">
+                          <span
+                            aria-hidden
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ background: seriesColor(card.color) }}
+                          />
+                          {card.colorLabel}
+                        </span>
+                      ) : null}
                       {card.fields
                         .filter((f) => f.text)
                         .map((f) => (

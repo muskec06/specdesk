@@ -5,7 +5,8 @@ import type { ChartModel } from '../model/dashboard.js';
 
 /** Categorical series colors in fixed order (tokens.css `--sd-chart-N`); never cycled. */
 export const SERIES = 8;
-const color = (i: number) => `var(--sd-chart-${(i % SERIES) + 1})`;
+/** Chart color of option or series `i`; boards and calendars mark records with it too. */
+export const seriesColor = (i: number) => `var(--sd-chart-${(i % SERIES) + 1})`;
 
 /** Default width before the box is measured (and in jsdom); charts draw at real pixels. */
 const W = 320;
@@ -95,7 +96,7 @@ function Bars({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
                 onTip({ x: x + bw / 2, y: base - h, text: `${p.label}: ${p.text}` })
               }
             />
-            <path d={roundTop(x, base - h, bw, h)} fill={color(0)} pointerEvents="none" />
+            <path d={roundTop(x, base - h, bw, h)} fill={seriesColor(0)} pointerEvents="none" />
             {slot >= 28 && h > 0 ? (
               <text
                 x={x + bw / 2}
@@ -160,7 +161,7 @@ function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
       <polyline
         points={pts}
         fill="none"
-        stroke={color(0)}
+        stroke={seriesColor(0)}
         strokeWidth={2}
         strokeLinejoin="round"
         pointerEvents="none"
@@ -183,7 +184,7 @@ function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
             cx={x(i)}
             cy={y(p.value)}
             r={at === i ? 5 : 4}
-            fill={color(0)}
+            fill={seriesColor(0)}
             className="stroke-surface"
             strokeWidth={2}
             pointerEvents="none"
@@ -239,7 +240,7 @@ function Donut({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
               key={p.key ?? ''}
               r={r}
               fill="none"
-              stroke={color(i)}
+              stroke={seriesColor(i)}
               strokeWidth={22}
               strokeDasharray={`${Math.max(0, part - gap)} ${len}`}
               strokeDashoffset={-at}
@@ -258,7 +259,7 @@ function Donut({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
       </g>
       {shown.map((p, i) => (
         <g key={p.key ?? ''} transform={`translate(${legendX},${top + i * 18})`}>
-          <rect width={10} height={10} rx={2} fill={color(i)} />
+          <rect width={10} height={10} rx={2} fill={seriesColor(i)} />
           <text x={16} y={9} className="fill-text text-[11px]">
             {fit(`${p.label} · ${p.text}`, chars)}
           </text>

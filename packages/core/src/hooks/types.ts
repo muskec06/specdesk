@@ -10,8 +10,13 @@ export type HookDoc = Record<string, unknown>;
 /** Record access inside a hook: same transaction and tenant, full access, platform writes. */
 export interface HookRecords {
   get(object: string, id: string): Promise<Doc | undefined>;
+  /**
+   * `{ rows, total }`; query: `{ filter: { status: 'open' }, where: [{ field, op, value }],
+   * sort: { field, dir }, limit, offset }` (limit 50 unless given, at most 500).
+   */
   list(object: string, query?: ListQuery): Promise<ListResult>;
   insert(object: string, input: Input): Promise<Doc>;
+  /** The patch carries the version read: `{ version: rec.version, status: 'done' }`. */
   update(object: string, id: string, patch: Input & { version: number }): Promise<Doc>;
   remove(object: string, id: string, version?: number): Promise<void>;
 }

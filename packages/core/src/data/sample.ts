@@ -160,7 +160,11 @@ export function makeFiller(
     const out: Record<string, unknown> = {};
     const at = (n: string) => (fields.some((x) => x.name === n) ? out[n] : parent[n]);
     for (const f of fillOrder(fields)) {
-      if (f.readonly || f.computed !== undefined || f.hidden || f.type === 'attachment') continue;
+      if (f.computed !== undefined || f.type === 'attachment') continue;
+      // A hook or a person's tool sets these; sample data has neither, so a required one gets
+      // a value here (a workflow state has its default).
+      const must = f.required && f.default === undefined && f.fetch === undefined;
+      if ((f.readonly || f.hidden) && !must) continue;
       if (f.type === 'table') {
         const rows = 1 + Math.floor(rand() * 3);
         out[f.name] = Array.from({ length: rows }, (_, r) =>
@@ -202,7 +206,7 @@ export async function sampleData(
     }
     const docs: Doc[] = [];
     for (let i = 0; i < n; i++) {
-      docs.push(await svc.insert(ctx, o.name, fill(o.fields, i, o.name), { now }));
+      docs.push(await svc.insert(ctx, o.name, fill(o.fields, i, o.name), { now, system: true }));
     }
     made.set(o.name, docs);
   }

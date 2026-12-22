@@ -15,20 +15,20 @@ The spec is the only source: never hand-write tables, routes or screens.
 1. scaffold or read: schema, objects
 2. edit: spec_patch for small changes, spec_write for whole files (empty yaml deletes one),
    hook_write for hooks. A new app has a sample `note` object: change it, or delete
-   objects/note.yaml (its view and menu entry go with it)
+   objects/note.yaml first (its view and menu entry go too; it names the first roles)
 3. every write answers with check; fix `file:line CODE message` lines first
 4. db_plan / db_apply, then data and render to see the result
 5. explain <CODE> if unclear
 
 ## MCP tools (specdesk mcp <dir> [--pglite <path>] [--user <email>])
-- read: schema [views|workflow], check, objects [object], render <route>, explain [code]
+- read: schema [views|workflow|hooks], check, objects [object], render <route>, explain [code]
 - write: scaffold, add_package, spec_write, spec_patch, hook_write (last three: dry_run)
 - database: db_plan, db_apply, data (list|get|insert|update|transition|import)
-  search: list with query q=words (object *: all)
+  search: list with query q=words (object *: all; user: ids for links)
 Without --user, db_apply on PGlite creates agent@example.com with every role.
 
 ## CLI (same functions)
-specdesk check <dir> | schema [views|workflow] | explain [code]
+specdesk check <dir> | schema [<topic>] | explain [code]
 specdesk scaffold app <dir> | object <dir> <name> --fields "..." | hook <dir> <object> <event> <name>
 specdesk scaffold workflow <dir> <object> --states a,b,c | component <dir> <name> [--widget]
 specdesk db plan|apply <dir> --pglite <path> | render --text <dir> <route> | serve <dir> | mcp <dir>
@@ -41,9 +41,8 @@ Types: text longtext int decimal money bool date datetime select link attachment
 ## Expressions and logic
 - computed: "qty * price", "sum(lines.amount)", "subtotal + tax_total" (stored, rounded)
 - fetch: item.last_price copies a value from a linked record when empty
-- hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops the write;
-  ctx.records reads and writes in the same transaction; ctx.notify({role}|{user}, title);
-  ctx.attachPdf(field, {view?}) files the print as PDF (after_save, transition hooks)
+- hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops the write; ctx.records,
+  notify, attachPdf: read schema hooks before writing one
 - workflow: field (readonly select), transitions {from, to, roles, if, require, set, notify, hook}
   The state field changes only through transitions.
 

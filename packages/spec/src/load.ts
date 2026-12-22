@@ -213,6 +213,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   const model = canonical(app.def, objects);
   if (views.views.length) model.views = views.views;
   if (views.menu) model.menu = views.menu;
+  if (views.hidden) model.hidden = views.hidden;
   if (views.pages) model.pages = views.pages;
   if (comps.components.size)
     model.components = [...comps.components.values()].map((c) => ({

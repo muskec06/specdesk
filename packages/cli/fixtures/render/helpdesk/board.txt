@@ -1,0 +1,16 @@
+[board ticket board] 5 cards · group status
+-- New (5) --
+  - Harbor 1 · [Low] · NAM-005 · Jan 11, 2027, 10:01 AM · -> open
+  - Cedar 2 · [Normal] · NAM-003 · -> open
+  - Fjord 3 · [Normal] · NAM-001 · Jan 11, 2027, 8:52 PM · -> open
+  - Cedar 4 · [Normal] · NAM-005 · -> open
+  - Harbor 5 · [Normal] · NAM-002 · -> open
+-- Open (0) --
+  (empty)
+-- Waiting (0) --
+  (empty)
+-- Resolved (0) --
+  (empty)
+-- Closed (0) --
+  (empty)
+actions: move card (runs the status transition to that column)

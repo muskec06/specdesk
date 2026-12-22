@@ -177,12 +177,16 @@ describe('proposals (faz-15/05a)', () => {
       operation: 'transition',
       id: req.id,
       transition: 'submit',
+      values: { subject: 'Blue pens' },
       reason: 'ready',
     });
     expect(t.base_version).toBe(req.version);
     // only the requester role may submit
     expect(await err(() => p.approve(ctx.bob, t.id))).toMatch(/PE001|WF/);
-    expect((await p.approve(ctx.ria, t.id)).record?.['status']).toBe('submitted');
+    expect((await p.approve(ctx.ria, t.id)).record).toMatchObject({
+      status: 'submitted',
+      subject: 'Blue pens',
+    });
   });
 
   it('reject keeps the proposal with a note; only someone who could make the change', async () => {

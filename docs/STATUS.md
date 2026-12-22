@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04c-authoring-gaps
+**Next step:** 04c1-authoring-gaps
 **Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-17-ara.md](reports/2026-12-22-faz-17-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
@@ -41,7 +41,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04a-dynamic-filters](steps/faz-17/04a-dynamic-filters.md) | done | 0736351 |
 | [04b1-row-rules](steps/faz-17/04b1-row-rules.md) | done | 5bd8ca8 |
 | [04b2-field-rules](steps/faz-17/04b2-field-rules.md) | done | e5deab2 |
-| [04c-authoring-gaps](steps/faz-17/04c-authoring-gaps.md) | pending | |
+| [04c1-authoring-gaps](steps/faz-17/04c1-authoring-gaps.md) | pending | |
+| [04c2-rebuild](steps/faz-17/04c2-rebuild.md) | pending | |
 | [05-small-models](steps/faz-17/05-small-models.md) | pending | |
 | [06-phase-17-close](steps/faz-17/06-phase-17-close.md) | pending | |
 

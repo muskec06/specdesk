@@ -195,7 +195,7 @@ export function registerDataTools(
     'data',
     {
       description:
-        'As user: list (query a=b&sort=-x&q=words; object *: all), get, insert, update (+version), transition, comment (values.body), import (csv); id/key; real DB: proposals (+reason).',
+        'As user: list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, comment (values.body), import (csv); id/key; real DB: proposals (+reason).',
       inputSchema: {
         op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'comment', 'import']),
         object: z.string(),
@@ -261,7 +261,11 @@ async function dataCall(
   // `object: *` with `q=` searches every object (faz-16/02).
   const all = a.object === '*';
   if (all && a.op !== 'list') return fail('object * works with list only', 'list, query q=<words>');
-  const o = all ? model.objects[0] : model.objects.find((x) => x.name === a.object);
+  // Links to `user` need an id: the app's users can be listed (faz-17/04c1).
+  const users = a.object === 'user' && !model.objects.some((x) => x.name === 'user');
+  if (users && a.op !== 'list')
+    return fail('object user works with list only', 'specdesk admin adds users');
+  const o = all || users ? model.objects[0] : model.objects.find((x) => x.name === a.object);
   if (!o)
     return fail(
       `unknown object '${a.object}'`,
@@ -305,6 +309,11 @@ async function dataCall(
       roles: tenant.roles,
       ...(propose ? { agent: true } : {}),
     };
+    if (users) {
+      const list = await pf.membersOf(tenant.id);
+      const line = (u: (typeof list)[number]) => `${u.id} ${u.email} ${u.full_name ?? ''}`.trim();
+      return ok([`${list.length} total`, ...list.map(line)].join('\n'));
+    }
     const hooks = await loadHooks(opts.dir, model, { fresh: true });
     const svc = createRecordService(db, model, { hooks });
     const one = (d: Record<string, unknown>) => ok(recordText(model, o.name, d));
@@ -371,7 +380,11 @@ async function dataCall(
         case 'update':
           return one(await svc.update(ctx, o.name, a.id!, { ...a.values, version: a.version! }));
         case 'transition':
-          return one(await svc.transition(ctx, o.name, a.id!, a.name!, a.version));
+          return one(
+            await svc.transition(ctx, o.name, a.id!, a.name!, a.version, {
+              ...(a.values ? { values: a.values } : {}),
+            }),
+          );
         case 'comment': {
           const c = await createComments(db, model).add(ctx, o.name, a.id!, a.values?.['body']);
           return ok(`comment ${c.id} on ${o.name} ${a.id!}`);

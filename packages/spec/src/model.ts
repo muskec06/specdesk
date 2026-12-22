@@ -159,6 +159,8 @@ export interface SpecModel {
   /** Configured object views (views/*.yaml); absent = D-043 defaults only. */
   views?: ViewDef[];
   menu?: MenuGroup[];
+  /** Objects the menu leaves out (views/_app.yaml `hidden`); not a permission. */
+  hidden?: string[];
   pages?: PageDef[];
   /** Packages the app uses (D-125), as resolved from app.yaml `use`. */
   packages?: { name: string; version: string }[];
@@ -216,6 +218,8 @@ export interface FormViewDef extends ViewBase {
 export interface KanbanViewDef extends ViewBase {
   type: 'kanban';
   group_by: string;
+  /** A select field whose value marks the cards with a color and its label. */
+  color_by?: string;
   card?: string[];
   filter?: string;
   /** Work-in-progress limit per option value. */

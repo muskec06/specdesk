@@ -64,6 +64,9 @@ export async function buildComponents(
       `@import ${JSON.stringify(join(tw, 'theme.css'))} layer(theme);`,
       `@import ${JSON.stringify(join(tw, 'utilities.css'))} layer(utilities) source(none);`,
       `@source ${JSON.stringify(src)};`,
+      // This sheet loads after the UI's own: with only the views' classes its `.inline-flex`
+      // would beat the UI's `md:hidden`. With both sets the order is right for every element.
+      `@source ${JSON.stringify(dirname(require.resolve('@specdesk/ui')))};`,
       themeBlock(),
     ].join('\n'),
   );

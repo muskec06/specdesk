@@ -29,7 +29,12 @@ describe('component bundle (faz-12/04c)', () => {
     // React itself is not in the bundle, only the views.
     expect(js).not.toMatch(/react\.production|__CLIENT_INTERNALS/);
     expect(js.length).toBeLessThan(12_000);
-    expect(readFileSync(join(out, 'components.css'), 'utf8')).toMatch(/\.bg-accent\b/);
+    const css = readFileSync(join(out, 'components.css'), 'utf8');
+    expect(css).toMatch(/\.bg-accent\b/);
+    // The sheet loads after the UI's: it has the UI's classes too, variants after the plain
+    // ones, so the phone menu button stays hidden on wide screens (faz-17/04c1).
+    expect(css.indexOf('.inline-flex')).toBeGreaterThan(0);
+    expect(css.indexOf('.md\\:hidden')).toBeGreaterThan(css.indexOf('.inline-flex'));
   });
 
   it('builds an app folder copied away from the repo (its tsconfig extends a missing file)', async () => {

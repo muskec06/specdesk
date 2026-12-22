@@ -141,7 +141,21 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const t of ['list', 'form', 'kanban', 'calendar', 'master_detail', 'dashboard'])
       expect(r.stdout).toContain(t);
-    expect(r.stdout.length).toBeLessThan(2720); // +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a)
+    expect(r.stdout.length).toBeLessThan(2770); // +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a), +50 hidden and home (17/04c1)
+  });
+
+  it('describes what a hook can call', async () => {
+    const r = await run(['schema', 'hooks']);
+    expect(r.code).toBe(0);
+    for (const k of [
+      'ctx.records',
+      'list(object, {filter:',
+      '{rows, total}',
+      'version',
+      'ctx.fail',
+    ])
+      expect(r.stdout).toContain(k);
+    expect(r.stdout.length).toBeLessThan(2100);
   });
 
   it('describes the workflow language on request', async () => {

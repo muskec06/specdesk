@@ -114,6 +114,7 @@ export const VIEW_SCHEMAS = {
   kanban: z.strictObject({
     ...common,
     group_by: z.string(),
+    color_by: z.string().optional(),
     card: fieldList.optional(),
     filter: query.optional(),
     limits: z.record(z.string(), z.number().int().min(1)).optional(),
@@ -305,6 +306,8 @@ const objectViewsSchema = z.strictObject({
 });
 const appViewsSchema = z.strictObject({
   menu: z.array(z.strictObject({ group: label.optional(), items: fieldList })).optional(),
+  /** Objects without a menu entry: the menu lists every other object it does not name. */
+  hidden: z.array(name).optional(),
   pages: z.record(z.string(), z.unknown()).optional(),
 });
 const pageSchema = z.strictObject({
@@ -365,6 +368,7 @@ export const REPORT_MAX_GROUPS = 3;
 export interface ParsedViews {
   views: ViewDef[];
   menu?: MenuGroup[];
+  hidden?: string[];
   pages?: PageDef[];
 }
 
@@ -460,7 +464,7 @@ export function parseViews(
     extra.src.diag('VW005', [], 'second app views file', { hint: `already in ${app!.src.path}` });
   }
   if (!app) return out;
-  const def = parseWith(app.src, appViewsSchema, app.data, [], () => ['menu', 'pages']);
+  const def = parseWith(app.src, appViewsSchema, app.data, [], () => ['menu', 'hidden', 'pages']);
   if (!def) return out;
   const pages: PageDef[] = [];
   const pageNames = new Set(Object.keys(def.pages ?? {}));
@@ -520,6 +524,16 @@ export function parseViews(
       return group;
     });
   }
+  def.hidden?.forEach((o, i) => {
+    const at: PathSeg[] = ['hidden', i];
+    if (!objects.has(o))
+      app.src.diag('VW006', at, `unknown object '${o}'`, {
+        hint: hintFor(o, objects.keys(), 'objects'),
+      });
+    else if (def.menu?.some((g) => g.items.includes(o)))
+      app.src.diag('VW011', at, `'${o}' is hidden and in the menu`, { hint: 'keep one of them' });
+  });
+  if (def.hidden?.length) out.hidden = def.hidden;
   if (def.pages) out.pages = pages.sort((a, b) => a.name.localeCompare(b.name));
   return out;
 }
@@ -719,12 +733,17 @@ function checkView(
         types: ['select'],
         what: 'boards group by a select field',
       });
+      if (v['color_by'] !== undefined)
+        fieldRef(src, [...at, 'color_by'], v['color_by'], fields, {
+          types: ['select'],
+          what: 'colors come from a select field',
+        });
       fieldRefs(src, [...at, 'card'], v['card'] as string[] | undefined, fields);
       q('filter', 'filter');
       return {
         ...base,
         type: 'kanban',
-        ...copy(['group_by', 'card', 'filter', 'limits']),
+        ...copy(['group_by', 'color_by', 'card', 'filter', 'limits']),
       } as ViewDef;
     case 'calendar': {
       const dates = {

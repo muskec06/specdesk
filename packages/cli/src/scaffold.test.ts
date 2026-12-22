@@ -78,6 +78,16 @@ describe('specdesk scaffold', () => {
     expect(h.stdout).toMatch(
       /^wrote objects\/order.yaml \(hooks.after_save\), hooks\/order.ts\nok /,
     );
+    // Again, or named in the object before the code exists: nothing is written twice.
+    expect((await run(['scaffold', 'hook', app, 'order', 'after_save', 'log_it'])).stderr).toMatch(
+      /order already has the after_save hook 'log_it'/,
+    );
+    const hooksFile = join(app, 'hooks/order.ts');
+    const code = readFileSync(hooksFile, 'utf8');
+    writeFileSync(hooksFile, code.slice(0, code.indexOf('\n/** after_save')));
+    expect((await run(['scaffold', 'hook', app, 'order', 'after_save', 'log_it'])).stdout).toMatch(
+      /^wrote hooks\/order.ts\nok /,
+    );
     golden('objects/order.yaml', 'objects/order-after-logic.yaml');
     golden('hooks/order.ts', 'hooks/order.ts.txt');
     const cnew = await run([
@@ -113,7 +123,7 @@ describe('specdesk scaffold', () => {
     expect(await Promise.all(bad)).toEqual([
       'cli order already has a workflow; edit objects/order.yaml',
       'cli --states needs two or more different lower_snake_case states',
-      "cli hooks/order.ts already exports 'check_qty'",
+      "cli order already has the before_save hook 'check_qty'",
       "cli no object 'nope' (objects/nope.yaml)",
       "cli unknown event 'on_save'; events: before_save, after_save, before_delete, after_delete",
     ]);
@@ -157,5 +167,17 @@ describe('specdesk scaffold', () => {
     expect(removeFromMenu(two, 'c')).toBe('# nav\nmenu:\n  - group: G\n    items: [a, b]\n');
     expect(removeFromMenu('menu:\n  - items: [note]\n', 'note')).toBe('');
     expect(removeFromMenu(two, 'x')).toBeUndefined();
+  });
+});
+
+describe('removeFromMenu', () => {
+  it('drops the object from groups and hidden, and keeps the pages', () => {
+    const pages = 'pages:\n  home: { type: page, blocks: [{ text: Hi }] }\n';
+    expect(removeFromMenu(`menu:\n  - items: [note]\n${pages}`, 'note')).toBe(pages);
+    expect(removeFromMenu('menu:\n  - items: [a]\nhidden: [note]\n', 'note')).toBe(
+      'menu:\n  - items: [a]\n',
+    );
+    expect(removeFromMenu('menu:\n  - items: [note]\n', 'note')).toBe('');
+    expect(removeFromMenu('menu:\n  - items: [a]\n', 'note')).toBeUndefined();
   });
 });

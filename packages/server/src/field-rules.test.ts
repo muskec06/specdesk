@@ -23,9 +23,14 @@ fields:
   cost: { type: int, read: [agent] }
   level: { type: int, write: [agent] }
   proof: { type: attachment, read: [agent] }
+  state: { type: select, options: [open, done], default: open, readonly: true }
 permissions:
   guest: all
   agent: all
+workflow:
+  field: state
+  transitions:
+    finish: { from: open, to: done, require: [level] }
 `,
   },
   {
@@ -89,6 +94,20 @@ it('answers the app, records and queries without the field', async () => {
   const refused = await call('guest', 'POST', '/doc', { title: 'B', level: 2 });
   expect(refused.statusCode).toBe(422);
   expect(refused.json()).toMatchObject({ errors: [{ target: 'doc.level', code: 'DV009' }] });
+});
+
+it('saves values with a transition, under the same field rules', async () => {
+  const made = await call('guest', 'POST', '/doc', { title: 'T' });
+  const id = (made.json() as { data: { id: string } }).data.id;
+  const finish = (as: string, values: unknown) =>
+    call(as, 'POST', `/doc/${id}/_transition/finish`, { version: 1, values });
+  expect((await finish('guest', { level: 3 })).json()).toMatchObject({
+    errors: [{ target: 'doc.level', code: 'DV009' }],
+  });
+  expect((await finish('agent', 'x')).json()).toMatchObject({ errors: [{ code: 'AP002' }] });
+  expect((await finish('agent', { level: 3 })).json()).toMatchObject({
+    data: { state: 'done', level: 3, version: 3 },
+  });
 });
 
 it('deletes the files of fields the caller cannot read', async () => {

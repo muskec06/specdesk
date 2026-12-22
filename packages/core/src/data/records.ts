@@ -21,10 +21,10 @@ import {
   HookFailure,
   type HookContext,
   type HookDoc,
-  type HookRecords,
   type Hooks,
   type PdfRenderer,
 } from '../hooks/types.js';
+import { hookRecords } from '../hooks/records.js';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import { createNotifier, fillTitle, membersWithRole, type Notifier } from '../notify/notify.js';
 import { queueWebhooks } from '../notify/webhook.js';
@@ -109,7 +109,8 @@ export interface RecordService {
   /**
    * Runs a workflow transition (D-073): state, role, `if` and `require` are checked, `set`
    * and the hook applied, then the record is saved like an update (version check, audit
-   * action 'transition').
+   * action 'transition'). `values` are saved first, as an update by the same user in the
+   * same transaction, so a field the transition requires can come with it.
    */
   transition(
     ctx: Ctx,
@@ -118,7 +119,7 @@ export interface RecordService {
     name: string,
     /** The version read; undefined runs on the latest version (no conflict check). */
     version: number | undefined,
-    opts?: { now?: Date },
+    opts?: { now?: Date; values?: Input },
   ): Promise<Doc>;
   /** Transitions from the record's current state, each with what blocks it for `ctx`. */
   transitions(ctx: Ctx, object: string, id: string): Promise<TransitionOption[]>;
@@ -689,13 +690,7 @@ export function createRecordService(
       ctx.userId === undefined
         ? { tenantId: ctx.tenantId }
         : { tenantId: ctx.tenantId, userId: ctx.userId };
-    const records: HookRecords = {
-      get: (o, id) => inner.get(sys, o, id),
-      list: (o, q) => inner.list(sys, o, q),
-      insert: (o, input) => inner.insert(sys, o, input, { system: true }),
-      update: (o, id, patch) => inner.update(sys, o, id, patch, { system: true }),
-      remove: (o, id, v) => inner.remove(sys, o, id, v),
-    };
+    const records = hookRecords(inner, sys);
     const hctx: HookContext = {
       tenantId: ctx.tenantId,
       now: new Date(),
@@ -963,6 +958,15 @@ export function createRecordService(
       const scope = rowScope(ctx, o, may(ctx, o.def, 'read'));
       checkId(object, id);
       const now = topts.now ?? new Date();
+      const { values: input } = topts;
+      if (input && Object.keys(input).length)
+        return db.transaction(async (tx) => {
+          const inner = createRecordService(tx, model, opts);
+          const v = version ?? (await inner.get(ctx, object, id))?.version;
+          if (v === undefined) throw new DataError(object, 'DA003', `record ${id} not found`);
+          const saved = await inner.update(ctx, object, id, { ...input, version: v }, { now });
+          return inner.transition(ctx, object, id, name, saved.version, { now });
+        });
       return db.transaction(async (tx) => {
         const before = await read(tx, ctx, object, id, scope);
         if (!before) throw new DataError(object, 'DA003', `record ${id} not found`);
