@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-phone-layout
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-installable
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-18-ara.md](reports/2026-12-22-faz-18-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
 
@@ -40,12 +40,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-leftovers](steps/faz-18/02a-leftovers.md) | done | 98eba34 |
 | [02b-search-speed](steps/faz-18/02b-search-speed.md) | done | adf344f |
 | [02c-visual-polish](steps/faz-18/02c-visual-polish.md) | done | 770132f |
-| [03-phone-layout](steps/faz-18/03-phone-layout.md) | pending | |
+| [03-phone-layout](steps/faz-18/03-phone-layout.md) | done | 03e29d0 |
 | [04-installable](steps/faz-18/04-installable.md) | pending | |
 | [05-offline-reading](steps/faz-18/05-offline-reading.md) | pending | |
 | [06-phase-18-close](steps/faz-18/06-phase-18-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-18/03-phone-layout — done (03e29d0)
+- Has: ui `app/phone.ts` (`usePhone`), `app/record-cards.tsx` (`RecordCards`), CSS variant `touch:` and `.sd-tap` in tokens.css; drawer as a dialog with the account actions; form action bar; board Move menu; calendar day list; `scripts/ui-phone.mjs` in the nightly (86 screens, 0 problems; 82 of 82 failed before)
+- Next step uses: `viewport-fit=cover` and safe-area insets are in place for the installed app; bars at the bottom are `z-20`
+- Run: `node scripts/ui-phone.mjs` (after build and build:app), `npx vitest run packages/ui/src/app/phone.test.tsx`
+- Decision: D-204 (phone layout is derived, no spec keys; 44 px on phones and touch screens)
+- Open: reports still scroll sideways in their box; long bar charts show only the highest value; the studio is not laid out for a phone; checked in Chromium's phone emulation, not on a real iPhone
 
 ### faz-18/02c-visual-polish — done (770132f)
 - Has: spec icons.ts (`ICON_NAMES`), tone.ts (`optionTones`), keys `icon`, `tone`, `sample`, `logo_dark`; ui components/icon.tsx, logo.tsx, app/lazy-page.tsx (studio, proposals, integrations), model/views.ts `currentHref`, workflow.ts `tonesOf`, charts.tsx `partColors`; core sample.ts `history`, `userOf`
@@ -61,13 +68,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/migrate/search-index.test.ts`
 - Decision: D-202
 - Open: one or two letters and searches matching nearly everything still read the table; auth.test.ts no longer fails at the turn of a minute
-
-### faz-18/02a-leftovers — done (98eba34)
-- Has: core hooks/calls.ts `createHookCalls` (call, run, close), used by data/records.ts `runHooks` and jobs/runner.ts; records.ts `hookRows`, `mismatches` (DV013 in words); ui model/views.ts leaves out transitions of other roles; cli mcp-write.ts `sampleFor`
-- Next step uses: core data/query.ts and conditions.ts (`search` condition), schema/physical.ts indexes, migrate/, scripts/bench.mjs
-- Run: `npx vitest run packages/core/src/hooks packages/core/src/jobs packages/cli/src/mcp-write.test.ts`
-- Decision: D-201; step 02 split: search speed is 02b
-- Open: rows a hook left alone are not validated again (on purpose); the API still lists transitions of other roles with their blockers
 
 ## Tried and dropped
 - (none)
