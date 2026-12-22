@@ -67,3 +67,10 @@ Older handoff notes of Phase 17 (moved from STATUS.md).
 - Run: `npx vitest run packages/cli/src/render.test.ts packages/core/src/hooks`
 - Decision: D-197; 04c was split into 04c1 (platform) and 04c2 (checks and rebuild)
 - Open: board colors follow the option order, not severity; the studio edits neither `color_by` nor `hidden` with buttons (YAML tab only)
+
+### faz-17/04c2-rebuild — done (73268e5)
+- Has: evals harness `runChecks` (data checks with `as`, `save`/`$name`, `get`, `update`, `transition` by from/to, `absent`), builds/helpdesk.yaml with 27 checks, round 2 in results; records.ts validates what before_save and transition hooks write, awaits `ctx.notify`, takes emails for user links
+- Next step uses: `node packages/evals/dist/agent-cli.js prepare|brief|tools|call|score`, do not rebuild dist while an agent runs; packages/evals/results/README.md has the earlier Haiku runs
+- Run: `npx vitest run packages/evals packages/core/src/hooks`
+- Decision: D-198
+- Open: un-awaited `ctx.records` calls run outside the write; child rows a hook changes are not validated; gap 14 (share, duration); DV013 names the contact by id

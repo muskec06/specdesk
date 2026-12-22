@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-report-measures
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-leftovers
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-17-faz-sonu.md](reports/2026-12-22-faz-17-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
 
@@ -36,7 +36,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-report-measures](steps/faz-18/01-report-measures.md) | pending | |
+| [01-report-measures](steps/faz-18/01-report-measures.md) | done | 30e41f7 |
 | [02-leftovers](steps/faz-18/02-leftovers.md) | pending | |
 | [03-phone-layout](steps/faz-18/03-phone-layout.md) | pending | |
 | [04-installable](steps/faz-18/04-installable.md) | pending | |
@@ -44,6 +44,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-18-close](steps/faz-18/06-phase-18-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-18/01-report-measures — done (30e41f7)
+- Has: spec measure.ts `share where <f>[ of <f>]` (MeasureParts `of`), expr.ts `hours_between(a, b)`; core aggregate.ts/report.ts/records.ts share in SQL; ui model/report.ts `SHARE_FIELD`, format.ts `percentText`, view-editor.tsx edits measures with conditions as text; helpdesk `in_time`, `resolve_hours` computed, hook `measure_resolution` gone
+- Next step uses: core records.ts `beforeSave`/`checkLinks` (DV013), hooks/records.ts `hookRecords`, cli mcp-write.ts `dropObjectRefs`, scripts/bench.mjs
+- Run: `npx vitest run packages/spec/src/measure.test.ts packages/core/src/data/report.test.ts packages/ui/src/app/report.test.tsx`
+- Decision: D-200; `schema views` budget +40 bytes
+- Open: search p95 rose because of slower runners, not code (A/B on one machine: equal), but the nightly bench failed once at 201 ms → 18/02
 
 ### faz-17/06-phase-17-close — done (ba15dd7)
 - Has: report docs/reports/2026-12-22-faz-17-faz-sonu.md; steps docs/steps/faz-18/01–06; Phase 17 table in docs/history/faz-17.md; nightly green on 8a6619a
@@ -58,13 +65,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: results README and docs/reports/2026-12-22-faz-17-ara-2.md for the phase report
 - Run: `npx vitest run packages/spec packages/cli/src/mcp-write.test.ts`
 - Open: hook-rule and studio-extend did not get cheaper; the sample `note` still costs one call and one SD036; the last compact-field fix is not measured
-
-### faz-17/04c2-rebuild — done (73268e5)
-- Has: evals harness `runChecks` (data checks with `as`, `save`/`$name`, `get`, `update`, `transition` by from/to, `absent`), builds/helpdesk.yaml with 27 checks, round 2 in results; records.ts validates what before_save and transition hooks write, awaits `ctx.notify`, takes emails for user links
-- Next step uses: `node packages/evals/dist/agent-cli.js prepare|brief|tools|call|score`, do not rebuild dist while an agent runs; packages/evals/results/README.md has the earlier Haiku runs
-- Run: `npx vitest run packages/evals packages/core/src/hooks`
-- Decision: D-198
-- Open: un-awaited `ctx.records` calls run outside the write; child rows a hook changes are not validated; gap 14 (share, duration); DV013 names the contact by id
 
 ## Tried and dropped
 - (none)
