@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02b-search-speed
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-phone-layout
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-17-faz-sonu.md](reports/2026-12-22-faz-17-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
 
@@ -38,13 +38,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-report-measures](steps/faz-18/01-report-measures.md) | done | 30e41f7 |
 | [02a-leftovers](steps/faz-18/02a-leftovers.md) | done | 98eba34 |
-| [02b-search-speed](steps/faz-18/02b-search-speed.md) | pending | |
+| [02b-search-speed](steps/faz-18/02b-search-speed.md) | done | adf344f |
 | [03-phone-layout](steps/faz-18/03-phone-layout.md) | pending | |
 | [04-installable](steps/faz-18/04-installable.md) | pending | |
 | [05-offline-reading](steps/faz-18/05-offline-reading.md) | pending | |
 | [06-phase-18-close](steps/faz-18/06-phase-18-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-18/02b-search-speed — done (adf344f)
+- Has: core migrate/search-index.ts (`planSearchIndexes`, `createSearchIndexes`, `dropSearchIndexes`, `searchIndexText`), called by `applyMigration` when it gets the model; `createPgliteDb(dir, { pg_trgm })` for tests; `db plan`, `db apply` and `serve --migrate` name the indexes
+- Nightly bench p95: common word 21 ms, one record 8, across the app 27, every record 85 (before, slow runner: 148, 201, 189, 155)
+- Next step uses: nothing from here; phone layout starts in packages/ui/src/app (shell, list, form)
+- Run: `npx vitest run packages/core/src/migrate/search-index.test.ts`
+- Decision: D-202
+- Open: one or two letters and searches matching nearly everything still read the table; auth.test.ts no longer fails at the turn of a minute
 
 ### faz-18/02a-leftovers — done (98eba34)
 - Has: core hooks/calls.ts `createHookCalls` (call, run, close), used by data/records.ts `runHooks` and jobs/runner.ts; records.ts `hookRows`, `mismatches` (DV013 in words); ui model/views.ts leaves out transitions of other roles; cli mcp-write.ts `sampleFor`
@@ -59,13 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/spec/src/measure.test.ts packages/core/src/data/report.test.ts packages/ui/src/app/report.test.tsx`
 - Decision: D-200; `schema views` budget +40 bytes
 - Open: search p95 rose because of slower runners, not code (A/B on one machine: equal), but the nightly bench failed once at 201 ms → 18/02
-
-### faz-17/06-phase-17-close — done (ba15dd7)
-- Has: report docs/reports/2026-12-22-faz-17-faz-sonu.md; steps docs/steps/faz-18/01–06; Phase 17 table in docs/history/faz-17.md; nightly green on 8a6619a
-- Next step uses: spec measure.ts `parseMeasure`, expr.ts, the core aggregate, examples/helpdesk (`resolved_in_time`, `resolve_hours`)
-- Run: `npx vitest run packages/cli/src/helpdesk.test.ts`
-- Decision: D-199 (Phase 18 = mobile; offline reading is opt-in per app)
-- Open: release decisions (docs/RELEASE.md) still with the user; search p95 rose in the nightly
 
 ## Tried and dropped
 - (none)

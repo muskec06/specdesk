@@ -81,3 +81,10 @@ Older handoff notes of Phase 17 (moved from STATUS.md).
 - Next step uses: results README and docs/reports/2026-12-22-faz-17-ara-2.md for the phase report
 - Run: `npx vitest run packages/spec packages/cli/src/mcp-write.test.ts`
 - Open: hook-rule and studio-extend did not get cheaper; the sample `note` still costs one call and one SD036; the last compact-field fix is not measured
+
+### faz-17/06-phase-17-close — done (ba15dd7)
+- Has: report docs/reports/2026-12-22-faz-17-faz-sonu.md; steps docs/steps/faz-18/01–06; Phase 17 table in docs/history/faz-17.md; nightly green on 8a6619a
+- Next step uses: spec measure.ts `parseMeasure`, expr.ts, the core aggregate, examples/helpdesk (`resolved_in_time`, `resolve_hours`)
+- Run: `npx vitest run packages/cli/src/helpdesk.test.ts`
+- Decision: D-199 (Phase 18 = mobile; offline reading is opt-in per app)
+- Open: release decisions (docs/RELEASE.md) still with the user; search p95 rose in the nightly
