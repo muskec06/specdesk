@@ -1,5 +1,22 @@
 # Phase 18 — history
 
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-report-measures](../steps/faz-18/01-report-measures.md) | done | 30e41f7 |
+| [02a-leftovers](../steps/faz-18/02a-leftovers.md) | done | 98eba34 |
+| [02b-search-speed](../steps/faz-18/02b-search-speed.md) | done | adf344f |
+| [02c-visual-polish](../steps/faz-18/02c-visual-polish.md) | done | 770132f |
+| [03-phone-layout](../steps/faz-18/03-phone-layout.md) | done | 03e29d0 |
+| [04-installable](../steps/faz-18/04-installable.md) | done | 1bd442b |
+| [05-offline-reading](../steps/faz-18/05-offline-reading.md) | done | a9cd871 |
+| [06-phase-18-close](../steps/faz-18/06-phase-18-close.md) | done | 0e25afa |
+
+## Handoff notes
+
+Older handoff notes of Phase 18 (moved from STATUS.md).
+
 ### faz-18/01-report-measures — done (30e41f7)
 - Has: spec measure.ts `share where <f>[ of <f>]` (MeasureParts `of`), expr.ts `hours_between(a, b)`; core aggregate.ts/report.ts/records.ts share in SQL; ui model/report.ts `SHARE_FIELD`, format.ts `percentText`, view-editor.tsx edits measures with conditions as text; helpdesk `in_time`, `resolve_hours` computed, hook `measure_resolution` gone
 - Next step uses: core records.ts `beforeSave`/`checkLinks` (DV013), hooks/records.ts `hookRecords`, cli mcp-write.ts `dropObjectRefs`, scripts/bench.mjs
@@ -28,3 +45,10 @@
 - Run: `node scripts/ui-visual.mjs` (after build and build:app), `npx vitest run packages/spec/src/tone.test.ts packages/ui/src`
 - Decision: D-203; a wrong key inside a map form is now named (issues.ts `invalid_union`); `schema` budget 2900
 - Open: the compare block says "sum Total" without a label; long item names are still cut in child tables at 1280 px; the studio has no picker for `icon` and `tone`
+
+### faz-18/03-phone-layout — done (03e29d0)
+- Has: ui `app/phone.ts` (`usePhone`), `app/record-cards.tsx` (`RecordCards`), CSS variant `touch:` and `.sd-tap` in tokens.css; drawer as a dialog with the account actions; form action bar; board Move menu; calendar day list; `scripts/ui-phone.mjs` in the nightly (86 screens, 0 problems; 82 of 82 failed before)
+- Next step uses: `viewport-fit=cover` and safe-area insets are in place for the installed app; bars at the bottom are `z-20`
+- Run: `node scripts/ui-phone.mjs` (after build and build:app), `npx vitest run packages/ui/src/app/phone.test.tsx`
+- Decision: D-204 (phone layout is derived, no spec keys; 44 px on phones and touch screens)
+- Open: reports still scroll sideways in their box; long bar charts show only the highest value; the studio is not laid out for a phone; checked in Chromium's phone emulation, not on a real iPhone

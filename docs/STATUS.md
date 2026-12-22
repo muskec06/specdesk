@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-18-close
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-22-faz-18-ara.md](reports/2026-12-22-faz-18-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
+**Next step:** 01-leftovers
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-22-faz-18-faz-sonu.md](reports/2026-12-22-faz-18-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
 
 ## Phases
 
@@ -30,22 +30,28 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 15 | Collaboration | done |
 | 16 | Search and views | done |
 | 17 | Third reference app | done |
-| 18 | Mobile | active |
+| 18 | Mobile | done |
+| 19 | Studio | active |
 
-## Phase 18 — Mobile
+## Phase 19 — Studio
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-report-measures](steps/faz-18/01-report-measures.md) | done | 30e41f7 |
-| [02a-leftovers](steps/faz-18/02a-leftovers.md) | done | 98eba34 |
-| [02b-search-speed](steps/faz-18/02b-search-speed.md) | done | adf344f |
-| [02c-visual-polish](steps/faz-18/02c-visual-polish.md) | done | 770132f |
-| [03-phone-layout](steps/faz-18/03-phone-layout.md) | done | 03e29d0 |
-| [04-installable](steps/faz-18/04-installable.md) | done | 1bd442b |
-| [05-offline-reading](steps/faz-18/05-offline-reading.md) | done | a9cd871 |
-| [06-phase-18-close](steps/faz-18/06-phase-18-close.md) | pending | |
+| [01-leftovers](steps/faz-19/01-leftovers.md) | pending | |
+| [02-studio-gaps](steps/faz-19/02-studio-gaps.md) | pending | |
+| [03-studio-editors](steps/faz-19/03-studio-editors.md) | pending | |
+| [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | pending | |
+| [05-agent-eval](steps/faz-19/05-agent-eval.md) | pending | |
+| [06-phase-19-close](steps/faz-19/06-phase-19-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-18/06-phase-18-close — done (0e25afa)
+- Has: docs/reports/2026-12-22-faz-18-faz-sonu.md, docs/steps/faz-19/01–06, roadmap in PROJECT.md; nightly 51168754712 on 25057a9 green, 5 of 5 jobs
+- Next step uses: the list in docs/steps/faz-19/01-leftovers.md; `model/keeping.ts` (`read`) for the weak network, `theme.icon` for the PNG icons
+- Run: `node scripts/ui-phone.mjs`, `node scripts/ui-offline.mjs` (after build and build:app)
+- Decision: D-207 (Phase 19 is the studio; offline writes stay out)
+- Open: nobody tried a real phone yet; the release answers in docs/RELEASE.md are the user's
 
 ### faz-18/05-offline-reading — done (a9cd871)
 - Has: ui `model/keeping.ts` (`keepingSource` around the HTTP source, `readOnlyModel`), `model/keep-store.ts` (IndexedDB and memory), `OfflineBanner`/`useOffline` in `app/offline.tsx`; spec `offline: true | {days}` → `app.offline.days`; docs/site/offline.md; the helpdesk example uses it
@@ -60,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/app/updates.test.tsx packages/server/src/app.test.ts`
 - Decision: D-205 (files from one kept set of one version; the user's reload switches; API never kept)
 - Open: the examples have no `theme.icon`, so on an iPhone they get no icon; tested in Chromium only
-
-### faz-18/03-phone-layout — done (03e29d0)
-- Has: ui `app/phone.ts` (`usePhone`), `app/record-cards.tsx` (`RecordCards`), CSS variant `touch:` and `.sd-tap` in tokens.css; drawer as a dialog with the account actions; form action bar; board Move menu; calendar day list; `scripts/ui-phone.mjs` in the nightly (86 screens, 0 problems; 82 of 82 failed before)
-- Next step uses: `viewport-fit=cover` and safe-area insets are in place for the installed app; bars at the bottom are `z-20`
-- Run: `node scripts/ui-phone.mjs` (after build and build:app), `npx vitest run packages/ui/src/app/phone.test.tsx`
-- Decision: D-204 (phone layout is derived, no spec keys; 44 px on phones and touch screens)
-- Open: reports still scroll sideways in their box; long bar charts show only the highest value; the studio is not laid out for a phone; checked in Chromium's phone emulation, not on a real iPhone
 
 ## Tried and dropped
 - (none)
