@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-small-models
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-phase-17-close
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-17-ara-2.md](reports/2026-12-22-faz-17-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
 
@@ -43,10 +43,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04b2-field-rules](steps/faz-17/04b2-field-rules.md) | done | e5deab2 |
 | [04c1-authoring-gaps](steps/faz-17/04c1-authoring-gaps.md) | done | 48c1604 |
 | [04c2-rebuild](steps/faz-17/04c2-rebuild.md) | done | 73268e5 |
-| [05-small-models](steps/faz-17/05-small-models.md) | pending | |
+| [05-small-models](steps/faz-17/05-small-models.md) | done | ba7769e |
 | [06-phase-17-close](steps/faz-17/06-phase-17-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-17/05-small-models — done (ba7769e)
+- Has: clearer answers for agents: spec load.ts (view file without `views`, `object` beside `extend`), issues.ts `SHAPE_HINTS`, mcp-write.ts `unusable` note, scaffold.ts lenient compact fields; llms.txt shows view and menu files (4078 of 4096 bytes)
+- Results: Haiku subagent, six tasks: 53 calls and 6/6 before, 42 and 6/6 after (5/6 in between), one run per cell; packages/evals/results/README.md
+- Next step uses: results README and docs/reports/2026-12-22-faz-17-ara-2.md for the phase report
+- Run: `npx vitest run packages/spec packages/cli/src/mcp-write.test.ts`
+- Open: hook-rule and studio-extend did not get cheaper; the sample `note` still costs one call and one SD036; the last compact-field fix is not measured
 
 ### faz-17/04c2-rebuild — done (73268e5)
 - Has: evals harness `runChecks` (data checks with `as`, `save`/`$name`, `get`, `update`, `transition` by from/to, `absent`), builds/helpdesk.yaml with 27 checks, round 2 in results; records.ts validates what before_save and transition hooks write, awaits `ctx.notify`, takes emails for user links
@@ -61,13 +68,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/render.test.ts packages/core/src/hooks`
 - Decision: D-197; 04c was split into 04c1 (platform) and 04c2 (checks and rebuild)
 - Open: board colors follow the option order, not severity; the studio edits neither `color_by` nor `hidden` with buttons (YAML tab only)
-
-### faz-17/04b2-field-rules — done (e5deab2)
-- Has: spec field-access.ts (`mayReadField`, `mayWriteField`, `hiddenFields`, `modelFor(model, roles)`), field-rules.ts (SD048 checks), core records.ts (`seenBy`, `shownTo`, `fieldIssues`), `/_spec` per caller, studio settings read/write
-- Next step uses: `modelFor` for hiding objects from the menu; helpdesk now has 5 objects (`ticket.internal_notes` instead of `ticket_note`)
-- Run: `npx vitest run field-rules`; `pnpm specdesk render --text examples/helpdesk /ticket/new --as requester`
-- Decision: D-196; child fields take the rule of their table field; hooks and webhooks see every field
-- Open: the studio uses the app model of the signed-in user, so someone who edits the spec without a field's read role does not see that field in the view editor's choices (the YAML shows it)
 
 ## Tried and dropped
 - (none)
