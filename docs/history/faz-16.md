@@ -78,3 +78,10 @@ Older handoff notes of Phase 16 (moved from STATUS.md).
 - Run: `DATABASE_URL=… node scripts/bench.mjs`; `npx vitest run packages/evals -t find-records`
 - Decision: D-191 (no search index yet; pg_trgm on the joined text is the next step)
 - Open: a proposal's field names are not checked until approval; a field named `q` cannot be filtered; llms.txt 4092/4096, MCP tools list 4899/4900 bytes
+
+### faz-16/06-phase-16-close — done (4e00c55)
+- Has: report docs/reports/2026-12-22-faz-16-faz-sonu.md; steps docs/steps/faz-17/01–06; Phase 16 table in docs/history/faz-16.md
+- Next step uses: core data/proposals.ts `propose`, data/validate.ts, spec load.ts/codes.ts (reserved field names)
+- Run: `npx vitest run packages/core/src/data/proposals.test.ts`
+- Decision: D-192 (Phase 17 = helpdesk built by an agent, its gaps, small models)
+- Open: release decisions (docs/RELEASE.md) still with the user

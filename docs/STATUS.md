@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-my-work
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04a-dynamic-filters
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-16-faz-sonu.md](reports/2026-12-22-faz-16-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
 
@@ -37,7 +37,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-proposal-checks](steps/faz-17/01-proposal-checks.md) | done | 1051978 |
 | [02-helpdesk-build](steps/faz-17/02-helpdesk-build.md) | done | 0e01a80 |
-| [03-my-work](steps/faz-17/03-my-work.md) | pending | |
+| [03-my-work](steps/faz-17/03-my-work.md) | done | 6c1b945 |
 | [04a-dynamic-filters](steps/faz-17/04a-dynamic-filters.md) | pending | |
 | [04b-access-rules](steps/faz-17/04b-access-rules.md) | pending | |
 | [04c-authoring-gaps](steps/faz-17/04c-authoring-gaps.md) | pending | |
@@ -45,6 +45,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-17-close](steps/faz-17/06-phase-17-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-17/03-my-work — done (6c1b945)
+- Has: core data/work.ts `myWork` (assignments.ts `mine`, proposals.ts `list({decidable})`), `GET /api/v1/_work`; ui model/work.ts `loadWork`, app/work.tsx (`/_work`, count in the menu), `renderWork`, `render --text /_work`; live key `['work']`
+- Next step uses: core query.ts `parseQuery` (both callers: records.ts `checkLinks`, link-picker.tsx `pickQuery`), spec load.ts SD044, ui fake-source.ts filters
+- Run: `npx vitest run packages/core/src/data/work.test.ts packages/ui/src/app/work.test.tsx`
+- Decision: at most 200 of each kind, `more` when there are others; every role sees My work, even one that reads nothing
+- Open: apps with custom components show the phone menu button on desktops (CSS order, older bug → 04c)
 
 ### faz-17/02-helpdesk-build — done (0e01a80)
 - Has: examples/helpdesk (7 objects, built by a Sonnet subagent, hooks corrected by hand), packages/cli/src/helpdesk.test.ts (hooks and job on PGlite), evals builds/helpdesk.yaml, results 2026-12-22-helpdesk-build.jsonl (10/10 checks, 109 calls, 24 errors, 98.9k tokens)
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: packages/evals/builds/inventory.yaml as the brief format, packages/evals/results/README.md; Sonnet subagent through the MCP tools only
 - Run: `npx vitest run packages/core/src/data/proposals.test.ts`
 - Decision: D-193 (spec checks at propose time; q/sort/limit/offset are not field names)
-
-### faz-16/06-phase-16-close — done (4e00c55)
-- Has: report docs/reports/2026-12-22-faz-16-faz-sonu.md; steps docs/steps/faz-17/01–06; Phase 16 table in docs/history/faz-16.md
-- Next step uses: core data/proposals.ts `propose`, data/validate.ts, spec load.ts/codes.ts (reserved field names)
-- Run: `npx vitest run packages/core/src/data/proposals.test.ts`
-- Decision: D-192 (Phase 17 = helpdesk built by an agent, its gaps, small models)
-- Open: release decisions (docs/RELEASE.md) still with the user
 
 ## Tried and dropped
 - (none)
