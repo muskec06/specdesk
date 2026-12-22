@@ -42,6 +42,8 @@ function fieldText(f: Field): string {
   if (f.options) s += `(${f.options.map((o) => o.value).join('|')})`;
   if (f.required) s += '*';
   if (f.computed) s += ` = ${f.computed}`;
+  if (f.read) s += ` read:${f.read.join(',')}`;
+  if (f.write) s += ` write:${f.write.join(',')}`;
   if (f.fetch) s += ` <- ${f.fetch}`;
   if (f.fields) s += ` [${f.fields.map(fieldText).join(', ')}]`;
   return s;

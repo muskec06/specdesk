@@ -23,7 +23,8 @@ with the `activity` block (see [Pages](pages.md)).
 
 `user` is who did it (`id`, `email`, `name`), or null for the system, a removed user, or an
 unassignment. Table fields show row counts, as in the history. Fields marked `hidden` in the
-spec are left out of `changes`, and an update that touched only hidden fields is left out.
+spec are left out of `changes`, and an update that touched only hidden fields is left out. So are fields the reader's roles may not read (`read`), and
+proposals that would change them.
 Fields no longer in the spec are left out too. Comments are left out for objects with
 `comments: false`.
 

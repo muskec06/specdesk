@@ -44,7 +44,7 @@ import {
   maySee,
   type LiveHub,
 } from '@specdesk/core';
-import type { ObjectDef, SpecModel } from '@specdesk/spec';
+import { modelFor, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -502,7 +502,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       });
 
       const openapi = toOpenApi(model);
-      api.get('/_spec', async () => model);
+      // The app as the caller sees it (D-196).
+      api.get('/_spec', async (req) => modelFor(model, req.ctx.roles));
       // Name and theme for the login page (faz-12/01): public, nothing else of the spec.
       api.get('/_brand', async () => ({
         data: {
@@ -739,7 +740,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
 
       api.delete<{ Params: { object: string; id: string } }>('/:object/:id', async (req, reply) => {
         const def = object(req.params.object);
-        const before = files ? await records.get(req.ctx, def.name, req.params.id) : undefined;
+        // All its files go, also those of fields the caller cannot read (D-196).
+        const before = files
+          ? await records.get({ tenantId: req.ctx.tenantId }, def.name, req.params.id)
+          : undefined;
         await records.remove(req.ctx, def.name, req.params.id, versionOf(req, {}));
         if (files && before) await files.purge(req.ctx, def.name, before);
         return reply.code(204).send();

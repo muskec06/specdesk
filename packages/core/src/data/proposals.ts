@@ -3,7 +3,14 @@
  * Proposals (faz-15/05a, D-176, D-183): an agent proposes a change to real data; a person
  * who may make the change approves it (applied as that person) or rejects it with a note.
  */
-import { access, allows, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  access,
+  allows,
+  hiddenFields,
+  mayWriteField,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
@@ -203,6 +210,8 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       mayRead(ctx, def);
       const id = r.record_id ?? (r.operation === 'insert' ? r.result_id : null);
       const doc = id ? await readableRecord(tx, model, ctx, def, id) : undefined;
+      if (r.operation !== 'comment')
+        if (hiddenFields(def, ctx.roles).some((f) => Object.hasOwn(r.values, f))) return false;
       if (ctx.userId && r.p_id === ctx.userId) return true;
       // The proposed values are not (yet) rows of someone with limited rows (D-195).
       if (doc) return seesHistory(def, ctx, doc);
@@ -225,6 +234,9 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
   /** Whether `ctx` may make the proposed change (reject needs the same right). */
   async function mayDecide(tx: Db, ctx: Ctx, def: ObjectDef, r: Row): Promise<boolean> {
     if (ctx.agent) return false;
+    if (r.operation !== 'comment')
+      for (const f of def.fields)
+        if (Object.hasOwn(r.values, f.name) && !mayWriteField(f, ctx.roles)) return false;
     if (r.operation === 'insert')
       return !ctx.limits?.write || ctx.limits.write.includes(def.name)
         ? allows(def, access(def, ctx.roles, 'create'), newRecord(def, ctx, r.values), {
@@ -284,6 +296,9 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       const values = input.values ?? {};
       if (typeof values !== 'object' || Array.isArray(values) || values === null)
         throw bad('values', 'values must be an object of field values');
+      const unseen = hiddenFields(def, ctx.roles).find((f) => Object.hasOwn(values, f));
+      if (unseen !== undefined && op !== 'comment')
+        throw new DataError(`${def.name}.${unseen}`, 'DA002', `unknown field '${unseen}'`);
       let transition: string | null = null;
       let version: number | null = null;
       let record: State = { ...values, created_by: ctx.userId };
@@ -323,7 +338,9 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
             throw bad('values.body', `a comment needs body of 1–${COMMENT_MAX} characters`);
         }
         version = Number.isInteger(input.version) ? input.version! : (doc['version'] as number);
-        record = doc;
+        record = hiddenFields(def, ctx.roles).length
+          ? await readableRecord(db, model, { tenantId: ctx.tenantId }, def, input.id)
+          : doc;
       }
       const id = uuidv7();
       return db.transaction(async (tx) => {

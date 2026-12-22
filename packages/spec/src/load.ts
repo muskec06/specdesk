@@ -48,6 +48,7 @@ import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
+import { checkFieldRules } from './field-rules.js';
 import { checkTranslations } from './i18n.js';
 import { COMPONENT_FILE, readComponents, type ComponentInfo } from './components.js';
 import { parseSize, validAccept } from './files.js';
@@ -594,6 +595,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
         checkRowRule(permSrc, [...path, 'where'], where, fieldMap.get(o.def.object)!);
     }
   }
+  checkFieldRules(objects, app?.roles);
 }
 
 const SYSTEM_EXPR: [string, ExprType][] = [
@@ -1052,6 +1054,8 @@ const FIELD_KEYS = [
   'multiple',
   'renamed_from',
   'widget',
+  'read',
+  'write',
 ] as const;
 
 function canonicalField(f: ParsedField): Field {

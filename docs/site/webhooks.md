@@ -29,7 +29,8 @@ traceparent: 00-4bf9…-00f0…-01           # only with tracing on (see Deploy)
  "object":"purchase_order","record_id":"…","version":3,"record":{…}}
 ```
 
-`record` is the record after the change (null for `delete`). The signature is the
+`record` is the record after the change with every field, also those with `read` roles (null for
+`delete`). The signature is the
 HMAC-SHA256 of `<timestamp>.<body>` with the secret, in hex. A receiver recomputes it,
 compares in constant time and rejects old timestamps:
 

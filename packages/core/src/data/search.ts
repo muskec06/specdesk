@@ -3,7 +3,7 @@
  * Search across the app (faz-16/02): `q=` on every object the caller may read, a few hits
  * per object, objects with the best title match first.
  */
-import { searchFields, type SpecModel } from '@specdesk/spec';
+import { modelFor, searchFields, type SpecModel } from '@specdesk/spec';
 import { checkLimits, demand } from './permissions.js';
 import { parseQuery, type QueryIssue } from './query.js';
 import { recordTitle } from './record-access.js';
@@ -42,7 +42,7 @@ export async function searchApp(
   const words = q.trim();
   if (!words) return [];
   const n = Math.min(Math.max(1, Math.trunc(limit)), SEARCH_LIMIT.max);
-  const readable = model.objects.filter((def) => {
+  const readable = modelFor(model, ctx.roles).objects.filter((def) => {
     if (!searchFields(def).length) return false;
     try {
       checkLimits(ctx, def.name, 'read');

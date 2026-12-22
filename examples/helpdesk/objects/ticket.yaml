@@ -13,9 +13,10 @@ fields:
     type: select
     default: normal
     options: [ low, normal, high, urgent ]
+    write: [ agent, lead ]
   channel: { type: select, options: [ email, phone, web ], default: web }
-  assigned_to: { type: link, to: user }
-  due_at: datetime
+  assigned_to: { type: link, to: user, write: [ agent, lead ] }
+  due_at: { type: datetime, write: [ agent, lead ] }
   status:
     type: select
     readonly: true
@@ -23,7 +24,8 @@ fields:
     options: [ new, open, waiting, resolved, closed ]
   first_answered_at: { type: datetime, readonly: true }
   resolved_at: { type: datetime, readonly: true }
-  resolution: longtext
+  resolution: { type: longtext, write: [ agent, lead ] }
+  internal_notes: { type: longtext, read: [ agent, lead ] }
   attachments: { type: attachment, multiple: true, max_size: 10MB }
   priority_rank: { type: int, readonly: true, label: Urgency, computed: 'if(priority = "urgent", 4, if(priority = "high", 3, if(priority = "normal", 2, 1)))', hidden: true }
   resolve_hours: { type: decimal, readonly: true, label: Hours to resolve, scale: 1 }

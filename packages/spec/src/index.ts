@@ -27,6 +27,7 @@ export {
   filterField,
   filterProblem,
   filterRefs,
+  filterTerms,
   filterValue,
   resolveFilter,
   SYSTEM_FILTER_FIELDS,
@@ -47,6 +48,7 @@ export {
   type HookEvent,
   type Operation,
 } from './schema.js';
+export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';
 export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
 export { defaultValue } from './defaults.js';
 export * from './expr.js';

@@ -2,6 +2,7 @@
 import { access, allows, type Access, type ObjectDef, type Operation } from '@specdesk/spec';
 import { DataError } from './errors.js';
 
+export { hiddenFields, mayReadField, mayWriteField, modelFor } from '@specdesk/spec';
 export { access, allows, can, type Access, type RowRule } from '@specdesk/spec';
 
 /** Throws PE001 when no role grants `op`; returns the row access otherwise. */

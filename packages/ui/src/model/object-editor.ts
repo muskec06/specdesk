@@ -29,17 +29,19 @@ export const TYPE_SETTINGS: Record<string, readonly string[]> = {
   attachment: ['accept', 'max_size', 'multiple'],
 };
 const COMMON_SETTINGS = ['computed', 'fetch'] as const;
+/** Roles that may see and set a field (D-196). */
+const ROLE_SETTINGS = ['read', 'write'] as const;
 /** Settings written as `a|b|c` lists. */
-const LIST_SETTINGS = new Set(['accept']);
+const LIST_SETTINGS = new Set(['accept', 'read', 'write']);
 const NUMBER_SETTINGS = new Set(['max_length', 'min', 'max', 'precision', 'scale']);
 
 /** Settings keys of a field type, in display order. */
 export const settingsOf = (type: string): string[] =>
   type === 'table'
-    ? []
+    ? [...ROLE_SETTINGS]
     : type === 'attachment'
-      ? [...TYPE_SETTINGS['attachment']!]
-      : [...(TYPE_SETTINGS[type] ?? []), ...COMMON_SETTINGS];
+      ? [...TYPE_SETTINGS['attachment']!, ...ROLE_SETTINGS]
+      : [...(TYPE_SETTINGS[type] ?? []), ...COMMON_SETTINGS, ...ROLE_SETTINGS];
 
 /** A label as the studio edits it in one language (D-116). */
 export interface LabelText {

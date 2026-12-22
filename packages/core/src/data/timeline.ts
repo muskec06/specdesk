@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { ObjectDef, SpecModel } from '@specdesk/spec';
+import { hiddenFields, modelFor, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
@@ -137,13 +137,20 @@ export function createTimeline(db: Db, model: SpecModel) {
       if (!m) throw new PlatformError('timeline.before', 'PL023', `bad cursor '${opts.before}'`);
       cursor = sql` WHERE (ev.us, ev.id) < (${m[1]!}::bigint, ${m[2]!})`;
     }
+    const hidden = hiddenFields(def, ctx.roles);
     const of = (a: string) =>
       sql`${unsafeCol(a)}.tenant_id = ${ctx.tenantId} AND ${unsafeCol(a)}.app = ${app}
         AND ${unsafeCol(a)}.object = ${def.name} AND ${records(sql`${unsafeCol(a)}.record_id`)}`;
     // Proposals on the record, or the insert proposal that made it (faz-15/05b).
     const ofProposal = sql`p.tenant_id = ${ctx.tenantId} AND p.app = ${app}
       AND p.object = ${def.name} AND ${records(sql`coalesce(p.record_id, p.result_id)`)}
-      ${history ? sql`AND ${history(sql`coalesce(p.record_id, p.result_id)`)}` : sql``}`;
+      ${history ? sql`AND ${history(sql`coalesce(p.record_id, p.result_id)`)}` : sql``}
+      ${
+        // A proposal for a field the caller cannot read is not theirs to see (D-196).
+        hidden.length
+          ? sql`AND (p.operation = 'comment' OR NOT jsonb_exists_any(p."values", ${hidden}::text[]))`
+          : sql``
+      }`;
     const changes = history
       ? sql`CASE WHEN ${history(sql`a.record_id`)} THEN a.changes END`
       : sql`a.changes`;
@@ -194,11 +201,12 @@ export function createTimeline(db: Db, model: SpecModel) {
       LEFT JOIN sd_core.users u ON u.id = ev.user_id
       LEFT JOIN sd_core.users w ON w.id = ev.assignee_id${cursor}
       ORDER BY ev.us DESC, ev.id DESC LIMIT ${limit + 1}`);
+    const seen = modelFor(model, ctx.roles).objects.find((o) => o.name === def.name)!;
     const more = rows.length > limit;
     const shown = rows.slice(0, limit);
     const last = shown.at(-1);
     return {
-      data: shown.flatMap((r) => event(def, r)),
+      data: shown.flatMap((r) => event(seen, r)),
       next: more && last ? `${last.us}~${last.id}` : null,
     };
   }

@@ -20,7 +20,13 @@ import {
   type Ctx,
   type Db,
 } from '@specdesk/core';
-import { formatDiagnostic, loadSpecDir, themeSummary, type SpecModel } from '@specdesk/spec';
+import {
+  formatDiagnostic,
+  loadSpecDir,
+  modelFor,
+  themeSummary,
+  type SpecModel,
+} from '@specdesk/spec';
 import { loadComponents } from './components.js';
 import {
   SourceError,
@@ -260,8 +266,10 @@ export async function renderCommand(
   }
   if (v.as !== undefined) ctx = { ...ctx, roles: [v.as] };
 
+  const spec = model;
   try {
-    const source = createRecordSource(db, model, ctx, now);
+    const source = createRecordSource(db, spec, ctx, now);
+    const model = modelFor(spec, ctx.roles);
     const o: ViewOptions = { lang, roles: ctx.roles!, userId: ctx.userId!, now };
     const [path = '', query = ''] = route.split('?');
     const [object, id, ...more] = path.split('/').filter(Boolean);

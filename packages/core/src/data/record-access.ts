@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Record access checks shared by comments and assignments (faz-15). */
-import { access, allows, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, allows, hiddenFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { publishLive, rowOf } from '../live/live.js';
@@ -74,7 +74,7 @@ export async function userName(tx: Db, userId: string | undefined): Promise<stri
 }
 
 /** Announces a comment or assignment change of a record to live clients (faz-15/04a). */
-export function announce(
+export async function announce(
   tx: Db,
   model: SpecModel,
   ctx: Ctx,
@@ -84,7 +84,11 @@ export function announce(
   kind: 'comment' | 'assignment',
   action: string,
 ): Promise<void> {
-  return publishLive(tx, {
+  // `where` rules of other readers may name fields this caller cannot read.
+  const full = hiddenFields(def, ctx.roles).length
+    ? await readableRecord(tx, model, { tenantId: ctx.tenantId }, def, id)
+    : doc;
+  await publishLive(tx, {
     tenant: ctx.tenantId,
     app: model.app.name,
     object: def.name,
@@ -92,6 +96,6 @@ export function announce(
     kind,
     action,
     by: ctx.userId ?? null,
-    ...rowOf(def, [doc]),
+    ...rowOf(def, [full]),
   });
 }

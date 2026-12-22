@@ -88,6 +88,25 @@ workflow transition is governed by its roles and may move a record out of the ro
 reads a record only through `where` and may not update it sees neither its older values nor
 proposals for it. Notifications go to the roles a workflow names, whatever rows they read.
 
+`read` and `write` on a field list the roles that may see and set it, among those that may read
+and write the record:
+
+```yaml
+fields:
+  internal_notes: { type: longtext, read: [agent, lead] }
+  priority: { type: select, options: [low, high], default: low, write: [agent, lead] }
+```
+
+A field a role cannot read does not exist for it: it is missing from records, forms, lists,
+exports, prints, history and proposals, and filtering, sorting, searching or grouping by it is
+refused. List columns that show it disappear; views, reports and page blocks that filter or
+count by it are not offered. Without `write`, whoever reads the field may set it. Setting a field
+without the right answers DV009; the form shows it read-only and its default still applies.
+`specdesk check` refuses specs that show the value another way (SD048: a computed or fetched
+copy, the title, the record name, a notice). In a child table, put the roles on the table field.
+Hooks and webhooks see every field, and field names are not secret (the API description lists
+them).
+
 ## Views
 
 Views live in `views/<object>.yaml`. `list` and `form` replace the defaults; any other

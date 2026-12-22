@@ -13,9 +13,8 @@ views:
         fields: [subject, description, customer, contact, category, priority, channel, attachments]
       - tab: Handling
         columns: 2
-        fields: [status, assigned_to, due_at, first_answered_at, resolution, resolved_at, resolve_hours, resolved_in_time]
+        fields: [status, assigned_to, due_at, first_answered_at, resolution, resolved_at, resolve_hours, resolved_in_time, internal_notes]
     related:
-      - {object: ticket_note, link_field: ticket, columns: [note]}
       - {object: ticket, link_field: customer, match: customer, columns: [record_name, subject, priority, status], sort: -created_at}
   board:
     type: kanban

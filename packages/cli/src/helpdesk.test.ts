@@ -23,7 +23,7 @@ const APP = resolve(import.meta.dirname, '../../../examples/helpdesk');
 
 describe('examples/helpdesk', () => {
   it('checks clean', async () => {
-    expect((await run(['check', APP])).stdout).toMatch(/^ok helpdesk: 6 objects, /);
+    expect((await run(['check', APP])).stdout).toMatch(/^ok helpdesk: 5 objects, /);
   });
 
   it('runs its rules on a real database', async () => {
@@ -107,7 +107,17 @@ describe('examples/helpdesk', () => {
       expect(JSON.stringify(await svc.history(reader, 'article', draft.id))).not.toContain('Draft');
       await change(2, { status: 'draft' });
       expect(await titles()).toEqual([]);
-      await expect(svc.list(reader, 'ticket_note')).rejects.toThrow(/PE001/);
+      // Notes are a field requesters do not see; priority and assignee they cannot set.
+      t = await svc.update(ctx, 'ticket', t.id, { version: t.version, internal_notes: 'Rude' });
+      const own = await svc.insert(reader, 'ticket', { subject: 'Mine', customer: acme.id });
+      expect(own).toMatchObject({ priority: 'normal' });
+      expect(own).not.toHaveProperty('internal_notes');
+      expect(own['due_at']).toBeTruthy();
+      await expect(
+        svc.insert(reader, 'ticket', { subject: 'M', customer: acme.id, priority: 'urgent' }),
+      ).rejects.toThrow(/ticket\.priority DV009/);
+      expect(JSON.stringify(await svc.get(reader, 'ticket', t.id))).not.toContain('Rude');
+      await svc.remove(ctx, 'ticket', own.id);
       const past = new Date(Date.now() - HOUR).toISOString();
       const late = { subject: 'Late', customer: acme.id, assigned_to: user, due_at: past };
       await svc.insert(ctx, 'ticket', late);

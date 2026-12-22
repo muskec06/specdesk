@@ -104,7 +104,16 @@ describe('object editor settings model', () => {
   const row = (n: string) => rows.find((r) => r.name === n)!;
 
   it('reads and edits type settings', () => {
-    expect(row('unit').settings).toEqual({ options: 'pcs|kg|m|l|h', computed: '', fetch: '' });
+    expect(row('unit').settings).toEqual({
+      options: 'pcs|kg|m|l|h',
+      computed: '',
+      fetch: '',
+      read: '',
+      write: '',
+    });
+    expect(settingOps(row('unit'), 'read', 'buyer|approver')).toEqual([
+      { at: 'fields.unit.read', set: ['buyer', 'approver'] },
+    ]);
     expect(row('default_supplier').settings['to']).toBe('supplier');
     expect(row('item_code').settings['max_length']).toBe('40');
     const opts = settingOps(row('unit'), 'options', 'pcs| box |kg');
@@ -129,6 +138,8 @@ describe('object editor settings model', () => {
       accept: 'image/png|image/jpeg',
       max_size: '2MB',
       multiple: '',
+      read: '',
+      write: '',
     });
     expect(settingOps(row('image'), 'accept', 'image/* | .pdf')).toEqual([
       { at: 'fields.image.accept', set: ['image/*', '.pdf'] },

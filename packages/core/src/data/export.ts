@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { isFileRef, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { isFileRef, modelFor, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { DataError } from './errors.js';
 import { LIST_LIMIT, type ListQuery } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
@@ -46,7 +46,7 @@ export async function* exportRows(
   query: Omit<ListQuery, 'limit' | 'offset'>,
   opts: ExportOptions,
 ): AsyncGenerator<string> {
-  const def = model.objects.find((o) => o.name === object);
+  const def = modelFor(model, ctx.roles).objects.find((o) => o.name === object);
   if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
   const all = exportFields(def);
   const fields = opts.columns

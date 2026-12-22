@@ -162,6 +162,12 @@ export const CODES = {
     explain:
       "A permission's where limits every operation of the role to the records that meet the filter; values can be $user, $now-4h or $today.\nExample: requester: { ops: [read], where: status=published }; agent: { ops: [read, update], where: assigned_to=$user }",
   },
+  SD048: {
+    title: 'invalid field permission',
+    hint: 'read and write list the roles that may see and set the field',
+    explain:
+      "A field's read and write name roles, among those the object's permissions let in. What a role cannot read must not reach it through a computed or fetched field, the title, the record name or a notice.\nExample: internal_notes: { type: longtext, read: [agent, lead] }; priority: { type: select, options: [low, high], default: low, write: [agent] }",
+  },
   SD045: {
     title: 'invalid fetch',
     hint: 'write fetch: <link field>.<field of its target> with the same type',

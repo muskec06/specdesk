@@ -65,6 +65,10 @@ Phase 17 (third reference app):
   `$user`, `$now` and `$today`, enforced on every read path (lists, search, reports, exports,
   history, timeline, live, files, proposals). A record a user writes must meet the rule that let
   them write it (PE004). The studio edits the rule.
+- Permissions by field: `read: [roles]` and `write: [roles]` on a field, enforced on every path
+  that shows, filters, groups, exports or writes it; `GET /api/v1/_spec` answers the app without
+  the fields, views and page blocks the caller cannot read. `check` refuses copies of such a
+  field that others would see (SD048).
 - **Breaking:** a user can link only records they may read (DV010, DV019 for keys); links stored
   before stay valid. Until now a link, and the values fetched through it, could reach further.
 - **Breaking:** `specdesk check` validates filter values (VW004, SD044), not only field names:

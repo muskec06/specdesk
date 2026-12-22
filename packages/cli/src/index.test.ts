@@ -132,7 +132,8 @@ describe('specdesk schema', () => {
     for (const t of FIELD_TYPES) expect(r.stdout).toContain(`\n  ${t}`);
     // 2300 → 2450 for the theme line (faz-12/01), → 2500 for search and q= (faz-16/01a),
     // → 2590 for $user, $now and {field} in filters (faz-17/04a).
-    expect(r.stdout.length).toBeLessThan(2590);
+    // → 2660 for the field permissions read and write (faz-17/04b2).
+    expect(r.stdout.length).toBeLessThan(2660);
   });
 
   it('describes the view language on request', async () => {

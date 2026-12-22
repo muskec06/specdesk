@@ -2,7 +2,7 @@
 
 Built by a Sonnet subagent in faz-17/02 only through the MCP tools (shell bridge
 `packages/evals/dist/agent-cli.js`, brief in `packages/evals/builds/helpdesk.yaml`): customers,
-contacts, tickets with a workflow and due times, notes, articles, a board, queues, a calendar,
+contacts, tickets with a workflow and due times, articles, a board, queues, a calendar,
 a monthly report and a dashboard for requesters, agents and leads.
 
 ```bash
@@ -33,7 +33,9 @@ Since then (faz-17/04a) gaps 1, 2 and 8 are closed in the platform: the contact 
 its hook check gone, "My open tickets" uses `$user`, overdue is the filter `due_at[lt]=$now` instead
 of a flag and a job, and a ticket lists the customer's other tickets. Since 04b1 requesters read
 published articles by a row rule (`where: status=published`); the copy `published_article` and its
-hook are gone.
+hook are gone. Since 04b2 notes are the field `internal_notes` (`read: [agent, lead]`) instead of
+the object `ticket_note`, and only agents and leads set priority, assignee, due time and
+resolution (`write`).
 
 ## Gaps found, by cost
 
@@ -43,7 +45,7 @@ Requirements that could not be met, or silently wrong:
 2. **Done (04a).** Filters know neither the acting user nor the current time: no "my open tickets", and
    overdue is a stored flag plus a job. `check` accepts `assigned_to=$user` and
    `due_at[lt]=now`; only render and data refuse them (QL004). About 7 calls.
-3. **Rows done (04b1), fields open (04b2).** No permission by row value or by field: published articles are copied into a second object,
+3. **Done (04b1, 04b2).** No permission by row value or by field: published articles are copied into a second object,
    internal notes moved to `ticket_note`, and a requester can change every writable field of
    their own ticket (priority, assignee, due time).
 4. Hook code is written blind: the guide does not give the arguments of `ctx.records`, and
@@ -60,7 +62,7 @@ Smaller:
 9. `scaffold hook` on a hook already named in the object writes the name a second time, and it
    then runs twice.
 10. A page named `home` is the start screen, but the schema text does not say so.
-11. An object outside the menu shows as a loose entry; it cannot be hidden (`ticket_note`).
+11. An object outside the menu shows as a loose entry; it cannot be hidden (`ticket_note`, since removed).
 12. `data transition` ignores `values`, so a resolve needs an update first.
 13. The sample `note` object still costs two failed checks when `app.yaml` changes the roles.
 14. A report cannot measure a share (`resolved_in_time` is stored as 100 or 0) or the time

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Filters that know the record and the user (faz-17/04a), on the helpdesk's own spec. */
 import { resolve } from 'node:path';
-import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { loadSpecDir, modelFor, type SpecModel } from '@specdesk/spec';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -26,10 +26,11 @@ const doc = (id: string, v: Record<string, unknown>): DocLike => ({
 const ticket = (id: string, v: Record<string, unknown>) =>
   doc(id, { subject: `Subject ${id}`, status: 'open', customer: 'acme', ...v });
 
-function setup(path: string) {
+function setup(path: string, roles = ['agent', 'lead']) {
   const source = fakeSource({
-    model,
-    roles: ['agent', 'lead'],
+    // As the server sends it: fields the roles cannot read are gone (faz-17/04b2).
+    model: modelFor(model, roles),
+    roles,
     signedIn: true,
     records: {
       customer: [doc('acme', { name: 'Acme' }), doc('bolt', { name: 'Bolt' })],
@@ -77,6 +78,19 @@ describe('filters that know the record and the user', () => {
     expect(within(siblings).getByText('Subject t2')).toBeTruthy();
     expect(within(siblings).queryByText('Subject t1')).toBeNull();
     expect(within(siblings).queryByText('Subject t3')).toBeNull();
+  });
+
+  it('a requester neither sees notes nor sets the priority (faz-17/04b2)', async () => {
+    const source = setup('/ticket/new', ['requester']);
+    await userEvent.type(await screen.findByRole('textbox', { name: /Subject/ }), 'Help');
+    expect(screen.queryByRole('combobox', { name: /Priority/ })).toBeNull();
+    expect(screen.queryByText('Internal notes')).toBeNull();
+    await userEvent.click(screen.getByRole('combobox', { name: /Customer/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Acme/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(source.writes).toHaveLength(1));
+    expect(source.writes[0]).toContain('"subject":"Help"');
+    expect(source.writes[0]).not.toMatch(/priority|assigned_to|due_at|internal_notes/);
   });
 
   it('a form is read-only where the row rule does not let the user update (faz-17/04b1)', () => {

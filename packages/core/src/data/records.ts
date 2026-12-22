@@ -11,6 +11,10 @@ import {
   type SpecModel,
   fillFilter,
   filterRefs,
+  hiddenFields,
+  mayReadField,
+  mayWriteField,
+  modelFor,
 } from '@specdesk/spec';
 import {
   HookError,
@@ -260,6 +264,32 @@ export function createRecordService(
         { hint: `your rule: ${a.flatMap((x) => x.where ?? []).join(' or ')}` },
       );
   }
+  /** The object as the caller sees it: without the fields they cannot read (D-196). */
+  const seenBy = (ctx: Ctx, def: ObjectDef): ObjectDef =>
+    modelFor(model, ctx.roles).objects.find((x) => x.name === def.name)!;
+  /** Drops the fields the caller cannot read from records on their way out. */
+  const shownTo = (ctx: Ctx, def: ObjectDef): (<T extends Row>(doc: T) => T) => {
+    const hidden = new Set(hiddenFields(def, ctx.roles));
+    if (!hidden.size) return (doc) => doc;
+    return (doc) =>
+      Object.fromEntries(Object.entries(doc).filter(([k]) => !hidden.has(k))) as typeof doc;
+  };
+  /** Fields the caller may not set: unknown when they cannot read them, else DV009. */
+  const fieldIssues = (ctx: Ctx, def: ObjectDef, input: Input): FieldIssue[] =>
+    def.fields.flatMap((f): FieldIssue[] => {
+      if (!Object.hasOwn(input, f.name) || mayWriteField(f, ctx.roles)) return [];
+      const target = `${def.name}.${f.name}`;
+      if (!mayReadField(f, ctx.roles))
+        throw new DataError(target, 'DA002', `unknown field '${f.name}'`);
+      if (f.readonly || f.computed !== undefined) return []; // reported by the validation
+      const message = `'${f.name}' can be set by ${(f.write ?? f.read)!.join(', ')} only`;
+      return [{ target, code: 'DV009', message }];
+    });
+  /** `q=` searches only what the caller may read, whatever the query was parsed with. */
+  const searchable = (def: ObjectDef, c: Condition & { op: 'search' }) => ({
+    ...c,
+    fields: c.fields.filter((f) => f === 'record_name' || def.fields.some((x) => x.name === f)),
+  });
   const checkId = (object: string, id: string): void => {
     if (!isUuid(id)) throw new DataError(object, 'DA006', `'${id}' is not a valid id`);
   };
@@ -360,8 +390,8 @@ export function createRecordService(
         const t = objects.get(to)!;
         const cols = [
           'record_name',
-          ...t.def.fields
-            .filter((f) => (f.unique || f.name === t.def.title_field) && f.type !== 'table')
+          ...seenBy(ctx, t.def)
+            .fields.filter((f) => (f.unique || f.name === t.def.title_field) && f.type !== 'table')
             .map((f) => f.name),
         ];
         const v = key.trim().toLowerCase();
@@ -821,6 +851,7 @@ export function createRecordService(
     async insert(ctx, object, input, opts = {}) {
       const o = info(object);
       may(ctx, o.def, 'create');
+      const denied = fieldIssues(ctx, o.def, input);
       const keyed = await resolveKeys(ctx, object, o.def, input);
       const checked = validateRecord(o.def, keyed.input, 'insert', opts);
       // A key that did not resolve reports itself, not as a wrong id.
@@ -828,6 +859,7 @@ export function createRecordService(
       checked.issues = [
         ...checked.issues.filter((i) => !keyTargets.has(i.target)),
         ...keyed.issues,
+        ...denied,
       ];
       if (o.def.workflow) checked.values[o.def.workflow.field] = o.def.workflow.initial;
       const id = uuidv7();
@@ -872,7 +904,7 @@ export function createRecordService(
         const doc = (await read(tx, ctx, object, id))!;
         await audit(tx, ctx, object, id, 'insert', undefined, doc);
         await runHooks(tx, ctx, object, 'after_save', structuredClone(doc));
-        return doc;
+        return shownTo(ctx, o.def)(doc);
       });
     },
 
@@ -880,7 +912,8 @@ export function createRecordService(
       const o = info(object);
       const scope = rowScope(ctx, o, may(ctx, o.def, 'read'));
       checkId(object, id);
-      return read(db, ctx, object, id, scope);
+      const doc = await read(db, ctx, object, id, scope);
+      return doc && shownTo(ctx, o.def)(doc);
     },
 
     async update(ctx, object, id, patch, opts = {}) {
@@ -888,6 +921,7 @@ export function createRecordService(
       const scope = rowScope(ctx, o, may(ctx, o.def, 'update'));
       checkId(object, id);
       const { version, ...rest } = patch;
+      const denied = fieldIssues(ctx, o.def, rest);
       const keyed = await resolveKeys(ctx, object, o.def, rest);
       const checked = validateRecord(o.def, keyed.input, 'update', opts);
       // A key that did not resolve reports itself, not as a wrong id.
@@ -895,11 +929,24 @@ export function createRecordService(
       checked.issues = [
         ...checked.issues.filter((i) => !keyTargets.has(i.target)),
         ...keyed.issues,
+        ...denied,
       ];
       return db.transaction(async (tx) => {
         const before = await read(tx, ctx, object, id, scope);
         await checkLinks(tx, ctx, o.def, checked, before, opts.now);
-        return save(tx, ctx, o, object, id, checked.values, before, version, scope, opts.now);
+        const doc = await save(
+          tx,
+          ctx,
+          o,
+          object,
+          id,
+          checked.values,
+          before,
+          version,
+          scope,
+          opts.now,
+        );
+        return shownTo(ctx, o.def)(doc);
       });
     },
 
@@ -979,13 +1026,15 @@ export function createRecordService(
             ctx.userId,
           );
         }
-        return doc;
+        return shownTo(ctx, o.def)(doc);
       });
     },
 
     async transitions(ctx, object, id) {
       const o = info(object);
-      const doc = await this.get(ctx, object, id);
+      const scope = rowScope(ctx, o, may(ctx, o.def, 'read'));
+      checkId(object, id);
+      const doc = await read(db, ctx, object, id, scope);
       if (!doc) throw new DataError(object, 'DA003', `record ${id} not found`);
       return transitionsFrom(o.def, doc, ctx, new Date()).map(({ transition: t, blockers }) => ({
         name: t.name,
@@ -1029,14 +1078,23 @@ export function createRecordService(
       if (!row) throw new DataError(object, 'DA003', `record ${id} not found`);
       const q = { tenantId: ctx.tenantId, app, object, recordId: id };
       const all = await readAudit(db, opts.limit === undefined ? q : { ...q, limit: opts.limit });
-      if (seesHistory(o.def, ctx, row)) return all;
+      if (seesHistory(o.def, ctx, row)) {
+        const hidden = hiddenFields(o.def, ctx.roles);
+        if (!hidden.length) return all;
+        const shown = shownTo(ctx, o.def);
+        // A change of hidden fields only is not shown at all.
+        return all
+          .map((e) => ({ ...e, changes: shown(e.changes) }))
+          .filter((e, i) => Object.keys(e.changes).length || !Object.keys(all[i]!.changes).length);
+      }
       return all.filter((e) => e.action !== 'update').map((e) => ({ ...e, changes: {} }));
     },
 
     async list(ctx, object, query = {}) {
       const o = info(object);
       const scope = rowCondition(o.def, o.table, may(ctx, o.def, 'read'), { userId: ctx.userId });
-      const queryable = queryableFields(o.def);
+      const def = seenBy(ctx, o.def);
+      const queryable = queryableFields(def);
       const where = [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`];
       if (scope) where.push(scope);
       if (query.assignedToMe)
@@ -1047,11 +1105,11 @@ export function createRecordService(
         ...Object.entries(query.filter ?? {}).map(([field, v]): Condition =>
           v === null ? { field, op: 'null', value: true } : { field, op: 'eq', value: v },
         ),
-        ...(query.where ?? []),
+        ...(query.where ?? []).map((c) => (c.op === 'search' ? searchable(def, c) : c)),
       ];
       for (const c of conds) {
         if (c.op === 'search') {
-          where.push(condition(c, 'text'));
+          where.push(c.fields.length ? condition(c, 'text') : sql`false`);
           continue;
         }
         if (!queryable.has(c.field))
@@ -1063,7 +1121,7 @@ export function createRecordService(
         : [{ field: 'created_at', dir: 'desc' as const }];
       const order: Sql[] = [];
       const search = conds.find((c) => c.op === 'search');
-      if (search && !query.sort) order.push(searchRank(search));
+      if (search?.fields.length && !query.sort) order.push(searchRank(search));
       for (const k of sorts) {
         if (!queryable.has(k.field)) {
           throw new DataError(`${object}.${k.field}`, 'DA005', `cannot sort on '${k.field}'`);
@@ -1093,13 +1151,15 @@ export function createRecordService(
         ]),
       );
       const total = Number(counted[0]?.['n'] ?? 0);
-      return { rows: rows.map((r) => visible(r) as Doc), total };
+      const shown = shownTo(ctx, o.def);
+      return { rows: rows.map((r) => shown(visible(r) as Doc)), total };
     },
 
     async aggregate(ctx, object, query) {
       const o = info(object);
       const readable = may(ctx, o.def, 'read');
-      const queryable = queryableFields(o.def);
+      const def = seenBy(ctx, o.def);
+      const queryable = queryableFields(def);
       const groups: AggregateGroup[] = query.groups ?? (query.group ? [query.group] : []);
       // `lines.item` / `sum:lines.quantity`: the rows of that child table, joined to their
       // parent, which keeps the tenant, delete and own-record rules (faz-10/01).
@@ -1118,7 +1178,7 @@ export function createRecordService(
       const dotted = named.filter((f) => f.includes('.'));
       const childName = dotted[0]?.split('.')[0];
       const childDef = childName
-        ? o.def.fields.find((f) => f.name === childName && f.type === 'table')
+        ? def.fields.find((f) => f.name === childName && f.type === 'table')
         : undefined;
       if (childName && !childDef)
         throw new DataError(
@@ -1155,7 +1215,8 @@ export function createRecordService(
       if (scope) where.push(scope);
       for (const c of query.where ?? []) {
         if (c.op === 'search') {
-          where.push(condition(c, 'text', undefined, col));
+          const own = searchable(def, c);
+          where.push(own.fields.length ? condition(own, 'text', undefined, col) : sql`false`);
           continue;
         }
         if (!known(c.field))

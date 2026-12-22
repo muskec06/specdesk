@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Checks of the field permissions `read` and `write` (SD048, D-196): what a role may not read
+ * must not reach it through another field, a title, a notice or a link, and a role that creates
+ * records must be able to fill them.
+ */
+import { exprRefs, parseExpr } from './expr.js';
+import { mayReadField, mayWriteField } from './field-access.js';
+import { filterRefs, filterTerms } from './filter.js';
+import type { ParsedField, ParsedObject } from './load.js';
+import type { Field } from './model.js';
+import type { PathSeg } from './source.js';
+import type { Operation } from './schema.js';
+import { didYouMean } from './util.js';
+
+interface Rule {
+  read?: string[] | undefined;
+  write?: string[] | undefined;
+}
+const ruleOf = (f: ParsedField) => f.def as Pick<Field, 'read' | 'write'>;
+
+/** Fields an expression reads (its syntax is checked elsewhere). */
+function refsOf(text: string | undefined): string[] {
+  if (text === undefined) return [];
+  try {
+    return [...new Set(exprRefs(parseExpr(text)).map((r) => r.split('.')[0]!))];
+  } catch {
+    return [];
+  }
+}
+
+export function checkFieldRules(
+  objects: readonly ParsedObject[],
+  appRoles: readonly string[] | undefined,
+): void {
+  const used = objects.flatMap((o) => [
+    ...o.fields.map(ruleOf),
+    ...o.fields.flatMap((f) => f.children.map(ruleOf)),
+  ]);
+  if (!used.some((r) => r.read || r.write)) return;
+  const roles = [...new Set(appRoles ?? objects.flatMap((o) => Object.keys(o.permissions)))];
+  const byName = new Map(objects.map((o) => [o.def.object, o]));
+
+  for (const o of objects) {
+    const field = new Map(o.fields.map((f) => [f.name, f]));
+    const bad = (f: ParsedField, at: PathSeg[], message: string, hint: string) =>
+      (f.src ?? o.src).diag('SD048', [...f.path, ...at], message, { hint });
+    const does = (role: string, op: Operation) => !!o.permissions[role]?.ops.includes(op);
+    const reads = (f: ParsedField | undefined, role: string) =>
+      !f || mayReadField(ruleOf(f), [role]);
+    /** Roles that see `shown` (in records of `o`) but not `source`. */
+    const leaks = (shown: ParsedField, source: ParsedField | undefined) =>
+      roles.filter((r) => does(r, 'read') && reads(shown, r) && !reads(source, r));
+
+    for (const f of o.fields) {
+      const rule = ruleOf(f);
+      for (const k of ['read', 'write'] as const) {
+        for (const [i, r] of (rule[k] ?? []).entries())
+          if (!roles.includes(r))
+            (f.src ?? o.src).diag('SD036', [...f.path, k, i], `role '${r}' is not declared`, {
+              hint: didYouMean(r, roles) ?? `roles: ${roles.join(', ')}`,
+            });
+        for (const c of f.children)
+          if (ruleOf(c)[k])
+            bad(c, [k], `'${c.name}' is in a table`, `put ${k} on the table field '${f.name}'`);
+      }
+      const d = f.def as { computed?: string; fetch?: string; readonly?: boolean } & Rule;
+      if (d.write && (d.readonly || d.computed !== undefined))
+        bad(
+          f,
+          ['write'],
+          `nobody writes '${f.name}': it is ${d.readonly ? 'readonly' : 'computed'}`,
+          'remove write, or readonly/computed',
+        );
+      const blind = (d.write ?? []).filter((r) => d.read && !d.read.includes(r));
+      if (blind.length)
+        bad(f, ['write'], `${blind.join(', ')} cannot read '${f.name}'`, 'add the role to read');
+
+      // Copies: computed and fetched values.
+      for (const ref of refsOf(d.computed)) {
+        const who = leaks(f, field.get(ref));
+        if (who.length)
+          bad(
+            f,
+            ['computed'],
+            `shows '${ref}' to ${who.join(', ')}, who cannot read it`,
+            `give '${f.name}' the same read roles`,
+          );
+      }
+      const siblings = (x: ParsedField) => (f.children.includes(x) ? f.children : o.fields);
+      for (const x of [f, ...f.children]) {
+        const xd = x.def as { type: string; to?: string; filter?: string; fetch?: string };
+        if (xd.fetch !== undefined) {
+          const [link, from] = xd.fetch.split('.');
+          const to = (siblings(x).find((y) => y.name === link)?.def as { to?: string } | undefined)
+            ?.to;
+          const who = leaks(
+            f,
+            byName.get(to ?? '')?.fields.find((y) => y.name === from),
+          );
+          if (who.length)
+            bad(
+              x,
+              ['fetch'],
+              `shows ${to}.${from} to ${who.join(', ')}, who cannot read it`,
+              `give '${f.name}' the same read roles`,
+            );
+        }
+        // The picker lists the target by the filter, as the user.
+        if (xd.type === 'link' && xd.filter !== undefined) {
+          const target = byName.get(xd.to ?? '');
+          const needs = [
+            ...filterTerms(xd.filter).map((t) =>
+              t.key === undefined ? undefined : target?.fields.find((y) => y.name === t.field),
+            ),
+            ...filterRefs(xd.filter).map((n) =>
+              siblings(x).some((y) => y !== x && y.name === n && f.children.includes(y))
+                ? undefined
+                : field.get(n),
+            ),
+          ];
+          const who = roles.filter(
+            (r) =>
+              (does(r, 'create') || does(r, 'update')) &&
+              mayWriteField(ruleOf(f), [r]) &&
+              needs.some((y) => !reads(y, r)),
+          );
+          if (who.length)
+            bad(
+              x,
+              ['filter'],
+              `${who.join(', ')} cannot read every field of the filter`,
+              `limit write of '${f.name}', or filter by a readable field`,
+            );
+        }
+      }
+
+      const q = f.def as { required?: boolean; default?: unknown };
+      if (q.required && q.default === undefined && !d.fetch && !d.readonly && !d.computed) {
+        const who = roles.filter((r) => does(r, 'create') && !mayWriteField(rule, [r]));
+        if (who.length)
+          bad(
+            f,
+            [rule.write ? 'write' : 'read'],
+            `${who.join(', ')} may create ${o.def.object} but not fill the required '${f.name}'`,
+            'give it a default, or let the role write it',
+          );
+      }
+      if (rule.read) {
+        const wf = (o.def.workflow as { field?: string } | undefined)?.field;
+        const why =
+          o.def.title_field === f.name
+            ? 'is the title, which links and notices show'
+            : o.def.naming?.includes(`{${f.name}}`)
+              ? 'is part of the record name'
+              : wf === f.name
+                ? 'is the workflow state'
+                : undefined;
+        if (why)
+          bad(f, ['read'], `'${f.name}' ${why}`, 'remove read, or move the value to another field');
+      }
+    }
+
+    for (const [role, p] of Object.entries(o.permissions)) {
+      const names = filterTerms(p.where ?? '').flatMap((t) =>
+        t.key !== undefined && !reads(field.get(t.field), role) ? [t.field] : [],
+      );
+      if (names.length)
+        (o.permSrc ?? o.src).diag(
+          'SD048',
+          ['permissions', role, 'where'],
+          `${role} cannot read '${names[0]}'`,
+          { hint: `add ${role} to its read roles, or limit rows by another field` },
+        );
+    }
+
+    const wf = o.def.workflow as
+      | {
+          transitions?: Record<
+            string,
+            { roles?: string[]; if?: string; require?: string[]; notify?: unknown }
+          >;
+        }
+      | undefined;
+    for (const [name, t] of Object.entries(wf?.transitions ?? {})) {
+      const at = ['workflow', 'transitions', name];
+      const runs = t.roles ?? roles.filter((r) => does(r, 'update'));
+      for (const [k, list] of [
+        ['if', refsOf(t.if)],
+        ['require', t.require ?? []],
+      ] as const)
+        for (const n of list) {
+          const who = runs.filter((r) => !reads(field.get(n), r));
+          if (who.length)
+            o.src.diag('SD048', [...at, k], `${who.join(', ')} cannot read '${n}'`, {
+              hint: 'whoever runs the transition must see what it needs',
+            });
+        }
+      for (const rule of [t.notify ?? []].flat() as { title?: string }[])
+        for (const [, n = ''] of (rule.title ?? '').matchAll(/\{(\w+)\}/g)) {
+          const f = field.get(n);
+          if (f && ruleOf(f).read)
+            o.src.diag(
+              'SD048',
+              [...at, 'notify'],
+              `the notice shows '${n}', which has read roles`,
+              {
+                hint: 'name a field everyone may read',
+              },
+            );
+        }
+    }
+  }
+}

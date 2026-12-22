@@ -18,6 +18,10 @@ export interface Field {
   required: boolean;
   readonly: boolean;
   hidden: boolean;
+  /** Roles that may see it, among those that may read the record (D-196); all when absent. */
+  read?: string[];
+  /** Roles that may set it; when absent, whoever may write the record and read the field. */
+  write?: string[];
   unique: boolean;
   index: boolean;
   default?: string | number | boolean;

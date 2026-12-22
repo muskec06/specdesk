@@ -35,6 +35,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD045 | invalid fetch | write fetch: \<link field\>.\<field of its target\> with the same type |
 | SD046 | invalid search field | list text, longtext or select fields of this object (or record_name with naming) |
 | SD047 | invalid row rule | write field=value or field[op]=value joined by &, on fields of the object |
+| SD048 | invalid field permission | read and write list the roles that may see and set the field |
 
 ## EX — Expressions
 

@@ -53,12 +53,17 @@ const label = z.union([
 const dateValue = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const datetimeValue = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/);
 
+/** Roles a field is limited to (D-196). */
+const fieldRoles = z.array(name).min(1).optional();
+
 const base = {
   label: label.optional(),
   description: z.string().optional(),
   required: z.boolean().optional(),
   readonly: z.boolean().optional(),
   hidden: z.boolean().optional(),
+  read: fieldRoles,
+  write: fieldRoles,
   unique: z.boolean().optional(),
   index: z.boolean().optional(),
   computed: z.string().min(1).optional(),
@@ -149,6 +154,8 @@ export const FIELD_SCHEMAS = {
     required: base.required,
     readonly: base.readonly,
     hidden: base.hidden,
+    read: base.read,
+    write: base.write,
     renamed_from: base.renamed_from,
     fields: z.record(z.string(), z.unknown()),
   }),

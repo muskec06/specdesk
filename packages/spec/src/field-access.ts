@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Which fields a caller may read and write (`read`/`write` roles of a field, D-196). */
+import { filterTerms } from './filter.js';
+import { parseMeasure, parseSides } from './measure.js';
+import type { Block, Field, MenuGroup, ObjectDef, SpecModel, ViewDef } from './model.js';
+
+type Rule = Pick<Field, 'read' | 'write'>;
+type Roles = readonly string[] | undefined;
+
+/** Whether `roles` may read a field of a record they may read; undefined roles: trusted code. */
+export function mayReadField(f: Rule, roles: Roles): boolean {
+  return !roles || !f.read || f.read.some((r) => roles.includes(r));
+}
+
+/** Whether `roles` may set a field; whoever cannot read it cannot set it either. */
+export function mayWriteField(f: Rule, roles: Roles): boolean {
+  return mayReadField(f, roles) && (!roles || !f.write || f.write.some((r) => roles.includes(r)));
+}
+
+/** Names of the fields `roles` may not read. */
+export function hiddenFields(def: ObjectDef, roles: Roles): string[] {
+  return def.fields.filter((f) => !mayReadField(f, roles)).map((f) => f.name);
+}
+
+const cache = new WeakMap<SpecModel, Map<string, SpecModel>>();
+
+/**
+ * The app as `roles` see it: fields they cannot read are gone, with the columns, sorts and form
+ * places that show them; views and page blocks that filter, group or measure by one are gone as
+ * a whole, as they would tell something else without it. Fields they cannot write are readonly.
+ * For reading and showing only: writes are checked against the full model.
+ */
+export function modelFor(model: SpecModel, roles: Roles): SpecModel {
+  if (!roles || !model.objects.some((o) => o.fields.some((f) => f.read || f.write))) return model;
+  const known = model.app.roles.filter((r) => roles.includes(r));
+  const key = known.join();
+  let byRoles = cache.get(model);
+  if (!byRoles) cache.set(model, (byRoles = new Map()));
+  let out = byRoles.get(key);
+  if (!out) byRoles.set(key, (out = strip(model, known)));
+  return out;
+}
+
+function strip(model: SpecModel, roles: readonly string[]): SpecModel {
+  const gone = new Map(model.objects.map((o) => [o.name, new Set(hiddenFields(o, roles))]));
+  const names = (object: string) => {
+    const hidden = gone.get(object) ?? new Set<string>();
+    const no = (field: string | undefined) =>
+      field !== undefined && hidden.has(field.split('.')[0]!);
+    const noFilter = (filter: string | undefined) =>
+      filter !== undefined && filterTerms(filter).some((t) => t.key !== undefined && no(t.field));
+    return {
+      no,
+      noFilter,
+      noGroup: (g: string) => (parseSides(g) ?? [{ field: g }]).some((s) => no(s.field)),
+      noMeasure: (m: string) => {
+        const p = parseMeasure(m);
+        return !!p && (no(p.field) || noFilter(p.where) || noFilter(p.minus));
+      },
+      keep: (list: readonly string[]) => list.filter((f) => !no(f)),
+      sort: (s: string) =>
+        s
+          .split(',')
+          .filter((k) => !no(k.trim().replace(/^-/, '')))
+          .join(','),
+    };
+  };
+  /** Copies `v` with its optional lists and sort reduced; an empty one is left out. */
+  const reduce = <T extends object>(object: string, v: T, lists: (keyof T)[]): T => {
+    const n = names(object);
+    const kept = Object.entries(v).flatMap(([k, was]: [string, unknown]) => {
+      if (k !== 'sort' && !lists.includes(k as keyof T)) return [[k, was]];
+      const now = typeof was === 'string' ? n.sort(was) : n.keep(was as string[]);
+      return now.length ? [[k, now]] : [];
+    });
+    return Object.fromEntries(kept) as T;
+  };
+
+  const view = (v: ViewDef): ViewDef | undefined => {
+    const n = names(v.object);
+    switch (v.type) {
+      case 'list':
+      case 'master_detail':
+        return n.noFilter(v.filter) ? undefined : reduce(v.object, v, ['columns']);
+      case 'kanban':
+        return n.no(v.group_by) || n.noFilter(v.filter)
+          ? undefined
+          : v.card
+            ? { ...v, card: n.keep(v.card) }
+            : v;
+      case 'calendar': {
+        if (n.no(v.date_field) || n.noFilter(v.filter)) return undefined;
+        const out = { ...v };
+        if (n.no(v.end_field)) delete out.end_field;
+        if (n.no(v.color_by)) delete out.color_by;
+        return out;
+      }
+      case 'report':
+        return n.noFilter(v.filter) ||
+          v.group_by.some((g) => n.noGroup(g.field)) ||
+          v.measures.some((m) => n.noMeasure(m.measure))
+          ? undefined
+          : v;
+      case 'print':
+        return {
+          ...v,
+          header: n.keep(v.header),
+          sections: v.sections
+            .map((s) => ({ ...s, fields: n.keep(s.fields) }))
+            .filter((s) => s.fields.length),
+          tables: v.tables.filter((t) => !n.no(t.field)),
+          totals: n.keep(v.totals),
+        };
+      case 'form': {
+        const out = { ...v };
+        if (v.layout)
+          out.layout = v.layout
+            .map((s) => ({ ...s, fields: n.keep(s.fields) }))
+            .filter((s) => s.fields.length);
+        if (v.rules)
+          out.rules = Object.fromEntries(
+            Object.entries(v.rules).filter(
+              ([f, r]) => !n.no(f) && !n.noFilter(r.show_if) && !n.noFilter(r.require_if),
+            ),
+          );
+        if (v.related)
+          out.related = v.related
+            .filter((r) => !names(r.object).no(r.link_field) && !n.no(r.match))
+            .map((r) => reduce(r.object, r, ['columns']));
+        return out;
+      }
+    }
+  };
+  const views = model.views?.flatMap((v) => view(v) ?? []);
+  const lost = new Set(
+    (model.views ?? [])
+      .filter((v) => !views!.some((x) => x.object === v.object && x.name === v.name))
+      .map((v) => `${v.object}/${v.name}`),
+  );
+
+  const block = (b: Block): Block | undefined => {
+    if (b.kind === 'section') return { ...b, blocks: b.blocks.flatMap((x) => block(x) ?? []) };
+    if (b.kind === 'tabs')
+      return {
+        ...b,
+        tabs: b.tabs.map((t) => ({ ...t, blocks: t.blocks.flatMap((x) => block(x) ?? []) })),
+      };
+    if (!('object' in b) || b.object === undefined) return b;
+    const n = names(b.object);
+    const has = <K extends string>(k: K) => (b as { [P in K]?: unknown })[k] as string | undefined;
+    if (
+      n.noFilter(has('filter')) ||
+      n.noFilter(has('goalFilter')) ||
+      n.no(has('date')) ||
+      n.no(has('field')) ||
+      n.noGroup(has('group') ?? '') ||
+      n.noMeasure(has('measure') ?? '') ||
+      n.noMeasure(String(has('goal') ?? '')) ||
+      lost.has(`${b.object}/${has('view') ?? ''}`)
+    )
+      return undefined;
+    return reduce(b.object, b, ['fields' as keyof Block]);
+  };
+
+  const out: SpecModel = {
+    ...model,
+    objects: model.objects.map((o) => {
+      const n = names(o.name);
+      if (o.fields.every((f) => !f.read && !f.write)) return o;
+      return {
+        ...o,
+        fields: o.fields
+          .filter((f) => !n.no(f.name))
+          .map((f) => (mayWriteField(f, roles) ? f : { ...f, readonly: true })),
+        ...(o.search ? { search: n.keep(o.search) } : {}),
+      };
+    }),
+  };
+  if (views) out.views = views;
+  if (model.menu)
+    out.menu = model.menu
+      .map((g): MenuGroup => ({ ...g, items: g.items.filter((i) => !lost.has(i)) }))
+      .filter((g) => g.items.length);
+  if (model.pages)
+    out.pages = model.pages.map((p) => ({ ...p, blocks: p.blocks.flatMap((b) => block(b) ?? []) }));
+  return out;
+}

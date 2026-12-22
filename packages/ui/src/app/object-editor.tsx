@@ -34,6 +34,8 @@ const PLACEHOLDERS: Record<string, string> = {
   options: 'a|b|c',
   accept: 'image/*|.pdf',
   max_size: '5MB',
+  read: 'role|role',
+  write: 'role|role',
 };
 
 /** Fields and permissions of a package object, read-only (faz-10/05). */

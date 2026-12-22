@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { can, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  can,
+  filterTerms,
+  hiddenFields,
+  modelFor,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
@@ -71,7 +78,7 @@ const NAME_MAX = 80;
 export function createSavedFilters(db: Db, model: SpecModel) {
   const app = model.app.name;
   const objectOf = (ctx: Ctx, name: string) => {
-    const def = model.objects.find((o) => o.name === name);
+    const def = modelFor(model, ctx.roles).objects.find((o) => o.name === name);
     if (!def)
       throw new PlatformError('filter.object', 'PL008', `object '${name}' is not in the spec`);
     checkLimits(ctx, def.name, 'read');
@@ -141,7 +148,7 @@ export function createSavedFilters(db: Db, model: SpecModel) {
     density: Density | null;
     is_default?: boolean;
   };
-  const row = (r: Row, me: string): SavedFilter => {
+  const row = (r: Row, me: string, ctx: Ctx): SavedFilter => {
     const out: SavedFilter = {
       id: r.id,
       object: r.object,
@@ -151,7 +158,7 @@ export function createSavedFilters(db: Db, model: SpecModel) {
       mine: r.user_id === me,
       default: r.is_default === true,
     };
-    const def = model.objects.find((o) => o.name === r.object);
+    const def = modelFor(model, ctx.roles).objects.find((o) => o.name === r.object);
     if (r.columns && def) {
       // A spec change may drop a column: the view keeps the rest and says what went.
       const kept = r.columns.filter((c) => isColumn(def, c.field));
@@ -193,7 +200,18 @@ export function createSavedFilters(db: Db, model: SpecModel) {
         WHERE f.tenant_id = ${ctx.tenantId} AND f.app = ${app} AND f.object = ${object}
           AND (f.user_id = ${me} OR f.shared)
         ORDER BY lower(f.name), f.id`);
-      return rows.map((r) => row(r, me));
+      // A shared filter on a field the caller cannot read would only fail (D-196).
+      const def = model.objects.find((o) => o.name === object)!;
+      const hidden = new Set(hiddenFields(def, ctx.roles));
+      const works = (r: Row) =>
+        !filterTerms(r.query).some((t) =>
+          t.key === undefined
+            ? false
+            : t.field === 'sort'
+              ? t.value.split(',').some((k) => hidden.has(k.replace(/^-/, '')))
+              : hidden.has(t.field),
+        );
+      return rows.filter(works).map((r) => row(r, me, ctx));
     },
 
     async create(ctx: Ctx, input: SavedFilterInput): Promise<SavedFilter> {
@@ -226,6 +244,7 @@ export function createSavedFilters(db: Db, model: SpecModel) {
           density: v.density ?? null,
         },
         me,
+        ctx,
       );
     },
 
@@ -245,7 +264,11 @@ export function createSavedFilters(db: Db, model: SpecModel) {
           WHERE id = ${id}`,
         )
         .catch((e: unknown) => dup(e, v.name));
-      return row({ ...v, columns: v.columns ?? null, density: v.density ?? null }, cur.user_id);
+      return row(
+        { ...v, columns: v.columns ?? null, density: v.density ?? null },
+        cur.user_id,
+        ctx,
+      );
     },
 
     /** Deletes the caller's own filter. */
@@ -262,7 +285,7 @@ export function createSavedFilters(db: Db, model: SpecModel) {
       await db.query(sql`INSERT INTO sd_core.list_defaults (tenant_id, user_id, app, object, filter_id)
         VALUES (${ctx.tenantId}, ${me}, ${app}, ${r.object}, ${id})
         ON CONFLICT (tenant_id, user_id, app, object) DO UPDATE SET filter_id = EXCLUDED.filter_id`);
-      return row({ ...r, is_default: true }, me);
+      return row({ ...r, is_default: true }, me, ctx);
     },
 
     /** Back to the spec view for the caller (no default). */

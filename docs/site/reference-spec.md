@@ -13,7 +13,7 @@ app.yaml: app*, label, description, roles, use, currency, languages, company, th
 app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, font: system|inter|serif|mono, logo}
 object file: object*, label, description, naming, title_field, renamed_from, fields*, permissions, hooks, workflow, comments, search
 fields: map of <name>: <type> | {type: <type>, ...keys}
-field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from, widget
+field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from, widget, read, write
 type-specific keys:
   text: default, max_length, format
   longtext: default
@@ -33,7 +33,7 @@ computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), rou
 text format: email|phone|url; title_field: shown for a record in links and titles; search: [fields] for q=
 label: text | {en: Text, tr: Metin}; omitted -> humanized name
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
-permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created); roles from app.yaml if declared
+permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created); roles from app.yaml if declared; a field's read, write: [roles] limit it further
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save
 views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
 hooks: {before_save|after_save|before_delete|after_delete: name}: export function name(ctx, doc, prev) in hooks/<object>.ts

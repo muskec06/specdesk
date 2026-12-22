@@ -9,7 +9,7 @@ import { dirname, extname, join, relative, resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
 import SVGtoPDF from 'svg-to-pdfkit';
 import type { PdfRenderer } from '@specdesk/core';
-import type { SpecModel } from '@specdesk/spec';
+import { modelFor, type SpecModel } from '@specdesk/spec';
 import { t, type Lang } from '../i18n.js';
 import {
   loadPrintView,
@@ -310,7 +310,7 @@ export function createPdfRenderer(model: SpecModel, dir: string): PdfRenderer {
   return async (db, ctx, object, id, o) => {
     const source = createRecordSource(db, model, ctx);
     const lang: Lang = o.lang === 'tr' ? 'tr' : 'en';
-    const vm = await loadPrintView(source, model, object, id, o.view, {
+    const vm = await loadPrintView(source, modelFor(model, ctx.roles), object, id, o.view, {
       lang,
       roles: ctx.roles ?? model.app.roles,
       userId: ctx.userId ?? '',

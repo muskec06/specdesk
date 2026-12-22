@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field, ObjectDef, SpecModel } from '@specdesk/spec';
+import { modelFor, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import type { Db } from '../db/index.js';
 import { HookError, HookFailure } from '../hooks/types.js';
 import { DATA_CODES, DataError } from './errors.js';
@@ -140,7 +140,8 @@ export async function importRows(
   table: CsvRow[],
   opts: ImportOptions = {},
 ): Promise<ImportResult> {
-  const def = model.objects.find((o) => o.name === object);
+  // As the caller sees it: hidden columns are unknown, those they cannot set are skipped (D-196).
+  const def = modelFor(model, ctx.roles).objects.find((o) => o.name === object);
   if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
   const mode = opts.mode ?? (opts.key ? 'upsert' : 'insert');
   const [head, ...data] = table;
