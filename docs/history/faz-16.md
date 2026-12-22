@@ -64,3 +64,10 @@ Older handoff notes of Phase 16 (moved from STATUS.md).
 - Run: `npx vitest run packages/core/src/data/proposals.test.ts packages/ui/src/app/proposals.test.tsx`
 - Decision: D-189 (deciders notified at propose time; bulk decide is per-item calls)
 - Open: step 04 split into 04a/04b; a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes
+
+### faz-16/04b-live-ticket — done (e36c90c)
+- Has: core platform `liveTicket(tokenId, ttl)`, `resolveTicket(ticket, now)` (stateless HMAC keyed by token_hash, `LIVE_TICKET_SECONDS` 60), shared `lookup`; server POST /_live/ticket (agent keys too), `/_live?ticket=` only, AU013; ui `liveStream(url | () => Promise<string>)`, the HTTP source with a token uses tickets
+- Next step uses: core data/search.ts `searchApp`, records.ts `q=` condition, evals/ for the search eval
+- Run: `npx vitest run packages/server/src/live.test.ts packages/ui/src/model/live.test.ts`
+- Decision: D-190 (stateless tickets, not single-use); interim report docs/reports/2026-12-21-faz-16-ara-2.md
+- Open: a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes

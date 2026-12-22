@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-proposal-checks
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-helpdesk-build
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-16-faz-sonu.md](reports/2026-12-22-faz-16-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
 
@@ -35,7 +35,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-proposal-checks](steps/faz-17/01-proposal-checks.md) | pending | |
+| [01-proposal-checks](steps/faz-17/01-proposal-checks.md) | done | 1051978 |
 | [02-helpdesk-build](steps/faz-17/02-helpdesk-build.md) | pending | |
 | [03-my-work](steps/faz-17/03-my-work.md) | pending | |
 | [04-helpdesk-gaps](steps/faz-17/04-helpdesk-gaps.md) | pending | |
@@ -43,6 +43,12 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-17-close](steps/faz-17/06-phase-17-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-17/01-proposal-checks — done (HASH)
+- Has: core validate.ts `checkInput(def, values, mode)` (DA002 with a guess and the field names, then DVxxx), called by `propose`; spec `LIST_PARAMS` → SD032 on object fields; MCP `data` proposals now notify deciders (they did not before)
+- Next step uses: packages/evals/builds/inventory.yaml as the brief format, packages/evals/results/README.md; Sonnet subagent through the MCP tools only
+- Run: `npx vitest run packages/core/src/data/proposals.test.ts`
+- Decision: D-193 (spec checks at propose time; q/sort/limit/offset are not field names)
 
 ### faz-16/06-phase-16-close — done (4e00c55)
 - Has: report docs/reports/2026-12-22-faz-16-faz-sonu.md; steps docs/steps/faz-17/01–06; Phase 16 table in docs/history/faz-16.md
@@ -57,13 +63,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `DATABASE_URL=… node scripts/bench.mjs`; `npx vitest run packages/evals -t find-records`
 - Decision: D-191 (no search index yet; pg_trgm on the joined text is the next step)
 - Open: a proposal's field names are not checked until approval; a field named `q` cannot be filtered; llms.txt 4092/4096, MCP tools list 4899/4900 bytes
-
-### faz-16/04b-live-ticket — done (e36c90c)
-- Has: core platform `liveTicket(tokenId, ttl)`, `resolveTicket(ticket, now)` (stateless HMAC keyed by token_hash, `LIVE_TICKET_SECONDS` 60), shared `lookup`; server POST /_live/ticket (agent keys too), `/_live?ticket=` only, AU013; ui `liveStream(url | () => Promise<string>)`, the HTTP source with a token uses tickets
-- Next step uses: core data/search.ts `searchApp`, records.ts `q=` condition, evals/ for the search eval
-- Run: `npx vitest run packages/server/src/live.test.ts packages/ui/src/model/live.test.ts`
-- Decision: D-190 (stateless tickets, not single-use); interim report docs/reports/2026-12-21-faz-16-ara-2.md
-- Open: a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes
 
 ## Tried and dropped
 - (none)
