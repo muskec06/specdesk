@@ -7,3 +7,11 @@ Older handoff notes of Phase 17 (moved from STATUS.md).
 - Next step uses: packages/evals/builds/inventory.yaml as the brief format, packages/evals/results/README.md; Sonnet subagent through the MCP tools only
 - Run: `npx vitest run packages/core/src/data/proposals.test.ts`
 - Decision: D-193 (spec checks at propose time; q/sort/limit/offset are not field names)
+
+### faz-17/02-helpdesk-build — done (0e01a80)
+- Has: examples/helpdesk (7 objects, built by a Sonnet subagent, hooks corrected by hand), packages/cli/src/helpdesk.test.ts (hooks and job on PGlite), evals builds/helpdesk.yaml, results 2026-12-22-helpdesk-build.jsonl (10/10 checks, 109 calls, 24 errors, 98.9k tokens)
+- Gaps by cost (all 14 in examples/helpdesk/README.md): link filter `{field}` silently skipped; no `$user`/now in filters, `check` accepts them; no row-value or field permissions; `ctx.records` undocumented and quiet about mistakes; no user list in `data`; render crash on required readonly sample fields
+- Next step uses: core data/assignments (15/02a), proposals.ts `mayDecide`/list, ui proposals.tsx page as the model for `/_work`
+- Run: `npx vitest run packages/cli/src/helpdesk.test.ts`
+- Decision: step 04 split by gap into 04a (dynamic filters), 04b (access rules), 04c (authoring gaps, rebuild)
+- Open: the acceptance checks were too weak (two broken hooks passed); 04c adds checks
