@@ -12,6 +12,7 @@ import { LANG_NAMES, label, t } from '../i18n.js';
 import { currentHref, navGroups } from '../model/views.js';
 import { useApp } from './context.js';
 import { Bell } from './bell.js';
+import { OfflineBanner } from './offline.js';
 import { CommandPalette } from './palette.js';
 import { reloadToUpdate, useUpdateReady } from './updates.js';
 
@@ -228,6 +229,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </DialogPrimitive.Root>
       <div className="flex min-w-0 flex-1 flex-col">
         <DemoBanner />
+        <OfflineBanner />
         <UpdateNotice />
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
           <Button

@@ -44,3 +44,13 @@ export function rememberRecord(userId: string, r: RecentRecord): void {
     // Storage full or off: the palette just shows no recent records.
   }
 }
+
+/** Forgets the recent records of every user of this browser. */
+export function forgetRecords(): void {
+  try {
+    const s = globalThis.localStorage;
+    for (const k of Object.keys(s)) if (k.startsWith(key(''))) s.removeItem(k);
+  } catch {
+    // Nothing was kept.
+  }
+}

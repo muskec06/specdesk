@@ -1176,6 +1176,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       if (app.theme[k] !== undefined) (theme as Record<string, string>)[k] = app.theme[k];
     appDef.theme = theme;
   }
+  if (app.offline) appDef.offline = app.offline === true ? { days: 7 } : { ...app.offline };
   if (app.jobs)
     appDef.jobs = Object.entries(app.jobs).map(([n, j]) => ({
       name: n,

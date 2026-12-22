@@ -3,6 +3,7 @@
  * Installable app check (faz-18/04, nightly): in a real browser the service worker keeps the
  * app, the app starts without a server, and an upgrade behind a proxy, with old and new server
  * processes answering in turn, never mixes the two versions and ends in the "new version" notice.
+ * Records (faz-18/05): read offline after a restart; a sign-out or another user leaves nothing.
  * Needs `pnpm -s build` and build:app first. Usage: node scripts/ui-offline.mjs [port]
  */
 import { spawn } from 'node:child_process';
@@ -105,6 +106,72 @@ try {
   await page.getByRole('button', { name: 'Agent' }).click();
   await page.getByRole('heading', { level: 1 }).first().waitFor();
   ok(true, 'the same behind a proxy without a server');
+
+  // Records (faz-18/05): what was opened is read offline, until the sign-out.
+  const kept = () =>
+    page.evaluate(
+      () =>
+        new Promise((done, fail) => {
+          const req = globalThis.indexedDB.open('specdesk-offline');
+          req.onerror = () => fail(req.error);
+          req.onsuccess = () => {
+            const tx = req.result.transaction(['meta', 'answers', 'info']);
+            const n = {};
+            for (const s of ['meta', 'answers', 'info']) {
+              const c = tx.objectStore(s).count();
+              c.onsuccess = () => (n[s] = c.result);
+            }
+            tx.oncomplete = () => {
+              req.result.close();
+              done(n);
+            };
+          };
+        }),
+    );
+  const title = page.getByRole('heading', { level: 1 }).first();
+  await page.goto(`${base}/ticket`);
+  await page.locator('main td a').first().click();
+  await page.getByRole('button', { name: 'Save' }).waitFor();
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  const record = page.url();
+  const name = await title.textContent();
+  ok((await kept()).answers > 3, 'opened records are kept');
+  await ctx.setOffline(true);
+  await page.goto(record);
+  await page.getByText(/^Offline, as of/).waitFor();
+  ok((await title.textContent()) === name, 'a record is read after a start without a network');
+  ok(!(await page.getByRole('button', { name: 'Save' }).count()), 'and cannot be saved');
+  await page.goto(`${base}/ticket`);
+  await page.locator('main td a').first().waitFor();
+  ok(true, 'so is its list');
+  await ctx.setOffline(false);
+  await page.getByText(/^Offline/).waitFor({ state: 'detached', timeout: 15_000 });
+  ok(true, 'the line goes when the network is back');
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Requester' }).waitFor();
+  const none = await kept();
+  ok(none.meta + none.answers + none.info === 0, 'a sign-out leaves nothing');
+  await ctx.setOffline(true);
+  await page.goto(record);
+  await page.getByRole('heading', { name: 'No connection' }).waitFor();
+  await ctx.setOffline(false);
+  // Signed in elsewhere: a requester may open this record, but has not.
+  await page.goto(`${base}/_work`);
+  await page.getByRole('button', { name: 'Requester' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).waitFor();
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await ctx.setOffline(true);
+  await page.goto(record);
+  await page.getByText('What was not opened before is missing here.', { exact: false }).waitFor();
+  ok(!(await page.getByText(name, { exact: true }).count()), 'another user sees nothing of it');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).waitFor({ state: 'detached' });
+  await ctx.setOffline(false);
+  await page.goto(base);
+  await page.getByRole('button', { name: 'Agent' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).waitFor();
+  ok(true, 'an offline sign-out ends the session when the network is back');
 
   // An upgrade: the open version stays until the user reloads.
   targets = [NEW];

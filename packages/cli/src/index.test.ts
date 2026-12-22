@@ -134,7 +134,8 @@ describe('specdesk schema', () => {
     // → 2590 for $user, $now and {field} in filters (faz-17/04a).
     // → 2660 for the field permissions read and write (faz-17/04b2).
     // → 2900 for tone, icon, sample and logo_dark (faz-18/02c).
-    expect(r.stdout.length).toBeLessThan(2900);
+    // → 2980 for app icon and offline (faz-18/04, 05).
+    expect(r.stdout.length).toBeLessThan(2980);
   });
 
   it('describes the view language on request', async () => {

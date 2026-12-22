@@ -174,7 +174,7 @@ export function Comments({
   id: string;
   canDelete: boolean;
 }) {
-  const { source, lang } = useApp();
+  const { source, lang, offline } = useApp();
   const client = useQueryClient();
   const key = ['comments', object, id];
   const list = useQuery({ queryKey: key, queryFn: () => source.comments!(object, id) });
@@ -263,7 +263,7 @@ export function Comments({
                 <Body text={c.body} members={members} />
               </p>
             )}
-            {editing?.id !== c.id && (c.mine || canDelete) ? (
+            {!offline && editing?.id !== c.id && (c.mine || canDelete) ? (
               <div className="flex gap-2">
                 {c.mine ? (
                   <Button
@@ -283,19 +283,29 @@ export function Comments({
         ))}
       </ol>
       {error ? <ErrorState lang={lang} lines={error} /> : null}
-      <CommentBox
-        value={draft}
-        onChange={setDraft}
-        onSubmit={add}
-        label={t('comments.add', lang)}
-        members={members}
-      />
-      <div className="flex items-center gap-3">
-        <Button size="sm" variant="primary" loading={busy} disabled={!draft.trim()} onClick={add}>
-          {t('comments.add', lang)}
-        </Button>
-        <span className="text-xs text-muted max-sm:hidden">{t('comments.keys', lang)}</span>
-      </div>
+      {offline ? null : (
+        <>
+          <CommentBox
+            value={draft}
+            onChange={setDraft}
+            onSubmit={add}
+            label={t('comments.add', lang)}
+            members={members}
+          />
+          <div className="flex items-center gap-3">
+            <Button
+              size="sm"
+              variant="primary"
+              loading={busy}
+              disabled={!draft.trim()}
+              onClick={add}
+            >
+              {t('comments.add', lang)}
+            </Button>
+            <span className="text-xs text-muted max-sm:hidden">{t('comments.keys', lang)}</span>
+          </div>
+        </>
+      )}
       <Dialog
         open={removing !== null}
         onOpenChange={(o) => {

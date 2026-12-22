@@ -134,6 +134,8 @@ export interface AppDef {
   company?: { name: string; address?: string; logo?: string };
   /** UI theme as written in app.yaml (faz-12/01). */
   theme?: ThemeDef;
+  /** Opened records stay readable without a network for this many days (faz-18/05). */
+  offline?: { days: number };
   /** Scheduled hooks in spec order (D-078). */
   jobs?: JobDef[];
   /** Outgoing webhooks in name order (faz-11/02). */

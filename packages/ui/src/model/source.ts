@@ -2,6 +2,7 @@
 import type { PatchOp } from './object-editor.js';
 import type { StudioCheck, StudioFileText, StudioPlan, StudioWriteResult } from './studio.js';
 import type { I18nText, SpecModel, ThemeDef } from '@specdesk/spec/browser';
+import type { Offline } from './keeping.js';
 
 /** A record as the API returns it. */
 export type DocLike = {
@@ -517,6 +518,8 @@ export interface AppSource extends DataSource {
   logout(): Promise<void>;
   /** The canonical model (GET /_spec). */
   spec(): Promise<SpecModel>;
+  /** Kept answers while the server cannot be reached (faz-18/05); absent: none. */
+  offline?: Offline;
   /** Integrations of the tenant (GET /_admin/integrations); only when `me.admin`. */
   integrations?(): Promise<IntegrationItem[]>;
   /** A new key for an integration; its secret is returned only here. */

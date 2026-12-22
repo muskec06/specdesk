@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { useLocation } from 'react-router';
 import { Button } from '../components/button.js';
 import { t, type Lang } from '../i18n.js';
+import type { OfflineState } from '../model/keeping.js';
+import type { AppSource } from '../model/source.js';
+import { useApp } from './context.js';
 
 /** Seconds between quiet tries while the server does not answer. */
 const TRY_EVERY = 10;
@@ -24,5 +28,32 @@ export function OfflinePage({ lang, onRetry }: { lang: Lang; onRetry: () => void
         {t('action.retry', lang)}
       </Button>
     </main>
+  );
+}
+
+const never = () => () => undefined;
+
+export function useOffline(source: AppSource): OfflineState | undefined {
+  const o = source.offline;
+  return useSyncExternalStore(o?.subscribe ?? never, () => o?.get());
+}
+
+/** While kept answers are shown: how old they are, and that nothing is saved (faz-18/05). */
+export function OfflineBanner() {
+  const { offline, source, lang } = useApp();
+  const { pathname, search } = useLocation();
+  useEffect(() => source.offline?.screen(), [source, pathname, search]);
+  if (!offline) return null;
+  const at =
+    offline.asOf === undefined
+      ? undefined
+      : new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(
+          offline.asOf,
+        );
+  return (
+    <p role="status" className="bg-warning-soft px-3 py-1.5 text-center text-sm text-warning">
+      {at ? t('offline.asOf', lang, { at }) : t('offline.now', lang)} {t('offline.noSave', lang)}
+      {offline.missed ? ` ${t('offline.missed', lang)}` : null}
+    </p>
   );
 }

@@ -1,3 +1,5 @@
 app: helpdesk
 label: Helpdesk
 roles: [requester, agent, lead]
+# What an agent opened stays readable without a network for a week (docs/site/offline.md).
+offline: true

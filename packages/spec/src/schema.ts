@@ -339,6 +339,13 @@ export const appSchema = z.strictObject({
         .optional(),
     })
     .optional(),
+  /**
+   * Reading offline (faz-18/05): what a user opened stays in their browser for `days` (true = 7)
+   * and can be read without a network. Off by default: the device then holds records.
+   */
+  offline: z
+    .union([z.boolean(), z.strictObject({ days: z.number().int().min(1).max(30) })])
+    .optional(),
   /** Scheduled hooks (D-078): exports of hooks/_jobs.ts or hooks/_shared.ts. */
   jobs: z
     .record(

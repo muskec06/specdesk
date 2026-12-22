@@ -11,6 +11,9 @@ import { App } from './app/app.js';
 import { shareModules } from './app/component-bundle.js';
 import { startWorker } from './app/updates.js';
 import * as ui from './index.js';
+import { indexedDbKeepStore } from './model/keep-store.js';
+import { keepingSource } from './model/keeping.js';
+import { forgetRecords } from './model/recent.js';
 import { createHttpSource } from './model/source.js';
 
 // App component views (components/<name>.tsx) run on this React (D-153).
@@ -21,9 +24,15 @@ shareModules({
   '@specdesk/ui': ui,
 });
 
+const source = keepingSource(createHttpSource(), {
+  store: globalThis.indexedDB ? indexedDbKeepStore(globalThis.indexedDB) : undefined,
+  storage: globalThis.localStorage,
+  onClear: forgetRecords,
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App source={createHttpSource()} />
+    <App source={source} />
   </StrictMode>,
 );
 

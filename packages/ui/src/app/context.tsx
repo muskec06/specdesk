@@ -2,6 +2,7 @@
 import type { SpecModel } from '@specdesk/spec/browser';
 import { createContext, useContext } from 'react';
 import type { Lang } from '../i18n.js';
+import type { OfflineState } from '../model/keeping.js';
 import type { LiveBus } from '../model/live.js';
 import type { AppSource, DemoInfo, Me } from '../model/source.js';
 
@@ -22,6 +23,8 @@ export interface AppState {
   reloadModel: () => Promise<void>;
   /** Demo mode of the server (D-123); the shell shows a banner. */
   demo?: DemoInfo | null;
+  /** Set while kept answers are shown (faz-18/05): nothing can be saved. */
+  offline?: OfflineState;
   /** Live changes of records (faz-15/04b); unset when the source has none. */
   live?: LiveBus;
 }

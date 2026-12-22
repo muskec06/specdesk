@@ -564,6 +564,10 @@ const en = {
   'offline.title': 'No connection',
   'offline.hint':
     'The server cannot be reached. Check your network; the app opens by itself when it is back.',
+  'offline.now': 'Offline.',
+  'offline.asOf': 'Offline, as of {at}.',
+  'offline.noSave': 'Nothing can be saved.',
+  'offline.missed': 'What was not opened before is missing here.',
   'update.ready': 'A new version is ready.',
   'update.reload': 'Reload',
 } as const;
@@ -1121,6 +1125,10 @@ const tr: Record<MessageKey, string> = {
   'offline.title': 'Bağlantı yok',
   'offline.hint':
     'Sunucuya ulaşılamıyor. Ağınızı kontrol edin; bağlantı gelince uygulama kendiliğinden açılır.',
+  'offline.now': 'Çevrimdışı.',
+  'offline.asOf': 'Çevrimdışı, {at} itibarıyla.',
+  'offline.noSave': 'Kayıt yapılamaz.',
+  'offline.missed': 'Daha önce açılmamış olanlar burada eksik.',
   'update.ready': 'Yeni sürüm hazır.',
   'update.reload': 'Yenile',
 };

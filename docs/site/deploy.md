@@ -61,7 +61,8 @@ Over HTTPS (or on localhost) browsers offer to install the app: it gets an icon 
 its own, with the name, accent color and `theme.icon` of the spec. Nothing has to be set.
 
 The browser keeps the app's own files (page, scripts, styles, logo), so the app opens without
-waiting for a slow network and says so when the server cannot be reached. No records are kept.
+waiting for a slow network and says so when the server cannot be reached. No records are kept unless the app allows
+[reading offline](offline.md).
 
 After an upgrade an open or installed app stays on its version until the user presses **Reload**
 in the "A new version is ready" line, or closes the last tab. While replicas are replaced one by

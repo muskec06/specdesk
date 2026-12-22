@@ -122,6 +122,9 @@ Phase 17 (third reference app):
 - The app can be installed (web manifest and service worker from the spec), opens without waiting
   for a slow network, shows an offline page and says when a new version is ready. New optional
   key `theme.icon`. Missing files under `/assets/` are now 404 instead of the app's page.
+- Reading offline, opt-in with `offline: true` in `app.yaml`: lists and records a user opened stay
+  readable without a network for some days; nothing can be saved, and a sign-out clears them. A
+  sign-out without a network ends the session once the server answers.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

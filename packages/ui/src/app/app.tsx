@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { SpecModel } from '@specdesk/spec/browser';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Navigate,
   Route,
@@ -15,6 +15,7 @@ import { Spinner } from '../components/feedback.js';
 import { LANGS, appLangs, label, t, type Lang } from '../i18n.js';
 import { loadComponentBundle } from './component-bundle.js';
 import { SourceError, type AppSource, type DemoInfo, type Me } from '../model/source.js';
+import { readOnlyModel } from '../model/keeping.js';
 import { batcher, createLiveBus, liveKeys } from '../model/live.js';
 import { findView } from '../model/views.js';
 import { BoardPage } from './board.js';
@@ -26,7 +27,7 @@ import { FormPage } from './form.js';
 import { ListPage } from './list.js';
 import { LoginPage } from './login.js';
 import { MasterDetailPage } from './master-detail.js';
-import { OfflinePage } from './offline.js';
+import { OfflinePage, useOffline } from './offline.js';
 import { PrintPage } from './print.js';
 import { ReportPage } from './report.js';
 import { Shell } from './shell.js';
@@ -135,7 +136,12 @@ function Root({ source }: { source: AppSource }) {
   const client = useMemo(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+        defaultOptions: {
+          // `always`: a request without a network fails at once instead of waiting for one,
+          // so a screen shows its kept answer or the error.
+          queries: { retry: false, refetchOnWindowFocus: false, networkMode: 'always' },
+          mutations: { networkMode: 'always' },
+        },
         queryCache: new QueryCache({
           onError: (e) => {
             if (e instanceof SourceError && e.status === 401) {
@@ -153,6 +159,29 @@ function Root({ source }: { source: AppSource }) {
   useEffect(() => {
     if (title) document.title = title;
   }, [title]);
+
+  // Kept answers (faz-18/05): screens load again when the server goes and when it is back.
+  const offline = useOffline(source);
+  const off = offline?.off ?? false;
+  const wasOff = useRef(off);
+  useEffect(() => {
+    if (wasOff.current !== off) void client.invalidateQueries();
+    wasOff.current = off;
+  }, [off, client]);
+  useEffect(() => {
+    if (!off || !source.offline) return;
+    const { probe } = source.offline;
+    // The start is done again: roles, spec and session may have changed meanwhile.
+    const look = () => void probe().then((back) => (back ? load() : undefined));
+    const id = setInterval(look, 10_000);
+    globalThis.addEventListener('online', look);
+    return () => {
+      clearInterval(id);
+      globalThis.removeEventListener('online', look);
+    };
+  }, [off, source, load]);
+  const served = status.kind === 'in' ? status.model : undefined;
+  const model = useMemo(() => (served && off ? readOnlyModel(served) : served), [served, off]);
 
   // Live updates (faz-15/04b): refetch what a change touches, everything after a gap.
   const bus = useMemo(() => createLiveBus(), []);
@@ -205,7 +234,8 @@ function Root({ source }: { source: AppSource }) {
 
   const langs = appLangs(status.model);
   const state: AppState = {
-    model: status.model,
+    model: model ?? status.model,
+    ...(offline?.off ? { offline } : {}),
     source,
     me: status.me,
     demo: status.demo,

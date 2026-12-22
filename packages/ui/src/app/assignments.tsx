@@ -26,13 +26,14 @@ type Editing =
 export function Assignees({
   object,
   id,
-  canAssign,
+  canAssign: may,
 }: {
   object: string;
   id: string;
   canAssign: boolean;
 }) {
-  const { source, lang } = useApp();
+  const { source, lang, offline } = useApp();
+  const canAssign = may && !offline;
   const client = useQueryClient();
   const key = ['assignments', object, id];
   const list = useQuery({ queryKey: key, queryFn: () => source.assignments!(object, id) });
@@ -80,7 +81,7 @@ export function Assignees({
     }
   };
   const menu = (a: AssignmentModel): MenuItem[] => [
-    ...(!a.done && (a.mine || canAssign)
+    ...(!offline && !a.done && (a.mine || canAssign)
       ? [
           {
             label: t('assign.markDone', lang),
