@@ -22,3 +22,10 @@ Older handoff notes of Phase 17 (moved from STATUS.md).
 - Run: `npx vitest run packages/core/src/data/work.test.ts packages/ui/src/app/work.test.tsx`
 - Decision: at most 200 of each kind, `more` when there are others; every role sees My work, even one that reads nothing
 - Open: apps with custom components show the phone menu button on desktops (CSS order, older bug → 04c)
+
+### faz-17/04a-dynamic-filters — done (0736351)
+- Has: spec filter.ts (`resolveValue`, `filterProblem`, `fillFilter`, `filterRefs`, `resolveFilter`), used by check (VW004, SD044), core `parseQuery(def, params, {userId, now})`, `checkLinks`/`dependentLinks` in records.ts, the form (`clearedLinks`, `Widget valueOf`) and the fake source; form `related` takes `match`
+- Next step uses: `parseQuery` with a context for a permission's row filter (`$user` works there), records.ts `rowScope`, core permissions.ts `Access`
+- Run: `npx vitest run packages/spec/src/filter.test.ts packages/ui/src/app/link-filter.test.tsx packages/cli/src/helpdesk.test.ts`
+- Decision: D-194 (`h|d|w` offsets in UTC, empty `{field}` drops its term, no computed or fetched fields); schema text budgets raised by 90 and 70 bytes
+- Open: `render` on helpdesk's sample data still crashes (gap 6 → 04c); values a before_save hook writes are not checked against link filters

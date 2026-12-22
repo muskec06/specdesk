@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04c1-authoring-gaps
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04c2-rebuild
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-17-ara.md](reports/2026-12-22-faz-17-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
 
@@ -41,12 +41,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04a-dynamic-filters](steps/faz-17/04a-dynamic-filters.md) | done | 0736351 |
 | [04b1-row-rules](steps/faz-17/04b1-row-rules.md) | done | 5bd8ca8 |
 | [04b2-field-rules](steps/faz-17/04b2-field-rules.md) | done | e5deab2 |
-| [04c1-authoring-gaps](steps/faz-17/04c1-authoring-gaps.md) | pending | |
+| [04c1-authoring-gaps](steps/faz-17/04c1-authoring-gaps.md) | done | 48c1604 |
 | [04c2-rebuild](steps/faz-17/04c2-rebuild.md) | pending | |
 | [05-small-models](steps/faz-17/05-small-models.md) | pending | |
 | [06-phase-17-close](steps/faz-17/06-phase-17-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-17/04c1-authoring-gaps — done (48c1604)
+- Has: core hooks/records.ts (`hookRecords`: refuses unknown list keys and updates without a version), records.ts `transition(..., { values })`, spec `hooksSummary` (`schema hooks`), views `color_by` on kanban and `hidden` in _app.yaml, `seriesColor` in charts.tsx, component CSS with the UI's classes, helpdesk render goldens (packages/cli/fixtures/render/helpdesk)
+- Next step uses: MCP `data`: `transition` with `values`, `list` of object `user`; examples/helpdesk/README.md gap list (13 and 14 left); packages/evals/builds/helpdesk.yaml
+- Run: `npx vitest run packages/cli/src/render.test.ts packages/core/src/hooks`
+- Decision: D-197; 04c was split into 04c1 (platform) and 04c2 (checks and rebuild)
+- Open: board colors follow the option order, not severity; the studio edits neither `color_by` nor `hidden` with buttons (YAML tab only)
 
 ### faz-17/04b2-field-rules — done (e5deab2)
 - Has: spec field-access.ts (`mayReadField`, `mayWriteField`, `hiddenFields`, `modelFor(model, roles)`), field-rules.ts (SD048 checks), core records.ts (`seenBy`, `shownTo`, `fieldIssues`), `/_spec` per caller, studio settings read/write
@@ -61,13 +68,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/row-rules.test.ts` (a test per read path; SQL and memory agree)
 - Decision: D-195; one rule per role (no list of rules); users link only records they may read (breaking)
 - Open: notifications of a workflow go to the named roles whatever rows they read; a transition that takes the record out of the rows leaves the form on "not found"
-
-### faz-17/04a-dynamic-filters — done (0736351)
-- Has: spec filter.ts (`resolveValue`, `filterProblem`, `fillFilter`, `filterRefs`, `resolveFilter`), used by check (VW004, SD044), core `parseQuery(def, params, {userId, now})`, `checkLinks`/`dependentLinks` in records.ts, the form (`clearedLinks`, `Widget valueOf`) and the fake source; form `related` takes `match`
-- Next step uses: `parseQuery` with a context for a permission's row filter (`$user` works there), records.ts `rowScope`, core permissions.ts `Access`
-- Run: `npx vitest run packages/spec/src/filter.test.ts packages/ui/src/app/link-filter.test.tsx packages/cli/src/helpdesk.test.ts`
-- Decision: D-194 (`h|d|w` offsets in UTC, empty `{field}` drops its term, no computed or fetched fields); schema text budgets raised by 90 and 70 bytes
-- Open: `render` on helpdesk's sample data still crashes (gap 6 → 04c); values a before_save hook writes are not checked against link filters
 
 ## Tried and dropped
 - (none)
