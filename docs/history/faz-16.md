@@ -71,3 +71,10 @@ Older handoff notes of Phase 16 (moved from STATUS.md).
 - Run: `npx vitest run packages/server/src/live.test.ts packages/ui/src/model/live.test.ts`
 - Decision: D-190 (stateless tickets, not single-use); interim report docs/reports/2026-12-21-faz-16-ara-2.md
 - Open: a field named `q` cannot be filtered; MCP tools list at 4899/4900 bytes
+
+### faz-16/05-search-eval — done (6334a47)
+- Has: records.ts `haystack` (search fields matched as one text, D-191); scripts/bench.mjs seeds 100k suppliers too, six search cases with checked hit counts, p95 held to 200 ms (local: search p95 96–137 ms); `data seed` reruns and handles unique fields; eval task `find-records` (Sonnet 2/2, 7–9 calls), replay `$id:<text>`; llms.txt names search
+- Next step uses: reports/TEMPLATE.md, packages/evals/results/README.md, PROJECT.md for the next phase
+- Run: `DATABASE_URL=… node scripts/bench.mjs`; `npx vitest run packages/evals -t find-records`
+- Decision: D-191 (no search index yet; pg_trgm on the joined text is the next step)
+- Open: a proposal's field names are not checked until approval; a field named `q` cannot be filtered; llms.txt 4092/4096, MCP tools list 4899/4900 bytes
