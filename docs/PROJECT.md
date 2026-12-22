@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–17 done, Phase 18 in docs/steps/faz-18)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–18 done, Phase 19 in docs/steps/faz-19)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -111,8 +111,12 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   it finds are fixed in the platform; a "my work" page; fewer calls for smaller models. Result: 14
   gaps found, 12 closed; the rebuild took 59 calls instead of 109.
 - **Phase 18 — Mobile (D-199):** shares and durations in reports, the leftovers of Phase 17, phone
-  layout, an installable app, reading offline (opt-in per app). Still candidates: offline
-  drafts, release 0.3 (once docs/RELEASE.md decisions are made).
+  layout, an installable app, reading offline (opt-in per app). Result: 86 phone screens without
+  a small or covered control (before, all 82 failed), and the app opens and reads without a network.
+- **Phase 19 — Studio (D-207):** the studio catches up with the spec language: a test that lists
+  keys without a field, the missing editors, an app built only in the studio, and the agent
+  evals again after the language grew. Still candidates: offline drafts, release 0.3 (once
+  docs/RELEASE.md decisions are made).
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

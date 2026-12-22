@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 18 — Mobil (raporda oran ve süre, Faz 17 artıkları, telefon düzeni, kurulabilir uygulama, çevrimdışı okuma).
+Faz 19 — Stüdyo (Faz 18 artıkları, stüdyoda alanı olmayan spec anahtarları, eksik düzenleyiciler, yalnız stüdyoda kurulan uygulama, ajan evali).
