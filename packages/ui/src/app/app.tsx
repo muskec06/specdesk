@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { SpecModel } from '@specdesk/spec/browser';
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Navigate,
   Route,
@@ -168,7 +176,8 @@ function Root({ source }: { source: AppSource }) {
     if (wasOff.current !== off) void client.invalidateQueries();
     wasOff.current = off;
   }, [off, client]);
-  useEffect(() => {
+  // Listens from the moment the offline line shows: an event just after it is not missed.
+  useLayoutEffect(() => {
     if (!off || !source.offline) return;
     const { probe } = source.offline;
     // The start is done again: roles, spec and session may have changed meanwhile.

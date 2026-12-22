@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
 import { Button } from '../components/button.js';
 import { t, type Lang } from '../i18n.js';
@@ -12,7 +12,8 @@ const TRY_EVERY = 10;
 
 /** Shown in place of the app when the server cannot be reached at the start (faz-18/04). */
 export function OfflinePage({ lang, onRetry }: { lang: Lang; onRetry: () => void }) {
-  useEffect(() => {
+  // Listens from the moment the page shows: an event just after it is not missed.
+  useLayoutEffect(() => {
     const id = setInterval(onRetry, TRY_EVERY * 1000);
     globalThis.addEventListener('online', onRetry);
     return () => {
