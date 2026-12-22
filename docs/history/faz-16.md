@@ -13,7 +13,7 @@
 | [04a-proposal-notices](../steps/faz-16/04a-proposal-notices.md) | done | 4d7e90b |
 | [04b-live-ticket](../steps/faz-16/04b-live-ticket.md) | done | e36c90c |
 | [05-search-eval](../steps/faz-16/05-search-eval.md) | done | 6334a47 |
-| [06-phase-16-close](../steps/faz-16/06-phase-16-close.md) | done | this commit |
+| [06-phase-16-close](../steps/faz-16/06-phase-16-close.md) | done | 4e00c55 |
 
 ## Handoff notes
 
