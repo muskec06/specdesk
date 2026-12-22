@@ -21,3 +21,10 @@
 - Run: `npx vitest run packages/core/src/migrate/search-index.test.ts`
 - Decision: D-202
 - Open: one or two letters and searches matching nearly everything still read the table; auth.test.ts no longer fails at the turn of a minute
+
+### faz-18/02c-visual-polish — done (770132f)
+- Has: spec icons.ts (`ICON_NAMES`), tone.ts (`optionTones`), keys `icon`, `tone`, `sample`, `logo_dark`; ui components/icon.tsx, logo.tsx, app/lazy-page.tsx (studio, proposals, integrations), model/views.ts `currentHref`, workflow.ts `tonesOf`, charts.tsx `partColors`; core sample.ts `history`, `userOf`
+- Next step uses: app/form.tsx (side column under `@4xl`, header buttons), table-editor.tsx (scrolls sideways on a phone), list.tsx, shell.tsx header and demo banner
+- Run: `node scripts/ui-visual.mjs` (after build and build:app), `npx vitest run packages/spec/src/tone.test.ts packages/ui/src`
+- Decision: D-203; a wrong key inside a map form is now named (issues.ts `invalid_union`); `schema` budget 2900
+- Open: the compare block says "sum Total" without a label; long item names are still cut in child tables at 1280 px; the studio has no picker for `icon` and `tone`
