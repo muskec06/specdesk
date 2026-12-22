@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04b2-field-rules
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04c-authoring-gaps
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-17-ara.md](reports/2026-12-22-faz-17-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
 
@@ -40,12 +40,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-my-work](steps/faz-17/03-my-work.md) | done | 6c1b945 |
 | [04a-dynamic-filters](steps/faz-17/04a-dynamic-filters.md) | done | 0736351 |
 | [04b1-row-rules](steps/faz-17/04b1-row-rules.md) | done | 5bd8ca8 |
-| [04b2-field-rules](steps/faz-17/04b2-field-rules.md) | pending | |
+| [04b2-field-rules](steps/faz-17/04b2-field-rules.md) | done | e5deab2 |
 | [04c-authoring-gaps](steps/faz-17/04c-authoring-gaps.md) | pending | |
 | [05-small-models](steps/faz-17/05-small-models.md) | pending | |
 | [06-phase-17-close](steps/faz-17/06-phase-17-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-17/04b2-field-rules — done (e5deab2)
+- Has: spec field-access.ts (`mayReadField`, `mayWriteField`, `hiddenFields`, `modelFor(model, roles)`), field-rules.ts (SD048 checks), core records.ts (`seenBy`, `shownTo`, `fieldIssues`), `/_spec` per caller, studio settings read/write
+- Next step uses: `modelFor` for hiding objects from the menu; helpdesk now has 5 objects (`ticket.internal_notes` instead of `ticket_note`)
+- Run: `npx vitest run field-rules`; `pnpm specdesk render --text examples/helpdesk /ticket/new --as requester`
+- Decision: D-196; child fields take the rule of their table field; hooks and webhooks see every field
+- Open: the studio uses the app model of the signed-in user, so someone who edits the spec without a field's read role does not see that field in the view editor's choices (the YAML shows it)
 
 ### faz-17/04b1-row-rules — done (5bd8ca8)
 - Has: spec permissions.ts (`access` → none | all | RowRule[], `allows(def, access, doc, ctx)`, `readRuleFields`), core conditions.ts (`condition`, `rowCondition`), permissions.ts (`seesHistory`, `historyAccess`), records.ts `checkRowRule` (PE004), live.ts `rowOf`; SD047 in load.ts; studio field "Rows where"
@@ -60,13 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/spec/src/filter.test.ts packages/ui/src/app/link-filter.test.tsx packages/cli/src/helpdesk.test.ts`
 - Decision: D-194 (`h|d|w` offsets in UTC, empty `{field}` drops its term, no computed or fetched fields); schema text budgets raised by 90 and 70 bytes
 - Open: `render` on helpdesk's sample data still crashes (gap 6 → 04c); values a before_save hook writes are not checked against link filters
-
-### faz-17/03-my-work — done (6c1b945)
-- Has: core data/work.ts `myWork` (assignments.ts `mine`, proposals.ts `list({decidable})`), `GET /api/v1/_work`; ui model/work.ts `loadWork`, app/work.tsx (`/_work`, count in the menu), `renderWork`, `render --text /_work`; live key `['work']`
-- Next step uses: core query.ts `parseQuery` (both callers: records.ts `checkLinks`, link-picker.tsx `pickQuery`), spec load.ts SD044, ui fake-source.ts filters
-- Run: `npx vitest run packages/core/src/data/work.test.ts packages/ui/src/app/work.test.tsx`
-- Decision: at most 200 of each kind, `more` when there are others; every role sees My work, even one that reads nothing
-- Open: apps with custom components show the phone menu button on desktops (CSS order, older bug → 04c)
 
 ## Tried and dropped
 - (none)

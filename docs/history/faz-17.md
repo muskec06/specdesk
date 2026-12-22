@@ -15,3 +15,10 @@ Older handoff notes of Phase 17 (moved from STATUS.md).
 - Run: `npx vitest run packages/cli/src/helpdesk.test.ts`
 - Decision: step 04 split by gap into 04a (dynamic filters), 04b (access rules), 04c (authoring gaps, rebuild)
 - Open: the acceptance checks were too weak (two broken hooks passed); 04c adds checks
+
+### faz-17/03-my-work — done (6c1b945)
+- Has: core data/work.ts `myWork` (assignments.ts `mine`, proposals.ts `list({decidable})`), `GET /api/v1/_work`; ui model/work.ts `loadWork`, app/work.tsx (`/_work`, count in the menu), `renderWork`, `render --text /_work`; live key `['work']`
+- Next step uses: core query.ts `parseQuery` (both callers: records.ts `checkLinks`, link-picker.tsx `pickQuery`), spec load.ts SD044, ui fake-source.ts filters
+- Run: `npx vitest run packages/core/src/data/work.test.ts packages/ui/src/app/work.test.tsx`
+- Decision: at most 200 of each kind, `more` when there are others; every role sees My work, even one that reads nothing
+- Open: apps with custom components show the phone menu button on desktops (CSS order, older bug → 04c)
