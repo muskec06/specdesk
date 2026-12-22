@@ -49,7 +49,7 @@ describe('permission model', () => {
     expect(permissionRows(itemYaml, ROLES)[1]).toMatchObject({ role: 'buyer', all: true });
     expect(row('buyer').line).toBeGreaterThan(30);
     expect(permissionRows('object: x\n', ['a'])).toEqual([
-      { role: 'a', ops: [], only: '', all: false, line: 0, problems: [] },
+      { role: 'a', ops: [], only: '', where: '', all: false, line: 0, problems: [] },
     ]);
   });
 
@@ -63,6 +63,12 @@ describe('permission model', () => {
     expect(permissionOps(row('requester'), ['read'], 'own')).toEqual([
       { at: 'permissions.requester', set: { ops: ['read'], only: 'own' } },
     ]);
+    const [r] = permissionRows('permissions:\n  a: { ops: [read], where: status=open }\n', ['a']);
+    expect(r).toMatchObject({ where: 'status=open' });
+    expect(permissionOps(r!, ['read', 'update'], '')).toEqual([
+      { at: 'permissions.a', set: { ops: ['read', 'update'], where: 'status=open' } },
+    ]);
+    expect(permissionOps(r!, ['read'], '', ' ')).toEqual([{ at: 'permissions.a', set: ['read'] }]);
     expect(permissionOps(row('approver'), [], '')).toEqual([
       { at: 'permissions.approver', remove: true },
     ]);

@@ -156,6 +156,12 @@ export const CODES = {
     explain:
       "'search' lists the fields a q= search looks in. Without it: the record name, the title field and the text fields.\nExample: search: [supplier_name, city, notes]",
   },
+  SD047: {
+    title: 'invalid row rule',
+    hint: 'write field=value or field[op]=value joined by &, on fields of the object',
+    explain:
+      "A permission's where limits every operation of the role to the records that meet the filter; values can be $user, $now-4h or $today.\nExample: requester: { ops: [read], where: status=published }; agent: { ops: [read, update], where: assigned_to=$user }",
+  },
   SD045: {
     title: 'invalid fetch',
     hint: 'write fetch: <link field>.<field of its target> with the same type',

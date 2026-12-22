@@ -47,7 +47,7 @@ export {
   type HookEvent,
   type Operation,
 } from './schema.js';
-export { access, can, type Access } from './permissions.js';
+export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
 export { defaultValue } from './defaults.js';
 export * from './expr.js';
 export * from './compute.js';

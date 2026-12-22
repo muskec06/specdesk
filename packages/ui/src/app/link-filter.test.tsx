@@ -7,6 +7,7 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DocLike } from '../model/source.js';
 import { fakeSource, fakeUser } from '../testing/fake-source.js';
+import { formView } from '../model/views.js';
 import { App } from './app.js';
 
 let model: SpecModel;
@@ -76,6 +77,17 @@ describe('filters that know the record and the user', () => {
     expect(within(siblings).getByText('Subject t2')).toBeTruthy();
     expect(within(siblings).queryByText('Subject t1')).toBeNull();
     expect(within(siblings).queryByText('Subject t3')).toBeNull();
+  });
+
+  it('a form is read-only where the row rule does not let the user update (faz-17/04b1)', () => {
+    const def = model.objects.find((o) => o.name === 'ticket')!;
+    const permissions = { agent: { ops: ['read', 'update'] as const, where: 'assigned_to=$user' } };
+    const limited = { ...model, objects: [{ ...def, permissions }] } as unknown as SpecModel;
+    const userId = '0190a5d6-4e3f-7c2b-9a1d-1234567890ab';
+    const o = { lang: 'en' as const, roles: ['agent'], userId };
+    const saves = (assigned_to: string) =>
+      formView(limited, 'ticket', ticket('t1', { assigned_to }), o).canSave;
+    expect([saves(userId), saves('other')]).toEqual([true, false]);
   });
 
   it('shows my tickets and the overdue ones', async () => {

@@ -23,7 +23,7 @@ const APP = resolve(import.meta.dirname, '../../../examples/helpdesk');
 
 describe('examples/helpdesk', () => {
   it('checks clean', async () => {
-    expect((await run(['check', APP])).stdout).toMatch(/^ok helpdesk: 7 objects, /);
+    expect((await run(['check', APP])).stdout).toMatch(/^ok helpdesk: 6 objects, /);
   });
 
   it('runs its rules on a real database', async () => {
@@ -95,18 +95,17 @@ describe('examples/helpdesk', () => {
       t = await svc.transition(ctx, 'ticket', t.id, 'resolve', t.version, { now });
       expect(t).toMatchObject({ status: 'resolved', resolved_in_time: 0 });
 
-      // Requesters read a copy of published articles only.
+      // Requesters read published articles only, by the row rule (gap 3).
       const reader = { ...ctx, roles: ['requester'] };
-      const titles = async () =>
-        (await svc.list(reader, 'published_article')).rows.map((r) => r['title']);
+      const titles = async () => (await svc.list(reader, 'article')).rows.map((r) => r['title']);
       const draft = await svc.insert(ctx, 'article', { title: 'Draft' });
       expect(await titles()).toEqual([]);
-      const shown = await svc.update(ctx, 'article', draft.id, { version: 1, status: 'published' });
-      expect(await titles()).toEqual(['Draft']);
-      const edited = { version: shown.version, title: 'Edited' };
-      const again = await svc.update(ctx, 'article', draft.id, edited);
-      expect(await titles()).toEqual(['Edited']);
-      await svc.update(ctx, 'article', draft.id, { version: again.version, status: 'draft' });
+      const change = (version: number, v: object) =>
+        svc.update(ctx, 'article', draft.id, { version, ...v });
+      await change(1, { status: 'published', title: 'Shown' });
+      expect(await titles()).toEqual(['Shown']);
+      expect(JSON.stringify(await svc.history(reader, 'article', draft.id))).not.toContain('Draft');
+      await change(2, { status: 'draft' });
       expect(await titles()).toEqual([]);
       await expect(svc.list(reader, 'ticket_note')).rejects.toThrow(/PE001/);
       const past = new Date(Date.now() - HOUR).toISOString();

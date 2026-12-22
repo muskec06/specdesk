@@ -31,7 +31,9 @@ filter `customer={customer}` was removed from `ticket.contact` (gap 1).
 
 Since then (faz-17/04a) gaps 1, 2 and 8 are closed in the platform: the contact filter is back and
 its hook check gone, "My open tickets" uses `$user`, overdue is the filter `due_at[lt]=$now` instead
-of a flag and a job, and a ticket lists the customer's other tickets.
+of a flag and a job, and a ticket lists the customer's other tickets. Since 04b1 requesters read
+published articles by a row rule (`where: status=published`); the copy `published_article` and its
+hook are gone.
 
 ## Gaps found, by cost
 
@@ -41,7 +43,7 @@ Requirements that could not be met, or silently wrong:
 2. **Done (04a).** Filters know neither the acting user nor the current time: no "my open tickets", and
    overdue is a stored flag plus a job. `check` accepts `assigned_to=$user` and
    `due_at[lt]=now`; only render and data refuse them (QL004). About 7 calls.
-3. No permission by row value or by field: published articles are copied into a second object,
+3. **Rows done (04b1), fields open (04b2).** No permission by row value or by field: published articles are copied into a second object,
    internal notes moved to `ticket_note`, and a requester can change every writable field of
    their own ticket (priority, assignee, due time).
 4. Hook code is written blind: the guide does not give the arguments of `ctx.records`, and

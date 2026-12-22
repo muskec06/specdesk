@@ -9,7 +9,6 @@ fields:
   status: {type: select, options: [draft, published], default: draft}
   tags: {type: text, description: Comma separated}
 permissions:
+  requester: {ops: [read], where: status=published}
   agent: [read, create, update]
   lead: all
-hooks:
-  after_save: publish_article

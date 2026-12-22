@@ -12,7 +12,7 @@ read that record hears about it at once. Nothing is needed in the spec.
    open event streams. With several replicas on one database, a write on one replica reaches
    the users connected to the others.
 3. A stream only carries changes its user may read: same tenant and app, read permission on
-   the object, and for roles that read only their own rows, only those rows. API keys limited
+   the object, and for roles that read only their own rows, only those rows (with a `where` rule: rows that met it before or after the change). API keys limited
    to some objects hear only about those.
 
 An announcement holds ids only. The client fetches what it shows again, through the normal

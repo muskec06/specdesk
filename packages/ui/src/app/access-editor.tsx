@@ -41,6 +41,7 @@ export function PermissionsEditor({ d }: { d: StudioDraft }) {
                 </th>
               ))}
               <th className="py-1 pr-2">{t('studio.rowRule', lang)}</th>
+              <th className="py-1 pr-2">{t('studio.rowFilter', lang)}</th>
             </tr>
           </thead>
           <tbody>
@@ -82,6 +83,16 @@ export function PermissionsEditor({ d }: { d: StudioDraft }) {
                     <option value="">{t('studio.allRows', lang)}</option>
                     <option value="own">{t('studio.ownRows', lang)}</option>
                   </NativeSelect>
+                </td>
+                <td className="py-1 pr-2">
+                  <Input
+                    aria-label={`${r.role} ${t('studio.rowFilter', lang)}`}
+                    defaultValue={r.where}
+                    disabled={!r.ops.length}
+                    placeholder="status=published"
+                    onBlur={(e) => d.add(permissionOps(r, r.ops, r.only, e.target.value))}
+                    className="w-48 font-mono"
+                  />
                 </td>
               </tr>
             ))}

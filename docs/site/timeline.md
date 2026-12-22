@@ -30,7 +30,7 @@ Fields no longer in the spec are left out too. Comments are left out for objects
 ## Who sees it
 
 Whoever may read the record reads its timeline. The object timeline lists recent activity of
-the live records the caller may read (only their own with `own` read access), e.g. for a
+the live records the caller may read (only their own with `own` read access, only matching ones with a `where` rule), e.g. for a
 dashboard.
 
 ## API

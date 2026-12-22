@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { access, type Access, type ObjectDef, type Operation } from '@specdesk/spec';
+import { access, allows, type Access, type ObjectDef, type Operation } from '@specdesk/spec';
 import { DataError } from './errors.js';
 
-export { access, can, type Access } from '@specdesk/spec';
+export { access, allows, can, type Access, type RowRule } from '@specdesk/spec';
 
 /** Throws PE001 when no role grants `op`; returns the row access otherwise. */
 export function demand(
@@ -46,4 +46,25 @@ export function checkLimits(
         : `the key may not ${op === 'read' ? 'read' : 'write'} any object`,
     });
   }
+}
+
+/**
+ * Whether the caller sees how a record came to be (D-195). Someone who reads it only through a
+ * `where` rule (published articles) and may not change it sees the record as it is: its older
+ * values and proposals may come from a time outside the rule.
+ */
+export function seesHistory(
+  def: ObjectDef,
+  ctx: { roles?: readonly string[] | undefined; userId?: string | undefined },
+  doc: Readonly<Record<string, unknown>>,
+): boolean {
+  return historyAccess(def, ctx.roles).some((a) => allows(def, a, doc, { userId: ctx.userId }));
+}
+
+/** The access levels that show history: reading without a `where` rule, or updating. */
+export function historyAccess(def: ObjectDef, roles: readonly string[] | undefined): Access[] {
+  const read = access(def, roles, 'read');
+  if (read === 'all') return ['all'];
+  const plain = read === 'none' ? [] : read.filter((r) => r.where === undefined);
+  return [plain.length ? plain : 'none', access(def, roles, 'update')];
 }

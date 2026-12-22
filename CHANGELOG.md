@@ -61,6 +61,12 @@ Phase 17 (third reference app):
   `$today+7d`) in views, blocks, saved filters and the API. A link field's filter takes `{field}`
   of the same record (`customer={customer}`), in the picker and on save, also when that field
   changes; form `related` lists take `match: <link field>` for records that share a link.
+- Permissions by row value: `requester: { ops: [read], where: status=published }`, also with
+  `$user`, `$now` and `$today`, enforced on every read path (lists, search, reports, exports,
+  history, timeline, live, files, proposals). A record a user writes must meet the rule that let
+  them write it (PE004). The studio edits the rule.
+- **Breaking:** a user can link only records they may read (DV010, DV019 for keys); links stored
+  before stay valid. Until now a link, and the values fetched through it, could reach further.
 - **Breaking:** `specdesk check` validates filter values (VW004, SD044), not only field names:
   a value the API would refuse, such as `status=nope` or an empty `field=`, is now an error.
   Write `field[null]=true` for empty values.

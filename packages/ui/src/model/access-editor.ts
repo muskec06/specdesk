@@ -15,6 +15,8 @@ export interface PermissionRow {
   ops: string[];
   /** Row rule (`own`) or ''. */
   only: string;
+  /** Row filter (`status=published`, D-195) or ''. */
+  where: string;
   /** Written as `all`. */
   all: boolean;
   line: number;
@@ -49,6 +51,7 @@ export function permissionRows(
       role,
       ops: isAll ? [...OPS] : list(rule),
       only: isMap(v) ? text(v.get('only', true)) : '',
+      where: isMap(v) ? text(v.get('where', true)) : '',
       all: isAll,
       line,
       problems: line ? diagnostics.filter((d) => d.line === line) : [],
@@ -56,14 +59,21 @@ export function permissionRows(
   });
 }
 
-/** Ops that give `row.role` exactly `ops` with row rule `only` (empty ops: no access). */
-export function permissionOps(row: PermissionRow, ops: string[], only: string): PatchOp[] {
+/** Ops that give `row.role` exactly `ops` with these row rules (empty ops: no access). */
+export function permissionOps(
+  row: PermissionRow,
+  ops: string[],
+  only: string,
+  where: string = row.where,
+): PatchOp[] {
   const sorted = OPS.filter((o) => ops.includes(o));
-  if (sorted.join(',') === row.ops.join(',') && only === row.only) return [];
+  const rule = where.trim();
+  if (sorted.join(',') === row.ops.join(',') && only === row.only && rule === row.where) return [];
   const at = `permissions.${row.role}`;
   if (!sorted.length) return row.line ? [{ at, remove: true }] : [];
-  const value = sorted.length === OPS.length && !only ? 'all' : [...sorted];
-  return [{ at, set: only ? { ops: value, only } : value }];
+  const value = sorted.length === OPS.length && !only && !rule ? 'all' : [...sorted];
+  if (!only && !rule) return [{ at, set: value }];
+  return [{ at, set: { ops: value, ...(only ? { only } : {}), ...(rule ? { where: rule } : {}) } }];
 }
 
 export interface Transition {
@@ -303,7 +313,9 @@ export function renderAccess(rows: PermissionRow[], wf: Workflow | undefined): s
   const lines = ['permissions:'];
   for (const r of rows) {
     const ops = r.all ? 'all' : r.ops.length ? r.ops.join(', ') : '—';
-    lines.push(`  ${r.role}: ${ops}${r.only ? ` (only ${r.only})` : ''}`);
+    lines.push(
+      `  ${r.role}: ${ops}${r.only ? ` (only ${r.only})` : ''}${r.where ? ` where ${r.where}` : ''}`,
+    );
     for (const p of r.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
   }
   if (!wf) {

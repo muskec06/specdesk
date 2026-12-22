@@ -172,10 +172,11 @@ export const permissionOps = z.preprocess(
   z.array(z.enum(OPERATIONS)),
 );
 
-/** Map form of a permission: `{ ops: [read, update], only: own }`. */
+/** Map form of a permission: `{ ops: [read, update], only: own, where: status=open }` (D-195). */
 export const permissionRuleSchema = z.strictObject({
   ops: permissionOps,
   only: z.enum(PERMISSION_ONLY).optional(),
+  where: z.string().optional(),
 });
 
 export const HOOK_EVENTS = ['before_save', 'after_save', 'before_delete', 'after_delete'] as const;

@@ -21,7 +21,7 @@ import {
   type Hooks,
   type PdfRenderer,
 } from '../hooks/types.js';
-import { ident, join, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
+import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import { createNotifier, fillTitle, membersWithRole, type Notifier } from '../notify/notify.js';
 import { queueWebhooks } from '../notify/webhook.js';
 import type { Db, Row } from '../db/types.js';
@@ -36,7 +36,7 @@ import {
 } from './aggregate.js';
 import { diffRecords, readAudit, writeAudit, type AuditAction, type AuditEntry } from './audit.js';
 import { DataError } from './errors.js';
-import { publishLive } from '../live/live.js';
+import { publishLive, rowOf } from '../live/live.js';
 import { recordName } from './naming.js';
 import {
   LIST_LIMIT,
@@ -45,7 +45,8 @@ import {
   type Condition,
   type ListQuery,
 } from './query.js';
-import { checkLimits, demand, type Access } from './permissions.js';
+import { condition, escapeLike, rowCondition } from './conditions.js';
+import { access, checkLimits, demand, seesHistory, type Access } from './permissions.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { computeRows, computeTop, hasComputed } from './compute.js';
 import {
@@ -183,6 +184,8 @@ export function createRecordService(
     before: Row | undefined,
     after: Row | undefined,
     transition?: string,
+    /** The row of a delete, which the audit entry does not carry. */
+    gone?: Row,
   ): Promise<void> => {
     await writeAudit(tx, {
       tenantId: ctx.tenantId,
@@ -203,7 +206,7 @@ export function createRecordService(
       kind: 'record',
       action: transition ?? action,
       by: ctx.userId ?? null,
-      owner: ((after ?? before)?.['created_by'] as string | undefined) ?? null,
+      ...rowOf(info(object).def, [after, before, gone]),
     });
     // Webhooks (faz-11/02) are queued with the change: sent only if it commits.
     if (model.app.webhooks?.length)
@@ -234,9 +237,29 @@ export function createRecordService(
     return o;
   };
   const ref = (t: Table): Sql => sql`${ident(S, t.name)}`;
-  /** Row condition for an access level: `own` = rows created by the caller. */
-  const rowScope = (ctx: Ctx, a: Exclude<Access, 'none'>): Sql =>
-    a === 'own' ? sql` AND created_by = ${ctx.userId ?? null}` : sql``;
+  /** Row condition for an access level (D-195), appended to a WHERE. */
+  const rowScope = (ctx: Ctx, o: ObjectInfo, a: Access): Sql => {
+    const c = rowCondition(o.def, o.table, a, { userId: ctx.userId });
+    return c ? sql` AND ${c}` : sql``;
+  };
+  /**
+   * A record just written must meet the `where` rule that let the caller write it (PE004), so
+   * nobody creates a record in, or moves one to, rows outside their rule.
+   */
+  async function checkRowRule(tx: Db, ctx: Ctx, o: ObjectInfo, id: string, op: Operation) {
+    const a = access(o.def, ctx.roles, op);
+    if (typeof a === 'string' || a.every((x) => x.where === undefined)) return;
+    const [row] = await tx.query(
+      sql`SELECT id FROM ${ref(o.table)} WHERE id = ${id}${rowScope(ctx, o, a)}`,
+    );
+    if (!row)
+      throw new DataError(
+        o.def.name,
+        'PE004',
+        `the record would be outside the rows you may ${op}`,
+        { hint: `your rule: ${a.flatMap((x) => x.where ?? []).join(' or ')}` },
+      );
+  }
   const checkId = (object: string, id: string): void => {
     if (!isUuid(id)) throw new DataError(object, 'DA006', `'${id}' is not a valid id`);
   };
@@ -345,7 +368,7 @@ export function createRecordService(
         cache.set(
           k,
           db.query<{ id: string; name: string }>(
-            sql`SELECT id, record_name AS name FROM ${ref(t.table)} WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND (${join(
+            sql`SELECT id, record_name AS name FROM ${ref(t.table)} WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${rowScope(ctx, objects.get(to)!, access(t.def, ctx.roles, 'read'))} AND (${join(
               [...new Set(cols)].map((c) => sql`lower(trim(${ident(c)}::text)) = ${v}`),
               ' OR ',
             )}) ORDER BY record_name LIMIT 6`,
@@ -428,6 +451,8 @@ export function createRecordService(
     checked: Validated,
     before?: Doc,
     now?: Date,
+    /** The values come from the spec (a transition), not from the user. */
+    trusted = false,
   ): Promise<void> {
     const links = before
       ? [...checked.links, ...dependentLinks(def, checked, before)]
@@ -439,6 +464,8 @@ export function createRecordService(
       byObject.get(l.object)!.add(l.id);
     }
     const found = new Set<string>();
+    // Links already stored stay valid for someone who cannot read the linked record.
+    const stored = before ? JSON.stringify(before) : '';
     for (const [target, ids] of byObject) {
       if (target === 'user') {
         const members = await tx.query<{ id: string }>(
@@ -447,10 +474,15 @@ export function createRecordService(
         for (const r of members) found.add(`user:${r.id}`);
         continue;
       }
-      const t = objects.get(target)?.table;
+      const t = objects.get(target);
       if (!t) continue;
+      // A user links only what they may read (D-195); fetched values would show the rest.
+      const readable = trusted
+        ? undefined
+        : rowCondition(t.def, t.table, access(t.def, ctx.roles, 'read'), { userId: ctx.userId });
+      const kept = readable ? [...ids].filter((id) => stored.includes(id)) : [];
       const rows = await tx.query<{ id: string }>(
-        sql`SELECT id FROM ${ref(t)} WHERE id = ANY(${[...ids]}::uuid[]) AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`,
+        sql`SELECT id FROM ${ref(t.table)} WHERE id = ANY(${[...ids]}::uuid[]) AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${readable ? sql` AND (${readable} OR id = ANY(${kept}::uuid[]))` : sql``}`,
       );
       for (const r of rows) found.add(`${target}:${r.id}`);
     }
@@ -776,6 +808,8 @@ export function createRecordService(
     );
     if (done.length === 0)
       await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
+    // A transition is governed by its roles and may move the record out of the caller's rows.
+    if (transition === undefined) await checkRowRule(tx, ctx, o, id, 'update');
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
     const doc = (await read(tx, ctx, object, id))!;
     await audit(tx, ctx, object, id, transition ? 'transition' : 'update', before, doc, transition);
@@ -833,6 +867,7 @@ export function createRecordService(
             sql`INSERT INTO ${ref(o.table)} (${join(names.map((n) => ident(n)))}) VALUES (${join(values)})`,
           ),
         );
+        await checkRowRule(tx, ctx, o, id, 'create');
         for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
         const doc = (await read(tx, ctx, object, id))!;
         await audit(tx, ctx, object, id, 'insert', undefined, doc);
@@ -843,14 +878,14 @@ export function createRecordService(
 
     async get(ctx, object, id) {
       const o = info(object);
-      const scope = rowScope(ctx, may(ctx, o.def, 'read'));
+      const scope = rowScope(ctx, o, may(ctx, o.def, 'read'));
       checkId(object, id);
       return read(db, ctx, object, id, scope);
     },
 
     async update(ctx, object, id, patch, opts = {}) {
       const o = info(object);
-      const scope = rowScope(ctx, may(ctx, o.def, 'update'));
+      const scope = rowScope(ctx, o, may(ctx, o.def, 'update'));
       checkId(object, id);
       const { version, ...rest } = patch;
       const keyed = await resolveKeys(ctx, object, o.def, rest);
@@ -878,7 +913,7 @@ export function createRecordService(
             : `${object} has no workflow`,
         });
       checkLimits(ctx, object, 'update');
-      const scope = rowScope(ctx, may(ctx, o.def, 'read'));
+      const scope = rowScope(ctx, o, may(ctx, o.def, 'read'));
       checkId(object, id);
       const now = topts.now ?? new Date();
       return db.transaction(async (tx) => {
@@ -909,7 +944,7 @@ export function createRecordService(
           transition: true,
           now,
         });
-        await checkLinks(tx, ctx, o.def, checked, before, now);
+        await checkLinks(tx, ctx, o.def, checked, before, now, true);
         const doc = await save(
           tx,
           ctx,
@@ -963,7 +998,7 @@ export function createRecordService(
 
     async remove(ctx, object, id, version) {
       const o = info(object);
-      const scope = rowScope(ctx, may(ctx, o.def, 'delete'));
+      const scope = rowScope(ctx, o, may(ctx, o.def, 'delete'));
       checkId(object, id);
       const versionCheck = version === undefined ? sql`` : sql` AND version = ${version}`;
       await db.transaction(async (tx) => {
@@ -976,32 +1011,34 @@ export function createRecordService(
         const done =
           await tx.query(sql`UPDATE ${ref(o.table)} SET deleted_at = now(), version = version + 1,
             updated_at = now(), updated_by = ${ctx.userId ?? null}
-          WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck}${scope} RETURNING id`);
+          WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck}${scope} RETURNING *`);
         if (done.length === 0)
           await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
-        await audit(tx, ctx, object, id, 'delete', undefined, undefined);
+        await audit(tx, ctx, object, id, 'delete', undefined, undefined, undefined, done[0]);
         if (doc) await runHooks(tx, ctx, object, 'after_delete', structuredClone(doc));
       });
     },
 
     async history(ctx, object, id, opts = {}) {
       const o = info(object);
-      const scope = rowScope(ctx, may(ctx, o.def, 'read'));
+      const scope = rowScope(ctx, o, may(ctx, o.def, 'read'));
       checkId(object, id);
       const [row] = await db.query(
-        sql`SELECT id FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId}${scope}`,
+        sql`SELECT * FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId}${scope}`,
       );
       if (!row) throw new DataError(object, 'DA003', `record ${id} not found`);
       const q = { tenantId: ctx.tenantId, app, object, recordId: id };
-      return readAudit(db, opts.limit === undefined ? q : { ...q, limit: opts.limit });
+      const all = await readAudit(db, opts.limit === undefined ? q : { ...q, limit: opts.limit });
+      if (seesHistory(o.def, ctx, row)) return all;
+      return all.filter((e) => e.action !== 'update').map((e) => ({ ...e, changes: {} }));
     },
 
     async list(ctx, object, query = {}) {
       const o = info(object);
-      const own = may(ctx, o.def, 'read') === 'own';
+      const scope = rowCondition(o.def, o.table, may(ctx, o.def, 'read'), { userId: ctx.userId });
       const queryable = queryableFields(o.def);
       const where = [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`];
-      if (own) where.push(sql`created_by = ${ctx.userId ?? null}`);
+      if (scope) where.push(scope);
       if (query.assignedToMe)
         where.push(sql`id IN (SELECT record_id FROM sd_core.assignments
           WHERE tenant_id = ${ctx.tenantId} AND app = ${app} AND object = ${object}
@@ -1061,7 +1098,7 @@ export function createRecordService(
 
     async aggregate(ctx, object, query) {
       const o = info(object);
-      const own = may(ctx, o.def, 'read') === 'own';
+      const readable = may(ctx, o.def, 'read');
       const queryable = queryableFields(o.def);
       const groups: AggregateGroup[] = query.groups ?? (query.group ? [query.group] : []);
       // `lines.item` / `sum:lines.quantity`: the rows of that child table, joined to their
@@ -1114,7 +1151,8 @@ export function createRecordService(
         return t.columns.find((x) => x.name === name)?.type ?? 'text';
       };
       const where = [sql`${col('tenant_id')} = ${ctx.tenantId}`, sql`${col('deleted_at')} IS NULL`];
-      if (own) where.push(sql`${col('created_by')} = ${ctx.userId ?? null}`);
+      const scope = rowCondition(o.def, o.table, readable, { userId: ctx.userId }, col);
+      if (scope) where.push(scope);
       for (const c of query.where ?? []) {
         if (c.op === 'search') {
           where.push(condition(c, 'text', undefined, col));
@@ -1214,53 +1252,6 @@ export function createRecordService(
       }));
     },
   };
-}
-
-const SQL_OPS = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
-
-/** SQL for one condition; `type` is the column type for array casts. */
-function condition(
-  c: Condition,
-  type: string,
-  col: Sql | Identifier = ident(c.field),
-  colOf: (field: string) => Sql | Identifier = (f) => ident(f),
-): Sql {
-  switch (c.op) {
-    case 'search':
-      // Every word somewhere in the search fields (D-186); select values compare as text. The
-      // fields are matched as one text, 3x faster than an OR per field (D-191). Words hold no
-      // white space, so none matches across the line break between two fields.
-      return join(
-        c.value.map((w) => sql`${haystack(c.fields, colOf)} ILIKE ${`%${escapeLike(w)}%`}`),
-        ' AND ',
-      );
-    case 'null':
-      return c.value ? sql`${col} IS NULL` : sql`${col} IS NOT NULL`;
-    case 'in':
-      return sql`${col} = ANY(${c.value}::${unsafeRaw(type)}[])`;
-    case 'like': {
-      const escaped = escapeLike(c.value).replace(/\*/g, '%');
-      return sql`${col} ILIKE ${c.value.includes('*') ? escaped : `%${escaped}%`}`;
-    }
-    case 'ne':
-      return sql`${col} IS DISTINCT FROM ${c.value}`;
-    default:
-      return sql`${col} ${unsafeRaw(SQL_OPS[c.op])} ${c.value}`;
-  }
-}
-
-/**
- * The search fields of a row as one text, one per line; empty fields count as ''. A single
- * field stays bare, so the planner keeps its column statistics.
- */
-function haystack(fields: string[], colOf: (field: string) => Sql | Identifier): Sql {
-  if (fields.length === 1) return sql`${colOf(fields[0]!)}::text`;
-  const parts = fields.map((f) => sql`coalesce(${colOf(f)}::text, '')`);
-  return sql`(${join(parts, " || E'\\n' || ")})`;
-}
-
-function escapeLike(s: string): string {
-  return s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
 /** Ranks rows by the first search field: starts with the words, contains them, other. */

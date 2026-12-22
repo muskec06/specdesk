@@ -1,6 +1,6 @@
 menu:
   - {group: Support, items: [page:dashboard, ticket, ticket/board, ticket/queue, ticket/mine, ticket/overdue, ticket/calendar, ticket/monthly]}
-  - {group: Knowledge, items: [article, published_article]}
+  - {group: Knowledge, items: [article]}
   - {group: Setup, items: [customer, contact, category]}
 pages:
   dashboard:

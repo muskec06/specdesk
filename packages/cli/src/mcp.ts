@@ -59,7 +59,8 @@ function objectDetail(model: SpecModel, o: ObjectDef): string {
   const lines = [`object ${o.name} (${o.label.en ?? o.name})`];
   for (const f of o.fields) lines.push(`  ${fieldText(f)}`);
   const perms = Object.entries(o.permissions).map(
-    ([role, p]) => `${role} ${p.ops.join(',')}${p.only ? ` (${p.only})` : ''}`,
+    ([role, p]) =>
+      `${role} ${p.ops.join(',')}${p.only ? ` (${p.only})` : ''}${p.where === undefined ? '' : ` where ${p.where}`}`,
   );
   lines.push(`permissions: ${perms.join('; ')}`);
   for (const [event, names] of Object.entries(o.hooks ?? {}))

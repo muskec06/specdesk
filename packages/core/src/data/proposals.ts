@@ -3,19 +3,19 @@
  * Proposals (faz-15/05a, D-176, D-183): an agent proposes a change to real data; a person
  * who may make the change approves it (applied as that person) or rejects it with a note.
  */
-import { can, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, allows, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
 import { COMMENT_MAX, type Comment, type Comments } from './comments.js';
 import { DataError } from './errors.js';
-import { checkLimits, demand } from './permissions.js';
+import { checkLimits, demand, seesHistory } from './permissions.js';
 import { mayUpdate, readableRecord, recordTitle, userName } from './record-access.js';
 import type { Notifier } from '../notify/notify.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
-import { checkInput } from './validate.js';
-import { publishLive } from '../live/live.js';
+import { checkInput, validateRecord } from './validate.js';
+import { publishLive, rowOf } from '../live/live.js';
 
 export type ProposalOperation = 'insert' | 'update' | 'transition' | 'comment';
 export type ProposalStatus = 'open' | 'approved' | 'rejected';
@@ -158,15 +158,16 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
     result_id: r.result_id,
     created_at: iso(r.created_at),
   });
-  /** Who owns the record (own-rows readers hear about it); the proposer for a new record. */
-  async function ownerOf(tx: Db, ctx: Ctx, r: Row): Promise<unknown> {
-    if (!r.record_id) return r.p_id;
-    const doc = await readableRecord(tx, model, ctx, objectOf(r.object), r.record_id);
-    return doc['created_by'];
+  type State = Record<string, unknown>;
+  /** The record (its readers hear about it); for a new one the proposed values, as the proposer's. */
+  async function recordOf(tx: Db, ctx: Ctx, r: Row): Promise<State> {
+    if (!r.record_id) return { ...r.values, created_by: r.p_id };
+    const def = objectOf(r.object);
+    return readableRecord(tx, model, { tenantId: ctx.tenantId }, def, r.record_id);
   }
 
   /** Tells live clients (faz-15/05b): the record's id, or the proposal's for a new record. */
-  async function announce(tx: Db, ctx: Ctx, r: Row, action: string, owner: unknown) {
+  async function announce(tx: Db, ctx: Ctx, r: Row, action: string, record: State) {
     await publishLive(tx, {
       tenant: ctx.tenantId,
       app,
@@ -175,7 +176,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       kind: 'proposal',
       action,
       by: ctx.userId ?? null,
-      owner: typeof owner === 'string' ? owner : null,
+      ...rowOf(objectOf(r.object), [record]),
     });
   }
   const bad = (target: string, message: string) =>
@@ -200,11 +201,25 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
     if (!def) return false;
     try {
       mayRead(ctx, def);
-      if (r.record_id) await readableRecord(tx, model, ctx, def, r.record_id);
-      return true;
+      const id = r.record_id ?? (r.operation === 'insert' ? r.result_id : null);
+      const doc = id ? await readableRecord(tx, model, ctx, def, id) : undefined;
+      if (ctx.userId && r.p_id === ctx.userId) return true;
+      // The proposed values are not (yet) rows of someone with limited rows (D-195).
+      if (doc) return seesHistory(def, ctx, doc);
+      return access(def, ctx.roles, 'read') === 'all' || (await mayDecide(tx, ctx, def, r));
     } catch {
       return false;
     }
+  }
+
+  /** What an insert proposal would create, defaults included, for `where` rules on create. */
+  function newRecord(def: ObjectDef, ctx: Ctx, values: State): State {
+    const flow = def.workflow && { [def.workflow.field]: def.workflow.initial };
+    return {
+      ...validateRecord(def, values, 'insert').values,
+      ...flow,
+      created_by: ctx.userId,
+    };
   }
 
   /** Whether `ctx` may make the proposed change (reject needs the same right). */
@@ -212,7 +227,9 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
     if (ctx.agent) return false;
     if (r.operation === 'insert')
       return !ctx.limits?.write || ctx.limits.write.includes(def.name)
-        ? can(def, ctx.roles, 'create')
+        ? allows(def, access(def, ctx.roles, 'create'), newRecord(def, ctx, r.values), {
+            userId: ctx.userId,
+          })
         : false;
     const doc = await readableRecord(tx, model, ctx, def, r.record_id!);
     return r.operation === 'comment' || mayUpdate(def, ctx, doc);
@@ -269,7 +286,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
         throw bad('values', 'values must be an object of field values');
       let transition: string | null = null;
       let version: number | null = null;
-      let owner: unknown = ctx.userId;
+      let record: State = { ...values, created_by: ctx.userId };
       if (op === 'insert') {
         if (input.id !== undefined) throw bad('id', 'an insert has no id');
         checkInput(def, values, 'insert');
@@ -306,7 +323,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
             throw bad('values.body', `a comment needs body of 1–${COMMENT_MAX} characters`);
         }
         version = Number.isInteger(input.version) ? input.version! : (doc['version'] as number);
-        owner = doc['created_by'];
+        record = doc;
       }
       const id = uuidv7();
       return db.transaction(async (tx) => {
@@ -317,7 +334,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
             ${transition}, ${version}::integer, ${JSON.stringify(values)}::jsonb, ${reason},
             ${ctx.userId ?? null})`);
         const row = (await tx.query<Row>(select(sql`p.id = ${id}`)))[0]!;
-        await announce(tx, ctx, row, 'add', owner);
+        await announce(tx, ctx, row, 'add', record);
         await notifyDeciders(tx, ctx, def, row);
         return toProposal(row);
       });
@@ -414,13 +431,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
           decided_by = ${ctx.userId ?? null}, decided_at = clock_timestamp(),
           result_id = ${result} WHERE id = ${r.id}`);
         const row = (await tx.query<Row>(select(sql`p.id = ${r.id}`)))[0]!;
-        await announce(
-          tx,
-          ctx,
-          row,
-          'approve',
-          record?.['created_by'] ?? (await ownerOf(tx, ctx, r)),
-        );
+        await announce(tx, ctx, row, 'approve', record ?? (await recordOf(tx, ctx, r)));
         const proposal = toProposal(row);
         return { proposal, ...(record ? { record } : {}), ...(comment ? { comment } : {}) };
       });
@@ -441,7 +452,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
         await tx.query(sql`UPDATE sd_core.proposals SET status = 'rejected',
           decided_by = ${ctx.userId ?? null}, decided_at = clock_timestamp(), note = ${text}
           WHERE id = ${r.id}`);
-        await announce(tx, ctx, r, 'reject', await ownerOf(tx, ctx, r));
+        await announce(tx, ctx, r, 'reject', await recordOf(tx, ctx, r));
         return toProposal((await tx.query<Row>(select(sql`p.id = ${r.id}`)))[0]!);
       });
     },

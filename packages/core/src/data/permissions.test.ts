@@ -47,7 +47,11 @@ describe('access', () => {
     [undefined, 'all all all all'],
   ];
   it.each(table)('roles %j → %s', (roles, expected) => {
-    expect(OPS.map((op) => access(note, roles, op)).join(' ')).toBe(expected);
+    const text = (op: Operation) => {
+      const a = access(note, roles, op);
+      return typeof a === 'string' ? a : a.map((r) => Object.keys(r).join('+')).join('|');
+    };
+    expect(OPS.map(text).join(' ')).toBe(expected);
   });
 
   it('parses the permission forms into the model', () => {

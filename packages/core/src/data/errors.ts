@@ -52,6 +52,10 @@ export const DATA_CODES = {
     title: 'outside the key limits',
     hint: 'the integration key lists the objects it may read and write; issue one with more',
   },
+  PE004: {
+    title: 'outside your rows',
+    hint: "a record you write must meet your permission's where rule",
+  },
   PE003: {
     title: 'agents only propose',
     hint: 'send the change as a proposal (POST /_proposals); a person approves it',

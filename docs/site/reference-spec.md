@@ -33,7 +33,7 @@ computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), rou
 text format: email|phone|url; title_field: shown for a record in links and titles; search: [fields] for q=
 label: text | {en: Text, tr: Metin}; omitted -> humanized name
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
-permissions: <role>: all | [read, create, update, delete] | {ops, only: own} (own = rows the user created); roles from app.yaml if declared
+permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created); roles from app.yaml if declared
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save
 views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
 hooks: {before_save|after_save|before_delete|after_delete: name}: export function name(ctx, doc, prev) in hooks/<object>.ts

@@ -21,7 +21,7 @@ export {
   type FilterOp,
 } from './filter.js';
 export type { FieldType, HookEvent, Operation } from './schema.js';
-export { access, can, type Access } from './permissions.js';
+export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
 export { defaultValue } from './defaults.js';
 export {
   checkExpr,

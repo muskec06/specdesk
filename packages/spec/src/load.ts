@@ -589,6 +589,9 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
           hint: didYouMean(role, roles),
         });
       }
+      const where = o.permissions[role]?.where;
+      if (where !== undefined)
+        checkRowRule(permSrc, [...path, 'where'], where, fieldMap.get(o.def.object)!);
     }
   }
 }
@@ -889,7 +892,51 @@ function checkWebhooks(app: { src: SourceFile; def: AppInput }, objects: ParsedO
   }
 }
 
-/** Each role's permission: `all`, a list of operations, or `{ ops, only }`. */
+const RANGES = new Set(['gt', 'gte', 'lt', 'lte']);
+const RANGE_TYPES = new Set(['int', 'decimal', 'money', 'date', 'datetime']);
+
+/**
+ * A permission's `where` (SD047, D-195): stricter than other filters, as the server also
+ * decides it on a single record and must agree with the database: no text ranges, no `like`.
+ */
+function checkRowRule(
+  src: SourceFile,
+  path: PathSeg[],
+  where: string,
+  fields: NonNullable<ReturnType<ReturnType<typeof objectFields>['get']>>,
+): void {
+  const bad = (message: string, hint: string | undefined) =>
+    src.diag('SD047', path, message, { hint });
+  const terms = filterTerms(where);
+  if (!terms.length) bad('the row rule is empty', 'write field=value, or remove where');
+  for (const term of terms) {
+    if (term.key === undefined) {
+      bad(`'${term.text}' is not field=value or field[op]=value`, 'e.g. status=published');
+      continue;
+    }
+    const { field: name, op, value } = term;
+    const info = fields.get(name);
+    if (!info || info.type === 'table' || info.type === 'attachment') {
+      bad(
+        info ? `cannot limit rows by ${info.type} field '${name}'` : `unknown field '${name}'`,
+        info ? 'use a scalar or link field' : didYouMean(name, [...fields.keys()]),
+      );
+      continue;
+    }
+    const f = info.type === 'system' ? SYSTEM_FILTER_FIELDS[name]! : { ...info, type: info.type };
+    if (!['eq', 'ne', 'in', 'null'].includes(op) && !(RANGES.has(op) && RANGE_TYPES.has(f.type))) {
+      bad(
+        `a row rule cannot use [${op}] on ${f.type} field '${name}'`,
+        'use eq, ne, in or null; gt, gte, lt and lte on numbers and dates',
+      );
+      continue;
+    }
+    const p = filterProblem(name, f, op as FilterOp, value);
+    if (p) bad(p.message, p.hint);
+  }
+}
+
+/** Each role's permission: `all`, a list of operations, or `{ ops, only, where }`. */
 function parsePermissions(
   src: SourceFile,
   raw: Record<string, unknown>,
@@ -900,7 +947,12 @@ function parsePermissions(
     const path = ['permissions', role];
     if (isPlainObject(v)) {
       const r = parseWith(src, permissionRuleSchema, v, path, () => ruleKeys);
-      if (r?.ops) out[role] = r.only ? { ops: r.ops, only: r.only } : { ops: r.ops };
+      if (r?.ops)
+        out[role] = {
+          ops: r.ops,
+          ...(r.only ? { only: r.only } : {}),
+          ...(r.where === undefined ? {} : { where: r.where }),
+        };
     } else {
       const ops = parseWith(src, permissionOps, v, path, () => []);
       if (Array.isArray(ops)) out[role] = { ops };
@@ -1042,6 +1094,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
         const p = o.permissions[role]!;
         permissions[role] = { ops: OPERATIONS.filter((op) => p.ops.includes(op)) };
         if (p.only) permissions[role].only = p.only;
+        if (p.where !== undefined) permissions[role].where = p.where;
       }
       const def: ObjectDef = {
         name: o.def.object,

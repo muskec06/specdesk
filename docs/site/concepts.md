@@ -71,6 +71,23 @@ permissions:
 
 `all` stands for every action. The API, the UI and the agent tools apply the same rules.
 
+`where` limits a role to the rows that meet a filter, for every operation it lists:
+
+```yaml
+permissions:
+  requester: { ops: [read], where: status=published }
+  agent: { ops: [read, create, update], where: "assigned_to=$user&status[ne]=closed" }
+  lead: all
+```
+
+The rule holds in lists, search, reports, exports, files, live updates and links alike; a row
+outside it is "not found". With `only: own` beside it both must hold; the rows of several roles
+add up. It takes `field=value`, `[ne]`, `[in]`, `[null]` and, on numbers and dates, `[gt]`,
+`[gte]`, `[lt]`, `[lte]`. A created or updated record must still meet the rule (PE004); a
+workflow transition is governed by its roles and may move a record out of the rows. Whoever
+reads a record only through `where` and may not update it sees neither its older values nor
+proposals for it. Notifications go to the roles a workflow names, whatever rows they read.
+
 ## Views
 
 Views live in `views/<object>.yaml`. `list` and `form` replace the defaults; any other

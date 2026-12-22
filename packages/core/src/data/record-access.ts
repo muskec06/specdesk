@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Record access checks shared by comments and assignments (faz-15). */
-import { access, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, allows, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
-import { publishLive } from '../live/live.js';
+import { publishLive, rowOf } from '../live/live.js';
 import { DataError } from './errors.js';
 import { createRecordService, type Ctx } from './records.js';
 import { isUuid } from './uuid.js';
@@ -22,11 +22,10 @@ export async function readableRecord(
   return doc;
 }
 
-/** Whether `ctx` may update this record: the role grants update, on all rows or its own. */
+/** Whether `ctx` may update this record: the role grants update on it. */
 export function mayUpdate(def: ObjectDef, ctx: Ctx, doc: Record<string, unknown>): boolean {
   if (ctx.agent || (ctx.limits?.write && !ctx.limits.write.includes(def.name))) return false;
-  const a = access(def, ctx.roles, 'update');
-  return a === 'all' || (a === 'own' && !!ctx.userId && doc['created_by'] === ctx.userId);
+  return allows(def, access(def, ctx.roles, 'update'), doc, { userId: ctx.userId });
 }
 
 /**
@@ -93,6 +92,6 @@ export function announce(
     kind,
     action,
     by: ctx.userId ?? null,
-    owner: (doc['created_by'] as string | undefined) ?? null,
+    ...rowOf(def, [doc]),
   });
 }

@@ -65,7 +65,7 @@ export {
   type WriteOptions,
 } from './validate.js';
 export { recordName, renderName, seriesCounter, type NextValue } from './naming.js';
-export { access, can, demand, type Access } from './permissions.js';
+export { access, allows, can, demand, type Access, type RowRule } from './permissions.js';
 export {
   diffRecords,
   HISTORY_LIMIT,

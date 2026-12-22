@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   access,
+  allows,
+  type Access,
   can,
   computeRows,
   computeTop,
@@ -732,8 +734,8 @@ export function formView(
 ): FormViewModel {
   const def = objectDef(model, object);
   const fmt = fmtOf(model, o, extra.titles ?? new Map());
-  const mine = (a: string): boolean =>
-    a === 'all' || (a === 'own' && !!doc && doc['created_by'] === o.userId);
+  const mine = (a: Access): boolean =>
+    !!doc && allows(def, a, doc, { userId: o.userId, now: o.now });
   const canWrite = doc ? mine(access(def, o.roles, 'update')) : can(def, o.roles, 'create');
   const issues = extra.issues ?? [];
   const used = new Set<ApiIssue>();
@@ -872,7 +874,7 @@ export function formView(
     fields: ordered,
     errors: issues.filter((i) => !used.has(i)).map((i) => `${i.target} ${i.code} ${i.message}`),
     canSave: canWrite,
-    canDelete: !!doc && mine(access(def, o.roles, 'delete')),
+    canDelete: mine(access(def, o.roles, 'delete')),
   };
   if (doc) {
     vm.id = doc.id;

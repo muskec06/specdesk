@@ -34,6 +34,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD044 | invalid link filter | write field=value or field[op]=value with fields of the target object |
 | SD045 | invalid fetch | write fetch: \<link field\>.\<field of its target\> with the same type |
 | SD046 | invalid search field | list text, longtext or select fields of this object (or record_name with naming) |
+| SD047 | invalid row rule | write field=value or field[op]=value joined by &, on fields of the object |
 
 ## EX — Expressions
 
@@ -171,6 +172,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PE001 | permission denied | the spec's permissions decide which roles may do this |
 | PE002 | outside the key limits | the integration key lists the objects it may read and write; issue one with more |
 | PE003 | agents only propose | send the change as a proposal (POST /_proposals); a person approves it |
+| PE004 | outside your rows | a record you write must meet your permission's where rule |
 
 ## QL — List queries
 

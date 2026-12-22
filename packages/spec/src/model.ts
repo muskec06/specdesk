@@ -99,10 +99,14 @@ export interface NotifyRule {
   title: string;
 }
 
-/** Operations a role may do; `only: own` limits read/update/delete to rows it created. */
+/**
+ * Operations a role may do; `only: own` limits read/update/delete to rows it created, `where`
+ * (a filter on the record, D-195) every operation to the rows that meet it.
+ */
 export interface Permission {
   ops: Operation[];
   only?: 'own';
+  where?: string;
 }
 
 export interface AppDef {

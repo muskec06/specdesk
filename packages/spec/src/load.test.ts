@@ -201,6 +201,33 @@ describe('exclusive bounds and menu views (faz-10/04)', () => {
   });
 });
 
+describe('row rules', () => {
+  const app = (rule: string) => [
+    { path: 'app.yaml', text: 'app: x\n' },
+    {
+      path: 'objects/doc.yaml',
+      text: `object: doc\nfields:\n  title: text\n  due: date\n  owner: { type: link, to: user }\n  rows: { type: table, fields: { a: text } }\npermissions:\n  a: { ops: [read], where: '${rule}' }\n`,
+    },
+  ];
+  it('keeps a valid where and refuses what the server cannot decide', () => {
+    const ok = loadSpec(app('owner=$user&due[gte]=$today-7d'));
+    expect(ok.diagnostics).toEqual([]);
+    expect(ok.model!.objects[0]!.permissions).toEqual({
+      a: { ops: ['read'], where: 'owner=$user&due[gte]=$today-7d' },
+    });
+    const bad = (rule: string) =>
+      loadSpec(app(rule)).diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`);
+    expect(bad('titel=x&title[like]=a&title[gt]=a&rows=1&owner=me')).toEqual([
+      "8 SD047 unknown field 'titel'",
+      "8 SD047 a row rule cannot use [like] on text field 'title'",
+      "8 SD047 a row rule cannot use [gt] on text field 'title'",
+      "8 SD047 cannot limit rows by table field 'rows'",
+      "8 SD047 'me' is not valid for owner",
+    ]);
+    expect(bad('')).toEqual(['8 SD047 the row rule is empty']);
+  });
+});
+
 describe('link filters', () => {
   it('keeps a valid filter and reports unknown fields and operators', () => {
     const files = (filter: string) => [

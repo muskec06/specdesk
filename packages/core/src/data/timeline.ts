@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ObjectDef, SpecModel } from '@specdesk/spec';
-import { ident, sql, unsafeRaw, type Sql } from '../db/sql.js';
+import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
 import type { Changes } from './audit.js';
 import { DataError } from './errors.js';
-import { checkLimits, demand } from './permissions.js';
+import { rowCondition } from './conditions.js';
+import { checkLimits, demand, historyAccess, seesHistory, type Access } from './permissions.js';
 import { readableRecord } from './record-access.js';
 import { physicalOf, type Ctx } from './records.js';
 
@@ -123,6 +124,8 @@ export function createTimeline(db: Db, model: SpecModel) {
     /** Condition on `record_id` of each source. */
     records: (col: Sql) => Sql,
     opts: { limit?: number; before?: string },
+    /** Records whose changes and proposals the caller sees (`seesHistory`); absent: all. */
+    history?: (col: Sql) => Sql,
   ): Promise<TimelinePage> {
     const limit = Math.min(
       Math.max(1, Math.trunc(opts.limit ?? TIMELINE_LIMIT.default) || TIMELINE_LIMIT.default),
@@ -139,7 +142,11 @@ export function createTimeline(db: Db, model: SpecModel) {
         AND ${unsafeCol(a)}.object = ${def.name} AND ${records(sql`${unsafeCol(a)}.record_id`)}`;
     // Proposals on the record, or the insert proposal that made it (faz-15/05b).
     const ofProposal = sql`p.tenant_id = ${ctx.tenantId} AND p.app = ${app}
-      AND p.object = ${def.name} AND ${records(sql`coalesce(p.record_id, p.result_id)`)}`;
+      AND p.object = ${def.name} AND ${records(sql`coalesce(p.record_id, p.result_id)`)}
+      ${history ? sql`AND ${history(sql`coalesce(p.record_id, p.result_id)`)}` : sql``}`;
+    const changes = history
+      ? sql`CASE WHEN ${history(sql`a.record_id`)} THEN a.changes END`
+      : sql`a.changes`;
     const proposalJson = sql`jsonb_build_object('id', p.id, 'operation', p.operation,
       'status', p.status, 'values', p."values", 'reason', p.reason, 'note', p.note)`;
     const comments =
@@ -152,7 +159,7 @@ export function createTimeline(db: Db, model: SpecModel) {
     const rows = await db.query<Row>(sql`
       WITH raw AS (
         SELECT a.id::text AS id, a.at, a.record_id, a.action AS kind, a.user_id, a.transition,
-          a.changes, NULL::text AS body, NULL::uuid AS assignee_id, NULL::date AS due_date,
+          ${changes} AS changes, NULL::text AS body, NULL::uuid AS assignee_id, NULL::date AS due_date,
           NULL::jsonb AS proposal
         FROM sd_core.audit a WHERE ${of('a')}${comments}
         UNION ALL
@@ -244,8 +251,9 @@ export function createTimeline(db: Db, model: SpecModel) {
       opts: { limit?: number; before?: string } = {},
     ): Promise<TimelinePage> {
       const def = defOf(object);
-      await readableRecord(db, model, ctx, def, id);
-      return page(ctx, def, (col) => sql`${col} = ${id}`, opts);
+      const doc = await readableRecord(db, model, ctx, def, id);
+      const history = seesHistory(def, ctx, doc) ? undefined : () => sql`false`;
+      return page(ctx, def, (col) => sql`${col} = ${id}`, opts, history);
     },
 
     /** Recent activity of the object's records the caller may read (live records only). */
@@ -256,14 +264,21 @@ export function createTimeline(db: Db, model: SpecModel) {
     ): Promise<TimelinePage> {
       const def = defOf(object);
       checkLimits(ctx, object, 'read');
-      const own = demand(def, ctx.roles, 'read') === 'own';
-      const table = ident(physical.schema, object);
+      const read = demand(def, ctx.roles, 'read');
+      const table = physical.tables.find((t) => t.name === object && !t.parent)!;
+      const within = (levels: Access[]) => {
+        const conds = levels.map((a) => rowCondition(def, table, a, { userId: ctx.userId }));
+        const any = conds.includes(undefined) ? sql`` : sql` AND (${join(conds as Sql[], ' OR ')})`;
+        return (col: Sql) => sql`${col} IN (SELECT id FROM ${ident(physical.schema, object)}
+          WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${any})`;
+      };
+      const limited = Array.isArray(read) && read.some((r) => r.where !== undefined);
       return page(
         ctx,
         def,
-        (col) => sql`${col} IN (SELECT id FROM ${table} WHERE tenant_id = ${ctx.tenantId}
-          AND deleted_at IS NULL${own ? sql` AND created_by = ${ctx.userId ?? null}` : sql``})`,
+        within([read]),
         opts,
+        limited ? within(historyAccess(def, ctx.roles)) : undefined,
       );
     },
   };

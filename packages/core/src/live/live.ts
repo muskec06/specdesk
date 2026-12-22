@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Live updates (faz-15/04a): writes announce themselves; servers fan them out over SSE. */
-import { access, type SpecModel } from '@specdesk/spec';
+import { access, allows, readRuleFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { Ctx } from '../data/records.js';
@@ -22,6 +22,30 @@ export interface LiveEvent {
   by: string | null;
   /** `created_by` of the record, for roles that read only their own rows. */
   owner: string | null;
+  /** Before and after: the fields the object's `where` rules read (D-195); never sent out. */
+  rows?: Record<string, unknown>[];
+}
+
+/** Longest value an event carries for a row rule; a longer one matches no rule. */
+const RULE_VALUE_MAX = 200;
+
+/** `owner` and `rows` of an event, from the record's states (the newest first). */
+export function rowOf(
+  def: ObjectDef,
+  states: readonly (Readonly<Record<string, unknown>> | undefined)[],
+): Pick<LiveEvent, 'owner' | 'rows'> {
+  const docs = states.filter((d) => d !== undefined);
+  const owner = (docs[0]?.['created_by'] as string | undefined) ?? null;
+  const names = readRuleFields(def);
+  if (!names.length) return { owner };
+  const rows = docs.map((d) =>
+    Object.fromEntries(
+      names
+        .filter((n) => !(typeof d[n] === 'string' && d[n].length > RULE_VALUE_MAX))
+        .map((n) => [n, d[n] ?? null]),
+    ),
+  );
+  return { owner, rows };
 }
 
 /** Announces a change inside the writing transaction: PostgreSQL sends it on commit. */
@@ -36,7 +60,10 @@ export function maySee(model: SpecModel, ctx: Ctx, e: LiveEvent): boolean {
   const def = model.objects.find((o) => o.name === e.object);
   if (!def) return false;
   const a = access(def, ctx.roles, 'read');
-  return a === 'all' || (a === 'own' && !!ctx.userId && e.owner === ctx.userId);
+  // Before or after the change: a record that leaves the caller's rows is news too.
+  return (e.rows?.length ? e.rows : [{}]).some((r) =>
+    allows(def, a, { ...r, created_by: e.owner }, { userId: ctx.userId }),
+  );
 }
 
 export interface LiveHub {

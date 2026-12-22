@@ -141,6 +141,7 @@ const DATA_STATUS: Record<string, number> = {
   PE001: 403,
   PE002: 403,
   PE003: 403,
+  PE004: 403,
 };
 
 const PLATFORM_STATUS: Record<string, number> = {
