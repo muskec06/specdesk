@@ -12,7 +12,7 @@ curl -fsS "$base/_demo" | grep -q '"roles":\["requester","buyer","approver"\]'
 login=$(curl -fsS -H 'content-type: application/json' -d '{"role":"buyer"}' "$base/_demo/login")
 token=$(echo "$login" | sed -E 's/.*"token":"([^"]+)".*/\1/')
 rows=$(curl -fsS -H "authorization: Bearer $token" "$base/supplier" | grep -o '"supplier_name"' | wc -l)
-[ "$rows" -eq 8 ]
+[ "$rows" -eq 12 ]
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $token" \
   -H 'content-type: application/json' -d '{"name":"x"}' "$base/_auth/keys")
 [ "$code" = 403 ]
