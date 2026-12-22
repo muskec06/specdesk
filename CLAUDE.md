@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 17 — Üçüncü örnek uygulama (öneri denetimleri, ajanın kurduğu yardım masası, işlerim sayfası, bulunan boşluklar, küçük modeller).
+Faz 18 — Mobil (raporda oran ve süre, Faz 17 artıkları, telefon düzeni, kurulabilir uygulama, çevrimdışı okuma).
