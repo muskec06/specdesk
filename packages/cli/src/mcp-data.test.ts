@@ -163,6 +163,24 @@ describe('specdesk mcp (database and data tools)', () => {
     const users = await call('data', { op: 'list', object: 'user' });
     expect(users.text).toMatch(/^1 total\n[0-9a-f-]{36} agent@example\.com Agent$/);
     expect((await call('data', { op: 'insert', object: 'user', values: {} })).error).toBe(true);
+    // A link to a user takes the email, in values and in an import (faz-17/04c2).
+    const person = await call('scaffold', {
+      kind: 'object',
+      object: 'desk',
+      fields: 'name:text!,owner:link>user',
+    });
+    expect(person.error).toBe(false);
+    expect((await call('db_apply')).error).toBe(false);
+    const own = { name: 'D', owner: 'Agent@example.com' };
+    const desk = await call('data', { op: 'insert', object: 'desk', values: own });
+    expect(desk.text).toMatch(/ name=D owner=[0-9a-f-]{36}$/);
+    const desks = 'name,owner\nE,agent@example.com\n';
+    const imported = await call('data', { op: 'import', object: 'desk', csv: desks });
+    expect(imported.error).toBe(false);
+    const nobody = { name: 'F', owner: 'no@example.com' };
+    expect((await call('data', { op: 'insert', object: 'desk', values: nobody })).text).toMatch(
+      /^desk\.owner DV019 no user 'no@example\.com'/,
+    );
   }, 60_000);
 
   it('scaffolds an object with a workflow and a hook, then runs it', async () => {

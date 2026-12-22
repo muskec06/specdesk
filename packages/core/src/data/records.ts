@@ -375,7 +375,8 @@ export function createRecordService(
   /** Throws ValidationError for schema issues and for links outside the tenant (DV010). */
   /**
    * Links by key (faz-10/03): a link value that is not an id is looked up in the target's
-   * record name, title field and unique fields (case and outer spaces ignored).
+   * record name, title field and unique fields (case and outer spaces ignored); a user by
+   * email among the tenant's active members (faz-17/04c2).
    */
   async function resolveKeys(
     ctx: Ctx,
@@ -387,6 +388,14 @@ export function createRecordService(
     const cache = new Map<string, Promise<{ id: string; name: string }[]>>();
     const lookup = (to: string, key: string) => {
       const k = `${to}\u0000${key.trim().toLowerCase()}`;
+      if (!cache.has(k) && to === 'user')
+        cache.set(
+          k,
+          db.query<{ id: string; name: string }>(sql`SELECT u.id, u.email AS name
+            FROM sd_core.memberships m JOIN sd_core.users u ON u.id = m.user_id
+            WHERE m.tenant_id = ${ctx.tenantId} AND u.active
+              AND lower(u.email) = ${key.trim().toLowerCase()}`),
+        );
       if (!cache.has(k)) {
         const t = objects.get(to)!;
         const cols = [
@@ -413,7 +422,7 @@ export function createRecordService(
       for (const f of fields) {
         const v = row[f.name];
         if (f.type !== 'link' || typeof v !== 'string' || !v.trim() || isUuid(v)) continue;
-        if (!f.to || f.to === 'user' || !objects.has(f.to)) continue;
+        if (!f.to || (f.to !== 'user' && !objects.has(f.to))) continue;
         const hits = await lookup(f.to, v);
         if (hits.length === 1) out[f.name] = hits[0]!.id;
         else
@@ -700,22 +709,29 @@ export function createRecordService(
       fail: (field, code, message) => {
         throw new HookFailure(`${object}.${field}`, code, message);
       },
-      notify: async (to, title) => {
-        const userIds = 'role' in to ? await membersWithRole(tx, ctx.tenantId, to.role) : [to.user];
-        const id = typeof doc['id'] === 'string' ? doc['id'] : undefined;
-        await notifier.notify(
-          tx,
-          {
-            tenantId: ctx.tenantId,
-            userIds,
-            app,
-            object,
-            title,
-            ...(id ? { recordId: id, link: `/${object}/${id}` } : {}),
-          },
-          ctx.userId,
-        );
+      // Kept: a hook that forgets to await must not notify outside the transaction.
+      notify: (to, title) => {
+        const done = notify(to, title);
+        pending.push(done);
+        return done;
       },
+    };
+    const pending: Promise<void>[] = [];
+    const notify: HookContext['notify'] = async (to, title) => {
+      const userIds = 'role' in to ? await membersWithRole(tx, ctx.tenantId, to.role) : [to.user];
+      const id = typeof doc['id'] === 'string' ? doc['id'] : undefined;
+      await notifier.notify(
+        tx,
+        {
+          tenantId: ctx.tenantId,
+          userIds,
+          app,
+          object,
+          title,
+          ...(id ? { recordId: id, link: `/${object}/${id}` } : {}),
+        },
+        ctx.userId,
+      );
     };
     if (ctx.userId !== undefined) hctx.userId = ctx.userId;
     if (ctx.roles !== undefined) hctx.roles = ctx.roles;
@@ -747,6 +763,7 @@ export function createRecordService(
     for (const h of list) {
       try {
         await h.fn(hctx, doc, prev);
+        await Promise.all(pending);
       } catch (e) {
         if (
           e instanceof HookFailure ||
@@ -770,9 +787,18 @@ export function createRecordService(
     return h[event as HookEvent] ?? [];
   }
 
+  /** Hooks may leave a Date or nothing in a field. */
+  function hookValue(f: Field, v: unknown): unknown {
+    if (v === undefined) return null;
+    if (!(v instanceof Date) || Number.isNaN(v.getTime())) return v;
+    return f.type === 'date' ? v.toISOString().slice(0, 10) : v.toISOString();
+  }
+
   /**
    * before_save (D-064): the hook sees the whole record about to be written; fields it
-   * changes are written too (platform write), and computed fields follow.
+   * changes are written too (platform write), and computed fields follow. What it changed is
+   * checked like any value (type, options, links and their filters; D-198), except the rows
+   * of child tables.
    */
   async function beforeSave(
     tx: Db,
@@ -788,9 +814,17 @@ export function createRecordService(
     const snapshot = JSON.stringify(doc);
     await runHooks(tx, ctx, def.name, event, doc, before && structuredClone(before));
     if (JSON.stringify(doc) === snapshot) return;
-    const was = JSON.parse(snapshot) as HookDoc;
-    for (const f of def.fields)
-      if (JSON.stringify(doc[f.name]) !== JSON.stringify(was[f.name])) values[f.name] = doc[f.name];
+    const was = JSON.parse(snapshot) as Doc;
+    const changed: Record<string, unknown> = {};
+    for (const f of def.fields) {
+      if (JSON.stringify(doc[f.name]) === JSON.stringify(was[f.name])) continue;
+      if (f.type === 'table') values[f.name] = doc[f.name];
+      else if (f.computed === undefined) changed[f.name] = hookValue(f, doc[f.name]);
+    }
+    const checked = validateRecord(def, changed, 'update', { system: true, transition: true, now });
+    // `was` is the record before the hook: links whose filter names a changed field count too.
+    await checkLinks(tx, ctx, def, checked, was, now, true);
+    Object.assign(values, checked.values);
     if (hasComputed(def)) withComputed(def, values, before, now);
   }
 

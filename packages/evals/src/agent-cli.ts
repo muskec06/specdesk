@@ -15,8 +15,7 @@ import {
   formatResults,
   prepareApp,
   problemLine,
-  runCheck,
-  type CheckResult,
+  runChecks,
   type TaskResult,
 } from './harness.js';
 import { guide } from '@specdesk/cli';
@@ -123,8 +122,7 @@ async function main(argv: string[]): Promise<number> {
     const task = await findTask(state.task);
     const log = logOf(wd);
     const { raw, close } = await connectTools(join(wd, 'app'), join(wd, 'db'), task.agent);
-    const checks: CheckResult[] = [];
-    for (const c of task.accept) checks.push(await runCheck(c, raw, join(wd, 'app')));
+    const checks = await runChecks(task.accept, raw, join(wd, 'app'), join(wd, 'db'));
     await close();
     const byTool: TaskResult['byTool'] = {};
     for (const l of log) {

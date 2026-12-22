@@ -286,3 +286,18 @@ plus output, as for the inventory build. File: `2026-12-22-helpdesk-build.jsonl`
 The checks passed but were too weak: two hooks and a link filter did not work, and "my open
 tickets" was not met. Gap list and details: examples/helpdesk/README.md. `seconds` was measured
 when the run was first scored.
+
+## 2026-12-22 — helpdesk rebuild, Sonnet subagent (faz-17/04c2)
+
+The same brief, prompt and limit with a fresh subagent, after steps 04a–04c1. The acceptance list
+grew from 10 to 27 checks: users of one role, updates, transitions and dynamic filters. The first
+build scores 21 of 27 on it. Same token measure as above; round 2 in the same file.
+
+| build | checks | calls | tool errors | tokens | wall time |
+| --- | --- | --- | --- | --- | --- |
+| round 1 (faz-17/02) | 10/10, now 21/27 | 109 | 24 | 98851 | 402 s |
+| round 2 (faz-17/04c2) | 27/27 | 59 | 5 | 59584 | 227 s |
+
+One run each, so the size of the gain is a rough figure. The agent reported 50 calls; the log
+has 59. Its article, contact filter, overdue and "mine" views need no hook, copy or job any more
+(5 objects, 1 hook file instead of 7 and 4).

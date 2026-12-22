@@ -11,16 +11,27 @@ const check = z.union([
   z.strictObject({ db_apply: z.literal('ok') }),
   z.strictObject({
     data: z.strictObject({
-      op: z.enum(['list', 'insert']),
+      op: z.enum(['list', 'get', 'insert', 'update', 'transition']),
       object: z.string(),
+      /** `$<name>`: the record an earlier check saved (also inside values and query). */
+      id: z.string().optional(),
+      /** Transition by its states, as the brief does not name it. */
+      from: z.string().optional(),
+      to: z.string().optional(),
       values: z.record(z.string(), z.unknown()).optional(),
       query: z.string().optional(),
     }),
+    /** Act as a user with only this role (default: the agent's user with every role). */
+    as: z.string().optional(),
+    save: z.string().optional(),
     expect: z.enum(['ok', 'error']).default('ok'),
     match: z.string().optional(),
+    /** Texts that must not appear. */
+    absent: z.array(z.string()).optional(),
   }),
   z.strictObject({
     render: z.string(),
+    as: z.string().optional(),
     contains: z.array(z.string()).min(1),
     /** Texts that must not appear (faz-15/05b). */
     absent: z.array(z.string()).optional(),

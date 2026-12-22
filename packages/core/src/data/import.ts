@@ -330,6 +330,8 @@ async function resolveLink(
 ): Promise<unknown> {
   const to = f.to!;
   if (isUuid(v)) return v;
+  // Users by email: the record service resolves it.
+  if (to === 'user') return v;
   let byTitle = links.get(to);
   if (!byTitle) {
     byTitle = new Map();

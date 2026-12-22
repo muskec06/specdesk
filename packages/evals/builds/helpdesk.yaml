@@ -66,3 +66,61 @@ accept:
       object: ticket
       values: { subject: Accept two, customer: Other Co, contact: Ann Accept }
     expect: error
+  # What the first build got wrong unnoticed (faz-17/04c2): other roles, updates, transitions.
+  - file: objects/ticket.yaml
+    contains: ['{customer}']
+  - file: views/ticket.yaml
+    contains: [$user, $now]
+  - data: { op: insert, object: ticket, values: { subject: Accept mine, customer: Accept Co } }
+    as: requester
+    save: mine
+  - data: { op: list, object: ticket, query: 'limit=100' }
+    as: requester
+    match: Accept mine
+    absent: [Accept one]
+  - data: { op: update, object: ticket, id: $mine, values: { internal_note: SECRET } }
+    as: lead
+    match: SECRET
+  - data: { op: get, object: ticket, id: $mine }
+    as: requester
+    match: Accept mine
+    absent: [SECRET, internal_note]
+  - render: /ticket/new
+    as: requester
+    contains: [Subject]
+    absent: [Internal]
+  - data: { op: transition, object: ticket, id: $mine, from: new, to: open }
+    as: agent
+    match: first_answered_at=\d{4}-
+  - data: { op: transition, object: ticket, id: $mine, from: open, to: resolved }
+    as: agent
+    expect: error
+  - data:
+      op: transition
+      object: ticket
+      id: $mine
+      from: open
+      to: resolved
+      values: { resolution: Fixed }
+    as: agent
+    match: resolved_at=\d{4}-
+  - data: { op: transition, object: ticket, id: $mine, from: resolved, to: closed }
+    as: agent
+    expect: error
+  - data: { op: transition, object: ticket, id: $mine, from: resolved, to: open }
+    as: requester
+    match: status=open
+  - data: { op: insert, object: article, values: { title: Guide one, status: published } }
+    as: agent
+    save: guide
+  - data: { op: insert, object: article, values: { title: Draft one, status: draft } }
+    as: agent
+  - data: { op: update, object: article, id: $guide, values: { title: Guide two } }
+    as: agent
+  - data: { op: list, object: article, query: 'limit=100' }
+    as: requester
+    match: Guide two
+    absent: [Draft one]
+  - data: { op: insert, object: category, values: { name: Accept category } }
+    as: agent
+    expect: error

@@ -24,7 +24,7 @@ The spec is the only source: never hand-write tables, routes or screens.
 - read: schema [views|workflow|hooks], check, objects [object], render <route>, explain [code]
 - write: scaffold, add_package, spec_write, spec_patch, hook_write (last three: dry_run)
 - database: db_plan, db_apply, data (list|get|insert|update|transition|import)
-  search: list with query q=words (object *: all; user: ids for links)
+  search: list with query q=words (object *: all; user: emails for links)
 Without --user, db_apply on PGlite creates agent@example.com with every role.
 
 ## CLI (same functions)

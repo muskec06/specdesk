@@ -161,6 +161,9 @@ importers:
       '@specdesk/cli':
         specifier: workspace:*
         version: link:../cli
+      '@specdesk/core':
+        specifier: workspace:*
+        version: link:../core
       '@specdesk/spec':
         specifier: workspace:*
         version: link:../spec

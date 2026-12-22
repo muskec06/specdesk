@@ -15,6 +15,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@specdesk/cli": "workspace:*",
+    "@specdesk/core": "workspace:*",
     "@specdesk/spec": "workspace:*",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"

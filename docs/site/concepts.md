@@ -153,7 +153,8 @@ Transitions appear as buttons on the form, as API calls and as agent tools.
 Hooks are TypeScript functions in `hooks/<object>.ts`, bound by event
 (`before_save`, `after_save`, `before_delete`, `after_delete`) or by a workflow
 transition. They receive a context to read and write records, fail with a located
-message, notify users and attach PDFs. The server imports the file as is: plain
+message, notify users and attach PDFs. Values a `before_save` hook sets are checked like user
+input; calls of `ctx.records` must be awaited. The server imports the file as is: plain
 TypeScript with erasable syntax only, no build step.
 
 ## Agents

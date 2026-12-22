@@ -125,7 +125,7 @@ export function hooksSummary(): string {
     'object key hooks: {before_save|after_save|before_delete|after_delete: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
     "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",
     '  export function <name>(ctx: HookContext, doc: HookDoc, prev?: HookDoc): void | Promise<void>',
-    '  before_save: doc is the whole record to be written, change its fields in place; prev: the stored record on update (undefined on insert)',
+    '  before_save: doc is the whole record to be written, change its fields in place (checked like user input); prev: the stored record on update (undefined on insert)',
     '  after_save, transition: doc is the saved record; write it with ctx.records.update (runs the save hooks again)',
     'ctx: tenantId, userId, roles, now (Date), object, event, transition',
     "ctx.fail(field, 'XX001', message): stops the write with a field error",

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { formatResults, runTask, type AgentAdapter } from './harness.js';
@@ -23,6 +24,22 @@ describe('eval harness', () => {
     },
     60_000,
   );
+
+  it('scores roles, updates and transitions: examples/helpdesk meets its brief', async () => {
+    const text = readFileSync(resolve(PKG, 'builds/helpdesk.yaml'), 'utf8');
+    // The example calls the field internal_notes.
+    const task = parseTask(text.replaceAll('internal_note:', 'internal_notes:'));
+    const accept = task.accept.filter(
+      // The data the agent inserted itself is not part of the example.
+      (c) => !('data' in c && c.data.query === 'status=closed'),
+    );
+    const app = { ...task, start: 'examples/helpdesk', accept };
+    const r = await runTask(app, replayAdapter([{ tool: 'db_apply', args: {} }]), opts);
+    expect(r.checks.filter((c) => !c.passed)).toEqual([]);
+    expect(r.checks.map((c) => c.check)).toContain(
+      'data transition ticket to closed as agent -> error',
+    );
+  }, 60_000);
 
   it('fails when the agent does nothing, and names the failing checks', async () => {
     const r = await runTask(book.task, replayAdapter([]), opts);

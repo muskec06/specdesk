@@ -76,6 +76,10 @@ Phase 17 (third reference app):
 - Hook calls say what is wrong: an unknown key in `ctx.records.list` or an update without a version
   used to read any records or answer "not found". `specdesk schema hooks` lists what a hook can
   call; MCP `data` lists users; `scaffold hook` never names a hook twice.
+- A link to a user takes the user's email in the API, MCP `data` and CSV imports.
+- **Breaking:** values a `before_save` or transition hook writes into the record are checked like user
+  input: type, options, required, links and their filters (DV codes). Until now a wrong option was
+  stored and a wrong type was a database error.
 - The CSS of app components no longer overrides the UI's responsive classes (the phone menu button
   showed on desktops).
 - **Breaking:** a user can link only records they may read (DV010, DV019 for keys); links stored

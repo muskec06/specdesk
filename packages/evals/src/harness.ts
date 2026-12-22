@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createMcpServer, guide, run } from '@specdesk/cli';
+import { createPgliteDb, createPlatform } from '@specdesk/core';
+import { loadSpecDir } from '@specdesk/spec';
 import type { Check, Task } from './task.js';
 
 export interface ToolInfo {
@@ -93,12 +95,60 @@ export type Call = (name: string, args: Record<string, unknown>) => Promise<Call
 function checkName(c: Check): string {
   if ('check' in c) return 'check ok';
   if ('db_apply' in c) return 'db_apply ok';
-  if ('data' in c) return `data ${c.data.op} ${c.data.object} -> ${c.expect}`;
-  if ('render' in c) return `render ${c.render}`;
+  const as = 'as' in c && c.as ? ` as ${c.as}` : '';
+  if ('data' in c) {
+    const { op, object, to } = c.data;
+    return `data ${op} ${object}${to ? ` to ${to}` : ''}${as} -> ${c.expect}`;
+  }
+  if ('render' in c) return `render ${c.render}${as}`;
   return `file ${c.file}`;
 }
 
-export async function runCheck(c: Check, call: Call, dir: string): Promise<CheckResult> {
+/** What checks share: records saved by earlier ones, and the tools as a user of one role. */
+export interface CheckContext {
+  saved: Map<string, string>;
+  as(role: string): Promise<Call>;
+}
+
+/** Replaces `$<name>` by the id saved under that name, at any depth. */
+function fillSaved(v: unknown, saved: ReadonlyMap<string, string>): unknown {
+  if (typeof v === 'string') return v.replace(/\$([a-z_]+)/g, (m, n: string) => saved.get(n) ?? m);
+  if (Array.isArray(v)) return v.map((x) => fillSaved(x, saved));
+  if (v && typeof v === 'object')
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillSaved(x, saved)]));
+  return v;
+}
+
+async function dataCheck(
+  c: Extract<Check, { data: unknown }>,
+  admin: Call,
+  dir: string,
+  ctx: CheckContext,
+): Promise<CallResult> {
+  const { from, to, ...rest } = c.data;
+  const args = fillSaved(rest, ctx.saved) as Record<string, unknown>;
+  if (c.data.op === 'transition') {
+    const def = (await loadSpecDir(dir)).model?.objects.find((o) => o.name === c.data.object);
+    const t = def?.workflow?.transitions.find((x) => x.to === to && x.from.includes(from ?? ''));
+    // A missing transition is a broken app, not a refused call: it fails either way.
+    if (!t) return { text: `no transition ${from} -> ${to}`, error: c.expect === 'ok' };
+    args['name'] = t.name;
+  }
+  if (c.data.op === 'update') {
+    const now = await admin('data', { op: 'get', object: c.data.object, id: args['id'] });
+    args['version'] = Number(/ v(\d+)/.exec(now.text)?.[1] ?? 0);
+  }
+  const r = await (c.as ? await ctx.as(c.as) : admin)('data', args);
+  if (c.save && !r.error) ctx.saved.set(c.save, r.text.split(' ')[0]!);
+  return r;
+}
+
+export async function runCheck(
+  c: Check,
+  call: Call,
+  dir: string,
+  ctx: CheckContext,
+): Promise<CheckResult> {
   const name = checkName(c);
   const first = (t: string) => t.split('\n').slice(0, 3).join(' | ');
   if ('check' in c) {
@@ -120,14 +170,19 @@ export async function runCheck(c: Check, call: Call, dir: string): Promise<Check
     return { check: name, passed: !r.error, detail: first(r.text) };
   }
   if ('data' in c) {
-    const r = await call('data', { ...c.data });
+    const r = await dataCheck(c, call, dir, ctx);
     const okState = c.expect === 'error' ? r.error : !r.error;
     const okMatch = c.match === undefined || new RegExp(c.match, 'm').test(r.text);
-    return { check: name, passed: okState && okMatch, detail: first(r.text) };
+    const found = (c.absent ?? []).filter((s) => r.text.includes(s));
+    return {
+      check: name,
+      passed: okState && okMatch && !found.length,
+      detail: `${found.length ? `unexpected: ${found.join(', ')} | ` : ''}${first(r.text)}`,
+    };
   }
   const text =
     'render' in c
-      ? (await call('render', { route: c.render })).text
+      ? (await (c.as ? await ctx.as(c.as) : call)('render', { route: c.render })).text
       : await readFile(join(dir, c.file), 'utf8').catch(() => '');
   const missing = c.contains.filter((s) => !text.includes(s));
   const found = ('render' in c ? (c.absent ?? []) : []).filter((s) => text.includes(s));
@@ -175,9 +230,59 @@ export async function prepareApp(
   }
 }
 
+/** Scores an app: all checks in order, on the database the agent left. */
+export async function runChecks(
+  checks: readonly Check[],
+  raw: Call,
+  dir: string,
+  pglite: string,
+): Promise<CheckResult[]> {
+  const users = new Map<string, Awaited<ReturnType<typeof connectTools>>>();
+  const ctx: CheckContext = {
+    saved: new Map(),
+    async as(role) {
+      let u = users.get(role);
+      if (!u) {
+        u = await connectTools(dir, pglite, false, await roleUser(pglite, role));
+        users.set(role, u);
+      }
+      return u.raw;
+    },
+  };
+  const out: CheckResult[] = [];
+  try {
+    for (const c of checks) out.push(await runCheck(c, raw, dir, ctx));
+  } finally {
+    for (const u of users.values()) await u.close();
+  }
+  return out;
+}
+
+/** A user with one role in the tenant the agent worked in; returns the email. */
+async function roleUser(pglite: string, role: string): Promise<string> {
+  const email = `${role}@accept.example`;
+  const db = await createPgliteDb(pglite);
+  try {
+    const pf = createPlatform(db);
+    if (await pf.findUserByEmail(email)) return email;
+    const agent = await pf.findUserByEmail('agent@example.com');
+    const tenant = agent && (await pf.tenantsOf(agent.id))[0];
+    if (!tenant) throw new Error('no agent user: db_apply never ran');
+    const user = await pf.createUser({ email });
+    await pf.addMember(tenant.id, user.id, [role]);
+    return email;
+  } finally {
+    await db.close();
+  }
+}
+
 /** The specdesk MCP tools on an app dir and PGlite path, through an in-process client. */
-export async function connectTools(dir: string, pglite: string, agent = false) {
-  const server = createMcpServer({ dir, pglite, ...(agent ? { agent } : {}) }, run, '0.0.0');
+export async function connectTools(dir: string, pglite: string, agent = false, user?: string) {
+  const server = createMcpServer(
+    { dir, pglite, ...(agent ? { agent } : {}), ...(user ? { user } : {}) },
+    run,
+    '0.0.0',
+  );
   const client = new Client({ name: 'specdesk-evals', version: '0.0.0' });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -253,8 +358,7 @@ export async function runTask(
     const tokensOut = usage.tokensOut ?? estimate(argChars);
     if (!stopped && tokensIn + tokensOut > task.limits.tokens) stopped = 'tokens';
 
-    const checks: CheckResult[] = [];
-    for (const c of task.accept) checks.push(await runCheck(c, raw, dir));
+    const checks = await runChecks(task.accept, raw, dir, join(tmp, 'db'));
     await close();
     return {
       task: task.task,

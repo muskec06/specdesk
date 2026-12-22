@@ -69,6 +69,21 @@ Smaller:
 14. A report cannot measure a share (`resolved_in_time` is stored as 100 or 0) or the time
     between two fields (`resolve_hours` is set by a hook).
 
-Wasted calls, roughly, from the call log: 7 filter guesses (2), 6 for the user id and the hook
+## Rebuild (faz-17/04c2)
+
+A fresh Sonnet subagent built the same brief after the gaps were closed: 59 calls (109 before),
+5 tool errors (24), 59.6k tokens (98.9k), all 27 of the now stricter checks (the first build: 21).
+This example stays the corrected first build. What the rebuild showed:
+
+- A link to a user took only an id, and an import said that object `user` is not in the spec: an
+  email works now.
+- Its `after_save` called `ctx.notify` without `await`: such a notification now still belongs to
+  the write. An un-awaited `ctx.records` call does not; hooks must await those.
+- Gap 13 is smaller, not closed: one failed check instead of two for the sample `note`.
+- Gap 14 is open: again a hook stored a percentage and the hours.
+- Smaller, open: DV013 names the contact by id; a requester's form lists transitions of other
+  roles as blocked.
+
+Wasted calls of the first build, roughly, from the call log: 7 filter guesses (2), 6 for the user id and the hook
 API (4, 5), 5 for the link filter (1), 3 to rescale a stored percentage (14), 8 failed checks
 between files that need each other (13 and hooks named before they exist).

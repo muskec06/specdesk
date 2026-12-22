@@ -119,6 +119,27 @@ describe('hook events', () => {
     expect((await svc.list(c, 'item')).total).toBe(0);
   });
 
+  it('sends a notification the hook did not await, inside the transaction', async () => {
+    const sent: string[] = [];
+    let open = true;
+    const svc = createRecordService(db, model, {
+      hooks: hooks({
+        after_save: (c) => {
+          void c.notify({ user: uuidv7() }, 'New item');
+        },
+      }),
+      notifier: {
+        notify: async (_tx, n) => {
+          await new Promise((r) => setTimeout(r, 20));
+          sent.push(`${n.title} ${open}`);
+        },
+      },
+    });
+    await svc.insert(ctx(), 'item', { item_code: 'N', item_name: 'N', unit: 'pcs' });
+    open = false;
+    expect(sent).toEqual(['New item true']);
+  });
+
   it('says what is wrong with a call of ctx.records', async () => {
     const attempt = (fn: HookFn) =>
       createRecordService(db, model, { hooks: hooks({ before_save: fn }) })
