@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-17-close
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-22-faz-17-ara-2.md](reports/2026-12-22-faz-17-ara-2.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+**Next step:** 01-report-measures
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-22-faz-17-faz-sonu.md](reports/2026-12-22-faz-17-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
 
 ## Phases
 
@@ -29,24 +29,28 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 14 | Release 0.2 | done |
 | 15 | Collaboration | done |
 | 16 | Search and views | done |
-| 17 | Third reference app | active |
+| 17 | Third reference app | done |
+| 18 | Mobile | active |
 
-## Phase 17 — Third reference app
+## Phase 18 — Mobile
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-proposal-checks](steps/faz-17/01-proposal-checks.md) | done | 1051978 |
-| [02-helpdesk-build](steps/faz-17/02-helpdesk-build.md) | done | 0e01a80 |
-| [03-my-work](steps/faz-17/03-my-work.md) | done | 6c1b945 |
-| [04a-dynamic-filters](steps/faz-17/04a-dynamic-filters.md) | done | 0736351 |
-| [04b1-row-rules](steps/faz-17/04b1-row-rules.md) | done | 5bd8ca8 |
-| [04b2-field-rules](steps/faz-17/04b2-field-rules.md) | done | e5deab2 |
-| [04c1-authoring-gaps](steps/faz-17/04c1-authoring-gaps.md) | done | 48c1604 |
-| [04c2-rebuild](steps/faz-17/04c2-rebuild.md) | done | 73268e5 |
-| [05-small-models](steps/faz-17/05-small-models.md) | done | ba7769e |
-| [06-phase-17-close](steps/faz-17/06-phase-17-close.md) | pending | |
+| [01-report-measures](steps/faz-18/01-report-measures.md) | pending | |
+| [02-leftovers](steps/faz-18/02-leftovers.md) | pending | |
+| [03-phone-layout](steps/faz-18/03-phone-layout.md) | pending | |
+| [04-installable](steps/faz-18/04-installable.md) | pending | |
+| [05-offline-reading](steps/faz-18/05-offline-reading.md) | pending | |
+| [06-phase-18-close](steps/faz-18/06-phase-18-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-17/06-phase-17-close — done (ba15dd7)
+- Has: report docs/reports/2026-12-22-faz-17-faz-sonu.md; steps docs/steps/faz-18/01–06; Phase 17 table in docs/history/faz-17.md; nightly green on 8a6619a
+- Next step uses: spec measure.ts `parseMeasure`, expr.ts, the core aggregate, examples/helpdesk (`resolved_in_time`, `resolve_hours`)
+- Run: `npx vitest run packages/cli/src/helpdesk.test.ts`
+- Decision: D-199 (Phase 18 = mobile; offline reading is opt-in per app)
+- Open: release decisions (docs/RELEASE.md) still with the user; search p95 rose in the nightly
 
 ### faz-17/05-small-models — done (ba7769e)
 - Has: clearer answers for agents: spec load.ts (view file without `views`, `object` beside `extend`), issues.ts `SHAPE_HINTS`, mcp-write.ts `unusable` note, scaffold.ts lenient compact fields; llms.txt shows view and menu files (4078 of 4096 bytes)
@@ -61,13 +65,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/evals packages/core/src/hooks`
 - Decision: D-198
 - Open: un-awaited `ctx.records` calls run outside the write; child rows a hook changes are not validated; gap 14 (share, duration); DV013 names the contact by id
-
-### faz-17/04c1-authoring-gaps — done (48c1604)
-- Has: core hooks/records.ts (`hookRecords`: refuses unknown list keys and updates without a version), records.ts `transition(..., { values })`, spec `hooksSummary` (`schema hooks`), views `color_by` on kanban and `hidden` in _app.yaml, `seriesColor` in charts.tsx, component CSS with the UI's classes, helpdesk render goldens (packages/cli/fixtures/render/helpdesk)
-- Next step uses: MCP `data`: `transition` with `values`, `list` of object `user`; examples/helpdesk/README.md gap list (13 and 14 left); packages/evals/builds/helpdesk.yaml
-- Run: `npx vitest run packages/cli/src/render.test.ts packages/core/src/hooks`
-- Decision: D-197; 04c was split into 04c1 (platform) and 04c2 (checks and rebuild)
-- Open: board colors follow the option order, not severity; the studio edits neither `color_by` nor `hidden` with buttons (YAML tab only)
 
 ## Tried and dropped
 - (none)

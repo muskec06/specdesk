@@ -1,5 +1,22 @@
 # Phase 17 — history
 
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-proposal-checks](../steps/faz-17/01-proposal-checks.md) | done | 1051978 |
+| [02-helpdesk-build](../steps/faz-17/02-helpdesk-build.md) | done | 0e01a80 |
+| [03-my-work](../steps/faz-17/03-my-work.md) | done | 6c1b945 |
+| [04a-dynamic-filters](../steps/faz-17/04a-dynamic-filters.md) | done | 0736351 |
+| [04b1-row-rules](../steps/faz-17/04b1-row-rules.md) | done | 5bd8ca8 |
+| [04b2-field-rules](../steps/faz-17/04b2-field-rules.md) | done | e5deab2 |
+| [04c1-authoring-gaps](../steps/faz-17/04c1-authoring-gaps.md) | done | 48c1604 |
+| [04c2-rebuild](../steps/faz-17/04c2-rebuild.md) | done | 73268e5 |
+| [05-small-models](../steps/faz-17/05-small-models.md) | done | ba7769e |
+| [06-phase-17-close](../steps/faz-17/06-phase-17-close.md) | done | ba15dd7 |
+
+## Handoff notes
+
 Older handoff notes of Phase 17 (moved from STATUS.md).
 
 ### faz-17/01-proposal-checks — done (1051978)
@@ -43,3 +60,10 @@ Older handoff notes of Phase 17 (moved from STATUS.md).
 - Run: `npx vitest run field-rules`; `pnpm specdesk render --text examples/helpdesk /ticket/new --as requester`
 - Decision: D-196; child fields take the rule of their table field; hooks and webhooks see every field
 - Open: the studio uses the app model of the signed-in user, so someone who edits the spec without a field's read role does not see that field in the view editor's choices (the YAML shows it)
+
+### faz-17/04c1-authoring-gaps — done (48c1604)
+- Has: core hooks/records.ts (`hookRecords`: refuses unknown list keys and updates without a version), records.ts `transition(..., { values })`, spec `hooksSummary` (`schema hooks`), views `color_by` on kanban and `hidden` in _app.yaml, `seriesColor` in charts.tsx, component CSS with the UI's classes, helpdesk render goldens (packages/cli/fixtures/render/helpdesk)
+- Next step uses: MCP `data`: `transition` with `values`, `list` of object `user`; examples/helpdesk/README.md gap list (13 and 14 left); packages/evals/builds/helpdesk.yaml
+- Run: `npx vitest run packages/cli/src/render.test.ts packages/core/src/hooks`
+- Decision: D-197; 04c was split into 04c1 (platform) and 04c2 (checks and rebuild)
+- Open: board colors follow the option order, not severity; the studio edits neither `color_by` nor `hidden` with buttons (YAML tab only)
