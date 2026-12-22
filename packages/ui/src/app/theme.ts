@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { themeCss, type ThemeDef } from '@specdesk/spec/browser';
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 
 const STYLE_ID = 'sd-app-theme';
 
@@ -26,7 +26,8 @@ export function applyTheme(theme: ThemeDef | undefined, doc: Document = document
 /** Applies `theme` while the component is mounted (keyed on its content). */
 export function useAppTheme(theme: ThemeDef | undefined): void {
   const key = theme ? JSON.stringify(theme) : '';
-  useEffect(() => {
+  // Before the first paint with it, so the default colors do not flash.
+  useLayoutEffect(() => {
     applyTheme(key ? (JSON.parse(key) as ThemeDef) : undefined);
   }, [key]);
 }
