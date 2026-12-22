@@ -29,3 +29,10 @@ Older handoff notes of Phase 17 (moved from STATUS.md).
 - Run: `npx vitest run packages/spec/src/filter.test.ts packages/ui/src/app/link-filter.test.tsx packages/cli/src/helpdesk.test.ts`
 - Decision: D-194 (`h|d|w` offsets in UTC, empty `{field}` drops its term, no computed or fetched fields); schema text budgets raised by 90 and 70 bytes
 - Open: `render` on helpdesk's sample data still crashes (gap 6 → 04c); values a before_save hook writes are not checked against link filters
+
+### faz-17/04b1-row-rules — done (5bd8ca8)
+- Has: spec permissions.ts (`access` → none | all | RowRule[], `allows(def, access, doc, ctx)`, `readRuleFields`), core conditions.ts (`condition`, `rowCondition`), permissions.ts (`seesHistory`, `historyAccess`), records.ts `checkRowRule` (PE004), live.ts `rowOf`; SD047 in load.ts; studio field "Rows where"
+- Next step uses: the same entry points for field rules: `read`/`visible` in records.ts, `parseQuery` and `queryableFields` (filter, sort, group, search on a hidden field), timeline.ts `visibleChanges`, proposals `values`, links `lookup`, webhooks stay whole
+- Run: `npx vitest run packages/core/src/data/row-rules.test.ts` (a test per read path; SQL and memory agree)
+- Decision: D-195; one rule per role (no list of rules); users link only records they may read (breaking)
+- Open: notifications of a workflow go to the named roles whatever rows they read; a transition that takes the record out of the rows leaves the form on "not found"

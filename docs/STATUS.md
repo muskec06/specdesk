@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04c2-rebuild
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-22-faz-17-ara.md](reports/2026-12-22-faz-17-ara.md)
+**Next step:** 05-small-models
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-22-faz-17-ara-2.md](reports/2026-12-22-faz-17-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
 
 ## Phases
@@ -42,11 +42,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04b1-row-rules](steps/faz-17/04b1-row-rules.md) | done | 5bd8ca8 |
 | [04b2-field-rules](steps/faz-17/04b2-field-rules.md) | done | e5deab2 |
 | [04c1-authoring-gaps](steps/faz-17/04c1-authoring-gaps.md) | done | 48c1604 |
-| [04c2-rebuild](steps/faz-17/04c2-rebuild.md) | pending | |
+| [04c2-rebuild](steps/faz-17/04c2-rebuild.md) | done | 73268e5 |
 | [05-small-models](steps/faz-17/05-small-models.md) | pending | |
 | [06-phase-17-close](steps/faz-17/06-phase-17-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-17/04c2-rebuild — done (73268e5)
+- Has: evals harness `runChecks` (data checks with `as`, `save`/`$name`, `get`, `update`, `transition` by from/to, `absent`), builds/helpdesk.yaml with 27 checks, round 2 in results; records.ts validates what before_save and transition hooks write, awaits `ctx.notify`, takes emails for user links
+- Next step uses: `node packages/evals/dist/agent-cli.js prepare|brief|tools|call|score`, do not rebuild dist while an agent runs; packages/evals/results/README.md has the earlier Haiku runs
+- Run: `npx vitest run packages/evals packages/core/src/hooks`
+- Decision: D-198
+- Open: un-awaited `ctx.records` calls run outside the write; child rows a hook changes are not validated; gap 14 (share, duration); DV013 names the contact by id
 
 ### faz-17/04c1-authoring-gaps — done (48c1604)
 - Has: core hooks/records.ts (`hookRecords`: refuses unknown list keys and updates without a version), records.ts `transition(..., { values })`, spec `hooksSummary` (`schema hooks`), views `color_by` on kanban and `hidden` in _app.yaml, `seriesColor` in charts.tsx, component CSS with the UI's classes, helpdesk render goldens (packages/cli/fixtures/render/helpdesk)
@@ -61,13 +68,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run field-rules`; `pnpm specdesk render --text examples/helpdesk /ticket/new --as requester`
 - Decision: D-196; child fields take the rule of their table field; hooks and webhooks see every field
 - Open: the studio uses the app model of the signed-in user, so someone who edits the spec without a field's read role does not see that field in the view editor's choices (the YAML shows it)
-
-### faz-17/04b1-row-rules — done (5bd8ca8)
-- Has: spec permissions.ts (`access` → none | all | RowRule[], `allows(def, access, doc, ctx)`, `readRuleFields`), core conditions.ts (`condition`, `rowCondition`), permissions.ts (`seesHistory`, `historyAccess`), records.ts `checkRowRule` (PE004), live.ts `rowOf`; SD047 in load.ts; studio field "Rows where"
-- Next step uses: the same entry points for field rules: `read`/`visible` in records.ts, `parseQuery` and `queryableFields` (filter, sort, group, search on a hidden field), timeline.ts `visibleChanges`, proposals `values`, links `lookup`, webhooks stay whole
-- Run: `npx vitest run packages/core/src/data/row-rules.test.ts` (a test per read path; SQL and memory agree)
-- Decision: D-195; one rule per role (no list of rules); users link only records they may read (breaking)
-- Open: notifications of a workflow go to the named roles whatever rows they read; a transition that takes the record out of the rows leaves the form on "not found"
 
 ## Tried and dropped
 - (none)
