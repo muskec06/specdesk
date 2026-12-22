@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { PGlite, type Transaction } from '@electric-sql/pglite';
+import { PGlite, type Extensions, type Transaction } from '@electric-sql/pglite';
 import type { Sql } from './sql.js';
 import {
   TYPE_PARSERS,
@@ -16,13 +16,18 @@ type Runner = Pick<PGlite, 'query' | 'exec'> | Transaction;
 
 /**
  * In-process PostgreSQL (PGlite). Without `dataDir` the database lives in memory.
- * Used by tests and by local development without a server.
+ * Used by tests and by local development without a server. `extensions` (tests of the search index)
+ * are PGlite's bundled ones; without them search reads every row (D-202).
  */
-export async function createPgliteDb(dataDir?: string): Promise<Db> {
+export async function createPgliteDb(dataDir?: string, extensions?: Extensions): Promise<Db> {
   // PGlite creates the data dir but not its parents (`--pglite .data/app`, first-app tutorial).
   if (dataDir !== undefined && !dataDir.includes('://'))
     mkdirSync(dirname(dataDir), { recursive: true });
-  const pg = new PGlite({ ...(dataDir === undefined ? {} : { dataDir }), parsers: TYPE_PARSERS });
+  const pg = new PGlite({
+    ...(dataDir === undefined ? {} : { dataDir }),
+    ...(extensions ? { extensions } : {}),
+    parsers: TYPE_PARSERS,
+  });
   await pg.exec("SET TIME ZONE 'UTC'");
   return wrap(pg, {
     transaction: (fn) => pg.transaction((tx) => fn(wrapTx(tx, 0))),

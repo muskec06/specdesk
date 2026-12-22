@@ -21,6 +21,7 @@ import {
   loadJobs,
   planMigration,
   planText,
+  searchIndexText,
   queuedEmails,
   drainWebhooks,
   assignmentReminders,
@@ -166,8 +167,10 @@ export async function serveCommand(
     // A database from a newer specdesk is left untouched (D-120).
     await checkPlatformSchema(db);
     if (parsed.values.migrate) {
-      const n = planText(await applyMigration(db, physical, { model })).length;
+      const plan = await applyMigration(db, physical, { model });
+      const n = planText(plan).length;
       if (n) notes.push(`${n} change(s) applied`);
+      if (plan.search) notes.push(...searchIndexText(plan.search));
     } else {
       const plan = await planMigration(db, physical);
       if (plan.ops.length || plan.refused.length) {

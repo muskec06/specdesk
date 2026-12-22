@@ -298,6 +298,9 @@ describe('integration keys (faz-11/03a)', () => {
 
 describe('integration limits and admin routes (faz-11/03b)', () => {
   it('answers 429 with retry-after over the key limit', async () => {
+    // The window is the clock minute: do not start right before it ends.
+    const left = 60_000 - (Date.now() % 60_000);
+    if (left < 4_000) await new Promise((r) => setTimeout(r, left + 50));
     const ints = createIntegrations(db);
     const k = await ints.add(tenantA, 'shop', { roles: ['buyer'], rate: 2 });
     expect((await call('GET', '/purchase_order', { token: k.token })).status).toBe(200);
@@ -313,7 +316,7 @@ describe('integration limits and admin routes (faz-11/03b)', () => {
     await expect(ints.add(tenantA, 'bad', { roles: ['buyer'], rate: 0 })).rejects.toThrow(
       'rate must be a whole number > 0',
     );
-  });
+  }, 15_000);
 
   it('lists, rotates and revokes integrations for admins only', async () => {
     const pf = createPlatform(db);

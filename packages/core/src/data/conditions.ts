@@ -41,9 +41,10 @@ export function condition(
 
 /**
  * The search fields of a row as one text, one per line; empty fields count as ''. A single
- * field stays bare, so the planner keeps its column statistics.
+ * field stays bare, so the planner keeps its column statistics. The search index is on this very
+ * text (D-202), so a change here makes `db apply` build it again.
  */
-function haystack(fields: string[], colOf: (field: string) => Sql | Identifier): Sql {
+export function haystack(fields: string[], colOf: (field: string) => Sql | Identifier): Sql {
   if (fields.length === 1) return sql`${colOf(fields[0]!)}::text`;
   const parts = fields.map((f) => sql`coalesce(${colOf(f)}::text, '')`);
   return sql`(${join(parts, " || E'\\n' || ")})`;

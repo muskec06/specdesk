@@ -60,6 +60,9 @@ Phase 18 (mobile):
   fails. Child rows a hook changes or adds are validated.
 - DV013 names the record and the values: `contact Ann does not match customer=Acme`.
 - A form lists only the transitions of the user's roles.
+- Search uses a trigram index where PostgreSQL offers `pg_trgm` (100,000 records: about 100 ms → 10 to
+  50 ms). `db apply` and `serve --migrate` make it, also in databases that have no other change;
+  without the extension search works as before.
 - MCP: new roles in `app.yaml` also reach the sample `note` object while nobody changed it.
 
 Phase 17 (third reference app):

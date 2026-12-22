@@ -11,4 +11,5 @@ export {
   type MigrationOp,
   type MigrationPlan,
 } from './diff.js';
+export { planSearchIndexes, searchIndexText, type SearchIndexChange } from './search-index.js';
 export { MigrationError, applyMigration, planMigration, readSnapshot } from './store.js';

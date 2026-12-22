@@ -8,7 +8,9 @@ import {
   createPgliteDb,
   formatMigrationIssue,
   planMigration,
+  planSearchIndexes,
   planText,
+  searchIndexText,
   platformSchemaVersion,
   toPhysical,
   type Db,
@@ -85,13 +87,22 @@ export async function dbCommand(
   try {
     if (sub === 'plan') {
       const plan = await planMigration(db, physical, opts);
-      const lines = [...planLines(plan, parsed.values.sql === true), countLine(plan, 'planned')];
+      const search = await planSearchIndexes(db, model, physical);
+      const lines = [
+        ...planLines(plan, parsed.values.sql === true),
+        ...searchIndexText({ created: search.create.map((w) => w.object), dropped: search.drop }),
+        countLine(plan, 'planned'),
+      ];
       return { code: plan.refused.length ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
     }
     const plan = await applyMigration(db, physical, { ...opts, model });
     return {
       code: 0,
-      stdout: [...planText(plan), countLine(plan, 'applied')].join('\n'),
+      stdout: [
+        ...planText(plan),
+        ...(plan.search ? searchIndexText(plan.search) : []),
+        countLine(plan, 'applied'),
+      ].join('\n'),
       stderr: '',
     };
   } catch (e) {

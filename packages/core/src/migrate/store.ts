@@ -5,6 +5,7 @@ import type { Db } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
 import type { SpecModel } from '@specdesk/spec';
 import { recomputeObject } from './recompute.js';
+import { createSearchIndexes, dropSearchIndexes, type SearchIndexChange } from './search-index.js';
 import {
   diffSchemas,
   formatMigrationIssue,
@@ -74,10 +75,10 @@ export async function applyMigration(
   db: Db,
   next: PhysicalSchema,
   opts: DiffOptions & {
-    /** Needed when the plan recomputes stored computed values (D-069). */
+    /** Needed to recompute stored computed values (D-069) and for the search indexes (D-202). */
     model?: SpecModel;
   } = {},
-): Promise<MigrationPlan> {
+): Promise<MigrationPlan & { search?: SearchIndexChange }> {
   return db.transaction(async (tx) => {
     // One migrator at a time (faz-13/04a): a second `serve --migrate` waits, then finds
     // nothing left to do. Taken before the shared DDL, which races on its own.
@@ -86,6 +87,7 @@ export async function applyMigration(
     await ensurePlatformSchema(tx);
     const plan = diffSchemas(await readSnapshot(tx, next.schema), next, opts);
     if (plan.refused.length) throw new MigrationError(plan.refused);
+    const dropped = opts.model ? await dropSearchIndexes(tx, opts.model, next) : [];
     for (const op of plan.ops) {
       for (const stmt of op.sql) {
         try {
@@ -113,6 +115,7 @@ export async function applyMigration(
     await tx.query(sql`
       INSERT INTO sd_meta.schema_snapshot (schema_name, snapshot) VALUES (${next.schema}, ${snapshotOf(next)})
       ON CONFLICT (schema_name) DO UPDATE SET snapshot = EXCLUDED.snapshot, applied_at = now()`);
-    return plan;
+    if (!opts.model) return plan;
+    return { ...plan, search: { ...(await createSearchIndexes(tx, opts.model, next)), dropped } };
   });
 }

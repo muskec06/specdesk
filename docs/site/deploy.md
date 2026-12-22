@@ -183,5 +183,10 @@ dependencies, CycloneDX) at `/opt/specdesk/sbom.cdx.json`.
    app tables change in one transaction; a refused or failing change applies nothing. With
    several processes, one takes the migration lock and the others wait.
 
+The same command makes the search indexes when PostgreSQL has the `pg_trgm` extension (part of the
+official images) and lists them as `search index: …`. The database user needs `CREATE` on the
+database for it; if the extension cannot be added, the output says so and search works without it,
+reading every row. An index costs a little on each write (about 0.03 ms per record).
+
 A database written by the Phase 8 build (platform schema 1) is kept as a test fixture and
 upgraded to the current schema on every test run.
