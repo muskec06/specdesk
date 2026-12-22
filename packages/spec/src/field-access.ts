@@ -55,7 +55,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       noGroup: (g: string) => (parseSides(g) ?? [{ field: g }]).some((s) => no(s.field)),
       noMeasure: (m: string) => {
         const p = parseMeasure(m);
-        return !!p && (no(p.field) || noFilter(p.where) || noFilter(p.minus));
+        return !!p && (no(p.field) || noFilter(p.where) || noFilter(p.of) || noFilter(p.minus));
       },
       keep: (list: readonly string[]) => list.filter((f) => !no(f)),
       sort: (s: string) =>

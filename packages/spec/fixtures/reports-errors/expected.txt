@@ -15,7 +15,7 @@ views/purchase_order.yaml:8 VW003 'lines' is table; reports group by text/select
 views/purchase_order.yaml:9 VW003 'status' is select; sum needs a number field
   hint: use a field of type int/decimal/money
 views/purchase_order.yaml:9 VW004 invalid measure 'median:total'
-  hint: count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"
+  hint: count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"; or "share where <filter> of <filter>"
 views/purchase_order.yaml:10 VW004 'sum:total' is not a group or measure of the report
   hint: sort by suplier, status, total, lines, count, sum:status, avg:total, median:total
 views/purchase_order.yaml:11 SD013 'pie' not allowed in 'chart'; expected bar|line|donut
@@ -53,4 +53,4 @@ views/purchase_order.yaml:24 VW004 unknown filter field 'stauts'
 views/purchase_order.yaml:24 VW010 'max' does not add up over the sides of a group
   hint: use sum or count with an a|-b group
 views/purchase_order.yaml:24 VW004 invalid measure 'sum:total whereas x'
-  hint: count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"
+  hint: count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"; or "share where <filter> of <filter>"

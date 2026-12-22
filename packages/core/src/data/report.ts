@@ -66,6 +66,12 @@ function conditionsOf(rdef: ObjectDef, text: string, ctx: FilterContext): Condit
 function measureOf(rdef: ObjectDef, text: string, ctx: FilterContext): Measure {
   const p = parseMeasure(text);
   if (!p) throw new Error(`invalid measure '${text}'`);
+  if (p.fn === 'share')
+    return {
+      fn: 'share',
+      where: conditionsOf(rdef, p.where!, ctx),
+      ...(p.of ? { of: conditionsOf(rdef, p.of, ctx) } : {}),
+    };
   const conds = {
     ...(p.where ? { where: conditionsOf(rdef, p.where, ctx) } : {}),
     ...(p.minus ? { minus: conditionsOf(rdef, p.minus, ctx) } : {}),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { resolve } from 'node:path';
-import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { loadSpec, loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -56,6 +56,57 @@ const bodyRows = (table: HTMLElement) =>
     .getAllByRole('row')
     .slice(1)
     .map((r) => [...r.querySelectorAll('th,td')].map((c) => c.textContent).join('|'));
+
+describe('shares (faz-18/01)', () => {
+  // The rows and numbers of `open_share` in packages/core/src/data/report.test.ts.
+  const sale = (n: number, region: string | null, amount: string, open: boolean) =>
+    ({ id: `s${n}`, record_name: `S-${n}`, version: 1, region, amount, open }) as DocLike;
+  const rows = [
+    sale(1, 'north', '10.50', true),
+    sale(2, 'north', '4.25', true),
+    sale(3, 'south', '7.00', true),
+    sale(4, 'south', '7', true),
+    sale(5, null, '1', true),
+    sale(6, 'north', '9.99', false),
+  ];
+  const spec = loadSpec([
+    { path: 'app.yaml', text: 'app: rep\nroles: [boss]\n' },
+    {
+      path: 'objects/sale.yaml',
+      text: 'object: sale\nfields: { region: { type: select, options: [north, south] }, amount: decimal, open: bool }\npermissions: { boss: all }\n',
+    },
+    {
+      path: 'views/sale.yaml',
+      text: 'object: sale\nviews:\n  s: { type: report, group_by: [region], totals: true, chart: bar, measures: ["share where open=true", "share where amount[gt]=5 of open=true"] }\n',
+    },
+  ]).model!;
+
+  it('shows the numbers of the database as percent', async () => {
+    const source = fakeSource({
+      model: spec,
+      roles: ['boss'],
+      signedIn: true,
+      records: { sale: rows },
+    });
+    const vm = await loadReportView(source, spec, 'sale', 's', '', { lang: 'en' });
+    expect(vm.columns.map((c) => c.label)).toEqual([
+      'Region',
+      'Share (open=true)',
+      'Share (amount[gt]=5 of open=true)',
+    ]);
+    expect(vm.rows.map((r) => r.cells)).toEqual([
+      ['North', '66.7%', '50%'],
+      ['South', '100%', '100%'],
+      ['(none)', '100%', '0%'],
+    ]);
+    expect(vm.totals).toEqual(['83.3%', '60%']);
+    expect(vm.chartModel?.points.map((p) => p.text)).toEqual(['66.7%', '100%', '100%']);
+    const tr = await loadReportView(source, spec, 'sale', 's', '', { lang: 'tr' });
+    expect(tr.totals).toEqual(['%83,3', '%60']);
+    const none = await loadReportView(source, spec, 'sale', 's', 'open=false', { lang: 'en' });
+    expect(none.rows[0]!.cells).toEqual(['North', '0%', '—']);
+  });
+});
 
 describe('report model', () => {
   it('filters a group: value, date range, no value', () => {

@@ -228,7 +228,7 @@ export function exprTypeOf(fieldType: string): ExprType | 'table' | undefined {
 }
 
 const AGGREGATES = new Set(['sum', 'min', 'max', 'avg', 'count']);
-const FUNCTIONS = ['sum', 'min', 'max', 'avg', 'count', 'round', 'coalesce', 'if', 'today', 'now'];
+const FUNCTIONS = [...AGGREGATES, 'round', 'coalesce', 'if', 'today', 'now', 'hours_between'];
 
 const fits = (a: ExprType, b: ExprType) =>
   a === b || a === 'null' || b === 'null' || a === 'any' || b === 'any';
@@ -407,6 +407,14 @@ function checkCall(e: Extract<Expr, { k: 'call' }>, scope: ExprScope, inTable?: 
     case 'now':
       arity(0);
       return 'datetime';
+    case 'hours_between':
+      arity(2);
+      for (const a of e.args) {
+        const t = checkExpr(a, scope, inTable);
+        if (!isDate(t) && t !== 'null' && t !== 'any')
+          throw new ExprError('EX004', a.pos + 1, `hours_between() needs dates, got ${t}`);
+      }
+      return 'number';
     default:
       throw new ExprError(
         'EX006',
@@ -680,6 +688,14 @@ function call(e: Extract<Expr, { k: 'call' }>, env: ExprEnv): Value {
       return truthy(evaluate(a!, env)) ? evaluate(b!, env) : evaluate(c!, env);
     case 'today':
       return env.now.toISOString().slice(0, 10);
+    case 'hours_between': {
+      // From a to b, negative when b is earlier; a date counts from midnight UTC (D-200).
+      const [from, to] = [evaluate(a!, env), evaluate(b!, env)].map((v) =>
+        typeof v === 'string' ? Date.parse(v) : NaN,
+      );
+      if (Number.isNaN(from!) || Number.isNaN(to!)) return null;
+      return arith('/', { n: BigInt(to! - from!), s: 0 }, { n: 3_600_000n, s: 0 });
+    }
     default:
       return env.now.toISOString();
   }

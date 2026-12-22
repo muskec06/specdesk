@@ -915,7 +915,7 @@ function checkReport(
     const parts = parseMeasure(one.measure);
     for (const ref of [
       parts?.field,
-      ...[parts?.where, parts?.minus].flatMap((q) =>
+      ...[parts?.where, parts?.of, parts?.minus].flatMap((q) =>
         (q ?? '').split('&').map((x) => /^([a-z0-9_.]+)/.exec(x)?.[1]),
       ),
     ])
@@ -971,7 +971,7 @@ function checkMeasure(
   if (!m) {
     src.diag('VW004', path, `invalid measure '${measure}'`, {
       hint: report
-        ? 'count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"'
+        ? 'count or sum|avg|min|max:<field>, then optional " where <filter>" and " minus <filter>"; or "share where <filter> of <filter>"'
         : 'count or sum|avg|min|max:<field>',
     });
     return undefined;
@@ -992,6 +992,7 @@ function checkMeasure(
       what: `${m.fn} needs a number field`,
     });
   checkQuery(src, path, m.where, 'filter', fields);
+  checkQuery(src, path, m.of, 'filter', fields);
   checkQuery(src, path, m.minus, 'filter', fields);
   return m;
 }

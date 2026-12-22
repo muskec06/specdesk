@@ -13,9 +13,10 @@ import {
   formatQueryIssue,
   loadHooks,
   parseQuery,
+  runReport,
   uuidv7,
 } from '@specdesk/core';
-import { loadSpecDir } from '@specdesk/spec';
+import { loadSpecDir, type ReportViewDef } from '@specdesk/spec';
 import { describe, expect, it } from 'vitest';
 import { run } from './index.js';
 
@@ -93,7 +94,21 @@ describe('examples/helpdesk', () => {
       t = await svc.update(ctx, 'ticket', t.id, { version: t.version, resolution: 'Done' });
       const now = new Date(due + HOUR);
       t = await svc.transition(ctx, 'ticket', t.id, 'resolve', t.version, { now });
-      expect(t).toMatchObject({ status: 'resolved', resolved_in_time: 0 });
+      expect(t).toMatchObject({ status: 'resolved', in_time: false });
+      expect(Number(t['resolve_hours'])).toBeGreaterThan(0);
+      // The monthly report counts a share and hours without a hook that stores them (gap 14).
+      const ontime = { subject: 'Quick', customer: acme.id, category: t['category'] };
+      let q = await svc.insert(ctx, 'ticket', { ...ontime, resolution: 'Done' });
+      q = await svc.transition(ctx, 'ticket', q.id, 'open', q.version);
+      q = await svc.transition(ctx, 'ticket', q.id, 'resolve', q.version);
+      const open = await svc.insert(ctx, 'ticket', ontime);
+      const monthly = model.views!.find((x) => x.name === 'monthly') as ReportViewDef;
+      const report = await runReport(svc, ctx, def, monthly);
+      if (Array.isArray(report)) throw new Error(report.map(formatQueryIssue).join());
+      expect(report.totals!.slice(0, 2)).toEqual([3, '50.0']);
+      q = await svc.transition(ctx, 'ticket', q.id, 'reopen', q.version);
+      expect(q).toMatchObject({ in_time: null, resolve_hours: null });
+      for (const x of [q, open]) await svc.remove(ctx, 'ticket', x.id);
 
       // Requesters read published articles only, by the row rule (gap 3).
       const reader = { ...ctx, roles: ['requester'] };

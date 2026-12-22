@@ -7,6 +7,7 @@ import {
   resolveFilter,
   searchFields,
   type SpecModel,
+  parseMeasure,
 } from '@specdesk/spec/browser';
 import { isSeq, parseDocument, type Scalar, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
@@ -125,6 +126,13 @@ const SKIP = new Set([
   'q',
 ]);
 
+/** Numbers by value, other text (ISO dates) as text, like the database. */
+function order(a: string, b: string): number {
+  const [x, y] = [Number(a), Number(b)];
+  if (!Number.isNaN(x) && !Number.isNaN(y)) return x - y;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /**
  * Rows matching the filter parameters (eq, ne, in, like, gt/gte/lt/lte as text) and `q=`
  * like the server (D-186): every word in one of `search` fields, no case; title starts first.
@@ -156,13 +164,15 @@ function filtered(rows: DocLike[], p: URLSearchParams, search: string[] = []): D
         case 'in':
           return v.split(',').includes(t);
         case 'gt':
-          return t !== '' && t > v;
+          return t !== '' && order(t, v) > 0;
         case 'gte':
-          return t !== '' && t >= v;
+          return t !== '' && order(t, v) >= 0;
         case 'lt':
-          return t !== '' && t < v;
+          return t !== '' && order(t, v) < 0;
+        case 'null':
+          return (t === '') === (v === 'true');
         case 'lte':
-          return t !== '' && t <= v;
+          return t !== '' && order(t, v) <= 0;
         default:
           return String(r[field]) === v;
       }
@@ -623,9 +633,17 @@ export function fakeSource(o: FakeOptions): FakeSource {
       const rows = filtered(records[object] ?? [], resolved(object, p));
       const measure = (group: DocLike[]) =>
         v.measures.map(({ measure: m }) => {
-          const [fn, f = ''] = m.split(':');
-          if (fn === 'count') return group.length;
-          const n = group
+          const { fn, field: f = '', where, of } = parseMeasure(m)!;
+          const only = (list: DocLike[], q: string | undefined) =>
+            q ? filtered(list, resolved(object, new URLSearchParams(q))) : list;
+          if (fn === 'share') {
+            const all = only(group, of);
+            const pct = (100 * only(all, where).length) / all.length;
+            return all.length ? pct.toFixed(1) : null;
+          }
+          const hit = only(group, where);
+          if (fn === 'count') return hit.length;
+          const n = hit
             .filter((r) => r[f] !== null && r[f] !== undefined && r[f] !== '')
             .map((r) => Number(r[f]));
           if (!n.length) return null;

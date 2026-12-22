@@ -438,6 +438,30 @@ describe('view editor screen', () => {
     expect(kanbanSettings(files['views/item.yaml'], 'by_unit').card).toEqual(['item_code']);
   });
 
+  it('edits a measure with conditions as text (faz-18/01)', async () => {
+    const report =
+      '  live:\n    type: report\n    group_by: [unit]\n    measures: ["share where active=true"]\n';
+    const files = {
+      'views/item.yaml': `${viewsYaml.trimEnd()}\n${report}`,
+      'objects/item.yaml': itemYaml,
+    };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.click(await within(views).findByRole('tab', { name: /^live/ }));
+    const box = await within(views).findByRole('textbox', { name: 'Text of measure 1' });
+    expect(within(views).queryByRole('combobox', { name: 'Measure 1' })).toBeNull();
+    await userEvent.type(box, ' of unit=pcs');
+    await userEvent.tab();
+    await waitFor(() =>
+      expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    expect(reportSettings(files['views/item.yaml'], 'live')).toMatchObject({
+      measures: [{ measure: 'share where active=true of unit=pcs' }],
+    });
+  });
+
   it('adds a report, a measure with a label and a chart, and saves it', async () => {
     const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
     setup(files);

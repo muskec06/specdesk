@@ -247,7 +247,7 @@ export interface ReportGroup {
   by?: DateUnit;
 }
 
-/** A report measure: `count` or `sum|avg|min|max:<field>`, with an optional label. */
+/** A report measure: `count` or `sum|avg|min|max:<field>`, conditions, or `share where …`; an optional label. */
 export interface ReportMeasure {
   measure: Measure;
   label?: I18nText;

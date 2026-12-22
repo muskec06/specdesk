@@ -7,6 +7,7 @@ import {
   exprRefs,
   ExprError,
   parseExpr,
+  type ExprType,
   plainValue,
   toDec,
   type ExprEnv,
@@ -135,5 +136,41 @@ describe('expression evaluator', () => {
     expect(run("due < '2027-03-05' and due >= today()", { due: '2027-03-04' })).toBe(true);
     expect(run('now()')).toBe('2027-03-04T10:00:00.000Z');
     expect(run("if(active, 'yes', 'no')", { active: false })).toBe('no');
+  });
+});
+
+describe('hours_between (faz-18/01)', () => {
+  const s = {
+    fields: new Map<string, ExprType>([
+      ['a', 'datetime'],
+      ['b', 'datetime'],
+      ['d', 'date'],
+      ['n', 'number'],
+    ]),
+    tables: new Map(),
+  };
+  const hours = (src: string, doc: Record<string, unknown>) => {
+    const e = parseExpr(src);
+    expect(checkExpr(e, s)).toBe('number');
+    return plainValue(
+      evaluate(e, { get: (n) => doc[n], rows: () => [], now: new Date('2027-03-04T12:00:00Z') }),
+      2,
+    );
+  };
+
+  it('counts from the first to the second, dates from midnight UTC', () => {
+    const doc = { a: '2027-03-01T10:00:00.000Z', b: '2027-03-02T11:30:00.000Z', d: '2027-03-02' };
+    expect(hours('hours_between(a, b)', doc)).toBe('25.50');
+    expect(hours('hours_between(b, a)', doc)).toBe('-25.50');
+    expect(hours('hours_between(a, d)', doc)).toBe('14.00');
+    expect(hours('hours_between(d, now())', doc)).toBe('60.00');
+    expect(hours('hours_between(a, b)', { ...doc, b: new Date(doc.b) })).toBe('25.50');
+    expect(hours('hours_between(a, b)', { a: doc.a })).toBeNull();
+  });
+
+  it('refuses other types and counts', () => {
+    const bad = (src: string) => () => checkExpr(parseExpr(src), s);
+    expect(bad('hours_between(a, n)')).toThrow('hours_between() needs dates, got number');
+    expect(bad('hours_between(a)')).toThrow('hours_between() takes 2 arguments, got 1');
   });
 });

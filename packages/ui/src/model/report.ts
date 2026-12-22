@@ -10,7 +10,7 @@ import {
   type SpecModel,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
-import { formatValue } from './format.js';
+import { formatValue, percentText } from './format.js';
 import { addPeriods, COUNT_FIELD, periodLabel, type ChartModel } from './dashboard.js';
 import type { DataSource } from './source.js';
 import {
@@ -56,7 +56,7 @@ export interface ReportRowModel {
 export interface ReportSection {
   key: string | null;
   label: string;
-  /** One text per measure; blank for averages (they do not add up). */
+  /** One text per measure; blank for averages and shares (they do not add up). */
   subtotal: string[];
   href: string;
   /** Indexes into `rows`. */
@@ -97,9 +97,15 @@ export function reportCsv(vm: ReportViewModel): string {
   return '\ufeff' + lines.join('\r\n') + '\r\n';
 }
 
+/** Averages and shares of parts say nothing about the whole. */
+const adds = (fn: string) => fn !== 'avg' && fn !== 'share';
+
+/** Marks a `share` column: percent with one decimal (D-200). */
+const SHARE_FIELD: Field = { ...COUNT_FIELD, name: 'share', type: 'decimal', scale: 1 };
+
 function combine(fn: string, xs: (number | null)[]): number | null {
   const n = xs.filter((x): x is number => x !== null);
-  if (fn === 'avg' || !n.length) return null;
+  if (!adds(fn) || !n.length) return null;
   if (fn === 'min') return Math.min(...n);
   if (fn === 'max') return Math.max(...n);
   return n.reduce((a, b) => a + b, 0);
@@ -153,9 +159,18 @@ export async function loadReportView(
   }));
   const measures = v.measures.map((m) => {
     const x = parseMeasure(m.measure) ?? { fn: 'count' };
-    const field = x.field ? reportField(model, def, x.field, o.lang) : COUNT_FIELD;
-    const cond = [x.where, x.minus && `minus ${x.minus}`].filter(Boolean).join(' ');
-    const base = x.field ? `${x.fn} ${label(field.label, o.lang)}` : t('dash.count', o.lang);
+    const share = x.fn === 'share';
+    const field = x.field
+      ? reportField(model, def, x.field, o.lang)
+      : share
+        ? SHARE_FIELD
+        : COUNT_FIELD;
+    const cond = [x.where, x.of && `of ${x.of}`, x.minus && `minus ${x.minus}`]
+      .filter(Boolean)
+      .join(' ');
+    const base = x.field
+      ? `${x.fn} ${label(field.label, o.lang)}`
+      : t(share ? 'report.share' : 'dash.count', o.lang);
     return {
       field,
       label: m.label ? label(m.label, o.lang) : cond ? `${base} (${cond})` : base,
@@ -176,7 +191,11 @@ export async function loadReportView(
     return formatValue(g.field, g.field.type === 'bool' ? key === 'true' : key, fmt) || key;
   };
   const valueText = (i: number, v: number | string | null): string =>
-    v === null ? '—' : formatValue(measures[i]!.field, v, fmt) || '0';
+    v === null
+      ? '—'
+      : measures[i]!.field === SHARE_FIELD
+        ? percentText(v, o.lang)
+        : formatValue(measures[i]!.field, v, fmt) || '0';
   const numberText = (i: number, x: number | null): string => {
     if (x === null) return '';
     const f = measures[i]!.field;
@@ -243,7 +262,7 @@ export async function loadReportView(
   if (v.chart) {
     vm.chart = v.chart;
     // Averages do not add up: over first-level groups the chart takes the first other measure.
-    const m = vm.sections ? fns.findIndex((f) => f !== 'avg') : 0;
+    const m = vm.sections ? fns.findIndex(adds) : 0;
     const secs = m >= 0 ? vm.sections : undefined;
     const mi = Math.max(m, 0);
     const points = secs

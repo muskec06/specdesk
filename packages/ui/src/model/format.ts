@@ -21,6 +21,12 @@ function number(value: unknown, lang: Lang, o: Intl.NumberFormatOptions): string
   return nf(lang, o).format(v as unknown as number);
 }
 
+/** `66.7` → `66.7%`, in Turkish `%66,7`. */
+export const percentText = (value: number | string, lang: Lang): string =>
+  nf(lang, { style: 'percent', maximumFractionDigits: 1 })
+    .format(Number(value) / 100)
+    .replace(/[\u00a0\u202f]/g, ' ');
+
 /** The title shown for a record: its title field, else record_name (D-027). */
 export function recordTitle(def: ObjectDef | undefined, doc: DocLike): string {
   const tf = def?.title_field;

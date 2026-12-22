@@ -66,8 +66,8 @@ Smaller:
 11. **Done (04c1).** An object outside the menu shows as a loose entry; it cannot be hidden (`ticket_note`, since removed).
 12. **Done (04c1).** `data transition` ignores `values`, so a resolve needs an update first.
 13. The sample `note` object still costs two failed checks when `app.yaml` changes the roles.
-14. A report cannot measure a share (`resolved_in_time` is stored as 100 or 0) or the time
-    between two fields (`resolve_hours` is set by a hook).
+14. **Done (18/01).** A report cannot measure a share (stored as 100 or 0) or the time between two
+    fields (`resolve_hours` was set by a hook).
 
 ## Rebuild (faz-17/04c2)
 
@@ -80,7 +80,9 @@ This example stays the corrected first build. What the rebuild showed:
 - Its `after_save` called `ctx.notify` without `await`: such a notification now still belongs to
   the write. An un-awaited `ctx.records` call does not; hooks must await those.
 - Gap 13 is smaller, not closed: one failed check instead of two for the sample `note`.
-- Gap 14 is open: again a hook stored a percentage and the hours.
+- Gap 14 was still open: again a hook stored a percentage and the hours. Closed in faz-18/01: the
+  report uses `share where in_time=true of resolved_at[null]=false`, and `in_time` and
+  `resolve_hours` are computed fields; the hook is gone.
 - Smaller, open: DV013 names the contact by id; a requester's form lists transitions of other
   roles as blocked.
 

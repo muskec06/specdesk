@@ -20,7 +20,7 @@ An object becomes a table with `id`, `tenant_id`, `version` and audit columns ad
 Field types are `text`, `longtext`, `int`, `decimal`, `money`, `bool`, `date`,
 `datetime`, `select`, `link`, `attachment` and `table` (child rows such as order lines).
 Fields can be `required`, have a `default`, be `computed` from an expression
-(`qty * price`, `sum(lines.amount)`) or `fetch` a value from a linked record.
+(`qty * price`, `sum(lines.amount)`, `hours_between(created_at, closed_at)`) or `fetch` a value from a linked record.
 
 Every record belongs to a tenant: one database serves many companies, and no query can
 reach another tenant's rows.
@@ -119,7 +119,7 @@ name adds a tab at `/<object>/views/<name>`:
 | `kanban` | cards grouped by a select field; `color_by` marks them by another one |
 | `calendar` | records on their dates |
 | `master_detail` | a list with the selected record beside it |
-| `report` | groups, measures, totals and a chart |
+| `report` | groups, measures (counts, sums, averages, shares), totals and a chart |
 | `print` | a print format, also as PDF |
 
 Dashboard pages with KPI, chart, list and link blocks are defined in `views/_app.yaml`; the page

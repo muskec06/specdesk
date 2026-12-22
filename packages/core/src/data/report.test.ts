@@ -66,6 +66,16 @@ views:
   overall:
     type: report
     measures: [count, "max:amount"]
+  shares:
+    type: report
+    group_by: [region]
+    measures: ["share where open=true", "share where region=north of open=true", "share where lines.qty[gt]=2"]
+    totals: true
+  open_share:
+    type: report
+    group_by: [region]
+    measures: ["share where open=true", "share where amount[gt]=5 of open=true"]
+    totals: true
   by_sku:
     type: report
     filter: "open=true"
@@ -143,6 +153,22 @@ describe('reports', () => {
     expect(r.rows).toEqual([{ keys: ['north', '2027-01-01'], values: [1, '999.00', '999.00'] }]);
     const narrowed = await run(boss, 'by_region', 'region=north');
     expect(narrowed.totals).toEqual([2, '14.75', '7.38']);
+  });
+
+  it('measures shares of the rows, or of those `of` names (faz-18/01)', async () => {
+    const r = await run(boss, 'open_share');
+    expect(r.rows).toEqual([
+      { keys: ['north'], values: ['66.7', '50.0'] },
+      { keys: ['south'], values: ['100.0', '100.0'] },
+      { keys: [null], values: ['100.0', '0.0'] },
+    ]);
+    expect(r.totals).toEqual(['83.3', '60.0']);
+    // No rows to take a share of: empty, not zero.
+    expect((await run(boss, 'open_share', 'open=false')).rows).toEqual([
+      { keys: ['north'], values: ['0.0', null] },
+    ]);
+    // Child rows: the share is of the rows of the table.
+    expect((await run(boss, 'shares')).totals).toEqual(['80.0', '50.0', '60.0']);
   });
 
   it('groups and sums child-table rows under the parent rules (faz-10/01)', async () => {

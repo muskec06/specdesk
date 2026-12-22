@@ -9,6 +9,9 @@
 - DV013 names the linked record and the filter with its values, not ids and `{field}`.
 - The form lists only transitions of the user's roles; `render` agrees.
 - The sample `note` object: an app.yaml that changes the roles does not fail on it.
+- Search has no room left on a slow runner: the nightly benchmark failed once at 201 ms (target 200)
+  with the same code that gave 164 ms. An A/B on one machine (18/01) showed no slower code. Make
+  the search faster (D-191 names pg_trgm) rather than raise the target.
 
 **Done when:** a test per point; CHANGELOG.
 

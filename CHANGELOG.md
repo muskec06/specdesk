@@ -50,6 +50,13 @@ Phase 16 (search and views):
 - A search box above every list (`/` focuses it, Esc clears it); link pickers search with
   `q=` too.
 
+Phase 18 (mobile):
+
+- Reports measure a share: `share where in_time=true of resolved_at[null]=false` is the percent of
+  the rows `of` names (without `of`: all rows) that match.
+- Computed fields can count the time between two dates: `hours_between(created_at, resolved_at)`.
+- The studio shows a measure with conditions as text instead of a wrong choice.
+
 Phase 17 (third reference app):
 
 - A proposal whose values cannot fit the spec (unknown field, wrong type, missing required

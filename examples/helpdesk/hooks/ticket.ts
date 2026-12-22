@@ -33,16 +33,7 @@ export async function announce_ticket(
     await ctx.notify({ user: doc['assigned_to'] as string }, `New ticket: ${doc['subject']}`);
 }
 
-/** Transition resolve: the numbers the monthly report averages (100 or 0 reads as a percentage). */
-export function measure_resolution(ctx: HookContext, doc: HookDoc): void {
-  const end = doc['resolved_at'] ? time(doc['resolved_at']) : ctx.now.getTime();
-  doc['resolve_hours'] = Math.round((end - time(doc['created_at'])) / (HOUR / 10)) / 10;
-  doc['resolved_in_time'] = doc['due_at'] && end > time(doc['due_at']) ? 0 : 100;
-}
-
 /** Transition reopen: the ticket counts as unresolved again. */
 export function clear_resolution(_ctx: HookContext, doc: HookDoc): void {
   doc['resolved_at'] = null;
-  doc['resolve_hours'] = null;
-  doc['resolved_in_time'] = null;
 }

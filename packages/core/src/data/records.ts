@@ -1208,8 +1208,12 @@ export function createRecordService(
         ...(query.sides ?? []).map((x) => x.field),
         ...groups.flatMap((g) => (g.sides ? g.sides.map((x) => x.field) : [g.field])),
         ...query.measures.flatMap((m) => [
-          ...(m.fn === 'count' ? [] : [m.field]),
-          ...[...(m.where ?? []), ...(m.minus ?? [])].map((c) => c.field),
+          ...(m.fn === 'count' || m.fn === 'share' ? [] : [m.field]),
+          ...[
+            ...(m.where ?? []),
+            ...(m.minus ?? []),
+            ...(m.fn === 'share' ? (m.of ?? []) : []),
+          ].map((c) => c.field),
         ]),
         ...(query.where ?? []).map((c) => c.field),
       ];
@@ -1273,6 +1277,12 @@ export function createRecordService(
       if (sided && (sided.by || groups.filter((g) => g.sides).length > 1))
         throw new DataError(object, 'DA005', 'one group over sides, without a date unit');
       const values = query.measures.map((m, i) => {
+        if (m.fn === 'share') {
+          if (sided) throw new DataError(object, 'DA005', 'share does not add up over sides');
+          const of = m.of?.length ? sql` FILTER (WHERE ${conds(m.of)})` : sql``;
+          const hit = conds([...m.where, ...(m.of ?? [])]);
+          return sql`round(100.0 * count(*) FILTER (WHERE ${hit}) / nullif(count(*)${of}, 0), 1)::text AS ${ident(`v${i}`)}`;
+        }
         const filter = m.where?.length ? sql` FILTER (WHERE ${conds(m.where)})` : sql``;
         // Signed values (faz-10/02): `minus` rows and `-` sides count negative.
         const signed = (x: Sql): Sql => {

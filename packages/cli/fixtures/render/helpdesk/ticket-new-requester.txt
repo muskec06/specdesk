@@ -15,6 +15,6 @@ Due At: — (read-only)
 First Answered At: — (read-only)
 Resolution: — (read-only)
 Resolved At: — (read-only)
-Hours to resolve: — (read-only)
-Resolved in time (100 = yes): — (read-only)
+Hours to resolve = —
+Resolved in time = —
 actions: save

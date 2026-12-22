@@ -28,8 +28,8 @@ fields:
   internal_notes: { type: longtext, read: [ agent, lead ] }
   attachments: { type: attachment, multiple: true, max_size: 10MB }
   priority_rank: { type: int, readonly: true, label: Urgency, computed: 'if(priority = "urgent", 4, if(priority = "high", 3, if(priority = "normal", 2, 1)))', hidden: true }
-  resolve_hours: { type: decimal, readonly: true, label: Hours to resolve, scale: 1 }
-  resolved_in_time: { type: int, readonly: true, label: Resolved in time (100 = yes) }
+  resolve_hours: { type: decimal, label: Hours to resolve, scale: 1, computed: 'hours_between(created_at, resolved_at)' }
+  in_time: { type: bool, label: Resolved in time, computed: 'if(resolved_at = null, null, resolved_at <= due_at)' }
 permissions:
   requester: { ops: [ read, create, update ], only: own }
   agent: [ read, create, update ]
@@ -60,7 +60,6 @@ workflow:
         roles: [ agent, lead ],
         require: [ resolution ],
         set: { resolved_at: now() },
-        hook: measure_resolution,
         notify: [ { to: $creator, title: '{subject}: ticket resolved' } ]
       }
     close: { from: resolved, to: closed, label: Close, roles: [ lead ] }

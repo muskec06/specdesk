@@ -19,8 +19,10 @@ export interface MeasureConditions {
   where?: Condition[];
   minus?: Condition[];
 }
-export type Measure = ({ fn: 'count' } | { fn: Exclude<AggregateFn, 'count'>; field: string }) &
-  MeasureConditions;
+export type Measure =
+  | (({ fn: 'count' } | { fn: Exclude<AggregateFn, 'count'>; field: string }) & MeasureConditions)
+  /** Percent (one decimal) of the `of` rows that match `where`; null without such rows (D-200). */
+  | { fn: 'share'; where: Condition[]; of?: Condition[]; minus?: never };
 
 /** A group: a field, or (reports) several sides of the row, `sign -1` negating sums. */
 export interface AggregateGroup {

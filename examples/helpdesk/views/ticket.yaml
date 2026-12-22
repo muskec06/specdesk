@@ -13,7 +13,7 @@ views:
         fields: [subject, description, customer, contact, category, priority, channel, attachments]
       - tab: Handling
         columns: 2
-        fields: [status, assigned_to, due_at, first_answered_at, resolution, resolved_at, resolve_hours, resolved_in_time, internal_notes]
+        fields: [status, assigned_to, due_at, first_answered_at, resolution, resolved_at, resolve_hours, in_time, internal_notes]
     related:
       - {object: ticket, link_field: customer, match: customer, columns: [record_name, subject, priority, status], sort: -created_at}
   board:
@@ -51,7 +51,7 @@ views:
     group_by: [category, 'created_at:month']
     measures:
       - {measure: count, label: Tickets}
-      - {measure: 'avg:resolved_in_time', label: Resolved in time %}
+      - {measure: 'share where in_time=true of resolved_at[null]=false', label: Resolved in time}
       - {measure: 'avg:resolve_hours', label: Average hours to resolve}
     totals: true
   urgent:

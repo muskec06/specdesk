@@ -706,36 +706,51 @@ function ReportForm({
             measures(m.map((y, j) => (j === i ? { ...y, measure } : y)));
           return (
             <div key={`${i}-${x.measure}`} className="flex flex-wrap items-center gap-2">
-              <NativeSelect
-                aria-label={t('studio.measureFn', lang, { n })}
-                value={fn}
-                onChange={(e) =>
-                  set(
-                    e.target.value === 'count'
-                      ? 'count'
-                      : `${e.target.value}:${field || numbers[0] || ''}`,
-                  )
-                }
-              >
-                {FNS.map((f) => (
-                  <option key={f} value={f} disabled={f !== 'count' && !numbers.length}>
-                    {f}
-                  </option>
-                ))}
-              </NativeSelect>
-              {fn !== 'count' ? (
-                <NativeSelect
-                  aria-label={t('studio.measureField', lang, { n })}
-                  value={field}
-                  onChange={(e) => set(`${fn}:${e.target.value}`)}
-                >
-                  {withCur(numbers, field).map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </NativeSelect>
-              ) : null}
+              {/* Conditions and shares have no pickers: their text is edited as it is. */}
+              {x.measure.includes(' ') ? (
+                <Input
+                  aria-label={t('studio.measureText', lang, { n })}
+                  defaultValue={x.measure}
+                  className="w-72 font-mono"
+                  onBlur={(e) => {
+                    const text = e.target.value.trim();
+                    if (text && text !== x.measure) set(text);
+                  }}
+                />
+              ) : (
+                <>
+                  <NativeSelect
+                    aria-label={t('studio.measureFn', lang, { n })}
+                    value={fn}
+                    onChange={(e) =>
+                      set(
+                        e.target.value === 'count'
+                          ? 'count'
+                          : `${e.target.value}:${field || numbers[0] || ''}`,
+                      )
+                    }
+                  >
+                    {FNS.map((f) => (
+                      <option key={f} value={f} disabled={f !== 'count' && !numbers.length}>
+                        {f}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  {fn !== 'count' ? (
+                    <NativeSelect
+                      aria-label={t('studio.measureField', lang, { n })}
+                      value={field}
+                      onChange={(e) => set(`${fn}:${e.target.value}`)}
+                    >
+                      {withCur(numbers, field).map((f) => (
+                        <option key={f} value={f}>
+                          {f}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  ) : null}
+                </>
+              )}
               <Input
                 aria-label={t('studio.measureLabel', lang, { n })}
                 defaultValue={labelText(x)}

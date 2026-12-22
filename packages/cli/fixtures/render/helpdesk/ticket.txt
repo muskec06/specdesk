@@ -15,8 +15,8 @@ Due At: —
 First Answered At: — (read-only)
 Resolution: Cedar notes for record 5.
 Resolved At: — (read-only)
-Hours to resolve: — (read-only)
-Resolved in time (100 = yes): — (read-only)
+Hours to resolve = —
+Resolved in time = —
 Internal Notes: Harbor notes for record 5.
 actions: save, delete
 transitions: open -> open
