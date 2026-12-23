@@ -407,7 +407,7 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
                   key={key}
                   name={label}
                   sort={sortKeys(value)}
-                  fields={filterFields.map((f) => f.name)}
+                  fields={filterFields.filter((f) => f.type !== 'multiselect').map((f) => f.name)}
                   onChange={(v) => onSet(key, sortText(v))}
                 />
               );

@@ -652,6 +652,8 @@ function checkQuery(
     for (const key of text.split(',')) {
       const f = key.replace(/^-/, '');
       if (!fields.has(f)) bad(`unknown sort field '${f}'`, hintFor(f, fields.keys(), 'fields'));
+      else if (fields.get(f)!.type === 'multiselect')
+        bad(`cannot sort by multiselect field '${f}'`, 'a list of values has no order');
     }
     return;
   }

@@ -27,6 +27,7 @@ export const TYPE_SETTINGS: Record<string, readonly string[]> = {
   decimal: ['min', 'max', 'gt', 'lt', 'precision', 'scale', 'sample'],
   money: ['min', 'max', 'gt', 'lt', 'sample'],
   select: ['options'],
+  multiselect: ['options'],
   link: ['to', 'filter'],
   attachment: ['accept', 'max_size', 'multiple'],
 };
@@ -43,7 +44,9 @@ export const FLAG_SETTINGS = new Set(['multiple', 'readonly', 'hidden', 'index']
 
 /** Whether the spec lets a field of this type have the column's key. */
 export const hasColumn = (type: string, key: 'unique' | 'default'): boolean =>
-  type !== 'table' && !(key === 'default' && (type === 'link' || type === 'attachment'));
+  type !== 'table' &&
+  !(key === 'unique' && type === 'multiselect') &&
+  !(key === 'default' && (type === 'link' || type === 'attachment'));
 
 /** Settings keys of a field type, in display order. */
 export const settingsOf = (type: string, column = false): string[] =>
@@ -54,7 +57,14 @@ const allSettings = (type: string): string[] =>
     ? [...SHOW_SETTINGS, ...ROLE_SETTINGS]
     : type === 'attachment'
       ? [...TYPE_SETTINGS['attachment']!, ...SHOW_SETTINGS, ...ROLE_SETTINGS]
-      : [...(TYPE_SETTINGS[type] ?? []), ...COMMON_SETTINGS, ...SHOW_SETTINGS, ...ROLE_SETTINGS];
+      : [
+          ...(TYPE_SETTINGS[type] ?? []),
+          ...COMMON_SETTINGS.filter(
+            (k) => type !== 'multiselect' || (k !== 'computed' && k !== 'index'),
+          ),
+          ...SHOW_SETTINGS,
+          ...ROLE_SETTINGS,
+        ];
 
 /** A label as the studio edits it in one language (D-116). */
 export interface LabelText {
@@ -135,6 +145,7 @@ export const FIELD_TYPES = [
   'date',
   'datetime',
   'select',
+  'multiselect',
   'link',
   'attachment',
   'table',
@@ -148,6 +159,15 @@ const optionValue = (o: unknown): string =>
 function scalarText(n: unknown): string {
   return isScalar(n) && n.value !== null && n.value !== undefined ? String(n.value) : '';
 }
+
+/** A list as `a|b`, one value as it is. */
+const listText = (v: unknown): string =>
+  isSeq(v) ? (v.toJSON() as unknown[]).map(String).join('|') : scalarText(v);
+const listOf = (text: string): string[] =>
+  text
+    .split('|')
+    .map((x) => x.trim())
+    .filter(Boolean);
 
 /** Fields of an object file, with their lines; `error` when the text does not parse. */
 export function objectFields(
@@ -194,10 +214,7 @@ function fieldRows(
         k === 'options'
           ? optionItems.map(optionValue).join('|')
           : LIST_SETTINGS.has(k)
-            ? (() => {
-                const v = get(k);
-                return isSeq(v) ? (v.toJSON() as unknown[]).map(String).join('|') : scalarText(v);
-              })()
+            ? listText(get(k))
             : scalarText(get(k));
     rows.push({
       name,
@@ -211,7 +228,7 @@ function fieldRows(
       ...lbl,
       required: scalarText(get('required')) === 'true',
       unique: scalarText(get('unique')) === 'true',
-      default: scalarText(get('default')),
+      default: listText(get('default')),
       settings,
       optionItems,
       renamedFrom: scalarText(get('renamed_from')),
@@ -268,6 +285,7 @@ export const wasSaved = (saved: Set<string>, row: FieldRow, table?: FieldRow): b
 
 /** A default typed for the field's type: numbers and booleans stay numbers and booleans. */
 function typedDefault(type: string, text: string): unknown {
+  if (type === 'multiselect') return listOf(text);
   if (type === 'bool' && (text === 'true' || text === 'false')) return text === 'true';
   if ((type === 'int' || type === 'decimal' || type === 'money') && /^-?\d+(\.\d+)?$/.test(text))
     return Number(text);
@@ -278,8 +296,19 @@ function typedDefault(type: string, text: string): unknown {
 export function editOps(row: FieldRow, edit: FieldEdit, lang: Lang = 'en'): PatchOp[] {
   const at = (k: string) => `${row.path}.${k}`;
   const ops: PatchOp[] = [];
-  if (edit.type !== undefined && edit.type !== row.type)
+  if (edit.type !== undefined && edit.type !== row.type) {
     ops.push({ at: at('type'), set: edit.type });
+    // One option or a list of them: a default is written as its type wants it.
+    if (row.default && (edit.type === 'multiselect' || row.type === 'multiselect'))
+      ops.push({
+        at: at('default'),
+        ...(edit.type === 'multiselect'
+          ? { set: listOf(row.default) }
+          : edit.type === 'select'
+            ? { set: listOf(row.default)[0] }
+            : { remove: true }),
+      });
+  }
   if (edit.label !== undefined) ops.push(...labelOps(at('label'), row, edit.label, lang));
   for (const k of ['required', 'unique'] as const)
     if (edit[k] !== undefined && edit[k] !== row[k])
@@ -303,14 +332,7 @@ export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] 
   if (v === (row.settings[key] ?? '')) return [];
   if (!v) return [{ at, remove: true }];
   if (key === 'options') {
-    const values = [
-      ...new Set(
-        v
-          .split('|')
-          .map((x) => x.trim())
-          .filter(Boolean),
-      ),
-    ];
+    const values = [...new Set(listOf(v))];
     return [
       {
         at,
@@ -322,11 +344,7 @@ export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] 
     return [
       {
         at,
-        set: v
-          .split('|')
-          .map((x) => x.trim())
-          .filter(Boolean)
-          .map((x) => (key === 'sample' ? typedDefault(row.type, x) : x)),
+        set: listOf(v).map((x) => (key === 'sample' ? typedDefault(row.type, x) : x)),
       },
     ];
   if (FLAG_SETTINGS.has(key) && (v === 'true' || v === 'false')) return [{ at, set: v === 'true' }];

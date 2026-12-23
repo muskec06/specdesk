@@ -30,7 +30,7 @@ function csvCell(v: string, text: boolean): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-const TEXT_TYPES = new Set(['text', 'longtext', 'link', 'attachment', 'select']);
+const TEXT_TYPES = new Set(['text', 'longtext', 'link', 'attachment', 'select', 'multiselect']);
 
 /**
  * Writes all rows of a list query (D-105) as CSV or JSON, page by page, so a large export never
@@ -110,6 +110,7 @@ function csvText(f: Field, v: unknown, titles: Map<string, string>): string {
       .filter(isFileRef)
       .map((r) => r.name)
       .join('; ');
+  if (f.type === 'multiselect' && Array.isArray(v)) return v.join(', ');
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);
 }

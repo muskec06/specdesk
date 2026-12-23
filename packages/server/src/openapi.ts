@@ -68,6 +68,11 @@ function valueSchema(f: Field, input: boolean): Json {
       s['type'] = 'string';
       s['enum'] = (f.options ?? []).map((o) => o.value);
       break;
+    case 'multiselect':
+      s['type'] = 'array';
+      s['items'] = { type: 'string', enum: (f.options ?? []).map((o) => o.value) };
+      s['uniqueItems'] = true;
+      break;
     case 'link':
       s['type'] = 'string';
       s['format'] = 'uuid';
@@ -237,11 +242,13 @@ function listParams(o: ObjectDef): Json[] {
       schema: { enum: ['me'] },
     },
   ];
-  for (const [name] of fields) {
+  for (const [name, kind] of fields) {
+    const ops = FILTER_OPS.filter((x) => x !== 'eq' && x !== 'has').join(', ');
     params.push({
-      name,
       in: 'query',
-      description: `Equals; also ${name}[op]=value with op in ${FILTER_OPS.filter((x) => x !== 'eq').join(', ')}`,
+      ...(kind === 'multiselect'
+        ? { name: `${name}[has]`, description: `Any of a,b; also ${name}[null]=true` }
+        : { name, description: `Equals; also ${name}[op]=value with op in ${ops}` }),
       schema: { type: 'string' },
     });
   }

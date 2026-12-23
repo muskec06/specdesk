@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { columnDdl, createIndexDdl, createTableDdl, foreignKeyDdl } from '../schema/ddl.js';
 import {
+  literal,
   quoteIdent as q,
   tableRef,
   type Column,
@@ -274,6 +275,23 @@ type Phases = Record<
   MigrationOp[]
 >;
 
+/** The old column's value as the new type; `a, b` and a multiselect read as each other. */
+function convert(col: string, from: Column, to: Column): string {
+  if (to.list && from.type === 'text') {
+    const text = `btrim(${col}, ', ')`;
+    const list = `to_jsonb(regexp_split_to_array(${text}, '\\s*,[\\s,]*'))`;
+    // Each option once, in option order; then what is no option, for the column's rule to refuse.
+    const known = to.list.map((v) => {
+      const one = `${literal(JSON.stringify([v]))}::jsonb`;
+      return `CASE WHEN ${list} @> ${one} THEN ${one} ELSE '[]' END`;
+    });
+    const rest = `(${list} - ARRAY[${to.list.map(literal).join(', ')}]::text[])`;
+    return `CASE WHEN ${text} <> '' THEN ${[...known, rest].join(' || ')} END`;
+  }
+  if (from.list && to.type === 'text') return `translate(${col}::text, '[]"', '')`;
+  return `${col}::${to.type}`;
+}
+
 function diffColumns(
   S: string,
   o: Table,
@@ -320,10 +338,11 @@ function diffColumns(
     if (oc.type !== nc.type) {
       const op: MigrationOp = {
         summary: `~ column ${label} type ${oc.type} -> ${nc.type}`,
-        sql: [alter(`ALTER COLUMN ${C} TYPE ${nc.type} USING ${C}::${nc.type}`)],
+        sql: [alter(`ALTER COLUMN ${C} TYPE ${nc.type} USING ${convert(C, oc, nc)}`)],
         destructive: false,
       };
-      if (isWidening(oc.type, nc.type)) ops.push(op);
+      // Text to a list keeps every word: the rule on the new column refuses unknown options.
+      if (isWidening(oc.type, nc.type) || (nc.list && oc.type === 'text')) ops.push(op);
       else {
         destructive(
           op,

@@ -1,4 +1,4 @@
 [list article] 2 of 2
-| Title             | Category | Status    | Tags    |
-| Export your data  |          | Published |         |
-| Connect a printer |          | Published | devices |
+| Title             | Category | Status    | Tags           |
+| Export your data  |          | Published |                |
+| Connect a printer |          | Published | Account, Email |

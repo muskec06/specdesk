@@ -54,6 +54,12 @@ function ReadOnly({
   record: DocLike | undefined;
 }): ReactNode {
   const text = f.text || '—';
+  if (f.badges)
+    return (
+      <div className="min-h-row py-1" id={`f-${f.name}`} aria-labelledby={`f-${f.name}-label`}>
+        <CellText cell={{ text, badges: f.badges }} />
+      </div>
+    );
   if (f.widget)
     return (
       <div
@@ -551,7 +557,7 @@ export function FormPage({
     const value = f.type === 'table' || !(f.name in values) ? f.value : values[f.name];
     return (
       <div key={f.name} className={cn('flex flex-col gap-1', wide && 'sm:col-span-full')}>
-        {editable && f.type !== 'table' ? (
+        {editable && f.type !== 'table' && f.type !== 'multiselect' ? (
           <label htmlFor={`f-${f.name}`} className={labelClass(f.required)}>
             {f.label}
           </label>

@@ -22,6 +22,8 @@ export type Scalar = string | number | boolean;
 export type Condition =
   | { field: string; op: 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte'; value: Scalar }
   | { field: string; op: 'in'; value: Scalar[] }
+  /** A multiselect that holds any of them. */
+  | { field: string; op: 'has'; value: string[] }
   /** Case-insensitive; `*` is the wildcard, no `*` means "contains". */
   | { field: string; op: 'like'; value: string }
   /** true: IS NULL, false: IS NOT NULL. */
@@ -149,6 +151,13 @@ export function parseQuery(
           const desc = part.startsWith('-');
           const name = desc ? part.slice(1) : part;
           if (!fields.has(name)) unknownField(key, name);
+          else if (fields.get(name) === 'multiselect')
+            issue(
+              key,
+              'QL003',
+              `cannot sort by multiselect field '${name}'`,
+              'sort by another field',
+            );
           else keys.push(desc ? { field: name, dir: 'desc' } : { field: name, dir: 'asc' });
         }
         query.sort = keys;
@@ -188,6 +197,9 @@ export function parseQuery(
         break;
       case 'in':
         where.push({ field: name, op: 'in', value: raw.split(',').map(value) });
+        break;
+      case 'has':
+        where.push({ field: name, op: 'has', value: raw.split(',') });
         break;
       default:
         where.push({ field: name, op: op as 'eq', value: value(raw) });

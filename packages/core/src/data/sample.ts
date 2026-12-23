@@ -194,6 +194,12 @@ export function makeFiller(
       }
       case 'select':
         return f.options?.length ? f.options[i % f.options.length]!.value : undefined;
+      case 'multiselect': {
+        // One or two options, a different pair from record to record.
+        const n = f.options?.length ?? 0;
+        const at = [i % n, ...(i % 2 ? [(i + 1 + Math.floor(i / n)) % n] : [])];
+        return f.options?.filter((_, k) => at.includes(k)).map((o) => o.value);
+      }
       case 'link': {
         if (f.to === 'user') return opts.users?.length ? pick(opts.users) : ctx.userId;
         const pool = matching(

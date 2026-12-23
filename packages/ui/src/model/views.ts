@@ -20,7 +20,7 @@ import {
 import { label, t, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
 import { stateBadge, tonesOf, type StateBadge, type StateTone } from './workflow.js';
-import { alignOf, formatValue, recordTitle, type FormatOptions } from './format.js';
+import { alignOf, formatValue, optionLabels, recordTitle, type FormatOptions } from './format.js';
 import { widgetText } from './components.js';
 import {
   SourceError,
@@ -100,6 +100,8 @@ export interface Cell {
   href?: string;
   /** Select cells: badge tone (D-074, D-203); none for plain categories. */
   tone?: StateTone;
+  /** One badge per value of a multiselect. */
+  badges?: { text: string; tone: StateTone }[];
   /** Shown by an app component (field `widget`, faz-12/04b); `text` is its text form. */
   widget?: { name: string; record: DocLike | undefined };
 }
@@ -223,6 +225,7 @@ export interface FormField {
   /** `CODE message` of the first issue at this field. */
   error?: string;
   options?: { value: string; label: string }[];
+  badges?: Cell['badges'];
   link?: { object: string; href?: string };
   table?: {
     columns: Column[];
@@ -624,8 +627,8 @@ export async function loadTitles(
 }
 
 /** @internal Shared with the other view models. */
-/** A cell of an object's field; select cells carry the tone of their value (D-203). */
-function objectCell(
+/** @internal A cell of an object's field; select cells carry the tone of their value (D-203). */
+export function objectCell(
   def: ObjectDef,
   f: Field,
   v: unknown,
@@ -637,6 +640,11 @@ function objectCell(
   if (w !== undefined) {
     c.text = w;
     c.widget = { name: f.widget!, record };
+  }
+  if (f.type === 'multiselect' && Array.isArray(v) && w === undefined) {
+    const tones = tonesOf(def, f.name);
+    const texts = optionLabels(f, v, fmt.lang);
+    c.badges = v.map((x: string, i) => ({ text: texts[i]!, tone: tones?.[x] ?? 'neutral' }));
   }
   if (f.type === 'select' && typeof v === 'string') {
     const tone = tonesOf(def, f.name)?.[v];
@@ -821,6 +829,8 @@ export function formView(
         text: widgetText(def, f, value, doc, fmt) ?? formatValue(f, value, fmt),
       };
       if (f.widget) ff.widget = f.widget;
+      const { badges } = objectCell(def, f, value, fmt);
+      if (badges) ff.badges = badges;
       if (f.computed !== undefined) ff.computed = true;
       const err = issueAt(`${object}.${f.name}`);
       if (err) ff.error = err;

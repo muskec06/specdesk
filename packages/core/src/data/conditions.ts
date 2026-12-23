@@ -28,6 +28,11 @@ export function condition(
       return c.value ? sql`${col} IS NULL` : sql`${col} IS NOT NULL`;
     case 'in':
       return sql`${col} = ANY(${c.value}::${unsafeRaw(type)}[])`;
+    case 'has':
+      return sql`(${join(
+        c.value.map((v) => sql`${col} @> ${JSON.stringify([v])}::jsonb`),
+        ' OR ',
+      )})`;
     case 'like': {
       const escaped = escapeLike(c.value).replace(/\*/g, '%');
       return sql`${col} ILIKE ${c.value.includes('*') ? escaped : `%${escaped}%`}`;

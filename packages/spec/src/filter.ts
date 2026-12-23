@@ -11,7 +11,18 @@
 import type { ObjectDef } from './model.js';
 import type { FieldType } from './schema.js';
 
-export const FILTER_OPS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'null'] as const;
+export const FILTER_OPS = [
+  'eq',
+  'ne',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'in',
+  'has',
+  'like',
+  'null',
+] as const;
 export type FilterOp = (typeof FILTER_OPS)[number];
 
 /** Who asks and when; without a user `$user` matches nobody. */
@@ -104,6 +115,7 @@ export function filterValue(
     case 'link':
       return UUID.test(raw) ? raw : undefined;
     case 'select':
+    case 'multiselect':
       return !f.options || f.options.includes(raw) ? raw : undefined;
     default:
       return raw;
@@ -162,13 +174,25 @@ export function filterProblem(
           message: `like is not allowed on ${f.type} field '${name}'`,
           hint: 'like works on text fields only',
         };
+  if ((op === 'has') !== (f.type === 'multiselect'))
+    return op === 'has'
+      ? {
+          kind: 'op',
+          message: `has is not allowed on ${f.type} field '${name}'`,
+          hint: 'has works on multiselect fields; use eq or in',
+        }
+      : {
+          kind: 'op',
+          message: `${op} is not allowed on multiselect field '${name}'`,
+          hint: `use ${name}[has]=a,b (any of them) or ${name}[null]=true`,
+        };
   if (f.type === 'bool' && !['eq', 'ne', 'in'].includes(op))
     return {
       kind: 'op',
       message: `${op} is not allowed on bool field '${name}'`,
       hint: 'use eq or ne',
     };
-  for (const v of op === 'in' ? text.split(',') : [text])
+  for (const v of op === 'in' || op === 'has' ? text.split(',') : [text])
     if (filterValue(f, v) === undefined)
       return {
         kind: 'value',

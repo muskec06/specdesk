@@ -8,7 +8,7 @@ fields:
   body: {type: longtext, sample: [Follow the steps below and restart the app., Open Settings and choose the matching page., Contact us when the steps do not help.]}
   category: {type: link, to: category}
   status: {type: select, options: [draft, published], default: draft}
-  tags: {type: text, description: Comma separated, sample: ["account, login", "devices", "email, phone", "data"]}
+  tags: {type: multiselect, options: [login, account, email, phone, printer, data, billing]}
 permissions:
   requester: {ops: [read], where: status=published}
   agent: [read, create, update]

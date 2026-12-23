@@ -41,6 +41,13 @@ export function formatValue(field: Field, value: unknown, o: FormatOptions): str
   return formatRaw(field, value, o).replace(/[\u00a0\u202f]/g, ' ');
 }
 
+/** The labels of a multiselect's values. */
+export const optionLabels = (field: Field, value: unknown, lang: Lang): string[] =>
+  (Array.isArray(value) ? value : [value]).map((v) => {
+    const opt = field.options?.find((x) => x.value === v);
+    return opt ? label(opt.label, lang) : String(v);
+  });
+
 function formatRaw(field: Field, value: unknown, o: FormatOptions): string {
   const { lang } = o;
   switch (field.type) {
@@ -68,10 +75,9 @@ function formatRaw(field: Field, value: unknown, o: FormatOptions): string {
         timeStyle: 'short',
         timeZone: o.timeZone ?? 'UTC',
       }).format(new Date(String(value)));
-    case 'select': {
-      const opt = field.options?.find((x) => x.value === value);
-      return opt ? label(opt.label, lang) : String(value);
-    }
+    case 'select':
+    case 'multiselect':
+      return optionLabels(field, value, lang).join(', ');
     case 'link': {
       const id = String(value);
       return o.titles?.get(`${field.to}:${id}`) ?? id.slice(0, 8);

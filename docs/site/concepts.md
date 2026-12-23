@@ -18,9 +18,15 @@ and `specdesk schema workflow` cover views and workflows.
 
 An object becomes a table with `id`, `tenant_id`, `version` and audit columns added.
 Field types are `text`, `longtext`, `int`, `decimal`, `money`, `bool`, `date`,
-`datetime`, `select`, `link`, `attachment` and `table` (child rows such as order lines).
+`datetime`, `select`, `multiselect`, `link`, `attachment` and `table` (child rows such as order lines).
 Fields can be `required`, have a `default`, be `computed` from an expression
 (`qty * price`, `sum(lines.amount)`, `hours_between(created_at, closed_at)`) or `fetch` a value from a linked record.
+
+A `multiselect` holds several of its `options` (`tags: { type: multiselect, options: [login, email] }`),
+shown as badges and picked with checkboxes. It is a list in the API (`["login"]`) and `login, email` in
+CSV and text. `tags[has]=login,email` finds records with any of them, `tags[null]=true` those with none;
+it is not sorted, grouped or used in expressions. A `text` field with commas can become one: the
+migration splits it and stops at a word that is not an option.
 
 Every record belongs to a tenant: one database serves many companies, and no query can
 reach another tenant's rows.
@@ -83,7 +89,7 @@ permissions:
 
 The rule holds in lists, search, reports, exports, files, live updates and links alike; a row
 outside it is "not found". With `only: own` beside it both must hold; the rows of several roles
-add up. It takes `field=value`, `[ne]`, `[in]`, `[null]` and, on numbers and dates, `[gt]`,
+add up. It takes `field=value`, `[ne]`, `[in]`, `[has]` (multiselect), `[null]` and, on numbers and dates, `[gt]`,
 `[gte]`, `[lt]`, `[lte]`. A created or updated record must still meet the rule (PE004); a
 workflow transition is governed by its roles and may move a record out of the rows. Whoever
 reads a record only through `where` and may not update it sees neither its older values nor

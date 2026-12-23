@@ -2716,104 +2716,104 @@
             }
           },
           {
-            "name": "id",
             "in": "query",
+            "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "record_name",
             "in": "query",
+            "name": "record_name",
             "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_at",
             "in": "query",
+            "name": "created_at",
             "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_by",
             "in": "query",
+            "name": "created_by",
             "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_at",
             "in": "query",
+            "name": "updated_at",
             "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_by",
             "in": "query",
+            "name": "updated_by",
             "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "version",
             "in": "query",
+            "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "full_name",
             "in": "query",
+            "name": "full_name",
             "description": "Equals; also full_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "job_title",
             "in": "query",
+            "name": "job_title",
             "description": "Equals; also job_title[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "email",
             "in": "query",
+            "name": "email",
             "description": "Equals; also email[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "phone",
             "in": "query",
+            "name": "phone",
             "description": "Equals; also phone[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "active",
             "in": "query",
+            "name": "active",
             "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "supplier",
             "in": "query",
+            "name": "supplier",
             "description": "Equals; also supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
@@ -2882,7 +2882,7 @@
           "contact"
         ],
         "summary": "List Contact records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -2930,104 +2930,104 @@
             }
           },
           {
-            "name": "id",
             "in": "query",
+            "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "record_name",
             "in": "query",
+            "name": "record_name",
             "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_at",
             "in": "query",
+            "name": "created_at",
             "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_by",
             "in": "query",
+            "name": "created_by",
             "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_at",
             "in": "query",
+            "name": "updated_at",
             "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_by",
             "in": "query",
+            "name": "updated_by",
             "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "version",
             "in": "query",
+            "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "full_name",
             "in": "query",
+            "name": "full_name",
             "description": "Equals; also full_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "job_title",
             "in": "query",
+            "name": "job_title",
             "description": "Equals; also job_title[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "email",
             "in": "query",
+            "name": "email",
             "description": "Equals; also email[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "phone",
             "in": "query",
+            "name": "phone",
             "description": "Equals; also phone[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "active",
             "in": "query",
+            "name": "active",
             "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "supplier",
             "in": "query",
+            "name": "supplier",
             "description": "Equals; also supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
@@ -4093,112 +4093,112 @@
             }
           },
           {
-            "name": "id",
             "in": "query",
+            "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "record_name",
             "in": "query",
+            "name": "record_name",
             "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_at",
             "in": "query",
+            "name": "created_at",
             "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_by",
             "in": "query",
+            "name": "created_by",
             "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_at",
             "in": "query",
+            "name": "updated_at",
             "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_by",
             "in": "query",
+            "name": "updated_by",
             "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "version",
             "in": "query",
+            "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "item_code",
             "in": "query",
+            "name": "item_code",
             "description": "Equals; also item_code[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "item_name",
             "in": "query",
+            "name": "item_name",
             "description": "Equals; also item_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "unit",
             "in": "query",
+            "name": "unit",
             "description": "Equals; also unit[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "default_supplier",
             "in": "query",
+            "name": "default_supplier",
             "description": "Equals; also default_supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "last_price",
             "in": "query",
+            "name": "last_price",
             "description": "Equals; also last_price[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "description",
             "in": "query",
+            "name": "description",
             "description": "Equals; also description[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "active",
             "in": "query",
+            "name": "active",
             "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
@@ -4267,7 +4267,7 @@
           "item"
         ],
         "summary": "List Item records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -4315,112 +4315,112 @@
             }
           },
           {
-            "name": "id",
             "in": "query",
+            "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "record_name",
             "in": "query",
+            "name": "record_name",
             "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_at",
             "in": "query",
+            "name": "created_at",
             "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_by",
             "in": "query",
+            "name": "created_by",
             "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_at",
             "in": "query",
+            "name": "updated_at",
             "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_by",
             "in": "query",
+            "name": "updated_by",
             "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "version",
             "in": "query",
+            "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "item_code",
             "in": "query",
+            "name": "item_code",
             "description": "Equals; also item_code[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "item_name",
             "in": "query",
+            "name": "item_name",
             "description": "Equals; also item_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "unit",
             "in": "query",
+            "name": "unit",
             "description": "Equals; also unit[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "default_supplier",
             "in": "query",
+            "name": "default_supplier",
             "description": "Equals; also default_supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "last_price",
             "in": "query",
+            "name": "last_price",
             "description": "Equals; also last_price[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "description",
             "in": "query",
+            "name": "description",
             "description": "Equals; also description[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "active",
             "in": "query",
+            "name": "active",
             "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
@@ -5486,144 +5486,144 @@
             }
           },
           {
-            "name": "id",
             "in": "query",
+            "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "record_name",
             "in": "query",
+            "name": "record_name",
             "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_at",
             "in": "query",
+            "name": "created_at",
             "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_by",
             "in": "query",
+            "name": "created_by",
             "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_at",
             "in": "query",
+            "name": "updated_at",
             "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_by",
             "in": "query",
+            "name": "updated_by",
             "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "version",
             "in": "query",
+            "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "supplier",
             "in": "query",
+            "name": "supplier",
             "description": "Equals; also supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "request",
             "in": "query",
+            "name": "request",
             "description": "Equals; also request[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "order_date",
             "in": "query",
+            "name": "order_date",
             "description": "Equals; also order_date[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "delivery_date",
             "in": "query",
+            "name": "delivery_date",
             "description": "Equals; also delivery_date[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "status",
             "in": "query",
+            "name": "status",
             "description": "Equals; also status[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "subtotal",
             "in": "query",
+            "name": "subtotal",
             "description": "Equals; also subtotal[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "tax_total",
             "in": "query",
+            "name": "tax_total",
             "description": "Equals; also tax_total[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "grand_total",
             "in": "query",
+            "name": "grand_total",
             "description": "Equals; also grand_total[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "approved_by",
             "in": "query",
+            "name": "approved_by",
             "description": "Equals; also approved_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "approved_at",
             "in": "query",
+            "name": "approved_at",
             "description": "Equals; also approved_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "notes",
             "in": "query",
+            "name": "notes",
             "description": "Equals; also notes[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
@@ -5692,7 +5692,7 @@
           "purchase_order"
         ],
         "summary": "List Purchase Order records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -5740,144 +5740,144 @@
             }
           },
           {
-            "name": "id",
             "in": "query",
+            "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "record_name",
             "in": "query",
+            "name": "record_name",
             "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_at",
             "in": "query",
+            "name": "created_at",
             "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_by",
             "in": "query",
+            "name": "created_by",
             "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_at",
             "in": "query",
+            "name": "updated_at",
             "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_by",
             "in": "query",
+            "name": "updated_by",
             "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "version",
             "in": "query",
+            "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "supplier",
             "in": "query",
+            "name": "supplier",
             "description": "Equals; also supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "request",
             "in": "query",
+            "name": "request",
             "description": "Equals; also request[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "order_date",
             "in": "query",
+            "name": "order_date",
             "description": "Equals; also order_date[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "delivery_date",
             "in": "query",
+            "name": "delivery_date",
             "description": "Equals; also delivery_date[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "status",
             "in": "query",
+            "name": "status",
             "description": "Equals; also status[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "subtotal",
             "in": "query",
+            "name": "subtotal",
             "description": "Equals; also subtotal[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "tax_total",
             "in": "query",
+            "name": "tax_total",
             "description": "Equals; also tax_total[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "grand_total",
             "in": "query",
+            "name": "grand_total",
             "description": "Equals; also grand_total[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "approved_by",
             "in": "query",
+            "name": "approved_by",
             "description": "Equals; also approved_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "approved_at",
             "in": "query",
+            "name": "approved_at",
             "description": "Equals; also approved_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "notes",
             "in": "query",
+            "name": "notes",
             "description": "Equals; also notes[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
@@ -7119,104 +7119,104 @@
             }
           },
           {
-            "name": "id",
             "in": "query",
+            "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "record_name",
             "in": "query",
+            "name": "record_name",
             "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_at",
             "in": "query",
+            "name": "created_at",
             "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_by",
             "in": "query",
+            "name": "created_by",
             "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_at",
             "in": "query",
+            "name": "updated_at",
             "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_by",
             "in": "query",
+            "name": "updated_by",
             "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "version",
             "in": "query",
+            "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "subject",
             "in": "query",
+            "name": "subject",
             "description": "Equals; also subject[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "request_date",
             "in": "query",
+            "name": "request_date",
             "description": "Equals; also request_date[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "needed_by",
             "in": "query",
+            "name": "needed_by",
             "description": "Equals; also needed_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "status",
             "in": "query",
+            "name": "status",
             "description": "Equals; also status[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "reason",
             "in": "query",
+            "name": "reason",
             "description": "Equals; also reason[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "estimated_total",
             "in": "query",
+            "name": "estimated_total",
             "description": "Equals; also estimated_total[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
@@ -7285,7 +7285,7 @@
           "purchase_request"
         ],
         "summary": "List Purchase Request records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -7333,104 +7333,104 @@
             }
           },
           {
-            "name": "id",
             "in": "query",
+            "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "record_name",
             "in": "query",
+            "name": "record_name",
             "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_at",
             "in": "query",
+            "name": "created_at",
             "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_by",
             "in": "query",
+            "name": "created_by",
             "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_at",
             "in": "query",
+            "name": "updated_at",
             "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_by",
             "in": "query",
+            "name": "updated_by",
             "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "version",
             "in": "query",
+            "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "subject",
             "in": "query",
+            "name": "subject",
             "description": "Equals; also subject[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "request_date",
             "in": "query",
+            "name": "request_date",
             "description": "Equals; also request_date[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "needed_by",
             "in": "query",
+            "name": "needed_by",
             "description": "Equals; also needed_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "status",
             "in": "query",
+            "name": "status",
             "description": "Equals; also status[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "reason",
             "in": "query",
+            "name": "reason",
             "description": "Equals; also reason[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "estimated_total",
             "in": "query",
+            "name": "estimated_total",
             "description": "Equals; also estimated_total[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
@@ -8670,120 +8670,120 @@
             }
           },
           {
-            "name": "id",
             "in": "query",
+            "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "record_name",
             "in": "query",
+            "name": "record_name",
             "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_at",
             "in": "query",
+            "name": "created_at",
             "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_by",
             "in": "query",
+            "name": "created_by",
             "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_at",
             "in": "query",
+            "name": "updated_at",
             "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_by",
             "in": "query",
+            "name": "updated_by",
             "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "version",
             "in": "query",
+            "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "supplier_name",
             "in": "query",
+            "name": "supplier_name",
             "description": "Equals; also supplier_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "tax_id",
             "in": "query",
+            "name": "tax_id",
             "description": "Equals; also tax_id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "email",
             "in": "query",
+            "name": "email",
             "description": "Equals; also email[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "phone",
             "in": "query",
+            "name": "phone",
             "description": "Equals; also phone[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "website",
             "in": "query",
+            "name": "website",
             "description": "Equals; also website[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "address",
             "in": "query",
+            "name": "address",
             "description": "Equals; also address[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "payment_terms_days",
             "in": "query",
+            "name": "payment_terms_days",
             "description": "Equals; also payment_terms_days[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "active",
             "in": "query",
+            "name": "active",
             "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
@@ -8852,7 +8852,7 @@
           "supplier"
         ],
         "summary": "List Supplier records",
-        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
+        "description": "query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset",
         "parameters": [
           {
             "name": "sort",
@@ -8900,120 +8900,120 @@
             }
           },
           {
-            "name": "id",
             "in": "query",
+            "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "record_name",
             "in": "query",
+            "name": "record_name",
             "description": "Equals; also record_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_at",
             "in": "query",
+            "name": "created_at",
             "description": "Equals; also created_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "created_by",
             "in": "query",
+            "name": "created_by",
             "description": "Equals; also created_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_at",
             "in": "query",
+            "name": "updated_at",
             "description": "Equals; also updated_at[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "updated_by",
             "in": "query",
+            "name": "updated_by",
             "description": "Equals; also updated_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "version",
             "in": "query",
+            "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "supplier_name",
             "in": "query",
+            "name": "supplier_name",
             "description": "Equals; also supplier_name[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "tax_id",
             "in": "query",
+            "name": "tax_id",
             "description": "Equals; also tax_id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "email",
             "in": "query",
+            "name": "email",
             "description": "Equals; also email[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "phone",
             "in": "query",
+            "name": "phone",
             "description": "Equals; also phone[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "website",
             "in": "query",
+            "name": "website",
             "description": "Equals; also website[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "address",
             "in": "query",
+            "name": "address",
             "description": "Equals; also address[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "payment_terms_days",
             "in": "query",
+            "name": "payment_terms_days",
             "description": "Equals; also payment_terms_days[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "active",
             "in": "query",
+            "name": "active",
             "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"

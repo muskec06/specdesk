@@ -135,7 +135,8 @@ describe('specdesk schema', () => {
     // → 2660 for the field permissions read and write (faz-17/04b2).
     // → 2900 for tone, icon, sample and logo_dark (faz-18/02c).
     // → 2980 for app icon and offline (faz-18/04, 05).
-    expect(r.stdout.length).toBeLessThan(2980);
+    // → 3040 for multiselect and has (faz-20/04).
+    expect(r.stdout.length).toBeLessThan(3040);
   });
 
   it('describes the view language on request', async () => {
@@ -143,7 +144,7 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const t of ['list', 'form', 'kanban', 'calendar', 'master_detail', 'dashboard'])
       expect(r.stdout).toContain(t);
-    expect(r.stdout.length).toBeLessThan(2840); // +20 roles of menu and pages (20/03), +10 icon (18/02c), +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a), +50 hidden and home (17/04c1), +40 share (18/01)
+    expect(r.stdout.length).toBeLessThan(2870); // +30 has (20/04), +20 roles of menu and pages (20/03), +10 icon (18/02c), +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a), +50 hidden and home (17/04c1), +40 share (18/01)
   });
 
   it('describes what a hook can call', async () => {

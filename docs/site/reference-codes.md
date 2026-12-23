@@ -16,7 +16,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD013 | value not allowed | use one of the allowed values |
 | SD014 | invalid name | use snake_case: a lowercase letter, then lowercase letters, digits or _ (max 63) |
 | SD015 | value out of range | change the value to fit the limit |
-| SD020 | unknown field type | types: text, longtext, int, decimal, money, bool, date, datetime, select, link, table, attachment |
+| SD020 | unknown field type | types: text, longtext, int, decimal, money, bool, date, datetime, select, multiselect, link, table, attachment |
 | SD030 | link target not found | set 'to' to an object of this app or to 'user' |
 | SD031 | duplicate object name | give each object a unique name |
 | SD032 | reserved name | rename it; the platform defines this name itself |
@@ -36,6 +36,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD046 | invalid search field | list text, longtext or select fields of this object (or record_name with naming) |
 | SD047 | invalid row rule | write field=value or field[op]=value joined by &, on fields of the object |
 | SD048 | invalid field permission | read and write list the roles that may see and set the field |
+| SD049 | multiselect option with a comma | write the option without commas and outer spaces; the label may have them |
 
 ## EX — Expressions
 
@@ -181,7 +182,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | Code | Meaning | Hint |
 | --- | --- | --- |
 | QL001 | unknown field | filter and sort on fields listed by 'specdesk schema' |
-| QL002 | unknown operator | operators: eq ne gt gte lt lte in like null |
+| QL002 | unknown operator | operators: eq ne gt gte lt lte in has like null |
 | QL003 | operator not allowed for this field | like works on text fields only |
 | QL004 | invalid value | give a value of the field type |
 | QL005 | invalid paging | limit 1..500, offset \>= 0 |

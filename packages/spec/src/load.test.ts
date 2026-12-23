@@ -245,13 +245,11 @@ describe('link filters', () => {
     expect(ok.model!.objects.find((o) => o.name === 'deal')!.fields[0]!.filter).toBe(
       'active=true&record_name[like]=A',
     );
-    expect(loadSpec(files('actve=true&active[has]=1&x')).diagnostics.map(formatDiagnostic)).toEqual(
-      [
-        "objects/deal.yaml:3 SD044 'actve' is not a field of firm\n  hint: did you mean 'active'?",
-        "objects/deal.yaml:3 SD044 unknown operator 'has'\n  hint: operators: eq, ne, gt, gte, lt, lte, in, like, null",
-        "objects/deal.yaml:3 SD044 'x' is not field=value or field[op]=value\n  hint: operators: eq, ne, gt, gte, lt, lte, in, like, null",
-      ],
-    );
+    expect(loadSpec(files('actve=true&active[is]=1&x')).diagnostics.map(formatDiagnostic)).toEqual([
+      "objects/deal.yaml:3 SD044 'actve' is not a field of firm\n  hint: did you mean 'active'?",
+      "objects/deal.yaml:3 SD044 unknown operator 'is'\n  hint: operators: eq, ne, gt, gte, lt, lte, in, has, like, null",
+      "objects/deal.yaml:3 SD044 'x' is not field=value or field[op]=value\n  hint: operators: eq, ne, gt, gte, lt, lte, in, has, like, null",
+    ]);
   });
 });
 

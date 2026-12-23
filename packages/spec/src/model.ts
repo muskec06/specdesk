@@ -28,7 +28,7 @@ export interface Field {
   write?: string[];
   unique: boolean;
   index: boolean;
-  default?: string | number | boolean;
+  default?: string | number | boolean | string[];
   computed?: string;
   /** `<link>.<field>`: copied from the linked record on save when empty (D-067). */
   fetch?: string;

@@ -71,6 +71,12 @@ function meets(
       const raw = iso(doc[t.field]);
       const empty = raw === null || raw === undefined;
       if (t.op === 'null') return t.value === String(empty);
+      if (f.type === 'multiselect')
+        return (
+          t.op === 'has' &&
+          Array.isArray(raw) &&
+          t.value.split(',').some((x) => (raw as unknown[]).includes(x))
+        );
       const same = (x: string) => {
         const want = filterValue(f, x, ctx);
         if (want === undefined) return undefined;

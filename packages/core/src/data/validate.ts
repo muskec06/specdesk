@@ -170,6 +170,17 @@ function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?
       }
       return [v];
     }
+    case 'multiselect': {
+      if (!Array.isArray(v) || !v.every((x) => typeof x === 'string'))
+        return typeErr('a list of options');
+      const values = (f.options ?? []).map((o) => o.value);
+      const wrong = v.find((x) => !values.includes(x));
+      if (wrong !== undefined)
+        return bad('DV006', `'${wrong}' is not an option of '${f.name}' (${values.join('|')})`);
+      if (f.required && !v.length) return bad('DV001', `'${f.name}' is required`);
+      // One form per choice: options in their order, each once; none is no value.
+      return [v.length ? values.filter((x) => v.includes(x)) : null];
+    }
     case 'int':
     case 'decimal':
     case 'money': {

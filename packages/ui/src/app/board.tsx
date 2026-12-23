@@ -15,6 +15,7 @@ import { listViews } from '../model/views.js';
 import { markColor } from './charts.js';
 import { useApp } from './context.js';
 import { FileThumb } from './file-field.js';
+import { CellText } from './cell-text.js';
 import { FilterBar, ViewTabs } from './list.js';
 
 const without = (m: Record<string, string>, id: string): Record<string, string> =>
@@ -338,7 +339,9 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
                         .map((f) => (
                           <span key={f.field} className="text-xs text-muted">
                             <span className="sr-only">{f.label}: </span>
-                            {f.files ? (
+                            {f.cell ? (
+                              <CellText cell={f.cell} />
+                            ) : f.files ? (
                               <FileThumb
                                 object={vm.object}
                                 id={card.id}

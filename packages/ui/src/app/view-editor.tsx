@@ -214,7 +214,6 @@ export function ViewEditor({
                   key={formKey}
                   view={current.name}
                   settings={listSettings(d.text ?? '', current.name)}
-                  fields={fields}
                   columns={shown}
                   paged={current.type === 'list'}
                   filterFields={condFields(rows, lang)}
@@ -302,7 +301,6 @@ export function ViewEditor({
 function ListForm({
   view,
   settings,
-  fields,
   columns,
   paged,
   filterFields,
@@ -310,7 +308,6 @@ function ListForm({
 }: {
   view: string;
   settings: ListSettings;
-  fields: string[];
   /** What a column can show. */
   columns: string[];
   /** Whether the view has a page size. */
@@ -331,7 +328,7 @@ function ListForm({
       />
       <SortEditor
         sort={settings.sort}
-        fields={fields}
+        fields={filterFields.filter((f) => f.type !== 'multiselect').map((f) => f.name)}
         onChange={(sort) => onOps(listOps(view, settings, { sort }))}
       />
       <div className="flex flex-wrap gap-3">

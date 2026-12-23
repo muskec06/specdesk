@@ -78,7 +78,7 @@ export function RecordCards<R extends CardRow>({
                     <div key={x.column.field} className="min-w-0">
                       <dt className="truncate text-xs text-muted">{x.column.label}</dt>
                       <dd className="line-clamp-2 break-words tabular-nums">
-                        {value?.(r, x.column, x.cell) ?? x.cell.text}
+                        {value?.(r, x.column, x.cell) ?? <CellText cell={x.cell} />}
                       </dd>
                     </div>
                   ))}

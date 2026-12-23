@@ -304,13 +304,22 @@ async function convert(
       const n = v.trim().replace(/\s/g, '');
       return /^-?\d+(\.\d+)?$/.test(n) ? n : bad('a number with a dot for decimals');
     }
-    case 'select': {
-      const opt =
-        f.options?.find((o) => o.value === v.trim()) ??
-        f.options?.find((o) => Object.values(o.label).some((l) => norm(l) === norm(v)));
-      return opt
-        ? opt.value
-        : bad(`an option (${(f.options ?? []).map((o) => o.value).join(', ')})`);
+    case 'select':
+    case 'multiselect': {
+      const one = (x: string): string | DataError => {
+        const opt =
+          f.options?.find((o) => o.value === x.trim()) ??
+          f.options?.find((o) => Object.values(o.label).some((l) => norm(l) === norm(x)));
+        if (opt) return opt.value;
+        const all = (f.options ?? []).map((o) => o.value).join(', ');
+        return new DataError(f.name, 'IM003', `'${x.trim()}' is not an option (${all})`);
+      };
+      if (f.type === 'select') return one(v);
+      const all = v
+        .split(',')
+        .filter((x) => x.trim())
+        .map(one);
+      return all.find((x) => x instanceof DataError) ?? all;
     }
     case 'link':
       return resolveLink(svc, ctx, model, f, v.trim(), links);

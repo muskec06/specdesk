@@ -84,6 +84,7 @@ const EDITED = new Set([
   // Columns of a child table are fields too.
   'field.table.fields',
   ...under('field.select.options', ['value', 'label', 'tone']),
+  ...under('field.multiselect.options', ['value', 'label', 'tone']),
   ...under('page', ['type', 'label', 'blocks', 'header']),
   ...PAGE_SETTINGS.map((k) =>
     ['icon', 'columns', 'roles'].includes(k) ? `page.${k}` : `page.header.${k}`,

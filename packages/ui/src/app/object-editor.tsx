@@ -60,7 +60,7 @@ const WIDE = new Set(['options', 'computed', 'filter', 'accept', 'sample', 'desc
 
 /** A new select, link or table is not complete without its setting: show where it goes. */
 const needsSetting = (r: FieldRow) =>
-  (r.type === 'select' && !r.settings['options']) ||
+  (r.type.endsWith('select') && !r.settings['options']) ||
   (r.type === 'link' && !r.settings['to']) ||
   (r.type === 'table' && !r.children.length);
 
@@ -261,7 +261,7 @@ function FieldsTable({
   const prefix = table ? `${table.name} ` : '';
   // Such a field opens for its setting, and stays open once that is given.
   const openFor = (ref: string, type: string) => {
-    if (['select', 'link', 'table'].includes(type)) onToggle(ref, true);
+    if (['select', 'multiselect', 'link', 'table'].includes(type)) onToggle(ref, true);
   };
   const edit = (row: FieldRow, e: FieldEdit) => {
     if (e.type) openFor(row.ref, e.type);
@@ -636,7 +636,7 @@ function FieldLine({
                   {t('studio.renamedFrom', lang, { name: row.renamedFrom })}
                 </p>
               ) : null}
-              {row.type === 'select' ? <OptionsTable row={row} onOps={onOps} /> : null}
+              {row.type.endsWith('select') ? <OptionsTable row={row} onOps={onOps} /> : null}
               {columns ? <div className="flex w-full flex-col gap-2">{columns}</div> : null}
             </div>
           </td>

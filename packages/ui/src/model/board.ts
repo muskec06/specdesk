@@ -12,7 +12,9 @@ import {
   fmtOf,
   linkTargets,
   loadTitles,
+  objectCell,
   objectDef,
+  type Cell,
   type ViewOptions,
 } from './views.js';
 
@@ -25,7 +27,7 @@ export interface BoardCard {
   href: string;
   title: string;
   /** The view's `card` fields, formatted; attachments also carry their files. */
-  fields: { field: string; label: string; text: string; files?: unknown }[];
+  fields: { field: string; label: string; text: string; files?: unknown; cell?: Cell }[];
   /** Index of the `color_by` option (categorical order) and its label. */
   color?: number;
   /** Meaning of the value, when its field has tones (D-203); used instead of `color`. */
@@ -109,6 +111,9 @@ export function boardView(
         field: f.name,
         label: label(f.label, o.lang),
         text: cell(f, d[f.name], fmt).text,
+        ...(f.type === 'multiselect' && d[f.name]
+          ? { cell: objectCell(def, f, d[f.name], fmt) }
+          : {}),
         ...(f.type === 'attachment' && d[f.name] ? { files: d[f.name] } : {}),
       })),
     };

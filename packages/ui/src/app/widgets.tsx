@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { cn } from '../cn.js';
 import { Checkbox, Input, NativeSelect, Textarea, type InputProps } from '../components/fields.js';
 import { t, type Lang } from '../i18n.js';
+import { Picks } from '../components/picks.js';
 import { LinkPicker } from './link-picker.js';
 
 export const labelClass = (required: boolean) =>
@@ -175,6 +176,18 @@ export function Widget({
             </option>
           ))}
         </NativeSelect>
+      );
+    case 'multiselect':
+      return (
+        <Picks
+          id={id}
+          aria-describedby={common['aria-describedby']}
+          name={ariaLabel ?? label}
+          className="min-h-row"
+          options={options ?? []}
+          value={Array.isArray(value) ? (value as string[]) : []}
+          onChange={onChange}
+        />
       );
     case 'decimal':
     case 'money':

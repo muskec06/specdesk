@@ -350,7 +350,7 @@ export function createRecordService(
         if (!allowed.has(k))
           throw new DataError(`${object}.${field}[${i}].${k}`, 'DA002', `unknown field '${k}'`);
         names.push(k);
-        values.push(v);
+        values.push(stored(v));
       }
       await guard(t, `${object}.${field}[${i}]`, () =>
         tx.query(
@@ -964,7 +964,7 @@ export function createRecordService(
     }
     const { cols, children } = split(object, o, values);
     const sets = [
-      ...cols.map(([k, v]) => sql`${ident(k)} = ${v}`),
+      ...cols.map(([k, v]) => sql`${ident(k)} = ${stored(v)}`),
       sql`version = version + 1`,
       sql`updated_at = now()`,
       sql`updated_by = ${ctx.userId ?? null}`,
@@ -1030,7 +1030,7 @@ export function createRecordService(
           name,
           ctx.userId ?? null,
           ctx.userId ?? null,
-          ...cols.map(([, v]) => v),
+          ...cols.map(([, v]) => stored(v)),
         ];
         await guard(o.table, object, () =>
           tx.query(
@@ -1493,6 +1493,9 @@ function searchRank(c: Condition & { op: 'search' }): Sql {
   const text = c.value.map(escapeLike).join(' ');
   return sql`CASE WHEN ${first}::text ILIKE ${`${text}%`} THEN 0 WHEN ${first}::text ILIKE ${`%${text}%`} THEN 1 ELSE 2 END`;
 }
+
+/** A list (files, options) goes to its JSON column as JSON: the driver would write `{a,b}`. */
+const stored = (v: unknown): unknown => (Array.isArray(v) ? JSON.stringify(v) : v);
 
 function visible(row: Row, extra: readonly string[] = []): Row {
   const out: Row = {};

@@ -37,6 +37,8 @@ export function operatorsFor(type: Field['type']): FilterOp[] {
       return ['like', 'eq', 'ne', 'null'];
     case 'select':
       return ['eq', 'ne', 'in', 'null'];
+    case 'multiselect':
+      return ['has', 'null'];
     case 'bool':
       return ['eq'];
     case 'int':
@@ -194,7 +196,7 @@ export function matches(
   const literal = def ? resolveFilter(def, params(filter), ctx).toString() : filter;
   return parseFilters(literal).every((f) => {
     const v = values[f.field];
-    const empty = v === undefined || v === null || v === '';
+    const empty = v === undefined || v === null || String(v) === '';
     const s = empty ? '' : String(v);
     switch (f.op) {
       case 'null':
@@ -205,6 +207,8 @@ export function matches(
         return s !== f.value;
       case 'in':
         return f.value.split(',').includes(s);
+      case 'has':
+        return Array.isArray(v) && f.value.split(',').some((x) => v.includes(x));
       case 'like':
         return s.toLowerCase().includes(f.value.replace(/\*/g, '').toLowerCase());
       default: {

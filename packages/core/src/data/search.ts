@@ -26,6 +26,8 @@ export interface SearchGroup {
 
 export const SEARCH_LIMIT = { default: 5, max: 20 } as const;
 const MATCH_TEXT = 80;
+/** A search field's value as text; the options of a multiselect as `a, b`. */
+const textOf = (v: unknown): string => (Array.isArray(v) ? v.join(', ') : String(v ?? ''));
 
 /**
  * Searches every readable object that has search fields; objects without a hit are left
@@ -75,14 +77,8 @@ export async function searchApp(
         const hit: SearchHit = { id: d.id, title, record_name: d.record_name };
         const t = title.toLowerCase();
         if (!parts.some((w) => t.includes(w))) {
-          const f = fields.find((x) =>
-            parts.some((w) =>
-              String(d[x] ?? '')
-                .toLowerCase()
-                .includes(w),
-            ),
-          );
-          if (f) hit.match = { field: f, text: String(d[f]).slice(0, MATCH_TEXT) };
+          const f = fields.find((x) => parts.some((w) => textOf(d[x]).toLowerCase().includes(w)));
+          if (f) hit.match = { field: f, text: textOf(d[f]).slice(0, MATCH_TEXT) };
         }
         return hit;
       });

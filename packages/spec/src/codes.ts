@@ -56,7 +56,7 @@ export const CODES = {
   },
   SD020: {
     title: 'unknown field type',
-    hint: 'types: text, longtext, int, decimal, money, bool, date, datetime, select, link, table, attachment',
+    hint: 'types: text, longtext, int, decimal, money, bool, date, datetime, select, multiselect, link, table, attachment',
     explain:
       "The field type is not known. Use one of the listed types; run 'specdesk schema' for the keys each type accepts.\nExample: 'type: string' -> 'type: text'",
   },
@@ -167,6 +167,12 @@ export const CODES = {
     hint: 'read and write list the roles that may see and set the field',
     explain:
       "A field's read and write name roles, among those the object's permissions let in. What a role cannot read must not reach it through a computed or fetched field, the title, the record name or a notice.\nExample: internal_notes: { type: longtext, read: [agent, lead] }; priority: { type: select, options: [low, high], default: low, write: [agent] }",
+  },
+  SD049: {
+    title: 'multiselect option with a comma',
+    hint: 'write the option without commas and outer spaces; the label may have them',
+    explain:
+      "Filters, imports and exports write several values as a,b, so an option value of a multiselect has no comma.\nExample: options: ['a, b'] -> options: [{value: a_b, label: 'a, b'}]",
   },
   SD045: {
     title: 'invalid fetch',

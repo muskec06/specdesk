@@ -74,10 +74,9 @@ export function parseFields(spec: string): CompactField[] | string[] {
         );
       if (type === 'link' && !to) return bad('link needs a target', `write ${name}:link>object`);
       if (type !== 'link' && to) return bad(`'>' is only for links`, `write ${name}:link>${to}`);
-      if (type === 'select' && !opts)
-        return bad('select needs options', `write ${name}:select=a|b`);
-      if (type !== 'select' && opts)
-        return bad(`'=' is only for selects`, `write ${name}:select=${opts}`);
+      const choice = type === 'select' || type === 'multiselect';
+      if (choice && !opts) return bad('select needs options', `write ${name}:select=a|b`);
+      if (!choice && opts) return bad(`'=' is only for selects`, `write ${name}:select=${opts}`);
       if (out.some((f) => f.name === name)) return bad(`'${name}' twice`, 'one entry per field');
       out.push({
         name,
@@ -111,7 +110,7 @@ export function objectYaml(
     const keys = [`type: ${f.type}`];
     if (f.to) keys.push(`to: ${f.to}`);
     if (f.options) keys.push(`options: [${f.options.join(', ')}]`);
-    if (f.options) keys.push(`default: ${f.options[0]}`);
+    if (f.options && f.type === 'select') keys.push(`default: ${f.options[0]}`);
     if (f.required) keys.push('required: true');
     lines.push(`  ${f.name}: { ${keys.join(', ')} }`);
   }

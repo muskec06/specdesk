@@ -59,7 +59,9 @@ import { WidgetView } from './component-view.js';
 import { useApp } from './context.js';
 import { ImportDialog } from './import-dialog.js';
 import { FileThumb } from './file-field.js';
+import { Picks } from '../components/picks.js';
 import { usePhone } from './phone.js';
+import { CellText } from './cell-text.js';
 import { RecordCards } from './record-cards.js';
 import { ColumnChooser, ResizeHandle } from './columns.js';
 import { BulkBar, SavedFilters } from './list-tools.js';
@@ -175,6 +177,7 @@ export function FilterBar({
   const [op, setOp] = useState<FilterOp>(ops[0] ?? 'eq');
   const [value, setValue] = useState('');
   const [many, setMany] = useState<string[]>([]);
+  const several = op === 'in' || op === 'has';
 
   const pickField = (name: string) => {
     setField(name);
@@ -189,7 +192,7 @@ export function FilterBar({
     setMany([]);
   };
   const raw = (): string => {
-    if (op === 'in') return many.join(',');
+    if (several) return many.join(',');
     if (def0?.type === 'datetime' && value) {
       const d = new Date(value);
       return Number.isNaN(d.getTime()) ? value : d.toISOString();
@@ -218,19 +221,23 @@ export function FilterBar({
   );
   let editor;
   if (op === 'null' || def0?.type === 'bool') editor = yesNo;
+  else if (def0?.options && several)
+    editor = (
+      <Picks
+        name={t('list.value', lang)}
+        options={def0.options.map((o) => ({ value: o.value, label: label(o.label, lang) }))}
+        value={many}
+        onChange={setMany}
+      />
+    );
   else if (def0?.options) {
     editor = (
       <NativeSelect
         aria-label={t('list.value', lang)}
-        multiple={op === 'in'}
-        value={op === 'in' ? many : value}
-        onChange={(e) =>
-          op === 'in'
-            ? setMany([...e.target.selectedOptions].map((o) => o.value))
-            : setValue(e.target.value)
-        }
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
       >
-        {op === 'in' ? null : <option value="">{t('select.placeholder', lang)}</option>}
+        <option value="">{t('select.placeholder', lang)}</option>
         {def0.options.map((o) => (
           <option key={o.value} value={o.value}>
             {label(o.label, lang)}
@@ -339,6 +346,9 @@ export function FilterBar({
   );
 }
 
+/** A list of values has no order (the API refuses it too). */
+const sortable = (c: Column) => c.type !== 'multiselect';
+
 function CellView({
   column,
   cell,
@@ -398,7 +408,7 @@ function CellView({
   }
   if (column.type === 'select' && cell.text)
     return <Badge tone={cell.tone ?? 'neutral'}>{cell.text}</Badge>;
-  return <>{cell.text}</>;
+  return <CellText cell={cell} />;
 }
 
 function Skeleton() {
@@ -598,7 +608,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   const selected = Object.keys(selection).length;
   /** Sorting without column headers (phone); of several keys the first one shows. */
   const sortKey = new URLSearchParams(sorted).get('sort')?.split(',')[0] ?? '';
-  const sort = (vm?.columns ?? []).flatMap((c) =>
+  const sort = (vm?.columns ?? []).filter(sortable).flatMap((c) =>
     (['asc', 'desc'] as const).map((dir) => ({
       key: dir === 'asc' ? c.field : `-${c.field}`,
       text: `${c.label} ${dir === 'asc' ? '↑' : '↓'}`,
@@ -735,7 +745,8 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                         >
                           <button
                             type="button"
-                            className="inline-flex items-center gap-1 hover:text-text"
+                            className="inline-flex items-center gap-1 enabled:hover:text-text"
+                            disabled={!sortable(c)}
                             onClick={() => go(toggleSort(sorted, c.field, !viewSort))}
                           >
                             {c.label}

@@ -3,7 +3,7 @@ import type { ObjectDef } from './model.js';
 import type { FieldType } from './schema.js';
 
 /** Field types `q=` can search. */
-export const SEARCH_TYPES: readonly FieldType[] = ['text', 'longtext', 'select'];
+export const SEARCH_TYPES: readonly FieldType[] = ['text', 'longtext', 'select', 'multiselect'];
 
 /**
  * Columns `q=` searches (faz-16/01): the spec's `search`, else the title field, the record name

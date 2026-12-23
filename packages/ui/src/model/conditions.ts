@@ -40,6 +40,7 @@ export interface CondField {
 }
 
 const NUMBERS = ['int', 'decimal', 'money'];
+const OPTIONS = ['select', 'multiselect'];
 const DATES = ['date', 'datetime'];
 
 /** Fields of an object a condition can name; tables and attachments cannot be compared. */
@@ -55,7 +56,7 @@ export function condFields(rows: FieldRow[], lang: Lang, system = true): CondFie
       name: r.name,
       label: r.label || r.labelFallback || r.name,
       type: r.type,
-      ...(r.type === 'select' ? { options: r.optionItems.map(optionOf) } : {}),
+      ...(OPTIONS.includes(r.type) ? { options: r.optionItems.map(optionOf) } : {}),
       ...(r.settings['to'] ? { to: r.settings['to'] } : {}),
     }));
   if (!system) return own;
@@ -78,11 +79,21 @@ export const refFields = (rows: FieldRow[], self: string, lang: Lang): CondField
   );
 
 const kind = (type: string) =>
-  NUMBERS.includes(type) ? 'number' : DATES.includes(type) ? type : type === 'link' ? type : 'text';
+  NUMBERS.includes(type)
+    ? 'number'
+    : DATES.includes(type) || type === 'link' || type === 'multiselect'
+      ? type
+      : 'text';
 
 /** Those of `refs` whose value fits `f`. */
 export const fittingRefs = (f: CondField, refs: CondField[]): CondField[] =>
-  refs.filter((r) => r.name !== f.name && kind(r.type) === kind(f.type) && r.to === f.to);
+  refs.filter(
+    (r) =>
+      r.name !== f.name &&
+      r.type !== 'multiselect' &&
+      kind(r.type) === kind(f.type) &&
+      r.to === f.to,
+  );
 
 /** Comparisons offered for a field; `now` stays in the list even if it is an unusual one. */
 export function condOps(
@@ -93,6 +104,7 @@ export function condOps(
   const pick = (): FilterOp[] => {
     if (!f) return ['eq', 'ne', 'null'];
     if (f.type === 'bool') return ['eq'];
+    if (f.type === 'multiselect') return o.syntax === 'query' ? ['has', 'null'] : ['null'];
     if (NUMBERS.includes(f.type) || DATES.includes(f.type))
       return ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'null'];
     if (f.type === 'link')

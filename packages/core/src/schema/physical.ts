@@ -34,6 +34,8 @@ export interface Column {
   fill?: string;
   /** Computed field expression (D-066); a change makes the migration recompute stored values. */
   computed?: string;
+  /** Options of a multiselect (a JSON list of texts); migrations turn text into one and back. */
+  list?: string[];
 }
 
 export interface Index {
@@ -107,6 +109,7 @@ function sqlType(f: Field): string {
     case 'link':
       return 'uuid';
     case 'attachment':
+    case 'multiselect':
       return 'jsonb';
     case 'table':
       throw new Error('table fields have no column');
@@ -126,6 +129,11 @@ function checkExpr(f: Field): string | undefined {
   if (f.type === 'select' && f.options) {
     parts.push(`${c} IN (${f.options.map((o) => literal(o.value)).join(', ')})`);
   }
+  if (f.type === 'multiselect' && f.options) {
+    parts.push(
+      `jsonb_typeof(${c}) = 'array' AND ${c} <@ ${literal(JSON.stringify(f.options.map((o) => o.value)))}::jsonb`,
+    );
+  }
   return parts.length ? parts.join(' AND ') : undefined;
 }
 
@@ -135,6 +143,7 @@ function fillValue(f: Field): string | undefined {
   if (f.type === 'date' && d === 'today') return 'CURRENT_DATE';
   if (f.type === 'datetime' && d === 'now') return 'now()';
   if (typeof d === 'string') return literal(d);
+  if (Array.isArray(d)) return `${literal(JSON.stringify(d))}::jsonb`;
   return String(d);
 }
 
@@ -145,6 +154,7 @@ function fieldColumn(table: string, f: Field): Column {
     nullable: !f.required || f.computed !== undefined,
     system: false,
   };
+  if (f.type === 'multiselect') col.list = (f.options ?? []).map((o) => o.value);
   if (f.renamed_from !== undefined) col.renamedFrom = f.renamed_from;
   if (f.computed !== undefined) col.computed = f.computed;
   const fill = fillValue(f);

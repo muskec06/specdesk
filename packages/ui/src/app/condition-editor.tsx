@@ -2,7 +2,8 @@
 /** A filter or condition as lines of field, comparison and value (faz-19/03c). */
 import { useState } from 'react';
 import { Button } from '../components/button.js';
-import { Checkbox, Input, NativeSelect } from '../components/fields.js';
+import { Input, NativeSelect } from '../components/fields.js';
+import { Picks } from '../components/picks.js';
 import { t } from '../i18n.js';
 import {
   condOps,
@@ -169,7 +170,11 @@ function Line({
     const op = o as FilterOp;
     // Keep the value between comparisons that take the same kind of one.
     const single = c.op !== 'null' && !c.value.includes(',');
-    const keep = c.op !== 'null' && (single || op === 'in') && c.op !== 'like' && op !== 'like';
+    const keep =
+      c.op !== 'null' &&
+      (single || op === 'in' || op === 'has') &&
+      c.op !== 'like' &&
+      op !== 'like';
     set({ op, value: keep ? c.value : firstValue(f, op) });
   };
   return (
@@ -265,7 +270,8 @@ function Value({
         <option value="false">{t('value.no', lang)}</option>
       </NativeSelect>
     );
-  if (f?.options && op === 'in') return <Many name={name} c={c} f={f} onChange={onChange} />;
+  if (f?.options && (op === 'in' || op === 'has'))
+    return <Many name={name} c={c} f={f} onChange={onChange} />;
   const source = op === 'in' || op === 'like' ? '' : sourceOf(value);
   const date = f?.type === 'date' || f?.type === 'datetime';
   const sources = [
@@ -331,25 +337,13 @@ function Many({
     ...now.filter((v) => !known.has(v)).map((v) => ({ value: v, label: v })),
   ];
   return (
-    <div role="group" aria-label={name} className="flex flex-wrap gap-2">
-      {all.map((o) => (
-        <label key={o.value} className="flex items-center gap-1">
-          <Checkbox
-            aria-label={`${name} ${o.label}`}
-            checked={now.includes(o.value)}
-            onCheckedChange={(v) =>
-              onChange(
-                all
-                  .map((x) => x.value)
-                  .filter((x) => (x === o.value ? v === true : now.includes(x)))
-                  .join(','),
-              )
-            }
-          />
-          {o.label}
-        </label>
-      ))}
-    </div>
+    <Picks
+      name={name}
+      prefix={`${name} `}
+      options={all}
+      value={now}
+      onChange={(v) => onChange(v.join(','))}
+    />
   );
 }
 

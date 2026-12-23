@@ -126,7 +126,13 @@ try {
   await page.getByText('bolt.png uploaded.').waitFor();
   const preview = page.getByRole('img', { name: 'Preview of bolt.png' });
   await preview.waitFor();
-  if (!(await preview.evaluate((img) => img.complete && img.naturalWidth === 1)))
+  // The element is there before its bytes are: decode waits for them.
+  if (
+    !(await preview.evaluate(async (img) => {
+      await img.decode().catch(() => undefined);
+      return img.naturalWidth === 1;
+    }))
+  )
     throw new Error('uploaded image did not load');
   await page.screenshot({ path: `${out}/11-attachment.png` });
   step('uploaded an image');

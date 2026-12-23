@@ -98,7 +98,7 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
         ? `'${n}' is computed`
         : forSet && n === wf.field
           ? `'${n}' is the workflow field; use 'to'`
-          : forSet && (f.def.type === 'table' || f.def.type === 'attachment')
+          : forSet && ['table', 'attachment', 'multiselect'].includes(f.def.type)
             ? `a ${f.def.type} field cannot be set`
             : undefined;
     if (bad) {

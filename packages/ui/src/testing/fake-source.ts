@@ -167,6 +167,10 @@ function filtered(rows: DocLike[], p: URLSearchParams, search: string[] = []): D
           return t.toLowerCase().includes(v.toLowerCase());
         case 'ne':
           return t !== v;
+        case 'has':
+          return (
+            Array.isArray(r[field]) && v.split(',').some((x) => (r[field] as string[]).includes(x))
+          );
         case 'in':
           return v.split(',').includes(t);
         case 'gt':

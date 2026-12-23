@@ -399,8 +399,13 @@ function checkLinkFilter(
         `'${refName}' is ${d.fetch === undefined ? 'computed' : 'fetched'} on save`,
         'refer to a field the user fills',
       );
-    else if (op === 'null' || op === 'in' || op === 'like')
-      bad(`{${refName}} does not work with [${op}]`, 'use eq, ne, gt, gte, lt or lte');
+    else if (op === 'null' || op === 'in' || op === 'like' || f.type === 'multiselect')
+      bad(
+        f.type === 'multiselect'
+          ? `{${refName}} does not work on multiselect field '${name}'`
+          : `{${refName}} does not work with [${op}]`,
+        f.type === 'multiselect' ? 'name the options: [has]=a,b' : 'use eq, ne, gt, gte, lt or lte',
+      );
     else if (kindOf(d.type) !== kindOf(f.type) || d.to !== to)
       bad(
         `'${refName}' (${d.to ? `link to ${d.to}` : d.type}) cannot match ${def.to}.${name} (${to ? `link to ${to}` : f.type})`,
@@ -515,18 +520,21 @@ function checkFieldValues(src: SourceFile, path: PathSeg[], def: FieldInput): vo
       `scale ${def.scale} is greater than precision ${def.precision ?? 38}`,
     );
   }
-  if (def.type === 'select') {
+  if (def.type === 'select' || def.type === 'multiselect') {
     const values = def.options.map((o) => (typeof o === 'string' ? o : o.value));
     const seen = new Set<string>();
     values.forEach((val, i) => {
       if (seen.has(val)) src.diag('SD033', [...path, 'options', i], `duplicate option '${val}'`);
       seen.add(val);
+      // Filters and spreadsheets write several values as a,b.
+      if (def.type === 'multiselect' && (val.includes(',') || val !== val.trim()))
+        src.diag('SD049', [...path, 'options', i], `option '${val}' has a comma or outer space`);
     });
-    if (def.default !== undefined && !seen.has(def.default)) {
-      src.diag('SD034', [...path, 'default'], `default '${def.default}' is not an option`, {
-        hint: didYouMean(def.default, values) ?? `options: ${values.join(', ')}`,
-      });
-    }
+    for (const one of [def.default ?? []].flat())
+      if (!seen.has(one))
+        src.diag('SD034', [...path, 'default'], `default '${one}' is not an option`, {
+          hint: didYouMean(one, values) ?? `options: ${values.join(', ')}`,
+        });
   }
 }
 
@@ -736,7 +744,8 @@ function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
         );
         continue;
       }
-      if (exprTypeOf(tf.def.type) !== exprTypeOf(f.def.type))
+      const kind = (t: FieldType) => (t === 'multiselect' ? t : exprTypeOf(t));
+      if (kind(tf.def.type) !== kind(f.def.type))
         bad(`${link.def.to}.${targetField} is ${tf.def.type}, '${f.name}' is ${f.def.type}`);
     }
   };
@@ -946,7 +955,11 @@ function checkRowRule(
       continue;
     }
     const f = info.type === 'system' ? SYSTEM_FILTER_FIELDS[name]! : { ...info, type: info.type };
-    if (!['eq', 'ne', 'in', 'null'].includes(op) && !(RANGES.has(op) && RANGE_TYPES.has(f.type))) {
+    if (
+      !['eq', 'ne', 'in', 'null'].includes(op) &&
+      !(RANGES.has(op) && RANGE_TYPES.has(f.type)) &&
+      f.type !== 'multiselect'
+    ) {
       bad(
         `a row rule cannot use [${op}] on ${f.type} field '${name}'`,
         'use eq, ne, in or null; gt, gte, lt and lte on numbers and dates',
@@ -1030,7 +1043,7 @@ function checkNaming(o: ParsedObject): void {
     Object.entries(o.def.fields)
       .filter(([, v]) => {
         const t = isPlainObject(v) ? v['type'] : v;
-        return t !== 'table' && t !== 'attachment';
+        return t !== 'table' && t !== 'attachment' && t !== 'multiselect';
       })
       .map(([k]) => k),
   );
@@ -1093,7 +1106,7 @@ function canonicalField(f: ParsedField): Field {
   };
   const target = out as unknown as Record<string, unknown>;
   for (const k of FIELD_KEYS) if (d[k] !== undefined) target[k] = d[k];
-  if (d.type === 'select') {
+  if (d.type === 'select' || d.type === 'multiselect') {
     out.options = d.options.map((o) =>
       typeof o === 'string'
         ? { value: o, label: { en: humanize(o) } }
@@ -1103,6 +1116,9 @@ function canonicalField(f: ParsedField): Field {
             ...(o.tone ? { tone: o.tone } : {}),
           },
     );
+    const list = out.default;
+    if (Array.isArray(list))
+      out.default = out.options.map((o) => o.value).filter((v) => list.includes(v));
   }
   if (d.type === 'attachment') {
     out.accept = d.accept ?? [];
