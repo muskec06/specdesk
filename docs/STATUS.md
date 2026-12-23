@@ -52,7 +52,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 ## Latest handoff notes
 
-### faz-21/02b — done (beda287)
+### faz-21/02b — done (beda287, c0283d2)
 
 - Has: `UndoProvider`/`useUndo` (ui app/undo.tsx), `/<object>/_deleted` (app/trash.tsx, model/trash.ts `loadDeleted`, `restoreProblems`), source `deleted`/`restore`, `renderDeleted`, `keep_deleted` in the studio's app settings
 - Next step uses: nothing from here; UI code is at 333.2 of 340 KB, so trim before adding screens
