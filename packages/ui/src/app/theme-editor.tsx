@@ -66,6 +66,7 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
             </NativeSelect>
             <Input
               aria-label={t('studio.themeHex', lang)}
+              data-text="color"
               placeholder="#rrggbb"
               defaultValue={theme.accent && !preset ? theme.accent : ''}
               onBlur={(e) => e.target.value.trim() && set('accent', e.target.value)}
@@ -89,6 +90,7 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
         <label className="flex flex-col gap-1 text-sm">
           {t('studio.theme.logo', lang)}
           <Input
+            data-text="asset"
             placeholder="assets/logo.svg"
             defaultValue={theme.logo ?? ''}
             onBlur={(e) => set('logo', e.target.value)}
@@ -97,6 +99,7 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
         <label className="flex flex-col gap-1 text-sm">
           {t('studio.theme.logo_dark', lang)}
           <Input
+            data-text="asset"
             placeholder="assets/logo-dark.svg"
             defaultValue={theme.logo_dark ?? ''}
             onBlur={(e) => set('logo_dark', e.target.value)}
@@ -105,6 +108,7 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
         <label className="flex flex-col gap-1 text-sm">
           {t('studio.theme.icon', lang)}
           <Input
+            data-text="asset"
             placeholder="assets/icon.png"
             defaultValue={theme.icon ?? ''}
             onBlur={(e) => set('icon', e.target.value)}

@@ -133,6 +133,7 @@ export function SourceEditor({ path, checked }: { path: string; checked: StudioD
         </p>
       ) : null}
       <textarea
+        data-text="yaml"
         ref={area}
         aria-label={t('studio.yaml', lang, { path })}
         value={text}

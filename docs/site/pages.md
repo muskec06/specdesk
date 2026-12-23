@@ -159,8 +159,10 @@ component as a `widget`). See [App components](components.md).
 
 The studio page editor (**Pages → <page>**) edits the layout too:
 
-- **Page layout** sets the columns, subtitle, band, cover and header actions. Actions are
-  written as `label | /route` lines.
+- **Page layout** sets the columns, subtitle, band, cover and header actions.
+- Links, header actions and pictures are rows. **Add link to…** lists the pages, objects and
+  views of the app and a new record of each object; **Another address…** takes a filtered list
+  like `/order?status=open`.
 - Each kpi, chart and list card has `span`, `span_md` and `card`.
 - Fields, views and measures are picked from what the block's object has; a goal is a number or
   a measure.

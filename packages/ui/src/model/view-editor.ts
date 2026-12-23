@@ -8,6 +8,8 @@ import { label as i18nLabel, type Lang } from '../i18n.js';
 import {
   labelOps,
   labelText,
+  plainText,
+  textMap,
   type FieldRow,
   type LabelText,
   type PatchOp,
@@ -812,15 +814,7 @@ export function measureLabel(
   lang: Lang,
 ): ReportMeasureSetting {
   const v = value.trim();
-  const old: Record<string, string> =
-    typeof m.label === 'object' ? m.label : m.label ? { en: m.label } : {};
-  const base = Object.fromEntries(Object.entries({ ...old, [lang]: v }).filter(([, x]) => x));
-  const keys = Object.keys(base);
-  const label = !keys.length
-    ? undefined
-    : keys.length === 1 && keys[0] === 'en'
-      ? base['en']
-      : base;
+  const label = plainText({ ...textMap(m.label), [lang]: v });
   return { measure: m.measure, ...(label ? { label } : {}) };
 }
 

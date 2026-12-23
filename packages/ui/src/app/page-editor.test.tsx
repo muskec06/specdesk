@@ -6,14 +6,21 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  addActionOps,
   addBlockOps,
+  addLinkOps,
   blockOps,
+  linkOps,
+  linkTargets,
   moveBlockOps,
   newPageOps,
   pageNames,
   removePageOps,
   pageOf,
   pageOps,
+  pictureListOps,
+  pictureOps,
+  removeActionOps,
   removeBlockOps,
   removeRowOps,
   renderPage,
@@ -53,7 +60,7 @@ describe('page editor model', () => {
       span: '',
     });
     expect(home.blocks[2]!.maps).toEqual(['label']);
-    expect(home.blocks[1]!.maps).toEqual(['links.0', 'links.1', 'links.2']);
+    expect(home.blocks[1]!.links!.map((l) => l.text.labelMap)).toEqual([true, true, true]);
     expect(pageOf(appYaml, 'nope')).toBeUndefined();
   });
 
@@ -73,23 +80,48 @@ describe('page editor model', () => {
     expect(blockOps('home', home.blocks[0]!, 'text', '# Buying', 'en')).toEqual([
       { at: 'pages.home.blocks.0.text.en', set: '# Buying' },
     ]);
-    const links = home.blocks[1]!;
-    expect(
-      blockOps(
-        'home',
-        links,
-        'links',
-        'Talep | /purchase_request/new\nAcil talep | /purchase_request/new?reason=Urgent',
-        'tr',
-      ),
-    ).toEqual([
+  });
+
+  it('edits links and page actions as rows (faz-21/05)', () => {
+    const [first] = home.blocks[1]!.links!;
+    expect(linkOps(first!, { label: 'Talep' }, 'tr')).toEqual([
       { at: 'pages.home.blocks.1.links.0.label.tr', set: 'Talep' },
-      { at: 'pages.home.blocks.1.links.2', remove: true },
     ]);
-    expect(
-      blockOps('home', links, 'links', `${links.settings['links']}\nItems | /item`, 'tr'),
-    ).toEqual([{ at: 'pages.home.blocks.1.links.-', set: { label: 'Items', to: '/item' } }]);
-    expect(blockOps('home', links, 'links', 'no route')).toMatch(/label \| \/route/);
+    expect(linkOps(first!, { to: '/item' })).toEqual([
+      { at: 'pages.home.blocks.1.links.0.to', set: '/item' },
+    ]);
+    expect(linkOps(first!, { to: first!.to })).toEqual([]);
+    const targets = linkTargets(model, 'tr');
+    const link = (to: string) => targets.find((x) => x.to === to)!.link;
+    expect(link('/p/home').label).toEqual({ en: 'Home', tr: 'Ana sayfa' });
+    expect(link('/item/new').label).toEqual({ en: 'New Item', tr: 'Yeni Malzeme' });
+    expect(targets.map((x) => x.to)).toEqual(
+      expect.arrayContaining(['/p/overview', '/item', '/purchase_order/views/board']),
+    );
+    expect(addLinkOps(home.blocks[1]!, link('/item'))).toEqual([
+      { at: 'pages.home.blocks.1.links.-', set: link('/item') },
+    ]);
+    const to = { label: 'New', to: '/item/new' };
+    // No header yet, a header without actions, and one that has some.
+    expect(addActionOps(home, to)).toEqual([{ at: 'pages.home.header', set: { actions: [to] } }]);
+    expect(overview.actions.length).toBeGreaterThan(0);
+    expect(addActionOps(overview, to)).toEqual([
+      { at: 'pages.overview.header.actions.-', set: to },
+    ]);
+    const page = (header: string) => pageOf(`pages:\n  p:\n    header: ${header}\n`, 'p')!;
+    expect(addActionOps(page('{ subtitle: Hi }'), to)).toEqual([
+      { at: 'pages.p.header.actions', set: [to] },
+    ]);
+    const one = '{ label: New, to: /item/new }';
+    expect(removeActionOps(page(`{ actions: [${one}] }`), 0)).toEqual([
+      { at: 'pages.p.header', remove: true },
+    ]);
+    expect(removeActionOps(page(`{ band: true, actions: [${one}] }`), 0)).toEqual([
+      { at: 'pages.p.header.actions', remove: true },
+    ]);
+    expect(removeActionOps(page(`{ actions: [${one}, ${one}] }`), 1)).toEqual([
+      { at: 'pages.p.header.actions.1', remove: true },
+    ]);
   });
 
   it('adds, moves and removes blocks and pages', () => {
@@ -175,9 +207,6 @@ describe('page editor model', () => {
     expect(pageOps(home, 'band', 'true')).toEqual([
       { at: 'pages.home.header', set: { band: true } },
     ]);
-    expect(pageOps(home, 'actions', 'New | /item/new')).toEqual([
-      { at: 'pages.home.header', set: { actions: [{ label: 'New', to: '/item/new' }] } },
-    ]);
   });
 });
 
@@ -225,12 +254,17 @@ describe('picture block settings (faz-12/03b)', () => {
     expect(groups!.settings['images']).toBe(
       'assets/catalog/pieces.svg\nassets/catalog/bulk.svg\nassets/catalog/services.svg',
     );
-    // Entries keep their alt and link by position; extra lines add, missing lines remove.
-    expect(
-      blockOps('catalog', groups!, 'images', 'assets/catalog/pieces.svg\nassets/x.png'),
-    ).toEqual([
-      { at: 'pages.catalog.blocks.1.gallery.images.1.src', set: 'assets/x.png' },
-      { at: 'pages.catalog.blocks.1.gallery.images.2', remove: true },
+    const at = 'pages.catalog.blocks.1.gallery.images';
+    expect(pictureOps(groups!, 1, { src: 'assets/x.png' })).toEqual([
+      { at: `${at}.1.src`, set: 'assets/x.png' },
+    ]);
+    expect(pictureListOps(groups!, { remove: 2 })).toEqual([{ at: `${at}.2`, remove: true }]);
+    expect(pictureListOps(groups!, { move: 2, by: -1 })).toEqual([{ at: `${at}.2`, move: -1 }]);
+    expect(pictureListOps(groups!, { add: ' assets/x.png ' })).toEqual([
+      { at: `${at}.-`, set: { src: 'assets/x.png' } },
+    ]);
+    expect(pictureListOps(photos!, { add: 'assets/x.png' })).toEqual([
+      { at: 'pages.catalog.blocks.2.gallery.images', set: [{ src: 'assets/x.png' }] },
     ]);
     expect(blockOps('catalog', photos!, 'limit', '4')).toEqual([
       { at: 'pages.catalog.blocks.2.gallery.limit', set: 4 },
@@ -284,9 +318,10 @@ describe('component block settings (faz-12/04a)', () => {
 });
 
 describe('page editor screen', () => {
-  function setup(files: Record<string, string>, path: string) {
+  function setup(files: Record<string, string>, path: string, ahead?: SpecModel) {
     const source = fakeSource({
       model,
+      ...(ahead ? { studioModel: ahead } : {}),
       roles: ['buyer'],
       signedIn: true,
       studio: { ok: true, summary: 'ok purchasing', diagnostics: [] },
@@ -298,6 +333,44 @@ describe('page editor screen', () => {
     });
     render(<App source={source} initialPath={path} />);
   }
+
+  it('picks screens for links, and fields that are saved but not applied (faz-21/05)', async () => {
+    const files = { 'views/_app.yaml': appYaml };
+    const item = model.objects.find((o) => o.name === 'item')!;
+    const shelf = { ...item.fields.find((f) => f.type === 'select')!, name: 'shelf' };
+    const ahead = {
+      ...model,
+      objects: [
+        ...model.objects.map((o) => (o === item ? { ...o, fields: [...o.fields, shelf] } : o)),
+        { ...item, name: 'crate', label: { en: 'Crate' } },
+      ],
+    } as SpecModel;
+    setup(files, '/studio/page/home', ahead);
+    const blocks = await screen.findByRole('region', { name: 'Blocks' });
+    const pick = async (name: string, option: string) => {
+      const box = await within(blocks).findByRole('combobox', { name });
+      await waitFor(() => expect(box.closest('fieldset')?.disabled ?? false).toBe(false));
+      await userEvent.selectOptions(within(blocks).getByRole('combobox', { name }), option);
+    };
+    await pick('Block 2 (links) links: Add link to…', 'New Crate');
+    await pick('Block 2 (links) links 4 Opens', '/p/overview');
+    // An address the pickers do not know is typed.
+    const address = within(blocks).getByLabelText('Block 2 (links) links 2 Opens address');
+    expect((address as HTMLInputElement).value).toBe('/purchase_request/new?reason=Urgent');
+    await pick('Block kind', 'chart');
+    await pick('Add block for…', 'item');
+    await pick('Block 6 (chart) group', 'shelf');
+    await waitFor(() =>
+      expect(within(blocks).getByLabelText('Preview').textContent).toContain('group=shelf'),
+    );
+    await userEvent.click(within(blocks).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(files['views/_app.yaml']).toMatch(/group: shelf/));
+    const saved = pageOf(files['views/_app.yaml'], 'home')!;
+    expect(saved.blocks[1]!.links![3]).toMatchObject({
+      text: { label: 'New Crate' },
+      to: '/p/overview',
+    });
+  });
 
   it('adds a KPI that shows in the preview and is written to the file', async () => {
     const files = { 'views/_app.yaml': appYaml };

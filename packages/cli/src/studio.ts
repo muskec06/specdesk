@@ -207,6 +207,9 @@ export function createStudioBackend(
       const [c, roles] = await Promise.all([check(), appRoles(dir)]);
       return { ...c, ...(roles ? { roles } : {}) };
     },
+    async model() {
+      return (await loadSpecDir(dir)).model;
+    },
     async preview(path, ops, route, as) {
       const file = fileOf(path);
       if (!route.startsWith('/') || route.startsWith('/studio'))

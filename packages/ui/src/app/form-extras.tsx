@@ -21,6 +21,7 @@ import {
 } from '../model/view-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
+import { useSpecModel } from './studio-draft.js';
 import { SortEditor } from './sort-editor.js';
 import { FieldList } from './field-list.js';
 
@@ -134,7 +135,8 @@ export function RelatedLists({
   rows: FieldRow[];
   onOps: OnOps;
 }) {
-  const { lang, model } = useApp();
+  const { lang } = useApp();
+  const model = useSpecModel();
   const links = rows.flatMap((r) =>
     r.type === 'link' && r.settings['to'] ? [{ name: r.name, to: r.settings['to'] }] : [],
   );

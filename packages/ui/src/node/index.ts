@@ -186,6 +186,7 @@ export {
   BLOCK_KINDS,
   BLOCK_SETTINGS,
   addBlockOps,
+  linkOps,
   blockOps,
   moveBlockOps,
   newBlock,

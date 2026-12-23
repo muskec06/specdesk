@@ -9,18 +9,24 @@ import { modelRows, type PatchOp } from '../model/object-editor.js';
 import {
   BLOCK_KINDS,
   BLOCK_SETTINGS,
+  BLOCK_TEXT_FORMS,
   INNER_KINDS,
+  addActionOps,
   addBlockOps,
+  addLinkOps,
   blockOps,
   moveRowOps,
   pageOf,
   pageOps,
+  pictureListOps,
   pictureOps,
+  removeActionOps,
   removePageOps,
   removeRowOps,
   tabOps,
   type BlockKind,
   type BlockRow,
+  type NewLink,
   type PageInfo,
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
@@ -31,11 +37,13 @@ import { MeasureEditor } from './measure-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { DeleteButton } from './delete-button.js';
 import { useApp } from './context.js';
+import { ItemButtons } from './item-buttons.js';
+import { AddLink, LinkRows, TargetSelect } from './link-rows.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
 import { SortEditor } from './sort-editor.js';
 import { RolePicks } from './role-picks.js';
-import { StudioPreview, useSpecRoles, useStudioDraft } from './studio-draft.js';
+import { StudioPreview, useSpecModel, useSpecRoles, useStudioDraft } from './studio-draft.js';
 
 /** Settings that name a field, by the types it may have. */
 const FIELD_KEYS: Record<string, readonly string[]> = {
@@ -81,7 +89,8 @@ export function PageEditor({
   page: string;
   checked: StudioDiagnostic[];
 }) {
-  const { lang, model, source } = useApp();
+  const { lang, source } = useApp();
+  const model = useSpecModel();
   const roles = useSpecRoles();
   const d = useStudioDraft(path, checked);
   const route = `/p/${page}`;
@@ -182,6 +191,7 @@ function PageSettings({ info, ed }: { info: PageInfo; ed: Editing }) {
           {key}
           <Input
             aria-label={`${name} ${key}`}
+            data-text={BLOCK_TEXT_FORMS[key]}
             defaultValue={info.settings[key] ?? ''}
             placeholder={key === 'cover' ? 'assets/cover.jpg' : ''}
             onBlur={(e) => set(key, e.target.value)}
@@ -197,17 +207,16 @@ function PageSettings({ info, ed }: { info: PageInfo; ed: Editing }) {
         value={(info.settings['roles'] ?? '').split(', ').filter(Boolean)}
         onChange={(roles) => set('roles', roles.join(', '))}
       />
-      <label className="flex w-full flex-col gap-1">
+      <div className="flex w-full flex-col gap-1">
         actions
-        <textarea
-          aria-label={`${name} actions`}
-          defaultValue={info.settings['actions'] ?? ''}
-          placeholder="New order | /purchase_order/new"
-          rows={2}
-          onBlur={(e) => set('actions', e.target.value)}
-          className="rounded-sd-sm border border-border bg-surface p-2 font-mono text-xs"
+        <LinkRows
+          name={`${name} actions`}
+          rows={info.actions}
+          onOps={ed.add}
+          onAdd={(link) => ed.add(addActionOps(info, link))}
+          onRemove={(i) => ed.add(removeActionOps(info, i))}
         />
-      </label>
+      </div>
     </div>
   );
 }
@@ -252,14 +261,14 @@ function AddBlock({
   owner?: string | undefined;
 }) {
   const { lang } = ed;
-  const { model } = useApp();
+  const model = useSpecModel();
   const kinds: readonly BlockKind[] = owner ? INNER_KINDS : BLOCK_KINDS;
   const [kind, setKind] = useState<BlockKind>('kpi');
-  const add = (object: string) => {
+  const add = (object: string, link?: NewLink) => {
     const files = model.objects
       .find((o) => o.name === object)
       ?.fields.find((f) => f.type === 'attachment')?.name;
-    ed.add(addBlockOps(ed.page, kind, object, lang, container, files));
+    ed.add(addBlockOps(ed.page, kind, object, lang, container, files, link));
   };
   // Nested forms carry their owner's name so every control has a name of its own.
   const named = (s: string) => (owner ? `${owner} ${s}` : s);
@@ -281,7 +290,9 @@ function AddBlock({
           </option>
         ))}
       </NativeSelect>
-      {['text', 'links', 'section', 'tabs'].includes(kind) ? (
+      {kind === 'links' ? (
+        <AddLink name={named(t('studio.link.add', lang))} onAdd={(link) => add('', link)} />
+      ) : ['text', 'section', 'tabs'].includes(kind) ? (
         <Button
           variant="secondary"
           size="sm"
@@ -311,51 +322,9 @@ function AddBlock({
   );
 }
 
-/** Up, down and remove buttons named after their item. */
-function ItemButtons({
-  name,
-  lang,
-  onMove,
-  onRemove,
-}: {
-  name: string;
-  lang: Lang;
-  onMove: (by: number) => void;
-  onRemove: () => void;
-}) {
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={`${name} ${t('studio.up', lang)}`}
-        onClick={() => onMove(-1)}
-      >
-        ↑
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={`${name} ${t('studio.down', lang)}`}
-        onClick={() => onMove(1)}
-      >
-        ↓
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={`${name} ${t('studio.remove', lang)}`}
-        onClick={onRemove}
-      >
-        ×
-      </Button>
-    </>
-  );
-}
-
 function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number: string }) {
   const { lang, objects } = ed;
-  const { model } = useApp();
+  const model = useSpecModel();
   const components = (model.components ?? []).map((c) => c.name);
   const about = blockObject(block.settings, model.objects);
   const filterFields = about ? condFields(modelRows(about, lang), lang) : [];
@@ -388,12 +357,43 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
           {BLOCK_SETTINGS[block.kind].map((key) => {
             const label = `${name} ${key}`;
             const value = block.settings[key] ?? '';
-            if (key === 'text' || key === 'links' || key === 'images')
+            if (key === 'links')
+              return (
+                <LinkRows
+                  key={key}
+                  name={label}
+                  rows={block.links ?? []}
+                  onOps={ed.add}
+                  onAdd={(link) => ed.add(addLinkOps(block, link))}
+                  onRemove={(i) =>
+                    ed.add(
+                      block.links!.length > 1
+                        ? [{ at: block.links![i]!.path, remove: true }]
+                        : t('studio.link.last', lang),
+                    )
+                  }
+                />
+              );
+            if (key === 'images') return <Pictures key={key} block={block} ed={ed} name={name} />;
+            if (key === 'to')
+              return (
+                <div key={key} className="flex flex-col gap-1">
+                  {key}
+                  <TargetSelect
+                    name={label}
+                    value={value}
+                    empty="—"
+                    onChange={(v) => onSet(key, v)}
+                  />
+                </div>
+              );
+            if (key === 'text')
               return (
                 <label key={key} className="flex w-full flex-col gap-1">
                   {key}
                   <textarea
                     aria-label={label}
+                    data-text={BLOCK_TEXT_FORMS[key]}
                     defaultValue={value}
                     rows={Math.min(8, Math.max(2, value.split('\n').length))}
                     onBlur={(e) => onSet(key, e.target.value)}
@@ -537,6 +537,7 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
                 ) : (
                   <Input
                     aria-label={label}
+                    data-text={BLOCK_TEXT_FORMS[key]}
                     defaultValue={value}
                     onBlur={(e) => onSet(key, e.target.value)}
                     className={key === 'label' || key === 'description' ? 'w-56' : 'w-36'}
@@ -547,7 +548,6 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
           })}
         </div>
       ) : null}
-      {block.images?.length ? <Pictures block={block} ed={ed} name={name} /> : null}
       {block.children ? (
         <div className="flex flex-col gap-2 border-l-2 border-border pl-3">
           <BlockList
@@ -563,44 +563,90 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
   );
 }
 
-/** Text and link of every picture of a gallery (faz-19/03b). */
+/** The pictures of a gallery: file, text and link of each (faz-19/03b). */
 function Pictures({ block, ed, name }: { block: BlockRow; ed: Editing; name: string }) {
   const { lang } = ed;
+  const [fresh, setFresh] = useState('');
+  const rows = block.images ?? [];
+  const add = () => ed.add(pictureListOps(block, { add: fresh }));
   return (
-    <table aria-label={`${name} ${t('studio.pictures', lang)}`}>
-      <thead>
-        <tr className="text-left text-muted">
-          <th className="py-1 pr-2 font-medium">{t('studio.picture', lang)}</th>
-          <th className="py-1 pr-2 font-medium">{t('studio.pictureAlt', lang)}</th>
-          <th className="py-1 pr-2 font-medium">{t('studio.pictureTo', lang)}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {block.images!.map((p, i) => (
-          <tr key={i}>
-            <td className="py-1 pr-2 font-mono text-xs">{p.src}</td>
-            <td className="py-1 pr-2">
-              <Input
-                aria-label={`${name} ${i + 1} ${t('studio.pictureAlt', lang)}`}
-                defaultValue={p.alt.label}
-                placeholder={p.alt.labelFallback}
-                onBlur={(e) => ed.add(pictureOps(block, i, { alt: e.target.value }, lang))}
-                className="w-56"
-              />
-            </td>
-            <td className="py-1 pr-2">
-              <Input
-                aria-label={`${name} ${i + 1} ${t('studio.pictureTo', lang)}`}
-                defaultValue={p.to}
-                placeholder="page:home"
-                onBlur={(e) => ed.add(pictureOps(block, i, { to: e.target.value }))}
-                className="w-40"
-              />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="flex w-full flex-col items-start gap-2">
+      images
+      {rows.length ? (
+        <table aria-label={`${name} ${t('studio.pictures', lang)}`}>
+          <thead>
+            <tr className="text-left text-muted">
+              <th className="py-1 pr-2 font-medium">{t('studio.picture', lang)}</th>
+              <th className="py-1 pr-2 font-medium">{t('studio.pictureAlt', lang)}</th>
+              <th className="py-1 pr-2 font-medium">{t('studio.pictureTo', lang)}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p, i) => (
+              <tr key={i} className="align-top">
+                <td className="py-1 pr-2">
+                  <Input
+                    aria-label={`${name} ${i + 1} ${t('studio.picture', lang)}`}
+                    data-text="asset"
+                    defaultValue={p.src}
+                    onBlur={(e) => ed.add(pictureOps(block, i, { src: e.target.value }))}
+                    className="w-40"
+                  />
+                </td>
+                <td className="py-1 pr-2">
+                  <Input
+                    aria-label={`${name} ${i + 1} ${t('studio.pictureAlt', lang)}`}
+                    defaultValue={p.alt.label}
+                    placeholder={p.alt.labelFallback}
+                    onBlur={(e) => ed.add(pictureOps(block, i, { alt: e.target.value }, lang))}
+                    className="w-40"
+                  />
+                </td>
+                <td className="py-1 pr-2">
+                  <TargetSelect
+                    name={`${name} ${i + 1} ${t('studio.pictureTo', lang)}`}
+                    value={p.to}
+                    empty="—"
+                    onChange={(to) => ed.add(pictureOps(block, i, { to }))}
+                  />
+                </td>
+                <td className="whitespace-nowrap">
+                  <ItemButtons
+                    name={`${name} ${i + 1}`}
+                    lang={lang}
+                    onMove={(by) => ed.add(pictureListOps(block, { move: i, by }))}
+                    onRemove={() => ed.add(pictureListOps(block, { remove: i }))}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      <span className="flex items-center gap-2">
+        <Input
+          aria-label={`${name} ${t('studio.newPicture', lang)}`}
+          data-text="asset"
+          placeholder="assets/photo.jpg"
+          value={fresh}
+          onChange={(e) => setFresh(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') add();
+          }}
+          className="w-56"
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={`${name} ${t('studio.addPicture', lang)}`}
+          disabled={!fresh.trim()}
+          onClick={add}
+        >
+          {t('studio.addPicture', lang)}
+        </Button>
+      </span>
+    </div>
   );
 }
 

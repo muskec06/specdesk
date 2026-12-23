@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { SpecModel } from '@specdesk/spec/browser';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Button } from '../components/button.js';
@@ -55,6 +56,23 @@ export function useSpecRoles(): string[] {
     enabled: Boolean(source.studioCheck),
   });
   return q.data?.roles ?? model.app.roles;
+}
+
+/**
+ * What the editors choose from: the spec as saved, with objects and fields the running app gets
+ * with the next apply (faz-21/05). While the files do not load, the last one that did.
+ */
+export function useSpecModel(): SpecModel {
+  const { source, model, me } = useApp();
+  const client = useQueryClient();
+  const queryKey = ['studio', 'model'];
+  const q = useQuery({
+    queryKey,
+    queryFn: async () =>
+      (await source.studioModel!()) ?? client.getQueryData<SpecModel | null>(queryKey) ?? null,
+    enabled: Boolean(me.studio && source.studioModel),
+  });
+  return q.data ?? model;
 }
 
 export function useStudioDraft(path: string, checked: StudioDiagnostic[]): StudioDraft {

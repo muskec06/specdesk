@@ -647,6 +647,8 @@ export interface AppSource extends DataSource {
   forgotPassword?(email: string): Promise<void>;
   /** Studio check results (GET /_studio/check); only when `me.studio`. */
   studioCheck?(): Promise<StudioCheck>;
+  /** The model of the saved spec files; null while they do not load (GET /_studio/model). */
+  studioModel?(): Promise<SpecModel | null>;
   /** Migration plan of the spec files (GET /_studio/plan); 404 without a database. */
   studioPlan?(): Promise<StudioPlan>;
   /** Migrate the database to the spec files (POST /_studio/apply). */
@@ -1101,6 +1103,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async studioCheck() {
       return (await call<{ data: StudioCheck }>('GET', '/_studio/check')).data;
+    },
+    async studioModel() {
+      return (await call<{ data: SpecModel | null }>('GET', '/_studio/model')).data;
     },
     async studioPlan() {
       return (await call<{ data: StudioPlan }>('GET', '/_studio/plan')).data;

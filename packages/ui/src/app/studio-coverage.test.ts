@@ -14,11 +14,24 @@ import {
   permissionRuleSchema,
   VIEW_SCHEMAS,
 } from '@specdesk/spec';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { APP_SETTINGS, COMPANY_SETTINGS } from '../model/app-editor.js';
+import { APP_SETTINGS, APP_TEXT_FORMS, COMPANY_SETTINGS } from '../model/app-editor.js';
 import { FORM_TEXTS } from '../model/form-editor.js';
-import { FIELD_TYPES, hasColumn, OBJECT_SETTINGS, settingsOf } from '../model/object-editor.js';
-import { BLOCK_SETTINGS, PAGE_SETTINGS, type BlockKind } from '../model/page-editor.js';
+import {
+  FIELD_TEXT_FORMS,
+  FIELD_TYPES,
+  hasColumn,
+  OBJECT_SETTINGS,
+  settingsOf,
+} from '../model/object-editor.js';
+import {
+  BLOCK_SETTINGS,
+  BLOCK_TEXT_FORMS,
+  PAGE_SETTINGS,
+  type BlockKind,
+} from '../model/page-editor.js';
 import { THEME_KEYS } from '../model/theme-editor.js';
 
 /** The parts of a zod schema the walk needs. */
@@ -157,5 +170,157 @@ describe('studio coverage of the spec (faz-19/02)', () => {
     const real = (k: string) => SPEC.has(k) || [...SPEC].some((s) => s.startsWith(`${k}.`));
     expect(listed.filter((k) => EDITED.has(k) || !real(k))).toEqual([]);
     expect(Object.keys(YAML_ONLY).filter((k) => covers(PLANNED, k))).toEqual([]);
+  });
+});
+
+/**
+ * Inputs that still take a text in a form of its own, by the name in their `data-text`, with
+ * the reason there is no picker (faz-21/05).
+ */
+const TEXT_FORMS: Record<string, string> = {
+  address: 'a link with a filter: every other screen of the app is in the list beside it',
+  asset: 'the file is put into assets/ with the app; the studio takes no uploads',
+  color: 'the theme has presets to click, this is for the exact color of a brand',
+  condition: 'only for a condition the rows cannot show, or an object that does not load',
+  currency: 'one of some 180 codes, set once',
+  default: 'numbers, dates and words like today(); options and yes/no are picked',
+  files: 'types beside the common ones, which are ticked',
+  formula: 'sums over fields and tables; its problems show below the field',
+  languages: 'two-letter codes in order; an app may have languages the studio has not',
+  markdown: 'the text of a page',
+  names: 'new names, several in one go: a, b',
+  naming: 'fixed text around the parts of a number, like PO-{YYYY}-{#####}',
+  record: 'the one record a block always shows; a filter or "mine" are the usual way',
+  size: 'a number with its unit, like 5MB',
+  value: 'what a transition writes: a value, now() or $user',
+  yaml: 'the source tab',
+};
+
+/** Inputs of a plain text or number (labels, names, limits), by file. */
+const PLAIN_INPUTS: Record<string, number> = {
+  'access-editor.tsx': 3,
+  'app-editor.tsx': 1,
+  'condition-editor.tsx': 2,
+  'form-editor.tsx': 5,
+  'link-rows.tsx': 1,
+  'menu-editor.tsx': 2,
+  'new-fields.tsx': 1,
+  'object-editor.tsx': 6,
+  'page-editor.tsx': 4,
+  'studio.tsx': 2,
+  'view-editor.tsx': 7,
+  'view-forms.tsx': 2,
+};
+
+describe('text forms in the studio (faz-21/05)', () => {
+  const inputs = readdirSync(import.meta.dirname)
+    .filter(
+      (f) =>
+        /^(studio|studio-draft|new-fields|link-rows|form-extras|view-forms)\.tsx$/.test(f) ||
+        f.endsWith('-editor.tsx') ||
+        f.endsWith('-list.tsx'),
+    )
+    // The rows of a record form, not of the studio.
+    .filter((f) => f !== 'table-editor.tsx')
+    .flatMap((file) =>
+      [
+        ...readFileSync(join(import.meta.dirname, file), 'utf8').matchAll(
+          /<(?:Input|Textarea|textarea)\s([\s\S]*?)\/>/g,
+        ),
+      ].map((m) => ({ file, form: /data-text=(?:"(\w+)"|\{(\w+)\[)/.exec(m[1]!)?.slice(1) })),
+    );
+
+  it('are few and have a reason', () => {
+    const named = inputs.flatMap((i) => i.form?.[0] ?? []);
+    const maps = [APP_TEXT_FORMS, BLOCK_TEXT_FORMS, FIELD_TEXT_FORMS].flatMap(Object.values);
+    expect([...new Set([...named, ...maps])].sort()).toEqual(Object.keys(TEXT_FORMS));
+  });
+
+  it('are told from inputs of a plain text: a new input is counted here or gets a form', () => {
+    const plain: Record<string, number> = {};
+    for (const i of inputs) if (!i.form) plain[i.file] = (plain[i.file] ?? 0) + 1;
+    expect(plain).toEqual(PLAIN_INPUTS);
+  });
+
+  it('are known for every setting without a picker', () => {
+    const typed = (keys: readonly string[], forms: Record<string, string>, plain: string[]) =>
+      keys.filter((k) => !(k in forms) && !plain.includes(k));
+    // What is left is picked, ticked or a row: a new setting shows up here.
+    expect(
+      typed([...APP_SETTINGS, ...COMPANY_SETTINGS], APP_TEXT_FORMS, [
+        'description',
+        'offline',
+        'keep_deleted',
+        'name',
+        'address',
+      ]),
+    ).toEqual([]);
+    expect(
+      typed([...new Set(FIELD_TYPES.flatMap((x) => settingsOf(x)))], FIELD_TEXT_FORMS, [
+        'description',
+        'max_length',
+        'min',
+        'max',
+        'gt',
+        'lt',
+        'precision',
+        'scale',
+      ]),
+    ).toEqual([
+      'format',
+      'sample',
+      'fetch',
+      'index',
+      'widget',
+      'readonly',
+      'hidden',
+      'read',
+      'write',
+      'options',
+      'to',
+      'accept',
+      'multiple',
+    ]);
+    expect(
+      typed(
+        [...new Set([...Object.values(BLOCK_SETTINGS).flat(), ...PAGE_SETTINGS])],
+        BLOCK_TEXT_FORMS,
+        ['label', 'description', 'alt', 'limit', 'history', 'subtitle'],
+      ),
+    ).toEqual([
+      'object',
+      'measure',
+      'filter',
+      'date',
+      'period',
+      'better',
+      'span',
+      'span_md',
+      'card',
+      'chart',
+      'group',
+      'by',
+      'view',
+      'sort',
+      'links',
+      'fields',
+      'goal',
+      'goal_filter',
+      'field',
+      'fit',
+      'height',
+      'to',
+      'images',
+      'mine',
+      'form',
+      'name',
+      'columns',
+      'collapsible',
+      'collapsed',
+      'icon',
+      'roles',
+      'band',
+      'actions',
+    ]);
   });
 });

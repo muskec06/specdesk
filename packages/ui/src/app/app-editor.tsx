@@ -4,6 +4,7 @@ import { Input } from '../components/fields.js';
 import { t } from '../i18n.js';
 import {
   APP_SETTINGS,
+  APP_TEXT_FORMS,
   COMPANY_SETTINGS,
   appOps,
   appSettings,
@@ -52,6 +53,7 @@ export function AppEditor({ checked }: { checked: StudioDiagnostic[] }) {
           <label key={k} className="flex flex-col gap-1 text-sm">
             {t(`studio.app.${k}`, lang)}
             <Input
+              data-text={APP_TEXT_FORMS[k]}
               defaultValue={app.settings[k]}
               placeholder={PLACEHOLDERS[k] ?? ''}
               onBlur={(e) => d.add(appOps(app, k, e.target.value, lang))}
@@ -64,6 +66,7 @@ export function AppEditor({ checked }: { checked: StudioDiagnostic[] }) {
             <label key={k} className="flex flex-col gap-1 text-sm">
               {t(`studio.company.${k}`, lang)}
               <Input
+                data-text={APP_TEXT_FORMS[k]}
                 defaultValue={app.company[k]}
                 placeholder={PLACEHOLDERS[k] ?? ''}
                 onBlur={(e) => d.add(companyOps(app, k, e.target.value))}

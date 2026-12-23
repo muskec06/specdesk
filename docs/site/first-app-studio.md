@@ -51,13 +51,9 @@ Below it press **Add workflow on status**. The studio writes a transition from e
 the next: label `to_lent` as `Lend` and `to_returned` as `Take back`, and tick the role manager
 for both. Now staff ask and the manager lends. Press **Save**.
 
-## 5. Apply
+## 5. Views, home page and menu
 
-The box at the top lists what will change in the database. Deleting `note` drops its table, so
-tick **Allow destructive steps** this once, then press **Apply**. From here on the objects are
-in the menu and can be used.
-
-## 6. Views, home page and menu
+The objects have no tables yet, but views and pages can already be made of them:
 
 - **Views → Loan**: press **Start with a list view**, then pick Board in
   **Add view…**. Write `Loans by equipment` as the name and pick Report; group it by `equipment`.
@@ -69,7 +65,11 @@ in the menu and can be used.
 A menu group and a page can be **Shown to** some roles only. **View as** above the preview shows
 the screen as one role sees it.
 
-Views, pages and menus need no Apply; they are live after **Save**.
+## 6. Apply
+
+The box at the top of the studio lists what will change in the database. Deleting `note` drops its
+table, so tick **Allow destructive steps** this once, then press **Apply**. From here on the app can
+be used. Later changes to views, pages and menus alone need no Apply: they are live after **Save**.
 
 ## 7. Use it
 

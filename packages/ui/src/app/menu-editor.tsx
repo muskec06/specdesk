@@ -22,13 +22,14 @@ import { pageNames } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
 import { RolePicks } from './role-picks.js';
-import { useSpecRoles, useStudioDraft, type StudioDraft } from './studio-draft.js';
+import { useSpecModel, useSpecRoles, useStudioDraft, type StudioDraft } from './studio-draft.js';
 
 const APP_FILE = 'views/_app.yaml';
 
 /** Menu groups and items of views/_app.yaml (Phase 7/07b). */
 export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
-  const { lang, model } = useApp();
+  const { lang } = useApp();
+  const model = useSpecModel();
   const roles = useSpecRoles();
   const d = useStudioDraft(APP_FILE, checked);
   const [label, setLabel] = useState('');

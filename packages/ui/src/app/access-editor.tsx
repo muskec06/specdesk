@@ -538,6 +538,7 @@ function Conditions({
           <div key={x.field} className="flex items-center gap-2">
             <span className="w-40 font-mono">{x.field}</span>
             <Input
+              data-text="value"
               aria-label={`${x.field} ${t('studio.setValue', lang)}`}
               defaultValue={x.value}
               onBlur={(e) => onEdit({ set: { field: x.field, value: e.target.value } })}
@@ -571,6 +572,7 @@ function Conditions({
           </NativeSelect>
           <Input
             aria-label={t('studio.setValue', lang)}
+            data-text="value"
             placeholder="now(), $user"
             value={value}
             onChange={(e) => setValue(e.target.value)}

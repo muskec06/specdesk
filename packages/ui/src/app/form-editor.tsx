@@ -26,7 +26,13 @@ import type { StudioDiagnostic } from '../model/studio.js';
 import { CheckList } from './check-list.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
-import { StudioPreview, useSpecRoles, useStudioDraft, type StudioDraft } from './studio-draft.js';
+import {
+  StudioPreview,
+  useSpecModel,
+  useSpecRoles,
+  useStudioDraft,
+  type StudioDraft,
+} from './studio-draft.js';
 
 /** Forms for people without an account (`forms` in app.yaml, faz-21/04d). */
 export function FormEditor({
@@ -78,7 +84,8 @@ export function FormEditor({
 }
 
 function FormSettings({ d, form, forms }: { d: StudioDraft; form: FormRow; forms: FormRow[] }) {
-  const { lang, model } = useApp();
+  const { lang } = useApp();
+  const model = useSpecModel();
   const def = model.objects.find((o) => o.name === form.object);
   return (
     <div className="flex flex-col gap-4">
@@ -319,7 +326,8 @@ function NewForm({
   files: string[];
   onMade: (name: string) => void;
 }) {
-  const { source, lang, model, reloadModel } = useApp();
+  const { source, lang, reloadModel } = useApp();
+  const model = useSpecModel();
   const client = useQueryClient();
   const roles = useSpecRoles();
   const objects = model.objects.filter((o) => files.includes(`objects/${o.name}.yaml`));

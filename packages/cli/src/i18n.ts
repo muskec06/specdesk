@@ -32,7 +32,7 @@ interface FileTexts {
 }
 
 /** The app's YAML spec files (relative paths) with their translatable texts. */
-async function specTexts(dir: string): Promise<FileTexts[]> {
+async function specTexts(dir: string, base: string): Promise<FileTexts[]> {
   const rel: string[] = [];
   for (const name of ['app.yaml', 'app.yml']) if (existsSync(join(dir, name))) rel.push(name);
   for (const sub of ['objects', 'views'])
@@ -46,7 +46,7 @@ async function specTexts(dir: string): Promise<FileTexts[]> {
   return Promise.all(
     rel.map(async (file) => {
       const text = await readFile(join(dir, file), 'utf8');
-      return { file, text, entries: textEntries(parse(text)) };
+      return { file, text, entries: textEntries(parse(text), base) };
     }),
   );
 }
@@ -88,7 +88,7 @@ export async function i18nCommand(args: readonly string[]): Promise<CliResult> {
   const languages = loaded.model.app.languages ?? ['en'];
   const base = languages[0]!;
   if (lang === base) return usage(`'${lang}' is the default language; export another one`);
-  const files = await specTexts(dir);
+  const files = await specTexts(dir, base);
 
   if (cmd === 'export') {
     if (csvFile !== undefined) return usage('export takes no file; use --out <file.csv>');

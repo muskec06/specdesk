@@ -8,11 +8,18 @@ import { ErrorState, Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { SourceError } from '../model/source.js';
 import { t } from '../i18n.js';
-import { labelFor, nameFrom, newFieldsOps, NO_FIELD, shortFields } from '../model/object-editor.js';
+import {
+  labelFor,
+  setPlainLang,
+  nameFrom,
+  newFieldsOps,
+  NO_FIELD,
+  shortFields,
+} from '../model/object-editor.js';
 import { newPageOps, pageNames } from '../model/page-editor.js';
 import { studioModel, type StudioKind, type StudioPlan } from '../model/studio.js';
 import { AppEditor } from './app-editor.js';
-import { useSpecRoles } from './studio-draft.js';
+import { useSpecModel, useSpecRoles } from './studio-draft.js';
 import { RolePicks } from './role-picks.js';
 import { useApp } from './context.js';
 import { NewFields } from './new-fields.js';
@@ -28,7 +35,10 @@ const KINDS: StudioKind[] = ['object', 'view', 'page', 'app'];
 
 /** Studio shell (D-091): objects, views and pages of the spec, and the check results. */
 export function StudioPage() {
-  const { source, model, me, lang } = useApp();
+  const { source, me, lang } = useApp();
+  const model = useSpecModel();
+  // Set here, above every editor: a plain text is in the app's first language (D-237).
+  setPlainLang(model.app.languages?.[0]);
   const { kind, name } = useParams();
   const [mode, setMode] = useState<'editor' | 'source'>('editor');
   const q = useQuery({

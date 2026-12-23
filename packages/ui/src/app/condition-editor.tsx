@@ -119,6 +119,7 @@ function Editor({
           <Input
             aria-label={name}
             defaultValue={value}
+            data-text="condition"
             placeholder={placeholder}
             onBlur={(e) => {
               if (e.target.value.trim() !== value) onChange(e.target.value.trim());

@@ -4,6 +4,7 @@
  * The server only routes and guards; the file work is a `StudioBackend` the CLI provides, so
  * the studio and the MCP tools share one YAML writer and one check.
  */
+import type { SpecModel } from '@specdesk/spec';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { signedIn } from './auth.js';
 import { ApiError } from './errors.js';
@@ -81,6 +82,8 @@ export interface StudioBackend {
     /** Roles in app.yaml as saved; the app runs with the old ones until the next apply. */
     roles?: string[];
   }>;
+  /** The model of the files as saved; unset while they do not load (faz-21/05). */
+  model?(): Promise<SpecModel | undefined>;
   /**
    * `render --text` of `route` with the patched file and sample data (D-095); `code` 1 with
    * the check lines when the patched spec does not load.
@@ -209,6 +212,7 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
       };
     });
     s.get('/_studio/check', async () => ({ data: await b.check() }));
+    s.get('/_studio/model', async () => ({ data: (await b.model?.()) ?? null }));
     s.post('/_studio/preview', async (req) => {
       const bd = body(req);
       const ops = bd['ops'] ?? [];

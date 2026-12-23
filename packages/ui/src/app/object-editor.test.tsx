@@ -4,8 +4,12 @@ import { resolve } from 'node:path';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  acceptText,
+  fileKinds,
+  optionOps,
+  setPlainLang,
   nameFrom,
   newFieldsOps,
   NO_FIELD,
@@ -273,6 +277,45 @@ describe('labels in several languages (D-116)', () => {
     expect(labelOps('label', labelText(undefined, 'tr'), 'Kalem', 'tr')).toEqual([
       { at: 'label', set: { tr: 'Kalem' } },
     ]);
+  });
+});
+
+describe('texts without a language (D-237)', () => {
+  afterEach(() => setPlainLang(undefined));
+
+  it("are in the app's first language", async () => {
+    const { parseDocument } = await import('yaml');
+    const label = (y: string) => labelText(parseDocument(y).get('label', true), 'tr');
+    const field = { ...NO_FIELD, label: 'Geri dönüş', type: 'date' };
+    expect(newFieldsOps([], [field], 'tr')).toMatchObject([
+      { set: { label: { tr: 'Geri dönüş' } } },
+    ]);
+    setPlainLang('tr');
+    expect(newFieldsOps([], [field], 'tr')).toMatchObject([{ set: { label: 'Geri dönüş' } }]);
+    expect(label('label: Ekipman')).toMatchObject({ label: 'Ekipman', labelMissing: false });
+    expect(labelOps('label', label('label: Ekipman'), 'Alet', 'tr')).toEqual([
+      { at: 'label', set: 'Alet' },
+    ]);
+    // Written in English in an app that is Turkish first.
+    const plain = labelText(parseDocument('label: Ekipman').get('label', true), 'en');
+    expect(labelOps('label', plain, 'Equipment', 'en')).toEqual([
+      { at: 'label', set: { tr: 'Ekipman', en: 'Equipment' } },
+    ]);
+    const rows = objectFields('fields:\n  s: { type: select, options: [a] }\n', 'tr').rows;
+    expect(optionOps(rows[0]!, 0, { label: 'İlk' }, 'tr')).toEqual([
+      { at: 'fields.s.options.0', set: { value: 'a', label: 'İlk' } },
+    ]);
+  });
+});
+
+describe('file types (faz-21/05)', () => {
+  it('reads an accept list as kinds and the rest, and writes it back', () => {
+    expect(fileKinds('image/*|.pdf|.doc|application/zip')).toEqual({
+      kinds: ['image', 'pdf'],
+      rest: '.doc, application/zip',
+    });
+    expect(acceptText(['pdf', 'word'], '.doc, .zip')).toBe('.pdf|.doc|.docx|.zip');
+    expect(fileKinds('')).toEqual({ kinds: [], rest: '' });
   });
 });
 
@@ -556,6 +599,32 @@ describe('object editor screen', () => {
     expect(unit.settings).toMatchObject({ options: 'kg|m|l|h|pallet|box', write: 'buyer' });
     expect(unit.default).toBe('pallet');
     expect(objectHead(files['objects/item.yaml']).settings.search).toBe('item_code');
+  });
+
+  it('ticks file types and takes sample values a line each (faz-21/05)', async () => {
+    const files = { 'objects/item.yaml': itemYaml };
+    setup(files);
+    const fields = await screen.findByRole('region', { name: 'Fields' });
+    const get = (role: string, name: string) => within(fields).getByRole(role, { name });
+    await userEvent.click(get('button', 'image Settings'));
+    await userEvent.click(get('checkbox', 'image accept PDF'));
+    await waitFor(() =>
+      expect(get('checkbox', 'image accept PDF').getAttribute('aria-checked')).toBe('true'),
+    );
+    await userEvent.click(get('button', 'description Settings'));
+    await userEvent.type(get('textbox', 'description sample 1'), 'BOLT-8');
+    await userEvent.tab();
+    await waitFor(() => expect(get('textbox', 'description sample 2')).toBeTruthy());
+    await userEvent.type(get('textbox', 'description sample 2'), 'NUT-8');
+    await userEvent.tab();
+    await waitFor(() => expect(get('textbox', 'description sample 3')).toBeTruthy());
+    await waitFor(() => expect(get('button', 'Save')).toHaveProperty('disabled', false));
+    await userEvent.click(get('button', 'Save'));
+    expect(await within(fields).findByText('Saved.')).toBeTruthy();
+    const rows = objectFields(files['objects/item.yaml']).rows;
+    const saved = (n: string) => rows.find((r) => r.name === n)!.settings;
+    expect(saved('image')['accept']).toBe('.pdf|image/png|image/jpeg');
+    expect(saved('description')['sample']).toBe('BOLT-8|NUT-8');
   });
 
   it('creates a new object and opens it', async () => {

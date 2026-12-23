@@ -92,6 +92,7 @@ export function NewFields({
             {f.type.endsWith('select') ? (
               <Input
                 aria-label={`${name} ${t('studio.set.options', lang)}`}
+                data-text="names"
                 placeholder={t('studio.optionsHint', lang)}
                 value={f.options}
                 onChange={(e) => set(i, { options: e.target.value })}

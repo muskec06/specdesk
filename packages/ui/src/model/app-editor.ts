@@ -16,6 +16,13 @@ export const APP_SETTINGS = [
   'offline',
   'keep_deleted',
 ] as const;
+/** Settings typed in a form of their own, by the form's name (studio-coverage.test.ts). */
+export const APP_TEXT_FORMS: Record<string, string> = {
+  roles: 'names',
+  languages: 'languages',
+  currency: 'currency',
+  logo: 'asset',
+};
 export const COMPANY_SETTINGS = ['name', 'address', 'logo'] as const;
 export type AppSetting = (typeof APP_SETTINGS)[number];
 export type CompanySetting = (typeof COMPANY_SETTINGS)[number];

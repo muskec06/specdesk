@@ -56,6 +56,8 @@ export interface FakeOptions {
   studio?: StudioCheck;
   /** Studio spec files by path; patches apply to them (yaml setIn/deleteIn). */
   studioFiles?: Record<string, string>;
+  /** The model of the saved files, where it is ahead of the running one (faz-21/05). */
+  studioModel?: SpecModel | null;
   /** Check messages a studio patch reports for the new text of a file. */
   studioDiagnose?: (path: string, text: string) => StudioDiagnostic[];
   /** Preview text for a route with a patched file (default: the route and the new text). */
@@ -650,6 +652,9 @@ export function fakeSource(o: FakeOptions): FakeSource {
         }
       : {}),
     ...(o.studio ? { studioCheck: () => Promise.resolve(o.studio!) } : {}),
+    ...(o.studioModel === undefined
+      ? {}
+      : { studioModel: () => Promise.resolve(o.studioModel ?? null) }),
     ...(o.integrations ? integrationsFake(o.integrations) : {}),
     ...(o.people ? peopleFake(o.people, o) : {}),
     ...(o.studioFiles ? studioFake(o.studioFiles, o.studioDiagnose, o.studioRender) : {}),

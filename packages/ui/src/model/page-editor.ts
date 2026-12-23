@@ -4,9 +4,17 @@
  * read from the file text and written back as patch ops.
  */
 import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
+import type { SpecModel } from '@specdesk/spec/browser';
 import { label as i18nLabel, type Lang } from '../i18n.js';
 import { menuOf } from './menu-editor.js';
-import { labelOps, labelText, type LabelText, type PatchOp } from './object-editor.js';
+import {
+  labelOps,
+  labelText,
+  plainText,
+  servedText,
+  type LabelText,
+  type PatchOp,
+} from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
 export const BLOCK_KINDS = [
@@ -130,6 +138,13 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
   section: ['label', 'description', 'columns', 'collapsible', 'collapsed', 'card'],
   tabs: [],
 };
+/** Settings typed in a form of their own, by the form's name (studio-coverage.test.ts). */
+export const BLOCK_TEXT_FORMS: Record<string, string> = {
+  text: 'markdown',
+  src: 'asset',
+  cover: 'asset',
+  id: 'record',
+};
 const NUMBERS = new Set(['span', 'span_md', 'limit', 'columns', 'history']);
 const BOOLEANS = new Set(['card', 'collapsible', 'collapsed', 'band', 'mine', 'form']);
 /** Comma lists in the editor, YAML lists in the file. */
@@ -141,7 +156,7 @@ export interface BlockRow {
   kind: BlockKind | '';
   /** Settings as text by key: the label and the text in the language; links as `label | to` lines. */
   settings: Record<string, string>;
-  /** Keys (and `links.<n>` labels) whose value is a language map: edits set this language. */
+  /** Keys whose value is a language map: edits set this language. */
   maps: string[];
   line: number;
   endLine: number;
@@ -156,6 +171,15 @@ export interface BlockRow {
   tabs?: TabRow[];
   /** Pictures of a gallery of assets. */
   images?: GalleryImage[];
+  /** Links of a links block. */
+  links?: LinkRow[];
+}
+
+/** One link of a links block or a page action (faz-21/05). */
+export interface LinkRow {
+  path: string;
+  text: LabelText;
+  to: string;
 }
 
 export interface TabRow {
@@ -175,8 +199,10 @@ export interface PageInfo {
   text: LabelText;
   /** Page settings as text: icon, columns, subtitle, band, cover, actions (`label | to` lines). */
   settings: Record<string, string>;
-  /** Settings whose value is a language map (subtitle, actions.<n>). */
+  /** Settings whose value is a language map (subtitle). */
   maps: string[];
+  /** Links in the page's header. */
+  actions: LinkRow[];
   blocks: BlockRow[];
 }
 
@@ -229,6 +255,7 @@ export function pageOf(
     roles: rolesOf(page.get('roles', true)),
   };
   const maps: string[] = [];
+  let actions: LinkRow[] = [];
   const header = page.get('header', true);
   if (isMap(header)) {
     const sub = header.get('subtitle', true);
@@ -236,8 +263,8 @@ export function pageOf(
     if (isMap(sub)) maps.push('subtitle');
     settings['band'] = text(header.get('band', true));
     settings['cover'] = text(header.get('cover', true));
-    const actions = header.get('actions', true);
-    settings['actions'] = linkLines(actions, lang, 'actions', maps);
+    actions = linksOf(header.get('actions', true), `pages.${name}.header.actions`, lang);
+    settings['actions'] = linkLines(actions);
   }
   const lbl = page.get('label', true);
   return {
@@ -248,22 +275,20 @@ export function pageOf(
     text: labelText(lbl, lang),
     settings,
     maps,
+    actions,
     blocks: rows,
   };
 }
 
-/** `label | to` lines of a links list; language-map labels are noted in `maps`. */
-function linkLines(node: unknown, lang: Lang, key: string, maps: string[]): string {
-  const items = isSeq(node) ? node.items : [];
-  items.forEach((l, j) => {
-    if (isMap(l) && isMap(l.get('label', true))) maps.push(`${key}.${j}`);
-  });
-  return items
-    .map((l) =>
-      isMap(l) ? `${inLang(l.get('label', true), lang)} | ${text(l.get('to', true))}` : '',
-    )
-    .join('\n');
-}
+/** The links at `at` (a patch path). */
+const linksOf = (node: unknown, at: string, lang: Lang): LinkRow[] =>
+  (isSeq(node) ? node.items : []).map((l, i) => ({
+    path: `${at}.${i}`,
+    text: labelText(isMap(l) ? l.get('label', true) : undefined, lang),
+    to: isMap(l) ? text(l.get('to', true)) : '',
+  }));
+const linkLines = (links: LinkRow[]): string =>
+  links.map((l) => `${l.text.label || l.text.labelFallback} | ${l.to}`).join('\n');
 
 /** Rows of a blocks list at `base` (a patch path), sections and tabs with their own rows. */
 function rowsOf(
@@ -306,7 +331,8 @@ function rowsOf(
       settings['text'] = inLang(body, lang);
       if (isMap(body)) maps.push('text');
     } else if (kind === 'links') {
-      settings['links'] = linkLines(body, lang, 'links', maps);
+      row.links = linksOf(body, `${path}.links`, lang);
+      settings['links'] = linkLines(row.links);
     } else if (kind === 'tabs') {
       row.tabs = (isSeq(body) ? body.items : []).map((tab, j) => {
         const lbl = isMap(tab) ? tab.get('label', true) : undefined;
@@ -370,20 +396,15 @@ export function blockOps(
   value: string,
   lang: Lang = 'en',
 ): PatchOp[] | string {
-  if (!row.kind || row.kind === 'tabs') return 'fix the block in the YAML source first';
+  if (!row.kind || row.kind === 'tabs' || row.kind === 'links')
+    return 'fix the block in the YAML source first';
   void page;
-  const v = key === 'text' || key === 'links' ? value.replace(/\s+$/, '') : value.trim();
+  const v = key === 'text' ? value.replace(/\s+$/, '') : value.trim();
   if (v === (row.settings[key] ?? '').replace(/\s+$/, '')) return [];
   if (row.kind === 'text') {
     if (!v) return 'a text block needs text';
     return [{ at: `${row.path}${row.maps.includes('text') ? `.text.${lang}` : '.text'}`, set: v }];
   }
-  if (row.kind === 'links') {
-    if (!v) return 'a links block needs a link';
-    return linkOps(`${row.path}.links`, row.settings['links'] ?? '', v, row.maps, 'links', lang);
-  }
-  if (key === 'images')
-    return imageOps(`${row.path}.${row.kind}.images`, row.settings[key] ?? '', v);
   return settingOps(`${row.path}.${row.kind}.${key}`, key, v, row.maps.includes(key), lang);
 }
 
@@ -394,17 +415,19 @@ export interface GalleryImage {
   to: string;
 }
 
-/** Ops that change the text (in `lang`) or the link of picture `i`. */
+/** Ops that change the file, the text (in `lang`) or the link of picture `i`. */
 export function pictureOps(
   row: BlockRow,
   i: number,
-  next: { alt?: string; to?: string },
+  next: { src?: string; alt?: string; to?: string },
   lang: Lang = 'en',
 ): PatchOp[] {
   const cur = row.images![i]!;
   const at = `${row.path}.gallery.images.${i}`;
   const to = next.to?.trim();
+  const src = next.src?.trim();
   return [
+    ...(src && src !== cur.src ? [{ at: `${at}.src`, set: src }] : []),
     ...(next.alt === undefined ? [] : labelOps(`${at}.alt`, cur.alt, next.alt, lang)),
     ...(to === undefined || to === cur.to
       ? []
@@ -412,25 +435,102 @@ export function pictureOps(
   ];
 }
 
-/** Gallery assets, one src per line: entries keep their alt and to by position. */
-function imageOps(at: string, current: string, value: string): PatchOp[] {
-  const lines = (x: string) =>
-    x
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
-  const was = lines(current);
-  const next = lines(value);
-  if (!next.length) return [{ at, remove: true }];
-  if (!was.length) return [{ at, set: next.map((src) => ({ src })) }];
-  const ops: PatchOp[] = [];
-  next.forEach((src, i) => {
-    if (i >= was.length) ops.push({ at: `${at}.${i}`, set: { src } });
-    else if (src !== was[i]) ops.push({ at: `${at}.${i}.src`, set: src });
-  });
-  for (let j = was.length - 1; j >= next.length; j--) ops.push({ at: `${at}.${j}`, remove: true });
-  return ops;
+/** Adds a picture from the app's assets to a gallery, moves it or takes it away. */
+export function pictureListOps(
+  row: BlockRow,
+  change: { add: string } | { move: number; by: number } | { remove: number },
+): PatchOp[] {
+  const at = `${row.path}.gallery.images`;
+  const n = row.images?.length ?? 0;
+  if ('add' in change) {
+    const src = change.add.trim();
+    if (!src) return [];
+    return [n ? { at: `${at}.-`, set: { src } } : { at, set: [{ src }] }];
+  }
+  if ('move' in change) return [{ at: `${at}.${change.move}`, move: change.by }];
+  return [{ at: n > 1 ? `${at}.${change.remove}` : at, remove: true }];
 }
+
+/** Ops that change the label (in `lang`) or the target of a link. */
+export function linkOps(
+  row: LinkRow,
+  next: { label?: string; to?: string },
+  lang: Lang = 'en',
+): PatchOp[] | string {
+  if (next.label !== undefined && !next.label.trim() && !row.text.labelFallback)
+    return 'a link needs a label';
+  return [
+    ...(next.label === undefined ? [] : labelOps(`${row.path}.label`, row.text, next.label, lang)),
+    ...(!next.to?.trim() || next.to.trim() === row.to
+      ? []
+      : [{ at: `${row.path}.to`, set: next.to.trim() }]),
+  ];
+}
+
+/** A link as it goes into the file. */
+export interface NewLink {
+  label: string | Record<string, string>;
+  to: string;
+}
+
+/** Where a link can lead in the app, by group, and the label a new link starts with. */
+export function linkTargets(
+  model: Pick<SpecModel, 'objects' | 'pages' | 'views'>,
+  lang: Lang,
+): { group: 'page' | 'object' | 'view' | 'new'; to: string; label: string; link: NewLink }[] {
+  const one = (
+    group: 'page' | 'object' | 'view' | 'new',
+    to: string,
+    map: Record<string, string>,
+  ) => ({
+    group,
+    to,
+    label: i18nLabel(map, lang),
+    link: { label: plainText(map) ?? to, to },
+  });
+  const objects = model.objects;
+  return [
+    ...(model.pages ?? []).map((p) => one('page', `/p/${p.name}`, servedText(p.label))),
+    ...objects.map((o) => one('object', `/${o.name}`, servedText(o.label))),
+    ...(model.views ?? [])
+      .filter((v) => ['kanban', 'calendar', 'report'].includes(v.type))
+      .map((v) => one('view', `/${v.object}/views/${v.name}`, servedText(v.label))),
+    ...objects.map((o) =>
+      one(
+        'new',
+        `/${o.name}/new`,
+        Object.fromEntries(
+          Object.entries(servedText(o.label)).map(([k, v]) => [
+            k,
+            `${k === 'tr' ? 'Yeni' : 'New'} ${v}`,
+          ]),
+        ),
+      ),
+    ),
+  ];
+}
+
+/** Adds a link to a links block. */
+export const addLinkOps = (row: BlockRow, link: NewLink): PatchOp[] => [
+  { at: `${row.path}.links.-`, set: link },
+];
+
+/** Adds an action to the page's header, which may not be there yet. */
+export function addActionOps(info: PageInfo, link: NewLink): PatchOp[] {
+  const header = `pages.${info.name}.header`;
+  if (info.actions.length) return [{ at: `${header}.actions.-`, set: link }];
+  return HEADER.some((k) => info.settings[k])
+    ? [{ at: `${header}.actions`, set: [link] }]
+    : [{ at: header, set: { actions: [link] } }];
+}
+
+/** Takes an action away; the last one with its list, and with a header left empty. */
+export const removeActionOps = (info: PageInfo, i: number): PatchOp[] => {
+  const header = `pages.${info.name}.header`;
+  if (info.actions.length > 1) return [{ at: `${header}.actions.${i}`, remove: true }];
+  const left = HEADER.some((k) => k !== 'actions' && info.settings[k]);
+  return [{ at: left ? `${header}.actions` : header, remove: true }];
+};
 
 /** One setting: '' removes it, numbers and true/false are typed, maps set this language. */
 function settingOps(
@@ -463,7 +563,9 @@ function settingOps(
   return [{ at: map ? `${at}.${lang}` : at, set: v }];
 }
 
-/** Ops for one page setting (faz-12/02b): columns and the header. */
+const HEADER = ['subtitle', 'band', 'cover', 'actions'] as const;
+
+/** Ops for one page setting (faz-12/02b): columns and the header, its actions aside. */
 export function pageOps(
   info: PageInfo,
   key: string,
@@ -471,87 +573,20 @@ export function pageOps(
   lang: Lang = 'en',
 ): PatchOp[] | string {
   if (key === 'label') return labelOps(`pages.${info.name}.label`, info.text, value, lang);
-  const v = key === 'actions' ? value.replace(/\s+$/, '') : value.trim();
-  if (v === (info.settings[key] ?? '').replace(/\s+$/, '')) return [];
+  const v = value.trim();
+  if (v === (info.settings[key] ?? '')) return [];
   const page = `pages.${info.name}`;
   if (key === 'columns' || key === 'icon' || key === 'roles')
     return settingOps(`${page}.${key}`, key, v, false, lang);
-  const hasHeader = ['subtitle', 'band', 'cover', 'actions'].some((k) => info.settings[k]);
-  const left = ['subtitle', 'band', 'cover', 'actions'].filter(
-    (k) => k !== key && info.settings[k],
-  );
+  const hasHeader = HEADER.some((k) => info.settings[k]);
+  const left = HEADER.filter((k) => k !== key && info.settings[k]);
   if (!v && !left.length) return [{ at: `${page}.header`, remove: true }];
-  if (key === 'actions') {
-    if (!v) return [{ at: `${page}.header.actions`, remove: true }];
-    if (!hasHeader || !info.settings['actions']) {
-      const items = parseLinks(v);
-      if (typeof items === 'string') return items;
-      return [
-        {
-          at: hasHeader ? `${page}.header.actions` : `${page}.header`,
-          set: hasHeader ? items : { actions: items },
-        },
-      ];
-    }
-    return linkOps(
-      `${page}.header.actions`,
-      info.settings['actions'] ?? '',
-      v,
-      info.maps,
-      'actions',
-      lang,
-    );
-  }
   if (!hasHeader) {
     const one = settingOps('x', key, v, false, lang);
     if (typeof one === 'string') return one;
     return [{ at: `${page}.header`, set: { [key]: one[0]!.set } }];
   }
   return settingOps(`${page}.header.${key}`, key, v, info.maps.includes(key), lang);
-}
-
-function parseLinks(value: string): { label: string; to: string }[] | string {
-  const next = value
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => {
-      const i = l.lastIndexOf('|');
-      return i < 0
-        ? { label: l, to: '' }
-        : { label: l.slice(0, i).trim(), to: l.slice(i + 1).trim() };
-    });
-  if (next.find((l) => !l.label || !l.to)) return `write each link as 'label | /route'`;
-  return next;
-}
-
-/** Links written as `label | to` lines at `at`: per changed line, appended and dropped items. */
-function linkOps(
-  at: string,
-  current: string,
-  value: string,
-  maps: string[],
-  key: string,
-  lang: Lang,
-): PatchOp[] | string {
-  const next = parseLinks(value);
-  if (typeof next === 'string') return next;
-  const cur = parseLinks(current);
-  const was = typeof cur === 'string' ? [] : cur;
-  const ops: PatchOp[] = [];
-  next.forEach((l, j) => {
-    const c = was[j];
-    if (!c) return ops.push({ at: `${at}.-`, set: l });
-    // Labels of existing links are often language maps: set this language only.
-    if (l.label !== c.label)
-      ops.push({
-        at: `${at}.${j}${maps.includes(`${key}.${j}`) ? `.label.${lang}` : '.label'}`,
-        set: l.label,
-      });
-    if (l.to !== c.to) ops.push({ at: `${at}.${j}.to`, set: l.to });
-  });
-  for (let j = was.length - 1; j >= next.length; j--) ops.push({ at: `${at}.${j}`, remove: true });
-  return ops;
 }
 
 /** The first settings of a new block. */
@@ -567,7 +602,8 @@ export function newBlock(
     case 'text':
       return { text: title('New text', 'Yeni metin') };
     case 'links':
-      return { links: [{ label: title('Home', 'Ana sayfa'), to: '/' }] };
+      // The first link; `object` is its target here, the studio passes a label (addBlockOps).
+      return { links: [{ label: object, to: object }] };
     case 'kpi':
       return { kpi: { object, measure: 'count', label: title('Count', 'Sayı') } };
     case 'chart':
@@ -617,9 +653,13 @@ export function addBlockOps(
   container = `pages.${page}.blocks`,
   /** The object's attachment field, for image and gallery. */
   field?: string,
+  /** The first link of a links block. */
+  link?: NewLink,
 ): PatchOp[] | string {
   if (kind === 'component' && !object) return 'pick a component';
-  if (!['text', 'links', 'section', 'tabs'].includes(kind) && !object)
+  if (kind === 'links')
+    return link ? [{ at: `${container}.-`, set: { links: [link] } }] : 'pick where the link leads';
+  if (!['text', 'section', 'tabs'].includes(kind) && !object)
     return `pick an object for the ${kind}`;
   if (container !== `pages.${page}.blocks` && (kind === 'section' || kind === 'tabs'))
     return 'sections and tabs go at the top of the page';

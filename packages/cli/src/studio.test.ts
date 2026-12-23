@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@specdesk/core';
 import { createServer } from '@specdesk/server';
-import { loadSpecDir } from '@specdesk/spec';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import {
   newFieldsOps,
@@ -26,6 +26,7 @@ import {
   moveItemOps,
   addSectionOps,
   blockOps,
+  linkOps,
   pageOf,
   pageOps,
   tabOps,
@@ -165,6 +166,20 @@ describe('studio API', () => {
     });
     const check = await call('GET', '/check');
     expect(check.data).toMatchObject({ ok: true, diagnostics: [] });
+  });
+
+  it('serves the model of the saved files, ahead of the running app (faz-21/05)', async () => {
+    const path = 'objects/item.yaml';
+    const before = read(path);
+    const be = createStudioBackend(dir);
+    const fields = (m: Record<string, unknown>) =>
+      (m as unknown as SpecModel).objects.find((o) => o.name === 'item')!.fields.map((f) => f.name);
+    await be.patch(path, [{ at: 'fields.shelf', set: { type: 'text' } }], { dryRun: false });
+    expect(fields((await call('GET', '/model')).data!)).toContain('shelf');
+    expect((await call('GET', '/model', undefined, 'buyer')).status).toBe(403);
+    writeFileSync(join(dir, path), `${before}\nnope: 1\n`);
+    expect((await call('GET', '/model')).data).toBeNull();
+    writeFileSync(join(dir, path), before);
   });
 
   it('refuses other roles, bad paths and bad bodies', async () => {
@@ -531,13 +546,9 @@ describe('page block writes', () => {
       { at: 'pages.overview.blocks.5.kpi.label', set: 'Items' },
       { at: 'pages.overview.blocks.5.kpi.filter', set: 'active=true' },
       ...(blockOps('home', home.blocks[2]!, 'span', '2') as PatchOp[]),
-      ...(blockOps(
-        'home',
-        home.blocks[1]!,
-        'links',
-        'Talep | /purchase_request/new',
-        'tr',
-      ) as PatchOp[]),
+      ...(linkOps(home.blocks[1]!.links![0]!, { label: 'Talep' }, 'tr') as PatchOp[]),
+      { at: home.blocks[1]!.links![2]!.path, remove: true },
+      { at: home.blocks[1]!.links![1]!.path, remove: true },
     ];
     const preview = await call('POST', '/preview', { path, ops, route: '/p/overview' });
     expect(preview.data?.code).toBe(0);

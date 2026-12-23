@@ -185,10 +185,6 @@ try {
   await save();
   await shot('1-loan');
 
-  step('first apply');
-  await tick('Allow destructive steps (data is lost)');
-  await apply();
-
   step('views');
   const view = async (type, tab) => {
     await choose('Add view…', type);
@@ -226,8 +222,10 @@ try {
   await save();
   await shot('5-menu');
 
+  // Everything above was made of objects that had no table yet (faz-21/05).
   step('apply');
-  if (await button('Apply').count()) await apply();
+  await tick('Allow destructive steps (data is lost)');
+  await apply();
 
   step('add the people');
   await click(page.getByRole('link', { name: 'People', exact: true }));

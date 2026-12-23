@@ -56,11 +56,12 @@ import { CalendarForm, FieldSelect, PrintForm } from './view-forms.js';
 import { FormRules, RelatedLists } from './form-extras.js';
 import { MeasureEditor } from './measure-editor.js';
 import { SortEditor } from './sort-editor.js';
-import { StudioPreview, useStudioDraft } from './studio-draft.js';
+import { StudioPreview, useSpecModel, useStudioDraft } from './studio-draft.js';
 
 /** Fields of `object` as its file has them, with a package's from the served model. */
 function useObjectRows(object: string): FieldRow[] {
-  const { source, lang, model } = useApp();
+  const { source, lang } = useApp();
+  const model = useSpecModel();
   const file = useQuery({
     queryKey: ['studio', 'file', `objects/${object}.yaml`],
     queryFn: () => source.studioFile!(`objects/${object}.yaml`),
@@ -77,7 +78,8 @@ function useObjectRows(object: string): FieldRow[] {
 
 /** An object without a views file (faz-19/03b): the app shows its list and form by default. */
 export function FirstViews({ path, object }: { path: string; object: string }) {
-  const { source, lang, model, reloadModel } = useApp();
+  const { source, lang, reloadModel } = useApp();
+  const model = useSpecModel();
   const client = useQueryClient();
   const rows = useObjectRows(object);
   const [error, setError] = useState('');

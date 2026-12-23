@@ -39,6 +39,14 @@ const ROLE_SETTINGS = ['read', 'write'] as const;
 /** Settings written as `a|b|c` lists. */
 const LIST_SETTINGS = new Set(['accept', 'read', 'write', 'sample']);
 const NUMBER_SETTINGS = new Set(['max_length', 'min', 'max', 'gt', 'lt', 'precision', 'scale']);
+/** Settings typed in a form of their own, by the form's name (studio-coverage.test.ts). */
+export const FIELD_TEXT_FORMS: Record<string, string> = {
+  computed: 'formula',
+  max_size: 'size',
+  naming: 'naming',
+  // Only where the linked object is not known (faz-21/05).
+  filter: 'condition',
+};
 /** Settings that are true or false. */
 export const FLAG_SETTINGS = new Set(['multiple', 'readonly', 'hidden', 'index']);
 
@@ -74,11 +82,35 @@ export interface LabelText {
   labelMap: boolean;
   /** A label is written, but not in the current language. */
   labelMissing: boolean;
-  /** What people see instead: English, another language or the plain string. */
+  /** What people see instead: the plain string, English or another language. */
   labelFallback: string;
 }
 
-/** Reads a YAML label node for `lang`; a plain string is English. */
+/**
+ * The language of texts written as a plain string: the app's first one (D-237). Kept here and
+ * not passed along, as every function that reads or writes a text would have to take it.
+ */
+let plain = 'en';
+export function setPlainLang(lang: string | undefined): void {
+  plain = lang ?? 'en';
+}
+/** A label by language, whichever way it is written. */
+export const textMap = (l: string | Record<string, string> | undefined): Record<string, string> =>
+  typeof l === 'object' ? l : l ? { [plain]: l } : {};
+/** A label as it is written: a plain string when it has the app's first language only. */
+export function plainText(
+  map: Record<string, string>,
+): string | Record<string, string> | undefined {
+  const by = Object.fromEntries(Object.entries(map).filter(([, v]) => v));
+  const keys = Object.keys(by);
+  return !keys.length ? undefined : keys.length === 1 && keys[0] === plain ? by[plain] : by;
+}
+
+/** A label of the served model by language: there a plain string is under `en`. */
+export const servedText = (l: Record<string, string>): Record<string, string> =>
+  Object.keys(l).join() === 'en' ? { [plain]: l['en']! } : l;
+
+/** Reads a YAML label node for `lang`. */
 export function labelText(lbl: unknown, lang: Lang): LabelText {
   if (isMap(lbl)) {
     const own = scalarText(lbl.get(lang, true));
@@ -86,23 +118,23 @@ export function labelText(lbl: unknown, lang: Lang): LabelText {
     const other = scalarText(lbl.get('en', true)) || String(Object.values(json)[0] ?? '');
     return { label: own, labelMap: true, labelMissing: !own, labelFallback: own || other };
   }
-  const plain = scalarText(lbl);
-  if (lang === 'en' || !plain)
-    return { label: plain, labelMap: false, labelMissing: false, labelFallback: plain };
-  return { label: '', labelMap: false, labelMissing: true, labelFallback: plain };
+  const said = scalarText(lbl);
+  if (lang === plain || !said)
+    return { label: said, labelMap: false, labelMissing: false, labelFallback: said };
+  return { label: '', labelMap: false, labelMissing: true, labelFallback: said };
 }
 
-/** Ops that set the label at `at` to `value` in `lang`; a plain English string becomes a map. */
+/** Ops that set the label at `at` to `value` in `lang`; a plain string in another one becomes a map. */
 export function labelOps(at: string, cur: LabelText, value: string, lang: Lang): PatchOp[] {
   const v = value.trim();
   if (v === cur.label) return [];
   if (cur.labelMap)
     return [v ? { at: `${at}.${lang}`, set: v } : { at: `${at}.${lang}`, remove: true }];
-  if (lang === 'en' || !cur.labelFallback)
+  if (lang === plain || !cur.labelFallback)
     return [
-      !v ? { at, remove: true } : lang === 'en' ? { at, set: v } : { at, set: { [lang]: v } },
+      !v ? { at, remove: true } : lang === plain ? { at, set: v } : { at, set: { [lang]: v } },
     ];
-  return [{ at, set: v ? { en: cur.labelFallback, [lang]: v } : cur.labelFallback }];
+  return [{ at, set: v ? { [plain]: cur.labelFallback, [lang]: v } : cur.labelFallback }];
 }
 
 export interface FieldRow extends LabelText {
@@ -347,6 +379,36 @@ export function editOps(row: FieldRow, edit: FieldEdit, lang: Lang = 'en'): Patc
   return ops;
 }
 
+/** File types the studio offers by name; what is not among them is typed (faz-21/05). */
+export const FILE_KINDS = {
+  image: ['image/*'],
+  pdf: ['.pdf'],
+  word: ['.doc', '.docx'],
+  excel: ['.xls', '.xlsx', '.csv'],
+  video: ['video/*'],
+  audio: ['audio/*'],
+} as const satisfies Record<string, readonly string[]>;
+export type FileKind = keyof typeof FILE_KINDS;
+
+/** An `accept` setting as the kinds it holds and the rest as text. */
+export function fileKinds(accept: string): { kinds: FileKind[]; rest: string } {
+  const all = listOf(accept);
+  const kinds = (Object.keys(FILE_KINDS) as FileKind[]).filter((k) =>
+    FILE_KINDS[k].every((e) => all.includes(e)),
+  );
+  const named = kinds.flatMap((k): string[] => [...FILE_KINDS[k]]);
+  return { kinds, rest: all.filter((e) => !named.includes(e)).join(', ') };
+}
+
+/** The `accept` setting for picked kinds and typed entries. */
+export const acceptText = (kinds: readonly FileKind[], rest: string): string =>
+  [
+    ...new Set([
+      ...kinds.flatMap((k): string[] => [...FILE_KINDS[k]]),
+      ...rest.split(/[\s,|]+/).filter(Boolean),
+    ]),
+  ].join('|');
+
 /** Ops for one type setting; lists are `a|b|c`. */
 export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] {
   const at = `${row.path}.${key}`;
@@ -382,11 +444,11 @@ const optionMap = (o: unknown): OptionMap =>
 export function optionRows(row: FieldRow, lang: Lang = 'en'): OptionRow[] {
   return row.optionItems.map((item) => {
     const o = optionMap(item);
-    const map = typeof o.label === 'object' ? o.label : o.label ? { en: o.label } : {};
+    const map = textMap(o.label);
     return {
       value: optionValue(item),
       label: map[lang] ?? '',
-      labelFallback: map['en'] ?? Object.values(map)[0] ?? optionValue(item),
+      labelFallback: map[plain] ?? map['en'] ?? Object.values(map)[0] ?? optionValue(item),
       tone: o.tone ?? '',
     };
   });
@@ -403,14 +465,12 @@ export function optionOps(
   const o = optionMap(row.optionItems[i]);
   const next: OptionMap = { ...o };
   if (edit.label !== undefined && edit.label.trim() !== cur.label) {
-    const old = typeof o.label === 'object' ? o.label : o.label ? { en: o.label } : {};
     const map = Object.fromEntries(
-      Object.entries({ ...old, [lang]: edit.label.trim() }).filter(([, v]) => v),
+      Object.entries({ ...textMap(o.label), [lang]: edit.label.trim() }).filter(([, v]) => v),
     );
-    const keys = Object.keys(map);
-    if (!keys.length) delete next.label;
-    else
-      next.label = keys.length === 1 && map['en'] && typeof o.label !== 'object' ? map['en'] : map;
+    const label = typeof o.label === 'object' && Object.keys(map).length ? map : plainText(map);
+    if (label) next.label = label;
+    else delete next.label;
   }
   if (edit.tone !== undefined && edit.tone !== cur.tone) {
     if (edit.tone) next.tone = edit.tone;
@@ -587,8 +647,8 @@ export function labelFor(label: string, lang: Lang): unknown {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
   // A bare name typed as such is no label either.
-  if (!v || v === nameFrom(v) || (lang === 'en' && v === said)) return undefined;
-  return lang === 'en' ? v : { [lang]: v };
+  if (!v || v === nameFrom(v) || (lang === plain && v === said)) return undefined;
+  return plainText({ [lang]: v });
 }
 
 /** Ops for new fields, or a one-line problem; lines without a name are left out. */

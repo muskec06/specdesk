@@ -7,7 +7,12 @@ import { SEARCH_TYPES, TONES, type OptionTone } from '@specdesk/spec/browser';
 import { Picks } from '../components/picks.js';
 import { label, t, type MessageKey } from '../i18n.js';
 import {
+  acceptText,
+  FIELD_TEXT_FORMS,
   FIELD_TYPES,
+  FILE_KINDS,
+  fileKinds,
+  type FileKind,
   FLAG_SETTINGS,
   newFieldsOps,
   type NewField,
@@ -49,19 +54,15 @@ import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
 import { RolePicks } from './role-picks.js';
-import { useSpecRoles, useStudioDraft } from './studio-draft.js';
+import { useSpecModel, useSpecRoles, useStudioDraft } from './studio-draft.js';
 
 /**
  * Field table of one object file (Phase 7/03a). Edits collect as patch ops; every change runs a
  * dry run on the server, whose new text and check messages the table shows until Save.
  */
-const PLACEHOLDERS: Record<string, string> = {
-  accept: 'image/*|.pdf',
-  max_size: '5MB',
-  sample: 'a|b|c',
-};
+const PLACEHOLDERS: Record<string, string> = { max_size: '5MB' };
 /** Settings that need a wide input. */
-const WIDE = new Set(['computed', 'filter', 'accept', 'sample', 'description']);
+const WIDE = new Set(['computed', 'filter', 'description']);
 
 /** A new select, link or table is not complete without its setting: show where it goes. */
 const needsSetting = (r: FieldRow) =>
@@ -71,7 +72,8 @@ const needsSetting = (r: FieldRow) =>
 
 /** Fields and permissions of a package object, read-only (faz-10/05). */
 export function PackageFields({ object, skip = [] }: { object: string; skip?: string[] }) {
-  const { lang, model } = useApp();
+  const { lang } = useApp();
+  const model = useSpecModel();
   const def = model.objects.find((o) => o.name === object);
   if (!def) return null;
   const fields = def.fields.filter((f) => !skip.includes(f.name));
@@ -110,7 +112,8 @@ export function ObjectEditor({
   /** The package object this `extend:` file adds to: no label, title or workflow here. */
   extend?: string | undefined;
 }) {
-  const { lang, model, source } = useApp();
+  const { lang, source } = useApp();
+  const model = useSpecModel();
   const d = useStudioDraft(path, checked);
   // Kept here: a line starts over with every change, its open settings should not close.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
@@ -180,6 +183,7 @@ export function ObjectEditor({
                 <label key={k} className="flex flex-col gap-1 text-sm">
                   {t(`studio.object.${k}`, lang)}
                   <Input
+                    data-text={FIELD_TEXT_FORMS[k]}
                     defaultValue={head.settings[k]}
                     placeholder={HEAD_PLACEHOLDERS[k]}
                     onBlur={(e) => add(objectSettingOps(head, k, e.target.value))}
@@ -481,6 +485,7 @@ function OptionsTable({
       <span className="flex items-center gap-2">
         <Input
           aria-label={`${row.ref} ${t('studio.newOption', lang)}`}
+          data-text="names"
           placeholder={t('studio.optionsHint', lang)}
           value={fresh}
           onChange={(e) => setFresh(e.target.value)}
@@ -499,6 +504,77 @@ function OptionsTable({
           {t('studio.addOption', lang)}
         </Button>
       </span>
+    </div>
+  );
+}
+
+/** The files an attachment takes: kinds to tick, other types typed (faz-21/05). */
+function FileTypes({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { lang } = useApp();
+  const { kinds, rest } = fileKinds(value);
+  return (
+    <div className="flex flex-col gap-1">
+      {t('studio.set.accept', lang)}
+      <Picks
+        name={name}
+        prefix={`${name} `}
+        options={(Object.keys(FILE_KINDS) as FileKind[]).map((k) => ({
+          value: k,
+          label: t(`studio.files.${k}`, lang),
+        }))}
+        value={kinds}
+        onChange={(v) => onChange(acceptText(v as FileKind[], rest))}
+      >
+        <Input
+          aria-label={`${name} ${t('studio.files.other', lang)}`}
+          data-text="files"
+          defaultValue={rest}
+          placeholder={t('studio.files.other', lang)}
+          onBlur={(e) => onChange(acceptText(kinds, e.target.value))}
+          className="w-40"
+        />
+      </Picks>
+      {value ? null : <span className="text-muted">{t('studio.files.any', lang)}</span>}
+    </div>
+  );
+}
+
+/** Values the sample data takes, a line each; the last line is always empty (faz-21/05). */
+function SampleValues({
+  name,
+  values,
+  onChange,
+}: {
+  name: string;
+  values: string[];
+  onChange: (values: string[]) => void;
+}) {
+  const { lang } = useApp();
+  return (
+    <div role="group" aria-label={name} className="flex flex-col gap-1">
+      {t('studio.set.sample', lang)}
+      {[...values, ''].map((v, i) => (
+        <Input
+          key={i}
+          aria-label={`${name} ${i + 1}`}
+          defaultValue={v}
+          onBlur={(e) => {
+            // The input shows a value of several lines as one: left alone it stays as it is.
+            const next = e.target.value.trim();
+            if (next !== v.replace(/[\r\n]/g, '').trim())
+              onChange([...values.slice(0, i), next, ...values.slice(i + 1)].filter(Boolean));
+          }}
+          className="w-64"
+        />
+      ))}
     </div>
   );
 }
@@ -540,6 +616,7 @@ function DefaultValue({
   return (
     <Input
       aria-label={name}
+      data-text="default"
       defaultValue={row.default}
       onBlur={(e) => onChange(e.target.value)}
       className="w-28 min-w-24"
@@ -575,7 +652,8 @@ function FieldLine({
   /** The table of a child table's columns. */
   columns: React.ReactNode;
 }) {
-  const { lang, model } = useApp();
+  const { lang } = useApp();
+  const model = useSpecModel();
   const roles = useSpecRoles();
   const name = (
     k:
@@ -598,7 +676,7 @@ function FieldLine({
   // The link filter has its own editor where the linked object is known; users take none.
   const shownSettings = settingsOf(row.type, row.ref !== row.name).filter(
     (k) =>
-      !['options', 'read', 'write'].includes(k) &&
+      !['options', 'read', 'write', 'accept', 'sample'].includes(k) &&
       (k !== 'filter' || !(target.length || (to === 'user' && !row.settings['filter']))),
   );
   const types: string[] = FIELD_TYPES.includes(row.type as (typeof FIELD_TYPES)[number])
@@ -766,6 +844,7 @@ function FieldLine({
                   ) : (
                     <Input
                       aria-label={setting(k)}
+                      data-text={FIELD_TEXT_FORMS[k]}
                       defaultValue={row.settings[k] ?? ''}
                       placeholder={PLACEHOLDERS[k] ?? ''}
                       onBlur={(e) => onOps(settingOps(row, k, e.target.value))}
@@ -793,6 +872,20 @@ function FieldLine({
                   />
                 );
               })}
+              {row.type === 'attachment' ? (
+                <FileTypes
+                  name={setting('accept')}
+                  value={row.settings['accept'] ?? ''}
+                  onChange={(v) => onOps(settingOps(row, 'accept', v))}
+                />
+              ) : null}
+              {settingsOf(row.type).includes('sample') ? (
+                <SampleValues
+                  name={setting('sample')}
+                  values={(row.settings['sample'] ?? '').split('|').filter(Boolean)}
+                  onChange={(v) => onOps(settingOps(row, 'sample', v.join('|')))}
+                />
+              ) : null}
               {row.type.endsWith('select') ? (
                 <OptionsTable row={row} saved={savedOptions} onOps={onOps} />
               ) : null}

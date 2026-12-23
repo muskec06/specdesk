@@ -23,7 +23,7 @@ const LANG = /^[a-z]{2}$/;
 
 export interface TextEntry {
   path: PathSeg[];
-  /** Language → text; a plain string counts as English. */
+  /** Language → text; a plain string is in the app's first language. */
   text: Record<string, string>;
   /** Written as a plain string, not a language map. */
   plain: boolean;
@@ -37,8 +37,11 @@ function isTextMap(v: unknown): v is Record<string, string> {
   );
 }
 
-/** Every translatable text of a parsed spec file, in document order. */
-export function textEntries(data: unknown): TextEntry[] {
+/**
+ * Every translatable text of a parsed spec file, in document order. `base` is the language of
+ * plain strings: the first of the app's `languages`, English without any (D-237).
+ */
+export function textEntries(data: unknown, base = 'en'): TextEntry[] {
   const out: TextEntry[] = [];
   const walk = (node: unknown, path: PathSeg[], names: boolean) => {
     const texts = !names && path.at(-1) === 'labels'; // every value is a text
@@ -48,7 +51,7 @@ export function textEntries(data: unknown): TextEntry[] {
         if (k === 'notify') continue; // notification titles are templates, not labels
         const isText = texts || (!names && TEXT_KEYS.has(k));
         if (isText && typeof v === 'string')
-          out.push({ path: [...path, k], text: { en: v }, plain: true });
+          out.push({ path: [...path, k], text: { [base]: v }, plain: true });
         else if (isText && isTextMap(v))
           out.push({ path: [...path, k], text: { ...v }, plain: false });
         else walk(v, [...path, k], NAME_MAPS.has(k));
@@ -63,7 +66,7 @@ export function checkTranslations(files: readonly SourceFile[], languages: reado
   const out: Diagnostic[] = [];
   for (const src of files) {
     if (src.data === undefined) continue;
-    for (const e of textEntries(src.data)) {
+    for (const e of textEntries(src.data, languages[0])) {
       const missing = languages.filter((l) => !e.text[l]?.trim());
       if (!missing.length) continue;
       const { line, col } = src.at(e.path);

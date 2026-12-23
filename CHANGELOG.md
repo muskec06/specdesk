@@ -252,6 +252,12 @@ Phase 21 (everyday records):
   `AP006` everywhere (before, 400 `AP001` for JSON).
 - Fixed: a very long text in an email or number field could hold the server for seconds to a minute.
   Two dots in a row in an email's domain are now refused, as are NUL characters (before, a 500).
+- Studio: objects and fields that are saved but not applied yet can be picked for views, pages,
+  menus, copied fields and forms, so a whole app can be made before the first Apply. Links, page
+  actions and pictures are rows with a page picker, file types are ticked and sample values take
+  a line each.
+- **A text without a language is in the app's first language** (`languages: [tr]`), no longer
+  always in English: an app in one language has plain labels and no missing translations.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

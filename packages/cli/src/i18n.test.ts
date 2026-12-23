@@ -43,6 +43,20 @@ describe('specdesk check warnings', () => {
     expect(j.warnings.map((w) => w.code)).toEqual(['IN001', 'IN001', 'IN001', 'IN001']);
   });
 
+  it("takes a plain text as the app's first language (D-237)", async () => {
+    const app = join(dir, 'app.yaml');
+    const only = async (languages: string) => {
+      writeFileSync(
+        app,
+        readFileSync(app, 'utf8').replace(/^languages: .*$/m, `languages: ${languages}`),
+      );
+      return (await run(['check', dir])).stdout;
+    };
+    // `label: Book` is Turkish in a Turkish app, and lacks English once that comes second.
+    expect(await only('[tr]')).not.toContain('book.yaml:2 IN001');
+    expect(await only('[tr, en]')).toContain("book.yaml:2 IN001 label has no 'en' text");
+  });
+
   it('finds no missing translation in the example', async () => {
     expect((await run(['check', EXAMPLE])).stdout).not.toContain('IN001');
   });
