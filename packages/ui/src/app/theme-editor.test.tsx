@@ -31,6 +31,7 @@ describe('theme editor model', () => {
       radius: 'large',
       logo: 'assets/logo.svg',
       logo_dark: 'assets/logo-dark.svg',
+      icon: 'assets/icon.png',
     });
     expect(themeOf('app: x\n')).toEqual({});
     expect(themeOps(theme, 'accent', 'red')).toEqual([{ at: 'theme.accent', set: 'red' }]);

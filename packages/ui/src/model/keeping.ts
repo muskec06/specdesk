@@ -6,13 +6,22 @@
  * spec; a change of any, a sign-out, a refused session or the server turning it off clears it.
  */
 import type { SpecModel } from '@specdesk/spec/browser';
-import { SourceError, type AppSource, type Me } from './source.js';
+import { NOT_KEPT, SourceError, type AppSource, type Me } from './source.js';
 import type { KeepStore, Owner } from './keep-store.js';
 
 /** Limits besides the app's days: enough for daily work, small enough for a phone. */
 export const KEEP_ANSWERS = 1000;
 export const KEEP_CHARS = 20_000_000;
 const PRUNE_EVERY = 50;
+/**
+ * A weak network neither answers nor fails (faz-19/01). After `SLOW` ms without an answer the
+ * server is asked who we are; without that answer in `CHECK` ms it counts as gone. A server that
+ * answers is only busy with the request, so the screen waits for it.
+ */
+export const SLOW = 4000;
+export const CHECK = 2000;
+/** The wait for each request once the server is known to be gone. */
+const SLOW_OFF = 1000;
 const DAY = 86_400_000;
 const SIGN_OUT_LATER = 'specdesk.signout';
 
@@ -55,6 +64,21 @@ export interface KeepingOptions {
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined;
   /** Called with every clear, for traces elsewhere (recent records). */
   onClear?: () => void;
+}
+
+/** No answer yet; counts as a server that cannot be reached. */
+class Late extends SourceError {
+  constructor() {
+    super(0, []);
+  }
+}
+
+/** The answer if it comes within `ms`, or `Late`. */
+function within<T>(ms: number, answer: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Late()), ms);
+    answer.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
 }
 
 export function keepingSource(
@@ -144,6 +168,29 @@ export function keepingSource(
     set({ off: false });
   };
 
+  /** Whether the server answers at all, in `CHECK` ms; one question at a time. */
+  let asking: Promise<boolean> | undefined;
+  const answers = () =>
+    (asking ??= within(CHECK, inner.me())
+      .then(
+        () => true,
+        (e: unknown) => e instanceof SourceError && !e.unreachable,
+      )
+      .finally(() => (asking = undefined)));
+
+  /** The answer; fails as unreachable when it is late, the server is gone and there is a copy. */
+  const inTime = async <T>(answer: Promise<T>, key: string): Promise<T> => {
+    if (!store) return answer;
+    const off = state.off;
+    try {
+      return await within(off ? SLOW_OFF : SLOW, answer);
+    } catch (e) {
+      if (!(e instanceof Late)) throw e;
+      if (!off && (!(await kept(key)) || (await answers()))) return answer;
+      throw e;
+    }
+  };
+
   const kept = async <T>(key: string): Promise<{ value: T; at: number } | undefined> => {
     // A start without a server: the store says who was here last.
     const o = owner ?? (await quietly((s) => s.owner()));
@@ -161,8 +208,9 @@ export function keepingSource(
     o: { screen: boolean; object?: string; id?: string },
   ): Promise<T> => {
     const asked = round;
+    const answer = ask();
     try {
-      const value = await ask();
+      const value = await inTime(answer, key);
       if (asked === round) {
         // A record that is gone or no longer readable (`get` gives undefined) is not kept either.
         if (value === undefined && o.object !== undefined && o.id !== undefined)
@@ -175,12 +223,18 @@ export function keepingSource(
       if (e.status === 401 && asked === round) await clear();
       if (e.status === 403 && o.object !== undefined) await forget(o.object, o.id);
       if (!e.unreachable || asked !== round) throw e;
+      // It may still come: then the copy is newer the next time.
+      if (e instanceof Late)
+        answer.then(
+          (v) => (asked === round && v !== undefined ? put(key, v) : undefined),
+          () => undefined,
+        );
       const k = await kept<T>(key);
       if (!owner) throw e;
       if (!k) {
         set({ ...state, off: true, ...(o.screen ? { missed: true as const } : {}) });
         throw new SourceError(0, [
-          { target: o.object ?? key, code: 'HTTP', message: 'not kept on this device' },
+          { target: o.object ?? key, code: NOT_KEPT, message: 'not kept on this device' },
         ]);
       }
       set({
@@ -260,7 +314,7 @@ export function keepingSource(
       start = {};
       const asked = round;
       try {
-        const who = await inner.me();
+        const who = await inTime(inner.me(), 'me');
         if (asked === round) {
           start.me = who;
           await began();
@@ -279,7 +333,7 @@ export function keepingSource(
     async spec() {
       const asked = round;
       try {
-        const model = await inner.spec();
+        const model = await inTime(inner.spec(), 'spec');
         if (asked === round) {
           start.spec = model;
           await began();
@@ -294,6 +348,8 @@ export function keepingSource(
         return k.value;
       }
     },
+    // Part of the start: it must not hold back an app that can open from its copy.
+    ...(inner.demo ? { demo: () => inTime(inner.demo!(), 'me') } : {}),
     async login(...args) {
       await signOutLate();
       return inner.login(...args);
@@ -328,11 +384,16 @@ export function keepingSource(
       screen: () => set({ off: state.off }),
       async probe() {
         try {
-          await signOutLate();
-          await inner.me();
+          // Slow answers do not count: the screens would only wait again.
+          await within(
+            SLOW,
+            signOutLate().then(() => inner.me()),
+          );
           return true;
         } catch (e) {
-          return e instanceof SourceError && !e.unreachable;
+          const back = e instanceof SourceError && !e.unreachable;
+          if (!back) inner.dropReads?.();
+          return back;
         }
       },
     },

@@ -2,7 +2,15 @@
 import type { Field, ObjectDef } from '@specdesk/spec/browser';
 import { clearedLinks } from '../model/filters.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
@@ -267,7 +275,7 @@ export function FormPage({
     ({ currentLocation, nextLocation }) =>
       dirtyRef.current && currentLocation.pathname !== nextLocation.pathname,
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!dirty) return;
     const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', onUnload);
@@ -346,7 +354,7 @@ export function FormPage({
   };
   const saveRef = useRef(save);
   saveRef.current = save;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
@@ -394,7 +402,7 @@ export function FormPage({
   // Someone else changed this record (faz-15/04b): refresh it unless the user is editing.
   const [remote, setRemote] = useState<{ by: string | null; deleted?: true; applied?: true }>();
   const refetchForm = data.refetch;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!live || !id) return;
     return live.on((e) => {
       if (e.kind !== 'record' || e.object !== object || e.id !== id) return;

@@ -228,6 +228,9 @@ export interface LiveHandlers {
   open?(again: boolean): void;
 }
 
+/** Issue code, and the only error line, of what an offline device has no copy of (faz-19/01). */
+export const NOT_KEPT = 'NOT_KEPT';
+
 /** An API failure with every issue the server reported. */
 export class SourceError extends Error {
   constructor(
@@ -245,6 +248,7 @@ export class SourceError extends Error {
 
   /** `target CODE message` lines for error states. */
   lines(): string[] {
+    if (this.issues.some((i) => i.code === NOT_KEPT)) return [NOT_KEPT];
     return this.issues.map((i) => `${i.target} ${i.code} ${i.message}`);
   }
 }
@@ -520,6 +524,8 @@ export interface AppSource extends DataSource {
   spec(): Promise<SpecModel>;
   /** Kept answers while the server cannot be reached (faz-18/05); absent: none. */
   offline?: Offline;
+  /** Gives up the reads under way: on a dead network they hold the browser's few connections. */
+  dropReads?(): void;
   /** Integrations of the tenant (GET /_admin/integrations); only when `me.admin`. */
   integrations?(): Promise<IntegrationItem[]>;
   /** A new key for an integration; its secret is returned only here. */
@@ -570,6 +576,7 @@ export interface HttpSourceOptions {
 export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
   const base = (opts.baseUrl ?? '/api/v1').replace(/\/$/, '');
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
+  let reads = new AbortController();
 
   async function call<T>(
     method: string,
@@ -578,6 +585,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     extra: Record<string, string> = {},
   ): Promise<T> {
     const headers: Record<string, string> = { accept: 'application/json', ...extra };
+    const lost = (e: unknown): never => {
+      const message = `the server cannot be reached (${e instanceof Error ? e.message : String(e)})`;
+      throw new SourceError(0, [{ target: path, code: 'HTTP', message }]);
+    };
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
     const res = await doFetch(`${base}${path}`, {
@@ -585,12 +596,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       headers,
       credentials: 'same-origin',
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }).catch((e: unknown) => {
-      const message = `the server cannot be reached (${e instanceof Error ? e.message : String(e)})`;
-      throw new SourceError(0, [{ target: path, code: 'HTTP', message }]);
-    });
+      ...(method === 'GET' ? { signal: reads.signal } : {}),
+    }).catch(lost);
     if (res.status === 204) return undefined as T;
-    const text = await res.text();
+    const text = await res.text().catch(lost);
     let json: unknown;
     try {
       json = text ? JSON.parse(text) : {};
@@ -611,6 +620,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
   const enc = encodeURIComponent;
 
   return {
+    dropReads() {
+      reads.abort();
+      reads = new AbortController();
+    },
     async list(object, query = '') {
       const r = await call<{ data: DocLike[]; total: number; limit: number; offset: number }>(
         'GET',

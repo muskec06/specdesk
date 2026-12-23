@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { measureText } from './measure-label.js';
 import {
   can,
   type ObjectDef,
@@ -362,7 +363,7 @@ async function kpi(
     ...cell(b),
     label: b.label
       ? label(b.label, o.lang)
-      : `${label(def.label, o.lang)} · ${m.field ? `${m.fn} ${label(field.label, o.lang)}` : t('dash.count', o.lang)}`,
+      : `${label(def.label, o.lang)} · ${m.field ? measureText(m.fn, label(field.label, o.lang), o.lang) : t('dash.count', o.lang)}`,
     value: '',
     href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
   };
@@ -434,7 +435,9 @@ async function chart(
       : `${label(def.label, o.lang)} · ${label(group.label, o.lang)}`,
     chart: b.chart,
     groupLabel: label(group.label, o.lang),
-    measureLabel: m.field ? `${m.fn} ${label(field.label, o.lang)}` : t('dash.count', o.lang),
+    measureLabel: m.field
+      ? measureText(m.fn, label(field.label, o.lang), o.lang)
+      : t('dash.count', o.lang),
     points: rows.map((r) => {
       const v = r.values[0] ?? null;
       return {
@@ -589,7 +592,9 @@ async function compare(
     (group ? rows.find((r) => r.key === key) : rows[0])?.values[0] ?? null;
   const text = (v: number | string | null) =>
     v === null ? '—' : formatValue(field, v, fmt) || '0';
-  const measureLabel = m.field ? `${m.fn} ${label(field.label, o.lang)}` : t('dash.count', o.lang);
+  const measureLabel = m.field
+    ? measureText(m.fn, label(field.label, o.lang), o.lang)
+    : t('dash.count', o.lang);
   return {
     kind: 'compare',
     ...cell(b),

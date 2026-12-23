@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { resolve } from 'node:path';
 import { can, loadSpecDir, type SpecModel } from '@specdesk/spec';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeSource } from '../testing/fake-source.js';
 import { memoryKeepStore, surplus } from './keep-store.js';
-import { keepingSource, readOnlyModel } from './keeping.js';
-import { SourceError, type AppSource, type Me } from './source.js';
+import { CHECK, SLOW, keepingSource, readOnlyModel } from './keeping.js';
+import { NOT_KEPT, SourceError, type AppSource, type Me } from './source.js';
 
 let base: SpecModel;
 beforeAll(async () => {
@@ -227,6 +227,91 @@ describe('reading offline (faz-18/05)', () => {
     await Promise.all([bad.me(), bad.spec()]);
     expect(await bad.list('supplier')).toMatchObject({ total: 0 });
     vi.restoreAllMocks();
+  });
+});
+
+describe('a weak network (faz-19/01)', () => {
+  /** A source whose answers can be held back, by method. */
+  const weak = async () => {
+    vi.useFakeTimers();
+    const inner = fakeSource({
+      model: { ...base, app: { ...base.app, offline: { days: 7 } } },
+      roles: ['buyer'],
+      signedIn: true,
+      records: {
+        supplier: [{ id: 's1', record_name: 'SUP-1', version: 1, supplier_name: 'Acme' }],
+      },
+    });
+    const held = new Set<string>();
+    const waiting: (() => void)[] = [];
+    const slow = Object.fromEntries(
+      Object.entries(inner).map(([k, f]) => [
+        k,
+        ['list', 'get', 'me', 'spec'].includes(k)
+          ? async (...a: unknown[]) => {
+              if (held.has(k)) await new Promise<void>((go) => waiting.push(go));
+              return (f as (...x: unknown[]) => unknown).apply(inner, a);
+            }
+          : f,
+      ]),
+    ) as unknown as AppSource;
+    const dropReads = vi.fn();
+    const store = memoryKeepStore();
+    const tab = () => keepingSource({ ...slow, dropReads }, { store });
+    const s = tab();
+    await Promise.all([s.me(), s.spec()]);
+    await s.list('supplier', '');
+    return { s, tab, held, dropReads, release: () => waiting.splice(0).forEach((go) => go()) };
+  };
+  afterEach(() => void vi.useRealTimers());
+
+  it('shows the kept answer when neither the read nor the server answers in time', async () => {
+    const { s, held, release, dropReads } = await weak();
+    for (const k of ['list', 'get', 'me']) held.add(k);
+    const list = s.list('supplier', '');
+    await vi.advanceTimersByTimeAsync(SLOW + CHECK - 1);
+    expect(s.offline.get().off).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await list).toMatchObject({ total: 1 });
+    expect(s.offline.get()).toMatchObject({ off: true });
+    // The next ones do not wait as long, also those without a copy.
+    const other = s.get('supplier', 's1').catch((e: SourceError) => e.lines());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await other).toEqual([NOT_KEPT]);
+    // Slow is not back; the hanging reads are given up.
+    const probe = s.offline.probe();
+    await vi.advanceTimersByTimeAsync(SLOW);
+    expect(await probe).toBe(false);
+    expect(dropReads).toHaveBeenCalledOnce();
+    held.clear();
+    release();
+    expect(await s.offline.probe()).toBe(true);
+  });
+
+  it('waits for a slow answer of a server that is there, and for one without a copy', async () => {
+    const { s, held, release } = await weak();
+    held.add('list');
+    const list = s.list('supplier', '');
+    await vi.advanceTimersByTimeAsync(SLOW * 5);
+    expect(s.offline.get().off).toBe(false);
+    release();
+    expect(await list).toMatchObject({ total: 1 });
+    held.add('get').add('me');
+    const record = s.get('supplier', 's1');
+    await vi.advanceTimersByTimeAsync(SLOW * 5);
+    expect(s.offline.get().off).toBe(false);
+    release();
+    expect(await record).toMatchObject({ id: 's1' });
+  });
+
+  it('starts from the copy when the server does not answer', async () => {
+    const { tab, held } = await weak();
+    for (const k of ['me', 'spec', 'list']) held.add(k);
+    const again = tab();
+    const start = Promise.all([again.me(), again.spec()]);
+    await vi.advanceTimersByTimeAsync(SLOW + CHECK);
+    expect((await start)[1].app.name).toBe(base.app.name);
+    expect(again.offline.get().off).toBe(true);
   });
 });
 

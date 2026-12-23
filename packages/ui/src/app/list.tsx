@@ -8,7 +8,15 @@ import {
   type ColumnDef,
   type RowSelectionState,
 } from '@tanstack/react-table';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
@@ -110,7 +118,7 @@ export function SearchBox({
     );
     return () => clearTimeout(id);
   }, [text, current]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === '/' && !typing(e)) {
         e.preventDefault();
@@ -509,7 +517,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   }, [query]);
 
   // `n` anywhere on the page (outside fields and dialogs) creates a record.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!canCreate) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.key === 'n' || e.key === 'N') && !typing(e)) {

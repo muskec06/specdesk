@@ -11,9 +11,9 @@ row: [2] Orders by status · [1] Order value
 ## Orders by status (this month vs previous, Count)
 | Status | Current | Previous |  Change |
 | Draft  |       4 |        1 | ▲ +300% |
-## Order value (this month vs previous, sum Total)
-|           |   Current |  Previous | Change |
-| sum Total | €2,111.10 | €1,843.20 | ▲ +15% |
+## Order value (this month vs previous, Sum of Total)
+|              |   Current |  Previous | Change |
+| Sum of Total | €2,111.10 | €1,843.20 | ▲ +15% |
 row: [3] Recent orders
 ## Recent orders
 Jan 15, 2027:

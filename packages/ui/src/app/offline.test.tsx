@@ -47,6 +47,11 @@ describe('screens offline (faz-18/05)', () => {
     first.unmount();
 
     down = true;
+    // A list nobody opened: said in words, not as a failure.
+    const never = render(<App source={keepingSource(source, { store })} initialPath="/item" />);
+    expect(await screen.findByText(/^Not on this device/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    never.unmount();
     render(<App source={keepingSource(source, { store })} initialPath="/supplier/s1" />);
     expect(await screen.findByRole('heading', { level: 1, name: /Acme|SUP-1/ })).toBeTruthy();
     expect(screen.getByText(/^Offline, as of .+ Nothing can be saved\./)).toBeTruthy();

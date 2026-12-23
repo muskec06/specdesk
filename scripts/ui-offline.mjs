@@ -3,7 +3,8 @@
  * Installable app check (faz-18/04, nightly): in a real browser the service worker keeps the
  * app, the app starts without a server, and an upgrade behind a proxy, with old and new server
  * processes answering in turn, never mixes the two versions and ends in the "new version" notice.
- * Records (faz-18/05): read offline after a restart; a sign-out or another user leaves nothing.
+ * Records (faz-18/05): read offline after a restart; a sign-out or another user leaves nothing;
+ * a network that hangs counts as none (faz-19/01).
  * Needs `pnpm -s build` and build:app first. Usage: node scripts/ui-offline.mjs [port]
  */
 import { spawn } from 'node:child_process';
@@ -45,7 +46,10 @@ const up = async (p) => {
 /** Ports that answer in turn; none = no server (502, as a proxy says). */
 let targets = [OLD];
 let turn = 0;
+/** A dead network: API requests get no answer and no error. */
+let hang = false;
 const proxy = createServer((req, res) => {
+  if (hang && req.url.startsWith('/api/')) return undefined;
   const p = targets[turn++ % targets.length];
   if (!p) return res.writeHead(502).end('bad gateway');
   const on = request(
@@ -147,6 +151,15 @@ try {
   await ctx.setOffline(false);
   await page.getByText(/^Offline/).waitFor({ state: 'detached', timeout: 15_000 });
   ok(true, 'the line goes when the network is back');
+  hang = true;
+  await page.goto(record);
+  await page.getByText(/^Offline, as of/).waitFor({ timeout: 15_000 });
+  ok((await title.textContent()) === name, 'a record is read when the network only hangs');
+  // Long enough for a try that hangs too.
+  await page.waitForTimeout(15_000);
+  hang = false;
+  await page.getByText(/^Offline/).waitFor({ state: 'detached', timeout: 25_000 });
+  ok(true, 'and requests that still hang do not hold it back');
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('button', { name: 'Requester' }).waitFor();

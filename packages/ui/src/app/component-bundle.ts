@@ -18,6 +18,8 @@ export function shareModules(modules: Record<string, unknown>): void {
 }
 
 let loading: Promise<void> | undefined;
+/** Longest wait for the components at the start (ms). */
+const WAIT = 10_000;
 
 /**
  * Loads components.js (and its CSS) once when the app has component views; the bundle
@@ -25,7 +27,8 @@ let loading: Promise<void> | undefined;
  */
 export function loadComponentBundle(model: SpecModel, base = COMPONENTS_BASE): Promise<void> {
   if (!g.__specdesk || !model.components?.some((c) => c.view)) return Promise.resolve();
-  loading ??= (async () => {
+  if (loading) return loading;
+  const bundle = (async () => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = `${base}components.css`;
@@ -34,5 +37,7 @@ export function loadComponentBundle(model: SpecModel, base = COMPONENTS_BASE): P
   })().catch((e: unknown) => {
     console.warn(`app components did not load: ${e instanceof Error ? e.message : String(e)}`);
   });
+  // On a network that hangs the app opens without them; a view then says that it is not loaded.
+  loading = Promise.race([bundle, new Promise<void>((go) => setTimeout(go, WAIT))]);
   return loading;
 }

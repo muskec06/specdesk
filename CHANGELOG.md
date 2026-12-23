@@ -50,6 +50,15 @@ Phase 16 (search and views):
 - A search box above every list (`/` focuses it, Esc clears it); link pickers search with
   `q=` too.
 
+Phase 19 (studio):
+
+- Reading offline also helps on a network that hangs: a kept answer shows after about 6 seconds, while
+  a server that is only slow is waited for. What is not on the device says so in plain words.
+- Measures without a label read as words: "Sum of Total", "Average Total" (before: "sum Total").
+- Long names in child tables use the whole cell; the open and clear buttons come with the mouse or
+  the focus.
+- The example apps have an icon, also on iPhones.
+
 Phase 18 (mobile):
 
 - Reports measure a share: `share where in_time=true of resolved_at[null]=false` is the percent of

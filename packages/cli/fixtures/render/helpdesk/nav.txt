@@ -1,4 +1,5 @@
 [app helpdesk]
+theme: accent blue, neutral gray, radius medium, density comfortable, font system
 Support:
   - Ticket /ticket
   - Board /ticket/views/board

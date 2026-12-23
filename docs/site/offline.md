@@ -17,10 +17,14 @@ The app needs HTTPS (or localhost) and the web UI, see
 Without a connection the app opens as usual with a line at the top: "Offline, as of Dec 22,
 2026, 7:56 PM. Nothing can be saved." The time is that of the oldest answer on the screen. Lists,
 records, boards, calendars, dashboards and reports show what they showed last. A list with another
-filter or a record that was not opened before is missing, and the line says so.
+filter or a record that was not opened before is missing; the line and the empty place say so.
+
+On a weak network that neither answers nor fails, a kept answer is shown after about 6 seconds. A
+server that is only slow with one request is waited for.
 
 Buttons that save are not shown. Text typed into a form before the connection was lost stays in the
-open form and can be saved when the server is back. The app looks for it every 10 seconds.
+open form and can be saved when the server is back. The app looks for it every 10 seconds; a very
+slow answer does not count as back.
 
 ## What is on the device
 

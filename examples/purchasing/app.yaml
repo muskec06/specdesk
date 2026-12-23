@@ -15,6 +15,7 @@ theme:
   radius: large
   logo: assets/logo.svg
   logo_dark: assets/logo-dark.svg
+  icon: assets/icon.png
 jobs:
   overdue_orders:
     cron: "0 6 * * *"

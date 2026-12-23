@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../cn.js';
+import { ErrorState } from '../components/feedback.js';
 import { Input } from '../components/fields.js';
 import { Icon } from '../components/icon.js';
 import { t, type Lang } from '../i18n.js';
@@ -120,11 +121,17 @@ export function LinkPicker({
   };
 
   return (
-    <div className="relative flex items-center gap-1">
+    <div className="group/link relative flex items-center gap-1">
       <Input
         id={id}
         {...aria}
-        className={cn(value && !open && 'pr-14 touch:pr-24')}
+        // A long title is cut in a narrow column.
+        title={open ? undefined : text || undefined}
+        className={cn(
+          value && !open && 'pr-14 touch:pr-24',
+          // In a table row the name gets the whole width; a mouse or the focus brings the buttons.
+          value && !open && 'pointer-fine:in-[td]:not-group-hover/link:pr-3',
+        )}
         role="combobox"
         autoComplete="off"
         aria-autocomplete="list"
@@ -149,7 +156,7 @@ export function LinkPicker({
         onKeyDown={onKey}
       />
       {value && !open ? (
-        <span className="absolute inset-y-0 right-1.5 flex items-center gap-0.5 touch:right-0 touch:gap-0">
+        <span className="absolute inset-y-0 right-1.5 flex items-center gap-0.5 touch:right-0 touch:gap-0 pointer-fine:in-[td]:not-group-hover/link:not-focus-within:opacity-0">
           {target !== 'user' ? (
             <Link
               to={`/${target}/${value}`}
@@ -176,10 +183,15 @@ export function LinkPicker({
           className="absolute top-full left-0 z-20 mt-1 max-h-64 w-full min-w-56 overflow-auto rounded-sd border border-border bg-surface shadow-lg"
         >
           {options.isError ? (
-            <li className="p-2 text-xs text-danger">
-              {options.error instanceof SourceError
-                ? options.error.lines().join('\n')
-                : options.error.message}
+            <li className="p-2">
+              <ErrorState
+                lang={lang}
+                lines={
+                  options.error instanceof SourceError
+                    ? options.error.lines()
+                    : [options.error.message]
+                }
+              />
             </li>
           ) : options.isPending || query !== search ? (
             <li className="p-2 text-xs text-muted">{t('state.loading', lang)}</li>

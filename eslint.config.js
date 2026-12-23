@@ -31,6 +31,15 @@ export default tseslint.config(
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
+      // useEffect runs a moment after the screen shows, so an event in between is missed.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.name='useEffect'] CallExpression[callee.property.name='addEventListener']",
+          message: 'Listen in useLayoutEffect: an event right after the paint is missed otherwise.',
+        },
+      ],
     },
   },
   {

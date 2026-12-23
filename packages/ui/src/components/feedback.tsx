@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { Icon, type UiIconName } from './icon.js';
 import { cn } from '../cn.js';
+import { NOT_KEPT } from '../model/source.js';
 import { t, type Lang } from '../i18n.js';
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
@@ -99,6 +100,14 @@ export interface ErrorStateProps {
 }
 
 export function ErrorState({ title, lines = [], onRetry, lang = 'en' }: ErrorStateProps) {
+  // Nothing went wrong: the device is offline and has no copy of this.
+  if (lines.includes(NOT_KEPT))
+    return (
+      <div role="status" className="rounded-sd border border-border p-pad text-sm text-muted">
+        {title ? <p className="font-medium text-text">{title}</p> : null}
+        <p>{t('offline.notKept', lang)}</p>
+      </div>
+    );
   return (
     <div
       role="alert"

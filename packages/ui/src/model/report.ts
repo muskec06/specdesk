@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Report views (D-108): the server groups and sums; this turns keys and values into text. */
+import { measureText } from './measure-label.js';
 import {
   parseMeasure,
   parseSides,
@@ -169,7 +170,7 @@ export async function loadReportView(
       .filter(Boolean)
       .join(' ');
     const base = x.field
-      ? `${x.fn} ${label(field.label, o.lang)}`
+      ? measureText(x.fn, label(field.label, o.lang), o.lang)
       : t(share ? 'report.share' : 'dash.count', o.lang);
     return {
       field,
