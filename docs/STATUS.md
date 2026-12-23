@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02b-trash-ui
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-reports-by-mail
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-21-ara.md](reports/2026-12-23-faz-21-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
@@ -44,13 +44,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01c-look-records](steps/faz-21/01c-look-records.md) | done | e3095b0 |
 | [01d-look-dashboard](steps/faz-21/01d-look-dashboard.md) | done | 4144010 |
 | [02a-trash-api](steps/faz-21/02a-trash-api.md) | done | fbd9e1d |
-| [02b-trash-ui](steps/faz-21/02b-trash-ui.md) | pending | |
+| [02b-trash-ui](steps/faz-21/02b-trash-ui.md) | done | beda287 |
 | [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | pending | |
 | [04-public-forms](steps/faz-21/04-public-forms.md) | pending | |
 | [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/02b — done (beda287)
+
+- Has: `UndoProvider`/`useUndo` (ui app/undo.tsx), `/<object>/_deleted` (app/trash.tsx, model/trash.ts `loadDeleted`, `restoreProblems`), source `deleted`/`restore`, `renderDeleted`, `keep_deleted` in the studio's app settings
+- Next step uses: nothing from here; UI code is at 333.2 of 340 KB, so trim before adding screens
+- Run: `npx vitest run packages/ui/src/app/trash.test.tsx`
+- Decision: D-228 (the notice has no timer; text renderers only from `@specdesk/ui/node`)
+- Open: an undo of many records restores one at a time; the Deleted list has search but no filters
 
 ### faz-21/02a — done (fbd9e1d)
 
@@ -67,14 +75,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-visual.mjs --only dashboard`
 - Decision: D-226 (compare is gray without `better`)
 - Open: 334 of 340 KB used; steps 02–05 add screens, so the first of them that passes the budget has to trim or decide
-
-### faz-21/01c — done (e3095b0)
-
-- Has: `FormViewModel.reading` and `summary` (model/views.ts `summaryOf`), Edit and `Summary` in form.tsx, `CardBody` in board.tsx, column `sum` (model/board.ts), `ctx.tone()` for components
-- Next step uses: `sd-card`, `tonesOf`, charts.tsx, dashboard.tsx, model/dashboard.ts
-- Run: `node scripts/ui-visual.mjs` (pictures in visual-out/)
-- Decision: D-225
-- Open: date inputs still show the browser's own format; 333 of 340 KB used, so 01d has about 6 KB
 
 ## Tried and dropped
 - (none)

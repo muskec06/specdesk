@@ -15,3 +15,11 @@
 - Run: `node scripts/ui-visual.mjs` (pictures in visual-out/)
 - Decision: D-224
 - Open: 332 of 340 KB used, so 01c and 01d have about 8 KB; the user has yet to say whether the direction is right
+
+### faz-21/01c — done (e3095b0)
+
+- Has: `FormViewModel.reading` and `summary` (model/views.ts `summaryOf`), Edit and `Summary` in form.tsx, `CardBody` in board.tsx, column `sum` (model/board.ts), `ctx.tone()` for components
+- Next step uses: `sd-card`, `tonesOf`, charts.tsx, dashboard.tsx, model/dashboard.ts
+- Run: `node scripts/ui-visual.mjs` (pictures in visual-out/)
+- Decision: D-225
+- Open: date inputs still show the browser's own format; 333 of 340 KB used, so 01d has about 6 KB
