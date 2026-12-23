@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01d-look-dashboard
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-trash
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-21-ara.md](reports/2026-12-23-faz-21-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
@@ -42,7 +42,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-copy-a-record](steps/faz-21/01-copy-a-record.md) | done | 6a04367 |
 | [01b-look-base](steps/faz-21/01b-look-base.md) | done | 0fd1d37 |
 | [01c-look-records](steps/faz-21/01c-look-records.md) | done | e3095b0 |
-| [01d-look-dashboard](steps/faz-21/01d-look-dashboard.md) | pending | |
+| [01d-look-dashboard](steps/faz-21/01d-look-dashboard.md) | done | 4144010 |
 | [02-trash](steps/faz-21/02-trash.md) | pending | |
 | [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | pending | |
 | [04-public-forms](steps/faz-21/04-public-forms.md) | pending | |
@@ -50,6 +50,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/01d — done (4144010)
+
+- Has: `KpiModel.trend` and `news`, `gridRows`/`shareRows` (model/dashboard.ts), `Trend`, `Legend` and the donut total (app/charts.tsx), `.sd-band` (tokens.css), `better: up|down` on kpi and compare
+- Next step uses: nothing of this; 02 starts from its own file
+- Run: `node scripts/ui-visual.mjs --only dashboard`
+- Decision: D-226 (compare is gray without `better`)
+- Open: 334 of 340 KB used; steps 02–05 add screens, so the first of them that passes the budget has to trim or decide
 
 ### faz-21/01c — done (e3095b0)
 
@@ -66,14 +74,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-visual.mjs` (pictures in visual-out/)
 - Decision: D-224
 - Open: 332 of 340 KB used, so 01c and 01d have about 8 KB; the user has yet to say whether the direction is right
-
-### faz-21/01 — done (6a04367)
-
-- Has: `copyValues`, `formStart`, `copyHref`, `CopyOrigin` (ui model/views.ts); `loadFormData`/`loadFormView` take a `FormStart` ({prefill, copy}); `typing` (app/keys.ts); "Copy" on form, list row bar, key C, palette; `render --text "/<object>/new?_copy=<id|@n>"`.
-- Next step uses: the `remove` path in app/form.tsx and `runBulk` (views.ts) for "Undo"; delete and `deleted_at` in core data/records.ts (~1208); sizes 257.9 / 330.2 KB of 300 / 340.
-- Run: `npx vitest run packages/ui/src/node/views.test.ts packages/ui/src/app/form.test.tsx`; `node scripts/ui-smoke.mjs`
-- Decision: D-223 (what a copy leaves out; no server call)
-- Open: a value that is empty in the original gets the field's default in the copy, as in any new form
 
 ## Tried and dropped
 - (none)
