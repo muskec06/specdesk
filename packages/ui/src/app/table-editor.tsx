@@ -92,7 +92,8 @@ export function TableEditor({
         ) : (
           <p
             className={cn(
-              'flex min-h-row items-center px-1',
+              'flex items-center px-1',
+              !field.readonly && 'min-h-row',
               isNumber(j) && 'justify-end tabular-nums',
             )}
             aria-label={`${labelOf(j)} ${n}`}
@@ -211,9 +212,11 @@ export function TableEditor({
                   {labelOf(j)}
                 </th>
               ))}
-              <th className="w-24">
-                <span className="sr-only">{t('table.actions', lang)}</span>
-              </th>
+              {field.readonly ? null : (
+                <th className="w-24">
+                  <span className="sr-only">{t('table.actions', lang)}</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -227,7 +230,9 @@ export function TableEditor({
             {rows.map((r, i) => (
               <tr key={i} className="border-t border-border align-top">
                 <td className="px-2 py-1 text-muted tabular-nums">
-                  <span className="flex h-row items-center">{i + 1}</span>
+                  <span className={cn('flex items-center', !field.readonly && 'h-row')}>
+                    {i + 1}
+                  </span>
                 </td>
                 {cols.map((c, j) => (
                   <td
@@ -240,7 +245,9 @@ export function TableEditor({
                     {cellOf(r, i, j)}
                   </td>
                 ))}
-                <td className="px-1 py-2 whitespace-nowrap">{rowActions(i)}</td>
+                {field.readonly ? null : (
+                  <td className="px-1 py-2 whitespace-nowrap">{rowActions(i)}</td>
+                )}
               </tr>
             ))}
           </tbody>

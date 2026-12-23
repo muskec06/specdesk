@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SourceError, type DocLike } from '../model/source.js';
 import { fakeSource, fakeUser } from '../testing/fake-source.js';
 import { withoutViews } from '../testing/fake-source.js';
@@ -45,6 +45,55 @@ function setup(path: string, roles = ['buyer']) {
 }
 
 const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+
+describe('a finished record', () => {
+  const order = (status: string): DocLike => ({
+    id: 'p1',
+    record_name: 'PO-1',
+    version: 3,
+    supplier: 's1',
+    order_date: '2026-11-02',
+    status,
+    lines: [{ item: 'i1', qty: 2, price: '10.00', tax_rate: 20, amount: '20.00' }],
+    grand_total: '24.00',
+  });
+  const open = async (status: string) => {
+    const full = (await loadSpecDir(
+      resolve(import.meta.dirname, '../../../../examples/purchasing'),
+    ))!.model!;
+    const supplier = { id: 's1', record_name: 's1', version: 1, supplier_name: 'Acme' };
+    const source = fakeSource({
+      model: full,
+      roles: ['buyer'],
+      signedIn: true,
+      records: { purchase_order: [order(status)], supplier: [supplier], item: [bolt()] },
+    });
+    render(<App source={source} initialPath="/purchase_order/p1" />);
+    await screen.findByRole('heading', { name: 'PO-1' });
+    return source;
+  };
+
+  it('is shown to read, and opens for typing with Edit', async () => {
+    const source = await open('cancelled');
+    const update = vi.spyOn(source, 'update');
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /Quantity/ })).toBeNull();
+    // Ctrl+S has nothing to save here.
+    await userEvent.keyboard('{Control>}s{/Control}');
+    expect(update).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(document.activeElement?.closest('#record-form')).toBeTruthy();
+  });
+
+  it('has fields to type in while the workflow runs, and its key values on top', async () => {
+    await open('draft');
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    const summary = document.querySelector('dl[aria-label="Summary"]')!;
+    expect(summary.textContent).toBe('SupplierAcmeOrder dateNov 2, 2026Total€24.00');
+  });
+});
 
 describe('create', () => {
   it('fills defaults, saves and opens the new record', async () => {

@@ -104,12 +104,16 @@ export function renderForm(vm: FormViewModel): string {
         .join('; ')}`,
     );
   const byName = new Map(vm.fields.map((f) => [f.name, f]));
+  if (vm.summary) lines.push(`summary: ${vm.summary.join(', ')}`);
   for (const sec of vm.sections) {
     if (sec.label) lines.push(sec.kind === 'tab' ? `== ${sec.label} ==` : `-- ${sec.label} --`);
-    for (const n of sec.fields) formField(lines, byName.get(n)!, vm.canSave);
+    for (const n of sec.fields) formField(lines, byName.get(n)!, vm.canSave && !vm.reading);
   }
   for (const e of vm.errors) lines.push(`! ${e}`);
-  const actions = [vm.canSave ? 'save' : '', vm.canDelete ? 'delete' : ''].filter(Boolean);
+  const actions = [
+    vm.reading ? 'edit' : vm.canSave ? 'save' : '',
+    vm.canDelete ? 'delete' : '',
+  ].filter(Boolean);
   if (!actions.length) actions.push('(read only)');
   if (vm.copyHref) actions.push('copy');
   lines.push(`actions: ${actions.join(', ')}`);
@@ -193,7 +197,7 @@ export function renderBoard(vm: BoardViewModel): string {
   for (const c of vm.columns) {
     const n = c.limit === undefined ? String(c.cards.length) : `${c.cards.length}/${c.limit}`;
     const over = c.limit !== undefined && c.cards.length > c.limit ? ' over limit' : '';
-    lines.push(`-- ${c.label} (${n})${over} --`);
+    lines.push(`-- ${c.label} (${n})${over}${c.sum ? ` ${c.sum}` : ''} --`);
     if (!c.cards.length) lines.push('  (empty)');
     for (const card of c.cards) {
       const extra = card.fields.filter((f) => f.text).map((f) => f.text);

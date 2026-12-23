@@ -1,4 +1,5 @@
 [form purchase_order PO-2027-00005] v1
+summary: supplier, order_date, delivery_date, grand_total
 -- Order --
 Supplier*: Safeline Workwear
 Purchase request: —

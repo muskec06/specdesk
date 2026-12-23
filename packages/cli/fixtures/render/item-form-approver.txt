@@ -1,4 +1,5 @@
 [form item A4 copy paper (box)] v1
+summary: item_code, unit, active
 -- Item --
 Code*: PAP-A4
 Name*: A4 copy paper (box)

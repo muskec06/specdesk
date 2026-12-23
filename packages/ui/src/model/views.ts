@@ -226,6 +226,8 @@ export interface FormField {
   error?: string;
   options?: { value: string; label: string }[];
   badges?: Cell['badges'];
+  /** Meaning of a select's value (D-203). */
+  tone?: StateTone;
   link?: { object: string; href?: string };
   table?: {
     columns: Column[];
@@ -262,6 +264,10 @@ export interface FormViewModel {
   /** Issues not tied to a shown field: `target CODE message`. */
   errors: string[];
   canSave: boolean;
+  /** The workflow is over: values are shown to read until the user asks to edit (D-225). */
+  reading?: true;
+  /** Names of up to four fields shown under the title: the list's columns with a value. */
+  summary?: string[];
   canDelete: boolean;
   /** Screen of a new record with this one's values (edit mode, may create; faz-21/01). */
   copyHref?: string;
@@ -458,6 +464,24 @@ export function navGroups(model: SpecModel, o: ViewOptions): NavGroup[] {
   const out = groups.filter((g) => g.items.length);
   if (rest.length) out.push({ items: rest });
   return out;
+}
+
+/**
+ * What a longer form says under its title: the columns the app picked for its list, without the
+ * title and the state, which stand above. A short form shows them all at once anyway.
+ */
+function summaryOf(model: SpecModel, def: ObjectDef, vm: FormViewModel): string[] {
+  if (vm.sections.filter((s) => s.fields.length).length < 2 && vm.fields.length <= 8) return [];
+  const list = findView(model, def.name, 'list');
+  const columns = list?.type === 'list' && list.columns ? list.columns : defaultColumns(def);
+  return columns
+    .filter((n) => {
+      const f = vm.fields.find((x) => x.name === n);
+      return (
+        f?.text && n !== def.title_field && n !== def.workflow?.field && !LIST_SKIP.has(f.type)
+      );
+    })
+    .slice(0, 4);
 }
 
 /** Default list columns (D-043): a name column, then up to 6 scalar fields. */
@@ -780,6 +804,8 @@ export function formView(
     /** Create mode: starting values instead of defaults (e.g. a link from a related list). */
     prefill?: Record<string, unknown>;
     copyOf?: CopyOrigin;
+    /** Fields to type in also when the workflow is over. */
+    edit?: boolean;
   } = {},
 ): FormViewModel {
   const def = objectDef(model, object);
@@ -809,6 +835,11 @@ export function formView(
 
   // Live computed values (D-066) while creating or editing: the server stores the same.
   const editing = !doc || (extra.values !== undefined && Object.keys(extra.values).length > 0);
+  const reading =
+    canWrite &&
+    !editing &&
+    !extra.edit &&
+    !!def.workflow?.final.includes(String(doc[def.workflow.field]));
   let live: Record<string, unknown> | undefined;
   if (editing && hasComputed(def)) {
     live = {};
@@ -836,13 +867,14 @@ export function formView(
         label: label(f.label, o.lang),
         type: f.type,
         required: f.required,
-        readonly: !canWrite || f.readonly || f.computed !== undefined,
+        readonly: !canWrite || reading || f.readonly || f.computed !== undefined,
         value,
         text: widgetText(def, f, value, doc, fmt) ?? formatValue(f, value, fmt),
       };
       if (f.widget) ff.widget = f.widget;
-      const { badges } = objectCell(def, f, value, fmt);
+      const { badges, tone } = objectCell(def, f, value, fmt);
       if (badges) ff.badges = badges;
+      if (tone) ff.tone = tone;
       if (f.computed !== undefined) ff.computed = true;
       const err = issueAt(`${object}.${f.name}`);
       if (err) ff.error = err;
@@ -931,6 +963,9 @@ export function formView(
   if (doc) {
     vm.id = doc.id;
     vm.version = doc.version;
+    if (reading) vm.reading = true;
+    const summary = summaryOf(model, def, vm);
+    if (summary.length > 1) vm.summary = summary;
     if (can(def, o.roles, 'create')) vm.copyHref = copyHref(object, doc.id);
     if (def.workflow) {
       const badge = stateBadge(def, doc[def.workflow.field], o.lang);

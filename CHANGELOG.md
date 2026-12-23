@@ -203,6 +203,11 @@ Phase 21 (everyday records):
   notifications; a sign-in page with the brand beside it; soft card shadows, tighter titles and
   slimmer controls. Nothing to change in a spec.
 
+- Records, lists and boards read at a glance: a longer record has its key values under the title,
+  a record whose workflow is over opens to read (**Edit** opens the fields), lists stress the name
+  and the amount and mark one sort column, board cards give each kind of value its place and
+  columns add up the money. App components can ask `ctx.tone(field, value)`.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

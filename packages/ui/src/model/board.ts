@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { can, transitionsFrom, type KanbanViewDef, type SpecModel } from '@specdesk/spec/browser';
+import {
+  can,
+  transitionsFrom,
+  type Field,
+  type KanbanViewDef,
+  type SpecModel,
+} from '@specdesk/spec/browser';
 import { label } from '../i18n.js';
 import { withDefaults } from './filters.js';
 import { tonesOf, type StateTone } from './workflow.js';
-import { recordTitle } from './format.js';
+import { formatValue, recordTitle } from './format.js';
 import type { DataSource, DocLike, ListPage } from './source.js';
 import {
   cell,
@@ -27,7 +33,16 @@ export interface BoardCard {
   href: string;
   title: string;
   /** The view's `card` fields, formatted; attachments also carry their files. */
-  fields: { field: string; label: string; text: string; files?: unknown; cell?: Cell }[];
+  fields: {
+    field: string;
+    label: string;
+    type: Field['type'];
+    text: string;
+    /** A person: a link to a user. */
+    user?: true;
+    files?: unknown;
+    cell?: Cell;
+  }[];
   /** Index of the `color_by` option (categorical order) and its label. */
   color?: number;
   /** Meaning of the value, when its field has tones (D-203); used instead of `color`. */
@@ -44,6 +59,8 @@ export interface BoardColumn {
   tone?: StateTone;
   /** WIP limit of the column, if any. */
   limit?: number;
+  /** The first money field of the cards, added up; none when not all cards are loaded. */
+  sum?: string;
   cards: BoardCard[];
 }
 
@@ -55,6 +72,8 @@ export interface BoardViewModel {
   /** The select field the columns come from. */
   field: string;
   fieldLabel: string;
+  /** Label of the money field the columns add up. */
+  sumLabel?: string;
   /** Cards cannot move: the field is readonly/computed or no role may update. */
   readonly: boolean;
   /** The group field is the workflow field: a move runs a transition (D-074). */
@@ -110,7 +129,9 @@ export function boardView(
       fields: cardFields.map((f) => ({
         field: f.name,
         label: label(f.label, o.lang),
+        type: f.type,
         text: cell(f, d[f.name], fmt).text,
+        ...(f.type === 'link' && f.to === 'user' ? { user: true as const } : {}),
         ...(f.type === 'multiselect' && d[f.name]
           ? { cell: objectCell(def, f, d[f.name], fmt) }
           : {}),
@@ -140,6 +161,8 @@ export function boardView(
     return c;
   });
   const byValue = new Map(columns.map((c) => [c.value, c]));
+  const money = cardFields.find((f) => f.type === 'money');
+  const sums = new Map<BoardColumn, number>();
   for (const d of page.rows) {
     const value = typeof d[group.name] === 'string' ? (d[group.name] as string) : '';
     let col = byValue.get(value);
@@ -150,7 +173,10 @@ export function boardView(
       columns.push(col);
     }
     col.cards.push(card(d));
+    if (money) sums.set(col, (sums.get(col) ?? 0) + Number(d[money.name] ?? 0));
   }
+  if (money && page.total <= page.rows.length)
+    for (const [col, n] of sums) col.sum = formatValue(money, n.toFixed(4), fmt);
   const filters: string[] = [];
   for (const [k, val] of new URLSearchParams(query.replace(/^\?/, '')))
     if (!['sort', 'limit', 'offset'].includes(k)) filters.push(`${k}=${val}`);
@@ -161,6 +187,7 @@ export function boardView(
     title: label(v.label, o.lang),
     field: group.name,
     fieldLabel: label(group.label, o.lang),
+    ...(money ? { sumLabel: label(money.label, o.lang) } : {}),
     readonly: workflow
       ? !def.workflow!.transitions.some((t) => !o.roles || o.roles.some((r) => t.roles.includes(r)))
       : !!group.readonly || group.computed !== undefined || !can(def, o.roles, 'update'),

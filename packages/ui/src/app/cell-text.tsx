@@ -3,7 +3,11 @@ import { Badge } from '../components/feedback.js';
 import type { Cell } from '../model/views.js';
 
 /** A cell's text; a value with a meaning wears its badge (D-203). */
-export function CellText({ cell }: { cell: Pick<Cell, 'text' | 'tone' | 'badges'> }) {
+export function CellText({
+  cell,
+}: {
+  cell: { text: string; tone?: Cell['tone'] | undefined; badges?: Cell['badges'] | undefined };
+}) {
   if (cell.badges)
     return (
       <span className="inline-flex flex-wrap gap-1">

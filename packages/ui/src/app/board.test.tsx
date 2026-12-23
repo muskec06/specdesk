@@ -4,7 +4,7 @@ import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { loadBoardView } from '../model/board.js';
+import { boardView, loadBoardView } from '../model/board.js';
 import { navGroups, navigation } from '../model/views.js';
 import { SourceError, type DocLike } from '../model/source.js';
 import { fakeSource, type FakeSource } from '../testing/fake-source.js';
@@ -33,6 +33,26 @@ beforeAll(async () => {
       },
     ],
   };
+});
+
+it('adds up the money of a column, unless some cards are not loaded', async () => {
+  const rows = ['10.10', '0.20'].map((grand_total, i) => ({
+    ...orders[0]!,
+    id: `a${i}`,
+    grand_total,
+  }));
+  const vm = (total: number) =>
+    boardView(
+      model,
+      'purchase_order',
+      'board',
+      '',
+      { rows, total, limit: 500, offset: 0 },
+      { lang: 'en' },
+    );
+  expect(vm(2).columns[0]!.sum).toBe('€10.30');
+  expect(renderBoard(vm(2))).toContain('-- Draft (2) €10.30 --');
+  expect(vm(900).columns[0]!.sum).toBeUndefined();
 });
 
 beforeEach(() => {

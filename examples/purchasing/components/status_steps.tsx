@@ -3,15 +3,17 @@ import type { ComponentViewProps } from '@specdesk/ui';
 import { stepState, type Props } from './status_steps.js';
 
 const DOT = {
-  done: 'bg-accent',
-  current: 'bg-accent ring-2 ring-accent/30',
+  done: 'opacity-50',
+  current: '',
   todo: 'bg-border',
 } as const;
 
-/** Dots for the steps and the current label; screen readers get "2 of 5: Approved". */
+/** Dots for the steps in the color of the state, and its label; screen readers get "2 of 5: Approved". */
 export default function StatusSteps({ props, ctx }: ComponentViewProps<Props>) {
   const s = stepState(props, ctx);
   if (!s.label) return <span className="text-muted">—</span>;
+  const tone = ctx.tone(props.field, props.value) ?? 'accent';
+  const color = `var(--sd-${tone === 'neutral' ? 'muted' : tone})`;
   return (
     <span
       className="inline-flex items-center gap-2"
@@ -19,7 +21,11 @@ export default function StatusSteps({ props, ctx }: ComponentViewProps<Props>) {
     >
       <span aria-hidden="true" className="inline-flex items-center gap-1">
         {s.steps.map((x) => (
-          <span key={x.value} className={`size-2 rounded-full ${DOT[x.state]}`} />
+          <span
+            key={x.value}
+            className={`size-2 rounded-full ${DOT[x.state]}`}
+            style={x.state === 'todo' ? undefined : { background: color }}
+          />
         ))}
       </span>
       <span>

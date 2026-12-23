@@ -14,7 +14,7 @@ import {
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
-import { Badge, ErrorState } from '../components/feedback.js';
+import { Avatar, Badge, ErrorState } from '../components/feedback.js';
 import { Icon } from '../components/icon.js';
 import { Dialog, DropdownMenu } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
@@ -49,22 +49,29 @@ function ReadOnly({
   f,
   object,
   record,
+  row,
 }: {
   f: FormField;
   object: string;
   record: DocLike | undefined;
+  /** As high as an input, when inputs stand beside it. */
+  row: boolean;
 }): ReactNode {
   const text = f.text || '—';
-  if (f.badges)
+  if (f.badges || (f.tone && !f.widget))
     return (
-      <div className="min-h-row py-1" id={`f-${f.name}`} aria-labelledby={`f-${f.name}-label`}>
-        <CellText cell={{ text, badges: f.badges }} />
+      <div
+        className={cn(row && 'min-h-row py-1')}
+        id={`f-${f.name}`}
+        aria-labelledby={`f-${f.name}-label`}
+      >
+        <CellText cell={{ ...f, text }} />
       </div>
     );
   if (f.widget)
     return (
       <div
-        className="min-h-row py-1 text-sm"
+        className={cn('text-sm', row && 'min-h-row py-1')}
         id={`f-${f.name}`}
         aria-labelledby={`f-${f.name}-label`}
       >
@@ -79,9 +86,13 @@ function ReadOnly({
       </div>
     );
   return (
-    <p className="min-h-row py-1 text-sm" id={`f-${f.name}`} aria-labelledby={`f-${f.name}-label`}>
+    <p
+      className={cn('text-sm', row && 'min-h-row py-1')}
+      id={`f-${f.name}`}
+      aria-labelledby={`f-${f.name}-label`}
+    >
       {f.link?.href ? (
-        <Link to={f.link.href} className="text-accent hover:underline">
+        <Link to={f.link.href} className="sd-tap inline-block text-accent hover:underline">
           {text}
         </Link>
       ) : (
@@ -277,6 +288,8 @@ export function FormPage({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmTr, setConfirmTr] = useState<TransitionModel | undefined>(undefined);
   const [tab, setTab] = useState(0);
+  /** The record of a finished workflow the user asked to edit (D-225). */
+  const [editing, setEditing] = useState<string>();
   const dirty = Object.keys(values).length > 0;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -302,6 +315,7 @@ export function FormPage({
         {
           values,
           issues,
+          edit: !!id && editing === id,
           ...data.data,
           titles: new Map([...data.data.titles, ...picked]),
         },
@@ -325,7 +339,7 @@ export function FormPage({
   };
 
   const save = async () => {
-    if (!vm || !vm.canSave || busy) return;
+    if (!vm || !vm.canSave || vm.reading || busy) return;
     setBusy(true);
     setSaved(false);
     try {
@@ -355,6 +369,7 @@ export function FormPage({
         setValues({});
         setIssues([]);
         setSaved(true);
+        setEditing(undefined);
       }
     } catch (e) {
       fail(e);
@@ -362,6 +377,13 @@ export function FormPage({
       setBusy(false);
     }
   };
+  // The fields to type in appear with "Edit": start in the first one.
+  useEffect(() => {
+    if (editing)
+      document
+        .querySelector<HTMLElement>('#record-form :is(input, select, textarea, [role=combobox])')
+        ?.focus();
+  }, [editing]);
   // `c` outside fields and dialogs copies the record, like `n` in a list.
   const copyHref = vm?.copyHref;
   useLayoutEffect(() => {
@@ -578,7 +600,10 @@ export function FormPage({
             {f.label}
           </label>
         ) : (
-          <span id={`f-${f.name}-label`} className={titled ? 'sr-only' : labelClass(f.required)}>
+          <span
+            id={`f-${f.name}-label`}
+            className={titled ? 'sr-only' : labelClass(f.required && !f.readonly)}
+          >
             {f.label}
           </span>
         )}
@@ -618,7 +643,7 @@ export function FormPage({
             lang={lang}
           />
         ) : (
-          <ReadOnly f={f} object={object} record={data.data?.doc} />
+          <ReadOnly f={f} object={object} record={data.data?.doc} row={vm.canSave && !vm.reading} />
         )}
         {f.error ? (
           <p id={`f-${f.name}-error`} className="text-xs text-danger">
@@ -643,66 +668,71 @@ export function FormPage({
           {label(def.label, lang)}
         </Link>
       </nav>
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 id="form-title" className="text-xl font-semibold">
-          {vm.title}
-        </h1>
-        {vm.state ? <Badge tone={vm.state.tone}>{vm.state.label}</Badge> : null}
-        <span className="sd-fade-in text-sm text-muted" role="status">
-          {dirty ? t('form.unsaved', lang) : saved ? t('form.saved', lang) : ''}
-        </span>
-        <div className="ml-auto flex flex-wrap gap-2">
-          {vm.id ? <PrintAction object={object} id={vm.id} /> : null}
-          {vm.copyHref ? (
-            <Button
-              variant="ghost"
-              icon="files"
-              aria-keyshortcuts="C"
-              onClick={() => void navigate(vm.copyHref!)}
-            >
-              {t('action.copy', lang)}
-            </Button>
-          ) : null}
-          {vm.canDelete ? (
-            <Button variant="danger-quiet" icon="trash" onClick={() => setConfirmDelete(true)}>
-              {t('action.delete', lang)}
-            </Button>
-          ) : null}
-        </div>
-        {vm.canSave || vm.transitions?.length ? (
-          // On a phone the main actions stay at the bottom, in reach of the thumb (faz-18/03).
-          <div className="flex flex-wrap gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:border-t max-sm:border-border max-sm:bg-surface max-sm:p-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:*:flex-auto max-sm:[&_button]:flex-1 max-sm:[&_button]:whitespace-nowrap">
-            {(vm.transitions ?? []).map((tr) => {
-              const why = dirty ? t('form.saveFirst', lang) : tr.reason;
-              return (
-                <span key={tr.name} title={why} className="inline-flex">
-                  <Button
-                    variant={tr === next && !dirty ? 'primary' : 'secondary'}
-                    disabled={!tr.allowed || dirty || busy}
-                    aria-description={why}
-                    data-transition={tr.name}
-                    onClick={() => startTransition(tr)}
-                  >
-                    {tr.label}
-                  </Button>
-                </span>
-              );
-            })}
-            {vm.canSave ? (
-              // One main action (D-203): the next workflow step, or Save while there are changes.
+      <div className={vm.summary && 'sd-card flex flex-col gap-3 px-4 py-3'}>
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 id="form-title" className="text-xl font-semibold">
+            {vm.title}
+          </h1>
+          {vm.state ? <Badge tone={vm.state.tone}>{vm.state.label}</Badge> : null}
+          <span className="sd-fade-in text-sm text-muted" role="status">
+            {dirty ? t('form.unsaved', lang) : saved ? t('form.saved', lang) : ''}
+          </span>
+          <div className="ml-auto flex flex-wrap gap-2">
+            {vm.id ? <PrintAction object={object} id={vm.id} /> : null}
+            {vm.copyHref ? (
               <Button
-                type="submit"
-                form="record-form"
-                variant={next && !dirty ? 'secondary' : 'primary'}
-                loading={busy}
-                aria-keyshortcuts="Control+S Meta+S"
+                variant="ghost"
+                icon="files"
+                aria-keyshortcuts="C"
+                onClick={() => void navigate(vm.copyHref!)}
               >
-                {t('action.save', lang)}
+                {t('action.copy', lang)}
+              </Button>
+            ) : null}
+            {vm.canDelete ? (
+              <Button variant="danger-quiet" icon="trash" onClick={() => setConfirmDelete(true)}>
+                {t('action.delete', lang)}
               </Button>
             ) : null}
           </div>
-        ) : null}
-      </header>
+          {vm.canSave || vm.transitions?.length ? (
+            // On a phone the main actions stay at the bottom, in reach of the thumb (faz-18/03).
+            <div className="flex flex-wrap gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:border-t max-sm:border-border max-sm:bg-surface max-sm:p-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:*:flex-auto max-sm:[&_button]:flex-1 max-sm:[&_button]:whitespace-nowrap">
+              {(vm.transitions ?? []).map((tr) => {
+                const why = dirty ? t('form.saveFirst', lang) : tr.reason;
+                return (
+                  <span key={tr.name} title={why} className="inline-flex">
+                    <Button
+                      variant={tr === next && !dirty ? 'primary' : 'secondary'}
+                      disabled={!tr.allowed || dirty || busy}
+                      aria-description={why}
+                      data-transition={tr.name}
+                      onClick={() => startTransition(tr)}
+                    >
+                      {tr.label}
+                    </Button>
+                  </span>
+                );
+              })}
+              {vm.reading ? (
+                <Button onClick={() => setEditing(vm.id)}>{t('action.edit', lang)}</Button>
+              ) : vm.canSave ? (
+                // One main action (D-203): the next workflow step, or Save while there are changes.
+                <Button
+                  type="submit"
+                  form="record-form"
+                  variant={vm.id && !dirty ? 'secondary' : 'primary'}
+                  loading={busy}
+                  aria-keyshortcuts="Control+S Meta+S"
+                >
+                  {t('action.save', lang)}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </header>
+        {vm.summary ? <Summary vm={vm} label={t('form.summary', lang)} /> : null}
+      </div>
       {/* Its own container: the fixed bar above would stick to it instead of the screen. */}
       <div className="@container">
         <div
@@ -765,7 +795,7 @@ export function FormPage({
               ) : null}
               {vm.errors.length ? <ErrorState lang={lang} lines={vm.errors} /> : null}
               <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
-              {vm.canSave ? (
+              {vm.canSave && !vm.reading ? (
                 <p className="text-xs text-muted max-sm:hidden">
                   {t(vm.copyHref ? 'form.keysCopy' : 'form.keys', lang)}
                 </p>
@@ -841,6 +871,37 @@ export function FormPage({
         }
       />
     </section>
+  );
+}
+
+/** The key values of a record in one line under its title (faz-21/01c). */
+function Summary({ vm, label: name }: { vm: FormViewModel; label: string }) {
+  return (
+    <dl aria-label={name} className="flex flex-wrap gap-x-10 gap-y-2 border-t border-line pt-3">
+      {vm.summary!.map((n) => {
+        const f = vm.fields.find((x) => x.name === n)!;
+        return (
+          <div key={n} className="min-w-0">
+            <dt className="text-xs text-muted">{f.label}</dt>
+            <dd
+              className={cn(
+                'flex min-h-6 items-center gap-1.5 text-sm font-medium break-words',
+                f.type === 'money' && 'text-base font-semibold tabular-nums',
+              )}
+            >
+              {f.link?.object === 'user' ? <Avatar name={f.text} /> : null}
+              {f.link?.href ? (
+                <Link to={f.link.href} className="sd-tap hover:underline">
+                  {f.text}
+                </Link>
+              ) : (
+                <CellText cell={f} />
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 

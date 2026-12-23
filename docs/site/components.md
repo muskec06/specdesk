@@ -90,7 +90,8 @@ A page uses it like any block:
 - `props` is an object literal of type strings: `string`, `number`, `boolean`, `object` (an
   object name), `string[]`; `?` makes a prop optional. `check` reads it as text.
 - `text(props, data, ctx)` is required. `data` holds `rows` and `total`; `ctx` gives `lang`,
-  `object`, `label()` and `format(field, value)`. Components never get the data source.
+  `object`, `label()`, `format(field, value)` and `tone(field, value)` (the color meaning of a
+  select value: `success`, `warning`, …). Components never get the data source.
 - The view gets the same `props`, `data` and `ctx`. Its Tailwind classes may use the theme
   tokens (`bg-accent`, `border-border`, `text-muted`, `rounded-sd`).
 - `react`, `react-dom` and `@specdesk/ui` come from the served UI, so the view shares its

@@ -9,6 +9,7 @@ import type { Field, I18nText, ObjectDef } from '@specdesk/spec/browser';
 import { label, type Lang } from '../i18n.js';
 import { formatValue, type FormatOptions } from './format.js';
 import type { DocLike } from './source.js';
+import { tonesOf, type StateTone } from './workflow.js';
 
 /** The records a component asked for with `data(props)`. */
 export interface ComponentData {
@@ -25,6 +26,8 @@ export interface ComponentContext {
   label(text: I18nText | undefined): string;
   /** A field value of `object` as the UI shows it (select labels, money, dates). */
   format(field: string, value: unknown): string;
+  /** Meaning of a select value's color; none when the options are plain categories. */
+  tone(field: string, value: unknown): StateTone | undefined;
 }
 
 /** What components/<name>.ts exports. */
@@ -58,6 +61,7 @@ export function contextOf(def: ObjectDef | undefined, fmt: FormatOptions): Compo
   return {
     lang: fmt.lang,
     ...(def ? { object: def } : {}),
+    tone: (field, value) => (def ? tonesOf(def, field)?.[String(value)] : undefined),
     label: (text) => (text ? label(text, fmt.lang) : ''),
     format: (field, value) => {
       const f = def?.fields.find((x) => x.name === field);

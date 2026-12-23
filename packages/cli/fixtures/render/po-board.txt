@@ -1,5 +1,5 @@
 [board purchase_order board] 5 cards · group status
--- Draft (5) --
+-- Draft (5) €3,954.30 --
   - PO-2027-00001 · Rijnmond Metals · Jan 15, 2027 · €453.60 · -> pending_approval, cancelled
   - PO-2027-00002 · Rijnmond Metals · Jan 3, 2027 · €769.50 · -> pending_approval, cancelled
   - PO-2027-00003 · Safeline Workwear · Jan 15, 2027 · €684.00 · -> pending_approval, cancelled

@@ -7,7 +7,7 @@ import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Icon } from '../components/icon.js';
 import { DropdownMenu } from '../components/overlays.js';
-import { ErrorState, Spinner } from '../components/feedback.js';
+import { Avatar, ErrorState, Spinner } from '../components/feedback.js';
 import { label, t } from '../i18n.js';
 import { loadBoardView, moveCard, type BoardCard, type BoardColumn } from '../model/board.js';
 import { SourceError } from '../model/source.js';
@@ -287,6 +287,14 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
                   {col.limit === undefined ? col.cards.length : `${col.cards.length}/${col.limit}`}
                 </span>
               </h2>
+              {col.sum ? (
+                <p className="-mt-1.5 px-1 text-xs text-muted tabular-nums">
+                  <span className="sr-only">
+                    {t('board.sum', lang, { field: vm.sumLabel ?? '' })}:{' '}
+                  </span>
+                  {col.sum}
+                </p>
+              ) : null}
               <ul className="flex min-h-12 flex-col gap-2">
                 {col.cards.map((card) => (
                   <li key={card.id} className="relative">
@@ -316,45 +324,12 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
                           : undefined
                       }
                       className={cn(
-                        'flex cursor-pointer flex-col gap-0.5 rounded-sd-sm border border-border bg-surface p-2.5 text-sm shadow-xs transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-focus',
+                        'flex cursor-pointer flex-col gap-0.5 rounded-sd-sm border border-line bg-surface p-3 text-sm sd-raised transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-focus',
                         lifted?.id === card.id && 'rotate-1 shadow-md ring-2 ring-accent',
                         moved[card.id] !== undefined && 'opacity-60',
                       )}
                     >
-                      <span className={cn('font-medium', movable && 'touch:pr-9')}>
-                        {card.title}
-                      </span>
-                      {card.colorLabel ? (
-                        <span className="flex items-center gap-1 text-xs">
-                          <span
-                            aria-hidden
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ background: markColor(card) }}
-                          />
-                          {card.colorLabel}
-                        </span>
-                      ) : null}
-                      {card.fields
-                        .filter((f) => f.text)
-                        .map((f) => (
-                          <span key={f.field} className="text-xs text-muted">
-                            <span className="sr-only">{f.label}: </span>
-                            {f.cell ? (
-                              <CellText cell={f.cell} />
-                            ) : f.files ? (
-                              <FileThumb
-                                object={vm.object}
-                                id={card.id}
-                                field={f.field}
-                                value={f.files}
-                                text={f.text}
-                                lang={lang}
-                              />
-                            ) : (
-                              f.text
-                            )}
-                          </span>
-                        ))}
+                      <CardBody card={card} object={vm.object} movable={movable} />
                     </div>
                     {movable ? moveMenu(card, col.value) : null}
                   </li>
@@ -365,5 +340,94 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
         })}
       </div>
     </section>
+  );
+}
+
+/**
+ * What a card says, each kind in its place (faz-21/01c): the title, who or what it is about, the
+ * rest, and at the foot when, how much and whose.
+ */
+function CardBody({
+  card,
+  object,
+  movable,
+}: {
+  card: BoardCard;
+  object: string;
+  movable: boolean;
+}) {
+  const { lang } = useApp();
+  const fields = card.fields.filter((f) => f.text);
+  const amount = fields.find((f) => f.type === 'money');
+  const about = fields.find((f) => (f.type === 'link' || f.type === 'text') && !f.user);
+  const when = fields.filter((f) => f.type === 'date' || f.type === 'datetime');
+  const people = fields.filter((f) => f.user);
+  const placed = new Set([amount, about, ...when, ...people]);
+  const name = (f: { label: string }) => <span className="sr-only">{f.label}: </span>;
+  return (
+    <>
+      <span className={cn('font-medium break-words', movable && 'touch:pr-9')}>{card.title}</span>
+      {about ? (
+        <span className="text-xs break-words">
+          {name(about)}
+          {about.text}
+        </span>
+      ) : null}
+      {card.colorLabel ? (
+        <span className="flex items-center gap-1 text-xs">
+          <span
+            aria-hidden
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ background: markColor(card) }}
+          />
+          {card.colorLabel}
+        </span>
+      ) : null}
+      {fields
+        .filter((f) => !placed.has(f))
+        .map((f) => (
+          <span key={f.field} className="text-xs text-muted">
+            {name(f)}
+            {f.cell ? (
+              <CellText cell={f.cell} />
+            ) : f.files ? (
+              <FileThumb
+                object={object}
+                id={card.id}
+                field={f.field}
+                value={f.files}
+                text={f.text}
+                lang={lang}
+              />
+            ) : (
+              f.text
+            )}
+          </span>
+        ))}
+      {when.length || people.length || amount ? (
+        <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+          {when.map((f) => (
+            <span key={f.field} className="inline-flex items-center gap-1">
+              <Icon name="calendar" className="h-3.5 w-3.5" />
+              {name(f)}
+              {f.text}
+            </span>
+          ))}
+          {amount ? (
+            <span className="ml-auto text-sm font-semibold text-text tabular-nums">
+              {name(amount)}
+              {amount.text}
+            </span>
+          ) : null}
+          {people.map((f) => (
+            <span key={f.field} className="ml-auto inline-flex min-w-0 items-center gap-1">
+              {name(f)}
+              <Avatar name={f.text} className="h-5 w-5 text-[9px]" />
+              <span className="truncate">{f.text}</span>
+            </span>
+          ))}
+        </span>
+      ) : null}
+    </>
   );
 }

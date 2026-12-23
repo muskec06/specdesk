@@ -364,7 +364,11 @@ function CellView({
     );
   if (first) {
     return (
-      <Link to={href} className="font-medium text-accent hover:underline" tabIndex={-1}>
+      <Link
+        to={href}
+        className="font-semibold text-text hover:text-accent hover:underline"
+        tabIndex={-1}
+      >
         {cell.text || '—'}
       </Link>
     );
@@ -673,7 +677,9 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                     />
                   </th>
                   {vm.columns.map((c) => {
-                    const dir = sortOf(sorted, c.field);
+                    // Of several keys only the first one is marked: it is the order one sees.
+                    const dir =
+                      sortKey.replace(/^-/, '') === c.field ? sortOf(sorted, c.field) : undefined;
                     const width = widthOf(c.field);
                     return (
                       <th
@@ -722,7 +728,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                     }}
                     tabIndex={i === focus ? 0 : -1}
                     aria-selected={!!selection[r.id]}
-                    className="cursor-pointer border-t border-border hover:bg-surface-2 focus:bg-accent-soft focus:outline-none"
+                    className="cursor-pointer border-t border-line hover:bg-surface-2 focus:bg-accent-soft focus:outline-none"
                     onFocus={() => setFocus(i)}
                     onKeyDown={(e) => onRowKey(e, i, r)}
                     onClick={(e) => {
@@ -748,6 +754,8 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                             pad,
                             !!width && 'overflow-hidden text-ellipsis',
                             c.align === 'right' && 'text-right tabular-nums',
+                            c.type === 'money' && 'font-medium',
+                            k > 0 && /^date/.test(c.type) && 'text-muted',
                           )}
                         >
                           <CellView
@@ -857,11 +865,9 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           {source.assignments ? (
             <Button
               size="sm"
-              variant="secondary"
+              variant="ghost"
               icon="assigned"
-              className={
-                assignedToMe(query) ? 'border-accent bg-accent-soft text-accent' : undefined
-              }
+              className={assignedToMe(query) ? 'bg-accent-soft text-accent' : undefined}
               aria-pressed={assignedToMe(query)}
               onClick={() => go(toggleAssigned(query))}
             >
@@ -887,7 +893,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
             />
           ) : null}
           {vm && source.exportUrl ? (
-            <Button asChild size="sm" variant="secondary">
+            <Button asChild size="sm" variant="ghost">
               <a
                 href={source.exportUrl(object, listQuery(model, object, query, view), {
                   format: 'csv',
@@ -905,12 +911,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           ) : null}
           {canCreate && source.importCsv ? (
             <>
-              <Button
-                size="sm"
-                variant="secondary"
-                icon="upload"
-                onClick={() => setImporting(true)}
-              >
+              <Button size="sm" variant="ghost" icon="upload" onClick={() => setImporting(true)}>
                 {t('import.open', lang)}
               </Button>
               <ImportDialog def={def} open={importing} onOpenChange={setImporting} />

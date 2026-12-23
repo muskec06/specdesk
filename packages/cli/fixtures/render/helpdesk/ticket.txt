@@ -1,4 +1,5 @@
 [form ticket New phone does not get email] v1
+summary: customer, priority, assigned_to, due_at
 == Request ==
 Subject*: New phone does not get email
 Description: It started this morning and happens every time.
