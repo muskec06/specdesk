@@ -225,7 +225,13 @@ export const permissionRuleSchema = z.strictObject({
   where: z.string().optional(),
 });
 
-export const HOOK_EVENTS = ['before_save', 'after_save', 'before_delete', 'after_delete'] as const;
+export const HOOK_EVENTS = [
+  'before_save',
+  'after_save',
+  'before_delete',
+  'after_delete',
+  'after_restore',
+] as const;
 export type HookEvent = (typeof HOOK_EVENTS)[number];
 const hookName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 
@@ -370,6 +376,11 @@ export const appSchema = z.strictObject({
   offline: z
     .union([z.boolean(), z.strictObject({ days: z.number().int().min(1).max(30) })])
     .optional(),
+  /**
+   * Days a deleted record can be restored (faz-21/02a); then it and its files are removed.
+   * Without it deleted records stay.
+   */
+  keep_deleted: z.number().int().min(1).max(3650).optional(),
   /** Scheduled hooks (D-078): exports of hooks/_jobs.ts or hooks/_shared.ts. */
   jobs: z
     .record(
@@ -392,7 +403,7 @@ export const appSchema = z.strictObject({
         url: z
           .string()
           .regex(/^(https?:\/\/[^\s/]+|\$\{[A-Z][A-Z0-9_]*\})\S*$/, 'use an http(s) URL'),
-        /** `<object>.insert|update|delete` or `<object>.<transition>`. */
+        /** `<object>.insert|update|delete|restore` or `<object>.<transition>`. */
         on: z.array(z.string().regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/)).min(1),
         /** Environment variable holding the signing secret. */
         secret_env: z

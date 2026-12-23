@@ -11,7 +11,7 @@ webhooks:
     secret_env: ERP_WEBHOOK_SECRET            # optional; signs each request
 ```
 
-`on` lists `<object>.insert`, `.update`, `.delete` or `.<transition>`; a transition sends
+`on` lists `<object>.insert`, `.update`, `.delete`, `.restore` or `.<transition>`; a transition sends
 only its own event, not `update`. `specdesk check` reports unknown objects and events (WH001).
 
 ## The request

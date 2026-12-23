@@ -184,7 +184,7 @@ export const CODES = {
     title: 'hook not found',
     hint: 'export a function with this name from hooks/<object>.ts or hooks/_shared.ts',
     explain:
-      "Hooks are TypeScript functions named in the object spec per event (before_save, after_save, before_delete, after_delete). The server loads hooks/<object>.ts and hooks/_shared.ts and calls the export with this name: (ctx, doc, prev?) => void | Promise<void>. ctx: tenantId, userId, roles, now, records (same transaction, full access), fail(field, code, message).\nExample: hooks: { before_save: check_dates } + 'export function check_dates(ctx, doc) {...}'",
+      "Hooks are TypeScript functions named in the object spec per event (before_save, after_save, before_delete, after_delete, after_restore). The server loads hooks/<object>.ts and hooks/_shared.ts and calls the export with this name: (ctx, doc, prev?) => void | Promise<void>. ctx: tenantId, userId, roles, now, records (same transaction, full access), fail(field, code, message).\nExample: hooks: { before_save: check_dates } + 'export function check_dates(ctx, doc) {...}'",
   },
   HK002: {
     title: 'hook file does not parse',
@@ -268,7 +268,7 @@ export const CODES = {
     title: 'unknown webhook event',
     hint: 'use <object>.insert, .update, .delete or .<transition>',
     explain:
-      "app.yaml `webhooks` POST a signed JSON body (event, object, id, version, record) when records change. Each `on` entry is '<object>.<event>': insert, update, delete or a transition name of the object's workflow (a transition sends only its own event).\nExample: webhooks: { erp: { url: 'https://erp.example.com/hooks', on: [purchase_order.approve], secret_env: ERP_SECRET } }",
+      "app.yaml `webhooks` POST a signed JSON body (event, object, id, version, record) when records change. Each `on` entry is '<object>.<event>': insert, update, delete, restore or a transition name of the object's workflow (a transition sends only its own event).\nExample: webhooks: { erp: { url: 'https://erp.example.com/hooks', on: [purchase_order.approve], secret_env: ERP_SECRET } }",
   },
   TH001: {
     title: 'invalid theme color',

@@ -295,8 +295,62 @@ function objectPaths(o: ObjectDef): [string, Json][] {
       },
     },
   ];
+  const deleted: [string, Json] = [
+    `/${o.name}/_deleted`,
+    {
+      get: {
+        operationId: `deleted_${o.name}`,
+        tags: tag,
+        summary: `List deleted ${label} records, last deleted first (needs delete permission)`,
+        parameters: listParams(o),
+        responses: {
+          '200': json({
+            type: 'object',
+            required: ['data', 'total', 'limit', 'offset'],
+            properties: {
+              data: {
+                type: 'array',
+                items: {
+                  allOf: [
+                    ref(name),
+                    {
+                      type: 'object',
+                      properties: {
+                        deleted_at: { type: 'string', format: 'date-time' },
+                        deleted_by: { type: ['string', 'null'], format: 'uuid' },
+                      },
+                    },
+                  ],
+                },
+              },
+              total: { type: 'integer' },
+              limit: { type: 'integer' },
+              offset: { type: 'integer' },
+            },
+          }),
+          ...ERRORS,
+        },
+      },
+    },
+  ];
+  const restore: [string, Json] = [
+    `/${o.name}/{id}/_restore`,
+    {
+      parameters: [ID_PARAM],
+      post: {
+        operationId: `restore_${o.name}`,
+        tags: tag,
+        summary: `Bring back a deleted ${label} record (needs delete permission)`,
+        description:
+          'Refused when a unique value was taken since (DV023) or a linked record was deleted after it (DV024); every clash is listed.',
+        responses: { '200': json(dataOf(name)), ...ERRORS },
+      },
+    },
+  ];
   return [
     aggregate,
+    deleted,
+    restore,
     [
       `/${o.name}`,
       {
@@ -365,7 +419,7 @@ function objectPaths(o: ObjectDef): [string, Json][] {
         delete: {
           operationId: `delete_${o.name}`,
           tags: tag,
-          summary: `Delete a ${label} record`,
+          summary: `Delete a ${label} record (it can be restored)`,
           parameters: [IF_MATCH],
           responses: {
             '204': { description: 'Deleted' },
@@ -1499,6 +1553,7 @@ export function toOpenApi(model: SpecModel): Json {
             'create',
             'update',
             'delete',
+            'restore',
             'transition',
             'comment',
             'assigned',
@@ -1630,7 +1685,7 @@ export function toOpenApi(model: SpecModel): Json {
         id: { type: 'string', format: 'uuid' },
         at: { type: 'string', format: 'date-time' },
         user_id: { type: ['string', 'null'], format: 'uuid' },
-        action: { type: 'string', enum: ['insert', 'update', 'delete', 'transition'] },
+        action: { type: 'string', enum: ['insert', 'update', 'delete', 'restore', 'transition'] },
         transition: { type: 'string', description: "workflow transition (action 'transition')" },
         changes: {
           type: 'object',

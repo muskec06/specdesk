@@ -729,21 +729,27 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         return { data: await records.aggregate(req.ctx, def.name, q) };
       });
 
-      api.get<{ Params: { object: string } }>('/:object', async (req, reply) => {
-        const def = object(req.params.object);
-        const qs = new URLSearchParams(req.url.split('?')[1] ?? '');
-        const format = qs.get('format');
-        if (format !== null) return sendExport(req, reply, def, qs);
-        const q = parseQuery(def, qs, req.ctx);
+      const listed = async (req: FastifyRequest, def: ObjectDef, deleted: boolean) => {
+        const q = parseQuery(def, new URLSearchParams(req.url.split('?')[1] ?? ''), req.ctx);
         if (Array.isArray(q)) throw new QueryError(q);
-        const r = await records.list(req.ctx, def.name, q);
+        const r = await records.list(req.ctx, def.name, deleted ? { ...q, deleted } : q);
         return {
           data: r.rows,
           total: r.total,
           limit: q.limit ?? LIST_LIMIT.default,
           offset: q.offset ?? 0,
         };
+      };
+      api.get<{ Params: { object: string } }>('/:object', async (req, reply) => {
+        const def = object(req.params.object);
+        const qs = new URLSearchParams(req.url.split('?')[1] ?? '');
+        if (qs.has('format')) return sendExport(req, reply, def, qs);
+        return listed(req, def, false);
       });
+      // Deleted records (faz-21/02a), for who may delete them.
+      api.get<{ Params: { object: string } }>('/:object/_deleted', async (req) =>
+        listed(req, object(req.params.object), true),
+      );
 
       /** `GET /<object>?format=csv|json` (D-105): every matching row, streamed. */
       const sendExport = async (
@@ -818,14 +824,17 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
 
       api.delete<{ Params: { object: string; id: string } }>('/:object/:id', async (req, reply) => {
         const def = object(req.params.object);
-        // All its files go, also those of fields the caller cannot read (D-196).
-        const before = files
-          ? await records.get({ tenantId: req.ctx.tenantId }, def.name, req.params.id)
-          : undefined;
         await records.remove(req.ctx, def.name, req.params.id, versionOf(req, {}));
-        if (files && before) await files.purge(req.ctx, def.name, before);
         return reply.code(204).send();
       });
+
+      api.post<{ Params: { object: string; id: string } }>(
+        '/:object/:id/_restore',
+        async (req, reply) => {
+          const def = object(req.params.object);
+          return sendDoc(reply, await records.restore(req.ctx, def.name, req.params.id));
+        },
+      );
 
       if (files)
         api.register(

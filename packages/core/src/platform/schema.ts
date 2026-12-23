@@ -63,10 +63,10 @@ ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS agent boolean NOT NULL DEFAU
 ALTER TABLE sd_core.audit ADD COLUMN IF NOT EXISTS proposal_id uuid;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'audit_action_check'
-      AND pg_get_constraintdef(oid) LIKE '%transition%') THEN
+      AND pg_get_constraintdef(oid) LIKE '%restore%') THEN
     ALTER TABLE sd_core.audit DROP CONSTRAINT IF EXISTS audit_action_check;
     ALTER TABLE sd_core.audit ADD CONSTRAINT audit_action_check
-      CHECK (action IN ('insert', 'update', 'delete', 'transition'));
+      CHECK (action IN ('insert', 'update', 'delete', 'restore', 'transition'));
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS audit_record_idx ON sd_core.audit (tenant_id, app, object, record_id, at);
@@ -243,10 +243,11 @@ CREATE INDEX IF NOT EXISTS password_links_user_idx
  * and audit transitions (Phase 8); 2: Phase 9; 3: outbox retries (faz-11/01); 4: outbox
  * responses (faz-11/02); 5: integrations (faz-11/03a); 6: key rate limits
  * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a); 9: assignments (faz-15/02a); 10: proposals and agent keys (faz-15/05a); 11: list views (faz-16/03a);
- * 12: deactivated members and password links (faz-20/02a). Raise it with every change to
+ * 12: deactivated members and password links (faz-20/02a);
+ * 13: audit of restores (faz-21/02a). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 12;
+export const PLATFORM_SCHEMA_VERSION = 13;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

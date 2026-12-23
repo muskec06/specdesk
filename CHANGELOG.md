@@ -213,6 +213,12 @@ Phase 21 (everyday records):
   Donuts name each part in full and show the total, lines and bars use the whole card, numbers
   share a row they would not fill, and the title band is quiet in dark mode.
 
+- Deleted records can be restored over the API (`/<object>/_deleted`, `/<object>/<id>/_restore`)
+  by who may delete them; clashes are named (DV023, DV024). **Deleting a record no longer deletes
+  its files**: set `keep_deleted: <days>` in app.yaml to remove both for good after a while. New
+  hook event `after_restore`, webhook event `<object>.restore`. Platform schema 13. Records
+  deleted before this release come back without their files.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production
@@ -276,6 +282,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 10 | Phase 15 (unreleased) | proposals, agent keys, audit proposal_id |
 | 11 | Phase 16 (unreleased) | saved filter columns and density, list_defaults |
 | 12 | Phase 20 (unreleased) | deactivated members, password links |
+| 13 | Phase 21 (unreleased) | audit of restores |
 
 ## 0.1.0 — 2026-12-15
 

@@ -92,7 +92,7 @@ describe('diagnostic format', () => {
   it('is file:line CODE message with a hint line', () => {
     const r = loadSpec([{ path: 'app.yaml', text: 'app: x\nfoo: 1\n' }]);
     expect(r.diagnostics.map(formatDiagnostic)).toEqual([
-      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, use, currency, languages, company, theme, offline, jobs, webhooks",
+      "app.yaml:2 SD010 unknown key 'foo'\n  hint: allowed: app, label, description, roles, use, currency, languages, company, theme, offline, keep_deleted, jobs, webhooks",
     ]);
   });
 
@@ -643,7 +643,7 @@ describe('webhooks (faz-11/02)', () => {
       ["app.yaml:3 WH001 unknown object 'tsk' in 'tsk.insert'", "  hint: did you mean 'task'?"],
       [
         "app.yaml:3 WH001 unknown event 'approve' of task",
-        '  hint: events of task: insert, update, delete, finish',
+        '  hint: events of task: insert, update, delete, restore, finish',
       ],
     ]);
   });

@@ -125,7 +125,7 @@ describe('specdesk scaffold', () => {
       'cli --states needs two or more different lower_snake_case states',
       "cli order already has the before_save hook 'check_qty'",
       "cli no object 'nope' (objects/nope.yaml)",
-      "cli unknown event 'on_save'; events: before_save, after_save, before_delete, after_delete",
+      "cli unknown event 'on_save'; events: before_save, after_save, before_delete, after_delete, after_restore",
     ]);
   });
 

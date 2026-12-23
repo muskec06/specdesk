@@ -332,7 +332,13 @@ export function fakeSource(o: FakeOptions): FakeSource {
     uid === fakeUser.id
       ? { id: fakeUser.id, email: fakeUser.email, name: fakeUser.full_name }
       : null;
-  const kinds = { insert: 'create', update: 'update', delete: 'delete', transition: 'transition' };
+  const kinds = {
+    insert: 'create',
+    update: 'update',
+    delete: 'delete',
+    restore: 'restore',
+    transition: 'transition',
+  };
   /** Audit (for every record), comments and assignments of a record as timeline events. */
   const eventsOf = (object: string, id: string): TimelineEvent[] => [
     ...src.audit.map((e): TimelineEvent => ({

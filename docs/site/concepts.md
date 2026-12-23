@@ -162,12 +162,26 @@ Transitions appear as buttons on the form, as API calls and as agent tools.
 ## Hooks
 
 Hooks are TypeScript functions in `hooks/<object>.ts`, bound by event
-(`before_save`, `after_save`, `before_delete`, `after_delete`) or by a workflow
+(`before_save`, `after_save`, `before_delete`, `after_delete`, `after_restore`) or by a workflow
 transition. They receive a context to read and write records, fail with a located
 message, notify users and attach PDFs. Values a `before_save` hook sets are checked like user
 input; await the calls of `ctx.records` (one
 you forget still belongs to the write, and fails it if it fails). The server imports the file as is: plain
 TypeScript with erasable syntax only, no build step.
+
+## Deleted records
+
+A deleted record leaves every list, report and search but stays in the database with its files.
+Who may delete an object's records can list what was deleted (`GET /api/v1/<object>/_deleted`,
+filters as in any list) and bring a record back (`POST /api/v1/<object>/<id>/_restore`) with its
+rows, files, comments and history. A restore is refused, naming every reason at once, when a
+unique value was taken since (DV023) or a record it links to was deleted after it (DV024). An
+`after_restore` hook can undo what `after_delete` did, or refuse with `ctx.fail`.
+
+By default deleted records stay for ever. `keep_deleted: 90` in app.yaml removes them for good
+after 90 days, once a day at 02:40 UTC: the record, its files, comments, assignments and
+proposals. The audit log keeps who did what and when, without the values. A deleted record that
+another record still links to stays until that link is gone.
 
 ## Agents
 

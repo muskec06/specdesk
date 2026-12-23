@@ -62,6 +62,11 @@ export const VALIDATION_CODES = {
   },
   DV021: { title: 'value not above the bound', hint: 'give a value > gt' },
   DV022: { title: 'value not below the bound', hint: 'give a value < lt' },
+  DV023: {
+    title: 'value taken since the delete',
+    hint: 'change that record first, then restore this one',
+  },
+  DV024: { title: 'linked record deleted', hint: 'restore the linked record first' },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;
 

@@ -16,7 +16,7 @@ export interface LiveEvent {
   /** Record id. */
   id: string;
   kind: 'record' | 'comment' | 'assignment' | 'proposal';
-  /** record: insert, update, delete or the transition name; others: add, edit, remove… */
+  /** record: insert, update, delete, restore or the transition name; others: add, edit, remove… */
   action: string;
   /** User who made the change. */
   by: string | null;

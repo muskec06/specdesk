@@ -56,11 +56,13 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | Method | Path | Summary |
 | --- | --- | --- |
 | GET | `/api/v1/contact/_aggregate` | Count and sum Contact records, optionally per group |
+| GET | `/api/v1/contact/_deleted` | List deleted Contact records, last deleted first (needs delete permission) |
+| POST | `/api/v1/contact/{id}/_restore` | Bring back a deleted Contact record (needs delete permission) |
 | GET | `/api/v1/contact` | List Contact records |
 | POST | `/api/v1/contact` | Create a Contact record |
 | GET | `/api/v1/contact/{id}` | Get a Contact record |
 | PATCH | `/api/v1/contact/{id}` | Update a Contact record (needs its version) |
-| DELETE | `/api/v1/contact/{id}` | Delete a Contact record |
+| DELETE | `/api/v1/contact/{id}` | Delete a Contact record (it can be restored) |
 | GET | `/api/v1/contact/{id}/history` | Change history of a Contact record, newest first |
 | GET | `/api/v1/contact/{id}/pdf` | A Contact record as PDF |
 | GET | `/api/v1/contact/{id}/_comments` | Comments on a Contact record, oldest first |
@@ -74,11 +76,13 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/contact/_timeline` | Recent activity of the Contact records the caller may read |
 | GET | `/api/v1/contact/{id}/_timeline` | Activity of a Contact record: changes, transitions, comments, assignments |
 | GET | `/api/v1/item/_aggregate` | Count and sum Item records, optionally per group |
+| GET | `/api/v1/item/_deleted` | List deleted Item records, last deleted first (needs delete permission) |
+| POST | `/api/v1/item/{id}/_restore` | Bring back a deleted Item record (needs delete permission) |
 | GET | `/api/v1/item` | List Item records |
 | POST | `/api/v1/item` | Create a Item record |
 | GET | `/api/v1/item/{id}` | Get a Item record |
 | PATCH | `/api/v1/item/{id}` | Update a Item record (needs its version) |
-| DELETE | `/api/v1/item/{id}` | Delete a Item record |
+| DELETE | `/api/v1/item/{id}` | Delete a Item record (it can be restored) |
 | GET | `/api/v1/item/{id}/history` | Change history of a Item record, newest first |
 | GET | `/api/v1/item/{id}/pdf` | A Item record as PDF |
 | GET | `/api/v1/item/{id}/_comments` | Comments on a Item record, oldest first |
@@ -92,11 +96,13 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/item/_timeline` | Recent activity of the Item records the caller may read |
 | GET | `/api/v1/item/{id}/_timeline` | Activity of a Item record: changes, transitions, comments, assignments |
 | GET | `/api/v1/purchase_order/_aggregate` | Count and sum Purchase Order records, optionally per group |
+| GET | `/api/v1/purchase_order/_deleted` | List deleted Purchase Order records, last deleted first (needs delete permission) |
+| POST | `/api/v1/purchase_order/{id}/_restore` | Bring back a deleted Purchase Order record (needs delete permission) |
 | GET | `/api/v1/purchase_order` | List Purchase Order records |
 | POST | `/api/v1/purchase_order` | Create a Purchase Order record |
 | GET | `/api/v1/purchase_order/{id}` | Get a Purchase Order record |
 | PATCH | `/api/v1/purchase_order/{id}` | Update a Purchase Order record (needs its version) |
-| DELETE | `/api/v1/purchase_order/{id}` | Delete a Purchase Order record |
+| DELETE | `/api/v1/purchase_order/{id}` | Delete a Purchase Order record (it can be restored) |
 | GET | `/api/v1/purchase_order/{id}/history` | Change history of a Purchase Order record, newest first |
 | GET | `/api/v1/purchase_order/{id}/pdf` | A Purchase Order record as PDF |
 | GET | `/api/v1/purchase_order/{id}/_transitions` | Transitions of a Purchase Order record from its current status, with blockers |
@@ -112,11 +118,13 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/purchase_order/_timeline` | Recent activity of the Purchase Order records the caller may read |
 | GET | `/api/v1/purchase_order/{id}/_timeline` | Activity of a Purchase Order record: changes, transitions, comments, assignments |
 | GET | `/api/v1/purchase_request/_aggregate` | Count and sum Purchase Request records, optionally per group |
+| GET | `/api/v1/purchase_request/_deleted` | List deleted Purchase Request records, last deleted first (needs delete permission) |
+| POST | `/api/v1/purchase_request/{id}/_restore` | Bring back a deleted Purchase Request record (needs delete permission) |
 | GET | `/api/v1/purchase_request` | List Purchase Request records |
 | POST | `/api/v1/purchase_request` | Create a Purchase Request record |
 | GET | `/api/v1/purchase_request/{id}` | Get a Purchase Request record |
 | PATCH | `/api/v1/purchase_request/{id}` | Update a Purchase Request record (needs its version) |
-| DELETE | `/api/v1/purchase_request/{id}` | Delete a Purchase Request record |
+| DELETE | `/api/v1/purchase_request/{id}` | Delete a Purchase Request record (it can be restored) |
 | GET | `/api/v1/purchase_request/{id}/history` | Change history of a Purchase Request record, newest first |
 | GET | `/api/v1/purchase_request/{id}/pdf` | A Purchase Request record as PDF |
 | GET | `/api/v1/purchase_request/{id}/_transitions` | Transitions of a Purchase Request record from its current status, with blockers |
@@ -132,11 +140,13 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/purchase_request/_timeline` | Recent activity of the Purchase Request records the caller may read |
 | GET | `/api/v1/purchase_request/{id}/_timeline` | Activity of a Purchase Request record: changes, transitions, comments, assignments |
 | GET | `/api/v1/supplier/_aggregate` | Count and sum Supplier records, optionally per group |
+| GET | `/api/v1/supplier/_deleted` | List deleted Supplier records, last deleted first (needs delete permission) |
+| POST | `/api/v1/supplier/{id}/_restore` | Bring back a deleted Supplier record (needs delete permission) |
 | GET | `/api/v1/supplier` | List Supplier records |
 | POST | `/api/v1/supplier` | Create a Supplier record |
 | GET | `/api/v1/supplier/{id}` | Get a Supplier record |
 | PATCH | `/api/v1/supplier/{id}` | Update a Supplier record (needs its version) |
-| DELETE | `/api/v1/supplier/{id}` | Delete a Supplier record |
+| DELETE | `/api/v1/supplier/{id}` | Delete a Supplier record (it can be restored) |
 | GET | `/api/v1/supplier/{id}/history` | Change history of a Supplier record, newest first |
 | GET | `/api/v1/supplier/{id}/pdf` | A Supplier record as PDF |
 | GET | `/api/v1/supplier/{id}/_comments` | Comments on a Supplier record, oldest first |

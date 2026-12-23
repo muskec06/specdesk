@@ -135,5 +135,6 @@ export {
   type ProposeInput,
   type Proposals,
 } from './proposals.js';
+export { PURGE_JOB, purgeDeleted, purgeJob } from './trash.js';
 export { WORK_LIMIT, myWork, type Work } from './work.js';
 export { SEARCH_LIMIT, searchApp, type SearchGroup, type SearchHit } from './search.js';

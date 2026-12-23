@@ -4,6 +4,7 @@ import {
   applyMigration,
   createPlatform,
   memoryStore,
+  purgeDeleted,
   testDb,
   toPhysical,
   type Db,
@@ -110,7 +111,7 @@ it('saves values with a transition, under the same field rules', async () => {
   });
 });
 
-it('deletes the files of fields the caller cannot read', async () => {
+it('removes the files of fields the caller of the delete cannot read', async () => {
   const made = await call('agent', 'POST', '/doc', { title: 'F' });
   const id = (made.json() as { data: { id: string } }).data.id;
   const up = await app.inject({
@@ -122,5 +123,8 @@ it('deletes the files of fields the caller cannot read', async () => {
   expect(up.statusCode).toBe(201);
   expect(store.keys()).toHaveLength(1);
   expect((await call('guest', 'DELETE', `/doc/${id}`)).statusCode).toBe(204);
+  // They stay for a restore, and go when the record goes for good (D-227).
+  expect(store.keys()).toHaveLength(1);
+  expect(await purgeDeleted(db, model, new Date(Date.now() + 60_000), store)).toBe(1);
   expect(store.keys()).toEqual([]);
 });

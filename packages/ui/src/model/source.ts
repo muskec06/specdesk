@@ -155,7 +155,7 @@ export interface AuditEntry {
   id: string;
   at: string;
   user_id: string | null;
-  action: 'insert' | 'update' | 'delete' | 'transition';
+  action: 'insert' | 'update' | 'delete' | 'restore' | 'transition';
   /** Workflow transition name (action 'transition'). */
   transition?: string;
   changes: Record<string, [unknown, unknown]>;
@@ -196,6 +196,7 @@ export interface TimelineEvent {
     | 'create'
     | 'update'
     | 'delete'
+    | 'restore'
     | 'transition'
     | 'comment'
     | 'assigned'
@@ -272,7 +273,7 @@ export interface LiveChange {
   object: string;
   id: string;
   kind: 'record' | 'comment' | 'assignment' | 'proposal';
-  /** insert, update, delete, a transition name; add, edit, done, remove. */
+  /** insert, update, delete, restore, a transition name; add, edit, done, remove. */
   action: string;
   by: string | null;
 }

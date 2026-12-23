@@ -56,6 +56,7 @@ export function schemaSummary(): string {
     'specdesk spec v0 (* = required)',
     'layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)',
     `app.yaml: ${keys(appSchema)}`,
+    'app.yaml keep_deleted: <days until deleted records go; default never>',
     'app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)',
     `object file: ${keys(objectSchema)}`,
     'fields: map of <name>: <type> | {type: <type>, ...keys}',
@@ -71,7 +72,7 @@ export function schemaSummary(): string {
     `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops, only: own, where: <filter>} (own: rows they created); roles from app.yaml if declared; a field's read, write: [roles] limit it further`,
     'links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save',
     'views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow',
-    'hooks: {before_save|after_save|before_delete|after_delete: name}: name in hooks/<object>.ts; ctx API: schema hooks',
+    'hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks',
     QUERY_SYNTAX,
     'names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data',
     `reserved field names: ${RESERVED_FIELD_NAMES.join(', ')}; object prefix: ${RESERVED_OBJECT_PREFIX}`,
@@ -122,7 +123,7 @@ export function workflowSummary(): string {
 /** What a hook function can call: `specdesk schema hooks` (faz-17/04c1). */
 export function hooksSummary(): string {
   return [
-    'object key hooks: {before_save|after_save|before_delete|after_delete: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
+    'object key hooks: {before_save|after_save|before_delete|after_delete|after_restore: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
     "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",
     '  export function <name>(ctx: HookContext, doc: HookDoc, prev?: HookDoc): void | Promise<void>',
     '  before_save: doc is the whole record to be written, change its fields in place (checked like user input); prev: the stored record on update (undefined on insert)',

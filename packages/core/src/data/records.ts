@@ -101,8 +101,17 @@ export interface RecordService {
     patch: Input & { version: number },
     opts?: WriteOptions,
   ): Promise<Doc>;
-  /** Soft delete. With `version`, fails when the record changed meanwhile. */
+  /**
+   * Deletes a record; it stays in the database with its files and can be restored. With
+   * `version`, fails when the record changed meanwhile.
+   */
   remove(ctx: Ctx, object: string, id: string, version?: number): Promise<void>;
+  /**
+   * Brings a deleted record back as it was (D-227), for who may delete and read it. Every
+   * clash is named at once: a unique value or name taken meanwhile (DV023), a linked record
+   * deleted after this one (DV024).
+   */
+  restore(ctx: Ctx, object: string, id: string): Promise<Doc>;
   /** Parent rows only (no child tables), newest first unless sorted. */
   list(ctx: Ctx, object: string, query?: ListQuery): Promise<ListResult>;
   /** Counts and sums over the rows the caller may read (D-059). */
@@ -358,6 +367,63 @@ export function createRecordService(
         ),
       );
     }
+  }
+
+  /** What stands in the way of a restore; `id` is a deleted record, locked by the caller. */
+  async function restoreIssues(tx: Db, ctx: Ctx, o: ObjectInfo, id: string): Promise<FieldIssue[]> {
+    const object = o.def.name;
+    const issues: FieldIssue[] = [];
+    // A field the caller cannot read is not named.
+    const at = (f: Field, sub?: Field) =>
+      mayReadField(f, ctx.roles) && (!sub || mayReadField(sub, ctx.roles))
+        ? `${object}.${f.name}${sub ? `.${sub.name}` : ''}`
+        : object;
+    const readable = (t: ObjectInfo) =>
+      rowCondition(t.def, t.table, access(t.def, ctx.roles, 'read'), { userId: ctx.userId }) ??
+      sql`true`;
+    for (const name of [
+      'record_name',
+      ...o.def.fields.filter((f) => f.unique).map((f) => f.name),
+    ]) {
+      const col = ident(name);
+      const [r] = await tx.query<{ value: unknown; name: string; seen: boolean }>(
+        sql`SELECT ${col} AS value, record_name AS name, (${readable(o)}) AS seen FROM ${ref(o.table)}
+          WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL
+            AND ${col} = (SELECT x.${col} FROM ${ref(o.table)} x WHERE x.id = ${id})`,
+      );
+      if (!r) continue;
+      const f = o.def.fields.find((x) => x.name === name);
+      const hidden = f && !mayReadField(f, ctx.roles);
+      issues.push({
+        target: f ? at(f) : `${object}.record_name`,
+        code: 'DV023',
+        message: `${hidden ? 'a value' : `'${String(r.value)}'`} is now used by ${r.seen ? r.name : 'another record'}`,
+      });
+    }
+    // A link to a record deleted before this one was there when this one was deleted.
+    const own = o.def.fields.map((f) => ({ f, sub: undefined as Field | undefined }));
+    const rows = o.def.fields.flatMap((f) => (f.fields ?? []).map((sub) => ({ f, sub })));
+    for (const { f, sub } of [...own, ...rows]) {
+      const link = sub ?? f;
+      const t = link.type === 'link' && link.to ? objects.get(link.to) : undefined;
+      if (!t) continue;
+      const ids = sub
+        ? sql`SELECT c.${ident(sub.name)} FROM ${ref(o.children.get(f.name)!)} c WHERE c.parent_id = ${id}`
+        : sql`SELECT x.${ident(f.name)} FROM ${ref(o.table)} x WHERE x.id = ${id}`;
+      const gone = await tx.query<{ name: string; seen: boolean }>(
+        sql`SELECT record_name AS name, (${readable(t)}) AS seen FROM ${ref(t.table)}
+          WHERE tenant_id = ${ctx.tenantId} AND id IN (${ids})
+            AND deleted_at > (SELECT x.deleted_at FROM ${ref(o.table)} x WHERE x.id = ${id})
+          ORDER BY record_name`,
+      );
+      for (const r of gone)
+        issues.push({
+          target: at(f, sub),
+          code: 'DV024',
+          message: `${r.seen ? `${t.def.name} ${r.name}` : `a ${t.def.name}`} was deleted too`,
+        });
+    }
+    return issues;
   }
 
   async function read(
@@ -1215,6 +1281,28 @@ export function createRecordService(
       });
     },
 
+    async restore(ctx, object, id) {
+      const o = info(object);
+      const scope = sql`${rowScope(ctx, o, may(ctx, o.def, 'delete'))}${rowScope(ctx, o, may(ctx, o.def, 'read'))}`;
+      checkId(object, id);
+      return db.transaction(async (tx) => {
+        const [row] = await tx.query(
+          sql`SELECT id FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NOT NULL${scope} FOR UPDATE`,
+        );
+        if (!row) throw new DataError(object, 'DA003', `no deleted record ${id}`);
+        const issues = await restoreIssues(tx, ctx, o, id);
+        if (issues.length) throw new ValidationError(issues);
+        await guard(o.table, object, () =>
+          tx.query(sql`UPDATE ${ref(o.table)} SET deleted_at = NULL, version = version + 1,
+              updated_at = now(), updated_by = ${ctx.userId ?? null} WHERE id = ${id}`),
+        );
+        const doc = (await read(tx, ctx, object, id))!;
+        await audit(tx, ctx, object, id, 'restore', doc, doc);
+        await runHooks(tx, ctx, object, 'after_restore', structuredClone(doc));
+        return shownTo(ctx, o.def)(doc);
+      });
+    },
+
     async history(ctx, object, id, opts = {}) {
       const o = info(object);
       const scope = rowScope(ctx, o, may(ctx, o.def, 'read'));
@@ -1242,8 +1330,17 @@ export function createRecordService(
       const scope = rowCondition(o.def, o.table, may(ctx, o.def, 'read'), { userId: ctx.userId });
       const def = seenBy(ctx, o.def);
       const queryable = queryableFields(def);
-      const where = [sql`tenant_id = ${ctx.tenantId}`, sql`deleted_at IS NULL`];
+      const where = [
+        sql`tenant_id = ${ctx.tenantId}`,
+        query.deleted ? sql`deleted_at IS NOT NULL` : sql`deleted_at IS NULL`,
+      ];
       if (scope) where.push(scope);
+      if (query.deleted) {
+        const mine = rowCondition(o.def, o.table, may(ctx, o.def, 'delete'), {
+          userId: ctx.userId,
+        });
+        if (mine) where.push(mine);
+      }
       if (query.assignedToMe)
         where.push(sql`id IN (SELECT record_id FROM sd_core.assignments
           WHERE tenant_id = ${ctx.tenantId} AND app = ${app} AND object = ${object}
@@ -1265,7 +1362,7 @@ export function createRecordService(
       }
       const sorts = query.sort
         ? [query.sort].flat()
-        : [{ field: 'created_at', dir: 'desc' as const }];
+        : [{ field: query.deleted ? 'updated_at' : 'created_at', dir: 'desc' as const }];
       const order: Sql[] = [];
       const search = conds.find((c) => c.op === 'search');
       if (search?.fields.length && !query.sort) order.push(searchRank(search));
@@ -1299,7 +1396,10 @@ export function createRecordService(
       );
       const total = Number(counted[0]?.['n'] ?? 0);
       const shown = shownTo(ctx, o.def);
-      return { rows: rows.map((r) => shown(visible(r) as Doc)), total };
+      // A delete is the last write of a deleted record: who changed it last deleted it.
+      const when = (r: Row): Row =>
+        query.deleted ? { deleted_at: r['deleted_at'], deleted_by: r['updated_by'] } : {};
+      return { rows: rows.map((r) => shown({ ...visible(r), ...when(r) } as Doc)), total };
     },
 
     async aggregate(ctx, object, query) {

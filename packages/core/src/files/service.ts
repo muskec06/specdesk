@@ -33,12 +33,10 @@ export interface FileService {
   ): Promise<{ ref: FileRef; data: Uint8Array }>;
   /** Takes the file out of the field and deletes it. */
   remove(ctx: Ctx, object: string, id: string, field: string, fileId?: string): Promise<Doc>;
-  /** Deletes the stored files of a record that was removed (`doc` as read before). */
-  purge(ctx: Ctx, object: string, doc: Doc): Promise<void>;
 }
 
 /** Key of a stored file; only built here, from the caller's tenant. */
-export function fileKey(ctx: Ctx, object: string, fileId: string): string {
+export function fileKey(ctx: Pick<Ctx, 'tenantId'>, object: string, fileId: string): string {
   return `${ctx.tenantId}/${object}/${fileId}`;
 }
 
@@ -159,13 +157,6 @@ export function createFileService(
       );
       await store.delete(fileKey(ctx, object, ref.id));
       return saved;
-    },
-
-    async purge(ctx, object, doc) {
-      const o = model.objects.find((x) => x.name === object);
-      for (const f of o?.fields ?? [])
-        if (f.type === 'attachment')
-          for (const r of filesOf(doc[f.name])) await store.delete(fileKey(ctx, object, r.id));
     },
   };
 }

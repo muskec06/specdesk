@@ -67,7 +67,7 @@ export type PdfRenderer = (
 /**
  * A hook. before_save gets the whole record about to be written (it may change fields)
  * and, on update, the stored record as `prev`; after_save the saved record and `prev`;
- * before_delete/after_delete the record.
+ * before_delete/after_delete/after_restore the record.
  */
 export type HookFn = (ctx: HookContext, doc: HookDoc, prev?: HookDoc) => void | Promise<void>;
 

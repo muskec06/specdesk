@@ -51,6 +51,8 @@ export interface ListQuery {
   offset?: number;
   /** Only records with an open assignment of the caller (`_assigned=me`, faz-15/02a). */
   assignedToMe?: boolean;
+  /** Deleted records instead, last deleted first, for who may delete them (faz-21/02a). */
+  deleted?: boolean;
 }
 
 export const LIST_LIMIT = { default: 50, max: 500 } as const;

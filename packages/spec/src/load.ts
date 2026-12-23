@@ -896,7 +896,7 @@ function checkTheme(app: { src: SourceFile; def: AppInput }): void {
     );
 }
 
-/** Webhooks (faz-11/02): each event names an object and insert, update, delete or a transition. */
+/** Webhooks (faz-11/02): each event names an object and insert, update, delete, restore or a transition. */
 function checkWebhooks(app: { src: SourceFile; def: AppInput }, objects: ParsedObject[]): void {
   const byName = new Map(objects.map((o) => [o.def.object, o]));
   for (const [n, w] of Object.entries(app.def.webhooks ?? {})) {
@@ -910,10 +910,13 @@ function checkWebhooks(app: { src: SourceFile; def: AppInput }, objects: ParsedO
         return;
       }
       const events = [
-        'insert',
-        'update',
-        'delete',
-        ...Object.keys(o.def.workflow?.transitions ?? {}),
+        ...new Set([
+          'insert',
+          'update',
+          'delete',
+          'restore',
+          ...Object.keys(o.def.workflow?.transitions ?? {}),
+        ]),
       ];
       if (!events.includes(what))
         app.src.diag('WH001', ['webhooks', n, 'on', i], `unknown event '${what}' of ${obj}`, {
@@ -1198,6 +1201,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
     appDef.theme = theme;
   }
   if (app.offline) appDef.offline = app.offline === true ? { days: 7 } : { ...app.offline };
+  if (app.keep_deleted !== undefined) appDef.keep_deleted = app.keep_deleted;
   if (app.jobs)
     appDef.jobs = Object.entries(app.jobs).map(([n, j]) => ({
       name: n,

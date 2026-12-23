@@ -4,7 +4,7 @@ import { sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { uuidv7 } from './uuid.js';
 
-export type AuditAction = 'insert' | 'update' | 'delete' | 'transition';
+export type AuditAction = 'insert' | 'update' | 'delete' | 'restore' | 'transition';
 
 /**
  * Field → [old, new]. Scalar fields carry their values; table fields carry row

@@ -16,7 +16,7 @@ with the `activity` block (see [Pages](pages.md)).
 
 | Kind | From | Carries |
 | --- | --- | --- |
-| `create`, `update`, `delete` | the audit log | `changes`: field → `[old, new]` |
+| `create`, `update`, `delete`, `restore` | the audit log | `changes`: field → `[old, new]` |
 | `transition` | the audit log | `transition` (name) and `changes` |
 | `comment` | comments (not deleted) | `body` as it reads now |
 | `assigned`, `assignment_done`, `unassigned` | assignments | `assignee`, `due_date` |

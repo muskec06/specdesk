@@ -50,7 +50,7 @@ data: {"object":"purchase_request","id":"0193…","kind":"record","action":"subm
 ```
 
 - `kind` is `record`, `comment` or `assignment`.
-- `action` is `insert`, `update` or `delete`, a transition name, or for comments and
+- `action` is `insert`, `update`, `delete` or `restore`, a transition name, or for comments and
   assignments `add`, `edit`, `done` or `remove`.
 - `by` is the user who made the change. Lines starting with `:` are keep-alives, sent every
   25 seconds.

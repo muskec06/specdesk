@@ -16,6 +16,7 @@ export type TimelineKind =
   | 'create'
   | 'update'
   | 'delete'
+  | 'restore'
   | 'transition'
   | 'comment'
   | 'assigned'
@@ -77,6 +78,7 @@ const KIND: Record<string, TimelineKind> = {
   insert: 'create',
   update: 'update',
   delete: 'delete',
+  restore: 'restore',
   transition: 'transition',
 };
 

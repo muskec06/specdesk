@@ -184,7 +184,7 @@ describe('attachment files', () => {
     ).toMatch(/^403 item PE001/);
   });
 
-  it('appends to multiple fields; deleting a record deletes its files', async () => {
+  it('appends to multiple fields; deleting a record keeps its files for a restore', async () => {
     const it0 = await newItem('F-4');
     const pr = await call('requester', 'POST', '/purchase_request', {
       subject: 'Files',
@@ -229,7 +229,7 @@ describe('attachment files', () => {
     );
     expect(store.keys().length).toBe(before + 3);
     expect((await call('buyer', 'DELETE', `/item/${gone}`)).statusCode).toBe(204);
-    expect(store.keys().length).toBe(before + 2);
+    expect(store.keys().length).toBe(before + 3);
   });
 });
 

@@ -25,6 +25,7 @@ import {
   queuedEmails,
   drainWebhooks,
   assignmentReminders,
+  purgeJob,
   createNotifier,
   emailOutboxChannel,
   inAppChannel,
@@ -253,6 +254,11 @@ export async function serveCommand(
   // Background work runs in its own spans, with its statements inside (faz-14/04b).
   const workDb = tracer ? tracer.wrapDb(db) : db;
   const trace = tracer ? { trace: tracer.trace } : {};
+  // Records deleted longer ago than app.yaml keep_deleted (faz-21/02a).
+  const purge = purgeJob(workDb, model, {
+    files,
+    onDone: (n) => console.log(`purge: ${n} deleted record(s) removed for good`),
+  });
   const runner = createJobRunner({
     db: workDb,
     ...trace,
@@ -264,6 +270,7 @@ export async function serveCommand(
       assignmentReminders(workDb, model, {
         notifier: createNotifier(config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel]),
       }),
+      ...(purge ? [purge] : []),
       ...(backup
         ? [
             scheduledBackup(workDb, model, {
@@ -306,6 +313,8 @@ export async function serveCommand(
     notes.push(`webhooks: ${model.app.webhooks.map((w) => w.name).join(', ')}`);
   if (config.mail) notes.push(`mail: ${redactUrl(config.mail.url)} from ${config.mail.from}`);
   if (backup) notes.push(`backups: ${backup.dir} (${backup.cron} UTC, keep ${backup.keep})`);
+  if (model.app.keep_deleted !== undefined)
+    notes.push(`deleted records: removed after ${model.app.keep_deleted} days`);
   if (config.oidc)
     notes.push(
       `sign-in: ${config.oidc.name} (${config.oidc.issuer})${config.passwordLogin ? '' : ', passwords off'}`,

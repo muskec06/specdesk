@@ -137,7 +137,8 @@ describe('specdesk schema', () => {
     // → 2980 for app icon and offline (faz-18/04, 05).
     // → 3040 for multiselect and has (faz-20/04).
     // → 3060 for the sidebar of the theme (faz-21/01b).
-    expect(r.stdout.length).toBeLessThan(3060);
+    // → 3160 for keep_deleted and after_restore (faz-21/02a).
+    expect(r.stdout.length).toBeLessThan(3160);
   });
 
   it('describes the view language on request', async () => {

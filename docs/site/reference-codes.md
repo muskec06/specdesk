@@ -138,6 +138,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV020 | key matches several records | give the id or a unique field value |
 | DV021 | value not above the bound | give a value \> gt |
 | DV022 | value not below the bound | give a value \< lt |
+| DV023 | value taken since the delete | change that record first, then restore this one |
+| DV024 | linked record deleted | restore the linked record first |
 
 ## DA — Data
 

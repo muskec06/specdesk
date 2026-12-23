@@ -136,6 +136,8 @@ export interface AppDef {
   theme?: ThemeDef;
   /** Opened records stay readable without a network for this many days (faz-18/05). */
   offline?: { days: number };
+  /** Days until a deleted record is removed for good; unset = never (faz-21/02a). */
+  keep_deleted?: number;
   /** Scheduled hooks in spec order (D-078). */
   jobs?: JobDef[];
   /** Outgoing webhooks in name order (faz-11/02). */
@@ -146,7 +148,7 @@ export interface AppDef {
 export interface WebhookDef {
   name: string;
   url: string;
-  /** `<object>.insert|update|delete|<transition>`. */
+  /** `<object>.insert|update|delete|restore|<transition>`. */
   on: string[];
   /** Environment variable with the HMAC secret; unsigned when absent. */
   secretEnv?: string;

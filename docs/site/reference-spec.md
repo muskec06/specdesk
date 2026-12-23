@@ -9,7 +9,8 @@ The whole spec language on one page, as `specdesk schema`, `specdesk schema view
 ```text
 specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
-app.yaml: app*, label, description, roles, use, currency, languages, company, theme, offline, jobs, webhooks
+app.yaml: app*, label, description, roles, use, currency, languages, company, theme, offline, keep_deleted, jobs, webhooks
+app.yaml keep_deleted: <days until deleted records go; default never>
 app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)
 object file: object*, label, description, icon, naming, title_field, renamed_from, fields*, permissions, hooks, workflow, comments, search
 fields: map of <name>: <type> | {type: <type>, ...keys}
@@ -37,7 +38,7 @@ naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
 permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created); roles from app.yaml if declared; a field's read, write: [roles] limit it further
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save
 views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
-hooks: {before_save|after_save|before_delete|after_delete: name}: name in hooks/<object>.ts; ctx API: schema hooks
+hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks
 query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset
 names: snake_case, [a-z][a-z0-9_]*, max 63; renamed_from: <old name> (object or field) renames data
 reserved field names: id, tenant_id, created_at, updated_at, created_by, updated_by, deleted_at, version, parent_id, idx, record_name; object prefix: sd_

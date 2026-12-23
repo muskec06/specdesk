@@ -22,7 +22,7 @@ import {
 export interface WebhookEvent {
   tenantId: string;
   object: string;
-  /** insert, update, delete or a transition name. */
+  /** insert, update, delete, restore or a transition name. */
   event: string;
   id: string;
   record?: Record<string, unknown>;
