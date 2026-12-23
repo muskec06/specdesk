@@ -178,6 +178,8 @@ const picture = {
   height: z.enum(IMAGE_HEIGHTS).optional(),
 };
 const linkList = z.array(z.strictObject({ label, to: z.string().min(1) })).min(1);
+/** Whether more or less of a number is good news: colors its change (D-226). */
+export const BETTER = ['up', 'down'] as const;
 export const BLOCK_SCHEMAS = {
   text: label,
   kpi: z.strictObject({
@@ -187,6 +189,7 @@ export const BLOCK_SCHEMAS = {
     filter: query.optional(),
     date: name.optional(),
     period: z.enum(DATE_UNITS).optional(),
+    better: z.enum(BETTER).optional(),
   }),
   chart: z.strictObject({
     ...blockCommon,
@@ -241,6 +244,7 @@ export const BLOCK_SCHEMAS = {
     date: name,
     period: z.enum(DATE_UNITS).optional(),
     group: name.optional(),
+    better: z.enum(BETTER).optional(),
   }),
   /** One picture: an asset (`src`) or a record's attachment field (faz-12/03b). */
   image: z.strictObject({
@@ -1390,10 +1394,22 @@ function checkBlock(
     span,
     spanMd: Math.min(o.span_md ?? span, 2, columns),
   };
+  if (o.span === undefined && (kind === 'kpi' || kind === 'progress')) out['grow'] = true;
   if (o.card === false) out['card'] = false;
   if (o.label !== undefined) out['label'] = i18n(o.label, kind);
   if (kind === 'list' && o['sort'] !== undefined) out['sort'] = o['sort'];
-  for (const k of ['object', 'filter', 'chart', 'group', 'by', 'view', 'limit', 'date', 'period'])
+  for (const k of [
+    'object',
+    'filter',
+    'chart',
+    'group',
+    'by',
+    'view',
+    'limit',
+    'date',
+    'period',
+    'better',
+  ])
     if (o[k] !== undefined) out[k] = o[k];
   if (kind === 'timeline' || kind === 'progress' || kind === 'compare')
     return dataBlock(src, p, kind, o, fields, out);

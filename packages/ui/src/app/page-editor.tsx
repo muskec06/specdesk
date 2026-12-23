@@ -47,6 +47,7 @@ const FLAG = ['', 'true', 'false'];
 const CHOICES: Record<string, readonly string[]> = {
   chart: ['bar', 'line', 'donut'],
   period: UNITS,
+  better: ['', 'up', 'down'],
   by: UNITS,
   span: ['', '1', '2', '3', '4'],
   span_md: ['', '1', '2'],

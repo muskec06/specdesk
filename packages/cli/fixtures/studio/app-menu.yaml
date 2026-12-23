@@ -81,6 +81,7 @@ pages:
           measure: "sum:grand_total"
           date: order_date
           period: month
+          better: down
           span: 1
           label: { en: Order value, tr: Sipariş tutarı }
       - timeline:

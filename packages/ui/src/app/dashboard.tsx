@@ -6,16 +6,18 @@ import { Link } from 'react-router';
 import { cn } from '../cn.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n.js';
+import { parseMarkdown } from '../model/markdown.js';
 import {
   loadDashboard,
   type BlockModel,
+  type News,
   type DashboardModel,
   type Picture,
   type SectionModel,
   type TabsModel,
 } from '../model/dashboard.js';
 import { SourceError } from '../model/source.js';
-import { Chart } from './charts.js';
+import { Chart, Trend } from './charts.js';
 import { ActivityItem } from './activity.js';
 import { CellText } from './cell-text.js';
 import { useApp } from './context.js';
@@ -128,9 +130,20 @@ function TabsView({ b, columns }: { b: TabsModel; columns: number }) {
 /** Title, subtitle, cover or accent band, and action buttons of a page (faz-12/02). */
 function PageHeader({ vm }: { vm: DashboardModel }) {
   const { source } = useApp();
+  // A page that opens with a heading of its own is not titled twice.
+  const first = vm.blocks[0];
+  if (
+    !vm.subtitle &&
+    !vm.cover &&
+    !vm.band &&
+    !vm.actions.length &&
+    first?.kind === 'text' &&
+    parseMarkdown(first.text)[0]?.t === 'heading'
+  )
+    return <h1 className="sr-only">{vm.title}</h1>;
   const title = (
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <h1 className="text-xl font-semibold">{vm.title}</h1>
+      <h1 className={cn('font-semibold', vm.band ? 'text-2xl' : 'text-xl')}>{vm.title}</h1>
       {vm.subtitle ? (
         <p className={cn('text-sm', !vm.band && 'text-muted')}>{vm.subtitle}</p>
       ) : null}
@@ -154,8 +167,8 @@ function PageHeader({ vm }: { vm: DashboardModel }) {
       ) : null}
       <div
         className={cn(
-          'flex flex-wrap items-end gap-3',
-          vm.band && 'rounded-sd bg-accent p-pad text-accent-text',
+          'flex flex-wrap items-center gap-3',
+          vm.band && 'sd-band rounded-sd px-5 py-4',
         )}
       >
         {title}
@@ -174,8 +187,8 @@ function ActionLink({ href, label, onBand }: { href: string; label: string; onBa
         'rounded-sd border px-3 py-1.5 text-sm touch:py-3',
         onBand
           ? primary
-            ? 'border-accent-text bg-accent-text text-accent'
-            : 'border-accent-text/60 hover:border-accent-text'
+            ? 'border-transparent bg-(--band-text) font-medium text-(--band)'
+            : 'border-current/40 hover:border-current'
           : primary
             ? 'border-accent bg-accent text-accent-text'
             : 'border-border bg-surface hover:border-accent',
@@ -192,6 +205,12 @@ export function changeText(r: { change?: number; direction: 'up' | 'down' | 'fla
   if (r.direction === 'flat') return r.change === undefined ? arrow : '0%';
   return r.change === undefined ? arrow : `${arrow} ${r.change > 0 ? '+' : ''}${r.change}%`;
 }
+
+/** Green and red only where the app says which way is good (`better`, D-226). */
+const NEWS: Record<News, string> = {
+  better: 'bg-success-soft text-success',
+  worse: 'bg-danger-soft text-danger',
+};
 
 const HEIGHT = { small: 'h-32', medium: 'h-48', large: 'h-72' } as const;
 const FIT = { cover: 'object-cover', contain: 'object-contain' } as const;
@@ -250,12 +269,19 @@ function BlockView({ b }: { b: BlockModel }) {
       return (
         <Link to={b.href} className={cn(card, 'flex flex-col gap-1 hover:border-accent')}>
           <span className="text-sm text-muted">{b.label}</span>
-          <span className="text-2xl font-semibold tabular-nums">{b.value}</span>
+          <span className="flex items-end justify-between gap-3">
+            <span className="text-2xl font-semibold tabular-nums">{b.value}</span>
+            {b.trend?.some((v) => v) ? <Trend values={b.trend} /> : null}
+          </span>
           {b.previous !== undefined ? (
             <span className="text-xs text-muted">
               {b.change !== undefined ? (
-                // No green or red: only the app knows whether more is good.
-                <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-medium text-text">
+                <span
+                  className={cn(
+                    'rounded-full px-1.5 py-0.5 font-medium',
+                    b.news ? NEWS[b.news] : 'bg-surface-2 text-text',
+                  )}
+                >
                   {`${b.change > 0 ? '▲ +' : b.change < 0 ? '▼ ' : ''}${b.change}%`}
                 </span>
               ) : null}
@@ -311,7 +337,10 @@ function BlockView({ b }: { b: BlockModel }) {
                           )}
                         >
                           {i === 0 ? (
-                            <Link to={r.href} className="font-medium text-accent hover:underline">
+                            <Link
+                              to={r.href}
+                              className="font-semibold text-text hover:text-accent hover:underline"
+                            >
                               {c.text || '—'}
                             </Link>
                           ) : (
@@ -463,11 +492,11 @@ function BlockView({ b }: { b: BlockModel }) {
                   <td
                     className={cn(
                       'py-1 text-right tabular-nums',
-                      r.direction === 'up'
+                      r.news === 'better'
                         ? 'text-success'
-                        : r.direction === 'down'
+                        : r.news === 'worse'
                           ? 'text-danger'
-                          : 'text-muted',
+                          : r.direction === 'flat' && 'text-muted',
                     )}
                   >
                     {changeText(r)}

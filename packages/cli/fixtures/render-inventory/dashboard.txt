@@ -1,6 +1,6 @@
 [page overview] Overview
 grid: 4 columns
-row: [1] Draft moves · [1] Items
+row: [2] Draft moves · [2] Items
 # Draft moves: 5
 # Items: 5
 row: [4] Moves per month

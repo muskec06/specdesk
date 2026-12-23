@@ -35,6 +35,12 @@ function source(roles: string[]) {
   });
 }
 
+it('titles a page once when its text starts with a heading', async () => {
+  render(<App source={source(['buyer'])} initialPath="/" />);
+  expect(await screen.findByRole('heading', { name: 'Purchasing', level: 2 })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1 }).className).toBe('sr-only');
+});
+
 describe('markdown subset', () => {
   it('parses headings, paragraphs, lists and inline marks', () => {
     expect(parseMarkdown('# Hi\nsome **bold**\ntext\n\n- a\n- [b](/x)')).toEqual([

@@ -109,6 +109,39 @@ describe('dashboard', () => {
     );
   });
 
+  it('colors a change only where the app says which way is good, and shows the periods before', async () => {
+    const load = (better?: 'up' | 'down', count = 1) =>
+      loadDashboard(
+        source(['buyer']),
+        model,
+        {
+          name: 'x',
+          type: 'dashboard',
+          label: { en: 'X' },
+          columns: 4,
+          blocks: Array.from({ length: count }, () => ({
+            kind: 'kpi' as const,
+            object: 'purchase_order',
+            measure: 'count' as const,
+            date: 'order_date',
+            period: 'month' as const,
+            span: 1,
+            spanMd: 1,
+            grow: true as const,
+            ...(better ? { better } : {}),
+          })),
+        },
+        { lang: 'en', roles: ['buyer'] },
+      );
+    const text = async (better?: 'up' | 'down') => renderDashboard(await load(better));
+    expect(await text()).toContain('previous 2, +50%)\ntrend: 0 0 0 0 0 0 2 3');
+    expect(await text('up')).toContain('+50%, better)');
+    expect(await text('down')).toContain('+50%, worse)');
+    // Numbers without a span share a row they would leave part of empty; three of four do not fit.
+    expect((await load(undefined, 2)).blocks.map((b) => b.span)).toEqual([2, 2]);
+    expect((await load(undefined, 3)).blocks.map((b) => b.span)).toEqual([1, 1, 1]);
+  });
+
   it('sorts a list block by its own sort, a select by its options (faz-20/01)', async () => {
     const page: PageDef = {
       name: 'home',

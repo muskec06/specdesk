@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { cn } from '../cn.js';
 import { t, type Lang } from '../i18n.js';
 import type { ChartModel } from '../model/dashboard.js';
 import type { StateTone } from '../model/workflow.js';
@@ -83,7 +84,7 @@ function Bars({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
   const max = Math.max(...c.points.map((p) => p.value), 0) || 1;
   const n = c.points.length;
   const slot = (w - PAD.left - PAD.right) / n;
-  const bw = Math.max(4, Math.min(48, slot - 2));
+  const bw = Math.max(4, Math.min(72, slot > 40 ? slot * 0.6 : slot - 2));
   const base = H - PAD.bottom;
   // Labels where they fit: about 6px per character at 10px; otherwise every k-th label.
   const chars = Math.floor(slot / 6);
@@ -157,10 +158,23 @@ function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
   const x = (i: number) => (n === 1 ? w / 2 : PAD.left + 12 + i * step);
   const y = (v: number) => base - ((base - PAD.top - 12) * v) / max;
   const pts = c.points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ');
+  // The two ends always have their text, the points between them when all fit side by side.
+  const wide = Math.max(...c.points.map((p) => Math.max(p.label.length, p.text.length))) * 6 + 8;
+  const all = n > 2 && step >= wide;
   const chars = Math.floor(Math.min(w / 2, 120) / 6);
+  const anchor = (i: number) =>
+    n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle';
   return (
     <g onPointerLeave={() => setAt(undefined)}>
       <line x1={PAD.left} x2={w - PAD.right} y1={base} y2={base} className="stroke-border" />
+      {n > 1 ? (
+        <polygon
+          points={`${x(0)},${base} ${pts} ${x(n - 1)},${base}`}
+          fill={ONE_SERIES}
+          opacity={0.1}
+          pointerEvents="none"
+        />
+      ) : null}
       {at !== undefined ? (
         <line
           x1={x(at)}
@@ -203,20 +217,15 @@ function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
             strokeWidth={2}
             pointerEvents="none"
           />
-          {i === 0 || i === n - 1 ? (
+          {all || i === 0 || i === n - 1 ? (
             <g pointerEvents="none">
-              <text
-                x={x(i)}
-                y={H - 10}
-                textAnchor={n === 1 ? 'middle' : i === 0 ? 'start' : 'end'}
-                className="fill-muted text-[10px]"
-              >
+              <text x={x(i)} y={H - 10} textAnchor={anchor(i)} className="fill-muted text-[10px]">
                 {fit(p.label, chars)}
               </text>
               <text
                 x={x(i)}
                 y={y(p.value) - 8}
-                textAnchor={n === 1 ? 'middle' : i === 0 ? 'start' : 'end'}
+                textAnchor={anchor(i)}
                 className="fill-text text-[10px] tabular-nums"
               >
                 {p.text}
@@ -246,26 +255,27 @@ export function partColors(points: { tone?: StateTone }[]): string[] {
   });
 }
 
-/** Donut of up to 8 groups, with a legend that names each. */
-function Donut({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
+/** Side of the donut's square. */
+const RING = 152;
+/** The same in a narrow card, so the names still fit beside it. */
+const RING_SMALL = 112;
+
+/** Donut of up to 8 groups; what they add up to stands in the middle. */
+function Donut({ c, size, onTip }: { c: ChartModel; size: number; onTip: OnTip }) {
   const total = c.points.reduce((a, p) => a + p.value, 0) || 1;
-  const r = 56;
+  const thick = size / 8;
+  const r = size / 2 - thick;
   const len = 2 * Math.PI * r;
-  const cx = r + 20;
-  const cy = H / 2;
+  const mid = size / 2;
   const shown = c.points.slice(0, SERIES);
   const colors = partColors(shown);
-  const legendX = cx + r + 28;
-  // Legend rows of 18px, centred; label and value cut to the room left (about 6px a character).
-  const top = Math.max(8, cy - (shown.length * 18) / 2);
-  const chars = Math.max(6, Math.floor((w - legendX - 18) / 6));
   let at = 0;
   return (
     <>
-      <g transform={`translate(${cx},${cy}) rotate(-90)`}>
+      <g transform={`translate(${mid},${mid}) rotate(-90)`}>
         {shown.map((p, i) => {
           const part = (len * p.value) / total;
-          const mid = ((at + part / 2) / len) * 2 * Math.PI;
+          const angle = ((at + part / 2) / len) * 2 * Math.PI;
           const gap = shown.length > 1 ? 2 : 0;
           const seg = (
             <circle
@@ -273,13 +283,13 @@ function Donut({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
               r={r}
               fill="none"
               stroke={colors[i]}
-              strokeWidth={22}
+              strokeWidth={thick}
               strokeDasharray={`${Math.max(0, part - gap)} ${len}`}
               strokeDashoffset={-at}
               onPointerEnter={() =>
                 onTip({
-                  x: cx + r * Math.sin(mid),
-                  y: cy - r * Math.cos(mid),
+                  x: mid + r * Math.sin(angle),
+                  y: mid - r * Math.cos(angle),
                   text: `${p.label}: ${p.text}`,
                 })
               }
@@ -289,15 +299,54 @@ function Donut({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
           return seg;
         })}
       </g>
-      {shown.map((p, i) => (
-        <g key={p.key ?? ''} transform={`translate(${legendX},${top + i * 18})`}>
-          <rect width={10} height={10} rx={2} fill={colors[i]} />
-          <text x={16} y={9} className="fill-text text-[11px]">
-            {fit(p.label, Math.max(4, chars - p.text.length - 3))} · {p.text}
-          </text>
-        </g>
-      ))}
+      {c.total ? (
+        <text
+          x={mid}
+          y={mid}
+          textAnchor="middle"
+          dominantBaseline="central"
+          className={cn(
+            'fill-text font-semibold tabular-nums',
+            c.total.length > 5 ? 'text-xs' : 'text-xl',
+          )}
+        >
+          {c.total}
+        </text>
+      ) : null}
     </>
+  );
+}
+
+/** The donut's groups by name: beside it, or below it in a narrow card; names are never cut. */
+function Legend({ c }: { c: ChartModel }) {
+  const shown = c.points.slice(0, SERIES);
+  const colors = partColors(shown);
+  return (
+    <ul aria-hidden="true" className="flex max-w-72 min-w-32 flex-1 flex-col gap-1.5 text-xs">
+      {shown.map((p, i) => (
+        <li key={p.key ?? ''} className="flex items-baseline gap-1.5">
+          <span className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ background: colors[i] }} />
+          <span className="min-w-0 flex-1 break-words">{p.label}</span>
+          <span className="font-medium tabular-nums">{p.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The last periods of a number as small bars, the current one in full color (faz-21/01d). */
+export function Trend({ values }: { values: (number | null)[] }) {
+  const max = Math.max(...values.map((v) => v ?? 0), 0) || 1;
+  return (
+    <span aria-hidden="true" className="flex h-8 shrink-0 items-end gap-1">
+      {values.map((v, i) => (
+        <span
+          key={i}
+          className={cn('w-1.5 rounded-xs bg-accent', i < values.length - 1 && 'opacity-35')}
+          style={{ height: `${Math.max(6, (Math.max(0, v ?? 0) / max) * 100)}%` }}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -309,20 +358,32 @@ export function Chart({ c, lang }: { c: ChartModel; lang: Lang }) {
   if (!c.points.length)
     return <p className="py-6 text-center text-sm text-muted">{t('dash.empty', lang)}</p>;
   const summary = c.points.map((p) => `${p.label} ${p.text}`).join(', ');
-  const Marks = c.chart === 'bar' ? Bars : c.chart === 'line' ? Line : Donut;
+  const donut = c.chart === 'donut';
+  const Marks = c.chart === 'bar' ? Bars : Line;
+  const ring = w < 340 ? RING_SMALL : RING;
+  const box = donut ? { w: ring, h: ring } : { w, h: H };
   return (
     <figure aria-labelledby={id}>
-      <div ref={ref} className="relative" onPointerLeave={() => setTip(null)}>
+      <div
+        ref={ref}
+        className={cn('relative', donut && 'flex flex-wrap items-center gap-x-3 gap-y-3 py-2')}
+        onPointerLeave={() => setTip(null)}
+      >
         <svg
-          viewBox={`0 0 ${w} ${H}`}
-          width={w}
-          height={H}
-          className="block w-full"
+          viewBox={`0 0 ${box.w} ${box.h}`}
+          width={box.w}
+          height={box.h}
+          className={cn('block shrink-0', !donut && 'w-full')}
           role="img"
           aria-label={`${c.label}: ${summary}`}
         >
-          <Marks c={c} w={w} onTip={setTip} />
+          {donut ? (
+            <Donut c={c} size={ring} onTip={setTip} />
+          ) : (
+            <Marks c={c} w={w} onTip={setTip} />
+          )}
         </svg>
+        {donut ? <Legend c={c} /> : null}
         {tip ? (
           // Pointer users get the value at once; keyboard and screen readers have the table.
           <div

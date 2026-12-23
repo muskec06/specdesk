@@ -33,7 +33,18 @@ export type BlockKind = (typeof BLOCK_KINDS)[number];
 /** Settings the editor shows per block kind, in order (`label` is the block title). */
 export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
   text: ['text'],
-  kpi: ['label', 'object', 'measure', 'filter', 'date', 'period', 'span', 'span_md', 'card'],
+  kpi: [
+    'label',
+    'object',
+    'measure',
+    'filter',
+    'date',
+    'period',
+    'better',
+    'span',
+    'span_md',
+    'card',
+  ],
   chart: [
     'label',
     'object',
@@ -68,6 +79,7 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'date',
     'period',
     'group',
+    'better',
     'filter',
     'span',
     'span_md',

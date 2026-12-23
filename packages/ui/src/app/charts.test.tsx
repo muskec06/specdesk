@@ -49,7 +49,8 @@ describe('charts (faz-12/05c)', () => {
       const { container, unmount } = render(<Chart c={model(kind)} lang="en" />);
       const svg = screen.getByRole('img', { name: 'Orders: Acme Tools 3, Bolt & Co 1' });
       // Text keeps its size: the drawing is as wide as the box, not scaled from 320.
-      expect(svg.getAttribute('viewBox')).toBe(`0 0 ${svg.getAttribute('width')} 180`);
+      const size = ['width', 'height'].map((a) => svg.getAttribute(a)).join(' ');
+      expect(svg.getAttribute('viewBox')).toBe(`0 0 ${size}`);
       const target = container.querySelector(kind === 'donut' ? 'circle' : 'rect')!;
       fireEvent.pointerEnter(target);
       expect(container.textContent).toContain('Acme Tools: 3');
@@ -59,6 +60,14 @@ describe('charts (faz-12/05c)', () => {
       expect(screen.getByRole('cell', { name: 'Bolt & Co' })).toBeTruthy();
       unmount();
     }
+  });
+
+  it('names every part of a donut in full, with the total inside', () => {
+    const c = { ...model('donut'), total: '4' };
+    c.points[0]!.label = 'Waiting for approval by the finance department';
+    const { container } = render(<Chart c={c} lang="en" />);
+    expect(container.querySelector('li')!.textContent).toBe(`${c.points[0]!.label}3`);
+    expect(container.querySelector('svg text')!.textContent).toBe('4');
   });
 
   it('cuts long labels to the room they have', () => {

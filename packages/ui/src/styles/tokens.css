@@ -188,6 +188,18 @@
   opacity: 0.35;
 }
 
+/* The title band of a page: the accent in light mode, its quiet shade in dark mode. */
+.sd-band {
+  --band: var(--sd-accent);
+  --band-text: var(--sd-accent-text);
+  background: linear-gradient(110deg, var(--band), color-mix(in srgb, var(--band) 80%, black));
+  color: var(--band-text);
+}
+[data-theme='dark'] .sd-band {
+  --band: var(--sd-accent-soft);
+  --band-text: var(--sd-text);
+}
+
 html,
 body {
   background: var(--sd-bg);

@@ -50,9 +50,7 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
       <>
         {vm.chartModel ? (
           <div className="sd-card p-4">
-            <div className="mx-auto max-w-2xl">
-              <Chart c={vm.chartModel} lang={lang} />
-            </div>
+            <Chart c={vm.chartModel} lang={lang} />
           </div>
         ) : null}
         <ReportTable vm={vm} />

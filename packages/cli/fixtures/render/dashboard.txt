@@ -5,6 +5,7 @@ actions: New request /purchase_request/new · New order /purchase_order/new · O
 grid: 3 columns
 row: [1] Orders this month · [1] Order value · [1] Requests to approve
 # Orders this month: 4 (this month; previous 1, +300%)
+trend: 0 0 0 0 0 0 1 4
 # Order value: €3,954.30
 # Requests to approve: 0
 row: [3] section Trends

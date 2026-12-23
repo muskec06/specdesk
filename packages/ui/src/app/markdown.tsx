@@ -32,7 +32,7 @@ function inline(parts: Inline[]): ReactNode[] {
   });
 }
 
-const HEADING = ['', 'text-lg font-semibold', 'text-base font-semibold', 'text-sm font-semibold'];
+const HEADING = ['', 'text-xl font-semibold', 'text-base font-semibold', 'text-sm font-semibold'];
 
 /** Safe markdown subset (D-061) as React elements; never raw HTML. */
 export function Markdown({ text }: { text: string }) {

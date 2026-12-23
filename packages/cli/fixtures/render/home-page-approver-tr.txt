@@ -7,9 +7,10 @@ Bir talep açın, onaylatın, ardından siparişe dönüştürün.
 - Siparişler ve teslim tarihleri: takvim (/purchase_order/views/schedule)
 row: [4] links
 links: Genel bakış /p/overview
-row: [1] Onay bekleyen talepler · [1] Bu ayki siparişler
+row: [2] Onay bekleyen talepler · [2] Bu ayki siparişler
 # Onay bekleyen talepler: 0
 # Bu ayki siparişler: 4 (this ay; previous 1, +300%)
+trend: 0 0 0 0 0 0 1 4
 row: [4] Son talepler
 ## Son talepler
 [list purchase_request] 5 of 5

@@ -47,6 +47,12 @@ import {
   type ViewOptions,
 } from './views.js';
 
+export type News = 'better' | 'worse';
+const newsOf = (better: 'up' | 'down' | undefined, by: number): { news?: News } =>
+  better && by ? { news: by > 0 === (better === 'up') ? 'better' : 'worse' } : {};
+/** Periods of a number's small trend. */
+const TREND = 8;
+
 export interface KpiModel {
   kind: 'kpi';
   span: number;
@@ -58,7 +64,11 @@ export interface KpiModel {
   /** With a period: the previous period's value and the change in percent. */
   previous?: string;
   change?: number;
+  /** Whether the change is good news, when the app says which way is (D-226). */
+  news?: News;
   period?: string;
+  /** The last periods, oldest first, the current one last; null without a value. */
+  trend?: (number | null)[];
   /** The records behind the number. */
   href: string;
 }
@@ -84,6 +94,8 @@ export interface ChartModel {
   groupLabel: string;
   measureLabel: string;
   points: ChartPoint[];
+  /** Donut of a count or a sum: all parts together. */
+  total?: string;
 }
 
 export interface ListBlockModel {
@@ -137,6 +149,7 @@ export interface CompareModel extends Cell {
     previous: string;
     change?: number;
     direction: 'up' | 'down' | 'flat';
+    news?: News;
   }[];
 }
 
@@ -226,6 +239,8 @@ export interface Cell {
   span: number;
   spanMd: number;
   card?: false;
+  /** No span written in the spec: see `shareRows`. */
+  grow?: true;
 }
 
 export interface SectionModel extends Cell {
@@ -263,7 +278,33 @@ const cell = (b: Block): Cell => ({
   span: b.span,
   spanMd: b.spanMd,
   ...(b.card === false ? { card: false as const } : {}),
+  ...(b.grow ? { grow: true as const } : {}),
 });
+
+/** Rows of a grid: blocks flow left to right and wrap when the next span does not fit. */
+export function gridRows<T extends { span: number }>(blocks: T[], columns: number): T[][] {
+  const rows: T[][] = [];
+  let used = columns;
+  for (const b of blocks) {
+    if (used + b.span > columns) {
+      rows.push([]);
+      used = 0;
+    }
+    rows[rows.length - 1]!.push(b);
+    used += b.span;
+  }
+  return rows;
+}
+
+/** Numbers alone in a row they do not fill take equal shares of it (faz-21/01d). */
+export function shareRows(blocks: BlockModel[], columns: number): BlockModel[] {
+  return gridRows(blocks, columns).flatMap((row) => {
+    const share = columns / row.length;
+    return Number.isInteger(share) && row.every((b) => 'grow' in b)
+      ? row.map((b) => ({ ...b, span: share }))
+      : row;
+  });
+}
 
 /** First day of the period that holds `d` (UTC; weeks start on Monday). */
 export function periodStart(d: Date, unit: DateUnit): Date {
@@ -375,10 +416,20 @@ async function kpi(
     const range = (from: Date) =>
       `${b.date}[gte]=${iso(from)}&${b.date}[lt]=${iso(addPeriods(from, b.period!, 1))}`;
     const prevStart = addPeriods(start, b.period, -1);
-    const [cur, prev] = await Promise.all([
+    const from = Array.from({ length: TREND }, (_, i) =>
+      addPeriods(start, b.period!, i + 1 - TREND),
+    );
+    const all = `${b.date}[gte]=${iso(from[0]!)}&${b.date}[lt]=${iso(addPeriods(start, b.period, 1))}`;
+    const [cur, prev, past] = await Promise.all([
       source.aggregate(b.object, `${base}&${range(start)}`),
       source.aggregate(b.object, `${base}&${range(prevStart)}`),
+      source.aggregate(b.object, `${base}&${all}&group=${b.date}&by=${b.period}`),
     ]);
+    const none = m.fn === 'count' || m.fn === 'sum' ? 0 : null;
+    out.trend = from.map((d) => {
+      const v = past.find((r) => r.key === d.toISOString().slice(0, 10))?.values[0] ?? none;
+      return v === null ? null : Number(v);
+    });
     const c = cur[0]?.values[0] ?? null;
     const p = prev[0]?.values[0] ?? null;
     out.value = text(c);
@@ -386,6 +437,7 @@ async function kpi(
     out.period = t(`dash.period.${b.period}` as MessageKey, o.lang);
     if (c !== null && p !== null && Number(p) !== 0)
       out.change = Math.round(((Number(c) - Number(p)) / Math.abs(Number(p))) * 100);
+    Object.assign(out, newsOf(b.better, Number(c ?? 0) - Number(p ?? 0)));
     out.href = `/${b.object}?${[b.filter, range(start)].filter(Boolean).join('&')}`;
   } else {
     const rows = await source.aggregate(b.object, base);
@@ -438,6 +490,15 @@ async function chart(
     measureLabel: m.field
       ? measureText(m.fn, label(field.label, o.lang), o.lang)
       : t('dash.count', o.lang),
+    ...(b.chart === 'donut' && (m.fn === 'count' || m.fn === 'sum')
+      ? {
+          total: formatValue(
+            field,
+            String(rows.reduce((n, r) => n + Number(r.values[0] ?? 0), 0)),
+            fmt,
+          ),
+        }
+      : {}),
     points: rows.map((r) => {
       const v = r.values[0] ?? null;
       return {
@@ -618,6 +679,7 @@ async function compare(
         previous: text(p ?? (c === null ? null : 0)),
         ...(dp !== 0 ? { change: Math.round(((dc - dp) / Math.abs(dp)) * 100) } : {}),
         direction: dc > dp ? 'up' : dc < dp ? 'down' : 'flat',
+        ...newsOf(b.better, dc - dp),
       };
     }),
   };
@@ -860,7 +922,7 @@ export async function loadDashboard(
   const readable = (object: string) => can(objectDef(model, object), o.roles, 'read');
   const one = async (b: Block): Promise<BlockModel | undefined> => {
     if (b.kind === 'section') {
-      const blocks = await many(b.blocks);
+      const blocks = await many(b.blocks, b.columns);
       if (!blocks.length) return undefined;
       return {
         kind: 'section',
@@ -876,7 +938,10 @@ export async function loadDashboard(
     }
     if (b.kind === 'tabs') {
       const tabs = await Promise.all(
-        b.tabs.map(async (t) => ({ label: label(t.label, o.lang), blocks: await many(t.blocks) })),
+        b.tabs.map(async (t) => ({
+          label: label(t.label, o.lang),
+          blocks: await many(t.blocks, b.span),
+        })),
       );
       const shown = tabs.filter((t) => t.blocks.length);
       return shown.length ? { kind: 'tabs', ...cell(b), tabs: shown } : undefined;
@@ -933,9 +998,12 @@ export async function loadDashboard(
       return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };
     }
   };
-  const many = async (bs: Block[]): Promise<BlockModel[]> =>
-    (await Promise.all(bs.map(one))).filter((b): b is BlockModel => b !== undefined);
-  const blocks = await many(page.blocks);
+  const many = async (bs: Block[], columns: number): Promise<BlockModel[]> =>
+    shareRows(
+      (await Promise.all(bs.map(one))).filter((b): b is BlockModel => b !== undefined),
+      columns,
+    );
+  const blocks = await many(page.blocks, page.columns);
   const h = page.header;
   return {
     kind: 'dashboard',

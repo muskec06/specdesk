@@ -8,7 +8,12 @@ import { proposalLines, type ProposalsViewModel } from '../model/proposals.js';
 import type { SearchViewModel } from '../model/search.js';
 import type { BoardViewModel } from '../model/board.js';
 import type { CalendarViewModel } from '../model/calendar.js';
-import type { BlockModel, DashboardModel, Picture } from '../model/dashboard.js';
+import {
+  gridRows,
+  type BlockModel,
+  type DashboardModel,
+  type Picture,
+} from '../model/dashboard.js';
 import type { PrintViewModel } from '../model/print.js';
 import type { ReportViewModel } from '../model/report.js';
 import { markdownLines } from '../model/markdown.js';
@@ -216,21 +221,6 @@ export function renderBoard(vm: BoardViewModel): string {
   return lines.join('\n');
 }
 
-/** Rows of a grid: blocks flow left to right and wrap when the next span does not fit. */
-export function gridRows<T extends { span: number }>(blocks: T[], columns: number): T[][] {
-  const rows: T[][] = [];
-  let used = columns;
-  for (const b of blocks) {
-    if (used + b.span > columns) {
-      rows.push([]);
-      used = 0;
-    }
-    rows[rows.length - 1]!.push(b);
-    used += b.span;
-  }
-  return rows;
-}
-
 /** ▲ +12%, ▼ -5% or — (same as the UI). */
 function changeText(r: { change?: number; direction: 'up' | 'down' | 'flat' }): string {
   const arrow = r.direction === 'up' ? '▲' : r.direction === 'down' ? '▼' : '—';
@@ -286,8 +276,9 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       const prev =
         b.previous === undefined
           ? ''
-          : ` (this ${b.period}; previous ${b.previous}${b.change === undefined ? '' : `, ${b.change > 0 ? '+' : ''}${b.change}%`})`;
+          : ` (this ${b.period}; previous ${b.previous}${b.change === undefined ? '' : `, ${b.change > 0 ? '+' : ''}${b.change}%`}${b.news ? `, ${b.news}` : ''})`;
       lines.push(`# ${b.label}: ${b.value}${prev}`);
+      if (b.trend?.some((v) => v)) lines.push(`trend: ${b.trend.map((v) => v ?? '—').join(' ')}`);
       break;
     }
     case 'chart':

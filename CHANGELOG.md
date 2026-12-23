@@ -208,6 +208,11 @@ Phase 21 (everyday records):
   and the amount and mark one sort column, board cards give each kind of value its place and
   columns add up the money. App components can ask `ctx.tone(field, value)`.
 
+- Dashboards: a kpi with a period shows its last eight periods as small bars; `better: up|down` on
+  kpi and compare colors the change (**compare is gray without it**; before, every rise was green).
+  Donuts name each part in full and show the total, lines and bars use the whole card, numbers
+  share a row they would not fill, and the title band is quiet in dark mode.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

@@ -326,6 +326,8 @@ interface BlockBase {
   spanMd: number;
   /** false: no card frame (kpi, chart and list blocks have one by default). */
   card?: boolean;
+  /** No span written: numbers may share out a row they do not fill. */
+  grow?: true;
   label?: I18nText;
 }
 
@@ -339,6 +341,8 @@ export type Block =
       /** With `period`: the value of the current period, compared to the previous one. */
       date?: string;
       period?: DateUnit;
+      /** The good direction of the change; without it the change has no color. */
+      better?: 'up' | 'down';
     })
   | (BlockBase & {
       kind: 'chart';
@@ -385,6 +389,7 @@ export type Block =
       date: string;
       period: DateUnit;
       group?: string;
+      better?: 'up' | 'down';
     })
   | (BlockBase & {
       kind: 'image';

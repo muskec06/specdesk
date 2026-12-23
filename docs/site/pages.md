@@ -61,6 +61,12 @@ See a screen as a role with **View as** in the studio or `render --text --as <ro
 - Text and link blocks always take the full width.
 - A list block shows `limit` records (default 5) with the columns of its `view`; `filter` and
   `sort` on the block replace those of the view, e.g. `sort: -priority,due_at`.
+- A kpi with `date` and `period` shows the current period, the change since the previous one and
+  small bars for the last eight. The change is gray unless the app says which way is good:
+  `better: up` (more is good) or `better: down`, e.g. for overdue tickets. `compare` takes it too.
+- Kpi and progress blocks without a `span` share a row they would not fill: two of them on four
+  columns take half each.
+- A page that opens with a text block starting with a `# heading` shows that instead of its name.
 - `card: false` drops the frame around a kpi, chart or list block.
 
 ## Data blocks
@@ -81,7 +87,7 @@ Besides `text`, `kpi`, `chart`, `list` and `links`, a page can use four more blo
   `goal_filter`). The bar turns green at 100%, uses the accent color from 50% and the
   warning color below that.
 - **compare** puts this period next to the previous one (`period`, default `month`), with
-  the change in percent and an arrow. With `group` (a select, link or bool field) there is
+  the change in percent and an arrow (`better: up|down` colors it). With `group` (a select, link or bool field) there is
   one row per group.
 - **activity** lists the latest events of the object's records the reader may read: changes,
   transitions, comments and assignments, each linked to its record (see

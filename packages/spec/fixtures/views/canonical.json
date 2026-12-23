@@ -515,6 +515,7 @@
           "kind": "kpi",
           "span": 1,
           "spanMd": 1,
+          "grow": true,
           "label": {
             "en": "Drafts"
           },
@@ -526,6 +527,7 @@
           "kind": "kpi",
           "span": 1,
           "spanMd": 1,
+          "grow": true,
           "object": "purchase_order",
           "measure": "sum:total"
         },
