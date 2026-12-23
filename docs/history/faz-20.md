@@ -62,3 +62,11 @@
 - Run: `node scripts/ui-studio.mjs` (82 actions, fails above 85; pictures in studio-out/)
 - Decision: D-218; step 05 split, typed settings are 05b
 - Open: labels made while the studio is in Turkish are written as `{ tr: … }`; the text form of objects not applied yet shows names, not labels, in the side list
+
+### faz-20/05b — done (e81b4ee)
+
+- Has: `Choice` (app/choice.tsx), `MeasureEditor` (app/measure-editor.tsx), `measureText` (model/view-editor.ts), `optionListOps`/`renameOptionOps`/`fetchable`/`savedNames` (model/object-editor.ts); `SortEditor system={false}`; `Notify` in access-editor.tsx.
+- Next step uses: nothing new; sizes 257.1 / 329.3 KB of 300 / 340.
+- Run: `npx vitest run packages/ui/src/app`; `node scripts/ui-studio.mjs` (82 actions)
+- Decision: D-219 (a saved option keeps its value, its label changes)
+- Open: fields of an object not applied yet are not offered to blocks and copied fields; file types, sample values, `set` values, links and page actions are still typed

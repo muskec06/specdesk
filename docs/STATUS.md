@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-trash
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 01c-look-records
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-20-faz-sonu.md](reports/2026-12-23-faz-20-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
@@ -40,7 +40,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-copy-a-record](steps/faz-21/01-copy-a-record.md) | done | 6a04367 |
-| [01b-look-base](steps/faz-21/01b-look-base.md) | pending | |
+| [01b-look-base](steps/faz-21/01b-look-base.md) | done | 0fd1d37 |
 | [01c-look-records](steps/faz-21/01c-look-records.md) | pending | |
 | [01d-look-dashboard](steps/faz-21/01d-look-dashboard.md) | pending | |
 | [02-trash](steps/faz-21/02-trash.md) | pending | |
@@ -50,6 +50,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/01b — done (0fd1d37)
+
+- Has: accent sidebar (packages/spec/src/theme.ts `navTokens`, `theme.sidebar: light`), `sd-card`/`sd-raised`/`sd-solid`/`shadow-pop` in tokens.css, `BrandMark` (components/logo.tsx), account at the foot of the menu (shell.tsx), two-part sign-in (auth-page.tsx)
+- Next step uses: `sd-card` for every surface, tones of statuses (`tone` in the model), form.tsx header, list.tsx, kanban cards
+- Run: `node scripts/ui-visual.mjs` (pictures in visual-out/)
+- Decision: D-224
+- Open: 332 of 340 KB used, so 01c and 01d have about 8 KB; the user has yet to say whether the direction is right
 
 ### faz-21/01 — done (6a04367)
 
@@ -66,14 +74,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`; `node scripts/bench.mjs`
 - Decision: D-220 (unknown arguments refused), D-221 (Phase 21), D-222 (bench second try)
 - Open: the slow first page in two nightly runs is not explained; the last hints are not measured with agents; release decisions and a try on a real phone → user
-
-### faz-20/05b — done (e81b4ee)
-
-- Has: `Choice` (app/choice.tsx), `MeasureEditor` (app/measure-editor.tsx), `measureText` (model/view-editor.ts), `optionListOps`/`renameOptionOps`/`fetchable`/`savedNames` (model/object-editor.ts); `SortEditor system={false}`; `Notify` in access-editor.tsx.
-- Next step uses: nothing new; sizes 257.1 / 329.3 KB of 300 / 340.
-- Run: `npx vitest run packages/ui/src/app`; `node scripts/ui-studio.mjs` (82 actions)
-- Decision: D-219 (a saved option keeps its value, its label changes)
-- Open: fields of an object not applied yet are not offered to blocks and copied fields; file types, sample values, `set` values, links and page actions are still typed
 
 ## Tried and dropped
 - (none)
