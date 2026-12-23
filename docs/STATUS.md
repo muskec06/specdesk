@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-several-choices
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-fewer-steps
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-20-ara.md](reports/2026-12-23-faz-20-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 
@@ -42,11 +42,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-people-api](steps/faz-20/02a-people-api.md) | done | 0451018 |
 | [02b-people-screen](steps/faz-20/02b-people-screen.md) | done | 0907bbe |
 | [03-as-a-role](steps/faz-20/03-as-a-role.md) | done | 8af4037 |
-| [04-several-choices](steps/faz-20/04-several-choices.md) | pending | |
+| [04-several-choices](steps/faz-20/04-several-choices.md) | done | 81c9f3c |
 | [05-fewer-steps](steps/faz-20/05-fewer-steps.md) | pending | |
 | [06-phase-20-close](steps/faz-20/06-phase-20-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-20/04 — done (81c9f3c)
+
+- Has: field type `multiselect` (jsonb list, `[has]=a,b`, SD049) through spec, migration (text with commas splits), import, export, OpenAPI, forms, lists, boards, filter bar and studio; the helpdesk article tags use it. Fixed on the way: `multiple` attachments could not be written on PostgreSQL (`stored` in data/records.ts).
+- Next step uses: `Picks` (ui components/picks.tsx: checkbox group, also behind `RolePicks`), `CellText` with `cell.badges`.
+- Run: `npx vitest run packages/core/src/data/multiselect.test.ts` (nightly also on PostgreSQL).
+- Decision: D-217.
+- Open: the UI is 338.5 of 340 KB gzip in total, so 20/05 has to trim first. Tests leave folders in the temp directory (42 GB after many runs in one container).
 
 ### faz-20/03-as-a-role — done (8af4037)
 
@@ -63,14 +71,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-studio.mjs` (adds its people in the app; screenshots in studio-out/)
 - Decision: none lasting; choosing a password signs out whoever was signed in in that browser, then asks for a sign-in
 - Open: the UI bundle total is 337.2 of 340 KB, so the next screens need room (or a new budget); the people screen is off in the demo, its phone layout is checked in ui-studio.mjs
-
-### faz-20/02a-people-api — done (0451018)
-
-- Has: core `createPeople` (platform/people.ts: `list`, `add`, `update`, `link`, `forgot`, `openLink`, `setPassword`, `history`), server people.ts (`/_admin/people*`, `/_auth/forgot|link|password`), `memberships.active` and `password_links` (platform schema 12), streams follow their token at each heartbeat, docs/site/people.md
-- Next step uses: `GET /_admin/people` → `{data, roles}`; `add` → `{person, link?: {sent, path?, expires_at}}`; `_brand.forgot`; `_auth/members?all=true`; the integrations screen as the pattern (render.ts:314 for its text form)
-- Run: `npx vitest run packages/server/src/people.test.ts` (also on PostgreSQL with `SPECDESK_TEST_DATABASE_URL`)
-- Decision: D-215; step 02 split into 02a and 02b
-- Open: the page `/set-password` that links point to comes with 02b; a live stream of a deactivated person ends within 25 s, not at once
 
 ## Tried and dropped
 - (none)
