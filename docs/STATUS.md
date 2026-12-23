@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-order-and-leftovers
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-people
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-19-faz-sonu.md](reports/2026-12-23-faz-19-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 
@@ -47,6 +47,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 ## Latest handoff notes
 
+### faz-20/01-order-and-leftovers — done (7167613)
+
+- Has: `optionRank` (core data/records.ts; lists and groups), report sort by option place (data/report.ts), `sort` on `list` blocks, ui `SortEditor` (app/sort-editor.tsx, also for record blocks), `sortKeys`/`sortText` (model/view-editor.ts), `{n|one|more}` in i18n texts, eval `score` on a copy of the app
+- Next step uses: for 02a the platform service (packages/core/src/platform/service.ts: `createUser`, `addMember`), the integrations screen and its role as the pattern, the outbox for mail
+- Run: `npx vitest run packages/core/src/data/query.test.ts packages/core/src/data/report.test.ts`
+- Decision: D-214 (no index: about 17 ms more at 100k rows)
+- Open: CLI and import messages still say "1 row(s)"; the nightly bench has a new case "sort by status"
+
 ### faz-19/06-phase-19-close — done (a6e5c19)
 
 - Has: phase-end report 2026-12-23-faz-19-faz-sonu.md, Phase 20 steps in docs/steps/faz-20, nightly 51288853562 green (5 of 5, with the studio script)
@@ -61,14 +69,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node packages/evals/dist/agent-cli.js prepare|brief|tools|call|score`
 - Decision: none; the texts were not shortened, they show no cost in the runs
 - Open: one run per cell, so a small slowdown cannot be ruled out; score an app only once (the checks insert records)
-
-### faz-19/04-build-in-studio — done (0f04dda)
-
-- Has: scripts/ui-studio.mjs (scaffold → loan app in 118 actions, used as manager and staff, `check` without warnings; nightly ui-smoke, studio-out/); DELETE `/_studio/object/<name>` (`deleteObject` in cli/studio.ts), app/delete-button.tsx, `removePageOps`; docs/site/first-app-studio.md. Dead ends fixed: the example object could not go, records showed ids (no title field), a new object's list broke when a field went, no menu or page without `views/_app.yaml`, two buttons "Create", tables wider than the panel, cut transition labels.
-- Next step uses: `scaffoldObject(dir, name, fields, { views })` writes `title_field` for agents too; `withTitle(head, ops)`
-- Run: `node scripts/ui-studio.mjs` (after build and build:app, under a minute)
-- Decision: D-212
-- Open: 52 of the 118 actions are fields; a new object gives every role all rights; roles, options and sums are typed text; people are added with `admin`, not in the app; "1 cards"; total UI code 330.4 of 340 KB
 
 ## Tried and dropped
 - (none)

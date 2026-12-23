@@ -51,3 +51,11 @@
 - Run: npx vitest run packages/ui/src/app/condition-editor.test.tsx packages/ui/src/model/conditions.test.ts
 - Decision: D-211; report measures, computed fields and `set` values stay typed text
 - Open: `or` and sums stay text; a new object gives every role all rights; total UI code 329.6 of 340 KB; a child table test timed out once beside three other jobs, passes in 1.7 s alone
+
+### faz-19/04-build-in-studio — done (0f04dda)
+
+- Has: scripts/ui-studio.mjs (scaffold → loan app in 118 actions, used as manager and staff, `check` without warnings; nightly ui-smoke, studio-out/); DELETE `/_studio/object/<name>` (`deleteObject` in cli/studio.ts), app/delete-button.tsx, `removePageOps`; docs/site/first-app-studio.md. Dead ends fixed: the example object could not go, records showed ids (no title field), a new object's list broke when a field went, no menu or page without `views/_app.yaml`, two buttons "Create", tables wider than the panel, cut transition labels.
+- Next step uses: `scaffoldObject(dir, name, fields, { views })` writes `title_field` for agents too; `withTitle(head, ops)`
+- Run: `node scripts/ui-studio.mjs` (after build and build:app, under a minute)
+- Decision: D-212
+- Open: 52 of the 118 actions are fields; a new object gives every role all rights; roles, options and sums are typed text; people are added with `admin`, not in the app; "1 cards"; total UI code 330.4 of 340 KB
