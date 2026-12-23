@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02b-people-screen
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-as-a-role
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-19-faz-sonu.md](reports/2026-12-23-faz-19-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 
@@ -40,13 +40,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-order-and-leftovers](steps/faz-20/01-order-and-leftovers.md) | done | 7167613 |
 | [02a-people-api](steps/faz-20/02a-people-api.md) | done | 0451018 |
-| [02b-people-screen](steps/faz-20/02b-people-screen.md) | pending | |
+| [02b-people-screen](steps/faz-20/02b-people-screen.md) | done | 0907bbe |
 | [03-as-a-role](steps/faz-20/03-as-a-role.md) | pending | |
 | [04-several-choices](steps/faz-20/04-several-choices.md) | pending | |
 | [05-fewer-steps](steps/faz-20/05-fewer-steps.md) | pending | |
 | [06-phase-20-close](steps/faz-20/06-phase-20-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-20/02b-people-screen — done (0907bbe)
+
+- Has: ui app/people.tsx (`PeoplePage`), app/set-password.tsx, app/auth-page.tsx (`AuthPage`, `useBrand`: the card before sign-in), model/people.ts (`peopleView`, `personHistory`, `peopleError`), `renderPeople`; login has "Forgot password?"; `lazyPage` also works before sign-in and passes props
+- Next step uses: `AppSource.people`, `members(true)` (with deactivated), `AppState.reload()` (user, roles, spec again); `fakeSource({ people })`
+- Run: `node scripts/ui-studio.mjs` (adds its people in the app; screenshots in studio-out/)
+- Decision: none lasting; choosing a password signs out whoever was signed in in that browser, then asks for a sign-in
+- Open: the UI bundle total is 337.2 of 340 KB, so the next screens need room (or a new budget); the people screen is off in the demo, its phone layout is checked in ui-studio.mjs
 
 ### faz-20/02a-people-api — done (0451018)
 
@@ -63,13 +71,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/query.test.ts packages/core/src/data/report.test.ts`
 - Decision: D-214 (no index: about 17 ms more at 100k rows)
 - Open: CLI and import messages still say "1 row(s)"; the nightly bench has a new case "sort by status"
-
-### faz-19/06-phase-19-close — done (a6e5c19)
-
-- Has: phase-end report 2026-12-23-faz-19-faz-sonu.md, Phase 20 steps in docs/steps/faz-20, nightly 51288853562 green (5 of 5, with the studio script)
-- Next step uses: gaps named in packages/evals/results/README.md (faz-19/05)
-- Decision: D-213
-- Open: release decisions and a try on a real phone → user
 
 ## Tried and dropped
 - (none)

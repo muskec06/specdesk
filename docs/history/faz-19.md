@@ -67,3 +67,10 @@
 - Run: `node packages/evals/dist/agent-cli.js prepare|brief|tools|call|score`
 - Decision: none; the texts were not shortened, they show no cost in the runs
 - Open: one run per cell, so a small slowdown cannot be ruled out; score an app only once (the checks insert records)
+
+### faz-19/06-phase-19-close — done (a6e5c19)
+
+- Has: phase-end report 2026-12-23-faz-19-faz-sonu.md, Phase 20 steps in docs/steps/faz-20, nightly 51288853562 green (5 of 5, with the studio script)
+- Next step uses: gaps named in packages/evals/results/README.md (faz-19/05)
+- Decision: D-213
+- Open: release decisions and a try on a real phone → user
