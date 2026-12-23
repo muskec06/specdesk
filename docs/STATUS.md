@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-studio-leftovers
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-phase-21-close
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-21-ara-3.md](reports/2026-12-23-faz-21-ara-3.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
@@ -51,10 +51,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04b-form-screen](steps/faz-21/04b-form-screen.md) | done | ba6df0b |
 | [04c-load-test](steps/faz-21/04c-load-test.md) | done | a39ed41 |
 | [04d-form-studio](steps/faz-21/04d-form-studio.md) | done | 753c2c5 |
-| [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
+| [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | done | 966b784 |
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/05 — done (966b784)
+
+- Has: `GET /_studio/model` (server studio.ts, cli studio.ts), `useSpecModel` (ui studio-draft.tsx) in every editor; `link-rows.tsx` (`TargetSelect`, `AddLink`, `LinkRows`), picture rows, file types and sample lines; `setPlainLang`, `textMap`, `plainText` (ui object-editor.ts)
+- Next step uses: `TEXT_FORMS` and `PLAIN_INPUTS` in studio-coverage.test.ts (every typed form with its reason); studio 82 actions of 85, without an Apply before the views
+- Run: `node scripts/ui-studio.mjs`
+- Decision: D-237 (a plain text is in the app's first language), D-238 (editors choose from the saved spec)
+- Open: the field table of the object editor is wider than its card at 1280 px; no findings of step 20/06 were left
 
 ### faz-21/04d — done (753c2c5)
 
@@ -71,14 +79,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `DATABASE_URL=postgres://... node scripts/load.mjs` (empty database, about 5 minutes)
 - Decision: D-234 (index, gap), D-235 (hook updates)
 - Open: the row count of a long list is now its main cost (about 20 ms at 100k); all screens refetch together on the first change after a quiet time (slowest answer 1.3 s at 200 people)
-
-### faz-21/04b — done (ba6df0b)
-
-- Has: `/f/<name>` (`app/public-form.tsx`, own route outside `Root`, lazy), `source.form`/`sendForm`, `FilePicker` + `fileProblem` shared with file-field.tsx, `renderPublicForm`, `formInfo` (server), palette command, `scripts/ui-form.mjs` (nightly)
-- Next step uses: 04c `packages/cli` serve on PostgreSQL; 04d `app.forms` in the model and `formInfo` for a preview
-- Run: `node scripts/ui-form.mjs` (after build and build:app); `npx vitest run packages/ui/src/app/public-form.test.tsx`
-- Decision: the studio part became 04d: about 1 KB is left of the UI's 340 KB, so room comes first
-- Open: a form shows the labels of the object's fields ("Sender" instead of "Your name"); a visitor who loses the network after sending may send twice
 
 ## Tried and dropped
 - (none)

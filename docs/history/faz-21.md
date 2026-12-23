@@ -71,3 +71,11 @@
 - Run: `npx vitest run packages/server/src/forms.test.ts packages/spec/src/public-forms.test.ts`
 - Decision: D-232 (create-only role, silent answers), D-233 (linear checks of typed values)
 - Open: no captcha (outside service); many addresses can use up a form's 500 per hour; the page `/f/<name>` and the studio come in 04b, with about 5 KB left in the UI budget
+
+### faz-21/04b — done (ba6df0b)
+
+- Has: `/f/<name>` (`app/public-form.tsx`, own route outside `Root`, lazy), `source.form`/`sendForm`, `FilePicker` + `fileProblem` shared with file-field.tsx, `renderPublicForm`, `formInfo` (server), palette command, `scripts/ui-form.mjs` (nightly)
+- Next step uses: 04c `packages/cli` serve on PostgreSQL; 04d `app.forms` in the model and `formInfo` for a preview
+- Run: `node scripts/ui-form.mjs` (after build and build:app); `npx vitest run packages/ui/src/app/public-form.test.tsx`
+- Decision: the studio part became 04d: about 1 KB is left of the UI's 340 KB, so room comes first
+- Open: a form shows the labels of the object's fields ("Sender" instead of "Your name"); a visitor who loses the network after sending may send twice
