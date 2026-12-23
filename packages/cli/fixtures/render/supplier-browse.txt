@@ -17,7 +17,7 @@ Website: https://example.com/supplier/3
 Address: Organize Sanayi 7. Cadde, Bursa
 Payment terms (days): 60
 Active: Yes
-actions: save
+actions: save, copy
 >> Purchase Order (0) · by supplier · new
 >> Contact (0) · by supplier · new
 comments: none

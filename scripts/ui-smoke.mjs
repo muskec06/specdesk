@@ -218,6 +218,27 @@ try {
     throw new Error(`drill down lost the group filter: ${page.url()}`);
   step('report and drill down');
 
+  await page.goto(`${base}/purchase_order/${orders[3].id}`);
+  await page.getByRole('heading', { name: orders[3].record_name }).waitFor();
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await page.getByText(`Copy of ${orders[3].record_name}`).waitFor();
+  const qty = page.getByRole('textbox', { name: /^Quantity/ }).first();
+  await qty.fill('7');
+  await page.screenshot({ path: `${out}/6b-copy.png` });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Submit for approval' }).waitFor();
+  const copied = new URL(page.url()).pathname.split('/').pop();
+  const lines = async (id) => {
+    const r = await page.request.get(`${base}/api/v1/purchase_order/${id}`);
+    const { data } = await r.json();
+    return data.lines.map((l) => `${l.item} ${Number(l.qty)} ${Number(l.price)}`).join();
+  };
+  if ((await lines(copied)) !== `${items[2].id} 7 10`)
+    throw new Error(`copy of an order: ${await lines(copied)}`);
+  if ((await lines(orders[3].id)) !== `${items[2].id} 5 10`)
+    throw new Error('copying changed the original');
+  step('copied an order with its lines');
+
   const po = orders[0];
   await page.goto(`${base}/purchase_order/${po.id}`);
   await page.getByRole('heading', { name: po.record_name }).waitFor();

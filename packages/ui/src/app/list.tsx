@@ -37,6 +37,7 @@ import {
 } from '../model/filters.js';
 import { SourceError, type ViewColumn } from '../model/source.js';
 import {
+  copyHref,
   findView,
   listQuery,
   listViews,
@@ -56,17 +57,10 @@ import { usePhone } from './phone.js';
 import { CellText } from './cell-text.js';
 import { RecordCards } from './record-cards.js';
 import { ColumnChooser, ResizeHandle } from './columns.js';
+import { typing } from './keys.js';
 import { BulkBar, SavedFilters } from './list-tools.js';
 
 type Row = ListViewModel['rows'][number];
-
-/** Whether a key press belongs to a text field or dialog rather than the page. */
-function typing(e: globalThis.KeyboardEvent): boolean {
-  const el = e.target as HTMLElement | null;
-  if (!el || e.ctrlKey || e.metaKey || e.altKey) return true;
-  if (el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return true;
-  return document.querySelector('[role="dialog"]') !== null;
-}
 
 function valueText(field: Field | undefined, f: Filter, lang: Lang): string {
   if (f.op === 'null') return '';
@@ -556,6 +550,8 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     else if (e.key === 'Home') move(0);
     else if (e.key === 'End') move(Number.MAX_SAFE_INTEGER);
     else if (e.key === 'Enter') void navigate(row.href);
+    else if (e.key.toLowerCase() === 'c' && canCreate && !e.ctrlKey && !e.metaKey && !e.altKey)
+      void navigate(copyHref(object, row.id));
     else if (e.key === ' ') select(row.id, !selection[row.id]);
     else return;
     e.preventDefault();
@@ -775,7 +771,11 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           </div>
         )}
         <div className="flex items-center gap-2 text-sm text-muted">
-          {selected ? null : <span className="hidden sm:inline">{t('list.keys', lang)}</span>}
+          {selected ? null : (
+            <span className="hidden sm:inline">
+              {t(canCreate ? 'list.keys' : 'list.keysRead', lang)}
+            </span>
+          )}
           <nav
             className="ml-auto flex items-center gap-2"
             aria-label={t('list.range', lang, { from, to, total: vm.total })}

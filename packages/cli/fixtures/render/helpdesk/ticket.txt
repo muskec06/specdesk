@@ -18,7 +18,7 @@ Resolved At: — (read-only)
 Hours to resolve = —
 Resolved in time = —
 Internal Notes: Bravo notes for record 5.
-actions: save, delete
+actions: save, delete, copy
 transitions: open -> open
 >> Ticket (0) · by customer · new
 comments: none

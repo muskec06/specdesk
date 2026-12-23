@@ -64,6 +64,31 @@ describe('create', () => {
     ]);
   });
 
+  it('copies a record from its form, by button or key, and says what it left out', async () => {
+    const source = setup('/item/i1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Copy' }));
+    expect(await screen.findByRole('heading', { name: 'New Item' })).toBeTruthy();
+    expect(screen.getByText(/Not copied: Code/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bolt M10' }).getAttribute('href')).toBe('/item/i1');
+    expect(field('Code').value).toBe('');
+    expect(field('Name').value).toBe('Bolt M10');
+    await userEvent.type(field('Code'), 'B-11');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('button', { name: 'Copy' })).toBeTruthy();
+    expect(source.writes[0]).toMatch(/^insert item .*"item_code":"B-11","item_name":"Bolt M10"/);
+    // A `c` typed into a field is a letter.
+    await userEvent.type(field('Name'), 'c');
+    expect(screen.queryByRole('heading', { name: 'New Item' })).toBeNull();
+  });
+
+  it('offers no copy to a role that may not create', async () => {
+    setup('/item/i1', ['requester']);
+    await screen.findByRole('heading', { name: 'Bolt M10' });
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+    await userEvent.keyboard('c');
+    expect(screen.queryByRole('heading', { name: 'New Item' })).toBeNull();
+  });
+
   it('shows date defaults and read-only defaults', async () => {
     setup('/purchase_request/new', ['requester']);
     await screen.findByRole('heading', { name: 'New Purchase Request' });

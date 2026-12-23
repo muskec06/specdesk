@@ -1,0 +1,11 @@
+[form supplier new] New Supplier
+copy of Voltara Electrics; not copied: Name, Tax ID
+Name*: —
+Tax ID: —
+Email: fjord5@example.com
+Phone: +90 555 000 1004
+Website: —
+Address: 12 Quay Street, Rotterdam
+Payment terms (days): 30
+Active: Yes
+actions: save

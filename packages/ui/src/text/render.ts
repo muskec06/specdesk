@@ -84,6 +84,10 @@ export function renderForm(vm: FormViewModel): string {
       ? `[form ${vm.object} new] ${vm.title}`
       : `[form ${vm.object} ${vm.title}] v${vm.version ?? '?'}`;
   const lines = [head];
+  if (vm.copyOf)
+    lines.push(
+      `copy of ${vm.copyOf.title}${vm.copyOf.left.length ? `; not copied: ${vm.copyOf.left.join(', ')}` : ''}`,
+    );
   if (vm.assignments?.length)
     lines.push(
       `assigned: ${vm.assignments
@@ -106,7 +110,9 @@ export function renderForm(vm: FormViewModel): string {
   }
   for (const e of vm.errors) lines.push(`! ${e}`);
   const actions = [vm.canSave ? 'save' : '', vm.canDelete ? 'delete' : ''].filter(Boolean);
-  lines.push(actions.length ? `actions: ${actions.join(', ')}` : 'actions: (read only)');
+  if (!actions.length) actions.push('(read only)');
+  if (vm.copyHref) actions.push('copy');
+  lines.push(`actions: ${actions.join(', ')}`);
   if (vm.transitions?.length)
     lines.push(
       `transitions: ${vm.transitions.map((t) => `${t.name} -> ${t.to}${t.allowed ? '' : ` (blocked: ${t.reason})`}`).join(', ')}`,

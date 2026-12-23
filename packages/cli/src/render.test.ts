@@ -49,6 +49,8 @@ const CASES: [string, string[]][] = [
     ['/purchase_request?sort=-request_date&limit=3', '--as', 'requester', '--lang', 'tr'],
   ],
   ['pr-new', ['/purchase_request/new']],
+  ['po-copy', ['/purchase_order/new?_copy=@2']],
+  ['supplier-copy', ['/supplier/new?_copy=@1']],
   ['pr-form', ['/purchase_request/@1']],
   ['item-list', ['/item?sort=item_code&limit=8']],
   ['supplier-list', ['/supplier']],

@@ -2,13 +2,13 @@
 import { can, type SpecModel } from '@specdesk/spec/browser';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Dialog } from '../components/overlays.js';
 import { label, t, type Lang } from '../i18n.js';
 import { recentRecords } from '../model/recent.js';
 import { searchGroups } from '../model/search.js';
-import { navigation } from '../model/views.js';
+import { copyHref, navigation } from '../model/views.js';
 import { useApp } from './context.js';
 
 export interface Command {
@@ -20,8 +20,18 @@ export interface Command {
 /** Commands for the signed-in user: open each readable object, create where allowed. */
 export function useCommands(): Command[] {
   const { model, me, lang, source } = useApp();
+  const { pathname } = useLocation();
   return useMemo(() => {
     const out: Command[] = [];
+    // On a record: a copy of it comes first (faz-21/01).
+    const [, object, id] = /^\/([a-z]\w*)\/([^/]+)$/.exec(pathname) ?? [];
+    const here = model.objects.find((o) => o.name === object);
+    if (here && id && id !== 'new' && can(here, me.roles, 'create'))
+      out.push({
+        id: `copy:${here.name}`,
+        title: t('palette.copy', lang, { object: label(here.label, lang) }),
+        href: copyHref(here.name, id),
+      });
     for (const n of navigation(model, { lang, roles: me.roles })) {
       out.push({
         id: `go:${n.object}`,
@@ -53,7 +63,7 @@ export function useCommands(): Command[] {
       });
     }
     return out;
-  }, [model, me.roles, lang, source]);
+  }, [model, me.roles, lang, source, pathname]);
 }
 
 /** One row of the palette: a command, a record or "All N" of an object (faz-16/02b). */

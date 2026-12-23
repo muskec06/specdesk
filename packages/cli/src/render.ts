@@ -33,6 +33,7 @@ import { loadComponents } from './components.js';
 import {
   SourceError,
   createRecordSource,
+  formStart,
   loadFormView,
   loadBoardView,
   loadCalendarView,
@@ -98,7 +99,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -296,21 +297,31 @@ export async function renderCommand(
       return usage('--pdf needs a print route /<object>/<id>/print');
     /** The form of `new`, `@n` (n-th record in default order), a record id or its number. */
     const formOf = async (ref: string): Promise<FormViewModel | CliResult> => {
-      let recordId: string | undefined;
-      if (ref === 'new') recordId = undefined;
-      else if (/^@\d+$/.test(ref)) {
+      const recordId = ref === 'new' ? undefined : await idOf(ref);
+      if (typeof recordId === 'object') return recordId;
+      const def = model.objects.find((x) => x.name === object)!;
+      const start = ref === 'new' ? formStart(def, query) : {};
+      if (start.copy) {
+        const from = await idOf(start.copy);
+        if (typeof from === 'object') return from;
+        start.copy = from;
+      }
+      const vm = await loadFormView(source, model, object!, recordId, o, start);
+      const missing = start.copy ?? ref;
+      return vm ?? { code: 1, stdout: `${object} DA003 record ${missing} not found`, stderr: '' };
+    };
+    /** The id behind `@n`, an id or a record number. */
+    const idOf = async (ref: string): Promise<string | CliResult> => {
+      if (/^@\d+$/.test(ref)) {
         const n = Number(ref.slice(1));
         const page = await source.list(object!, `limit=1&offset=${Math.max(0, n - 1)}`);
-        recordId = page.rows[0]?.id;
-        if (!recordId) return { code: 1, stdout: `${object} DA003 no record ${ref}`, stderr: '' };
-      } else if (ID_RE.test(ref)) recordId = ref;
-      else {
-        const named = `limit=1&record_name=${encodeURIComponent(decodeURIComponent(ref))}`;
-        recordId = (await source.list(object!, named)).rows[0]?.id;
-        if (!recordId) return usage(`'${ref}' is not an id, a record number, @n or new`);
+        const id = page.rows[0]?.id;
+        return id ?? { code: 1, stdout: `${object} DA003 no record ${ref}`, stderr: '' };
       }
-      const vm = await loadFormView(source, model, object!, recordId, o);
-      return vm ?? { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
+      if (ID_RE.test(ref)) return ref;
+      const named = `limit=1&record_name=${encodeURIComponent(decodeURIComponent(ref))}`;
+      const id = (await source.list(object!, named)).rows[0]?.id;
+      return id ?? usage(`'${ref}' is not an id, a record number, @n or new`);
     };
     if (object === undefined) {
       const theme = model.app.theme ? themeSummary(model.app.theme) : undefined;

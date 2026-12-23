@@ -2,6 +2,7 @@
 import type { ObjectDef } from '@specdesk/spec/browser';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
 import { Button } from '../components/button.js';
 import { Icon } from '../components/icon.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
@@ -9,6 +10,7 @@ import { Dialog } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
 import { SourceError } from '../model/source.js';
 import {
+  copyHref,
   savedKey,
   runBulk,
   type BulkResult,
@@ -196,6 +198,7 @@ export function BulkBar({
   onDone: () => void;
 }) {
   const { source, lang } = useApp();
+  const navigate = useNavigate();
   const client = useQueryClient();
   const [field, setField] = useState('');
   const [value, setValue] = useState<unknown>(null);
@@ -244,6 +247,15 @@ export function BulkBar({
         className="flex flex-wrap items-center gap-2 rounded-sd border border-border bg-surface-2 px-pad py-1.5 text-sm max-sm:sticky max-sm:bottom-0 max-sm:z-20"
       >
         <span>{t('list.selected', lang, { n: rows.length })}</span>
+        {vm.canCreate && rows.length === 1 ? (
+          <Button
+            size="sm"
+            icon="files"
+            onClick={() => void navigate(copyHref(def.name, rows[0]!.id))}
+          >
+            {t('action.copy', lang)}
+          </Button>
+        ) : null}
         {vm.bulk.length ? (
           <>
             <NativeSelect

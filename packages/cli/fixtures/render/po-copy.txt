@@ -1,0 +1,21 @@
+[form purchase_order new] New Purchase Order
+copy of PO-2027-00004
+-- Order --
+Supplier*: Safeline Workwear
+Purchase request: Monitors for the design team
+Order date*: Jan 15, 2027
+Delivery date: Jan 17, 2027
+Status: 1/5 Draft (read-only)
+-- Items --
+Items*: 2 row(s)
+  | Item                | Quantity | Unit price | Tax rate (%) |    Amount |
+  | A4 copy paper (box) |       20 |     €12.80 |           20 |   €256.00 |
+  | Office chair        |        2 |    €640.00 |           20 | €1,280.00 |
+-- Totals --
+Subtotal = €1,536.00
+Tax = €307.20
+Total = €1,843.20
+== Approval and notes ==
+Approved by: — (read-only)
+Notes: —
+actions: save

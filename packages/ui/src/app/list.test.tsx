@@ -313,6 +313,19 @@ describe('list keyboard', () => {
     expect(await screen.findByRole('heading', { name: 'New Purchase Order' })).toBeTruthy();
   });
 
+  it('copies the focused row with c, or the one selected row (faz-21/01)', async () => {
+    setup('/purchase_order');
+    await waitFor(() => expect(dataRows()).toHaveLength(50));
+    dataRows()[0]!.focus();
+    await userEvent.keyboard(' ');
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
+    await userEvent.keyboard('{ArrowDown} ');
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+    await userEvent.keyboard('c');
+    expect(await screen.findByRole('heading', { name: 'New Purchase Order' })).toBeTruthy();
+    expect(await screen.findByText(/^Copy of/)).toBeTruthy();
+  });
+
   it('hides create from roles without it', async () => {
     setup('/purchase_order', ['requester']);
     await waitFor(() => expect(dataRows()).toHaveLength(50));

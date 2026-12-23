@@ -10,10 +10,11 @@ import {
   type Ctx,
   type Db,
 } from '@specdesk/core';
-import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { loadSpecDir, modelFor, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SourceError } from '../model/source.js';
 import {
+  copyValues,
   defaultColumns,
   formView,
   loadFormView,
@@ -194,6 +195,85 @@ describe('view models over the record source', () => {
       "DV001 'subject' is required",
     );
     expect(create.errors).toEqual(['purchase_request PE001 x']);
+  });
+
+  it('starts a copy with what a person could have typed (D-223)', async () => {
+    const svc = createRecordService(db, model);
+    const sent = await svc.transition(buyer, 'purchase_order', po.id, 'submit', 1);
+    expect(sent['status']).toBe('pending_approval');
+    const src = createRecordSource(db, model, buyer);
+    const o = { lang: 'en' as const, roles: ['buyer'], userId: buyer.userId! };
+    const vm = (await loadFormView(src, model, 'purchase_order', undefined, o, { copy: po.id }))!;
+    const value = (n: string) => vm.fields.find((f) => f.name === n)!.value;
+    expect(vm.mode).toBe('create');
+    expect(vm.copyOf).toMatchObject({ href: `/purchase_order/${po.id}`, left: [] });
+    expect(value('status')).toBe('draft');
+    expect(value('order_date')).toBe(new Date().toISOString().slice(0, 10));
+    expect(value('supplier')).toBe(sent['supplier']);
+    const [line] = value('lines') as Record<string, unknown>[];
+    const of = (n: string) => Number(line![n]);
+    expect([of('qty'), of('price'), of('amount')]).toEqual([100, 0.25, 25]);
+    expect(line).not.toHaveProperty('id');
+    // What the form sends is what the server takes.
+    const rows = [{ item: line!['item'], qty: line!['qty'], price: line!['price'] }];
+    const input = { supplier: value('supplier'), order_date: value('order_date'), lines: rows };
+    const copy = await svc.insert(buyer, 'purchase_order', input);
+    expect(copy).toMatchObject({ status: 'draft', grand_total: sent['grand_total'] });
+    expect(copy.record_name).not.toBe(sent.record_name);
+
+    // Field rules: what a role may not read or write is not handed on either.
+    const def = model.objects.find((x) => x.name === 'purchase_order')!;
+    const doc = { notes: 'secret', delivery_date: '2027-02-01' };
+    const ruled: SpecModel = {
+      ...model,
+      objects: model.objects.map((x) =>
+        x === def
+          ? {
+              ...x,
+              fields: x.fields.map((f) =>
+                f.name === 'notes'
+                  ? { ...f, read: ['approver'] }
+                  : f.name === 'delivery_date'
+                    ? { ...f, write: ['approver'] }
+                    : f,
+              ),
+            }
+          : x,
+      ),
+    };
+    const as = (role: string) =>
+      copyValues(
+        modelFor(ruled, [role]).objects.find((x) => x.name === 'purchase_order')!,
+        doc,
+        'en',
+      );
+    expect(as('buyer')).toEqual({ values: {}, left: [] });
+    expect(as('approver').values).toEqual(doc);
+  });
+
+  it('names what a copy leaves out, and copies only what the user sees', async () => {
+    const svc = createRecordService(db, model);
+    const item = (await svc.list(buyer, 'item', {})).rows[0]!;
+    const src = createRecordSource(db, model, buyer);
+    const vm = (await loadFormView(
+      src,
+      model,
+      'item',
+      undefined,
+      { lang: 'en', roles: ['buyer'] },
+      { copy: item.id },
+    ))!;
+    expect(vm.copyOf!.left).toContain('Code');
+    const hidden = createRecordSource(db, model, { ...requester, userId: buyer.userId! });
+    const none = await loadFormView(
+      hidden,
+      model,
+      'purchase_request',
+      undefined,
+      { lang: 'en' },
+      { copy: pr.id },
+    );
+    expect(none).toBeUndefined();
   });
 
   it('returns no form for records the user cannot see', async () => {

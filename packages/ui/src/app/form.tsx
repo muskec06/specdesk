@@ -26,7 +26,7 @@ import {
   formView,
   loadFormData,
   loadRelated,
-  prefillOf,
+  formStart,
   type FormField,
   type FormSectionModel,
   type FormViewModel,
@@ -38,6 +38,7 @@ import { Comments } from './comments.js';
 import { WidgetView } from './component-view.js';
 import { CellText } from './cell-text.js';
 import { useApp } from './context.js';
+import { typing } from './keys.js';
 import { usePhone } from './phone.js';
 import { RecordCards } from './record-cards.js';
 import { FileField } from './file-field.js';
@@ -258,10 +259,13 @@ export function FormPage({
   const client = useQueryClient();
   const search = useLocation().search;
   // Create mode: `?field=value` pre-fills fields (e.g. the link from a related list).
-  const prefill = useMemo(() => (id ? {} : prefillOf(def, search)), [def, id, search]);
+  // `?_copy=<id>` starts with the values of that record (faz-21/01).
+  const start = useMemo(() => (id ? {} : formStart(def, search)), [def, id, search]);
   const data = useQuery({
     queryKey: id ? ['form', object, id] : ['form', object, '', search],
-    queryFn: async () => (await loadFormData(source, model, object, id, prefill)) ?? null,
+    queryFn: async () => (await loadFormData(source, model, object, id, start, lang)) ?? null,
+    // The values of a copy are read once per visit: a later change of the original is not mixed in.
+    ...(start.copy ? { staleTime: Infinity, gcTime: 0 } : {}),
   });
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [picked, setPicked] = useState<Map<string, string>>(new Map());
@@ -298,8 +302,8 @@ export function FormPage({
         {
           values,
           issues,
+          ...data.data,
           titles: new Map([...data.data.titles, ...picked]),
-          prefill,
         },
       )
     : undefined;
@@ -358,6 +362,18 @@ export function FormPage({
       setBusy(false);
     }
   };
+  // `c` outside fields and dialogs copies the record, like `n` in a list.
+  const copyHref = vm?.copyHref;
+  useLayoutEffect(() => {
+    if (!copyHref) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'c' || typing(e)) return;
+      e.preventDefault();
+      void navigate(copyHref);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [copyHref, navigate]);
   const saveRef = useRef(save);
   saveRef.current = save;
   useLayoutEffect(() => {
@@ -637,6 +653,11 @@ export function FormPage({
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
           {vm.id ? <PrintAction object={object} id={vm.id} /> : null}
+          {vm.copyHref ? (
+            <Button icon="files" aria-keyshortcuts="C" onClick={() => void navigate(vm.copyHref!)}>
+              {t('action.copy', lang)}
+            </Button>
+          ) : null}
           {vm.canDelete ? (
             <Button variant="danger-quiet" icon="trash" onClick={() => setConfirmDelete(true)}>
               {t('action.delete', lang)}
@@ -726,10 +747,23 @@ export function FormPage({
                   </Button>
                 </div>
               ) : null}
+              {vm.copyOf ? (
+                <p className="text-sm text-muted">
+                  {t('form.copyOf', lang)}{' '}
+                  <Link to={vm.copyOf.href} className="text-accent hover:underline">
+                    {vm.copyOf.title}
+                  </Link>
+                  {vm.copyOf.left.length
+                    ? `. ${t('form.copyLeft', lang, { fields: vm.copyOf.left.join(', ') })}`
+                    : null}
+                </p>
+              ) : null}
               {vm.errors.length ? <ErrorState lang={lang} lines={vm.errors} /> : null}
               <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
               {vm.canSave ? (
-                <p className="text-xs text-muted max-sm:hidden">{t('form.keys', lang)}</p>
+                <p className="text-xs text-muted max-sm:hidden">
+                  {t(vm.copyHref ? 'form.keysCopy' : 'form.keys', lang)}
+                </p>
               ) : null}
             </form>
             {vm.id ? <RelatedLists object={object} id={vm.id} version={vm.version} /> : null}

@@ -65,6 +65,10 @@ the fallback. A column the spec no longer has is left out and the list says so.
 On the list page, "Columns" picks, orders and sizes the columns and the density; the
 changes stay on screen until saved as a new view or into the view in use.
 
+**Copy** on a form, on one selected list row or with the key C opens a new, unsaved form with the
+values and table rows of a record. The record number, the workflow state and readonly, `unique` and
+file fields stay behind; the form says which filled ones did.
+
 ## Permissions
 
 Each object lists what each role may do:

@@ -242,6 +242,13 @@ export interface FormSectionModel {
   fields: string[];
 }
 
+/** Where a copy comes from. `left`: labels of fields that had a value and start empty. */
+export interface CopyOrigin {
+  title: string;
+  href: string;
+  left: string[];
+}
+
 export interface FormViewModel {
   kind: 'form';
   /** Layout of `fields` (one unlabeled section when the object has no form view). */
@@ -256,6 +263,10 @@ export interface FormViewModel {
   errors: string[];
   canSave: boolean;
   canDelete: boolean;
+  /** Screen of a new record with this one's values (edit mode, may create; faz-21/01). */
+  copyHref?: string;
+  /** Create mode: the record the values come from, and the fields it does not hand on. */
+  copyOf?: CopyOrigin;
   /** Workflow transitions from the record's current state (edit mode, D-073). */
   transitions?: TransitionModel[];
   /** The record's workflow state as a badge (edit mode, D-074). */
@@ -768,6 +779,7 @@ export function formView(
     titles?: Map<string, string>;
     /** Create mode: starting values instead of defaults (e.g. a link from a related list). */
     prefill?: Record<string, unknown>;
+    copyOf?: CopyOrigin;
   } = {},
 ): FormViewModel {
   const def = objectDef(model, object);
@@ -919,6 +931,7 @@ export function formView(
   if (doc) {
     vm.id = doc.id;
     vm.version = doc.version;
+    if (can(def, o.roles, 'create')) vm.copyHref = copyHref(object, doc.id);
     if (def.workflow) {
       const badge = stateBadge(def, doc[def.workflow.field], o.lang);
       if (badge) vm.state = badge;
@@ -941,7 +954,7 @@ export function formView(
         return m;
       });
     }
-  }
+  } else if (extra.copyOf) vm.copyOf = extra.copyOf;
   return vm;
 }
 
@@ -990,10 +1003,11 @@ export async function loadFormView(
   object: string,
   id: string | undefined,
   o: ViewOptions,
+  start: FormStart = {},
 ): Promise<FormViewModel | undefined> {
-  const data = await loadFormData(source, model, object, id);
+  const data = await loadFormData(source, model, object, id, start, o.lang);
   if (!data) return undefined;
-  const vm = formView(model, object, data.doc, o, { titles: data.titles });
+  const vm = formView(model, object, data.doc, o, data);
   if (data.doc) vm.related = await loadRelated(source, model, object, data.doc.id, o);
   if (data.doc && source.comments && objectDef(model, object).comments !== false)
     vm.comments = commentModels(await source.comments(object, data.doc.id), o);
@@ -1015,6 +1029,60 @@ export function prefillOf(def: ObjectDef, search: string): Record<string, unknow
     if (f && !f.hidden && !f.readonly && f.computed === undefined && f.type !== 'table') out[k] = v;
   }
   return out;
+}
+
+/** Create mode: starting values, or a record to copy (their own values win). */
+export interface FormStart {
+  prefill?: Record<string, unknown>;
+  /** Id of the record to copy, from `?_copy=<id>` (faz-21/01). */
+  copy?: string | undefined;
+}
+
+export const copyHref = (object: string, id: string): string => `/${object}/new?_copy=${id}`;
+
+/** What the URL of a create form asks for. */
+export function formStart(def: ObjectDef, search: string): FormStart {
+  const copy = new URLSearchParams(search.replace(/^\?/, '')).get('_copy') ?? undefined;
+  return { prefill: prefillOf(def, search), copy };
+}
+
+const isEmpty = (v: unknown): boolean =>
+  v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+
+/**
+ * The values a copy of `doc` starts with (D-223): what a person could have typed here. Left out
+ * are readonly and computed fields, the workflow state, files and unique values; a date that
+ * defaults to today or now starts again. `def` is the object as the caller's roles see it, so
+ * fields they may not read or write are not copied either.
+ */
+export function copyValues(
+  def: ObjectDef,
+  doc: Record<string, unknown>,
+  lang: Lang,
+): { values: Record<string, unknown>; left: string[] } {
+  const left: string[] = [];
+  const take = (fields: readonly Field[], from: Record<string, unknown>) => {
+    const values: Record<string, unknown> = {};
+    for (const f of fields) {
+      const v = from[f.name];
+      if (f.hidden || f.readonly || f.computed !== undefined || isEmpty(v)) continue;
+      if (f.name === def.workflow?.field) continue;
+      if (f.unique || f.type === 'attachment') {
+        const name = label(f.label, lang);
+        if (!left.includes(name)) left.push(name);
+      } else if (
+        !(f.type === 'date' && f.default === 'today') &&
+        !(f.type === 'datetime' && f.default === 'now')
+      )
+        // New rows: without their ids the server stores them as rows of the copy.
+        values[f.name] =
+          f.type === 'table'
+            ? (v as Record<string, unknown>[]).map((r) => take(f.fields ?? [], r))
+            : v;
+    }
+    return values;
+  };
+  return { values: take(def.fields, doc), left };
 }
 
 /** The related lists of a record's form view (D-058), each with its first rows. */
@@ -1070,21 +1138,39 @@ export async function loadRelated(
   return out;
 }
 
+/** What a form shows before anyone types: a record, or the starting values of a new one. */
+export interface FormData {
+  doc: DocLike | undefined;
+  titles: Map<string, string>;
+  prefill?: Record<string, unknown>;
+  copyOf?: CopyOrigin;
+}
+
 /** A record (none for create) and the titles of its links; undefined when not found. */
 export async function loadFormData(
   source: DataSource,
   model: SpecModel,
   object: string,
   id: string | undefined,
-  prefill: Record<string, unknown> = {},
-): Promise<{ doc: DocLike | undefined; titles: Map<string, string> } | undefined> {
+  start: FormStart = {},
+  lang: Lang = 'en',
+): Promise<FormData | undefined> {
   const def = objectDef(model, object);
   const doc = id === undefined ? undefined : await source.get(object, id);
   if (id !== undefined && !doc) return undefined;
+  let prefill = start.prefill ?? {};
+  let copyOf: CopyOrigin | undefined;
+  if (id === undefined && start.copy) {
+    const from = await source.get(object, start.copy);
+    if (!from) return undefined;
+    const { values, left } = copyValues(def, from, lang);
+    prefill = { ...values, ...prefill };
+    copyOf = { title: recordTitle(def, from), href: `/${object}/${from.id}`, left };
+  }
   const titles = await loadTitles(
     source,
     model,
     linkTargets(def, doc ? [doc] : [{ id: '', record_name: '', version: 0, ...prefill }]),
   );
-  return { doc, titles };
+  return { doc, titles, ...(doc ? {} : { prefill }), ...(copyOf ? { copyOf } : {}) };
 }

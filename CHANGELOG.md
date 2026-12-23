@@ -191,6 +191,13 @@ Phase 20 (people and daily use):
 - The web app is 11 KB smaller (gzip) without TanStack Table, which only kept the selected rows.
 - Fixed: on PostgreSQL a `multiple` attachment field could not be written (PGlite could).
 
+Phase 21 (everyday records):
+
+- Copy a record: a button on the form and on a selected list row, the key C, and the command
+  palette open a new, unsaved form with its values and table rows. Record number, workflow state,
+  readonly, unique and file fields stay behind, and the form says which filled ones did. As text:
+  `render --text <dir> "/<object>/new?_copy=<id|@n>"`; `?<field>=<value>` works there now too.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

@@ -16,7 +16,7 @@ Total = €204.00
 == Approval and notes ==
 Approved by: — (read-only)
 Notes: Call before delivery.
-actions: save, delete
+actions: save, delete, copy
 transitions: submit -> pending_approval, cancel -> cancelled
 comments: none
 activity (1):
