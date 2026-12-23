@@ -44,6 +44,8 @@ export interface Me {
   studio?: boolean;
   /** The user has the admin role: the integrations screen (faz-11/03b). */
   admin?: boolean;
+  /** The server sends email: reports can come by email (faz-21/03). */
+  mail?: boolean;
   /** The user's saved UI language (D-116); null or absent when none. */
   lang?: string | null;
 }
@@ -454,6 +456,10 @@ export interface DataSource {
   aggregate(object: string, query: string): Promise<AggregateRow[]>;
   /** A report view computed by the server (GET /_reports/<object>/<view>, D-108); `query`: filters. */
   report?(object: string, view: string, query: string): Promise<ReportData>;
+  /** The caller's reports by email (faz-21/03); only with `me.mail`. */
+  reportMails?(): Promise<ReportMailItem[]>;
+  saveReportMail?(input: ReportMailInput): Promise<ReportMailItem>;
+  removeReportMail?(id: string): Promise<void>;
   /** The caller's saved filters of an object and the shared ones (D-053). */
   filters(object: string): Promise<SavedFilter[]>;
   saveFilter(input: SavedFilterInput): Promise<SavedFilter>;
@@ -462,6 +468,20 @@ export interface DataSource {
   /** Makes a filter the caller's default list view (faz-16/03a); absent: no defaults. */
   setDefaultFilter?(id: string): Promise<SavedFilter>;
   clearDefaultFilter?(object: string): Promise<void>;
+}
+
+export interface ReportMailInput {
+  object: string;
+  view: string;
+  query: string;
+  every: 'day' | 'week' | 'month';
+  skip_empty: boolean;
+}
+export interface ReportMailItem extends ReportMailInput {
+  id: string;
+  next_run_at: string;
+  last_sent_at: string | null;
+  problem: string | null;
 }
 
 /** A computed report (core `ReportResult`): rows of group keys and measure values. */
@@ -925,6 +945,12 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async setLang(lang) {
       await call('PATCH', '/_auth/me', { lang });
+    },
+    reportMails: async () => (await call<{ data: ReportMailItem[] }>('GET', '/_report_mails')).data,
+    saveReportMail: async (input) =>
+      (await call<{ data: ReportMailItem }>('POST', '/_report_mails', input)).data,
+    async removeReportMail(id) {
+      await call('DELETE', `/_report_mails/${enc(id)}`);
     },
     async report(object, view, query) {
       const q = query.replace(/^\?/, '');

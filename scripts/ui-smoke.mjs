@@ -50,6 +50,8 @@ const server = spawn(
   ],
   {
     stdio: ['ignore', 'pipe', 'inherit'],
+    // Nobody answers there: "Email me" on reports needs a mail server to be set, not to work.
+    env: { ...process.env, SMTP_URL: 'smtp://127.0.0.1:9', MAIL_FROM: 'smoke@example.com' },
   },
 );
 const step = (name) => console.log(`smoke: ${name}`);
@@ -295,6 +297,18 @@ try {
     .waitFor();
   await approver.screenshot({ path: `${out}/9-approved.png` });
   step('notification bell and approval');
+
+  // A report by email (faz-21/03), on a phone and on a desktop.
+  await page.goto(`${base}/purchase_order/views/spend`);
+  await page.getByRole('button', { name: 'Email me' }).click();
+  const mails = page.getByRole('dialog', { name: 'Get this report by email' });
+  await mails.getByRole('button', { name: 'Email me' }).click();
+  await mails.getByRole('region', { name: 'My reports by email' }).waitFor();
+  await page.screenshot({ path: `${out}/9b-report-mail.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: `${out}/9c-report-mail-phone.png` });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  step('report by email');
 
   await page.goto(`${base}/studio`);
   await page.getByRole('heading', { name: 'Studio' }).waitFor();

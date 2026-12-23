@@ -1195,6 +1195,43 @@ const NOTIFICATION_PATHS: Json = {
       },
     },
   },
+  '/_report_mails': {
+    get: {
+      operationId: 'list_report_mails',
+      tags: ['work'],
+      summary: 'Your reports by email (only with a mail server)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+    post: {
+      operationId: 'save_report_mail',
+      tags: ['work'],
+      summary: 'Get a report by email; the same report and filter again changes it',
+      requestBody: bodyOf(
+        {
+          object: { type: 'string' },
+          view: { type: 'string', description: 'a report view' },
+          query: { type: 'string', description: 'filters, as in the report address' },
+          every: { type: 'string', enum: ['day', 'week', 'month'] },
+          skip_empty: { type: 'boolean', description: 'no email when it has no rows' },
+        },
+        ['object', 'view', 'every'],
+      ),
+      responses: {
+        '200': json({ type: 'object' }),
+        ...ERRORS,
+        '409': errorResponse('20 at most (PL035)'),
+      },
+    },
+  },
+  '/_report_mails/{id}': {
+    parameters: [ID_PARAM],
+    delete: {
+      operationId: 'delete_report_mail',
+      tags: ['work'],
+      summary: 'Stop a report email',
+      responses: { '204': { description: 'Stopped' }, ...ERRORS },
+    },
+  },
   '/_work': {
     get: {
       operationId: 'my_work',

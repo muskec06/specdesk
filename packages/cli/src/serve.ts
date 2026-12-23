@@ -26,6 +26,7 @@ import {
   drainWebhooks,
   assignmentReminders,
   purgeJob,
+  reportMailsJob,
   createNotifier,
   emailOutboxChannel,
   inAppChannel,
@@ -38,6 +39,7 @@ import { createPdfRenderer } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { configText, redactUrl, serveConfig } from './config.js';
 import { smtpSender, startLoop, startMailer } from './mail.js';
+import { reportBuilder } from './report-mails.js';
 import { serveDemo } from './demo.js';
 import { serveComponents } from './component-build.js';
 import { createStudioBackend } from './studio.js';
@@ -271,6 +273,16 @@ export async function serveCommand(
         notifier: createNotifier(config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel]),
       }),
       ...(purge ? [purge] : []),
+      // Reports people asked for by email (faz-21/03).
+      ...(config.mail
+        ? [
+            reportMailsJob(
+              workDb,
+              model.app.name,
+              reportBuilder(workDb, () => served),
+            ),
+          ]
+        : []),
       ...(backup
         ? [
             scheduledBackup(workDb, model, {

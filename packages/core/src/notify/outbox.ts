@@ -13,6 +13,8 @@ export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  /** The same as HTML (reports). */
+  html?: string;
 }
 
 /** Sends one message; throws on failure (the row is retried). */
@@ -27,6 +29,7 @@ export type OutboxRow = {
   recipient: string;
   subject: string;
   body: string;
+  html: string | null;
   link: string | null;
   lang: string | null;
   status: OutboxStatus;
@@ -67,6 +70,17 @@ export function mailText(row: Pick<OutboxRow, 'body' | 'link' | 'lang'>, publicU
   const words = row.link.startsWith(LINK_ROUTE) ? CHOOSE : OPEN;
   const open = words[row.lang ?? ''] ?? words['en']!;
   return `${row.body}\n\n${open}: ${publicUrl}${row.link}\n`;
+}
+
+/** The HTML form, for the rows that have one, with the same link. */
+export function mailHtml(
+  row: Pick<OutboxRow, 'html' | 'link' | 'lang'>,
+  publicUrl = '',
+): string | undefined {
+  if (row.html === null) return undefined;
+  if (!row.link || !publicUrl) return row.html;
+  const href = `${publicUrl}${row.link}`.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return `${row.html}<p style="font:14px system-ui,Segoe UI,Arial,sans-serif"><a href="${href}">${OPEN[row.lang ?? ''] ?? OPEN['en']!}</a></p>`;
 }
 
 const defaultBackoff = (n: number) => Math.min(60 * 2 ** (n - 1), 6 * 3600);
@@ -119,7 +133,9 @@ export async function drainChannel(
         SET status = 'sent', sent_at = clock_timestamp(), attempts = attempts + 1,
           last_error = NULL, response = ${response},
           -- The secret of a password link is kept no longer than the email needs it.
-          link = CASE WHEN link LIKE ${`${LINK_ROUTE}#%`} THEN NULL ELSE link END
+          link = CASE WHEN link LIKE ${`${LINK_ROUTE}#%`} THEN NULL ELSE link END,
+          -- Nor are the numbers of a report.
+          body = CASE WHEN html IS NULL THEN body ELSE '' END, html = NULL
         WHERE id = ${r.id}`);
       out.sent++;
       return undefined;
@@ -146,7 +162,13 @@ export function drainOutbox(db: Db, send: SendMail, opts: DrainOptions = {}): Pr
     db,
     'email',
     async (r) => {
-      await send({ to: r.recipient, subject: r.subject, text: mailText(r, opts.publicUrl) });
+      const html = mailHtml(r, opts.publicUrl);
+      await send({
+        to: r.recipient,
+        subject: r.subject,
+        text: mailText(r, opts.publicUrl),
+        ...(html === undefined ? {} : { html }),
+      });
       return undefined;
     },
     opts,

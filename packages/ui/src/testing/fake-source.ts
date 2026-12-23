@@ -30,6 +30,7 @@ import {
   type SearchGroupItem,
   type LiveHandlers,
   type DocLike,
+  type ReportMailItem,
   type ImportResult,
   type Me,
   type IntegrationItem,
@@ -66,6 +67,8 @@ export interface FakeOptions {
   userLang?: string | null;
   /** Demo mode (D-123): demo roles and next reset. */
   demo?: DemoInfo;
+  /** The server sends email (faz-21/03); the caller's report emails. */
+  reportMails?: ReportMailItem[];
   /** Integrations of the tenant; turns on `me.admin` (faz-11/03b). */
   integrations?: IntegrationItem[];
   /** People of the tenant; turns on `me.admin` (faz-20/02b). Links read `sdl_fake<n>`. */
@@ -439,6 +442,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     roles: o.roles,
     lang: src.userLang,
     ...(o.studio ? { studio: true } : {}),
+    ...(o.reportMails ? { mail: true } : {}),
     ...(o.integrations || o.people ? { admin: true } : {}),
   });
   let seq = 0;
@@ -749,6 +753,29 @@ export function fakeSource(o: FakeOptions): FakeSource {
           };
         }),
       );
+    },
+    reportMails: () => Promise.resolve([...(o.reportMails ?? [])]),
+    saveReportMail(input) {
+      src.writes.push(`email ${input.object}.${input.view}?${input.query} ${input.every}`);
+      const list = o.reportMails!;
+      const same = (m: ReportMailItem) =>
+        m.object === input.object && m.view === input.view && m.query === input.query;
+      const old = list.find(same);
+      const m = {
+        id: old?.id ?? `m${list.length + 1}`,
+        next_run_at: '2026-12-28T05:00:00.000Z',
+        last_sent_at: null,
+        problem: null,
+        ...input,
+      };
+      if (old) list[list.indexOf(old)] = m;
+      else list.push(m);
+      return Promise.resolve(m);
+    },
+    removeReportMail(id) {
+      src.writes.push(`no email ${id}`);
+      o.reportMails = o.reportMails!.filter((m) => m.id !== id);
+      return Promise.resolve();
     },
     report(object, view, query) {
       src.calls.push(`_reports/${object}/${view}?${query}`);

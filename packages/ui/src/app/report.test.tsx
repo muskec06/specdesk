@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { resolve } from 'node:path';
 import { loadSpec, loadSpecDir, type SpecModel } from '@specdesk/spec';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { groupFilter, loadReportView, reportCsv } from '../model/report.js';
-import type { DocLike } from '../model/source.js';
+import type { DocLike, ReportMailItem } from '../model/source.js';
 import { fakeSource, type FakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
@@ -56,6 +56,68 @@ const bodyRows = (table: HTMLElement) =>
     .getAllByRole('row')
     .slice(1)
     .map((r) => [...r.querySelectorAll('th,td')].map((c) => c.textContent).join('|'));
+
+describe('reports by email (faz-21/03)', () => {
+  const PATH = '/purchase_order/views/spend?supplier=s1';
+  const open = async (reportMails?: ReportMailItem[]) => {
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      signedIn: true,
+      records: records(),
+      ...(reportMails ? { reportMails } : {}),
+    });
+    render(<App source={source} initialPath={PATH} />);
+    await screen.findByRole('table', { name: 'Spend by supplier' });
+    return source;
+  };
+
+  it('asks for the report with its filter, changes and stops it', async () => {
+    const source = await open([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Email me' }));
+    const box = await screen.findByRole('dialog', { name: 'Get this report by email' });
+    expect(box.textContent).toContain('With the filter as it is now');
+    await userEvent.selectOptions(within(box).getByRole('combobox', { name: 'When' }), 'day');
+    await userEvent.click(within(box).getByRole('button', { name: 'Email me' }));
+    const mine = await within(box).findByRole('region', { name: 'My reports by email' });
+    expect(mine.textContent).toContain('Every morning · filtered · next on Dec 28, 2026');
+    // The same report again changes the one that is there.
+    const save = within(box).getByRole('button', { name: 'Save' });
+    expect(save).toHaveProperty('disabled', true);
+    await userEvent.selectOptions(within(box).getByRole('combobox', { name: 'When' }), 'month');
+    await userEvent.click(save);
+    await within(mine).findByText(/On the first of every month/);
+    expect(within(mine).getAllByRole('listitem')).toHaveLength(1);
+    await userEvent.click(within(mine).getByRole('button', { name: 'Stop Spend by supplier' }));
+    await waitFor(() => expect(within(box).queryByRole('region')).toBeNull());
+    expect(source.writes).toEqual([
+      'email purchase_order.spend?supplier=s1 day',
+      'email purchase_order.spend?supplier=s1 month',
+      'no email m1',
+    ]);
+  });
+
+  it('says why one was not sent, and is not there without a mail server', async () => {
+    await open([
+      {
+        id: 'm9',
+        object: 'purchase_order',
+        view: 'gone',
+        query: '',
+        every: 'week',
+        skip_empty: false,
+        next_run_at: '2026-12-28T05:00:00.000Z',
+        last_sent_at: null,
+        problem: "no report 'gone' on purchase_order",
+      },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'Email me' }));
+    expect(await screen.findByText(/The last one was not sent: no report 'gone'/)).toBeTruthy();
+    cleanup();
+    await open();
+    expect(screen.queryByRole('button', { name: 'Email me' })).toBeNull();
+  });
+});
 
 describe('shares (faz-18/01)', () => {
   // The rows and numbers of `open_share` in packages/core/src/data/report.test.ts.

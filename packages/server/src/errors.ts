@@ -69,8 +69,8 @@ export const API_CODES = {
   },
   AU014: {
     status: 403,
-    title: 'only a signed-in person manages people',
-    hint: 'sign in to the app; an API key reads the list but changes nobody',
+    title: 'only for a signed-in person',
+    hint: 'sign in to the app; an API key may read the list but not change it',
   },
   AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
   AP002: {
@@ -170,6 +170,8 @@ const PLATFORM_STATUS: Record<string, number> = {
   PL031: 403,
   PL032: 410,
   PL033: 409,
+  PL035: 409,
+  PL036: 404,
 };
 
 /** HTTP status and body for any error thrown while handling a request. */

@@ -222,6 +222,8 @@ Phase 21 (everyday records):
   (`/<object>/_deleted`) for who may delete; `keep_deleted` is in the studio's app settings.
 - App components can no longer import the text renderers (`renderForm`, `renderList`, ...) from
   `@specdesk/ui`; they were never documented and now stay out of the browser (D-228).
+- Reports by email: "Email me" on a report, daily, weekly or monthly, with its filter and with the
+  rights of the reader when it is sent; needs `SMTP_URL`. `/api/v1/_report_mails`. Platform schema 14.
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -287,6 +289,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 11 | Phase 16 (unreleased) | saved filter columns and density, list_defaults |
 | 12 | Phase 20 (unreleased) | deactivated members, password links |
 | 13 | Phase 21 (unreleased) | audit of restores |
+| 14 | Phase 21 (unreleased) | report emails; HTML of an email |
 
 ## 0.1.0 — 2026-12-15
 

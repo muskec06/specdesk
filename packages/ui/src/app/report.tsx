@@ -16,6 +16,7 @@ import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
 import { Chart } from './charts.js';
 import { useApp } from './context.js';
+import { ReportMailButton } from './report-mail.js';
 import { FilterBar, ViewTabs } from './list.js';
 
 export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
@@ -67,16 +68,21 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-semibold">{label(def.label, lang)}</h1>
         {vm ? <span className="text-sm text-muted">{vm.title}</span> : null}
-        {vm?.rows.length ? (
-          <Button asChild size="sm" variant="secondary" className="ml-auto">
-            <a
-              href={`data:text/csv;charset=utf-8,${encodeURIComponent(reportCsv(vm))}`}
-              download={`${object}-${view}.csv`}
-            >
-              {t('list.export', lang)}
-            </a>
-          </Button>
-        ) : null}
+        <div className="ml-auto flex gap-2">
+          {me.mail && source.saveReportMail ? (
+            <ReportMailButton object={object} view={view} query={query} />
+          ) : null}
+          {vm?.rows.length ? (
+            <Button asChild size="sm" variant="secondary">
+              <a
+                href={`data:text/csv;charset=utf-8,${encodeURIComponent(reportCsv(vm))}`}
+                download={`${object}-${view}.csv`}
+              >
+                {t('list.export', lang)}
+              </a>
+            </Button>
+          ) : null}
+        </div>
       </header>
       <ViewTabs tabs={listViews(model, object, lang)} />
       <FilterBar def={def} query={query} onChange={(next) => void navigate({ search: next })} />

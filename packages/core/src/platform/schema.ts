@@ -236,7 +236,24 @@ CREATE TABLE IF NOT EXISTS sd_core.password_links (
   revoked_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS password_links_user_idx
-  ON sd_core.password_links (user_id, created_at);`;
+  ON sd_core.password_links (user_id, created_at);
+CREATE TABLE IF NOT EXISTS sd_core.report_mails (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  view text NOT NULL,
+  query text NOT NULL,
+  every text NOT NULL CHECK (every IN ('day', 'week', 'month')),
+  skip_empty boolean NOT NULL DEFAULT false,
+  next_run_at timestamptz NOT NULL,
+  last_sent_at timestamptz,
+  problem text,
+  UNIQUE (tenant_id, user_id, app, object, view, query)
+);
+CREATE INDEX IF NOT EXISTS report_mails_due_idx ON sd_core.report_mails (app, next_run_at);
+ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS html text;`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
@@ -244,10 +261,10 @@ CREATE INDEX IF NOT EXISTS password_links_user_idx
  * responses (faz-11/02); 5: integrations (faz-11/03a); 6: key rate limits
  * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a); 9: assignments (faz-15/02a); 10: proposals and agent keys (faz-15/05a); 11: list views (faz-16/03a);
  * 12: deactivated members and password links (faz-20/02a);
- * 13: audit of restores (faz-21/02a). Raise it with every change to
+ * 13: audit of restores (faz-21/02a); 14: report emails (faz-21/03). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 13;
+export const PLATFORM_SCHEMA_VERSION = 14;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

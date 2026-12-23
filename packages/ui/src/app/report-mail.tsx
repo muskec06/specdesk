@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Field, SpecModel } from '@specdesk/spec/browser';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { Button } from '../components/button.js';
+import { Checkbox, NativeSelect } from '../components/fields.js';
+import { Dialog } from '../components/overlays.js';
+import { label, t, type Lang } from '../i18n.js';
+import { formatValue } from '../model/format.js';
+import { SourceError, type ReportMailInput, type ReportMailItem } from '../model/source.js';
+import { useApp } from './context.js';
+
+const DAY = { name: 'day', type: 'date', label: {}, required: false } as unknown as Field;
+const EVERY = ['day', 'week', 'month'] as const;
+
+const titleOf = (model: SpecModel, m: ReportMailItem, lang: Lang): string => {
+  const v = model.views?.find((x) => x.object === m.object && x.name === m.view);
+  return v ? label(v.label, lang) : `${m.object}.${m.view}`;
+};
+
+/** "Email me" on a report (faz-21/03): when, and the person's own report emails. */
+export function ReportMailButton(p: { object: string; view: string; query: string }) {
+  const { model, source, lang } = useApp();
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Partial<Pick<ReportMailInput, 'every' | 'skip_empty'>>>({});
+  const key = ['report-mails'];
+  const q = useQuery({ queryKey: key, queryFn: () => source.reportMails!(), enabled: open });
+  const mine = q.data?.find(
+    (m) => m.object === p.object && m.view === p.view && m.query === p.query,
+  );
+  const now = { every: mine?.every ?? 'week', skip_empty: mine?.skip_empty ?? false, ...draft };
+  const done = () => {
+    setDraft({});
+    return client.invalidateQueries({ queryKey: key });
+  };
+  const save = useMutation({
+    mutationFn: () => source.saveReportMail!({ ...p, ...now }),
+    onSuccess: done,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => source.removeReportMail!(id),
+    onSuccess: done,
+  });
+  const error = save.error ?? remove.error ?? q.error;
+  const day = (iso: string) => formatValue(DAY, iso.slice(0, 10), { lang });
+
+  return (
+    <>
+      <Button size="sm" variant="secondary" icon="mail" onClick={() => setOpen(true)}>
+        {t('reportMail.button', lang)}
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          setDraft({});
+          save.reset();
+          remove.reset();
+        }}
+        title={t('reportMail.title', lang)}
+        description={t(p.query ? 'reportMail.textFiltered' : 'reportMail.text', lang)}
+        footer={
+          <>
+            <Button onClick={() => setOpen(false)}>{t('action.close', lang)}</Button>
+            <Button
+              variant="primary"
+              loading={save.isPending}
+              disabled={!q.data || (!!mine && !Object.keys(draft).length)}
+              onClick={() => save.mutate()}
+            >
+              {t(mine ? 'action.save' : 'reportMail.start', lang)}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3 text-sm">
+          <label className="flex flex-col gap-1">
+            {t('reportMail.every', lang)}
+            <NativeSelect
+              value={now.every}
+              onChange={(e) =>
+                setDraft({ ...draft, every: e.target.value as ReportMailInput['every'] })
+              }
+            >
+              {EVERY.map((x) => (
+                <option key={x} value={x}>
+                  {t(`reportMail.${x}`, lang)}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+          <label className="flex items-center gap-2 touch:min-h-11">
+            <Checkbox
+              checked={now.skip_empty}
+              onCheckedChange={(on) => setDraft({ ...draft, skip_empty: on })}
+            />
+            {t('reportMail.skip', lang)}
+          </label>
+          {error ? (
+            <p role="alert" className="text-danger">
+              {error instanceof SourceError ? error.lines().join(' ') : error.message}
+            </p>
+          ) : null}
+          {q.data?.length ? (
+            <section aria-label={t('reportMail.mine', lang)}>
+              <h3 className="font-medium">{t('reportMail.mine', lang)}</h3>
+              <ul className="divide-y divide-line">
+                {q.data.map((m) => (
+                  <li key={m.id} className="flex items-center gap-2 py-2">
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        className="sd-tap text-accent hover:underline"
+                        to={`/${m.object}/views/${m.view}${m.query ? `?${m.query}` : ''}`}
+                        onClick={() => setOpen(false)}
+                      >
+                        {titleOf(model, m, lang)}
+                      </Link>
+                      <p className="text-xs text-muted">
+                        {[
+                          t(`reportMail.${m.every}`, lang),
+                          m.query ? t('reportMail.filtered', lang) : '',
+                          t('reportMail.next', lang, { date: day(m.next_run_at) }),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                      {m.problem ? (
+                        <p className="text-xs text-danger">
+                          {t('reportMail.problem', lang, { why: m.problem })}
+                        </p>
+                      ) : null}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="trash"
+                      loading={remove.isPending && remove.variables === m.id}
+                      aria-label={t('reportMail.stop', lang, { name: titleOf(model, m, lang) })}
+                      onClick={() => remove.mutate(m.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      </Dialog>
+    </>
+  );
+}

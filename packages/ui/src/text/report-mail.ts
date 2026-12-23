@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** A report as an email (faz-21/03): a plain text and an HTML table. Server side only. */
+import type { ReportViewModel } from '../model/report.js';
+import { table } from './render.js';
+
+/** Mail programs cut long messages; the rest is behind the link. */
+export const MAIL_ROWS = 200;
+
+const TEXT = {
+  en: {
+    empty: 'There is nothing in this report now.',
+    rest: (n: number, of: number) => `The first ${n} of ${of} rows. Open the report for all.`,
+    why: 'You asked for this report by email. To change or stop it, open the report and choose “Email me”.',
+  },
+  tr: {
+    empty: 'Bu raporda şu anda kayıt yok.',
+    rest: (n: number, of: number) => `İlk ${n} satır (toplam ${of}). Tümü için raporu açın.`,
+    why: 'Bu raporu e-postayla siz istediniz. Değiştirmek veya durdurmak için raporu açıp “E-postayla gönder” düğmesine basın.',
+  },
+};
+
+const esc = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const CELL = 'padding:6px 10px;border-bottom:1px solid #d9dee5';
+
+export function reportMail(
+  vm: ReportViewModel,
+  o: { lang: 'en' | 'tr'; app: string },
+): { subject: string; text: string; html: string; empty: boolean } {
+  const w = TEXT[o.lang];
+  const empty = !vm.rows.length;
+  const rows = vm.rows.slice(0, MAIL_ROWS).map((r) => r.cells);
+  const total = vm.totals && [
+    ...Array.from({ length: vm.groups }, (_, i) => (i === 0 ? vm.totalLabel : '')),
+    ...vm.totals,
+  ];
+  const cut = vm.rows.length > MAIL_ROWS ? w.rest(MAIL_ROWS, vm.rows.length) : '';
+  const text = [
+    ...(empty ? [w.empty] : table(vm.columns, total ? [...rows, total] : rows)),
+    ...(cut ? [cut] : []),
+    '',
+    w.why,
+  ].join('\n');
+  const line = (cells: string[], tag: 'td' | 'th', bold = '') =>
+    `<tr>${cells
+      .map((c, i) => {
+        const align = vm.columns[i]!.align;
+        return `<${tag} align="${align}" style="${CELL};text-align:${align}${bold}">${esc(c)}</${tag}>`;
+      })
+      .join('')}</tr>`;
+  const strong = ';font-weight:600';
+  const html = [
+    `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;font-size:14px;color:#1c2430">`,
+    `<h1 style="font-size:18px;margin:0 0 12px">${esc(vm.title)}</h1>`,
+    empty
+      ? `<p>${esc(w.empty)}</p>`
+      : `<table cellspacing="0" style="border-collapse:collapse;font-size:14px"><thead>${line(
+          vm.columns.map((c) => c.label),
+          'th',
+          strong,
+        )}</thead><tbody>${rows.map((r) => line(r, 'td')).join('')}${total ? line(total, 'td', strong) : ''}</tbody></table>`,
+    cut ? `<p>${esc(cut)}</p>` : '',
+    `<p style="color:#5b6675;font-size:12px">${esc(w.why)}</p></div>`,
+  ].join('');
+  return { subject: `${vm.title} · ${o.app}`, text, html, empty };
+}

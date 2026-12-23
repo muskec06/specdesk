@@ -11,8 +11,8 @@ import type { MailConfig } from './config.js';
 /** A sender over SMTP. */
 export function smtpSender(c: MailConfig): SendMail & { close(): void } {
   const transport = createTransport(c.url);
-  const send = async (m: { to: string; subject: string; text: string }) => {
-    await transport.sendMail({ from: c.from, to: m.to, subject: m.subject, text: m.text });
+  const send: SendMail = async (m) => {
+    await transport.sendMail({ from: c.from, ...m });
   };
   return Object.assign(send, { close: () => transport.close() });
 }

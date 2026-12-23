@@ -151,6 +151,17 @@ describe('email sender (faz-11/01)', () => {
     }
   }, 30_000);
 
+  it('sends a report as text and HTML in one message (faz-21/03)', async () => {
+    received.length = 0;
+    const send = smtpSender({ url: `smtp://127.0.0.1:${port}`, from: 'erp@example.com' });
+    await send({ to: 'ann@x.io', subject: 'Spend', text: '| Acme |', html: '<td>Acme</td>' });
+    send.close();
+    expect(received.map((r) => r.to)).toEqual([['ann@x.io']]);
+    const { data } = received[0]!;
+    expect(data).toContain('multipart/alternative');
+    expect(data).toMatch(/text\/plain[\s\S]*\| Acme \|[\s\S]*text\/html[\s\S]*<td>Acme<\/td>/);
+  });
+
   it('serve reports the mail sender', async () => {
     const data = join(mkdtempSync(join(tmpdir(), 'specdesk-mail-')), 'pg');
     const env = { SMTP_URL: `smtp://u:pw@127.0.0.1:${port}`, MAIL_FROM: 'erp@example.com' };

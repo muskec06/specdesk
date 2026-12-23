@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** A person's own report emails (faz-21/03); the routes exist only with a mail server. */
+import {
+  REPORT_EVERY,
+  type Ctx,
+  type ReportEvery,
+  type ReportMailInput,
+  type ReportMails,
+} from '@specdesk/core';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { body } from './auth.js';
+import { ApiError } from './errors.js';
+
+export function reportMailRoutes(
+  api: FastifyInstance,
+  mails: ReportMails,
+  /** Runs the report for the caller, so that a wrong one is refused at once. */
+  run: (ctx: Ctx, object: string, view: string, query: URLSearchParams) => Promise<unknown>,
+): void {
+  /** A leaked key must not set up emails that go on after it is revoked. */
+  const person = (req: FastifyRequest): Ctx => {
+    if (req.auth.kind !== 'session')
+      throw new ApiError('report', 'AU014', 'an API key may not change report emails');
+    return req.ctx;
+  };
+  api.get('/_report_mails', async (req) => ({ data: await mails.list(req.ctx) }));
+  api.post('/_report_mails', async (req) => {
+    const ctx = person(req);
+    const b = body(req);
+    const text = (k: string, v = b[k]): string => {
+      if (typeof v !== 'string' || v.length > 2000)
+        throw new ApiError(k, 'AP001', `${k} must be a text`);
+      return v;
+    };
+    if (!REPORT_EVERY.includes(b['every'] as ReportEvery))
+      throw new ApiError('every', 'AP001', `every must be one of ${REPORT_EVERY.join(', ')}`);
+    if (typeof (b['skip_empty'] ?? false) !== 'boolean')
+      throw new ApiError('skip_empty', 'AP001', 'skip_empty must be true or false');
+    const input: ReportMailInput = {
+      object: text('object'),
+      view: text('view'),
+      query: text('query', b['query'] ?? '').replace(/^\?/, ''),
+      every: b['every'] as ReportEvery,
+      skip_empty: b['skip_empty'] === true,
+    };
+    await run(ctx, input.object, input.view, new URLSearchParams(input.query));
+    return { data: await mails.save(ctx, input) };
+  });
+  api.delete<{ Params: { id: string } }>('/_report_mails/:id', async (req, reply) => {
+    await mails.remove(person(req), req.params.id);
+    return reply.code(204).send();
+  });
+}

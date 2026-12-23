@@ -103,6 +103,8 @@ export function authRoutes(
   noKeys = false,
   /** PASSWORD_LOGIN=false (faz-13/01): only the identity provider signs users in. */
   passwordLogin = true,
+  /** Emails go out: `me.mail` tells the UI (faz-21/03). */
+  mail = false,
 ): void {
   api.post('/_auth/login', async (req, reply: FastifyReply) => {
     if (!passwordLogin)
@@ -174,6 +176,7 @@ export function authRoutes(
           ? { studio: true }
           : {}),
         ...(req.ctx.roles?.includes(ADMIN_ROLE) ? { admin: true } : {}),
+        ...(mail && req.auth.kind === 'session' ? { mail: true } : {}),
       },
     };
   });

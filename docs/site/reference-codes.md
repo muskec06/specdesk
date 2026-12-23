@@ -240,6 +240,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL032 | link does not work | ask an admin for a new one |
 | PL033 | person is deactivated | activate the person first |
 | PL034 | password refused | use a longer one, not your email address |
+| PL035 | too many report emails | remove one you no longer read |
+| PL036 | report email not found | list yours (GET /_report_mails) |
 
 ## AU — Authentication
 
@@ -258,7 +260,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AU011 | cross-site request with the session cookie | call the API from the app itself, or send the token as Authorization: Bearer |
 | AU012 | agent keys only read | send the change as a proposal: POST /api/v1/_proposals with a reason |
 | AU013 | live ticket invalid or expired | get a new one with POST /api/v1/_live/ticket; it lasts 60 seconds |
-| AU014 | only a signed-in person manages people | sign in to the app; an API key reads the list but changes nobody |
+| AU014 | only for a signed-in person | sign in to the app; an API key may read the list but not change it |
 
 ## AP — API
 

@@ -23,6 +23,7 @@ import {
   createNotifier,
   ADMIN_ROLE,
   createPeople,
+  createReportMails,
   emailOutboxChannel,
   inAppChannel,
   parseAggregate,
@@ -77,6 +78,7 @@ import { fileRoutes } from './files.js';
 import { studioRoutes, type StudioOptions } from './studio.js';
 import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { peopleRoutes } from './people.js';
+import { reportMailRoutes } from './report-mails.js';
 import { DEMO_MAX_UPLOAD, demoRoutes, type DemoOptions } from './demo.js';
 
 export interface ServerOptions {
@@ -520,6 +522,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         opts.secureCookies ?? false,
         opts.demo !== undefined,
         opts.passwordLogin ?? true,
+        opts.emailOutbox ?? false,
       );
       if (oidc)
         oidcRoutes(
@@ -697,28 +700,21 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         return reply.code(204).send();
       });
 
+      const report = async (ctx: Ctx, of: string, name: string, query: URLSearchParams) => {
+        const def = object(of);
+        const view = model.views?.find((v) => v.object === def.name && v.name === name);
+        if (view?.type !== 'report')
+          throw new ApiError(`${def.name}.${name}`, 'AP003', `no report '${name}' on ${def.name}`);
+        const r = await runReport(records, ctx, def, view, query);
+        if (Array.isArray(r)) throw new QueryError(r);
+        return r;
+      };
+      if (opts.emailOutbox) reportMailRoutes(api, createReportMails(db, model.app.name), report);
       api.get<{ Params: { object: string; view: string } }>(
         '/_reports/:object/:view',
         async (req) => {
-          const def = object(req.params.object);
-          const view = model.views?.find(
-            (v) => v.object === def.name && v.name === req.params.view,
-          );
-          if (view?.type !== 'report')
-            throw new ApiError(
-              `${def.name}.${req.params.view}`,
-              'AP003',
-              `no report '${req.params.view}' on ${def.name}`,
-            );
-          const r = await runReport(
-            records,
-            req.ctx,
-            def,
-            view,
-            new URLSearchParams(req.url.split('?')[1] ?? ''),
-          );
-          if (Array.isArray(r)) throw new QueryError(r);
-          return { data: r };
+          const query = new URLSearchParams(req.url.split('?')[1] ?? '');
+          return { data: await report(req.ctx, req.params.object, req.params.view, query) };
         },
       );
 
