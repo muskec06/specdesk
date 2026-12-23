@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04c-load-test
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04d-form-studio
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-21-ara-2.md](reports/2026-12-23-faz-21-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
@@ -49,12 +49,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03b-security-review](steps/faz-21/03b-security-review.md) | done | 33ce676 |
 | [04a-form-api](steps/faz-21/04a-form-api.md) | done | 588cb45 |
 | [04b-form-screen](steps/faz-21/04b-form-screen.md) | done | ba6df0b |
-| [04c-load-test](steps/faz-21/04c-load-test.md) | pending | |
+| [04c-load-test](steps/faz-21/04c-load-test.md) | done | a39ed41 |
 | [04d-form-studio](steps/faz-21/04d-form-studio.md) | pending | |
 | [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/04c — done (a39ed41)
+
+- Has: `scripts/load.mjs` (nightly bench job, report only), index `<table>_newest_idx` (`schema/physical.ts`), `LIVE_GAP` + `batcher(flush, ms, gap)` (`ui/src/model/live.ts`), `WriteOptions.latest`, `ctx.records.update` without `version`; numbers in docs/site/deploy.md
+- Next step uses: 04d nothing of it; the UI total is 338.7 of 340 KB
+- Run: `DATABASE_URL=postgres://... node scripts/load.mjs` (empty database, about 5 minutes)
+- Decision: D-234 (index, gap), D-235 (hook updates)
+- Open: the row count of a long list is now its main cost (about 20 ms at 100k); all screens refetch together on the first change after a quiet time (slowest answer 1.3 s at 200 people)
 
 ### faz-21/04b — done (ba6df0b)
 
@@ -71,14 +79,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/server/src/forms.test.ts packages/spec/src/public-forms.test.ts`
 - Decision: D-232 (create-only role, silent answers), D-233 (linear checks of typed values)
 - Open: no captcha (outside service); many addresses can use up a form's 500 per hour; the page `/f/<name>` and the studio come in 04b, with about 5 KB left in the UI budget
-
-### faz-21/03b — done (33ce676, fa20338)
-
-- Has: `withinLimits` (core data/permissions.ts), `signedIn` (server auth.ts), `readableNotices` (data/notices.ts), locked `openOne` (proposals.ts), `storedLinks`/`readOf` (records.ts), `seenObject` (app.ts); attacks in server security.test.ts and security-rows.test.ts
-- Next step uses: the public role of a form gets no session and no key; `signedIn`, the limiters in auth.ts/demo.ts; add its attacks to security-rows.test.ts
-- Run: `npx vitest run packages/server/src/security` (rows also on PostgreSQL)
-- Decision: D-230, D-231 (with the accepted risks)
-- Open: load test planned as 04c; a review by people from outside is still missing; UI code 334.9 of 340 KB
 
 ## Tried and dropped
 - (none)

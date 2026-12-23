@@ -55,3 +55,11 @@
 - Run: `npx vitest run packages/cli/src/report-mails.test.ts` (also on PostgreSQL)
 - Decision: D-229 (own subscriptions, 05:00 UTC, numbers leave the outbox once sent)
 - Open: the hour is fixed and UTC; the window shows "filtered", not the filter itself; no "Email me" in `--demo`
+
+### faz-21/03b — done (33ce676, fa20338)
+
+- Has: `withinLimits` (core data/permissions.ts), `signedIn` (server auth.ts), `readableNotices` (data/notices.ts), locked `openOne` (proposals.ts), `storedLinks`/`readOf` (records.ts), `seenObject` (app.ts); attacks in server security.test.ts and security-rows.test.ts
+- Next step uses: the public role of a form gets no session and no key; `signedIn`, the limiters in auth.ts/demo.ts; add its attacks to security-rows.test.ts
+- Run: `npx vitest run packages/server/src/security` (rows also on PostgreSQL)
+- Decision: D-230, D-231 (with the accepted risks)
+- Open: load test planned as 04c; a review by people from outside is still missing; UI code 334.9 of 340 KB
