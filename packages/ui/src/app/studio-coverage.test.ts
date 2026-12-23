@@ -16,6 +16,7 @@ import {
 } from '@specdesk/spec';
 import { describe, expect, it } from 'vitest';
 import { APP_SETTINGS, COMPANY_SETTINGS } from '../model/app-editor.js';
+import { FORM_TEXTS } from '../model/form-editor.js';
 import { FIELD_TYPES, hasColumn, OBJECT_SETTINGS, settingsOf } from '../model/object-editor.js';
 import { BLOCK_SETTINGS, PAGE_SETTINGS, type BlockKind } from '../model/page-editor.js';
 import { THEME_KEYS } from '../model/theme-editor.js';
@@ -85,6 +86,9 @@ const EDITED = new Set([
   'field.table.fields',
   ...under('field.select.options', ['value', 'label', 'tone']),
   ...under('field.multiselect.options', ['value', 'label', 'tone']),
+  // Object and role are given when the form is made.
+  ...under('app', ['forms']),
+  ...under('app.forms', ['object', 'role', 'fields', 'required', 'labels', 'set', ...FORM_TEXTS]),
   ...under('page', ['type', 'label', 'blocks', 'header']),
   ...PAGE_SETTINGS.map((k) =>
     ['icon', 'columns', 'roles'].includes(k) ? `page.${k}` : `page.header.${k}`,
@@ -129,7 +133,7 @@ const YAML_ONLY: Record<string, string> = {
 };
 
 /** Gets an editor in the step named here. */
-const PLANNED: Record<string, string> = { 'app.forms': 'faz-21/04d' };
+const PLANNED: Record<string, string> = {};
 
 const covers = (list: Record<string, string>, key: string) =>
   Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));

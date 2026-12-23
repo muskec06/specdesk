@@ -105,12 +105,12 @@ try {
   const subject = `Screen stays black ${Date.now()}`;
   await page.getByLabel('Subject').fill(subject);
   await page.getByLabel('Description').fill('It happens after the update.');
-  await page.getByLabel("Sender's email").fill('me@');
+  await page.getByLabel('Your email').fill('me@');
   await page.getByRole('button', { name: 'Send' }).click();
   await page.getByText('This does not look right.').waitFor();
 
   step('a ticket with a file');
-  await page.getByLabel("Sender's email").fill('visitor@else.example');
+  await page.getByLabel('Your email').fill('visitor@else.example');
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
     'base64',

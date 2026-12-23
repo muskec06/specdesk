@@ -5,7 +5,7 @@
  * learning about other records, and must be able to make a valid record.
  */
 import { didYouMean } from './util.js';
-import { mayWriteField } from './field-access.js';
+import { FORM_REFUSALS, formRefusal, namesClash, neededFields } from './form-fields.js';
 import type { ParsedField, ParsedObject } from './load.js';
 import type { Field } from './model.js';
 import type { AppInput } from './schema.js';
@@ -43,18 +43,6 @@ function fits(f: ParsedField, v: unknown): boolean {
   if (format === 'url' && !/^https?:\/\/\S+$/.test(v)) return false;
   if (format === 'phone' && !/^\+?\d[\d ()./-]{3,24}$/.test(v)) return false;
   return [...v].length <= (max_length ?? Infinity);
-}
-
-/** Why a field cannot be on a form or in its `set`; undefined when it can. */
-function problem(f: ParsedField, o: ParsedObject, role: string): string | undefined {
-  const d = defOf(f);
-  if (d.type === 'link') return 'a link would show other records';
-  if (d.type === 'table') return 'a form has no tables';
-  if (d.hidden || d.readonly || o.def.workflow?.field === f.name) return 'nobody types it';
-  if (d.computed !== undefined || d.fetch !== undefined) return 'its value is worked out';
-  if (d.unique) return 'a refused value would tell that a record has it';
-  if (!mayWriteField(d, [role])) return `role ${role} may not write it`;
-  return undefined;
 }
 
 export function checkForms(
@@ -110,7 +98,9 @@ export function checkForms(
         return;
       }
       const why = fixed && f.def.type === 'attachment' ? 'files are uploaded' : undefined;
-      const p = why ?? problem(f, o, form.role);
+      const no = formRefusal(defOf(f), form.role, o.def.workflow?.field === f.name);
+      const p =
+        why ?? (no === 'role' ? `role ${form.role} may not write it` : no && FORM_REFUSALS[no]);
       if (p) bad('FM002', path, `'${n}' cannot be ${fixed ? 'set' : 'on a form'}: ${p}`);
       else if (fixed && !fits(f, fixed.value))
         bad('FM002', path, `'${String(fixed.value)}' is no value for ${f.def.type} field '${n}'`);
@@ -123,33 +113,31 @@ export function checkForms(
       if (!form.fields.includes(n))
         bad('FM001', at('required', i), `'${n}' is not in fields`, didYouMean(n, form.fields));
     });
+    for (const n of Object.keys(form.labels ?? {}))
+      if (!form.fields.includes(n))
+        bad('FM001', at('labels', n), `'${n}' is not in fields`, didYouMean(n, form.fields));
     for (const [n, value] of Object.entries(form.set ?? {})) {
       check(n, at('set', n), { value });
       if (form.fields.includes(n)) bad('FM002', at('set', n), `'${n}' is asked and set`);
     }
     const given = new Set([...form.fields, ...Object.keys(form.set ?? {})]);
-    // A record's name is unique: without a counter a refusal tells that it is taken.
-    const tokens = [...(o.def.naming ?? '').matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]!);
-    if (o.def.naming !== undefined && !tokens.some((t) => /^#+$/.test(t)))
+    if (namesClash(o.def.naming))
       bad(
         'FM002',
         at('object'),
         `${form.object} is named '${o.def.naming}' without a counter: a second record with the same name would be refused`,
         "add {####} to the object's naming",
       );
-    const missing = o.fields.filter(
-      (f) =>
-        (f.def.required || tokens.includes(f.name)) &&
-        !given.has(f.name) &&
-        defOf(f).computed === undefined &&
-        defOf(f).default === undefined &&
-        o.def.workflow?.field !== f.name,
-    );
+    const missing = neededFields(
+      o.fields.map((f) => ({ ...defOf(f), name: f.name })),
+      o.def.naming,
+      o.def.workflow,
+    ).filter((n) => !given.has(n));
     if (missing.length)
       bad(
         'FM003',
         at('fields'),
-        `${form.object} needs ${missing.map((f) => f.name).join(', ')}, which the form does not give`,
+        `${form.object} needs ${missing.join(', ')}, which the form does not give`,
       );
   }
 }

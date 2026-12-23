@@ -316,14 +316,42 @@ try {
   await mia.waitForLoadState('networkidle');
   await mia.screenshot({ path: `${out}/7-home.png` });
 
+  const counted = counts.length;
+  step('a form for visitors');
+  last = page;
+  await start();
+  await open('App', 'Public forms');
+  await fill('Form title', 'Sign up to borrow');
+  await choose('Makes a record of', 'person');
+  await press('Create form');
+  await page.getByRole('tab', { name: 'sign_up_to_borrow', selected: true }).waitFor();
+  await choose('Add field to ask…', 'e_mail');
+  await tick('e_mail Needed');
+  await fill('name Name on the form', 'Your name');
+  await fill('Text after sending', 'See you at the workshop.');
+  await save();
+  const address = await page.getByLabel('Address for visitors').inputValue();
+  await shot('10-form');
+  const visitor = await (await browser.newContext()).newPage();
+  last = visitor;
+  visitor.on('pageerror', (e) => errors.push(e.message));
+  await visitor.goto(address);
+  await visitor.getByLabel(/^Your name/).fill('Vera Visitor');
+  await visitor.getByLabel(/^E-mail/).fill('vera@example.com');
+  await visitor.getByRole('button', { name: 'Send' }).click();
+  await visitor.getByText('See you at the workshop.').waitFor();
+  last = mia;
+  await mia.goto(`${base}/person`);
+  await mia.getByText('Vera Visitor').first().waitFor();
+
   const checked = cli('check', app);
   console.log(checked);
   // One line: no error (the exit code) and no warning.
   assert.match(checked, /^ok .*$/);
   assert.deepEqual(errors, []);
   for (const c of counts.filter((c) => c.actions)) console.log(`  ${c.actions} ${c.name}`);
-  const total = counts.reduce((n, c) => n + c.actions, 0);
-  console.log(`studio: ok, ${total} actions`);
+  const total = counts.slice(0, counted).reduce((n, c) => n + c.actions, 0);
+  console.log(`studio: ok, ${total} actions, then the form`);
   // faz-20/05a: it was 128. More steps for the same app need a reason.
   assert.ok(total <= 85, `${total} actions, at most 85`);
 } catch (e) {

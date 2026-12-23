@@ -23,6 +23,7 @@ export {
   type FilterOp,
 } from './filter.js';
 export type { FieldType, HookEvent, Operation } from './schema.js';
+export { formRefusal, namesClash, neededFields, type FormRefusal } from './form-fields.js';
 export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';
 export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
 export { defaultValue } from './defaults.js';

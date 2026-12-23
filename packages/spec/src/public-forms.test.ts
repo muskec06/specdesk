@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { modelFor } from './field-access.js';
+import { textEntries } from './i18n.js';
 import { loadSpec } from './load.js';
 
 const OBJECTS = [
@@ -50,6 +51,19 @@ const codes = (forms: string) =>
   load(forms).diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`);
 
 describe('public forms', () => {
+  it('may call a field by another name', () => {
+    const f = (labels: string) =>
+      `  ask: { object: ticket, role: site, fields: [subject, email], labels: ${labels} }\n`;
+    const r = load(f('{ email: { en: Your email, tr: E-postanız } }'));
+    expect(r.model!.app.forms![0]!.labels).toEqual({
+      email: { en: 'Your email', tr: 'E-postanız' },
+    });
+    expect(codes(f('{ body: Text }'))).toEqual(["4 FM001 'body' is not in fields"]);
+    expect(textEntries({ forms: { ask: { labels: { title: 'T' } } } })).toMatchObject([
+      { path: ['forms', 'ask', 'labels', 'title'], text: { en: 'T' } },
+    ]);
+  });
+
   it('become part of the model', () => {
     const r = load(
       '  ask:\n    object: ticket\n    role: site\n    thanks: Bye\n    fields: [subject, email, file]\n    required: [email]\n    set: { channel: web }\n',

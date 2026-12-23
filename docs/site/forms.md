@@ -14,6 +14,7 @@ forms:
     thanks: We will answer by email.
     fields: [subject, description, from_email, attachments]
     required: [from_email]        # needed here although the object does not need it
+    labels: { from_email: Your email } # what this form calls a field
     set: { channel: web }         # the same in every record sent here
 ```
 
@@ -32,8 +33,16 @@ the address in the command palette (`Ctrl/⌘ K`, "Public form"). With several t
 address needs `?tenant=<id>`; the palette adds it.
 
 The page shows the app's name, logo and colors, and speaks the visitor's language when the form has
-it. The labels are those of the object's fields. `specdesk render --text <app> /f/contact` prints it.
+it. A field has the label of the object unless `labels` gives it another one here. `specdesk render --text <app> /f/contact` prints it.
 The page cannot be shown in a frame of another site: link to it.
+
+## In the studio
+
+Studio → App → **Public forms** makes one from a title and an object: it adds a role that may only
+create (`website`, or the one there is), its right on the object and the form, which first asks the
+fields the object needs. Then choose the fields, their names on the form, fixed values and texts, and
+copy the address. A field that cannot be asked says why, and so does an object that cannot have a
+form.
 
 ## What a form can ask
 

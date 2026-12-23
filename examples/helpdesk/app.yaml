@@ -15,4 +15,5 @@ forms:
     thanks: Your message has reached the helpdesk. We will answer by email.
     fields: [subject, description, from_name, from_email, attachments]
     required: [description, from_email]
+    labels: {from_name: Your name, from_email: Your email}
     set: {channel: web}

@@ -16,6 +16,7 @@ import { useSpecRoles } from './studio-draft.js';
 import { RolePicks } from './role-picks.js';
 import { useApp } from './context.js';
 import { NewFields } from './new-fields.js';
+import { FormEditor } from './form-editor.js';
 import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor, PackageFields } from './object-editor.js';
 import { PageEditor } from './page-editor.js';
@@ -162,6 +163,14 @@ export function StudioPage() {
                 source.studioFile &&
                 source.studioPatch ? (
                 <AppEditor
+                  checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
+                />
+              ) : vm.selected.kind === 'app' &&
+                vm.selected.name === 'forms' &&
+                source.studioFile &&
+                source.studioPatch ? (
+                <FormEditor
+                  files={files.data?.map((f) => f.path) ?? []}
                   checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
                 />
               ) : vm.selected.kind === 'app' && source.studioFile && source.studioPatch ? (

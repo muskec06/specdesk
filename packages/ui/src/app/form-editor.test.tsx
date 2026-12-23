@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { loadSpec, loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  askable,
+  fieldsOps,
+  formLabelOps,
+  formRole,
+  formRows,
+  formTextOps,
+  newFormSteps,
+  removeFormOps,
+  requiredOps,
+  setOps,
+} from '../model/form-editor.js';
+import { fakeSource } from '../testing/fake-source.js';
+import { App } from './app.js';
+
+const APP = resolve(import.meta.dirname, '../../../../examples/helpdesk');
+const read = (f: string) => readFileSync(resolve(APP, f), 'utf8');
+let model: SpecModel;
+beforeAll(async () => {
+  await import('./studio.js');
+  model = (await loadSpecDir(APP)).model!;
+});
+
+describe('public forms in the studio, model (faz-21/04d)', () => {
+  const one = `app: x
+forms:
+  ask:
+    object: ticket
+    role: site
+    label: Ask us
+    intro: { en: Hello, tr: Merhaba }
+    fields: [subject, email]
+    required: [email]
+    labels: { email: Your email }
+    set: { channel: web, urgent: true }
+  other: { object: ticket, role: site, fields: [subject] }
+label: X
+`;
+  const form = formRows(one, 'en', [
+    { file: 'app.yaml', line: 8, code: 'FM002', message: 'm', hint: '' },
+    { file: 'app.yaml', line: 13, code: 'X', message: 'm', hint: '' },
+  ])[0]!;
+  const field = (name: string, type: string) =>
+    ({ name, type, label: name }) as unknown as SpecModel['objects'][0]['fields'][0];
+
+  it('reads the forms with the messages in their lines', () => {
+    expect(formRows('app: x\n')).toEqual([]);
+    expect(form).toMatchObject({
+      name: 'ask',
+      object: 'ticket',
+      role: 'site',
+      fields: ['subject', 'email'],
+      required: ['email'],
+      set: { channel: 'web', urgent: true },
+    });
+    expect(form.problems.map((p) => p.line)).toEqual([8]);
+  });
+
+  it('writes only what changed', () => {
+    expect(formTextOps(form, 'label', 'Ask us', 'en')).toEqual([]);
+    expect(formTextOps(form, 'thanks', 'Bye', 'en')).toEqual([
+      { at: 'forms.ask.thanks', set: 'Bye' },
+    ]);
+    expect(formTextOps(form, 'label', '', 'en')).toEqual([{ at: 'forms.ask.label', remove: true }]);
+    // One language of two goes, the other stays.
+    expect(formTextOps(form, 'intro', '', 'en')).toEqual([
+      { at: 'forms.ask.intro.en', remove: true },
+    ]);
+    expect(formLabelOps(form, 'email', '', 'en')).toEqual([
+      { at: 'forms.ask.labels', remove: true },
+    ]);
+    expect(formLabelOps(form, 'subject', 'Konu', 'tr')).toEqual([
+      { at: 'forms.ask.labels.subject', set: { tr: 'Konu' } },
+    ]);
+    expect(requiredOps(form, ['email', 'subject'])).toEqual([
+      { at: 'forms.ask.required', set: ['subject', 'email'] },
+    ]);
+    expect(removeFormOps([form], 'ask')).toEqual([{ at: 'forms', remove: true }]);
+  });
+
+  it('takes what belongs to a removed field away with it', () => {
+    expect(fieldsOps(form, [])).toMatch(/at least one/);
+    expect(fieldsOps(form, ['subject'])).toEqual([
+      { at: 'forms.ask.fields', set: ['subject'] },
+      { at: 'forms.ask.required', remove: true },
+      { at: 'forms.ask.labels', remove: true },
+    ]);
+  });
+
+  it('writes fixed values with the type of their field', () => {
+    expect(setOps(form, field('n', 'int'), '3')).toEqual([{ at: 'forms.ask.set.n', set: 3 }]);
+    expect(setOps(form, field('n', 'int'), 'x')).toEqual([{ at: 'forms.ask.set.n', set: 'x' }]);
+    expect(setOps(form, field('zip', 'text'), '007')).toEqual([
+      { at: 'forms.ask.set.zip', set: '007' },
+    ]);
+    expect(setOps(form, field('urgent', 'bool'), 'true')).toEqual([]);
+    expect(setOps(form, field('tags', 'multiselect'), 'a, b')).toEqual([
+      { at: 'forms.ask.set.tags', set: ['a', 'b'] },
+    ]);
+    expect(setOps(form, field('urgent', 'bool'), '')).toEqual([
+      { at: 'forms.ask.set.urgent', remove: true },
+    ]);
+  });
+
+  const spec = (fields: string, more = '', app = 'app: x\nroles: [staff]\n') => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: app },
+      {
+        path: 'objects/t.yaml',
+        text: `object: t\n${more}fields:\n${fields}permissions:\n  staff: all\n`,
+      },
+    ]);
+    expect(r.diagnostics.filter((d) => !d.code.startsWith('IN'))).toEqual([]);
+    return { def: r.model!.objects[0]!, app };
+  };
+
+  it('makes the role, its right and the form, or says what is in the way', () => {
+    const ok = spec('  a: text\n  b: { type: text, required: true }\n');
+    expect(formRole(['staff'], [ok.def])).toBe('website');
+    expect(formRole(['staff', 'website'], [ok.def])).toBe('website_2');
+    const make = (x: typeof ok, title = 'Order now') =>
+      newFormSteps({ name: 'order_now', title, role: 'website', def: x.def }, x.app, 'en');
+    expect(make(ok)).toEqual([
+      { path: 'app.yaml', ops: [{ at: 'roles', set: ['staff', 'website'] }] },
+      { path: 'objects/t.yaml', ops: [{ at: 'permissions.website', set: ['create'] }] },
+      {
+        path: 'app.yaml',
+        ops: [
+          {
+            at: 'forms.order_now',
+            set: { object: 't', role: 'website', label: 'Order now', fields: ['b'] },
+          },
+        ],
+      },
+    ]);
+    // Without `roles` in app.yaml the permissions name the roles.
+    expect(make(spec('  a: text\n', '', 'app: x\n'))).toHaveLength(2);
+    expect(make(spec('  a: text\n  boss: { type: link, to: t, required: true }\n'))).toEqual({
+      needs: [{ name: 'boss', why: 'link' }],
+    });
+    expect(make(spec('  a: { type: text, required: true }\n', "naming: 'T-{a}'\n"))).toEqual({
+      naming: 'T-{a}',
+    });
+  });
+
+  it('knows why the ticket form cannot ask some fields', () => {
+    const ticket = model.objects.find((o) => o.name === 'ticket')!;
+    expect(formRole(model.app.roles, model.objects)).toBe('website');
+    const { fields, refused } = askable(ticket, 'website');
+    expect(fields.map((f) => f.name)).toContain('from_email');
+    expect(refused).toContainEqual({ name: 'customer', why: 'link' });
+    expect(refused).toContainEqual({ name: 'status', why: 'untyped' });
+  });
+});
+
+describe('public forms on the studio screen (faz-21/04d)', () => {
+  const show = (files: Record<string, string>, diagnose?: () => never[]) =>
+    render(
+      <App
+        source={fakeSource({
+          model,
+          roles: ['agent'],
+          signedIn: true,
+          studio: { ok: true, summary: 'ok', diagnostics: [] },
+          studioFiles: files,
+          ...(diagnose ? { studioDiagnose: diagnose } : {}),
+        })}
+        initialPath="/studio/app/forms"
+      />,
+    );
+  const save = async () => {
+    const button = screen.getByRole('button', { name: 'Save' });
+    await waitFor(() => expect(button).toHaveProperty('disabled', false));
+    await userEvent.click(button);
+    await screen.findByText('Saved.');
+  };
+
+  it('edits a form', async () => {
+    const files = { 'app.yaml': read('app.yaml') };
+    show(files);
+    const link = await screen.findByRole('textbox', { name: 'Address for visitors' });
+    expect((link as HTMLInputElement).value).toMatch(/\/f\/contact\?tenant=/);
+    await userEvent.click(screen.getByRole('button', { name: 'from_name Remove' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'from_name Remove' })).toBeNull(),
+    );
+    const subject = await screen.findByRole('textbox', { name: 'subject Name on the form' });
+    await waitFor(() => expect(subject.closest('fieldset')).toHaveProperty('disabled', false));
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'subject Name on the form' }),
+      'What?',
+    );
+    await userEvent.tab();
+    await save();
+    expect(formRows(files['app.yaml'])[0]).toMatchObject({
+      fields: ['subject', 'description', 'from_email', 'attachments'],
+      labels: { subject: { label: 'What?' }, from_email: { label: 'Your email' } },
+    });
+    expect(formRows(files['app.yaml'])[0]!.labels['from_name']).toBeUndefined();
+  });
+
+  it('makes a form with a role that may only create', async () => {
+    const files = {
+      'app.yaml': read('app.yaml').replace(/^forms:[\s\S]*$/m, ''),
+      'objects/article.yaml': read('objects/article.yaml'),
+    };
+    show(files);
+    const form = await screen.findByRole('form', { name: 'New form' });
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Form title' }), 'Join us');
+    await userEvent.selectOptions(
+      within(form).getByRole('combobox', { name: 'Makes a record of' }),
+      'article',
+    );
+    await userEvent.click(within(form).getByRole('button', { name: 'Create form' }));
+    const alert = await screen.findByRole('alert').catch(() => undefined);
+    if (alert) throw new Error(alert.textContent ?? '');
+    await waitFor(() => expect(formRows(files['app.yaml'])).toHaveLength(1));
+    expect(formRows(files['app.yaml'])[0]).toMatchObject({ name: 'join_us', role: 'website' });
+    expect(files['objects/article.yaml']).toMatch(/website:\s+(- |\[ ?)create/);
+  });
+});

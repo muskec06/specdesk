@@ -157,6 +157,8 @@ export interface PublicFormDef {
   fields: string[];
   /** Needed here although the object does not need them. */
   required: string[];
+  /** Names of fields on this form only. */
+  labels?: Record<string, I18nText>;
   set: Record<string, string | number | boolean | string[]>;
 }
 

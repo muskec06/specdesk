@@ -97,7 +97,8 @@ export function formInfo(
 ) {
   const fields = form.fields.map((n) => {
     const f = def.fields.find((x) => x.name === n)!;
-    return shown(f, f.required || form.required.includes(n));
+    const own = form.labels?.[n];
+    return { ...shown(f, f.required || form.required.includes(n)), ...(own ? { label: own } : {}) };
   });
   const { bytes, files } = limits;
   return {

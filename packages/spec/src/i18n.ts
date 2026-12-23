@@ -41,13 +41,15 @@ function isTextMap(v: unknown): v is Record<string, string> {
 export function textEntries(data: unknown): TextEntry[] {
   const out: TextEntry[] = [];
   const walk = (node: unknown, path: PathSeg[], names: boolean) => {
+    const texts = !names && path.at(-1) === 'labels'; // every value is a text
     if (Array.isArray(node)) node.forEach((v, i) => walk(v, [...path, i], false));
     else if (isPlainObject(node))
       for (const [k, v] of Object.entries(node)) {
         if (k === 'notify') continue; // notification titles are templates, not labels
-        if (!names && TEXT_KEYS.has(k) && typeof v === 'string')
+        const isText = texts || (!names && TEXT_KEYS.has(k));
+        if (isText && typeof v === 'string')
           out.push({ path: [...path, k], text: { en: v }, plain: true });
-        else if (!names && TEXT_KEYS.has(k) && isTextMap(v))
+        else if (isText && isTextMap(v))
           out.push({ path: [...path, k], text: { ...v }, plain: false });
         else walk(v, [...path, k], NAME_MAPS.has(k));
       }

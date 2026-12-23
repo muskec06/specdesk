@@ -1231,6 +1231,9 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       ...(f.thanks !== undefined ? { thanks: i18n(f.thanks, n) } : {}),
       fields: [...f.fields],
       required: [...(f.required ?? [])],
+      ...(f.labels !== undefined
+        ? { labels: Object.fromEntries(Object.entries(f.labels).map(([k, v]) => [k, i18n(v, k)])) }
+        : {}),
       set: { ...f.set },
     }));
   return { specVersion: 0, app: appDef, objects: objs };

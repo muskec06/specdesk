@@ -2,8 +2,8 @@
 Tell us what happened. Screenshots help.
 Subject*: text
 Description*: longtext
-Sender: text, max 120
-Sender's email*: email
+Your name: text, max 120
+Your email*: email
 Attachments: attachment, several, max 10 MB
 actions: Send
 after sending: Your message has reached the helpdesk. We will answer by email.

@@ -430,6 +430,8 @@ export const appSchema = z.strictObject({
         fields: z.array(name).min(1),
         /** Of those, the ones this form needs although the object does not. */
         required: z.array(name).min(1).optional(),
+        /** What this form calls a field, for visitors: "Your name" for `from_name`. */
+        labels: z.record(name, label).optional(),
         /** Values every record sent here gets. */
         set: z
           .record(name, z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]))
