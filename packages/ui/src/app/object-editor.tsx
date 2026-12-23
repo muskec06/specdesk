@@ -14,6 +14,7 @@ import {
   editOps,
   hasColumn,
   headOps,
+  modelRows,
   moveOps,
   objectFields,
   objectHead,
@@ -31,6 +32,8 @@ import {
   type PatchOp,
 } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
+import { condFields, refFields } from '../model/conditions.js';
+import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
 import { IconSelect } from './icon-select.js';
@@ -122,6 +125,12 @@ export function ObjectEditor({
   );
   const targets = [...new Set([...model.objects.map((o) => o.name), ...written, 'user'])];
   const add = d.add;
+  // A package object's own fields are not in the file that extends it.
+  const def = extend ? model.objects.find((o) => o.name === extend) : undefined;
+  const every = [
+    ...rows,
+    ...(def ? modelRows(def, lang).filter((r) => !rows.some((x) => x.name === r.name)) : []),
+  ];
 
   return (
     <div className="flex flex-col gap-6">
@@ -203,7 +212,7 @@ export function ObjectEditor({
         />
       </section>
       {extend ? <PackageFields object={extend} skip={rows.map((r) => r.name)} /> : null}
-      <PermissionsEditor d={d} />
+      <PermissionsEditor d={d} fields={every} />
       {extend ? null : <WorkflowEditor d={d} fields={rows} />}
     </div>
   );
@@ -212,6 +221,7 @@ export function ObjectEditor({
 /** The fields of the object, or the columns of its child table `table` (faz-19/03a). */
 function FieldsTable({
   rows,
+  outer = [],
   table,
   version,
   saved,
@@ -221,6 +231,8 @@ function FieldsTable({
   onOps,
 }: {
   rows: FieldRow[];
+  /** Fields of the record a child table is in. */
+  outer?: FieldRow[];
   table?: FieldRow;
   version: string;
   /** Refs of the fields in the saved file: renaming one keeps its data. */
@@ -233,6 +245,7 @@ function FieldsTable({
   const { lang } = useApp();
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState<string>('text');
+  const siblings = [...rows, ...outer.filter((o) => !rows.some((r) => r.name === o.name))];
   const prefix = table ? `${table.name} ` : '';
   // Such a field opens for its setting, and stays open once that is given.
   const openFor = (ref: string, type: string) => {
@@ -276,6 +289,7 @@ function FieldsTable({
             <FieldLine
               key={`${r.name}/${version}`}
               row={r}
+              siblings={siblings}
               targets={targets}
               open={toggled[r.ref] ?? needsSetting(r)}
               onOpen={(o) => onToggle(r.ref, o)}
@@ -286,6 +300,7 @@ function FieldsTable({
                 r.type === 'table' && !table ? (
                   <FieldsTable
                     rows={r.children}
+                    outer={rows}
                     table={r}
                     version={version}
                     saved={saved}
@@ -396,6 +411,7 @@ function OptionsTable({ row, onOps }: { row: FieldRow; onOps: (ops: PatchOp[]) =
 
 function FieldLine({
   row,
+  siblings,
   targets,
   open,
   onOpen,
@@ -405,6 +421,8 @@ function FieldLine({
   columns,
 }: {
   row: FieldRow;
+  /** Fields a link filter can refer to: of the row, then of the record. */
+  siblings: FieldRow[];
   /** Objects a link may point at. */
   targets: string[];
   /** Whether the settings below the line show. */
@@ -416,7 +434,7 @@ function FieldLine({
   /** The table of a child table's columns. */
   columns: React.ReactNode;
 }) {
-  const { lang } = useApp();
+  const { lang, model } = useApp();
   const name = (
     k:
       | 'type'
@@ -432,6 +450,13 @@ function FieldLine({
   ) => `${row.ref} ${t(`studio.${k}`, lang)}`;
   const problems = open ? ownProblems(row) : row.problems;
   const setting = (k: string) => `${row.ref} ${k}`;
+  const to = row.settings['to'];
+  const linked = model.objects.find((o) => o.name === to);
+  const target = linked ? condFields(modelRows(linked, lang), lang) : [];
+  // The link filter has its own editor where the linked object is known; users take none.
+  const shownSettings = settingsOf(row.type, row.ref !== row.name).filter(
+    (k) => k !== 'filter' || !(target.length || (to === 'user' && !row.settings['filter'])),
+  );
   const types: string[] = FIELD_TYPES.includes(row.type as (typeof FIELD_TYPES)[number])
     ? [...FIELD_TYPES]
     : [row.type, ...FIELD_TYPES];
@@ -539,7 +564,18 @@ function FieldLine({
                   className="w-40"
                 />
               </label>
-              {settingsOf(row.type, row.ref !== row.name).map((k) => (
+              {'filter' in row.settings && row.settings['to'] && target.length ? (
+                <ConditionEditor
+                  label={t('studio.set.filter', lang)}
+                  name={setting('filter')}
+                  value={row.settings['filter'] ?? ''}
+                  fields={target}
+                  refs={refFields(siblings, row.name, lang)}
+                  placeholder="active=true"
+                  onChange={(v) => onOps(settingOps(row, 'filter', v))}
+                />
+              ) : null}
+              {shownSettings.map((k) => (
                 <label key={k} className="flex flex-col gap-1">
                   {t(`studio.set.${k}` as MessageKey, lang)}
                   {FLAG_SETTINGS.has(k) ? (

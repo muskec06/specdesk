@@ -68,6 +68,8 @@ Phase 19 (studio):
 - Studio: every object can have views, also one without a views file, and every view type can be added
   and edited: board (colors, limits), calendar, list with record and print included. The menu offers
   named views and hides objects; gallery pictures get a text and a link.
+- Studio: filters, form rules, row rules and transition conditions are set as field, comparison and
+  value, with options, dates like today − 7 days and other fields to pick; the text stays available.
 - Studio: quick edits share one preview, so Save no longer waits for the previews of earlier edits.
 - Input boxes with a set width keep it instead of filling the line.
 

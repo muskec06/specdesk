@@ -20,14 +20,17 @@ import {
   type TransitionEdit,
   type Workflow,
 } from '../model/access-editor.js';
+import { condFields, type CondField } from '../model/conditions.js';
 import type { FieldRow } from '../model/object-editor.js';
+import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
 import type { StudioDraft } from './studio-draft.js';
 
 /** Roles × operations of one object, with the `own` row rule (Phase 7/06). */
-export function PermissionsEditor({ d }: { d: StudioDraft }) {
+export function PermissionsEditor({ d, fields }: { d: StudioDraft; fields: FieldRow[] }) {
   const { lang, model } = useApp();
+  const rowFields = condFields(fields, lang);
   const rows = permissionRows(d.text ?? '', model.app.roles, d.diagnostics);
   return (
     <section aria-label={t('studio.permissions', lang)} className="flex flex-col gap-2">
@@ -87,14 +90,18 @@ export function PermissionsEditor({ d }: { d: StudioDraft }) {
                   </NativeSelect>
                 </td>
                 <td className="py-1 pr-2">
-                  <Input
-                    aria-label={`${r.role} ${t('studio.rowFilter', lang)}`}
-                    defaultValue={r.where}
-                    disabled={!r.ops.length}
-                    placeholder="status=published"
-                    onBlur={(e) => d.add(permissionOps(r, r.ops, r.only, e.target.value))}
-                    className="w-48 font-mono"
-                  />
+                  <fieldset disabled={!r.ops.length} className="contents">
+                    <ConditionEditor
+                      label={t('studio.rowFilter', lang)}
+                      heading={false}
+                      name={`${r.role} ${t('studio.rowFilter', lang)}`}
+                      value={r.where}
+                      fields={rowFields}
+                      like={false}
+                      placeholder="status=published"
+                      onChange={(where) => d.add(permissionOps(r, r.ops, r.only, where))}
+                    />
+                  </fieldset>
                 </td>
               </tr>
             ))}
@@ -206,6 +213,7 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
                     tr={tr}
                     roles={model.app.roles}
                     fields={fields.map((f) => f.name)}
+                    conditionFields={condFields(fields, lang, false)}
                     open={opened[tr.name] ?? false}
                     onOpen={(o) => setOpened((x) => ({ ...x, [tr.name]: o }))}
                     onOps={d.add}
@@ -289,6 +297,7 @@ function TransitionLine({
   tr,
   roles,
   fields,
+  conditionFields,
   open,
   onOpen,
   onOps,
@@ -297,6 +306,8 @@ function TransitionLine({
   tr: Transition;
   roles: string[];
   fields: string[];
+  /** What its condition can name. */
+  conditionFields: CondField[];
   /** Whether the conditions below the line show. */
   open: boolean;
   onOpen: (open: boolean) => void;
@@ -421,7 +432,7 @@ function TransitionLine({
       {open ? (
         <tr>
           <td colSpan={6} className="pb-2">
-            <Conditions tr={tr} fields={fields} onEdit={edit} />
+            <Conditions tr={tr} fields={fields} conditionFields={conditionFields} onEdit={edit} />
           </td>
         </tr>
       ) : null}
@@ -433,10 +444,12 @@ function TransitionLine({
 function Conditions({
   tr,
   fields,
+  conditionFields,
   onEdit,
 }: {
   tr: Transition;
   fields: string[];
+  conditionFields: CondField[];
   onEdit: (e: TransitionEdit) => void;
 }) {
   const { lang } = useApp();
@@ -444,16 +457,16 @@ function Conditions({
   const [value, setValue] = useState('');
   return (
     <div className="flex flex-wrap items-start gap-6 rounded-sd-sm bg-surface-2 p-2">
-      <label className="flex flex-col gap-1">
-        <span className="font-medium">{t('studio.if', lang)}</span>
-        <Input
-          aria-label={`${tr.name} ${t('studio.if', lang)}`}
-          defaultValue={tr.if}
-          placeholder="total > 0"
-          onBlur={(e) => onEdit({ if: e.target.value })}
-          className="w-64"
-        />
-      </label>
+      <ConditionEditor
+        label={t('studio.if', lang)}
+        name={`${tr.name} ${t('studio.if', lang)}`}
+        value={tr.if}
+        fields={conditionFields}
+        refs={conditionFields}
+        syntax="expr"
+        placeholder="total > 0"
+        onChange={(text) => onEdit({ if: text })}
+      />
       <FieldList
         label={t('studio.require', lang)}
         name={`${tr.name} ${t('studio.require', lang)}`}

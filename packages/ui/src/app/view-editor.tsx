@@ -43,8 +43,10 @@ import {
   type SortKey,
   type ViewKind,
 } from '../model/view-editor.js';
+import { condFields, type CondField } from '../model/conditions.js';
 import type { FieldRow, PatchOp } from '../model/object-editor.js';
 import { SourceError } from '../model/source.js';
+import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
 import { CalendarForm, FieldSelect, PrintForm } from './view-forms.js';
@@ -215,6 +217,7 @@ export function ViewEditor({
                   fields={fields}
                   columns={shown}
                   paged={current.type === 'list'}
+                  filterFields={condFields(rows, lang)}
                   onOps={d.add}
                 />
               ) : current.type === 'form' ? (
@@ -229,6 +232,7 @@ export function ViewEditor({
                     view={current.name}
                     rules={formRules(d.text ?? '', current.name)}
                     fields={fields}
+                    conditionFields={condFields(rows, lang, false)}
                     onOps={d.add}
                   />
                   <RelatedLists
@@ -270,6 +274,7 @@ export function ViewEditor({
                   settings={kanbanSettings(d.text ?? '', current.name)}
                   fields={shown}
                   selects={selects}
+                  filterFields={condFields(rows, lang)}
                   onOps={d.add}
                 />
               )}
@@ -300,6 +305,7 @@ function ListForm({
   fields,
   columns,
   paged,
+  filterFields,
   onOps,
 }: {
   view: string;
@@ -309,6 +315,8 @@ function ListForm({
   columns: string[];
   /** Whether the view has a page size. */
   paged: boolean;
+  /** What the filter can name. */
+  filterFields: CondField[];
   onOps: (ops: ReturnType<typeof listOps>) => void;
 }) {
   const { lang } = useApp();
@@ -366,15 +374,12 @@ function ListForm({
         </NativeSelect>
       </div>
       <div className="flex flex-wrap gap-3">
-        <label className="flex flex-col gap-1">
-          {t('studio.filter', lang)}
-          <Input
-            defaultValue={settings.filter}
-            placeholder="active=true"
-            onBlur={(e) => onOps(listOps(view, settings, { filter: e.target.value }))}
-            className="w-64"
-          />
-        </label>
+        <ConditionEditor
+          label={t('studio.filter', lang)}
+          value={settings.filter}
+          fields={filterFields}
+          onChange={(filter) => onOps(listOps(view, settings, { filter }))}
+        />
         {paged ? (
           <label className="flex flex-col gap-1">
             {t('studio.pageSize', lang)}
@@ -564,12 +569,15 @@ function KanbanForm({
   settings,
   fields,
   selects,
+  filterFields,
   onOps,
 }: {
   view: string;
   settings: KanbanSettings;
   fields: string[];
   selects: FieldRow[];
+  /** What the filter can name. */
+  filterFields: CondField[];
   onOps: (ops: PatchOp[] | string) => void;
 }) {
   const { lang } = useApp();
@@ -622,15 +630,12 @@ function KanbanForm({
         fields={fields}
         onChange={(card) => onOps(kanbanOps(view, settings, { card }))}
       />
-      <label className="flex flex-col gap-1">
-        {t('studio.filter', lang)}
-        <Input
-          defaultValue={settings.filter}
-          placeholder="active=true"
-          onBlur={(e) => onOps(kanbanOps(view, settings, { filter: e.target.value }))}
-          className="w-64"
-        />
-      </label>
+      <ConditionEditor
+        label={t('studio.filter', lang)}
+        value={settings.filter}
+        fields={filterFields}
+        onChange={(filter) => onOps(kanbanOps(view, settings, { filter }))}
+      />
     </div>
   );
 }
@@ -649,7 +654,7 @@ function ReportForm({
 }: {
   view: string;
   settings: ReportSettings;
-  rows: { name: string; type: string }[];
+  rows: FieldRow[];
   onOps: (ops: PatchOp[]) => void;
 }) {
   const { lang } = useApp();
@@ -677,6 +682,7 @@ function ReportForm({
             <div key={i} className="flex flex-wrap items-center gap-2">
               <NativeSelect
                 aria-label={t('studio.groupField', lang, { n })}
+                className="w-44"
                 value={x.field}
                 onChange={(e) =>
                   groups(g.map((y, j) => (j === i ? { field: e.target.value, by: '' } : y)))
@@ -691,6 +697,7 @@ function ReportForm({
               {date ? (
                 <NativeSelect
                   aria-label={t('studio.groupUnit', lang, { n })}
+                  className="w-44"
                   value={x.by}
                   onChange={(e) =>
                     groups(g.map((y, j) => (j === i ? { ...y, by: e.target.value } : y)))
@@ -756,6 +763,7 @@ function ReportForm({
                 <>
                   <NativeSelect
                     aria-label={t('studio.measureFn', lang, { n })}
+                    className="w-44"
                     value={fn}
                     onChange={(e) =>
                       set(
@@ -774,6 +782,7 @@ function ReportForm({
                   {fn !== 'count' ? (
                     <NativeSelect
                       aria-label={t('studio.measureField', lang, { n })}
+                      className="w-44"
                       value={field}
                       onChange={(e) => set(`${fn}:${e.target.value}`)}
                     >
@@ -829,15 +838,12 @@ function ReportForm({
           className="w-64"
         />
       </label>
-      <label className="flex flex-col gap-1">
-        {t('studio.filter', lang)}
-        <Input
-          defaultValue={settings.filter}
-          placeholder="status[ne]=cancelled"
-          onBlur={(e) => onOps(reportOps(view, settings, { filter: e.target.value }))}
-          className="w-64"
-        />
-      </label>
+      <ConditionEditor
+        label={t('studio.filter', lang)}
+        value={settings.filter}
+        fields={condFields(rows, lang)}
+        onChange={(filter) => onOps(reportOps(view, settings, { filter }))}
+      />
       <label className="flex items-center gap-2">
         <Checkbox
           checked={settings.totals}

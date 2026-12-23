@@ -4,7 +4,8 @@ import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Input, NativeSelect } from '../components/fields.js';
 import { t, type Lang } from '../i18n.js';
-import type { PatchOp } from '../model/object-editor.js';
+import { blockObject, condFields } from '../model/conditions.js';
+import { modelRows, type PatchOp } from '../model/object-editor.js';
 import {
   BLOCK_KINDS,
   BLOCK_SETTINGS,
@@ -22,6 +23,7 @@ import {
   type PageInfo,
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
+import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
@@ -307,7 +309,10 @@ function ItemButtons({
 
 function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number: string }) {
   const { lang, objects } = ed;
-  const components = (useApp().model.components ?? []).map((c) => c.name);
+  const { model } = useApp();
+  const components = (model.components ?? []).map((c) => c.name);
+  const about = blockObject(block.settings, model.objects);
+  const filterFields = about ? condFields(modelRows(about, lang), lang) : [];
   const name = t('studio.blockN', lang, { n: number, kind: block.kind || '?' });
   const onSet = (key: string, value: string) => ed.add(blockOps(ed.page, block, key, value, lang));
   return (
@@ -349,6 +354,17 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
                   />
                 </label>
               );
+            if (key === 'filter' || key === 'goal_filter')
+              return (
+                <ConditionEditor
+                  key={key}
+                  label={key}
+                  name={label}
+                  value={value}
+                  fields={filterFields}
+                  onChange={(v) => onSet(key, v)}
+                />
+              );
             const choices =
               key === 'object'
                 ? objects
@@ -377,9 +393,7 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
                     aria-label={label}
                     defaultValue={value}
                     onBlur={(e) => onSet(key, e.target.value)}
-                    className={
-                      key === 'label' || key === 'filter' || key === 'description' ? 'w-56' : 'w-36'
-                    }
+                    className={key === 'label' || key === 'description' ? 'w-56' : 'w-36'}
                   />
                 )}
               </label>

@@ -63,7 +63,10 @@ export function StudioPage() {
 
   return (
     <div className="flex flex-col gap-4 md:flex-row">
-      <aside className="flex w-full flex-col gap-3 md:w-60" aria-label={t('studio.title', lang)}>
+      <aside
+        className="flex w-full flex-col gap-3 md:w-60 md:shrink-0"
+        aria-label={t('studio.title', lang)}
+      >
         <h1 className="text-xl font-semibold">{t('studio.title', lang)}</h1>
         {KINDS.map((k) => {
           const of = vm.items.filter((i) => i.kind === k);
@@ -99,7 +102,7 @@ export function StudioPage() {
           );
         })}
       </aside>
-      <div className="flex flex-1 flex-col gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
         {source.studioPlan ? <Migration /> : null}
         <section className="rounded-sd-md border border-border p-4">
           {vm.selected ? (

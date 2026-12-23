@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Input, NativeSelect } from '../components/fields.js';
 import { label, t } from '../i18n.js';
+import type { CondField } from '../model/conditions.js';
 import type { FieldRow, PatchOp } from '../model/object-editor.js';
 import {
   addRelatedOps,
@@ -16,6 +17,7 @@ import {
   type RelatedLink,
   type RelatedRow,
 } from '../model/view-editor.js';
+import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
 
@@ -25,11 +27,14 @@ export function FormRules({
   view,
   rules,
   fields,
+  conditionFields,
   onOps,
 }: {
   view: string;
   rules: FormRule[];
   fields: string[];
+  /** What a rule can depend on. */
+  conditionFields: CondField[];
   onOps: OnOps;
 }) {
   const { lang } = useApp();
@@ -40,27 +45,31 @@ export function FormRules({
     <div role="group" aria-label={t('studio.rules', lang)} className="flex flex-col gap-2">
       <p className="font-medium">{t('studio.rules', lang)}</p>
       {rules.map((r) => (
-        <div key={r.field} className="flex flex-wrap items-end gap-2">
-          <span className="w-40 py-2 font-mono">{r.field}</span>
+        <div
+          key={r.field}
+          className="flex flex-wrap items-start gap-x-6 gap-y-2 rounded-sd-sm border border-border p-2"
+        >
+          <div className="flex w-full items-center gap-1">
+            <span className="font-mono">{r.field}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`${r.field} ${t('studio.removeRule', lang)}`}
+              onClick={() => onOps(ruleOps(view, rules, r.field, { showIf: '', requireIf: '' }))}
+            >
+              ×
+            </Button>
+          </div>
           {(['showIf', 'requireIf'] as const).map((k) => (
-            <label key={k} className="flex flex-col gap-1">
-              {t(`studio.${k}`, lang)}
-              <Input
-                aria-label={`${r.field} ${t(`studio.${k}`, lang)}`}
-                defaultValue={r[k]}
-                onBlur={(e) => onOps(ruleOps(view, rules, r.field, { [k]: e.target.value }))}
-                className="w-56"
-              />
-            </label>
+            <ConditionEditor
+              key={k}
+              label={t(`studio.${k}`, lang)}
+              name={`${r.field} ${t(`studio.${k}`, lang)}`}
+              value={r[k]}
+              fields={conditionFields}
+              onChange={(text) => onOps(ruleOps(view, rules, r.field, { [k]: text }))}
+            />
           ))}
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={`${r.field} ${t('studio.removeRule', lang)}`}
-            onClick={() => onOps(ruleOps(view, rules, r.field, { showIf: '', requireIf: '' }))}
-          >
-            ×
-          </Button>
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-2">
@@ -88,12 +97,12 @@ export function FormRules({
           <option value="showIf">{t('studio.showIf', lang)}</option>
           <option value="requireIf">{t('studio.requireIf', lang)}</option>
         </NativeSelect>
-        <Input
-          aria-label={t('studio.ruleWhen', lang)}
-          placeholder="status=approved"
+        <ConditionEditor
+          label={t('studio.ruleWhen', lang)}
+          heading={false}
           value={when}
-          onChange={(e) => setWhen(e.target.value)}
-          className="w-56"
+          fields={conditionFields}
+          onChange={setWhen}
         />
         <Button
           variant="secondary"

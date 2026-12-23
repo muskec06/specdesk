@@ -262,9 +262,12 @@ describe('rules and tables on screen', () => {
       within(rules()).getByRole('combobox', { name: 'Field' }),
       'tax_id',
     );
-    await userEvent.type(
-      within(rules()).getByRole('textbox', { name: 'Condition' }),
-      'active=true',
+    await userEvent.click(
+      within(rules()).getByRole('button', { name: 'Condition: Add condition' }),
+    );
+    await userEvent.selectOptions(
+      within(rules()).getByRole('combobox', { name: 'Condition 1 Field' }),
+      'Active',
     );
     await userEvent.click(within(rules()).getByRole('button', { name: 'Add rule' }));
     await settled(1);

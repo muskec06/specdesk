@@ -3,6 +3,7 @@
 import { Button } from '../components/button.js';
 import { Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n.js';
+import { condFields } from '../model/conditions.js';
 import type { FieldRow, PatchOp } from '../model/object-editor.js';
 import {
   addPrintSectionOps,
@@ -15,6 +16,7 @@ import {
   type CalendarSettings,
   type PrintSettings,
 } from '../model/view-editor.js';
+import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
 
@@ -87,15 +89,12 @@ export function CalendarForm({
         optional
         onChange={(colorBy) => edit({ colorBy })}
       />
-      <label className="flex flex-col gap-1">
-        {t('studio.filter', lang)}
-        <Input
-          defaultValue={settings.filter}
-          placeholder="active=true"
-          onBlur={(e) => edit({ filter: e.target.value })}
-          className="w-64"
-        />
-      </label>
+      <ConditionEditor
+        label={t('studio.filter', lang)}
+        value={settings.filter}
+        fields={condFields(rows, lang)}
+        onChange={(filter) => edit({ filter })}
+      />
     </div>
   );
 }
