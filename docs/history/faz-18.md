@@ -52,3 +52,10 @@ Older handoff notes of Phase 18 (moved from STATUS.md).
 - Run: `node scripts/ui-phone.mjs` (after build and build:app), `npx vitest run packages/ui/src/app/phone.test.tsx`
 - Decision: D-204 (phone layout is derived, no spec keys; 44 px on phones and touch screens)
 - Open: reports still scroll sideways in their box; long bar charts show only the highest value; the studio is not laid out for a phone; checked in Chromium's phone emulation, not on a real iPhone
+
+### faz-18/04-installable — done (1bd442b)
+- Has: server `pwa.ts` (`buildShell`: page head, manifest, worker, letter icon; `WORKER` text), ui `app/updates.ts` (`startWorker`, `useUpdateReady`, `reloadToUpdate`), `app/offline.tsx` (`OfflinePage`), `theme.icon`, `scripts/ui-offline.mjs` in the nightly
+- Next step uses: `SourceError.unreachable` (status 0, 502-504) and the `offline` status in app.tsx `Root` are where kept records would open the app; the worker never touches `/api/`; kept sets are named `sd-shell-<version>`
+- Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/app/updates.test.tsx packages/server/src/app.test.ts`
+- Decision: D-205 (files from one kept set of one version; the user's reload switches; API never kept)
+- Open: the examples have no `theme.icon`, so on an iPhone they get no icon; tested in Chromium only

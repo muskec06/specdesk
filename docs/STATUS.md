@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-leftovers
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-studio-gaps
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-18-faz-sonu.md](reports/2026-12-22-faz-18-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
 
@@ -37,7 +37,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-leftovers](steps/faz-19/01-leftovers.md) | pending | |
+| [01-leftovers](steps/faz-19/01-leftovers.md) | done | 3fbaf3d |
 | [02-studio-gaps](steps/faz-19/02-studio-gaps.md) | pending | |
 | [03-studio-editors](steps/faz-19/03-studio-editors.md) | pending | |
 | [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | pending | |
@@ -45,6 +45,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-19-close](steps/faz-19/06-phase-19-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-19/01-leftovers — done (3fbaf3d)
+- Has: ui `model/keeping.ts` (`inTime`, `SLOW`, `CHECK`), `NOT_KEPT` in source.ts shown by `ErrorState`, `dropReads` of the HTTP source, `model/measure-label.ts`, link buttons on hover in table cells, `assets/icon.png` in the three examples; ESLint refuses `addEventListener` inside `useEffect`
+- Next step uses: the studio editors `packages/ui/src/model/*-editor.ts` (`TYPE_SETTINGS` in object-editor.ts) and the schemas in packages/spec/src/schema.ts; `theme.icon` has a field already, `icon`, `tone`, `sample`, `offline` have none
+- Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/model/keeping.test.ts`
+- Decision: D-208 (slow is not offline: the server is asked first)
+- Open: a write on a network that hangs still waits for the browser; components that load after 10 s are missing until a reload; the icons were not seen on a real iPhone
 
 ### faz-18/06-phase-18-close — done (0e25afa)
 - Has: docs/reports/2026-12-22-faz-18-faz-sonu.md, docs/steps/faz-19/01–06, roadmap in PROJECT.md; nightly 51168754712 on 25057a9 green, 5 of 5 jobs
@@ -59,13 +66,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/model/keeping.test.ts packages/ui/src/app/offline.test.tsx`
 - Decision: D-206 (opt-in, one owner, read rights only while offline, not encrypted and documented)
 - Open: a request that hangs on a very weak network waits for the browser's own timeout before the kept answer shows; files and pictures are not kept; a part never opened shows a plain error; no studio field for `offline`; offline writes undecided
-
-### faz-18/04-installable — done (1bd442b)
-- Has: server `pwa.ts` (`buildShell`: page head, manifest, worker, letter icon; `WORKER` text), ui `app/updates.ts` (`startWorker`, `useUpdateReady`, `reloadToUpdate`), `app/offline.tsx` (`OfflinePage`), `theme.icon`, `scripts/ui-offline.mjs` in the nightly
-- Next step uses: `SourceError.unreachable` (status 0, 502-504) and the `offline` status in app.tsx `Root` are where kept records would open the app; the worker never touches `/api/`; kept sets are named `sd-shell-<version>`
-- Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/app/updates.test.tsx packages/server/src/app.test.ts`
-- Decision: D-205 (files from one kept set of one version; the user's reload switches; API never kept)
-- Open: the examples have no `theme.icon`, so on an iPhone they get no icon; tested in Chromium only
 
 ## Tried and dropped
 - (none)
