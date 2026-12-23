@@ -7,7 +7,7 @@ import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Avatar, Badge } from '../components/feedback.js';
 import { Icon, type UiIconName } from '../components/icon.js';
-import { Logo } from '../components/logo.js';
+import { BrandMark } from '../components/logo.js';
 import { LANG_NAMES, label, t } from '../i18n.js';
 import { currentHref, navGroups } from '../model/views.js';
 import { useApp } from './context.js';
@@ -33,10 +33,7 @@ export function DemoBanner() {
         ? t('demo.bannerSoon', lang)
         : t('demo.banner', lang, { minutes: String(Math.floor(left / 60_000)) });
   return (
-    <div
-      role="status"
-      className="bg-accent-soft px-3 py-1.5 text-center text-sm text-accent max-sm:py-1 max-sm:text-xs"
-    >
+    <div role="status" className="bg-accent-soft px-3 py-1 text-center text-xs text-accent">
       {text}
     </div>
   );
@@ -90,17 +87,17 @@ function Nav({ onPick }: { onPick?: () => void }) {
       onClick={onPick}
       aria-current={current === to ? 'page' : undefined}
       className={cn(
-        'flex items-center gap-2.5 rounded-sd-sm px-2 py-1.5 text-sm touch:min-h-11',
-        current === to ? 'bg-accent-soft font-medium text-accent' : 'hover:bg-surface-2',
+        'flex items-center gap-2.5 rounded-sd-sm px-2.5 py-1.5 text-sm transition-colors touch:min-h-11',
+        current === to ? 'bg-nav-active font-medium text-nav-on' : 'hover:bg-nav-active/50',
       )}
     >
-      <Icon name={icon} className={current === to ? undefined : 'text-muted'} />
+      <Icon name={icon} className={current === to ? 'text-nav-mark' : 'text-nav-muted'} />
       <span className="min-w-0 flex-1 truncate">{text}</span>
       {count ? <Badge tone="accent">{count}</Badge> : null}
     </Link>
   );
   return (
-    <nav aria-label={t('nav.main', lang)} className="flex flex-col gap-0.5 p-2">
+    <nav aria-label={t('nav.main', lang)} className="flex flex-col gap-0.5 px-3 py-2">
       {item('/', 'home', t('nav.home', lang))}
       {source.work
         ? item(
@@ -111,9 +108,9 @@ function Nav({ onPick }: { onPick?: () => void }) {
           )
         : null}
       {groups.map((g, gi) => (
-        <div key={gi} className="mt-3 flex flex-col gap-0.5" role="group" aria-label={g.label}>
+        <div key={gi} className="mt-4 flex flex-col gap-0.5" role="group" aria-label={g.label}>
           {g.label ? (
-            <p className="px-2 pb-1 text-xs font-medium tracking-wide text-muted uppercase">
+            <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-nav-muted uppercase">
               {g.label}
             </p>
           ) : null}
@@ -121,7 +118,7 @@ function Nav({ onPick }: { onPick?: () => void }) {
         </div>
       ))}
       {me.studio || source.proposals || me.admin ? (
-        <div className="mt-3 flex flex-col gap-0.5 border-t border-border pt-3">
+        <div className="mt-4 flex flex-col gap-0.5 border-t border-nav-active pt-4">
           {me.studio ? item('/studio', 'studio', t('nav.studio', lang)) : null}
           {source.proposals
             ? item('/_proposals', 'proposals', t('nav.proposals', lang), open.data?.length)
@@ -155,44 +152,65 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const settings = (
-    <>
-      {langs.length > 1 ? (
+  const person = me.user.full_name ?? me.user.email;
+  /** Who is signed in and their settings, at the foot of the menu. */
+  const tool = 'text-nav-muted hover:bg-nav-active hover:text-nav-on';
+  const account = (
+    <div className="flex flex-col gap-1 border-t border-nav-active p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center gap-2.5 px-1.5 text-sm">
+        <Avatar name={person} className="h-8 w-8 bg-nav-active text-xs text-nav-mark" />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-medium">{person}</span>
+          {me.user.full_name ? (
+            <span className="truncate text-xs text-nav-muted">{me.user.email}</span>
+          ) : null}
+        </span>
+      </div>
+      <div className="flex items-center">
+        {langs.length > 1 ? (
+          <Button
+            variant="bare"
+            size="sm"
+            className={tool}
+            onClick={() => setLang(nextLang)}
+            lang={nextLang}
+            title={LANG_NAMES[nextLang]}
+          >
+            {LANG_NAMES[nextLang]}
+          </Button>
+        ) : null}
         <Button
-          variant="ghost"
+          variant="bare"
           size="sm"
-          onClick={() => setLang(nextLang)}
-          lang={nextLang}
-          title={LANG_NAMES[nextLang]}
-        >
-          {LANG_NAMES[nextLang]}
-        </Button>
-      ) : null}
-      <Button
-        variant="ghost"
-        size="sm"
-        icon={theme === 'light' ? 'moon' : 'sun'}
-        aria-label={t('theme.toggle', lang)}
-        title={t('theme.toggle', lang)}
-        onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-      />
-      <Button
-        variant="ghost"
-        size="sm"
-        icon="sign_out"
-        aria-label={t('action.signOut', lang)}
-        title={t('action.signOut', lang)}
-        onClick={() => void signOut()}
-      />
-    </>
+          className={cn(tool, 'ml-auto')}
+          icon={theme === 'light' ? 'moon' : 'sun'}
+          aria-label={t('theme.toggle', lang)}
+          title={t('theme.toggle', lang)}
+          onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+        />
+        <Button
+          variant="bare"
+          size="sm"
+          className={tool}
+          icon="sign_out"
+          aria-label={t('action.signOut', lang)}
+          title={t('action.signOut', lang)}
+          onClick={() => void signOut()}
+        />
+      </div>
+    </div>
   );
+  const brand = <AppName name={label(model.app.label, lang)} tenant={me.tenant?.name} />;
 
   return (
     <div className="flex min-h-screen bg-bg text-text">
-      <aside className="hidden w-60 shrink-0 border-r border-border bg-surface md:block">
-        <div className="sticky top-0 max-h-screen overflow-y-auto">
-          <AppName name={label(model.app.label, lang)} />
-          <Nav />
+      <aside className="hidden w-56 shrink-0 border-r border-line bg-nav text-nav-text md:block">
+        <div className="sticky top-0 flex h-screen flex-col">
+          {brand}
+          <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">
+            <Nav />
+          </div>
+          {account}
         </div>
       </aside>
       <DialogPrimitive.Root open={drawer} onOpenChange={setDrawer}>
@@ -200,16 +218,15 @@ export function Shell({ children }: { children: ReactNode }) {
           <DialogPrimitive.Overlay className="sd-fade-in fixed inset-0 z-40 bg-black/40 md:hidden" />
           <DialogPrimitive.Content
             aria-describedby={undefined}
-            className="sd-slide-in fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-surface text-text md:hidden"
+            className="sd-slide-in fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col bg-nav text-nav-text md:hidden"
           >
             <DialogPrimitive.Title className="sr-only">{t('nav.menu', lang)}</DialogPrimitive.Title>
             <div className="flex items-center pr-1">
-              <div className="min-w-0 flex-1">
-                <AppName name={label(model.app.label, lang)} />
-              </div>
+              <div className="min-w-0 flex-1">{brand}</div>
               <Button
-                variant="ghost"
+                variant="bare"
                 size="sm"
+                className={tool}
                 icon="close"
                 aria-label={t('action.close', lang)}
                 onClick={() => setDrawer(false)}
@@ -218,14 +235,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="min-h-0 flex-1 overflow-y-auto">
               <Nav onPick={() => setDrawer(false)} />
             </div>
-            {/* What the narrow top bar has no room for. */}
-            <div className="flex flex-col gap-1 border-t border-border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
-              <p className="flex items-center gap-2 px-2 py-1 text-sm">
-                <Avatar name={me.user.full_name ?? me.user.email} />
-                <span className="min-w-0 truncate">{me.user.full_name ?? me.user.email}</span>
-              </p>
-              <div className="flex">{settings}</div>
-            </div>
+            {account}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
@@ -233,7 +243,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <DemoBanner />
         <OfflineBanner />
         <UpdateNotice />
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 md:px-6">
           <Button
             variant="ghost"
             size="sm"
@@ -242,16 +252,15 @@ export function Shell({ children }: { children: ReactNode }) {
             aria-label={t('nav.menu', lang)}
             onClick={() => setDrawer(true)}
           />
-          <span aria-hidden className="min-w-0 truncate text-sm font-semibold sm:hidden">
+          <span aria-hidden className="min-w-0 truncate text-sm font-semibold md:hidden">
             {label(model.app.label, lang)}
           </span>
-          <span className="hidden truncate text-sm text-muted sm:inline">{me.tenant?.name}</span>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="flex items-center gap-1 max-md:ml-auto md:w-full md:justify-between">
             <Button
               variant="ghost"
               size="sm"
               icon="search"
-              className="font-normal text-muted sm:mr-1 sm:w-56 sm:justify-start sm:border sm:border-border"
+              className="font-normal text-muted sm:mr-1 sm:w-72 sm:justify-start sm:border sm:border-line sm:bg-bg"
               aria-label={t('nav.search', lang)}
               onClick={() => setPalette(true)}
               aria-keyshortcuts="Control+K Meta+K"
@@ -266,27 +275,25 @@ export function Shell({ children }: { children: ReactNode }) {
               />
             </Button>
             <Bell />
-            <span className="hidden items-center gap-2 px-2 text-sm sm:inline-flex">
-              <Avatar name={me.user.full_name ?? me.user.email} />
-              {me.user.full_name ?? me.user.email}
-            </span>
-            <span className="hidden items-center gap-1 sm:flex">{settings}</span>
           </div>
         </header>
-        <main className="min-w-0 flex-1 p-4">{children}</main>
+        <main className="mx-auto w-full max-w-[100rem] min-w-0 flex-1 p-4 md:p-6">{children}</main>
       </div>
       <CommandPalette open={palette} onOpenChange={setPalette} />
     </div>
   );
 }
 
-/** App name with the theme logo (faz-12/01) when the app has one. */
-function AppName({ name }: { name: string }) {
+/** App mark and name over the company's name. */
+function AppName({ name, tenant }: { name: string; tenant: string | undefined }) {
   const { model, source } = useApp();
   return (
-    <div className="flex items-center gap-2 px-4 py-3 font-semibold">
-      <Logo theme={model.app.theme} url={source.assetUrl} className="h-6 max-w-24" />
-      <span className="truncate">{name}</span>
+    <div className="flex items-center gap-2.5 px-4 pt-4 pb-3">
+      <BrandMark theme={model.app.theme} url={source.assetUrl} name={name} />
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate font-semibold text-nav-on">{name}</span>
+        {tenant ? <span className="truncate text-xs text-nav-muted">{tenant}</span> : null}
+      </span>
     </div>
   );
 }

@@ -82,7 +82,7 @@ export function MasterDetailPage({
         aria-label={label(def.label, lang)}
         aria-activedescendant={at >= 0 ? `md-${rows[at]!.id}` : undefined}
         onKeyDown={onKey}
-        className="flex max-h-[70vh] flex-col overflow-y-auto rounded-sd border border-border bg-surface focus-visible:outline-2 focus-visible:outline-focus"
+        className="flex max-h-[70vh] flex-col overflow-y-auto sd-card focus-visible:outline-2 focus-visible:outline-focus"
       >
         {rows.map((r) => (
           <li

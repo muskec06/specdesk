@@ -39,15 +39,16 @@ describe('app theme (faz-12/01)', () => {
     ]);
   });
 
-  it('brands the login page and shows the logo in the sidebar', async () => {
+  it('brands the login page and shows the square icon before the logo', async () => {
     const model = await load('purchasing');
     const source = {
       ...fakeSource({ model, roles: ['buyer'] }),
       assetUrl: (p: string) => `/x/${p}`,
     };
     const { container } = render(<App source={source} />);
-    expect(await screen.findByText('Purchasing')).toBeTruthy();
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/x/assets/logo.svg');
+    // Beside the form and, on a phone, above it: the style sheet shows one of the two.
+    expect(await screen.findAllByText('Purchasing')).toHaveLength(2);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/x/assets/icon.png');
     expect(token('--sd-accent')).toBe('#007685');
   });
 });

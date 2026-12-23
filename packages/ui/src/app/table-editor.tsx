@@ -199,7 +199,7 @@ export function TableEditor({
   return (
     <div className="flex flex-col gap-2">
       <div className="relative overflow-x-auto rounded-sd border border-border">
-        <table className="w-full text-sm" aria-labelledby={`f-${field.name}-label`}>
+        <table className="w-full text-sm [--sd-pad:8px]" aria-labelledby={`f-${field.name}-label`}>
           <thead className="bg-surface-2 text-left text-xs text-muted">
             <tr>
               <th className="w-8 px-2 py-1 font-medium">#</th>

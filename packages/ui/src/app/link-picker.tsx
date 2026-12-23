@@ -180,7 +180,7 @@ export function LinkPicker({
         <ul
           id={listId}
           role="listbox"
-          className="absolute top-full left-0 z-20 mt-1 max-h-64 w-full min-w-56 overflow-auto rounded-sd border border-border bg-surface shadow-lg"
+          className="absolute top-full left-0 z-20 mt-1 max-h-64 w-full min-w-56 overflow-auto rounded-sd border border-border bg-surface shadow-pop"
         >
           {options.isError ? (
             <li className="p-2">

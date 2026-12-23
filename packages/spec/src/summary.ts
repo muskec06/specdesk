@@ -56,7 +56,7 @@ export function schemaSummary(): string {
     'specdesk spec v0 (* = required)',
     'layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)',
     `app.yaml: ${keys(appSchema)}`,
-    'app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)',
+    'app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)',
     `object file: ${keys(objectSchema)}`,
     'fields: map of <name>: <type> | {type: <type>, ...keys}',
     `field keys (all types): ${COMMON.join(', ')}`,

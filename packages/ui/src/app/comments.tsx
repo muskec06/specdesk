@@ -218,10 +218,7 @@ export function Comments({
   };
 
   return (
-    <section
-      className="flex flex-col gap-3 rounded-sd border border-border bg-surface p-4"
-      aria-label={t('comments.title', lang)}
-    >
+    <section className="flex flex-col gap-3 sd-card p-4" aria-label={t('comments.title', lang)}>
       <h2 className="text-sm font-semibold">
         {t('comments.title', lang)}
         {items.length ? ` (${items.length})` : ''}

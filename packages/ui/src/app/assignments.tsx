@@ -121,7 +121,7 @@ export function Assignees({
   return (
     <section
       aria-label={t('assign.title', lang)}
-      className="flex flex-col gap-3 rounded-sd border border-border bg-surface p-4 text-sm"
+      className="flex flex-col gap-3 sd-card p-4 text-sm"
     >
       <header className="flex items-center gap-2">
         <h2 className="flex-1 font-semibold">{t('assign.title', lang)}</h2>

@@ -6,7 +6,7 @@ import { cn } from '../cn.js';
 import { Icon } from './icon.js';
 
 const FIELD =
-  'rounded-sd-sm border border-border bg-surface px-pad text-sm text-text placeholder:text-muted touch:text-base ' +
+  'rounded-sd-sm border border-border bg-surface px-pad text-sm text-text transition-colors hover:border-muted/60 placeholder:text-muted touch:text-base ' +
   'disabled:opacity-60 aria-[invalid=true]:border-danger';
 
 /** Full width, unless the caller gives one: `w-full` would win over `w-40` in the style sheet. */

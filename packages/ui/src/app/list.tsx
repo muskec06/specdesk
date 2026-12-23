@@ -620,10 +620,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           label={vm.title}
           columns={vm.columns}
           rows={vm.rows}
-          className={cn(
-            'rounded-sd border border-border bg-surface px-3',
-            q.isPlaceholderData && 'opacity-60',
-          )}
+          className={cn('sd-card px-3', q.isPlaceholderData && 'opacity-60')}
           lead={(r) => (
             <Checkbox
               aria-label={t('list.selectRow', lang, { name: r.cells[0]?.text ?? '' })}
@@ -654,7 +651,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           <div
             className={cn(
               // relative: screen-reader-only text in cells stays inside the scroll box.
-              'relative overflow-x-auto rounded-sd border border-border bg-surface',
+              'relative overflow-x-auto sd-card',
               q.isPlaceholderData && 'opacity-60',
             )}
           >

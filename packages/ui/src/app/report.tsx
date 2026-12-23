@@ -49,7 +49,7 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
     body = (
       <>
         {vm.chartModel ? (
-          <div className="rounded-sd border border-border bg-surface p-4">
+          <div className="sd-card p-4">
             <div className="mx-auto max-w-2xl">
               <Chart c={vm.chartModel} lang={lang} />
             </div>
@@ -127,7 +127,7 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
   };
   const id = (k: string | null) => k ?? '\u0000';
   return (
-    <div className="relative overflow-x-auto rounded-sd border border-border bg-surface">
+    <div className="relative overflow-x-auto sd-card">
       <table className="w-full text-sm" aria-label={vm.title}>
         <thead className="bg-surface-2 text-xs text-muted">
           <tr>

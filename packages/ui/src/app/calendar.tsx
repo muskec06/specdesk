@@ -229,7 +229,7 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
           ) : null}
         </header>
         {on(day).length ? (
-          <ul className="divide-y divide-border rounded-sd border border-border bg-surface">
+          <ul className="divide-y divide-border sd-card">
             {on(day).map((e) => (
               <li key={e.id}>
                 <Link to={e.href} className="flex min-h-12 items-center gap-2 px-3 py-2 text-sm">

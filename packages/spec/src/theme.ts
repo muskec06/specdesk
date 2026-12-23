@@ -7,6 +7,7 @@
 export const THEME_NEUTRALS = ['gray', 'slate', 'stone', 'zinc'] as const;
 export const THEME_RADII = ['none', 'small', 'medium', 'large'] as const;
 export const THEME_DENSITIES = ['comfortable', 'compact'] as const;
+export const THEME_SIDEBARS = ['dark', 'light'] as const;
 export const THEME_FONTS = ['system', 'inter', 'serif', 'mono'] as const;
 
 /** Named accents; each passes AA as text on white, under white text and on its soft tint. */
@@ -24,6 +25,7 @@ export const THEME_ACCENTS: Record<string, string> = {
 export type ThemeNeutral = (typeof THEME_NEUTRALS)[number];
 export type ThemeRadius = (typeof THEME_RADII)[number];
 export type ThemeDensity = (typeof THEME_DENSITIES)[number];
+export type ThemeSidebar = (typeof THEME_SIDEBARS)[number];
 export type ThemeFont = (typeof THEME_FONTS)[number];
 
 /** The theme as written in app.yaml (accent: a preset name or #rrggbb). */
@@ -33,6 +35,8 @@ export interface ThemeDef {
   radius?: ThemeRadius;
   density?: ThemeDensity;
   font?: ThemeFont;
+  /** `dark` (default): a deep shade of the accent in both modes; `light`: like the cards. */
+  sidebar?: ThemeSidebar;
   /** Image under the app's assets/, shown in the sidebar and on the login page. */
   logo?: string;
   /** Icon of the installed app and the browser tab (square PNG or SVG). */
@@ -296,6 +300,34 @@ export type ThemeTokens = Record<string, string>;
 /** Share of the accent in its soft tint (current nav item, notices). */
 const SOFT = { light: 0.12, dark: 0.22 };
 
+/**
+ * The sidebar (faz-21/01b): a deep shade of the accent's hue with light ink, the same idea in both
+ * modes, or the surface colors of the mode.
+ */
+function navTokens(theme: ThemeDef, t: ThemeTokens, dark: boolean): ThemeTokens {
+  if (theme.sidebar === 'light')
+    return {
+      '--sd-nav': t['--sd-surface']!,
+      '--sd-nav-text': t['--sd-text']!,
+      '--sd-nav-muted': t['--sd-muted']!,
+      '--sd-nav-active': t['--sd-accent-soft']!,
+      '--sd-nav-on': t['--sd-accent']!,
+      '--sd-nav-mark': t['--sd-accent']!,
+    };
+  const [, C, h] = toOklch(parseHex(t['--sd-accent']!)!);
+  const lch: Lch = [0, Math.min(C * 0.5, 0.065), h];
+  const nav = atLightness(lch, dark ? 0.2 : 0.27);
+  const active = atLightness(lch, dark ? 0.3 : 0.38);
+  return {
+    '--sd-nav': nav,
+    '--sd-nav-text': mix('#ffffff', nav, 0.86),
+    '--sd-nav-muted': mix('#ffffff', nav, 0.62),
+    '--sd-nav-active': active,
+    '--sd-nav-on': '#ffffff',
+    '--sd-nav-mark': passingStep(atLightness([0, Math.min(C, 0.13), h], 0.8), active, 4.5, 1),
+  };
+}
+
 /** `--sd-*` values for light and dark mode (only the ones the theme changes). */
 export function themeTokens(theme: ThemeDef): { light: ThemeTokens; dark: ThemeTokens } {
   const n = NEUTRAL_STEPS[theme.neutral ?? 'gray'];
@@ -329,6 +361,8 @@ export function themeTokens(theme: ThemeDef): { light: ThemeTokens; dark: ThemeT
   });
   const light = mode(n.light, lightAccent, '#ffffff', SOFT.light);
   const dark = mode(n.dark, darkAccent, darkInk, SOFT.dark);
+  Object.assign(light, navTokens(theme, light, false));
+  Object.assign(dark, navTokens(theme, dark, true));
   const [r, rs] = RADII[theme.radius ?? 'medium'];
   light['--sd-radius'] = r;
   light['--sd-radius-sm'] = rs;
@@ -359,6 +393,7 @@ export function themeSummary(theme: ThemeDef): string {
     `density ${theme.density ?? 'comfortable'}`,
     `font ${theme.font ?? 'system'}`,
   ];
+  if (theme.sidebar) parts.push(`sidebar ${theme.sidebar}`);
   if (theme.logo) parts.push(`logo ${theme.logo}`);
   return `theme: ${parts.join(', ')}`;
 }

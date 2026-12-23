@@ -29,9 +29,20 @@
   --sd-chart-6: #008a17;
   --sd-chart-7: #6a4ce2;
   --sd-chart-8: #ec4647;
+  /* Sidebar (faz-21/01b), as themeTokens makes it for the default accent. */
+  --sd-nav: #192446;
+  --sd-nav-text: #dfe0e5;
+  --sd-nav-muted: #a8acb9;
+  --sd-nav-active: #334165;
+  --sd-nav-on: #ffffff;
+  --sd-nav-mark: #a4bcfb;
+  /* Depth: cards lie on the page, popups float above it. */
+  --sd-line: color-mix(in srgb, var(--sd-border) 75%, transparent);
+  --sd-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 2px 8px -2px rgb(16 24 40 / 0.06);
+  --sd-shadow-pop: 0 4px 12px -2px rgb(16 24 40 / 0.1), 0 16px 40px -8px rgb(16 24 40 / 0.18);
   --sd-radius: 8px;
   --sd-radius-sm: 6px;
-  --sd-row: 40px;
+  --sd-row: 36px;
   --sd-pad: 12px;
   --sd-font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --sd-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -63,6 +74,15 @@
   --sd-chart-6: #0aac23;
   --sd-chart-7: #9887ef;
   --sd-chart-8: #eb6263;
+  --sd-nav: #0a1333;
+  --sd-nav-text: #dddee2;
+  --sd-nav-muted: #a2a5b1;
+  --sd-nav-active: #202c4e;
+  --sd-nav-on: #ffffff;
+  --sd-nav-mark: #a4bcfb;
+  --sd-line: var(--sd-border);
+  --sd-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --sd-shadow-pop: 0 4px 12px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
 }
 
 [data-density='compact'] {
@@ -115,13 +135,57 @@
   --color-success-soft: var(--sd-success-soft);
   --color-warning: var(--sd-warning);
   --color-warning-soft: var(--sd-warning-soft);
+  --color-line: var(--sd-line);
   --color-focus: var(--sd-focus);
+  --color-nav: var(--sd-nav);
+  --color-nav-text: var(--sd-nav-text);
+  --color-nav-muted: var(--sd-nav-muted);
+  --color-nav-active: var(--sd-nav-active);
+  --color-nav-on: var(--sd-nav-on);
+  --color-nav-mark: var(--sd-nav-mark);
+  --shadow-pop: var(--sd-shadow-pop);
+  /* Titles are set tighter the larger they are. */
+  --text-lg--letter-spacing: -0.01em;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.3;
+  --text-xl--letter-spacing: -0.02em;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.2;
+  --text-2xl--letter-spacing: -0.025em;
   --radius-sd: var(--sd-radius);
   --radius-sd-sm: var(--sd-radius-sm);
   --spacing-row: var(--sd-row);
   --spacing-pad: var(--sd-pad);
   --font-sans: var(--sd-font);
   --font-mono: var(--sd-mono);
+}
+
+/* A card: the one surface for content on the page. */
+@utility sd-card {
+  border: 1px solid var(--sd-line);
+  border-radius: var(--sd-radius);
+  background: var(--sd-surface);
+  box-shadow: var(--sd-shadow);
+}
+/* A button that can be pressed; `solid` ones catch a little light on the upper edge. */
+@utility sd-raised {
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.06);
+}
+@utility sd-solid {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 1px 2px rgb(16 24 40 / 0.16);
+}
+
+/* The brand's half of the sign-in page: the sidebar's shade with a glow of the accent. */
+.sd-brand::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 50% at 85% 10%, var(--sd-nav-mark), transparent 70%),
+    radial-gradient(70% 60% at 10% 100%, var(--sd-nav-active), transparent 75%);
+  opacity: 0.35;
 }
 
 html,

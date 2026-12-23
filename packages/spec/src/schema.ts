@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { ICON_NAMES } from './icons.js';
 import { TONES } from './tone.js';
-import { THEME_DENSITIES, THEME_FONTS, THEME_NEUTRALS, THEME_RADII } from './theme.js';
+import {
+  THEME_DENSITIES,
+  THEME_FONTS,
+  THEME_NEUTRALS,
+  THEME_RADII,
+  THEME_SIDEBARS,
+} from './theme.js';
 import { z } from 'zod';
 import { NAME_MAX, NAME_RE } from './util.js';
 
@@ -339,6 +345,7 @@ export const appSchema = z.strictObject({
       neutral: z.enum(THEME_NEUTRALS).optional(),
       radius: z.enum(THEME_RADII).optional(),
       density: z.enum(THEME_DENSITIES).optional(),
+      sidebar: z.enum(THEME_SIDEBARS).optional(),
       font: z.enum(THEME_FONTS).optional(),
       logo: z
         .string()

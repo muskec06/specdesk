@@ -136,7 +136,8 @@ describe('specdesk schema', () => {
     // → 2900 for tone, icon, sample and logo_dark (faz-18/02c).
     // → 2980 for app icon and offline (faz-18/04, 05).
     // → 3040 for multiselect and has (faz-20/04).
-    expect(r.stdout.length).toBeLessThan(3040);
+    // → 3060 for the sidebar of the theme (faz-21/01b).
+    expect(r.stdout.length).toBeLessThan(3060);
   });
 
   it('describes the view language on request', async () => {

@@ -39,6 +39,25 @@ describe('theme', () => {
     expect(contrast('#6d8bff', '#232b45')).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('gives the sidebar a readable deep shade of every accent, or the card colors', () => {
+    for (const accent of [...Object.keys(THEME_ACCENTS), '#000000', '#6b6b00', '#ff00ff'])
+      for (const t of Object.values(themeTokens({ accent }))) {
+        const of = (k: string) => t[`--sd-${k}`]!;
+        for (const [fg, bg] of [
+          ['nav-text', 'nav'],
+          ['nav-muted', 'nav'],
+          ['nav-on', 'nav-active'],
+          ['nav-mark', 'nav-active'],
+        ])
+          expect(contrast(of(fg!), of(bg!)), `${accent} ${fg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    const { light, dark } = themeTokens({ sidebar: 'light' });
+    expect([light['--sd-nav'], dark['--sd-nav']]).toEqual([
+      light['--sd-surface'],
+      dark['--sd-surface'],
+    ]);
+  });
+
   it('derives dark mode from the hue instead of inverting', () => {
     const { light, dark } = themeTokens({ accent: '#007685', neutral: 'slate' });
     expect(light['--sd-accent']).toBe('#007685');

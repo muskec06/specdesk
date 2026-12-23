@@ -10,13 +10,14 @@ theme:
   neutral: slate # gray (default), slate, stone, zinc
   radius: large # none, small, medium (default), large
   density: compact # comfortable (default), compact
+  sidebar: dark # dark (default), light
   font: system # system (default), inter, serif, mono
   logo: assets/logo.svg # sidebar and login page
   logo_dark: assets/logo-dark.svg # the same in dark mode
   icon: assets/icon.png # installed app and browser tab
 ```
 
-Every key is optional. An app without `theme:` looks as before.
+Every key is optional. An app without `theme:` uses the defaults, with `blue` as its accent.
 
 ## Accent
 
@@ -40,7 +41,7 @@ preset, as in `did you mean 'teal'?`.
 
 Dark mode does not invert the light colors. It keeps the accent's hue and raises its
 lightness until it reads on the dark surfaces. The chosen neutral also has its own dark
-steps. Users still switch between light and dark in the header.
+steps. Users still switch between light and dark at the foot of the menu.
 
 ## Neutral, radius, density, font
 
@@ -49,13 +50,17 @@ steps. Users still switch between light and dark in the header.
 - **radius** sets the corners of cards, fields and buttons, from square (`none`) to round
   (`large`).
 - **density: compact** gives shorter rows and smaller padding, for tables with many rows.
+- **sidebar** is a deep shade of the accent in both modes, checked for contrast. `light` gives it
+  the color of the cards instead.
 - **font** uses fonts the device already has, since no font files ship with the app.
   `inter` uses Inter when it is installed and the system font otherwise.
 
 ## Logo
 
 `logo` points to an image in the app's `assets/` folder (png, jpg, svg or webp). It
-appears next to the app name in the sidebar and on the login page. The login page reads
+appears next to the app name in the sidebar and on the login page when there is no `icon`; the
+square icon stands better beside a name. With neither, the first letter of the name shows. A dark
+sidebar takes `logo_dark`, or puts the logo on a light plate. The login page reads
 the name and theme from the public `GET /api/v1/_brand`, which returns nothing else from
 the spec.
 

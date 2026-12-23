@@ -5,14 +5,16 @@ import { cn } from '../cn.js';
 import { Spinner } from './feedback.js';
 import { Icon, type UiIconName } from './icon.js';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-quiet';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-quiet' | 'bare';
 export type ButtonSize = 'sm' | 'md';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-accent-text hover:opacity-90',
-  secondary: 'bg-surface text-text border border-border hover:bg-surface-2',
+  primary: 'bg-accent text-accent-text sd-solid hover:brightness-110',
+  secondary: 'bg-surface text-text border border-border sd-raised hover:bg-surface-2',
   ghost: 'bg-transparent text-text hover:bg-surface-2',
-  danger: 'bg-danger text-accent-text hover:opacity-90',
+  /** Colors come from the caller, e.g. on the sidebar. */
+  bare: '',
+  danger: 'bg-danger text-accent-text sd-solid hover:brightness-110',
   // Opens a question first: only that dialog's button is solid red (D-203).
   'danger-quiet': 'bg-transparent text-danger hover:bg-danger-soft',
 };
@@ -47,7 +49,7 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const classes = cn(
-    'inline-flex items-center justify-center rounded-sd-sm font-medium transition-colors',
+    'inline-flex items-center justify-center rounded-sd-sm font-medium transition',
     'disabled:opacity-50 disabled:pointer-events-none',
     VARIANTS[variant],
     SIZES[size],

@@ -5,6 +5,7 @@ import {
   THEME_FONTS,
   THEME_NEUTRALS,
   THEME_RADII,
+  THEME_SIDEBARS,
   accentHex,
   themeTokens,
   type ThemeDef,
@@ -25,6 +26,7 @@ const CHOICES: Partial<Record<ThemeKey, readonly string[]>> = {
   radius: THEME_RADII,
   density: THEME_DENSITIES,
   font: THEME_FONTS,
+  sidebar: THEME_SIDEBARS,
 };
 
 /** app.yaml `theme:` fields with a live light/dark preview (faz-12/01). */
@@ -71,7 +73,7 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
             />
           </span>
         </label>
-        {(['neutral', 'radius', 'density', 'font'] as const).map((k) => (
+        {(['neutral', 'radius', 'density', 'font', 'sidebar'] as const).map((k) => (
           <label key={k} className="flex flex-col gap-1 text-sm">
             {t(`studio.theme.${k}`, lang)}
             <NativeSelect value={theme[k] ?? ''} onChange={(e) => set(k, e.target.value)}>
@@ -141,6 +143,11 @@ export function ThemePreview({ theme }: { theme: ThemeDef }) {
           className="flex flex-col gap-2 rounded-sd border border-border bg-bg p-3 text-text"
         >
           <p className="text-xs text-muted">{t(`studio.theme.${mode}`, lang)}</p>
+          <p className="rounded-sd-sm bg-nav p-2 text-sm text-nav-muted">
+            <span className="block rounded-sd-sm bg-nav-active px-2 py-1 font-medium text-nav-on">
+              {t('studio.theme.sidebar', lang)}
+            </span>
+          </p>
           <div className="flex flex-col gap-2 rounded-sd border border-border bg-surface p-3">
             <p className="font-semibold">{t('studio.themeSample', lang)}</p>
             <a className="text-sm text-accent underline">{t('studio.themeLink', lang)}</a>

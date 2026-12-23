@@ -86,7 +86,7 @@ export function Bell() {
           id="inbox-panel"
           role="region"
           aria-label={t('inbox.title', lang)}
-          className="sd-pop-in absolute right-0 z-20 mt-1 flex w-80 max-sm:fixed max-sm:inset-x-2 max-sm:w-auto flex-col gap-1 rounded-sd border border-border bg-surface p-2 shadow-lg"
+          className="sd-pop-in absolute right-0 z-20 mt-1 flex w-80 max-sm:fixed max-sm:inset-x-2 max-sm:w-auto flex-col gap-1 rounded-sd border border-border bg-surface p-2 shadow-pop"
         >
           <div className="flex items-center gap-2 px-1">
             <h2 className="flex-1 text-sm font-semibold">{t('inbox.title', lang)}</h2>

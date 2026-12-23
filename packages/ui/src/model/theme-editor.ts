@@ -10,6 +10,7 @@ export const THEME_KEYS: ThemeKey[] = [
   'neutral',
   'radius',
   'density',
+  'sidebar',
   'font',
   'logo',
   'logo_dark',

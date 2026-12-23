@@ -42,6 +42,10 @@ const PAIRS = [
   ['warning', 'surface-2'],
   ['success', 'success-soft'],
   ['warning', 'warning-soft'],
+  ['nav-text', 'nav'],
+  ['nav-muted', 'nav'],
+  ['nav-on', 'nav-active'],
+  ['nav-mark', 'nav-active'],
 ] as const;
 
 describe('design tokens', () => {

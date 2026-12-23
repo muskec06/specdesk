@@ -40,6 +40,9 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-copy-a-record](steps/faz-21/01-copy-a-record.md) | done | 6a04367 |
+| [01b-look-base](steps/faz-21/01b-look-base.md) | pending | |
+| [01c-look-records](steps/faz-21/01c-look-records.md) | pending | |
+| [01d-look-dashboard](steps/faz-21/01d-look-dashboard.md) | pending | |
 | [02-trash](steps/faz-21/02-trash.md) | pending | |
 | [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | pending | |
 | [04-public-forms](steps/faz-21/04-public-forms.md) | pending | |

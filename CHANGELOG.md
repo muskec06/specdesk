@@ -198,6 +198,11 @@ Phase 21 (everyday records):
   readonly, unique and file fields stay behind, and the form says which filled ones did. As text:
   `render --text <dir> "/<object>/new?_copy=<id|@n>"`; `?<field>=<value>` works there now too.
 
+- New look of the frame: a sidebar in a deep shade of the accent (`theme.sidebar: light` for a
+  light one) with the app's icon, the company and the account; a top bar with search and
+  notifications; a sign-in page with the brand beside it; soft card shadows, tighter titles and
+  slimmer controls. Nothing to change in a spec.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

@@ -22,7 +22,7 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
         <DialogPrimitive.Content
           // A phone gets a sheet at the bottom, where the thumb is.
           className={cn(
-            'sd-pop-in fixed left-1/2 top-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sd border border-border bg-surface p-6 shadow-xl',
+            'sd-pop-in fixed left-1/2 top-1/2 z-40 max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-sd border border-border bg-surface p-6 shadow-pop',
             'max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]',
           )}
           {...(description ? {} : { 'aria-describedby': undefined })}

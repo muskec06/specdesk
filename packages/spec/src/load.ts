@@ -1188,6 +1188,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       'neutral',
       'radius',
       'density',
+      'sidebar',
       'font',
       'logo',
       'logo_dark',

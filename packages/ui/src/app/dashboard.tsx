@@ -30,7 +30,7 @@ const GRID_MD = ['', 'md:grid-cols-1', 'md:grid-cols-2'];
 const GRID_LG = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4'];
 const SPAN_MD = ['', 'md:col-span-1', 'md:col-span-2'];
 const SPAN_LG = ['', 'lg:col-span-1', 'lg:col-span-2', 'lg:col-span-3', 'lg:col-span-4'];
-const CARD = 'rounded-sd border border-border bg-surface p-4';
+const CARD = 'sd-card p-4';
 
 /** A grid of `columns` on wide screens; each cell takes its span. */
 export function Grid({ columns, blocks }: { columns: number; blocks: BlockModel[] }) {

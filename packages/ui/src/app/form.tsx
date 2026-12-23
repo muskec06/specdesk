@@ -654,7 +654,12 @@ export function FormPage({
         <div className="ml-auto flex flex-wrap gap-2">
           {vm.id ? <PrintAction object={object} id={vm.id} /> : null}
           {vm.copyHref ? (
-            <Button icon="files" aria-keyshortcuts="C" onClick={() => void navigate(vm.copyHref!)}>
+            <Button
+              variant="ghost"
+              icon="files"
+              aria-keyshortcuts="C"
+              onClick={() => void navigate(vm.copyHref!)}
+            >
               {t('action.copy', lang)}
             </Button>
           ) : null}
@@ -839,7 +844,7 @@ export function FormPage({
   );
 }
 
-const PANEL = 'rounded-sd border border-border bg-surface p-4';
+const PANEL = 'sd-card p-4';
 const GRID = { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' } as const;
 
 /** The fields of one section in a grid of its column count. */
