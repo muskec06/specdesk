@@ -25,3 +25,11 @@
 - Run: `node scripts/ui-studio.mjs` (adds its people in the app; screenshots in studio-out/)
 - Decision: none lasting; choosing a password signs out whoever was signed in in that browser, then asks for a sign-in
 - Open: the UI bundle total is 337.2 of 340 KB, so the next screens need room (or a new budget); the people screen is off in the demo, its phone layout is checked in ui-studio.mjs
+
+### faz-20/03-as-a-role — done (8af4037)
+
+- Has: `roles` on menu groups and pages (spec views.ts, applied in `modelFor`, links to closed pages go too), warning VW017 (page nobody finds), `preview(path, ops, route, as)`, `createObject(name, fields, access)` (cli scaffold.ts `ObjectAccess`), MCP `data` `as`, ui app/role-picks.tsx (`RolePicks`)
+- Next step uses: `useSpecRoles()` (app/studio-draft.tsx: the roles as saved, not only as applied); `RolePicks` as a pattern for ticking several choices
+- Run: `npx vitest run packages/spec/src/shown-to.test.ts packages/cli/src/studio.test.ts`; `node scripts/ui-studio.mjs` (128 actions)
+- Decision: D-216; UI tests wait up to 4 s for an element (a loaded machine failed at 1 s)
+- Open: 337.9 of 340 KB of UI code used, so step 04 must trim or decide a new budget; a page's `roles` hide it, records stay guarded by permissions only
