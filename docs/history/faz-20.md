@@ -17,3 +17,11 @@
 - Run: `npx vitest run packages/server/src/people.test.ts` (also on PostgreSQL with `SPECDESK_TEST_DATABASE_URL`)
 - Decision: D-215; step 02 split into 02a and 02b
 - Open: the page `/set-password` that links point to comes with 02b; a live stream of a deactivated person ends within 25 s, not at once
+
+### faz-20/02b-people-screen — done (0907bbe)
+
+- Has: ui app/people.tsx (`PeoplePage`), app/set-password.tsx, app/auth-page.tsx (`AuthPage`, `useBrand`: the card before sign-in), model/people.ts (`peopleView`, `personHistory`, `peopleError`), `renderPeople`; login has "Forgot password?"; `lazyPage` also works before sign-in and passes props
+- Next step uses: `AppSource.people`, `members(true)` (with deactivated), `AppState.reload()` (user, roles, spec again); `fakeSource({ people })`
+- Run: `node scripts/ui-studio.mjs` (adds its people in the app; screenshots in studio-out/)
+- Decision: none lasting; choosing a password signs out whoever was signed in in that browser, then asks for a sign-in
+- Open: the UI bundle total is 337.2 of 340 KB, so the next screens need room (or a new budget); the people screen is off in the demo, its phone layout is checked in ui-studio.mjs

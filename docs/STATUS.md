@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05a-fewer-steps
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05b-pickers
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-20-ara.md](reports/2026-12-23-faz-20-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 
@@ -43,11 +43,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-people-screen](steps/faz-20/02b-people-screen.md) | done | 0907bbe |
 | [03-as-a-role](steps/faz-20/03-as-a-role.md) | done | 8af4037 |
 | [04-several-choices](steps/faz-20/04-several-choices.md) | done | 81c9f3c |
-| [05a-fewer-steps](steps/faz-20/05a-fewer-steps.md) | pending | |
+| [05a-fewer-steps](steps/faz-20/05a-fewer-steps.md) | done | 34c8135 |
 | [05b-pickers](steps/faz-20/05b-pickers.md) | pending | |
 | [06-phase-20-close](steps/faz-20/06-phase-20-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-20/05a — done (34c8135)
+
+- Has: `app/new-fields.tsx` (`NewFields`, `useTargets`), `newFieldsOps`, `nameFrom`, `labelFor`, `shortFields` (ui model/object-editor.ts); "Create and add another"; `newWorkflowOps` with a transition per option; pickers that add at once (view, block, menu group, condition); lists without TanStack Table.
+- Next step uses: `RolePicks`/`Picks`, `SortEditor`, `FieldLine` in app/object-editor.tsx (settings still typed); sizes 256.9 / 327.3 KB of 300 / 340.
+- Run: `node scripts/ui-studio.mjs` (82 actions, fails above 85; pictures in studio-out/)
+- Decision: D-218; step 05 split, typed settings are 05b
+- Open: labels made while the studio is in Turkish are written as `{ tr: … }`; the text form of objects not applied yet shows names, not labels, in the side list
 
 ### faz-20/04 — done (81c9f3c)
 
@@ -64,14 +72,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/spec/src/shown-to.test.ts packages/cli/src/studio.test.ts`; `node scripts/ui-studio.mjs` (128 actions)
 - Decision: D-216; UI tests wait up to 4 s for an element (a loaded machine failed at 1 s)
 - Open: 337.9 of 340 KB of UI code used, so step 04 must trim or decide a new budget; a page's `roles` hide it, records stay guarded by permissions only
-
-### faz-20/02b-people-screen — done (0907bbe)
-
-- Has: ui app/people.tsx (`PeoplePage`), app/set-password.tsx, app/auth-page.tsx (`AuthPage`, `useBrand`: the card before sign-in), model/people.ts (`peopleView`, `personHistory`, `peopleError`), `renderPeople`; login has "Forgot password?"; `lazyPage` also works before sign-in and passes props
-- Next step uses: `AppSource.people`, `members(true)` (with deactivated), `AppState.reload()` (user, roles, spec again); `fakeSource({ people })`
-- Run: `node scripts/ui-studio.mjs` (adds its people in the app; screenshots in studio-out/)
-- Decision: none lasting; choosing a password signs out whoever was signed in in that browser, then asks for a sign-in
-- Open: the UI bundle total is 337.2 of 340 KB, so the next screens need room (or a new budget); the people screen is off in the demo, its phone layout is checked in ui-studio.mjs
 
 ## Tried and dropped
 - (none)
