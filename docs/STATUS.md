@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02a-people-api
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02b-people-screen
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-19-faz-sonu.md](reports/2026-12-23-faz-19-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 
@@ -39,7 +39,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-order-and-leftovers](steps/faz-20/01-order-and-leftovers.md) | done | 7167613 |
-| [02a-people-api](steps/faz-20/02a-people-api.md) | pending | |
+| [02a-people-api](steps/faz-20/02a-people-api.md) | done | 0451018 |
 | [02b-people-screen](steps/faz-20/02b-people-screen.md) | pending | |
 | [03-as-a-role](steps/faz-20/03-as-a-role.md) | pending | |
 | [04-several-choices](steps/faz-20/04-several-choices.md) | pending | |
@@ -47,6 +47,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-20-close](steps/faz-20/06-phase-20-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-20/02a-people-api — done (0451018)
+
+- Has: core `createPeople` (platform/people.ts: `list`, `add`, `update`, `link`, `forgot`, `openLink`, `setPassword`, `history`), server people.ts (`/_admin/people*`, `/_auth/forgot|link|password`), `memberships.active` and `password_links` (platform schema 12), streams follow their token at each heartbeat, docs/site/people.md
+- Next step uses: `GET /_admin/people` → `{data, roles}`; `add` → `{person, link?: {sent, path?, expires_at}}`; `_brand.forgot`; `_auth/members?all=true`; the integrations screen as the pattern (render.ts:314 for its text form)
+- Run: `npx vitest run packages/server/src/people.test.ts` (also on PostgreSQL with `SPECDESK_TEST_DATABASE_URL`)
+- Decision: D-215; step 02 split into 02a and 02b
+- Open: the page `/set-password` that links point to comes with 02b; a live stream of a deactivated person ends within 25 s, not at once
 
 ### faz-20/01-order-and-leftovers — done (7167613)
 
@@ -62,14 +70,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: gaps named in packages/evals/results/README.md (faz-19/05)
 - Decision: D-213
 - Open: release decisions and a try on a real phone → user
-
-### faz-19/05-agent-eval — done (2b1c6d0)
-
-- Has: packages/evals/results/README.md (tables; Haiku, six tasks: 42 calls in faz-17, now 44 and 50, all pass; helpdesk with Sonnet 27/27, 70 calls against 59), task `tones-offline`; hints for form `layout` (spec/issues.ts), `sort` in a filter (VW004), views patched in the object file; `render /<object>/<record number>`
-- Next step uses: the gaps the helpdesk agent named, for the next phase plan: a select sorts by its text and not by option order; list blocks have no `sort`; no menu per role; no multi-select; `data` cannot act as another role
-- Run: `node packages/evals/dist/agent-cli.js prepare|brief|tools|call|score`
-- Decision: none; the texts were not shortened, they show no cost in the runs
-- Open: one run per cell, so a small slowdown cannot be ruled out; score an app only once (the checks insert records)
 
 ## Tried and dropped
 - (none)

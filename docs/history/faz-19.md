@@ -59,3 +59,11 @@
 - Run: `node scripts/ui-studio.mjs` (after build and build:app, under a minute)
 - Decision: D-212
 - Open: 52 of the 118 actions are fields; a new object gives every role all rights; roles, options and sums are typed text; people are added with `admin`, not in the app; "1 cards"; total UI code 330.4 of 340 KB
+
+### faz-19/05-agent-eval — done (2b1c6d0)
+
+- Has: packages/evals/results/README.md (tables; Haiku, six tasks: 42 calls in faz-17, now 44 and 50, all pass; helpdesk with Sonnet 27/27, 70 calls against 59), task `tones-offline`; hints for form `layout` (spec/issues.ts), `sort` in a filter (VW004), views patched in the object file; `render /<object>/<record number>`
+- Next step uses: the gaps the helpdesk agent named, for the next phase plan: a select sorts by its text and not by option order; list blocks have no `sort`; no menu per role; no multi-select; `data` cannot act as another role
+- Run: `node packages/evals/dist/agent-cli.js prepare|brief|tools|call|score`
+- Decision: none; the texts were not shortened, they show no cost in the runs
+- Open: one run per cell, so a small slowdown cannot be ruled out; score an app only once (the checks insert records)
