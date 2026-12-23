@@ -12,6 +12,7 @@ import {
   addReportViewOps,
   addSectionOps,
   formLayout,
+  formRules,
   kanbanOps,
   kanbanSettings,
   listOps,
@@ -23,6 +24,7 @@ import {
   objectViews,
   removeSectionOps,
   removeViewOps,
+  relatedLists,
   REPORT_GROUPS_MAX,
   reportOps,
   reportSettings,
@@ -39,6 +41,8 @@ import {
 } from '../model/view-editor.js';
 import type { PatchOp } from '../model/object-editor.js';
 import { useApp } from './context.js';
+import { FieldList } from './field-list.js';
+import { FormRules, RelatedLists } from './form-extras.js';
 import { useStudioDraft } from './studio-draft.js';
 
 /** Views of one object (Phase 7/04a): list view settings and a text preview with sample data. */
@@ -162,13 +166,27 @@ export function ViewEditor({
                   onOps={d.add}
                 />
               ) : current.type === 'form' ? (
-                <LayoutForm
-                  key={formKey}
-                  view={current.name}
-                  layout={formLayout(d.text ?? '', current.name, lang)}
-                  fields={fields}
-                  onOps={d.add}
-                />
+                <div key={formKey} className="flex flex-col gap-4 text-sm">
+                  <LayoutForm
+                    view={current.name}
+                    layout={formLayout(d.text ?? '', current.name, lang)}
+                    fields={fields}
+                    onOps={d.add}
+                  />
+                  <FormRules
+                    view={current.name}
+                    rules={formRules(d.text ?? '', current.name)}
+                    fields={fields}
+                    onOps={d.add}
+                  />
+                  <RelatedLists
+                    view={current.name}
+                    lists={relatedLists(d.text ?? '', current.name)}
+                    object={object}
+                    rows={rows}
+                    onOps={d.add}
+                  />
+                </div>
               ) : current.type === 'report' ? (
                 <ReportForm
                   key={formKey}
@@ -306,85 +324,6 @@ function ListForm({
           />
         </label>
       </div>
-    </div>
-  );
-}
-
-const moved = (items: string[], i: number, by: number) => {
-  const next = [...items];
-  const [c] = next.splice(i, 1);
-  next.splice(Math.max(0, Math.min(next.length, i + by)), 0, c!);
-  return next;
-};
-
-/** An ordered field list with up/down/remove buttons and an "add" select. */
-function FieldList({
-  label,
-  addLabel,
-  items,
-  fields,
-  onChange,
-  extra,
-}: {
-  label: string;
-  addLabel: string;
-  items: string[];
-  fields: string[];
-  onChange: (items: string[]) => void;
-  /** More controls after each field's buttons. */
-  extra?: (field: string) => React.ReactNode;
-}) {
-  const { lang } = useApp();
-  return (
-    <div role="group" aria-label={label} className="flex flex-col gap-1">
-      <p className="font-medium">{label}</p>
-      <ol className="flex flex-col gap-1">
-        {items.map((c, i) => (
-          <li key={c} className="flex items-center gap-1">
-            <span className="w-40 font-mono">{c}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${c} ${t('studio.up', lang)}`}
-              onClick={() => onChange(moved(items, i, -1))}
-            >
-              ↑
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${c} ${t('studio.down', lang)}`}
-              onClick={() => onChange(moved(items, i, 1))}
-            >
-              ↓
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${c} ${t('studio.remove', lang)}`}
-              onClick={() => onChange(items.filter((x) => x !== c))}
-            >
-              ×
-            </Button>
-            {extra?.(c)}
-          </li>
-        ))}
-      </ol>
-      <NativeSelect
-        aria-label={addLabel}
-        value=""
-        onChange={(e) => e.target.value && onChange([...items, e.target.value])}
-        className="w-56"
-      >
-        <option value="">{addLabel}</option>
-        {fields
-          .filter((f) => !items.includes(f))
-          .map((f) => (
-            <option key={f} value={f}>
-              {f}
-            </option>
-          ))}
-      </NativeSelect>
     </div>
   );
 }

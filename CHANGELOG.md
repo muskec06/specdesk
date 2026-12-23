@@ -63,6 +63,9 @@ Phase 19 (studio):
   sample values and more field settings; label and icon of pages, label of views.
 - Studio: a new object needs only a name, links can point at new objects and at users, and field
   settings stay open while they are edited.
+- Studio: columns of child tables; what a transition needs (`if`, `require`) and writes (`set`); form
+  rules and related lists, offered from the links there are. A new workflow makes its field read-only.
+- Input boxes with a set width keep it instead of filling the line.
 
 Phase 18 (mobile):
 

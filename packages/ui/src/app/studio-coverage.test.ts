@@ -62,7 +62,16 @@ const EDITED = new Set([
   ...under('object', ['object', 'label', 'title_field', ...OBJECT_SETTINGS]),
   ...under('object', ['fields', 'permissions', 'workflow']),
   ...under('object.workflow', ['field', 'initial', 'final', 'transitions']),
-  ...under('object.workflow.transitions', ['from', 'to', 'label', 'roles', 'notify']),
+  ...under('object.workflow.transitions', [
+    'from',
+    'to',
+    'label',
+    'roles',
+    'notify',
+    'if',
+    'require',
+    'set',
+  ]),
   ...under('object.workflow.transitions.notify', ['to', 'title']),
   ...under('permission', ['ops', 'only', 'where']),
   ...FIELD_TYPES.flatMap((x) =>
@@ -72,6 +81,8 @@ const EDITED = new Set([
       ...settingsOf(x),
     ]),
   ),
+  // Columns of a child table are fields too.
+  'field.table.fields',
   ...under('field.select.options', ['value', 'label', 'tone']),
   ...under('page', ['type', 'label', 'blocks', 'header']),
   ...PAGE_SETTINGS.map((k) => (k === 'icon' || k === 'columns' ? `page.${k}` : `page.header.${k}`)),
@@ -85,7 +96,9 @@ const EDITED = new Set([
   ...under('block.tabs', ['label', 'blocks']),
   ...Object.keys(VIEW_SCHEMAS).flatMap((k) => under(`view.${k}`, ['type', 'label'])),
   ...under('view.list', ['columns', 'sort', 'filter', 'page_size']),
-  ...under('view.form', ['layout']),
+  ...under('view.form', ['layout', 'rules', 'related']),
+  ...under('view.form.rules', ['show_if', 'require_if']),
+  ...under('view.form.related', ['object', 'link_field', 'match', 'columns', 'sort']),
   ...under('view.form.layout', ['section', 'tab', 'columns', 'fields']),
   ...under('view.kanban', ['group_by', 'card', 'filter']),
   ...under('view.report', ['filter', 'group_by', 'measures', 'sort', 'totals', 'chart']),
@@ -110,12 +123,6 @@ const YAML_ONLY: Record<string, string> = {
 
 /** Gets an editor in the step named here. */
 const PLANNED: Record<string, string> = {
-  'object.workflow.transitions.if': '03a',
-  'object.workflow.transitions.require': '03a',
-  'object.workflow.transitions.set': '03a',
-  'field.table.fields': '03a',
-  'view.form.rules': '03a',
-  'view.form.related': '03a',
   'menu.hidden': '03b',
   'view.kanban.color_by': '03b',
   'view.kanban.limits': '03b',

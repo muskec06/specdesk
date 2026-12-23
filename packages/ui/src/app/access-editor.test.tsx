@@ -137,6 +137,7 @@ describe('workflow model', () => {
         at: 'workflow',
         set: { field: 'stage', transitions: { to_done: { from: 'new', to: 'done' } } },
       },
+      { at: 'fields.stage.readonly', set: true },
     ]);
     expect(newWorkflowOps('stage', ['new'])).toMatch(/two options/);
     expect(finalOps(wf, ['ordered'])).toEqual([{ at: 'workflow.final', set: ['ordered'] }]);
@@ -164,7 +165,7 @@ describe('workflow model', () => {
       '  buyer: read, update',
       '  approver: read, update',
       'workflow on status (initial draft; final rejected, ordered):',
-      '  submit: draft -> submitted [requester] notify approver',
+      '  submit: draft -> submitted [requester] notify approver require needed_by',
       '  approve: submitted -> approved [approver] notify $creator',
       '  reject: submitted -> rejected [approver] notify $creator',
       '  order: approved -> ordered [buyer]',

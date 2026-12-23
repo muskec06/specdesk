@@ -6,8 +6,12 @@ import { cn } from '../cn.js';
 import { Icon } from './icon.js';
 
 const FIELD =
-  'w-full rounded-sd-sm border border-border bg-surface px-pad text-sm text-text placeholder:text-muted touch:text-base ' +
+  'rounded-sd-sm border border-border bg-surface px-pad text-sm text-text placeholder:text-muted touch:text-base ' +
   'disabled:opacity-60 aria-[invalid=true]:border-danger';
+
+/** Full width, unless the caller gives one: `w-full` would win over `w-40` in the style sheet. */
+const field = (className?: string, own = '') =>
+  cn(FIELD, own, /(^|\s)w-/.test(className ?? '') ? 'max-w-full' : 'w-full', className);
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   invalid?: boolean;
@@ -16,17 +20,13 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export function Input({ invalid = false, className, ...rest }: InputProps) {
   return (
-    <input
-      aria-invalid={invalid || undefined}
-      className={cn(FIELD, 'h-row', className)}
-      {...rest}
-    />
+    <input aria-invalid={invalid || undefined} className={field(className, 'h-row')} {...rest} />
   );
 }
 
 /** A plain <select>: for compact toolbars (filter bar) where a popup list is too heavy. */
 export function NativeSelect({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn(FIELD, 'h-row w-auto pr-6', className)} {...rest} />;
+  return <select className={field(className, 'h-row pr-6')} {...rest} />;
 }
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -38,7 +38,7 @@ export function Textarea({ invalid = false, className, rows = 4, ...rest }: Text
     <textarea
       rows={rows}
       aria-invalid={invalid || undefined}
-      className={cn(FIELD, 'py-2', className)}
+      className={field(className, 'py-2')}
       {...rest}
     />
   );
@@ -79,7 +79,7 @@ export function Select({
       <SelectPrimitive.Trigger
         id={id}
         aria-invalid={invalid || undefined}
-        className={cn(FIELD, 'h-row inline-flex items-center justify-between')}
+        className={field('inline-flex items-center justify-between', 'h-row')}
         {...aria}
       >
         <SelectPrimitive.Value {...(placeholder === undefined ? {} : { placeholder })} />

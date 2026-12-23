@@ -10,6 +10,7 @@ import {
   FIELD_TYPES,
   FLAG_SETTINGS,
   addFieldOps,
+  allRows,
   editOps,
   hasColumn,
   headOps,
@@ -19,10 +20,12 @@ import {
   objectSettingOps,
   optionOps,
   optionRows,
+  ownProblems,
   removeFieldOps,
   renameOps,
   settingOps,
   settingsOf,
+  wasSaved,
   type FieldEdit,
   type FieldRow,
   type PatchOp,
@@ -50,9 +53,11 @@ const PLACEHOLDERS: Record<string, string> = {
 /** Settings that need a wide input. */
 const WIDE = new Set(['options', 'computed', 'filter', 'accept', 'sample', 'description']);
 
-/** A new select or link is not complete without its setting: show where it goes. */
+/** A new select, link or table is not complete without its setting: show where it goes. */
 const needsSetting = (r: FieldRow) =>
-  (r.type === 'select' && !r.settings['options']) || (r.type === 'link' && !r.settings['to']);
+  (r.type === 'select' && !r.settings['options']) ||
+  (r.type === 'link' && !r.settings['to']) ||
+  (r.type === 'table' && !r.children.length);
 
 /** Fields and permissions of a package object, read-only (faz-10/05). */
 export function PackageFields({ object, skip = [] }: { object: string; skip?: string[] }) {
@@ -104,28 +109,19 @@ export function ObjectEditor({
     queryFn: () => source.studioFiles!(),
     enabled: Boolean(source.studioFiles),
   });
-  const [newName, setNewName] = useState('');
-  const [newType, setNewType] = useState<string>('text');
 
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
 
   const { rows, error } = objectFields(d.text ?? '', lang, d.diagnostics);
   const head = objectHead(d.text ?? '', lang);
-  const saved = new Set(objectFields(d.file.data.text).rows.map((r) => r.name));
+  const saved = new Set(allRows(objectFields(d.file.data.text).rows).map((r) => r.ref));
   // New objects are on disk before the running app knows them; `user` is built in.
   const written = (files.data ?? []).flatMap(
     (f) => /^objects\/([a-z][a-z0-9_]*)\.yaml$/.exec(f.path)?.[1] ?? [],
   );
   const targets = [...new Set([...model.objects.map((o) => o.name), ...written, 'user'])];
   const add = d.add;
-  const edit = (row: FieldRow, e: FieldEdit) => add(editOps(row, e, lang));
-  const rename = (row: FieldRow, to: string) => add(renameOps(rows, row, to, saved.has(row.name)));
-  const addField = () => {
-    const r = addFieldOps(rows, newName, newType);
-    add(r);
-    if (typeof r !== 'string') setNewName('');
-  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -196,65 +192,147 @@ export function ObjectEditor({
           )}
           <MenuButton item={path.replace(/^objects\/|\.yaml$/g, '')} />
         </div>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-muted">
-              <th className="py-1 pr-2">{t('studio.name', lang)}</th>
-              <th className="py-1 pr-2">{t('studio.type', lang)}</th>
-              <th className="py-1 pr-2">{t('studio.label', lang)}</th>
-              <th className="py-1 pr-2">{t('studio.required', lang)}</th>
-              <th className="py-1 pr-2">{t('studio.unique', lang)}</th>
-              <th className="py-1 pr-2">{t('studio.default', lang)}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <FieldLine
-                key={`${r.name}/${d.version}`}
-                row={r}
-                targets={targets}
-                open={toggled[r.name] ?? needsSetting(r)}
-                onOpen={(o) => setToggled((x) => ({ ...x, [r.name]: o }))}
-                onEdit={edit}
-                onOps={add}
-                onRename={rename}
-              />
-            ))}
-          </tbody>
-        </table>
-        <div className="flex flex-wrap items-end gap-2">
-          <Input
-            aria-label={t('studio.newName', lang)}
-            placeholder={t('studio.newName', lang)}
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') addField();
-            }}
-            className="max-w-48"
-          />
-          <NativeSelect
-            aria-label={t('studio.newType', lang)}
-            value={newType}
-            onChange={(e) => setNewType(e.target.value)}
-            className="max-w-36"
-          >
-            {FIELD_TYPES.map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </NativeSelect>
-          <Button variant="secondary" onClick={addField} disabled={!newName.trim()}>
-            {t('studio.addField', lang)}
-          </Button>
-        </div>
+        <FieldsTable
+          rows={rows}
+          version={d.version}
+          saved={saved}
+          targets={targets}
+          toggled={toggled}
+          onToggle={(ref, o) => setToggled((x) => ({ ...x, [ref]: o }))}
+          onOps={add}
+        />
       </section>
       {extend ? <PackageFields object={extend} skip={rows.map((r) => r.name)} /> : null}
       <PermissionsEditor d={d} />
       {extend ? null : <WorkflowEditor d={d} fields={rows} />}
     </div>
+  );
+}
+
+/** The fields of the object, or the columns of its child table `table` (faz-19/03a). */
+function FieldsTable({
+  rows,
+  table,
+  version,
+  saved,
+  targets,
+  toggled,
+  onToggle,
+  onOps,
+}: {
+  rows: FieldRow[];
+  table?: FieldRow;
+  version: string;
+  /** Refs of the fields in the saved file: renaming one keeps its data. */
+  saved: Set<string>;
+  targets: string[];
+  toggled: Record<string, boolean>;
+  onToggle: (ref: string, open: boolean) => void;
+  onOps: (ops: PatchOp[] | string) => void;
+}) {
+  const { lang } = useApp();
+  const [newName, setNewName] = useState('');
+  const [newType, setNewType] = useState<string>('text');
+  const prefix = table ? `${table.name} ` : '';
+  // Such a field opens for its setting, and stays open once that is given.
+  const openFor = (ref: string, type: string) => {
+    if (['select', 'link', 'table'].includes(type)) onToggle(ref, true);
+  };
+  const edit = (row: FieldRow, e: FieldEdit) => {
+    if (e.type) openFor(row.ref, e.type);
+    onOps(editOps(row, e, lang));
+  };
+  const rename = (row: FieldRow, to: string) =>
+    onOps(renameOps(rows, row, to, wasSaved(saved, row, table)));
+  const addField = () => {
+    const r = addFieldOps(rows, newName, newType, table);
+    onOps(r);
+    if (typeof r === 'string') return;
+    openFor(`${table ? `${table.ref}.` : ''}${newName.trim()}`, newType);
+    setNewName('');
+  };
+  return (
+    <>
+      {table ? (
+        <p className="font-medium">{t('studio.tableFields', lang, { name: table.name })}</p>
+      ) : null}
+      <table
+        className="w-full text-sm"
+        {...(table ? { 'aria-label': t('studio.tableFields', lang, { name: table.name }) } : {})}
+      >
+        <thead>
+          <tr className="text-left text-muted">
+            <th className="py-1 pr-2">{t('studio.name', lang)}</th>
+            <th className="py-1 pr-2">{t('studio.type', lang)}</th>
+            <th className="py-1 pr-2">{t('studio.label', lang)}</th>
+            <th className="py-1 pr-2">{t('studio.required', lang)}</th>
+            <th className="py-1 pr-2">{t('studio.unique', lang)}</th>
+            <th className="py-1 pr-2">{t('studio.default', lang)}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <FieldLine
+              key={`${r.name}/${version}`}
+              row={r}
+              targets={targets}
+              open={toggled[r.ref] ?? needsSetting(r)}
+              onOpen={(o) => onToggle(r.ref, o)}
+              onEdit={edit}
+              onOps={onOps}
+              onRename={rename}
+              columns={
+                r.type === 'table' && !table ? (
+                  <FieldsTable
+                    rows={r.children}
+                    table={r}
+                    version={version}
+                    saved={saved}
+                    targets={targets}
+                    toggled={toggled}
+                    onToggle={onToggle}
+                    onOps={onOps}
+                  />
+                ) : null
+              }
+            />
+          ))}
+        </tbody>
+      </table>
+      <div className="flex flex-wrap items-end gap-2">
+        <Input
+          aria-label={`${prefix}${t('studio.newName', lang)}`}
+          placeholder={t('studio.newName', lang)}
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') addField();
+          }}
+          className="max-w-48"
+        />
+        <NativeSelect
+          aria-label={`${prefix}${t('studio.newType', lang)}`}
+          value={newType}
+          onChange={(e) => setNewType(e.target.value)}
+          className="max-w-36"
+        >
+          {FIELD_TYPES.filter((x) => !(table && x === 'table')).map((x) => (
+            <option key={x} value={x}>
+              {x}
+            </option>
+          ))}
+        </NativeSelect>
+        <Button
+          variant="secondary"
+          onClick={addField}
+          disabled={!newName.trim()}
+          {...(table ? { 'aria-label': `${prefix}${t('studio.addField', lang)}` } : {})}
+        >
+          {t('studio.addField', lang)}
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -268,7 +346,7 @@ function OptionsTable({ row, onOps }: { row: FieldRow; onOps: (ops: PatchOp[]) =
   const rows = optionRows(row, lang);
   if (!rows.length) return null;
   return (
-    <table className="text-sm" aria-label={`${row.name} ${t('studio.set.options', lang)}`}>
+    <table className="text-sm" aria-label={`${row.ref} ${t('studio.set.options', lang)}`}>
       <thead>
         <tr className="text-left text-muted">
           <th className="py-1 pr-2 font-medium">{t('studio.optionValue', lang)}</th>
@@ -282,7 +360,7 @@ function OptionsTable({ row, onOps }: { row: FieldRow; onOps: (ops: PatchOp[]) =
             <td className="py-1 pr-2 font-mono">{o.value}</td>
             <td className="py-1 pr-2">
               <Input
-                aria-label={`${row.name} ${o.value} ${t('studio.label', lang)}`}
+                aria-label={`${row.ref} ${o.value} ${t('studio.label', lang)}`}
                 defaultValue={o.label}
                 placeholder={o.labelFallback}
                 onBlur={(e) => onOps(optionOps(row, i, { label: e.target.value }, lang))}
@@ -292,7 +370,7 @@ function OptionsTable({ row, onOps }: { row: FieldRow; onOps: (ops: PatchOp[]) =
             <td className="py-1 pr-2">
               <span className="flex items-center gap-2">
                 <NativeSelect
-                  aria-label={`${row.name} ${o.value} ${t('studio.tone', lang)}`}
+                  aria-label={`${row.ref} ${o.value} ${t('studio.tone', lang)}`}
                   value={o.tone}
                   onChange={(e) => onOps(optionOps(row, i, { tone: e.target.value }, lang))}
                   className="w-36"
@@ -324,6 +402,7 @@ function FieldLine({
   onEdit,
   onOps,
   onRename,
+  columns,
 }: {
   row: FieldRow;
   /** Objects a link may point at. */
@@ -334,6 +413,8 @@ function FieldLine({
   onEdit: (row: FieldRow, e: FieldEdit) => void;
   onOps: (ops: PatchOp[]) => void;
   onRename: (row: FieldRow, to: string) => void;
+  /** The table of a child table's columns. */
+  columns: React.ReactNode;
 }) {
   const { lang } = useApp();
   const name = (
@@ -348,8 +429,9 @@ function FieldLine({
       | 'up'
       | 'down'
       | 'rename',
-  ) => `${row.name} ${t(`studio.${k}`, lang)}`;
-  const setting = (k: string) => `${row.name} ${k}`;
+  ) => `${row.ref} ${t(`studio.${k}`, lang)}`;
+  const problems = open ? ownProblems(row) : row.problems;
+  const setting = (k: string) => `${row.ref} ${k}`;
   const types: string[] = FIELD_TYPES.includes(row.type as (typeof FIELD_TYPES)[number])
     ? [...FIELD_TYPES]
     : [row.type, ...FIELD_TYPES];
@@ -457,7 +539,7 @@ function FieldLine({
                   className="w-40"
                 />
               </label>
-              {settingsOf(row.type).map((k) => (
+              {settingsOf(row.type, row.ref !== row.name).map((k) => (
                 <label key={k} className="flex flex-col gap-1">
                   {t(`studio.set.${k}` as MessageKey, lang)}
                   {FLAG_SETTINGS.has(k) ? (
@@ -507,14 +589,15 @@ function FieldLine({
                 </p>
               ) : null}
               {row.type === 'select' ? <OptionsTable row={row} onOps={onOps} /> : null}
+              {columns ? <div className="flex w-full flex-col gap-2">{columns}</div> : null}
             </div>
           </td>
         </tr>
       ) : null}
-      {row.problems.length ? (
+      {problems.length ? (
         <tr>
           <td colSpan={7} className="pb-2 text-sm text-danger">
-            {row.problems.map((p, i) => (
+            {problems.map((p, i) => (
               <span key={i} className="block">
                 <span className="font-mono">{p.code}</span> {p.message}{' '}
                 <span className="text-muted">{p.hint}</span>

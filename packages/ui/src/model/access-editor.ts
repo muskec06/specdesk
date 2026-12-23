@@ -84,6 +84,12 @@ export interface Transition {
   label: string;
   labelMap: boolean;
   notify: { to: string; title: string }[];
+  /** Expression that must be true to run it; '' when none. */
+  if: string;
+  /** Fields that must have a value. */
+  require: string[];
+  /** Fields it writes, with their expressions. */
+  set: { field: string; value: string }[];
   line: number;
   problems: StudioDiagnostic[];
 }
@@ -120,6 +126,7 @@ export function workflowOf(
       if (!isMap(v)) continue;
       const lbl = v.get('label', true);
       const notify = v.get('notify', true);
+      const sets = v.get('set', true);
       const start = (p.key as Node).range?.[0] ?? 0;
       const end = (v as Node).range?.[1] ?? start;
       const line = lc.linePos(start).line;
@@ -139,6 +146,11 @@ export function workflowOf(
               to: isMap(n) ? text(n.get('to', true)) : '',
               title: isMap(n) ? text(n.get('title', true)) : '',
             }))
+          : [],
+        if: text(v.get('if', true)),
+        require: list(v.get('require', true)),
+        set: isMap(sets)
+          ? sets.items.map((x) => ({ field: text(x.key), value: text(x.value) }))
           : [],
         line,
         problems: diagnostics.filter((d) => d.line >= line && d.line <= endLine),
@@ -162,6 +174,10 @@ export interface TransitionEdit {
   roles?: string[];
   label?: string;
   notify?: { to: string; title: string }[];
+  if?: string;
+  require?: string[];
+  /** One field to write; '' stops writing it. */
+  set?: { field: string; value: string };
 }
 
 /** Ops that make transition `cur` look like `next` (only what changed). */
@@ -197,6 +213,27 @@ export function transitionOps(
       keep.length ? { at: tat(n, 'notify'), set: keep } : { at: tat(n, 'notify'), remove: true },
     );
   }
+  if (next.if !== undefined && next.if.trim() !== cur.if)
+    ops.push(
+      next.if.trim()
+        ? { at: tat(n, 'if'), set: next.if.trim() }
+        : { at: tat(n, 'if'), remove: true },
+    );
+  if (next.require && next.require.join(',') !== cur.require.join(','))
+    ops.push(
+      next.require.length
+        ? { at: tat(n, 'require'), set: next.require }
+        : { at: tat(n, 'require'), remove: true },
+    );
+  if (next.set) {
+    const { field } = next.set;
+    const value = next.set.value.trim();
+    const was = cur.set.find((x) => x.field === field);
+    if (!field) return 'pick the field to write';
+    if (!value && !was) return `write a value for '${field}', like now() or $user`;
+    if (!value) ops.push({ at: tat(n, cur.set.length > 1 ? `set.${field}` : 'set'), remove: true });
+    else if (value !== was?.value) ops.push({ at: tat(n, `set.${field}`), set: value });
+  }
   return ops;
 }
 
@@ -228,6 +265,8 @@ export function newWorkflowOps(field: string, states: string[]): PatchOp[] | str
       at: 'workflow',
       set: { field, transitions: { [`to_${states[1]}`]: { from: states[0], to: states[1] } } },
     },
+    // Only transitions change it (WF006).
+    { at: `fields.${field}.readonly`, set: true },
   ];
 }
 
@@ -329,8 +368,15 @@ export function renderAccess(rows: PermissionRow[], wf: Workflow | undefined): s
   lines.push(`workflow on ${wf.field} (${head.join('; ')}):`);
   for (const t of wf.transitions) {
     const who = t.roles.length ? ` [${t.roles.join(', ')}]` : '';
+    const conditions = [
+      t.if && ` if ${t.if}`,
+      t.require.length && ` require ${t.require.join(', ')}`,
+      t.set.length && ` set ${t.set.map((x) => `${x.field} = ${x.value}`).join(', ')}`,
+    ]
+      .filter(Boolean)
+      .join('');
     const notify = t.notify.length ? ` notify ${t.notify.map((n) => n.to).join(', ')}` : '';
-    lines.push(`  ${t.name}: ${t.from.join('|')} -> ${t.to}${who}${notify}`);
+    lines.push(`  ${t.name}: ${t.from.join('|')} -> ${t.to}${who}${notify}${conditions}`);
     for (const p of t.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
   }
   return lines.join('\n');

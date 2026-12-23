@@ -17,10 +17,12 @@ import {
   workflowDiagram,
   workflowOf,
   type Transition,
+  type TransitionEdit,
   type Workflow,
 } from '../model/access-editor.js';
 import type { FieldRow } from '../model/object-editor.js';
 import { useApp } from './context.js';
+import { FieldList } from './field-list.js';
 import type { StudioDraft } from './studio-draft.js';
 
 /** Roles × operations of one object, with the `own` row rule (Phase 7/06). */
@@ -109,6 +111,8 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
   const [name, setName] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  // Kept here: a line starts over with every change.
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   const wf = workflowOf(d.text ?? '', lang, d.diagnostics);
   const selects = fields.filter((f) => f.type === 'select');
   const optionsOf = (f: FieldRow) => (f.settings['options'] ?? '').split('|').filter(Boolean);
@@ -201,6 +205,9 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
                     wf={wf}
                     tr={tr}
                     roles={model.app.roles}
+                    fields={fields.map((f) => f.name)}
+                    open={opened[tr.name] ?? false}
+                    onOpen={(o) => setOpened((x) => ({ ...x, [tr.name]: o }))}
                     onOps={d.add}
                   />
                 ))}
@@ -281,117 +288,241 @@ function TransitionLine({
   wf,
   tr,
   roles,
+  fields,
+  open,
+  onOpen,
   onOps,
 }: {
   wf: Workflow;
   tr: Transition;
   roles: string[];
+  fields: string[];
+  /** Whether the conditions below the line show. */
+  open: boolean;
+  onOpen: (open: boolean) => void;
   onOps: StudioDraft['add'];
 }) {
   const { lang } = useApp();
   const edit = (e: Parameters<typeof transitionOps>[1]) => onOps(transitionOps(tr, e, lang));
+  const count = (tr.if ? 1 : 0) + tr.require.length + tr.set.length;
   return (
-    <tr className="border-t border-border align-top">
-      <td className="py-1 pr-2">
-        <p className="font-mono">{tr.name}</p>
+    <>
+      <tr className="border-t border-border align-top">
+        <td className="py-1 pr-2">
+          <p className="font-mono">{tr.name}</p>
+          <Input
+            aria-label={`${tr.name} ${t('studio.label', lang)}`}
+            defaultValue={tr.label}
+            onBlur={(e) => edit({ label: e.target.value })}
+            className="w-36"
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`${tr.name} ${t('studio.conditions', lang)}`}
+            aria-expanded={open}
+            onClick={() => onOpen(!open)}
+          >
+            {t('studio.conditions', lang)}
+            {count ? ` (${count})` : ''}
+          </Button>
+          {tr.problems.map((p, i) => (
+            <p key={i} className="text-xs text-danger">
+              {p.code} {p.message}
+            </p>
+          ))}
+        </td>
+        <td className="py-1 pr-2">
+          <div className="flex flex-col">
+            {wf.states.map((s) => (
+              <label key={s} className="flex items-center gap-1">
+                <Checkbox
+                  aria-label={`${tr.name} from ${s}`}
+                  checked={tr.from.includes(s)}
+                  onCheckedChange={(v) =>
+                    edit({
+                      from: wf.states.filter((x) => (x === s ? v === true : tr.from.includes(x))),
+                    })
+                  }
+                />
+                {s}
+              </label>
+            ))}
+          </div>
+        </td>
+        <td className="py-1 pr-2">
+          <NativeSelect
+            aria-label={`${tr.name} ${t('studio.to', lang)}`}
+            value={tr.to}
+            onChange={(e) => edit({ to: e.target.value })}
+            className="w-32"
+          >
+            {wf.states.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </NativeSelect>
+        </td>
+        <td className="py-1 pr-2">
+          <div className="flex flex-col">
+            {roles.map((r) => (
+              <label key={r} className="flex items-center gap-1">
+                <Checkbox
+                  aria-label={`${tr.name} role ${r}`}
+                  checked={tr.roles.includes(r)}
+                  onCheckedChange={(v) =>
+                    edit({
+                      roles: roles.filter((x) => (x === r ? v === true : tr.roles.includes(x))),
+                    })
+                  }
+                />
+                {r}
+              </label>
+            ))}
+            {tr.roles.length ? null : (
+              <span className="text-xs text-muted">{t('studio.rolesDefault', lang)}</span>
+            )}
+          </div>
+        </td>
+        <td className="py-1 pr-2">
+          <Input
+            aria-label={`${tr.name} ${t('studio.notify', lang)}`}
+            defaultValue={tr.notify.map((n) => `${n.to}: ${n.title}`).join('; ')}
+            placeholder="approver: {record_name} needs approval"
+            onBlur={(e) =>
+              edit({
+                notify: e.target.value
+                  .split(';')
+                  .map((x) => x.trim())
+                  .filter(Boolean)
+                  .map((x) => {
+                    const i = x.indexOf(':');
+                    return i < 0
+                      ? { to: x, title: '' }
+                      : { to: x.slice(0, i).trim(), title: x.slice(i + 1).trim() };
+                  }),
+              })
+            }
+            className="w-64"
+          />
+        </td>
+        <td className="py-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`${tr.name} ${t('studio.remove', lang)}`}
+            onClick={() => onOps(removeTransitionOps(wf, tr.name))}
+          >
+            ×
+          </Button>
+        </td>
+      </tr>
+      {open ? (
+        <tr>
+          <td colSpan={6} className="pb-2">
+            <Conditions tr={tr} fields={fields} onEdit={edit} />
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+}
+
+/** What a transition needs before it runs, and the fields it writes (faz-19/03a). */
+function Conditions({
+  tr,
+  fields,
+  onEdit,
+}: {
+  tr: Transition;
+  fields: string[];
+  onEdit: (e: TransitionEdit) => void;
+}) {
+  const { lang } = useApp();
+  const [field, setField] = useState('');
+  const [value, setValue] = useState('');
+  return (
+    <div className="flex flex-wrap items-start gap-6 rounded-sd-sm bg-surface-2 p-2">
+      <label className="flex flex-col gap-1">
+        <span className="font-medium">{t('studio.if', lang)}</span>
         <Input
-          aria-label={`${tr.name} ${t('studio.label', lang)}`}
-          defaultValue={tr.label}
-          onBlur={(e) => edit({ label: e.target.value })}
-          className="w-36"
-        />
-        {tr.problems.map((p, i) => (
-          <p key={i} className="text-xs text-danger">
-            {p.code} {p.message}
-          </p>
-        ))}
-      </td>
-      <td className="py-1 pr-2">
-        <div className="flex flex-col">
-          {wf.states.map((s) => (
-            <label key={s} className="flex items-center gap-1">
-              <Checkbox
-                aria-label={`${tr.name} from ${s}`}
-                checked={tr.from.includes(s)}
-                onCheckedChange={(v) =>
-                  edit({
-                    from: wf.states.filter((x) => (x === s ? v === true : tr.from.includes(x))),
-                  })
-                }
-              />
-              {s}
-            </label>
-          ))}
-        </div>
-      </td>
-      <td className="py-1 pr-2">
-        <NativeSelect
-          aria-label={`${tr.name} ${t('studio.to', lang)}`}
-          value={tr.to}
-          onChange={(e) => edit({ to: e.target.value })}
-          className="w-32"
-        >
-          {wf.states.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </NativeSelect>
-      </td>
-      <td className="py-1 pr-2">
-        <div className="flex flex-col">
-          {roles.map((r) => (
-            <label key={r} className="flex items-center gap-1">
-              <Checkbox
-                aria-label={`${tr.name} role ${r}`}
-                checked={tr.roles.includes(r)}
-                onCheckedChange={(v) =>
-                  edit({
-                    roles: roles.filter((x) => (x === r ? v === true : tr.roles.includes(x))),
-                  })
-                }
-              />
-              {r}
-            </label>
-          ))}
-          {tr.roles.length ? null : (
-            <span className="text-xs text-muted">{t('studio.rolesDefault', lang)}</span>
-          )}
-        </div>
-      </td>
-      <td className="py-1 pr-2">
-        <Input
-          aria-label={`${tr.name} ${t('studio.notify', lang)}`}
-          defaultValue={tr.notify.map((n) => `${n.to}: ${n.title}`).join('; ')}
-          placeholder="approver: {record_name} needs approval"
-          onBlur={(e) =>
-            edit({
-              notify: e.target.value
-                .split(';')
-                .map((x) => x.trim())
-                .filter(Boolean)
-                .map((x) => {
-                  const i = x.indexOf(':');
-                  return i < 0
-                    ? { to: x, title: '' }
-                    : { to: x.slice(0, i).trim(), title: x.slice(i + 1).trim() };
-                }),
-            })
-          }
+          aria-label={`${tr.name} ${t('studio.if', lang)}`}
+          defaultValue={tr.if}
+          placeholder="total > 0"
+          onBlur={(e) => onEdit({ if: e.target.value })}
           className="w-64"
         />
-      </td>
-      <td className="py-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`${tr.name} ${t('studio.remove', lang)}`}
-          onClick={() => onOps(removeTransitionOps(wf, tr.name))}
-        >
-          ×
-        </Button>
-      </td>
-    </tr>
+      </label>
+      <FieldList
+        label={t('studio.require', lang)}
+        name={`${tr.name} ${t('studio.require', lang)}`}
+        addLabel={t('studio.addRequire', lang)}
+        items={tr.require}
+        fields={fields}
+        ordered={false}
+        onChange={(require) => onEdit({ require })}
+      />
+      <div
+        role="group"
+        aria-label={`${tr.name} ${t('studio.sets', lang)}`}
+        className="flex flex-col gap-1"
+      >
+        <p className="font-medium">{t('studio.sets', lang)}</p>
+        {tr.set.map((x) => (
+          <div key={x.field} className="flex items-center gap-2">
+            <span className="w-40 font-mono">{x.field}</span>
+            <Input
+              aria-label={`${x.field} ${t('studio.setValue', lang)}`}
+              defaultValue={x.value}
+              onBlur={(e) => onEdit({ set: { field: x.field, value: e.target.value } })}
+              className="w-56"
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`${x.field} ${t('studio.remove', lang)}`}
+              onClick={() => onEdit({ set: { field: x.field, value: '' } })}
+            >
+              ×
+            </Button>
+          </div>
+        ))}
+        <div className="flex items-center gap-2">
+          <NativeSelect
+            aria-label={t('studio.setField', lang)}
+            value={field}
+            onChange={(e) => setField(e.target.value)}
+            className="w-40"
+          >
+            <option value="">{t('studio.setField', lang)}</option>
+            {fields
+              .filter((f) => !tr.set.some((x) => x.field === f))
+              .map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+          </NativeSelect>
+          <Input
+            aria-label={t('studio.setValue', lang)}
+            placeholder="now(), $user"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className="w-56"
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!field || !value.trim()}
+            className="shrink-0 whitespace-nowrap"
+            onClick={() => onEdit({ set: { field, value } })}
+          >
+            {t('studio.addSet', lang)}
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }
 

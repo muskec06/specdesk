@@ -293,6 +293,154 @@ export const newLayoutOps = (view: string, fields: string[]): PatchOp[] => [
   { at: `views.${view}.layout`, set: [{ fields }] },
 ];
 
+/** When a form field shows and must be filled (faz-19/03a). */
+export interface FormRule {
+  field: string;
+  showIf: string;
+  requireIf: string;
+}
+
+export function formRules(source: string, view: string): FormRule[] {
+  const rules = parseDocument(source).getIn(['views', view, 'rules'], true);
+  if (!isMap(rules)) return [];
+  return rules.items.map((p) => {
+    const v = isMap(p.value) ? p.value : undefined;
+    return {
+      field: text(p.key),
+      showIf: text(v?.get('show_if', true)),
+      requireIf: text(v?.get('require_if', true)),
+    };
+  });
+}
+
+/** Ops that change the rule of `field` (or add it); a rule with no condition goes away. */
+export function ruleOps(
+  view: string,
+  rules: FormRule[],
+  field: string,
+  next: { showIf?: string; requireIf?: string },
+): PatchOp[] | string {
+  if (!field) return 'pick a field for the rule';
+  const at = `views.${view}.rules`;
+  const cur = rules.find((r) => r.field === field);
+  const show = (next.showIf ?? cur?.showIf ?? '').trim();
+  const need = (next.requireIf ?? cur?.requireIf ?? '').trim();
+  if (!show && !need) {
+    if (!cur) return 'write when the rule applies, like status=approved';
+    return [{ at: rules.length > 1 ? `${at}.${field}` : at, remove: true }];
+  }
+  if (!cur)
+    return [
+      {
+        at: `${at}.${field}`,
+        set: { ...(show ? { show_if: show } : {}), ...(need ? { require_if: need } : {}) },
+      },
+    ];
+  return (
+    [
+      ['show_if', show, cur.showIf],
+      ['require_if', need, cur.requireIf],
+    ] as const
+  )
+    .filter(([, v, was]) => v !== was)
+    .map(([k, v]) => {
+      const key = `${at}.${field}.${k}`;
+      return v ? { at: key, set: v } : { at: key, remove: true };
+    });
+}
+
+/** Which records a related list shows: those that link here, or that link where this one does. */
+export interface RelatedLink {
+  object: string;
+  linkField: string;
+  /** Link field of this object with the same target (D-194); '' when the list links here. */
+  match: string;
+}
+export interface RelatedRow extends RelatedLink {
+  columns: string[];
+  sort: string;
+}
+
+export function relatedLists(source: string, view: string): RelatedRow[] {
+  const rel = parseDocument(source).getIn(['views', view, 'related'], true);
+  if (!isSeq(rel)) return [];
+  return rel.items.map((item) => {
+    const get = (k: string) => (isMap(item) ? item.get(k, true) : undefined);
+    const cols = get('columns');
+    return {
+      object: text(get('object')),
+      linkField: text(get('link_field')),
+      match: text(get('match')),
+      columns: isSeq(cols) ? cols.items.map((c) => text(c)).filter(Boolean) : [],
+      sort: text(get('sort')),
+    };
+  });
+}
+
+/** Every related list `object` can have and does not: links here first, then the same target. */
+export function relatedChoices(
+  object: string,
+  links: { name: string; to: string }[],
+  objects: { name: string; fields: { name: string; type: string; to?: string }[] }[],
+  taken: RelatedLink[],
+): RelatedLink[] {
+  const here: RelatedLink[] = [];
+  const same: RelatedLink[] = [];
+  for (const o of objects)
+    for (const f of o.fields) {
+      if (f.type !== 'link') continue;
+      if (f.to === object) here.push({ object: o.name, linkField: f.name, match: '' });
+      // Everything links to users: such lists say little.
+      if (f.to === 'user') continue;
+      for (const l of links)
+        if (l.to === f.to) same.push({ object: o.name, linkField: f.name, match: l.name });
+    }
+  return [...here, ...same].filter(
+    (c) =>
+      !taken.some(
+        (x) => x.object === c.object && x.linkField === c.linkField && x.match === c.match,
+      ),
+  );
+}
+
+export const addRelatedOps = (view: string, lists: RelatedRow[], c: RelatedLink): PatchOp[] => {
+  const set = { object: c.object, link_field: c.linkField, ...(c.match ? { match: c.match } : {}) };
+  return [
+    lists.length
+      ? { at: `views.${view}.related.-`, set }
+      : { at: `views.${view}.related`, set: [set] },
+  ];
+};
+
+/** Ops that change the columns or the sort of related list `i`. */
+export function relatedOps(
+  view: string,
+  i: number,
+  cur: RelatedRow,
+  next: { columns?: string[]; sort?: string },
+): PatchOp[] {
+  const at = `views.${view}.related.${i}`;
+  const ops: PatchOp[] = [];
+  if (next.columns && next.columns.join(',') !== cur.columns.join(','))
+    ops.push(
+      next.columns.length
+        ? { at: `${at}.columns`, set: next.columns }
+        : { at: `${at}.columns`, remove: true },
+    );
+  const sort = next.sort?.trim();
+  if (sort !== undefined && sort !== cur.sort)
+    ops.push(sort ? { at: `${at}.sort`, set: sort } : { at: `${at}.sort`, remove: true });
+  return ops;
+}
+
+export const removeRelatedOps = (view: string, lists: RelatedRow[], i: number): PatchOp[] => [
+  { at: `views.${view}.related${lists.length > 1 ? `.${i}` : ''}`, remove: true },
+];
+
+export const moveRelatedOps = (view: string, i: number, by: number): PatchOp[] => [
+  { at: `views.${view}.related.${i}`, move: by },
+];
+
 export interface KanbanSettings {
   groupBy: string;
   card: string[];
@@ -465,6 +613,8 @@ export interface OpenView {
   name: string;
   list?: ListSettings;
   form?: FormSection[];
+  rules?: FormRule[];
+  related?: RelatedRow[];
   kanban?: KanbanSettings;
   report?: ReportSettings;
 }
@@ -472,7 +622,13 @@ export interface OpenView {
 /** Settings of view `name` by its type, for the text form. */
 export function openView(source: string, name: string, type: string, lang: Lang = 'en'): OpenView {
   if (type === 'list') return { name, list: listSettings(source, name) };
-  if (type === 'form') return { name, form: formLayout(source, name, lang) ?? [] };
+  if (type === 'form')
+    return {
+      name,
+      form: formLayout(source, name, lang) ?? [],
+      rules: formRules(source, name),
+      related: relatedLists(source, name),
+    };
   if (type === 'kanban') return { name, kanban: kanbanSettings(source, name) };
   if (type === 'report') return { name, report: reportSettings(source, name) };
   return { name };
@@ -507,6 +663,16 @@ export function renderViews(
         lines.push(`    ${s.kind}${name} (${cols} col): ${s.fields.join(', ')}`);
       }
     }
+    for (const x of open?.rules ?? [])
+      lines.push(
+        `    rule ${x.field}:${x.showIf ? ` show if ${x.showIf}` : ''}${x.requireIf ? ` require if ${x.requireIf}` : ''}`,
+      );
+    for (const x of open?.related ?? [])
+      lines.push(
+        `    related ${x.object} by ${x.linkField}${x.match ? ` = ${x.match}` : ''}${
+          x.columns.length ? `: ${x.columns.join(', ')}` : ''
+        }${x.sort ? ` sort ${x.sort}` : ''}`,
+      );
     if (open?.kanban) {
       const k = open.kanban;
       lines.push(`    group by: ${k.groupBy}`);

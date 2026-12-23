@@ -45,7 +45,10 @@ export const hasColumn = (type: string, key: 'unique' | 'default'): boolean =>
   type !== 'table' && !(key === 'default' && (type === 'link' || type === 'attachment'));
 
 /** Settings keys of a field type, in display order. */
-export const settingsOf = (type: string): string[] =>
+export const settingsOf = (type: string, column = false): string[] =>
+  // Components show top-level fields only.
+  allSettings(type).filter((k) => !(column && k === 'widget'));
+const allSettings = (type: string): string[] =>
   type === 'table'
     ? [...SHOW_SETTINGS, ...ROLE_SETTINGS]
     : type === 'attachment'
@@ -93,6 +96,12 @@ export function labelOps(at: string, cur: LabelText, value: string, lang: Lang):
 
 export interface FieldRow extends LabelText {
   name: string;
+  /** Where the field is in the file: `fields.lines.fields.qty`. */
+  path: string;
+  /** Name with its table's: `lines.qty`. */
+  ref: string;
+  /** Columns of a child table. */
+  children: FieldRow[];
   type: string;
   required: boolean;
   unique: boolean;
@@ -148,8 +157,18 @@ export function objectFields(
   const lc = new LineCounter();
   const doc = parseDocument(text, { lineCounter: lc });
   if (doc.errors.length) return { rows: [], error: doc.errors[0]!.message.split('\n')[0]! };
-  const fields = doc.get('fields', true);
-  if (!isMap(fields)) return { rows: [] };
+  return { rows: fieldRows(doc.get('fields', true), lc, lang, diagnostics) };
+}
+
+/** Rows of a `fields` map; those of a child table carry its row's path and ref. */
+function fieldRows(
+  fields: unknown,
+  lc: LineCounter,
+  lang: Lang,
+  diagnostics: StudioDiagnostic[],
+  table?: { path: string; ref: string },
+): FieldRow[] {
+  if (!isMap(fields)) return [];
   const rows: FieldRow[] = [];
   for (const pair of fields.items) {
     if (!isPair(pair) || !isScalar(pair.key)) continue;
@@ -163,11 +182,13 @@ export function objectFields(
     const get = (k: string) => (isMap(value) ? value.get(k, true) : undefined);
     const lbl = labelText(get('label'), lang);
     const name = String(key.toJSON());
+    const path = `${table ? `${table.path}.` : ''}fields.${name}`;
+    const ref = table ? `${table.ref}.${name}` : name;
     const type = scalarText(get('type'));
     const opts = get('options');
     const optionItems = isSeq(opts) ? (opts.toJSON() as unknown[]) : [];
     const settings: Record<string, string> = {};
-    for (const k of settingsOf(type))
+    for (const k of settingsOf(type, Boolean(table)))
       settings[k] =
         k === 'options'
           ? optionItems.map(optionValue).join('|')
@@ -179,6 +200,12 @@ export function objectFields(
             : scalarText(get(k));
     rows.push({
       name,
+      path,
+      ref,
+      children:
+        type === 'table' && !table
+          ? fieldRows(get('fields'), lc, lang, diagnostics, { path, ref })
+          : [],
       type,
       ...lbl,
       required: scalarText(get('required')) === 'true',
@@ -192,8 +219,18 @@ export function objectFields(
       problems: diagnostics.filter((d) => d.line >= line && d.line <= endLine),
     });
   }
-  return { rows };
+  return rows;
 }
+
+/** Every field with its table's columns after it. */
+export const allRows = (rows: FieldRow[]): FieldRow[] =>
+  rows.flatMap((r) => [r, ...allRows(r.children)]);
+
+/** Names the field has in `saved` refs: a column's table may be renamed in the draft. */
+export const wasSaved = (saved: Set<string>, row: FieldRow, table?: FieldRow): boolean =>
+  table
+    ? [table.name, table.renamedFrom].some((x) => saved.has(`${x}.${row.name}`))
+    : saved.has(row.name);
 
 /** A default typed for the field's type: numbers and booleans stay numbers and booleans. */
 function typedDefault(type: string, text: string): unknown {
@@ -205,7 +242,7 @@ function typedDefault(type: string, text: string): unknown {
 
 /** Patch ops that turn `row` into `row + edit` (only what changed). */
 export function editOps(row: FieldRow, edit: FieldEdit, lang: Lang = 'en'): PatchOp[] {
-  const at = (k: string) => `fields.${row.name}.${k}`;
+  const at = (k: string) => `${row.path}.${k}`;
   const ops: PatchOp[] = [];
   if (edit.type !== undefined && edit.type !== row.type)
     ops.push({ at: at('type'), set: edit.type });
@@ -227,7 +264,7 @@ export function editOps(row: FieldRow, edit: FieldEdit, lang: Lang = 'en'): Patc
 
 /** Ops for one type setting; options are `a|b|c` and keep the labels of kept values. */
 export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] {
-  const at = `fields.${row.name}.${key}`;
+  const at = `${row.path}.${key}`;
   const v = text.trim();
   if (v === (row.settings[key] ?? '')) return [];
   if (!v) return [{ at, remove: true }];
@@ -316,7 +353,7 @@ export function optionOps(
   }
   if (JSON.stringify(next) === JSON.stringify(o)) return [];
   const bare = next.label === undefined && next.tone === undefined;
-  return [{ at: `fields.${row.name}.options.${i}`, set: bare ? next.value : next }];
+  return [{ at: `${row.path}.options.${i}`, set: bare ? next.value : next }];
 }
 
 /**
@@ -333,15 +370,14 @@ export function renameOps(
   if (n === row.name) return [];
   if (!NAME_RE.test(n)) return 'use lower-case letters, digits and _ (start with a letter)';
   if (rows.some((r) => r.name === n)) return `'${n}' already exists`;
-  const ops: PatchOp[] = [{ at: `fields.${row.name}`, rename: n }];
-  if (saved && !row.renamedFrom) ops.push({ at: `fields.${n}.renamed_from`, set: row.name });
+  const ops: PatchOp[] = [{ at: row.path, rename: n }];
+  if (saved && !row.renamedFrom)
+    ops.push({ at: `${row.path.slice(0, -row.name.length)}${n}.renamed_from`, set: row.name });
   return ops;
 }
 
 /** Move a field up (-1) or down (+1). */
-export const moveOps = (row: FieldRow, by: number): PatchOp[] => [
-  { at: `fields.${row.name}`, move: by },
-];
+export const moveOps = (row: FieldRow, by: number): PatchOp[] => [{ at: row.path, move: by }];
 
 /** Object settings besides label and title field; `search` as `a|b`, `comments` '' or 'false'. */
 export const OBJECT_SETTINGS = ['icon', 'description', 'naming', 'search', 'comments'] as const;
@@ -403,32 +439,44 @@ export function headOps(
   return ops;
 }
 
-/** Ops for a new field, or a one-line problem with the name. */
-export function addFieldOps(rows: FieldRow[], name: string, type: string): PatchOp[] | string {
+/** Ops for a new field (or a column of `table`), or a one-line problem with the name. */
+export function addFieldOps(
+  rows: FieldRow[],
+  name: string,
+  type: string,
+  table?: FieldRow,
+): PatchOp[] | string {
   const n = name.trim();
   if (!NAME_RE.test(n)) return 'use lower-case letters, digits and _ (start with a letter)';
   if (rows.some((r) => r.name === n)) return `'${n}' already exists`;
-  return [{ at: `fields.${n}`, set: { type } }];
+  return [{ at: `${table ? `${table.path}.` : ''}fields.${n}`, set: { type } }];
 }
 
-export const removeFieldOps = (row: FieldRow): PatchOp[] => [
-  { at: `fields.${row.name}`, remove: true },
-];
+export const removeFieldOps = (row: FieldRow): PatchOp[] => [{ at: row.path, remove: true }];
+
+/** The field's messages that none of its columns shows. */
+export const ownProblems = (row: FieldRow): StudioDiagnostic[] =>
+  row.problems.filter((p) => !row.children.some((c) => c.problems.includes(p)));
 
 /** Text form of the field table (D-044). */
 export function renderObjectFields(rows: FieldRow[]): string {
-  const lines = ['fields:'];
+  return ['fields:', ...fieldLines(rows, '  ')].join('\n');
+}
+
+function fieldLines(rows: FieldRow[], pad: string): string[] {
+  const lines: string[] = [];
   for (const r of rows) {
     const flags = [r.required && 'required', r.unique && 'unique'].filter(Boolean).join(' ');
     lines.push(
-      `  ${r.name}: ${r.type || '?'}${r.label ? ` "${r.label}"` : ''}${flags ? ` ${flags}` : ''}${
+      `${pad}${r.name}: ${r.type || '?'}${r.label ? ` "${r.label}"` : ''}${flags ? ` ${flags}` : ''}${
         r.default ? ` default=${r.default}` : ''
       }${Object.entries(r.settings)
         .filter(([, v]) => v)
         .map(([k, v]) => ` ${k}=${v}`)
         .join('')}${r.renamedFrom ? ` (was ${r.renamedFrom})` : ''}`,
     );
-    for (const p of r.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
+    lines.push(...fieldLines(r.children, `${pad}  `));
+    for (const p of ownProblems(r)) lines.push(`${pad}  ! ${p.line} ${p.code} ${p.message}`);
   }
-  return lines.join('\n');
+  return lines;
 }
