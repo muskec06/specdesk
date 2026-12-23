@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02a-trash-api
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02b-trash-ui
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-21-ara.md](reports/2026-12-23-faz-21-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
@@ -43,7 +43,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-look-base](steps/faz-21/01b-look-base.md) | done | 0fd1d37 |
 | [01c-look-records](steps/faz-21/01c-look-records.md) | done | e3095b0 |
 | [01d-look-dashboard](steps/faz-21/01d-look-dashboard.md) | done | 4144010 |
-| [02a-trash-api](steps/faz-21/02a-trash-api.md) | pending | |
+| [02a-trash-api](steps/faz-21/02a-trash-api.md) | done | fbd9e1d |
 | [02b-trash-ui](steps/faz-21/02b-trash-ui.md) | pending | |
 | [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | pending | |
 | [04-public-forms](steps/faz-21/04-public-forms.md) | pending | |
@@ -51,6 +51,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/02a — done (fbd9e1d)
+
+- Has: `records.restore`, `list({deleted: true})` (core data/records.ts), `purgeDeleted`/`purgeJob` (data/trash.ts), `keep_deleted` in app.yaml, hook `after_restore`, audit action and timeline kind `restore`
+- Next step uses: `GET /<object>/_deleted` (list filters; rows with `deleted_at`, `deleted_by` = user id), `POST /<object>/<id>/_restore` → the record, or 422 with DV023/DV024 issues; live event action `restore`
+- Run: `npx vitest run packages/server/src/trash.test.ts` (also on PostgreSQL with SPECDESK_TEST_DATABASE_URL)
+- Decision: D-227 (files stay with a deleted record; restored as it was)
+- Open: two deleted records that link to each other are never purged; `serve --demo` runs no jobs; 334 of 340 KB used, 02b must trim first
 
 ### faz-21/01d — done (4144010)
 
@@ -67,14 +75,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-visual.mjs` (pictures in visual-out/)
 - Decision: D-225
 - Open: date inputs still show the browser's own format; 333 of 340 KB used, so 01d has about 6 KB
-
-### faz-21/01b — done (0fd1d37)
-
-- Has: accent sidebar (packages/spec/src/theme.ts `navTokens`, `theme.sidebar: light`), `sd-card`/`sd-raised`/`sd-solid`/`shadow-pop` in tokens.css, `BrandMark` (components/logo.tsx), account at the foot of the menu (shell.tsx), two-part sign-in (auth-page.tsx)
-- Next step uses: `sd-card` for every surface, tones of statuses (`tone` in the model), form.tsx header, list.tsx, kanban cards
-- Run: `node scripts/ui-visual.mjs` (pictures in visual-out/)
-- Decision: D-224
-- Open: 332 of 340 KB used, so 01c and 01d have about 8 KB; the user has yet to say whether the direction is right
 
 ## Tried and dropped
 - (none)
