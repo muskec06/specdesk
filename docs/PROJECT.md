@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–19 done, Phase 20 in docs/steps/faz-20)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–20 done, Phase 21 in docs/steps/faz-21)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -119,7 +119,12 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   YAML; a loan app takes 118 actions and no file; evals pass as before.
 - **Phase 20 — People and daily use (D-213):** an admin adds colleagues in the app, builders see an
   app as each role, selects sort by their options, a field for several choices, fewer steps in the
-  studio. Still candidates: offline drafts, release 0.3 (once docs/RELEASE.md decisions are made).
+  studio. Result: people are added and tried out as a role in the app; the loan app takes 82 actions
+  with its people instead of 128; the helpdesk build passes with 62 calls.
+- **Phase 21 — Everyday records (D-221):** copy a record, bring back a deleted one, reports by
+  email, forms for people without an account, the last typed settings of the studio. Still
+  candidates: offline drafts, tree and Gantt views, release 0.3 (once docs/RELEASE.md decisions are
+  made).
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

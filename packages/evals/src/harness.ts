@@ -190,9 +190,14 @@ export async function runCheck(
     ...(missing.length ? [`missing: ${missing.join(', ')}`] : []),
     ...(found.length ? [`unexpected: ${found.join(', ')}`] : []),
   ];
+  if ('render' in c && c.in_order && !missing.length) {
+    const at = c.contains.map((s) => text.indexOf(s));
+    if (at.some((x, i) => i > 0 && x <= at[i - 1]!))
+      detail.push(`not in order: ${c.contains.join(', ')}`);
+  }
   return {
     check: name,
-    passed: missing.length === 0 && found.length === 0,
+    passed: detail.length === 0,
     detail: detail.length ? detail.join('; ') : 'all found',
   };
 }

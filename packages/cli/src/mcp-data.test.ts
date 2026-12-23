@@ -83,6 +83,17 @@ describe('specdesk mcp (database and data tools)', () => {
       "tag.tag_name DV001 'tag_name' is required",
     );
 
+    // What a tool does not know or do is refused, not dropped in silence (faz-20/06).
+    const cold = { op: 'insert', object: 'tag', values: { tag_name: 'cold' } };
+    expect((await call('data', { ...cold, dry_run: true })).text).toContain(
+      'dry_run works with import only; nothing done',
+    );
+    const typo = await call('data', { ...cold, dryrun: true });
+    expect(typo.error).toBe(true);
+    expect(typo.text).toMatch(/unknown argument 'dryrun' \(arguments: op, object, .*nothing done/);
+    expect((await call('db_plan', { x: 1 })).text).toContain('(arguments: allow_destructive)');
+    expect((await call('data', { op: 'list', object: 'tag' })).text).not.toContain('cold');
+
     const csv = 'tag_name\nhot\ncold\n';
     expect((await call('data', { op: 'import', object: 'tag', csv, dry_run: true })).text).toBe(
       'dry run ok: 2 row(s), 2 to insert, 0 to update; nothing written',

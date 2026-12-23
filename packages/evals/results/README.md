@@ -385,3 +385,42 @@ Fixed after round 1:
 
 Seen in both workflow runs that failed a call: `fields:` in a form view. With the new hint the next
 write passed (before: a second wrong shape, then a third write).
+
+## 2026-12-23 — after phase 20 (faz-20/06)
+
+New since the last run: selects sort by the place of their options, the field type `multiselect`,
+`roles` on pages. Same prompts, limits and token measure; one round, scored before the fixes below.
+New task: `choices-order` (a priority list sorted highest first, a field for several choices with a
+list that filters on it, a page for one role). Cells: calls / tool errors / tokens. Files:
+`2026-12-23-haiku-subagent-phase20.jsonl`, `2026-12-23-helpdesk-build-phase20.jsonl`.
+
+| Haiku, task | faz-19/05, round 2 | faz-20/06 |
+| --- | --- | --- |
+| add-field | pass 7 / 0 / 18.2k | pass 6 / 0 / 9.6k |
+| add-package | pass 8 / 0 / 11.8k | pass 7 / 0 / 13.7k |
+| computed-total | pass 7 / 0 / 12.4k | pass 9 / 3 / 13.8k |
+| hook-rule | pass 8 / 2 / 12.1k | pass 7 / 1 / 11.3k |
+| studio-extend | pass 9 / 0 / 11.2k | pass 9 / 0 / 12.6k |
+| workflow-notify | pass 11 / 2 / 17.5k | pass 8 / 2 / 13.6k |
+| **six tasks** | 6/6 · 50 / 4 / 83k | 6/6 · 46 / 6 / 75k |
+| tones-offline | pass 10 / 0 / 16.8k | pass 8 / 0 / 17.0k |
+| choices-order (new) | | pass 12 / 1 / 22.5k |
+
+| Sonnet, helpdesk build | checks | calls | tool errors | tokens |
+| --- | --- | --- | --- | --- |
+| faz-17/04c2 | 27/27 | 59 | 5 | 59584 |
+| faz-19/05 | 27/27 | 70 | 5 | 68153 |
+| faz-20/06 | 27/27 | 62 | 3 | 61861 |
+
+Every run passes. One run per cell: differences of a few calls are within the usual spread. The
+helpdesk needed no computed rank for "most urgent first" this time and used `multiselect` for tags.
+Its report tells of a real fault: `data` ignored `dry_run` on insert and transition, so two trial
+calls wrote. The checks did not see it.
+
+Fixed after the round (not measured again):
+
+- An argument a tool does not know is refused with the list of its arguments; before, it was dropped
+  in silence. `dry_run` on anything but an import is refused too.
+- `spec_patch` starts a views file that is not there yet (choices-order lost a call).
+- A role `app.yaml` does not declare: the hint lists the declared ones (computed-total, two calls).
+- A link `filter` written as a map: the hint shows the text form (helpdesk, one call).

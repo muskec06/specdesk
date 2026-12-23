@@ -1,0 +1,38 @@
+task: choices-order
+brief: |
+  Deals need a priority: low, normal or high, starting at normal. They also need the channels we
+  reach the customer through: any number of phone, email and visit. Add two lists of deals: one
+  named `urgent` with the highest priority first, and one named `visits` with only the deals that
+  have visit among their channels; both show the name, the priority and the channels. Add a role
+  `manager` who may do everything with deals, and a page `targets` that only managers see, with
+  the number of deals. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 16 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: objects/deal.yaml
+    contains: ['type: multiselect']
+  - file: views/_app.yaml
+    contains: ['roles:', 'manager']
+  - data:
+      op: insert
+      object: deal
+      values: { deal_name: Aaa Low, priority: low, channels: [phone] }
+  - data:
+      op: insert
+      object: deal
+      values: { deal_name: Zzz High, priority: high, channels: [email, visit] }
+  - render: /deal/views/urgent
+    contains: ['Zzz High', 'Aaa Low']
+    in_order: true
+  - render: /deal/views/visits
+    contains: ['Zzz High']
+    absent: ['Aaa Low']
+  - render: /p/targets
+    as: manager
+    contains: ['2']
+  - render: /
+    as: sales
+    contains: ['Deal']
+    absent: ['Targets']

@@ -33,6 +33,8 @@ const check = z.union([
     render: z.string(),
     as: z.string().optional(),
     contains: z.array(z.string()).min(1),
+    /** The texts of `contains` follow each other in the screen. */
+    in_order: z.boolean().optional(),
     /** Texts that must not appear (faz-15/05b). */
     absent: z.array(z.string()).optional(),
   }),

@@ -92,9 +92,34 @@ export function objectsText(model: SpecModel, name?: string): CliResult {
   };
 }
 
+/**
+ * Refuses arguments a tool does not know. The SDK drops them in silence, so an agent that sent
+ * a misspelled `dry_run` wrote for real (faz-20/06). The tool list stays as short as before.
+ */
+function strictArguments(server: McpServer): McpServer {
+  const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  const strict = (name: string, config: { inputSchema?: z.ZodRawShape }, cb: unknown) => {
+    const shape = config.inputSchema ?? {};
+    const known = Object.keys(shape).join(', ') || 'none';
+    const inputSchema = z
+      .strictObject(shape, {
+        error: (i) =>
+          i.code === 'unrecognized_keys'
+            ? `unknown argument ${i.keys.map((k) => `'${k}'`).join(', ')} (arguments: ${known}); nothing done`
+            : undefined,
+      })
+      .meta({ additionalProperties: undefined });
+    return register(name, { ...config, inputSchema }, cb);
+  };
+  server.registerTool = strict as unknown as McpServer['registerTool'];
+  return server;
+}
+
 /** Builds the MCP server; `run` is the CLI entry (passed in to avoid an import cycle). */
 export function createMcpServer(opts: McpOptions, run: Run, version: string): McpServer {
-  const server = new McpServer({ name: 'specdesk', version }, { instructions: guide() });
+  const server = strictArguments(
+    new McpServer({ name: 'specdesk', version }, { instructions: guide() }),
+  );
   const { dir } = opts;
   const text = (r: CliResult) => toolText(r, dir);
   const pending = pendingNote(opts, run);

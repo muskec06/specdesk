@@ -430,10 +430,18 @@ export function registerWriteTools(
     async ({ path, ops, dry_run }) => {
       const file = appFile(dir, path, SPEC_PATH, specKinds);
       if (typeof file !== 'string') return text(file);
-      if (!existsSync(file))
+      // A views file that is not there yet has nothing in it: a patch starts it (faz-20/06).
+      const views = /^views\/([a-z][a-z0-9_]*|_app)\.yaml$/.exec(path)?.[1];
+      const isNew = !existsSync(file);
+      if (isNew && !views)
         return text(fail(`'${path}' does not exist`, 'create it with spec_write'));
       const log: string[] = [];
-      const next = patchYaml(await readFile(file, 'utf8'), ops as PatchOp[], log);
+      const old = isNew
+        ? views === '_app'
+          ? ''
+          : `object: ${views}\n`
+        : await readFile(file, 'utf8');
+      const next = patchYaml(old, ops as PatchOp[], log);
       if (typeof next !== 'string') return text(next);
       const r = await writeAndCheck(dir, file, next, dry_run ?? false);
       const out = { ...r, stdout: `${log.join('\n')}\n${r.stdout}` };

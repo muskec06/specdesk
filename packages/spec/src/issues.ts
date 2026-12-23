@@ -9,6 +9,7 @@ const SHAPE_HINTS: Record<string, string> = {
   transitions: '<name>: { from: <state>, to: <state>, roles: [..] }',
   layout: '[{ section: <label>, fields: [..] }]',
   notify: '[{ to: <role>, title: "text {field}" }]',
+  filter: 'write it as text: status=open&customer={customer}',
 };
 
 function lastKey(path: readonly PathSeg[]): string {

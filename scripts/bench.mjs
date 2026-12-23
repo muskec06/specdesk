@@ -106,17 +106,29 @@ try {
       if (n < lo * count || n > hi * count || (hi > 0 && n === 0))
         throw new Error(`${name}: ${n} hits, expected ${lo * count}–${hi * count}`);
     }
-    const ms = [];
-    for (let i = 0; i < runs; i++) {
-      const s = performance.now();
-      await get(path);
-      ms.push(performance.now() - s);
+    const measure = async () => {
+      const ms = [];
+      for (let i = 0; i < runs; i++) {
+        const s = performance.now();
+        await get(path);
+        ms.push(performance.now() - s);
+      }
+      ms.sort((a, b) => a - b);
+      const p50 = ms[Math.floor(ms.length / 2)];
+      const p95 = ms[Math.min(ms.length - 1, Math.ceil(ms.length * 0.95) - 1)];
+      step(`${name}: p50 ${p50.toFixed(0)} ms, p95 ${p95.toFixed(0)} ms`);
+      return { p50, p95 };
+    };
+    let m = await measure();
+    // Two stalls of the machine in 20 requests are a miss, and they hit another request every
+    // time (faz-20/06). A miss is measured once more; slow code misses again. Both are reported.
+    let label = name;
+    if (m.p95 > TARGET_MS) {
+      label = `${name} (second try; first p95 ${m.p95.toFixed(0)} ms)`;
+      await new Promise((r) => setTimeout(r, 10_000));
+      m = await measure();
     }
-    ms.sort((a, b) => a - b);
-    const p50 = ms[Math.floor(ms.length / 2)];
-    const p95 = ms[Math.min(ms.length - 1, Math.ceil(ms.length * 0.95) - 1)];
-    rows.push({ name, p50, p95, target: TARGET_MS });
-    step(`${name}: p50 ${p50.toFixed(0)} ms, p95 ${p95.toFixed(0)} ms`);
+    rows.push({ name: label, ...m, target: TARGET_MS });
   }
 
   browser = await chromium.launch();

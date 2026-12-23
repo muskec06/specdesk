@@ -185,6 +185,9 @@ Phase 20 (people and daily use):
 - Studio: options, defaults, field roles, searched fields, copied fields, notifications, block
   fields and measures (with conditions and shares) are picked instead of typed. An option's
   value can change until it is saved; after that its label can.
+- MCP tools refuse an argument they do not know, and `data` refuses `dry_run` on anything but an
+  import; both were ignored in silence, so a trial insert wrote. `spec_patch` starts a views file
+  that is not there yet.
 - The web app is 11 KB smaller (gzip) without TanStack Table, which only kept the selected rows.
 - Fixed: on PostgreSQL a `multiple` attachment field could not be written (PGlite could).
 

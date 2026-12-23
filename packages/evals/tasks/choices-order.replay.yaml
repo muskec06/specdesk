@@ -1,0 +1,39 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops: [{ at: roles, set: [sales, manager] }]
+- tool: spec_patch
+  args:
+    path: objects/deal.yaml
+    ops:
+      - {
+          at: fields.priority,
+          set: { type: select, options: [low, normal, high], default: normal },
+        }
+      - { at: fields.channels, set: { type: multiselect, options: [phone, email, visit] } }
+      - { at: permissions.manager, set: all }
+- tool: spec_write
+  args:
+    path: views/deal.yaml
+    yaml: |
+      object: deal
+      views:
+        urgent:
+          type: list
+          columns: [deal_name, priority, channels]
+          sort: -priority
+        visits:
+          type: list
+          columns: [deal_name, priority, channels]
+          filter: channels[has]=visit
+- tool: spec_write
+  args:
+    path: views/_app.yaml
+    yaml: |
+      pages:
+        targets:
+          type: dashboard
+          roles: [manager]
+          blocks:
+            - kpi: { object: deal, measure: count, label: Deals }
+- tool: db_apply

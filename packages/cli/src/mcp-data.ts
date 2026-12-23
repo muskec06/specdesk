@@ -274,6 +274,9 @@ async function dataCall(
       `unknown object '${a.object}'`,
       `objects: ${model.objects.map((x) => x.name).join(', ')}`,
     );
+  // Said out loud, or the write would be a real one (faz-20/06).
+  if (a.dry_run && a.op !== 'import')
+    return fail('dry_run works with import only; nothing done', `leave it out to ${a.op}`);
   if (a.op === 'import' && !a.csv)
     return fail('import needs csv', 'header row, then one row per record');
   if (a.op !== 'list' && a.op !== 'insert' && a.op !== 'import' && !a.id)

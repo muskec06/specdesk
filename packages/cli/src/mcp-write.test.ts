@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -96,6 +96,21 @@ describe('specdesk mcp (write tools)', () => {
       ops: [{ at: 'a', set: 1 }],
     });
     expect(missing.text).toContain('create it with spec_write');
+  });
+
+  it('spec_patch starts a views file that is not there yet (faz-20/06)', async () => {
+    await call('spec_write', { path: 'objects/tag.yaml', yaml: TAG });
+    const path = 'views/tag.yaml';
+    const ops = [{ at: 'views.short', set: { type: 'list', columns: ['tag_name'] } }];
+    await call('spec_patch', { path, ops, dry_run: true });
+    expect(existsSync(join(dir, path))).toBe(false);
+    const r = await call('spec_patch', { path, ops });
+    expect(r.error).toBe(false);
+    expect(read(path)).toMatch(/^object: tag\nviews:\n {2}short:/);
+    await call('spec_write', { path, yaml: '' });
+    expect(patchYaml('', [{ at: 'pages.a.type', set: 'page' }])).toBe(
+      'pages:\n  a:\n    type: page\n',
+    );
   });
 
   it('hook_write refuses syntax errors with lines, then checks exports', async () => {
