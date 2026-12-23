@@ -5,7 +5,7 @@ import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t, type MessageKey } from '../i18n.js';
-import { modelRows, objectFields } from '../model/object-editor.js';
+import { allRows, modelRows, objectFields } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import {
   addSectionOps,
@@ -37,6 +37,10 @@ import {
   type FormSection,
   type KanbanSettings,
   type ListSettings,
+  GROUP_TYPES,
+  NUMBER_TYPES,
+  sortKeys,
+  sortText,
   type ReportGroupSetting,
   type ReportMeasureSetting,
   type ReportSettings,
@@ -50,6 +54,7 @@ import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
 import { CalendarForm, FieldSelect, PrintForm } from './view-forms.js';
 import { FormRules, RelatedLists } from './form-extras.js';
+import { MeasureEditor } from './measure-editor.js';
 import { SortEditor } from './sort-editor.js';
 import { StudioPreview, useStudioDraft } from './studio-draft.js';
 
@@ -589,11 +594,7 @@ function KanbanForm({
   );
 }
 
-const GROUP_TYPES = ['text', 'select', 'bool', 'link', 'int', 'date', 'datetime'];
-const NUMBER_TYPES = ['int', 'decimal', 'money'];
 const UNITS = ['day', 'week', 'month', 'quarter', 'year'];
-const FNS = ['count', 'sum', 'avg', 'min', 'max'];
-
 /** Groups, measures, sort, filter, totals and chart of a report view (Phase 8/06b). */
 function ReportForm({
   view,
@@ -607,9 +608,12 @@ function ReportForm({
   onOps: (ops: PatchOp[]) => void;
 }) {
   const { lang } = useApp();
-  const typeOf = (f: string) => rows.find((r) => r.name === f)?.type ?? '';
-  const groupable = rows.filter((r) => GROUP_TYPES.includes(r.type)).map((r) => r.name);
-  const numbers = rows.filter((r) => NUMBER_TYPES.includes(r.type)).map((r) => r.name);
+  // Columns of a child table count its rows (`lines.quantity`).
+  const every = allRows(rows);
+  const typeOf = (f: string) => every.find((r) => r.ref === f)?.type ?? '';
+  const groupable = every.filter((r) => GROUP_TYPES.includes(r.type)).map((r) => r.ref);
+  const numbers = every.filter((r) => NUMBER_TYPES.includes(r.type)).map((r) => r.ref);
+  const conditions = condFields(rows, lang);
   const groups = (next: ReportGroupSetting[]) =>
     onOps(reportOps(view, settings, { groupBy: next }));
   const measures = (next: ReportMeasureSetting[]) =>
@@ -692,58 +696,18 @@ function ReportForm({
         <legend className="font-medium">{t('studio.measures', lang)}</legend>
         {m.map((x, i) => {
           const n = i + 1;
-          const [fn = 'count', field = ''] = x.measure.split(':');
           const set = (measure: string) =>
             measures(m.map((y, j) => (j === i ? { ...y, measure } : y)));
           return (
             <div key={`${i}-${x.measure}`} className="flex flex-wrap items-center gap-2">
-              {/* Conditions and shares have no pickers: their text is edited as it is. */}
-              {x.measure.includes(' ') ? (
-                <Input
-                  aria-label={t('studio.measureText', lang, { n })}
-                  defaultValue={x.measure}
-                  className="w-72 font-mono"
-                  onBlur={(e) => {
-                    const text = e.target.value.trim();
-                    if (text && text !== x.measure) set(text);
-                  }}
-                />
-              ) : (
-                <>
-                  <NativeSelect
-                    aria-label={t('studio.measureFn', lang, { n })}
-                    className="w-44"
-                    value={fn}
-                    onChange={(e) =>
-                      set(
-                        e.target.value === 'count'
-                          ? 'count'
-                          : `${e.target.value}:${field || numbers[0] || ''}`,
-                      )
-                    }
-                  >
-                    {FNS.map((f) => (
-                      <option key={f} value={f} disabled={f !== 'count' && !numbers.length}>
-                        {f}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  {fn !== 'count' ? (
-                    <NativeSelect
-                      aria-label={t('studio.measureField', lang, { n })}
-                      className="w-44"
-                      value={field}
-                      onChange={(e) => set(`${fn}:${e.target.value}`)}
-                    >
-                      {withCur(numbers, field).map((f) => (
-                        <option key={f} value={f}>
-                          {f}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  ) : null}
-                </>
-              )}
+              <MeasureEditor
+                name={t('studio.measureFn', lang, { n })}
+                fieldName={t('studio.measureField', lang, { n })}
+                value={x.measure}
+                numbers={numbers}
+                conditions={conditions}
+                onChange={set}
+              />
               <Input
                 aria-label={t('studio.measureLabel', lang, { n })}
                 defaultValue={labelText(x)}
@@ -778,19 +742,19 @@ function ReportForm({
           </Button>
         </div>
       </fieldset>
-      <label className="flex flex-col gap-1">
-        {t('studio.reportSort', lang)}
-        <Input
-          defaultValue={settings.sort}
-          placeholder={m[0] ? `-${m[0].measure}` : ''}
-          onBlur={(e) => onOps(reportOps(view, settings, { sort: e.target.value }))}
-          className="w-64"
-        />
-      </label>
+      <SortEditor
+        sort={sortKeys(settings.sort)}
+        // A comma parts the sort keys, so a measure with one cannot be a key.
+        fields={[...g.map((x) => x.field), ...m.map((x) => x.measure)].filter(
+          (x) => !x.includes(','),
+        )}
+        system={false}
+        onChange={(v) => onOps(reportOps(view, settings, { sort: sortText(v) }))}
+      />
       <ConditionEditor
         label={t('studio.filter', lang)}
         value={settings.filter}
-        fields={condFields(rows, lang)}
+        fields={conditions}
         onChange={(filter) => onOps(reportOps(view, settings, { filter }))}
       />
       <label className="flex items-center gap-2">

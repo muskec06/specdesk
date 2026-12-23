@@ -24,7 +24,10 @@ import {
   type PageInfo,
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
-import { sortKeys, sortText } from '../model/view-editor.js';
+import { GROUP_TYPES, NUMBER_TYPES, sortKeys, sortText } from '../model/view-editor.js';
+import { Choice } from './choice.js';
+import { FieldList } from './field-list.js';
+import { MeasureEditor } from './measure-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { DeleteButton } from './delete-button.js';
 import { useApp } from './context.js';
@@ -34,6 +37,11 @@ import { SortEditor } from './sort-editor.js';
 import { RolePicks } from './role-picks.js';
 import { StudioPreview, useSpecRoles, useStudioDraft } from './studio-draft.js';
 
+/** Settings that name a field, by the types it may have. */
+const FIELD_KEYS: Record<string, readonly string[]> = {
+  date: ['date', 'datetime'],
+  group: GROUP_TYPES,
+};
 const UNITS = ['', 'day', 'week', 'month', 'quarter', 'year'];
 const FLAG = ['', 'true', 'false'];
 const CHOICES: Record<string, readonly string[]> = {
@@ -350,6 +358,7 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
   const components = (model.components ?? []).map((c) => c.name);
   const about = blockObject(block.settings, model.objects);
   const filterFields = about ? condFields(modelRows(about, lang), lang) : [];
+  const numbers = filterFields.filter((f) => NUMBER_TYPES.includes(f.type)).map((f) => f.name);
   const name = t('studio.blockN', lang, { n: number, kind: block.kind || '?' });
   const onSet = (key: string, value: string) => ed.add(blockOps(ed.page, block, key, value, lang));
   return (
@@ -411,6 +420,95 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
                   fields={filterFields.filter((f) => f.type !== 'multiselect').map((f) => f.name)}
                   onChange={(v) => onSet(key, sortText(v))}
                 />
+              );
+            if (key === 'measure')
+              return (
+                <div key={key} className="flex flex-col gap-1">
+                  {key}
+                  <MeasureEditor
+                    name={label}
+                    fieldName={`${label} ${t('list.field', lang)}`}
+                    value={value}
+                    numbers={numbers}
+                    empty="—"
+                    onChange={(v) => onSet(key, v)}
+                  />
+                </div>
+              );
+            if (key === 'goal') {
+              const typed = !value || !Number.isNaN(Number(value));
+              return (
+                <div key={key} className="flex flex-col gap-1">
+                  {key}
+                  <span className="flex flex-wrap gap-2">
+                    <NativeSelect
+                      aria-label={`${label} ${t('studio.goalKind', lang)}`}
+                      value={typed ? '' : 'measure'}
+                      onChange={(e) => onSet(key, e.target.value ? 'count' : '10')}
+                      className="w-32"
+                    >
+                      <option value="">{t('studio.goalNumber', lang)}</option>
+                      <option value="measure">{t('studio.goalMeasure', lang)}</option>
+                    </NativeSelect>
+                    {typed ? (
+                      <Input
+                        aria-label={label}
+                        defaultValue={value}
+                        onBlur={(e) => onSet(key, e.target.value)}
+                        className="w-28"
+                      />
+                    ) : (
+                      <MeasureEditor
+                        name={label}
+                        fieldName={`${label} ${t('list.field', lang)}`}
+                        value={value}
+                        numbers={numbers}
+                        onChange={(v) => onSet(key, v)}
+                      />
+                    )}
+                  </span>
+                </div>
+              );
+            }
+            if (key === 'fields')
+              return (
+                <FieldList
+                  key={key}
+                  label={key}
+                  name={label}
+                  addLabel={`${label}: ${t('studio.addColumn', lang)}`}
+                  itemPrefix={`${label} `}
+                  items={value.split(', ').filter(Boolean)}
+                  fields={(about?.fields ?? [])
+                    .filter((f) => f.type !== 'table')
+                    .map((f) => f.name)}
+                  onChange={(v) => onSet(key, v.join(', '))}
+                />
+              );
+            const fieldTypes = FIELD_KEYS[key];
+            const picked =
+              key === 'view'
+                ? (model.views ?? [])
+                    .filter((v) => v.object === about?.name && v.type === 'list')
+                    .map((v) => v.name)
+                : key === 'field'
+                  ? (about?.fields ?? []).filter((f) => f.type === 'attachment').map((f) => f.name)
+                  : fieldTypes
+                    ? filterFields.filter((f) => fieldTypes.includes(f.type)).map((f) => f.name)
+                    : undefined;
+            if (picked)
+              return (
+                <label key={key} className="flex flex-col gap-1">
+                  {key}
+                  <Choice
+                    name={label}
+                    value={value}
+                    options={picked}
+                    empty="—"
+                    onChange={(v) => onSet(key, v)}
+                    className="w-36"
+                  />
+                </label>
               );
             const choices =
               key === 'object'

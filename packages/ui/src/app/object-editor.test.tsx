@@ -22,6 +22,9 @@ import {
   renameOps,
   renderObjectFields,
   settingOps,
+  optionListOps,
+  renameOptionOps,
+  fetchable,
 } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { fakeSource } from '../testing/fake-source.js';
@@ -155,7 +158,8 @@ describe('object editor settings model', () => {
     ]);
     expect(row('default_supplier').settings['to']).toBe('supplier');
     expect(row('item_code').settings['max_length']).toBe('40');
-    const opts = settingOps(row('unit'), 'options', 'pcs| box |kg');
+    const items = row('unit').optionItems;
+    const opts = optionListOps(row('unit'), [items[0], 'box', items[1]]);
     expect(opts).toEqual([
       {
         at: 'fields.unit.options',
@@ -166,6 +170,28 @@ describe('object editor settings model', () => {
         ],
       },
     ]);
+    // The default goes with its option, and follows it to a new value.
+    expect(optionListOps(row('unit'), items.slice(1))).toEqual([
+      { at: 'fields.unit.options', set: items.slice(1) },
+      { at: 'fields.unit.default', remove: true },
+    ]);
+    expect(renameOptionOps(row('unit'), 0, 'piece')).toEqual([
+      {
+        at: 'fields.unit.options',
+        set: [{ value: 'piece', label: { en: 'Pieces', tr: 'Adet' } }, ...items.slice(1)],
+      },
+      { at: 'fields.unit.default', set: 'piece' },
+    ]);
+    expect(renameOptionOps(row('unit'), 0, 'kg')).toBe("'kg' is an option already");
+    expect(renameOptionOps(row('unit'), 0, ' ')).toEqual([]);
+    expect(optionListOps(row('unit'), [])[0]).toEqual({ at: 'fields.unit.options', remove: true });
+    // What a field can copy from the records its neighbours link to.
+    expect(fetchable(row('description'), rows, model.objects)).toContain(
+      'default_supplier.supplier_name',
+    );
+    expect(fetchable(row('last_price'), rows, model.objects)).not.toContain(
+      'default_supplier.supplier_name',
+    );
     expect(settingOps(row('item_code'), 'max_length', '60')).toEqual([
       { at: 'fields.item_code.max_length', set: 60 },
     ]);
@@ -405,10 +431,8 @@ describe('object editor screen', () => {
     setup(files);
     const fields = await screen.findByRole('region', { name: 'Fields' });
     await userEvent.click(within(fields).getByRole('button', { name: 'unit Settings' }));
-    const opts = within(fields).getByRole('textbox', { name: 'unit options' });
-    await userEvent.clear(opts);
-    await userEvent.type(opts, 'pcs|box');
-    await userEvent.tab();
+    const add = within(fields).getByRole('textbox', { name: 'unit New option' });
+    await userEvent.type(add, 'box{Enter}');
     await userEvent.click(within(fields).getByRole('button', { name: 'description Settings' }));
     const name = within(fields).getByRole('textbox', { name: 'description Rename' });
     await userEvent.clear(name);
@@ -489,6 +513,49 @@ describe('object editor screen', () => {
     const box = await screen.findByRole('checkbox', { name: 'May read it auditor' });
     expect(box.getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByRole('checkbox', { name: 'May read it approver' })).toBeNull();
+  });
+
+  it('picks options, their default, roles and searched fields (faz-20/05b)', async () => {
+    const files = { 'objects/item.yaml': itemYaml };
+    setup(files);
+    const fields = await screen.findByRole('region', { name: 'Fields' });
+    const get = (role: string, name: string) => within(fields).getByRole(role, { name });
+    await userEvent.click(get('button', 'unit Settings'));
+    // Records hold a saved value: its label can change, the value cannot.
+    expect(within(fields).queryByRole('textbox', { name: 'unit kg Value' })).toBeNull();
+    await userEvent.type(get('textbox', 'unit New option'), 'box, crate');
+    await userEvent.click(get('button', 'unit Add options'));
+    const crate = await within(fields).findByRole('textbox', { name: 'unit crate Value' });
+    await userEvent.clear(crate);
+    await userEvent.type(crate, 'pallet');
+    await userEvent.tab();
+    await userEvent.click(
+      await within(fields).findByRole('button', { name: 'unit pallet Move up' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(get('table', 'unit Options'))
+          .getAllByRole('textbox', { name: /Value$/ })
+          .map((x) => (x as HTMLInputElement).value),
+      ).toEqual(['pallet', 'box']),
+    );
+    await userEvent.click(get('button', 'unit pcs Remove'));
+    await waitFor(() => expect(get('combobox', 'unit Default')).toHaveProperty('value', ''));
+    await userEvent.selectOptions(get('combobox', 'unit Default'), 'pallet');
+    await waitFor(() => expect(get('combobox', 'unit Default')).toHaveProperty('value', 'pallet'));
+    await userEvent.click(get('checkbox', 'unit write buyer'));
+    await waitFor(() =>
+      expect(get('checkbox', 'unit write buyer').getAttribute('aria-checked')).toBe('true'),
+    );
+    await userEvent.selectOptions(get('combobox', 'Search in…'), 'item_code');
+    await waitFor(() => expect(get('button', 'Searched fields item_code Remove')).toBeTruthy());
+    await waitFor(() => expect(get('button', 'Save')).toHaveProperty('disabled', false));
+    await userEvent.click(get('button', 'Save'));
+    expect(await within(fields).findByText('Saved.')).toBeTruthy();
+    const unit = objectFields(files['objects/item.yaml']).rows.find((r) => r.name === 'unit')!;
+    expect(unit.settings).toMatchObject({ options: 'kg|m|l|h|pallet|box', write: 'buyer' });
+    expect(unit.default).toBe('pallet');
+    expect(objectHead(files['objects/item.yaml']).settings.search).toBe('item_code');
   });
 
   it('creates a new object and opens it', async () => {

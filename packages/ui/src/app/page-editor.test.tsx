@@ -351,6 +351,34 @@ describe('page editor screen', () => {
     });
   });
 
+  it('picks measure, goal, date and view of a block (faz-20/05b)', async () => {
+    const start =
+      'pages:\n  start:\n    type: dashboard\n    blocks:\n      - progress: { object: purchase_order, measure: count, goal: 10 }\n      - timeline: { object: purchase_order, date: created_at }\n';
+    const files = { 'views/_app.yaml': start };
+    setup(files, '/studio/page/start');
+    const one = 'Block 1 (progress)';
+    const box = async (name: string, value: string) => {
+      const find = () => screen.getByRole('combobox', { name });
+      await waitFor(() => expect(find().closest('fieldset')).toHaveProperty('disabled', false));
+      await userEvent.selectOptions(find(), value);
+    };
+    await screen.findByRole('group', { name: one });
+    await box(`${one} measure`, 'sum');
+    await waitFor(() => expect(screen.getByText('1 unsaved change')).toBeTruthy());
+    await box(`${one} measure Field`, 'grand_total');
+    await box(`${one} goal kind`, 'measure');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: `${one} goal` })).toBeTruthy());
+    await box('Block 2 (timeline) date', 'order_date');
+    await box('Block 2 (timeline) fields: Add column…', 'supplier');
+    const save = () => screen.getAllByRole('button', { name: 'Save' })[0]!;
+    await waitFor(() => expect(save()).toHaveProperty('disabled', false));
+    await userEvent.click(save());
+    await screen.findByText('Saved.');
+    const [a, b] = pageOf(files['views/_app.yaml'], 'start')!.blocks;
+    expect(a!.settings).toMatchObject({ measure: 'sum:grand_total', goal: 'count' });
+    expect(b!.settings).toMatchObject({ date: 'order_date', fields: 'supplier' });
+  });
+
   it('deletes a page and its menu entry', async () => {
     const files = {
       'views/_app.yaml':

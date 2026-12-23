@@ -122,6 +122,7 @@ export {
   removeFieldOps,
   renameOps,
   renderObjectFields,
+  optionListOps,
   settingOps,
   settingsOf,
   type FieldEdit,

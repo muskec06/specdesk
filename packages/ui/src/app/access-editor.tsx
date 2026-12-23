@@ -23,6 +23,7 @@ import {
 import { condFields, type CondField } from '../model/conditions.js';
 import type { FieldRow } from '../model/object-editor.js';
 import { ConditionEditor } from './condition-editor.js';
+import { Choice } from './choice.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
 import { useSpecRoles, type StudioDraft } from './studio-draft.js';
@@ -124,6 +125,11 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const wf = workflowOf(d.text ?? '', lang, d.diagnostics);
   const selects = fields.filter((f) => f.type === 'select');
+  const people = [
+    ...roles,
+    '$creator',
+    ...fields.filter((f) => f.settings['to'] === 'user').map((f) => f.name),
+  ];
   const optionsOf = (f: FieldRow) => (f.settings['options'] ?? '').split('|').filter(Boolean);
   return (
     <section aria-label={t('studio.workflow', lang)} className="flex flex-col gap-2">
@@ -216,6 +222,7 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
                     roles={roles}
                     fields={fields.map((f) => f.name)}
                     conditionFields={condFields(fields, lang, false)}
+                    people={people}
                     open={opened[tr.name] ?? false}
                     onOpen={(o) => setOpened((x) => ({ ...x, [tr.name]: o }))}
                     onOps={d.add}
@@ -294,12 +301,72 @@ function StateSelect({
   );
 }
 
+/** Who hears about a transition and in which words. */
+function Notify({
+  tr,
+  people,
+  onChange,
+}: {
+  tr: Transition;
+  /** Roles, fields that link to a user, `$creator`. */
+  people: string[];
+  onChange: (notify: Transition['notify']) => void;
+}) {
+  const { lang } = useApp();
+  const name = `${tr.name} ${t('studio.notify', lang)}`;
+  const set = (i: number, next: Partial<Transition['notify'][number]>) =>
+    onChange(tr.notify.map((x, j) => (j === i ? { ...x, ...next } : x)));
+  return (
+    <div className="flex flex-col gap-1">
+      {tr.notify.map((x, i) => (
+        <div key={i} role="group" aria-label={`${name} ${i + 1}`} className="flex flex-col gap-1">
+          <span className="flex items-center gap-1">
+            <Choice
+              name={`${name} ${i + 1} ${t('studio.notifyWho', lang)}`}
+              value={x.to}
+              options={people}
+              onChange={(to) => set(i, { to })}
+              className="w-40"
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`${name} ${i + 1} ${t('studio.remove', lang)}`}
+              onClick={() => onChange(tr.notify.filter((_, j) => j !== i))}
+            >
+              ×
+            </Button>
+          </span>
+          <Input
+            aria-label={`${name} ${i + 1} ${t('studio.notifyText', lang)}`}
+            defaultValue={x.title}
+            onBlur={(e) => {
+              const title = e.target.value.trim();
+              if (title && title !== x.title) set(i, { title });
+            }}
+            className="w-56"
+          />
+        </div>
+      ))}
+      <Choice
+        name={`${name}: ${t('studio.addNotify', lang)}`}
+        value=""
+        options={people}
+        empty={t('studio.addNotify', lang)}
+        onChange={(to) => onChange([...tr.notify, { to, title: `{record_name}: ${tr.label}` }])}
+        className="w-40"
+      />
+    </div>
+  );
+}
+
 function TransitionLine({
   wf,
   tr,
   roles,
   fields,
   conditionFields,
+  people,
   open,
   onOpen,
   onOps,
@@ -311,6 +378,8 @@ function TransitionLine({
   /** What its condition can name. */
   conditionFields: CondField[];
   /** Whether the conditions below the line show. */
+  /** Who can be notified. */
+  people: string[];
   open: boolean;
   onOpen: (open: boolean) => void;
   onOps: StudioDraft['add'];
@@ -399,26 +468,7 @@ function TransitionLine({
           </div>
         </td>
         <td className="py-1 pr-2">
-          <Input
-            aria-label={`${tr.name} ${t('studio.notify', lang)}`}
-            defaultValue={tr.notify.map((n) => `${n.to}: ${n.title}`).join('; ')}
-            placeholder="approver: {record_name} needs approval"
-            onBlur={(e) =>
-              edit({
-                notify: e.target.value
-                  .split(';')
-                  .map((x) => x.trim())
-                  .filter(Boolean)
-                  .map((x) => {
-                    const i = x.indexOf(':');
-                    return i < 0
-                      ? { to: x, title: '' }
-                      : { to: x.slice(0, i).trim(), title: x.slice(i + 1).trim() };
-                  }),
-              })
-            }
-            className="w-56"
-          />
+          <Notify tr={tr} people={people} onChange={(notify) => edit({ notify })} />
         </td>
         <td className="py-1">
           <Button

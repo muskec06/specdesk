@@ -24,6 +24,7 @@ import {
   objectViews,
   reportOps,
   reportSettings,
+  measureText,
   removeViewOps,
   renderViews,
   viewRoute,
@@ -466,7 +467,7 @@ describe('view editor screen', () => {
     expect(kanbanSettings(files['views/item.yaml'], 'by_unit').card).toEqual(['item_code']);
   });
 
-  it('edits a measure with conditions as text (faz-18/01)', async () => {
+  it('builds a share and a sort from pickers (faz-20/05b)', async () => {
     const report =
       '  live:\n    type: report\n    group_by: [unit]\n    measures: ["share where active=true"]\n';
     const files = {
@@ -476,18 +477,39 @@ describe('view editor screen', () => {
     setup(files);
     const views = await screen.findByRole('region', { name: 'Views' });
     await userEvent.click(await within(views).findByRole('tab', { name: /^live/ }));
-    const box = await within(views).findByRole('textbox', { name: 'Text of measure 1' });
-    expect(within(views).queryByRole('combobox', { name: 'Measure 1' })).toBeNull();
-    await userEvent.type(box, ' of unit=pcs');
-    await userEvent.tab();
+    const box = (name: string) => within(views).getByRole('combobox', { name });
+    await waitFor(() => expect(box('Measure 1')).toHaveProperty('value', 'share'));
+    await userEvent.selectOptions(box('Measure 1: Out of rows where: Add condition'), 'Active');
+    await ready(views, 'Chart');
+    await userEvent.click(within(views).getByRole('button', { name: 'Add measure' }));
+    await waitFor(() => expect(box('Measure 2')).toHaveProperty('value', 'sum'));
+    // A share waits for its condition: nothing is written before.
+    await userEvent.selectOptions(box('Measure 2'), 'share');
+    await userEvent.selectOptions(box('Measure 2'), 'count');
+    await ready(views, 'Chart');
+    await userEvent.selectOptions(box('Sort by…'), 'count');
+    await ready(views, 'Chart');
     await waitFor(() =>
       expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
     );
     await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
     expect(await within(views).findByText('Saved.')).toBeTruthy();
     expect(reportSettings(files['views/item.yaml'], 'live')).toMatchObject({
-      measures: [{ measure: 'share where active=true of unit=pcs' }],
+      measures: [{ measure: 'share where active=true of active=true' }, { measure: 'count' }],
+      sort: 'count',
     });
+  });
+
+  it('writes a measure from its parts', () => {
+    expect(measureText({ fn: 'sum', field: 'qty', where: 'kind=in', minus: 'kind=out' })).toBe(
+      'sum:qty where kind=in minus kind=out',
+    );
+    // Parts the function does not take are left out; blanks would end a condition.
+    expect(measureText({ fn: 'count', field: 'qty', of: 'a=1' })).toBe('count');
+    expect(measureText({ fn: 'share', where: 'state=in work', minus: 'a=1' })).toBe(
+      'share where state=in%20work',
+    );
+    expect(measureText({ fn: '' })).toBe('');
   });
 
   it('adds a report, a measure with a label and a chart, and saves it', async () => {

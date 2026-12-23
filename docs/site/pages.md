@@ -156,6 +156,8 @@ The studio page editor (**Pages → <page>**) edits the layout too:
 - **Page layout** sets the columns, subtitle, band, cover and header actions. Actions are
   written as `label | /route` lines.
 - Each kpi, chart and list card has `span`, `span_md` and `card`.
+- Fields, views and measures are picked from what the block's object has; a goal is a number or
+  a measure.
 - A section card shows its settings and the blocks inside it, with its own **Add block**.
 - A tabs card lists its tabs. Each tab can be renamed, moved, removed and given blocks, and
   **Add tab** appends a new one.

@@ -10,12 +10,15 @@ export function SortEditor({
   name,
   sort,
   fields,
+  system = true,
   onChange,
 }: {
   /** Accessible name; the label itself says "Sort". */
   name?: string;
   sort: SortKey[];
   fields: string[];
+  /** Offer the record's name and dates as well. */
+  system?: boolean;
   onChange: (next: SortKey[]) => void;
 }) {
   const { lang } = useApp();
@@ -55,7 +58,7 @@ export function SortEditor({
         className="w-56"
       >
         <option value="">{t('studio.addSort', lang)}</option>
-        {['record_name', 'created_at', 'updated_at', ...fields]
+        {[...(system ? ['record_name', 'created_at', 'updated_at'] : []), ...fields]
           .filter((f) => !sort.some((k) => k.field === f))
           .map((f) => (
             <option key={f} value={f}>

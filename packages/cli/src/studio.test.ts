@@ -16,6 +16,7 @@ import {
   objectHead,
   removeFieldOps,
   renameOps,
+  optionListOps,
   settingOps,
   type PatchOp,
   addBlockOps,
@@ -219,7 +220,7 @@ describe('object editor settings writes', () => {
     const { rows } = objectFields(read(path), 'en');
     const row = (n: string) => rows.find((r) => r.name === n)!;
     const ops = [
-      ...settingOps(row('unit'), 'options', 'pcs|kg|box'),
+      ...(optionListOps(row('unit'), [...row('unit').optionItems.slice(0, 2), 'box']) as PatchOp[]),
       ...settingOps(row('item_code'), 'max_length', '50'),
       ...(renameOps(rows, row('image'), 'photo', true) as PatchOp[]),
       ...moveOps(row('active'), -2),

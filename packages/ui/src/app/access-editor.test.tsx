@@ -233,6 +233,27 @@ describe('permission and workflow screen', () => {
     expect(after.transitions.at(-1)).toMatchObject({ name: 'reopen', from: ['rejected'] });
   });
 
+  it('picks who hears about a transition (faz-20/05b)', async () => {
+    const files = { 'objects/purchase_request.yaml': prYaml };
+    setup(files, 'purchase_request');
+    const wf = await screen.findByRole('region', { name: 'Workflow' });
+    await userEvent.selectOptions(
+      within(wf).getByRole('combobox', { name: 'order Notify: Notify…' }),
+      '$creator',
+    );
+    const words = await within(wf).findByRole('textbox', { name: 'order Notify 1 Text' });
+    await waitFor(() => expect(words.closest('fieldset')).toHaveProperty('disabled', false));
+    const again = () => within(wf).getByRole('textbox', { name: 'order Notify 1 Text' });
+    await userEvent.clear(again());
+    await userEvent.type(again(), 'Ordered: {{subject}');
+    await userEvent.tab();
+    await save();
+    const order = workflowOf(files['objects/purchase_request.yaml'])!.transitions.find(
+      (x) => x.name === 'order',
+    )!;
+    expect(order.notify).toEqual([{ to: '$creator', title: 'Ordered: {subject}' }]);
+  });
+
   it('starts a workflow on a select field', async () => {
     const files = { 'objects/item.yaml': itemYaml };
     setup(files, 'item');

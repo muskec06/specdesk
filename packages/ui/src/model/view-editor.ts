@@ -735,6 +735,24 @@ export interface ReportMeasureSetting {
   label?: string | Record<string, string>;
 }
 
+/** A measure in its parts, `fn` '' for none. */
+export interface Measure {
+  fn: string;
+  field?: string | undefined;
+  where?: string | undefined;
+  of?: string | undefined;
+  minus?: string | undefined;
+}
+
+/** The text of a measure; parts its function does not take are left out. */
+export function measureText(m: Measure): string {
+  // Words part the measure, so a condition holds no blanks.
+  const part = (word: string, q: string | undefined, takes: boolean) =>
+    q && takes ? ` ${word} ${q.replace(/\s/g, '%20')}` : '';
+  const field = m.field && !['', 'count', 'share'].includes(m.fn) ? `:${m.field}` : '';
+  return `${m.fn}${field}${part('where', m.where, m.fn !== '')}${part('of', m.of, m.fn === 'share')}${part('minus', m.minus, m.fn === 'count' || m.fn === 'sum')}`;
+}
+
 export interface ReportSettings {
   groupBy: ReportGroupSetting[];
   measures: ReportMeasureSetting[];
@@ -744,6 +762,10 @@ export interface ReportSettings {
   /** Chart type; '' for none. */
   chart: string;
 }
+
+/** Types a report or chart groups by, and those a measure adds up. */
+export const GROUP_TYPES = ['text', 'select', 'bool', 'link', 'int', 'date', 'datetime'];
+export const NUMBER_TYPES = ['int', 'decimal', 'money'];
 
 /** Group fields of a report at most (VW008). */
 export const REPORT_GROUPS_MAX = 3;

@@ -20,6 +20,7 @@ export function FieldList({
   onChange,
   extra,
   name = label,
+  itemPrefix = '',
   ordered = true,
 }: {
   label: string;
@@ -31,6 +32,8 @@ export function FieldList({
   extra?: (field: string) => React.ReactNode;
   /** Accessible name, when the label alone is not unique. */
   name?: string;
+  /** Put before the names of the fields' buttons, where they are not unique. */
+  itemPrefix?: string;
   /** The order matters: show up and down. */
   ordered?: boolean;
 }) {
@@ -47,7 +50,7 @@ export function FieldList({
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`${c} ${t('studio.up', lang)}`}
+                  aria-label={`${itemPrefix}${c} ${t('studio.up', lang)}`}
                   onClick={() => onChange(moved(items, i, -1))}
                 >
                   ↑
@@ -55,7 +58,7 @@ export function FieldList({
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`${c} ${t('studio.down', lang)}`}
+                  aria-label={`${itemPrefix}${c} ${t('studio.down', lang)}`}
                   onClick={() => onChange(moved(items, i, 1))}
                 >
                   ↓
@@ -65,7 +68,7 @@ export function FieldList({
             <Button
               variant="ghost"
               size="sm"
-              aria-label={`${c} ${t('studio.remove', lang)}`}
+              aria-label={`${itemPrefix}${c} ${t('studio.remove', lang)}`}
               onClick={() => onChange(items.filter((x) => x !== c))}
             >
               ×

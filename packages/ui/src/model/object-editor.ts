@@ -5,7 +5,7 @@
  * the browser only reads YAML.
  */
 import { LineCounter, isMap, isPair, isScalar, isSeq, parseDocument, type Node } from 'yaml';
-import type { Field, ObjectDef } from '@specdesk/spec/browser';
+import { exprTypeOf, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { label as i18nLabel, type Lang } from '../i18n.js';
 import type { StudioDiagnostic } from './studio.js';
 
@@ -153,7 +153,7 @@ export const FIELD_TYPES = [
 
 const NAME_RE = /^[a-z][a-z0-9_]*$/;
 
-const optionValue = (o: unknown): string =>
+export const optionValue = (o: unknown): string =>
   o !== null && typeof o === 'object' ? String((o as { value?: unknown }).value ?? '') : String(o);
 
 function scalarText(n: unknown): string {
@@ -283,6 +283,28 @@ export const wasSaved = (saved: Set<string>, row: FieldRow, table?: FieldRow): b
     ? [table.name, table.renamedFrom].some((x) => saved.has(`${x}.${row.name}`))
     : saved.has(row.name);
 
+/** Refs of all fields, and `<table>.<field>=<option>` of their options (table '' for none). */
+export const savedNames = (rows: FieldRow[]): Set<string> =>
+  new Set(
+    allRows(rows).flatMap((r) => [
+      r.ref,
+      ...r.optionItems.map((o) => `${r.ref === r.name ? '.' : ''}${r.ref}=${optionValue(o)}`),
+    ]),
+  );
+
+/** `<link>.<field>` a field can copy: fields of its kind behind the links beside it (D-067). */
+export function fetchable(row: FieldRow, siblings: FieldRow[], objects: ObjectDef[]): string[] {
+  const kind = (type: string) => (type === 'multiselect' ? type : exprTypeOf(type));
+  const scope = (r: FieldRow) => r.ref.slice(0, -r.name.length);
+  return siblings
+    .filter((l) => l.type === 'link' && l.name !== row.name && scope(l) === scope(row))
+    .flatMap((l) =>
+      (objects.find((o) => o.name === l.settings['to'])?.fields ?? [])
+        .filter((f) => f.type !== 'table' && kind(f.type) === kind(row.type))
+        .map((f) => `${l.name}.${f.name}`),
+    );
+}
+
 /** A default typed for the field's type: numbers and booleans stay numbers and booleans. */
 function typedDefault(type: string, text: string): unknown {
   if (type === 'multiselect') return listOf(text);
@@ -325,21 +347,12 @@ export function editOps(row: FieldRow, edit: FieldEdit, lang: Lang = 'en'): Patc
   return ops;
 }
 
-/** Ops for one type setting; options are `a|b|c` and keep the labels of kept values. */
+/** Ops for one type setting; lists are `a|b|c`. */
 export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] {
   const at = `${row.path}.${key}`;
   const v = text.trim();
   if (v === (row.settings[key] ?? '')) return [];
   if (!v) return [{ at, remove: true }];
-  if (key === 'options') {
-    const values = [...new Set(listOf(v))];
-    return [
-      {
-        at,
-        set: values.map((x) => row.optionItems.find((o) => optionValue(o) === x) ?? x),
-      },
-    ];
-  }
   if (LIST_SETTINGS.has(key))
     return [
       {
@@ -406,6 +419,43 @@ export function optionOps(
   if (JSON.stringify(next) === JSON.stringify(o)) return [];
   const bare = next.label === undefined && next.tone === undefined;
   return [{ at: `${row.path}.options.${i}`, set: bare ? next.value : next }];
+}
+
+/**
+ * Ops that make `items` the options of a select (added, renamed, moved or removed). The default
+ * follows: `renamed` to its new value, or away with the option.
+ */
+export function optionListOps(
+  row: FieldRow,
+  items: unknown[],
+  renamed?: { from: string; to: string },
+): PatchOp[] | string {
+  const values = items.map(optionValue);
+  const twice = values.find((v, i) => values.indexOf(v) !== i);
+  if (twice !== undefined) return `'${twice}' is an option already`;
+  const at = `${row.path}.options`;
+  const was = listOf(row.default);
+  const now = was
+    .map((v) => (v === renamed?.from ? renamed.to : v))
+    .filter((v) => values.includes(v));
+  return [
+    items.length ? { at, set: items } : { at, remove: true },
+    ...(was.join('|') === now.join('|') ? [] : editOps(row, { default: now.join('|') })),
+  ];
+}
+
+/** Ops that call option `i` `to`; its label and color stay. */
+export function renameOptionOps(row: FieldRow, i: number, to: string): PatchOp[] | string {
+  const from = optionValue(row.optionItems[i]);
+  const v = to.trim();
+  if (!v || v === from) return [];
+  return optionListOps(
+    row,
+    row.optionItems.map((o, j) =>
+      j !== i ? o : o !== null && typeof o === 'object' ? { ...o, value: v } : v,
+    ),
+    { from, to: v },
+  );
 }
 
 /**

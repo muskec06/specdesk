@@ -2,7 +2,7 @@
 /** Rules and related lists of a form view (faz-19/03a). */
 import { useState } from 'react';
 import { Button } from '../components/button.js';
-import { Input, NativeSelect } from '../components/fields.js';
+import { NativeSelect } from '../components/fields.js';
 import { label, t } from '../i18n.js';
 import type { CondField } from '../model/conditions.js';
 import type { FieldRow, PatchOp } from '../model/object-editor.js';
@@ -13,12 +13,15 @@ import {
   relatedOps,
   removeRelatedOps,
   ruleOps,
+  sortKeys,
+  sortText,
   type FormRule,
   type RelatedLink,
   type RelatedRow,
 } from '../model/view-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
+import { SortEditor } from './sort-editor.js';
 import { FieldList } from './field-list.js';
 
 type OnOps = (ops: PatchOp[] | string) => void;
@@ -194,15 +197,14 @@ export function RelatedLists({
               ]}
               onChange={(columns) => onOps(relatedOps(view, i, r, { columns }))}
             />
-            <label className="flex flex-col gap-1">
-              {t('studio.sort', lang)}
-              <Input
-                defaultValue={r.sort}
-                placeholder="-created_at"
-                onBlur={(e) => onOps(relatedOps(view, i, r, { sort: e.target.value }))}
-                className="w-56"
-              />
-            </label>
+            <SortEditor
+              name={`${text(r)} ${t('studio.sort', lang)}`}
+              sort={sortKeys(r.sort)}
+              fields={(def?.fields ?? [])
+                .filter((f) => !['table', 'attachment', 'multiselect'].includes(f.type))
+                .map((f) => f.name)}
+              onChange={(v) => onOps(relatedOps(view, i, r, { sort: sortText(v) }))}
+            />
           </div>
         );
       })}

@@ -182,6 +182,9 @@ Phase 20 (people and daily use):
   and already while making the object; names are typed as people read them. A workflow starts with
   a transition from each option to the next. Views, blocks, menu groups and conditions are added
   by picking them. The loan app of the tutorial takes 82 actions instead of 128.
+- Studio: options, defaults, field roles, searched fields, copied fields, notifications, block
+  fields and measures (with conditions and shares) are picked instead of typed. An option's
+  value can change until it is saved; after that its label can.
 - The web app is 11 KB smaller (gzip) without TanStack Table, which only kept the selected rows.
 - Fixed: on PostgreSQL a `multiple` attachment field could not be written (PGlite could).
 
