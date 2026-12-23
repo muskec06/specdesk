@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 19 — Stüdyo (Faz 18 artıkları, stüdyoda alanı olmayan spec anahtarları, eksik düzenleyiciler, yalnız stüdyoda kurulan uygulama, ajan evali).
+Faz 20 — Kişiler ve günlük kullanım (seçenek sırası ve artıklar, uygulama içinde kullanıcı yönetimi, rol gözüyle görme, çoklu seçim alanı, stüdyoda daha az adım).
