@@ -477,7 +477,7 @@ export function FormPage({
     try {
       await source.remove(object, vm.id, vm.version);
       setConfirmDelete(false);
-      undo.deleted(object, [{ id: vm.id, name: vm.title }]);
+      undo.deleted(object, [{ id: vm.id, name: vm.title }], `/${object}`);
       void client.invalidateQueries({ queryKey: ['list', object] });
       void navigate(`/${object}`);
     } catch (e) {

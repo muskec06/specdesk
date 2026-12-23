@@ -57,6 +57,42 @@ it('takes back a delete from the form', async () => {
   await waitFor(() => expect(screen.queryByText('Item 1 is back.')).toBeNull());
 });
 
+it('offers Undo after a delete beside a list, and answers where the user is by then', async () => {
+  // The example lets nobody delete suppliers.
+  const own = structuredClone(model);
+  const supplier = own.objects.find((o) => o.name === 'supplier')!;
+  supplier.permissions = own.objects.find((o) => o.name === 'item')!.permissions;
+  const src = fakeSource({
+    model: own,
+    roles: ['buyer'],
+    signedIn: true,
+    records: {
+      supplier: [{ id: 's1', record_name: 'Acme', version: 1, supplier_name: 'Acme' }],
+    },
+  });
+  render(<App source={src} initialPath="/supplier/views/browse/s1" />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  await userEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+  );
+  await screen.findByText('Acme was deleted.');
+  // The answer comes after the user went on to another screen.
+  const real = src.restore!.bind(src);
+  let answer: () => void = () => undefined;
+  src.restore = async (object, id) => {
+    await new Promise<void>((r) => (answer = r));
+    return real(object, id);
+  };
+  await click('Undo');
+  await userEvent.click(await screen.findByRole('link', { name: 'Deleted' }));
+  await screen.findByRole('heading', { name: 'Deleted: Supplier', level: 1 });
+  expect(screen.queryByText('Acme was deleted.')).toBeNull();
+  answer();
+  expect(await screen.findByText('Acme is back.')).toBeTruthy();
+  await click('Open', 'link');
+  await waitFor(() => expect(screen.queryByText('Acme is back.')).toBeNull());
+});
+
 it('takes back a selection and names what does not come back', async () => {
   const src = source();
   render(<App source={src} initialPath="/item" />);

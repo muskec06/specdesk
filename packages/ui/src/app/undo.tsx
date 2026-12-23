@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Button } from '../components/button.js';
 import { t } from '../i18n.js';
@@ -15,8 +15,8 @@ export interface Named {
 }
 
 interface Undo {
-  /** Says what was deleted and offers "Undo", on the list of the object. */
-  deleted(object: string, items: Named[]): void;
+  /** Says what was deleted and offers "Undo", on `path` (default: this screen). */
+  deleted(object: string, items: Named[], path?: string): void;
   /** Brings records back and says how it went. */
   restore(object: string, items: Named[]): Promise<void>;
 }
@@ -44,19 +44,20 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   const { source, model, lang } = useApp();
   const client = useQueryClient();
   const { pathname } = useLocation();
+  // Where the user is when an answer arrives, not where they were when they asked.
+  const here = useRef(pathname);
+  here.current = pathname;
   const [notice, setNotice] = useState<Notice>();
   const [busy, setBusy] = useState(false);
   useEffect(() => setNotice((n) => (n?.path === pathname ? n : undefined)), [pathname]);
 
   const undo: Undo = {
-    deleted(object, items) {
+    deleted(object, items, path = pathname) {
       if (!items.length || !source.restore) return;
       const text =
         items.length === 1
           ? t('undo.deleted', lang, { name: items[0]!.name })
           : t('undo.deletedMany', lang, { n: items.length });
-      // After a bulk delete the user is there already; the form goes there next.
-      const path = pathname.startsWith(`/${object}/views/`) ? pathname : `/${object}`;
       setNotice({ path, object, text, undo: items });
     },
     async restore(object, items) {
@@ -75,7 +76,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       const one = back.length === 1 ? back[0]! : undefined;
       const failed = items.length - back.length;
       setNotice({
-        path: pathname,
+        path: here.current,
         object,
         text: [
           one
@@ -111,7 +112,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         data-undo
         className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center p-4 print:hidden"
       >
-        {notice ? (
+        {notice?.path === pathname ? (
           <div className="pointer-events-auto flex max-w-xl flex-col gap-1 rounded-sd border border-border bg-surface py-1.5 pr-1.5 pl-4 text-sm shadow-pop">
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 pr-2 break-words">{notice.text}</p>
