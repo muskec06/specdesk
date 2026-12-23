@@ -6,7 +6,7 @@
  */
 import { ADMIN_ROLE, type People } from '@specdesk/core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { body, type LoginLimiter } from './auth.js';
+import { body, signedIn, type LoginLimiter } from './auth.js';
 import { ApiError } from './errors.js';
 
 export interface PeopleRouteOptions {
@@ -31,8 +31,7 @@ export function peopleRoutes(api: FastifyInstance, people: People, opts: PeopleR
   /** Changes need a sign-in: a leaked key must not make itself an account that outlives it. */
   const person = (req: FastifyRequest) => {
     admin(req);
-    if (req.auth.kind !== 'session')
-      throw new ApiError('people', 'AU014', 'an API key may not change people');
+    signedIn(req, 'people', 'people');
     return { tenantId: req.ctx.tenantId, userId: req.ctx.userId };
   };
   const text = (b: Record<string, unknown>, key: string): string => {

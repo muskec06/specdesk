@@ -5,6 +5,7 @@ import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { publishLive, rowOf } from '../live/live.js';
 import { DataError } from './errors.js';
+import { withinLimits } from './permissions.js';
 import { createRecordService, type Ctx } from './records.js';
 import { isUuid } from './uuid.js';
 
@@ -24,7 +25,7 @@ export async function readableRecord(
 
 /** Whether `ctx` may update this record: the role grants update on it. */
 export function mayUpdate(def: ObjectDef, ctx: Ctx, doc: Record<string, unknown>): boolean {
-  if (ctx.agent || (ctx.limits?.write && !ctx.limits.write.includes(def.name))) return false;
+  if (!withinLimits(ctx, def.name, 'update')) return false;
   return allows(def, access(def, ctx.roles, 'update'), doc, { userId: ctx.userId });
 }
 

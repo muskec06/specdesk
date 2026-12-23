@@ -228,6 +228,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const { model, tracer } = opts;
   const db = tracer ? tracer.wrapDb(opts.db) : opts.db;
   const app = Fastify({
+    // One text per parameter, the last one given; lists read the address themselves.
+    routerOptions: {
+      querystringParser: (s) => Object.fromEntries(new URLSearchParams(s)),
+    },
     logger:
       opts.logLevel && opts.logLevel !== 'silent'
         ? {

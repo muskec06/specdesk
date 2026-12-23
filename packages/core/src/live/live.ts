@@ -3,6 +3,7 @@
 import { access, allows, readRuleFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
+import { withinLimits } from '../data/permissions.js';
 import type { Ctx } from '../data/records.js';
 
 /** The NOTIFY channel of every specdesk process on one database. */
@@ -56,7 +57,7 @@ export async function publishLive(tx: Db, e: LiveEvent): Promise<void> {
 /** Whether `ctx` may see an event: same tenant and app, read access to the object and row. */
 export function maySee(model: SpecModel, ctx: Ctx, e: LiveEvent): boolean {
   if (e.tenant !== ctx.tenantId || e.app !== model.app.name) return false;
-  if (ctx.limits?.read && !ctx.limits.read.includes(e.object)) return false;
+  if (!withinLimits(ctx, e.object, 'read')) return false;
   const def = model.objects.find((o) => o.name === e.object);
   if (!def) return false;
   const a = access(def, ctx.roles, 'read');

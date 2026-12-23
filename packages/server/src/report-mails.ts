@@ -8,7 +8,7 @@ import {
   type ReportMails,
 } from '@specdesk/core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { body } from './auth.js';
+import { body, signedIn } from './auth.js';
 import { ApiError } from './errors.js';
 
 export function reportMailRoutes(
@@ -19,8 +19,7 @@ export function reportMailRoutes(
 ): void {
   /** A leaked key must not set up emails that go on after it is revoked. */
   const person = (req: FastifyRequest): Ctx => {
-    if (req.auth.kind !== 'session')
-      throw new ApiError('report', 'AU014', 'an API key may not change report emails');
+    signedIn(req, 'report', 'report emails');
     return req.ctx;
   };
   api.get('/_report_mails', async (req) => ({ data: await mails.list(req.ctx) }));

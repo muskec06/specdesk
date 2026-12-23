@@ -4,7 +4,7 @@ import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { Ctx } from '../data/records.js';
 import { uuidv7 } from '../data/uuid.js';
-import { hashPassword, verifyPassword } from './password.js';
+import { hashPassword, verifyPassword, nobodysHash } from './password.js';
 
 /** Role that manages people and integrations in the app; `admin init` gives it. */
 export const ADMIN_ROLE = 'admin';
@@ -334,8 +334,9 @@ export function createPlatform(db: Db) {
       const [row] = await db.query<User & { password_hash: string | null }>(
         sql`SELECT id, email, full_name, active, password_hash FROM sd_core.users WHERE lower(email) = lower(${email})`,
       );
-      if (!row?.password_hash || !row.active) return undefined;
-      if (!(await verifyPassword(password, row.password_hash))) return undefined;
+      // As much work without an account, so that the time does not tell who has one.
+      const ok = await verifyPassword(password, row?.password_hash ?? (await nobodysHash()));
+      if (!ok || !row?.password_hash || !row.active) return undefined;
       return { id: row.id, email: row.email, full_name: row.full_name, active: row.active };
     },
 

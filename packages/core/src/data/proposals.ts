@@ -16,7 +16,7 @@ import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
 import { COMMENT_MAX, type Comment, type Comments } from './comments.js';
 import { DataError } from './errors.js';
-import { checkLimits, demand, seesHistory } from './permissions.js';
+import { checkLimits, demand, seesHistory, withinLimits } from './permissions.js';
 import { mayUpdate, readableRecord, recordTitle, userName } from './record-access.js';
 import type { Notifier } from '../notify/notify.js';
 import type { Ctx, Doc, RecordService } from './records.js';
@@ -238,13 +238,15 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       for (const f of def.fields)
         if (Object.hasOwn(r.values, f.name) && !mayWriteField(f, ctx.roles)) return false;
     if (r.operation === 'insert')
-      return !ctx.limits?.write || ctx.limits.write.includes(def.name)
+      return withinLimits(ctx, def.name, 'create')
         ? allows(def, access(def, ctx.roles, 'create'), newRecord(def, ctx, r.values), {
             userId: ctx.userId,
           })
         : false;
     const doc = await readableRecord(tx, model, ctx, def, r.record_id!);
-    return r.operation === 'comment' || mayUpdate(def, ctx, doc);
+    return r.operation === 'comment'
+      ? withinLimits(ctx, def.name, 'update')
+      : mayUpdate(def, ctx, doc);
   }
 
   /**

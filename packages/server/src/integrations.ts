@@ -6,6 +6,7 @@
  */
 import { ADMIN_ROLE, createIntegrations, type Db, type RateStore } from '@specdesk/core';
 import type { FastifyInstance } from 'fastify';
+import { signedIn } from './auth.js';
 import { ApiError } from './errors.js';
 
 /**
@@ -59,11 +60,13 @@ export function integrationRoutes(api: FastifyInstance, db: Db, demo: boolean): 
   });
   api.post<{ Params: { name: string } }>('/_admin/integrations/:name/rotate', async (req) => {
     admin(req);
+    signedIn(req, 'integrations', 'integrations');
     const key = await integrations.rotate(req.ctx.tenantId!, req.params.name);
     return { data: key };
   });
   api.delete<{ Params: { name: string } }>('/_admin/integrations/:name', async (req) => {
     admin(req);
+    signedIn(req, 'integrations', 'integrations');
     return { data: { revoked: await integrations.revoke(req.ctx.tenantId!, req.params.name) } };
   });
 }

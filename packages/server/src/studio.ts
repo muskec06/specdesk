@@ -5,6 +5,7 @@
  * the studio and the MCP tools share one YAML writer and one check.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { signedIn } from './auth.js';
 import { ApiError } from './errors.js';
 
 /** One check message, with the file relative to the app directory. */
@@ -167,6 +168,7 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
     s.addHook('onRequest', async (req) => {
       if (!req.ctx.roles?.includes(role))
         throw new ApiError('studio', 'ST003', `the studio needs role '${role}'`);
+      if (req.method !== 'GET' && req.method !== 'HEAD') signedIn(req, 'studio', 'the app');
     });
     s.get('/_studio/files', async () => ({ data: await b.files() }));
     s.get<{ Querystring: { path?: string } }>('/_studio/file', async (req) => {

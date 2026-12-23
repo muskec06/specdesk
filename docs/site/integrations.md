@@ -21,6 +21,13 @@ specdesk admin integration rotate <tenant-id> erp-sync  # new key, same rights; 
 specdesk admin integration revoke <tenant-id> erp-sync  # every key of it stops at once
 ```
 
+Comments and assignments on a record count as changing it, so they need `--write`; live updates
+and search tell the key only of its objects.
+
+No API key, a person's own included, can make or revoke keys, change people, integrations or
+report emails, or save in the studio (403 AU014). That takes a signed-in person, so a leaked key
+is over once it is revoked.
+
 Keys are checked on every request, so a revoked key fails with the next call (401 AU001).
 Changes made with the key are recorded under the integration's name.
 

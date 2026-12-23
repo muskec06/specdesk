@@ -15,6 +15,7 @@ import {
   userName,
   announce,
 } from './record-access.js';
+import { checkLimits, withinLimits } from './permissions.js';
 import { createRecordService, type Ctx } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
 
@@ -144,7 +145,7 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
       if (!ctx.userId) return [];
       const objects = model.objects
         .filter((o) => can(o, ctx.roles, 'read'))
-        .filter((o) => !ctx.limits?.read || ctx.limits.read.includes(o.name))
+        .filter((o) => withinLimits(ctx, o.name, 'read'))
         .map((o) => o.name);
       const records = createRecordService(db, model);
       const out: MyAssignment[] = [];
@@ -176,6 +177,7 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
 
     async assign(ctx: Ctx, object: string, id: string, input: AssignInput): Promise<Assignment> {
       const def = objectOf(object);
+      checkLimits(ctx, def.name, 'update');
       const due = dueDate(input.due_date);
       const who = String(input.user ?? '').trim();
       if (!who) throw new PlatformError('assignment.user', 'PL008', 'give the assignee email');
@@ -228,6 +230,7 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
     /** Due date: updaters. Done: the assignee or an updater. */
     async update(ctx: Ctx, object: string, id: string, aid: string, patch: AssignmentPatch) {
       const def = objectOf(object);
+      checkLimits(ctx, def.name, 'update');
       const hasDue = Object.prototype.hasOwnProperty.call(patch, 'due_date');
       const due = hasDue ? dueDate(patch.due_date) : undefined;
       if (patch.done !== undefined && patch.done !== true)
@@ -257,6 +260,7 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
     /** Whoever may update the record removes an assignment (kept, marked removed). */
     async remove(ctx: Ctx, object: string, id: string, aid: string): Promise<void> {
       const def = objectOf(object);
+      checkLimits(ctx, def.name, 'update');
       await db.transaction(async (tx) => {
         const doc = await readableRecord(tx, model, ctx, def, id);
         const r = await one(tx, ctx, def, id, aid);
@@ -275,7 +279,8 @@ export const REMINDER_JOB = 'sd:assignment-reminders';
 
 /**
  * Notifies each open assignment past its due date once (due date before `now`'s UTC day);
- * returns how many were reminded. Records that are gone are skipped.
+ * returns how many were reminded. Records that are gone, or that the assignee may not read any
+ * more, are skipped.
  */
 export async function remindOverdue(
   db: Db,
@@ -305,7 +310,9 @@ export async function remindOverdue(
             () => undefined,
           )
         : undefined;
-      if (def && doc) {
+      const who = { id: a.user_id };
+      const ctx: Ctx = { tenantId: a.tenant_id };
+      if (def && doc && (await memberWhoCanRead(tx, model, ctx, def, a.record_id, who))) {
         await notifier.notify(tx, {
           tenantId: a.tenant_id,
           userIds: [a.user_id],

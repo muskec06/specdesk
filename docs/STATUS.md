@@ -46,7 +46,9 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-trash-api](steps/faz-21/02a-trash-api.md) | done | fbd9e1d |
 | [02b-trash-ui](steps/faz-21/02b-trash-ui.md) | done | beda287 |
 | [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | done | 0e9ac93 |
+| [03b-security-review](steps/faz-21/03b-security-review.md) | active | |
 | [04-public-forms](steps/faz-21/04-public-forms.md) | pending | |
+| [04c-load-test](steps/faz-21/04c-load-test.md) | pending | |
 | [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 

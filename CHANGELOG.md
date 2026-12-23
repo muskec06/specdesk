@@ -224,6 +224,11 @@ Phase 21 (everyday records):
   `@specdesk/ui`; they were never documented and now stay out of the browser (D-228).
 - Reports by email: "Email me" on a report, daily, weekly or monthly, with its filter and with the
   rights of the reader when it is sent; needs `SMTP_URL`. `/api/v1/_report_mails`. Platform schema 14.
+- Security review of everything since 0.2.0. **API keys can no longer make or revoke keys, change
+  integrations or write through the studio** (403 AU014; before, a key limited to some objects
+  could make itself one without limits). Object limits of a key also hold for comments,
+  assignments, deciding proposals and live updates. An overdue reminder no longer goes to someone
+  who may not read the record any more. Signing in takes as long for an unknown email.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

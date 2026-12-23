@@ -19,6 +19,12 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt$${PARAMS.N}$${PARAMS.r}$${PARAMS.p}$${salt.toString('base64')}$${key.toString('base64')}`;
 }
 
+let nobody: Promise<string> | undefined;
+
+/** A hash no password meets, to check against when there is no account. */
+export const nobodysHash = (): Promise<string> =>
+  (nobody ??= hashPassword(randomBytes(32).toString('base64')));
+
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [alg, n, r, p, salt, hash] = stored.split('$');
   if (alg !== 'scrypt' || !salt || !hash) return false;

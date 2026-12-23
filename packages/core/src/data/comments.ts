@@ -5,6 +5,7 @@ import type { Db } from '../db/types.js';
 import { createNotifier, type Notifier } from '../notify/notify.js';
 import { PlatformError } from '../platform/service.js';
 import { DataError } from './errors.js';
+import { checkLimits } from './permissions.js';
 import {
   announce,
   memberWhoCanRead,
@@ -59,7 +60,7 @@ const iso = (v: string | Date) => (v instanceof Date ? v : new Date(v)).toISOStr
 
 /**
  * Comments on records (faz-15/01a): whoever may read a record reads and writes its
- * comments; the author edits and deletes, a role that may delete the record deletes any.
+ * comments (a key with object limits needs write); the author edits and deletes, a role that may delete the record deletes any.
  * `@email` mentions notify members who may read the record; others are refused (PL017).
  * Expects ensurePlatformSchema to have run.
  */
@@ -158,6 +159,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
 
     async add(ctx: Ctx, object: string, id: string, body: unknown): Promise<Comment> {
       const def = objectOf(object);
+      checkLimits(ctx, def.name, 'update');
       const text = cleanBody(body);
       return db.transaction(async (tx) => {
         const doc = await readable(tx, ctx, def, id);
@@ -176,6 +178,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
     /** Only the author edits; newly mentioned members are notified. */
     async edit(ctx: Ctx, object: string, id: string, commentId: string, body: unknown) {
       const def = objectOf(object);
+      checkLimits(ctx, def.name, 'update');
       const text = cleanBody(body);
       return db.transaction(async (tx) => {
         const doc = await readable(tx, ctx, def, id);
@@ -198,6 +201,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
     /** The author, or a role that may delete the record, deletes (kept, marked deleted). */
     async remove(ctx: Ctx, object: string, id: string, commentId: string): Promise<void> {
       const def = objectOf(object);
+      checkLimits(ctx, def.name, 'update');
       const doc = await readable(db, ctx, def, id);
       const r = await own(db, ctx, def, id, commentId);
       const author = !!ctx.userId && r.author_id === ctx.userId;

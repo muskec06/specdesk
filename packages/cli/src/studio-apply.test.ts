@@ -31,7 +31,7 @@ describe('studio apply on a served app', () => {
     const t = await pf.createTenant('Acme');
     const u = await pf.createUser({ email: 'buyer@acme.test' });
     await pf.addMember(t.id, u.id, ['buyer']);
-    const token = (await pf.issueToken(t.id, u.id, { kind: 'api_key' })).token;
+    const token = (await pf.issueToken(t.id, u.id, { kind: 'session' })).token;
     await db.close();
 
     const s = await serveCommand([

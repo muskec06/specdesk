@@ -69,7 +69,8 @@ beforeAll(async () => {
   for (const role of ['designer', 'buyer']) {
     const u = await pf.createUser({ email: `${role}@acme.test` });
     await pf.addMember(t.id, u.id, [role]);
-    tokens[role] = (await pf.issueToken(t.id, u.id, { kind: 'api_key' })).token;
+    tokens[role] = (await pf.issueToken(t.id, u.id, { kind: 'session' })).token;
+    tokens[`${role} key`] = (await pf.issueToken(t.id, u.id, { kind: 'api_key' })).token;
   }
   app = await createServer({
     db,
@@ -177,6 +178,10 @@ describe('studio API', () => {
         })
       ).json().data.studio;
     expect([await me('designer'), await me('buyer')]).toEqual([true, undefined]);
+    // A key of the designer reads the files but does not change the app (D-230).
+    expect((await call('GET', '/files', undefined, 'designer key')).status).toBe(200);
+    const byKey = await call('POST', '/object', { name: 'x', fields: 'a:text' }, 'designer key');
+    expect([byKey.status, byKey.error!.code]).toEqual([403, 'AU014']);
     const escape = await call('PUT', '/file', { path: '../evil.yaml', yaml: 'a: 1' });
     expect([escape.status, escape.error!.code]).toEqual([400, 'ST001']);
     expect(existsSync(join(root, 'evil.yaml'))).toBe(false);

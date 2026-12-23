@@ -10,7 +10,7 @@ import {
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
-import { checkLimits, demand } from './permissions.js';
+import { checkLimits, demand, withinLimits } from './permissions.js';
 import { parseQuery } from './query.js';
 import type { Ctx } from './records.js';
 import { uuidv7 } from './uuid.js';
@@ -127,7 +127,7 @@ export function createSavedFilters(db: Db, model: SpecModel) {
     if (input.shared !== undefined) {
       if (typeof input.shared !== 'boolean')
         throw new PlatformError('filter.shared', 'PL008', 'shared must be true or false');
-      if (input.shared && !can(def, ctx.roles, 'create'))
+      if (input.shared && !(can(def, ctx.roles, 'create') && withinLimits(ctx, def.name, 'create')))
         throw new PlatformError(
           'filter.shared',
           'PL007',

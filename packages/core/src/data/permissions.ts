@@ -24,22 +24,25 @@ export function demand(
   return a;
 }
 
-/** An integration key's object limits (faz-11/03a): write objects may also be read. */
-export function checkLimits(
-  ctx: { limits?: { read?: string[]; write?: string[] }; agent?: boolean },
-  object: string,
-  op: Operation,
-): void {
+type Limited = { limits?: { read?: string[]; write?: string[] }; agent?: boolean };
+
+/** Whether an integration key's object limits (faz-11/03a) allow `op`; others have none. */
+export function withinLimits(ctx: Limited, object: string, op: Operation): boolean {
+  if (ctx.agent && op !== 'read') return false;
+  if (!ctx.limits) return true;
+  // Write objects may also be read; a key with a read list only writes nothing.
+  const { read = [], write = [] } = ctx.limits;
+  return write.includes(object) || (op === 'read' && read.includes(object));
+}
+
+/** Throws PE002 or PE003 when `withinLimits` says no. */
+export function checkLimits(ctx: Limited, object: string, op: Operation): void {
   if (ctx.agent && op !== 'read')
     throw new DataError(object, 'PE003', `an agent key may not ${op} ${object}`);
   const l = ctx.limits;
   if (!l) return;
   const write = l.write ?? [];
-  const ok =
-    op === 'read'
-      ? write.includes(object) || (l.read ?? []).includes(object)
-      : write.includes(object);
-  if (!ok) {
+  if (!withinLimits(ctx, object, op)) {
     const allowed = op === 'read' ? [...new Set([...(l.read ?? []), ...write])] : write;
     throw new DataError(object, 'PE002', `this key may not ${op} ${object}`, {
       hint: allowed.length

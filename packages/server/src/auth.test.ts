@@ -200,9 +200,13 @@ describe('auth endpoints', () => {
     expect(
       err(await call('POST', '/item', { token: key, body: { item_code: 'K', item_name: 'K' } })),
     ).toBe('403 PE001 role(s) approver cannot create item');
-    // A key cannot mint a key with more roles than it has.
-    expect(err(await call('POST', '/_auth/keys', { token: key, body: { roles: ['buyer'] } }))).toBe(
-      '403 AU005 this token lacks role(s) buyer',
+    // Nobody gives a key more roles than they have, and a key makes no key (D-230).
+    const more = { roles: ['boss'] };
+    expect(err(await call('POST', '/_auth/keys', { token: session, body: more }))).toBe(
+      '403 AU005 this token lacks role(s) boss',
+    );
+    expect(err(await call('POST', '/_auth/keys', { token: key, body: {} }))).toBe(
+      '403 AU014 an API key may not change API keys',
     );
 
     const list = await call('GET', '/_auth/keys', { token: session });

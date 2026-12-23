@@ -64,6 +64,15 @@ export function body(req: FastifyRequest): Record<string, unknown> {
   return b as Record<string, unknown>;
 }
 
+/**
+ * Refuses an API key: what outlives or widens it (another key, an account, the app itself) is
+ * for a signed-in person, so that a leaked key ends when it is revoked (AU014).
+ */
+export function signedIn(req: FastifyRequest, target: string, what: string): void {
+  if (req.auth.kind !== 'session')
+    throw new ApiError(target, 'AU014', `an API key may not change ${what}`);
+}
+
 export function cookie(
   req: FastifyRequest,
   value: string,
@@ -208,6 +217,7 @@ export function authRoutes(
   }));
 
   api.post('/_auth/keys', async (req, reply) => {
+    signedIn(req, 'keys', 'API keys');
     if (noKeys) throw new ApiError('keys', 'AP005', 'API keys are off in demo mode');
     const b = body(req);
     const roles = b['roles'];
@@ -246,6 +256,7 @@ export function authRoutes(
   });
 
   api.delete<{ Params: { id: string } }>('/_auth/keys/:id', async (req, reply) => {
+    signedIn(req, 'keys', 'API keys');
     const ok =
       /^[0-9a-f-]{36}$/i.test(req.params.id) &&
       (await platform.revokeToken(req.params.id, {
