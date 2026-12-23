@@ -70,3 +70,11 @@
 - Run: `npx vitest run packages/ui/src/app`; `node scripts/ui-studio.mjs` (82 actions)
 - Decision: D-219 (a saved option keeps its value, its label changes)
 - Open: fields of an object not applied yet are not offered to blocks and copied fields; file types, sample values, `set` values, links and page actions are still typed
+
+### faz-20/06 — done (4c3e6a8)
+
+- Has: eval task `choices-order`, `in_order` in render checks, results after phase 20 (evals/results/README.md); `strictArguments` (cli mcp.ts); `spec_patch` starts a views file; bench second try.
+- Next step uses: `HIDDEN` and the create path in core data/records.ts, ui app/form.tsx and list-tools.tsx (record menu); sizes 257.1 / 329.3 KB of 300 / 340.
+- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`; `node scripts/bench.mjs`
+- Decision: D-220 (unknown arguments refused), D-221 (Phase 21), D-222 (bench second try)
+- Open: the slow first page in two nightly runs is not explained; the last hints are not measured with agents; release decisions and a try on a real phone → user

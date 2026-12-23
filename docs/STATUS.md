@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01c-look-records
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 01d-look-dashboard
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-20-faz-sonu.md](reports/2026-12-23-faz-20-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
@@ -41,7 +41,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-copy-a-record](steps/faz-21/01-copy-a-record.md) | done | 6a04367 |
 | [01b-look-base](steps/faz-21/01b-look-base.md) | done | 0fd1d37 |
-| [01c-look-records](steps/faz-21/01c-look-records.md) | pending | |
+| [01c-look-records](steps/faz-21/01c-look-records.md) | done | e3095b0 |
 | [01d-look-dashboard](steps/faz-21/01d-look-dashboard.md) | pending | |
 | [02-trash](steps/faz-21/02-trash.md) | pending | |
 | [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | pending | |
@@ -50,6 +50,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/01c — done (e3095b0)
+
+- Has: `FormViewModel.reading` and `summary` (model/views.ts `summaryOf`), Edit and `Summary` in form.tsx, `CardBody` in board.tsx, column `sum` (model/board.ts), `ctx.tone()` for components
+- Next step uses: `sd-card`, `tonesOf`, charts.tsx, dashboard.tsx, model/dashboard.ts
+- Run: `node scripts/ui-visual.mjs` (pictures in visual-out/)
+- Decision: D-225
+- Open: date inputs still show the browser's own format; 333 of 340 KB used, so 01d has about 6 KB
 
 ### faz-21/01b — done (0fd1d37)
 
@@ -66,14 +74,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/views.test.ts packages/ui/src/app/form.test.tsx`; `node scripts/ui-smoke.mjs`
 - Decision: D-223 (what a copy leaves out; no server call)
 - Open: a value that is empty in the original gets the field's default in the copy, as in any new form
-
-### faz-20/06 — done (4c3e6a8)
-
-- Has: eval task `choices-order`, `in_order` in render checks, results after phase 20 (evals/results/README.md); `strictArguments` (cli mcp.ts); `spec_patch` starts a views file; bench second try.
-- Next step uses: `HIDDEN` and the create path in core data/records.ts, ui app/form.tsx and list-tools.tsx (record menu); sizes 257.1 / 329.3 KB of 300 / 340.
-- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`; `node scripts/bench.mjs`
-- Decision: D-220 (unknown arguments refused), D-221 (Phase 21), D-222 (bench second try)
-- Open: the slow first page in two nightly runs is not explained; the last hints are not measured with agents; release decisions and a try on a real phone → user
 
 ## Tried and dropped
 - (none)
