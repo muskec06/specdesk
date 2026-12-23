@@ -108,6 +108,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: bench, path: bench-out/, if-no-files-found: ignore }
+      # Many users at once (faz-21/04c): a report, it does not fail the run yet.
+      - run: node scripts/load.mjs
+        if: always()
+        continue-on-error: true
+      - run: cat load-out/load.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+        continue-on-error: true
   e2e:
     runs-on: ubuntu-latest
     steps:

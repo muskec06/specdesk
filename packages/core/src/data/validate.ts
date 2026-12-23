@@ -111,6 +111,8 @@ export interface Validated {
 }
 
 export interface WriteOptions {
+  /** Update: over the newest state, whatever its version (hooks, faz-21/04c). */
+  latest?: boolean;
   /** Platform writes (hooks, workflow) may set readonly fields. */
   system?: boolean;
   /** Clock for defaults (tests). */

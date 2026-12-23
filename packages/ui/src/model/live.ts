@@ -28,22 +28,38 @@ export function liveKeys(e: LiveChange): Key[] {
   return keys;
 }
 
-/** Collects changes for `ms` and hands over each distinct batch once (bulk writes). */
+/**
+ * Average time between two batches. Where many people work every save reaches every open
+ * screen: without a gap 200 people loading their lists again kept one server busy (faz-21/04c).
+ */
+export const LIVE_GAP = 4000;
+
+/**
+ * Collects changes for `ms` and hands over each distinct batch once (bulk writes). The first
+ * after a quiet time goes at once; the next wait about `gap`, a different time on every screen
+ * so that they do not all ask together.
+ */
 export function batcher(
   flush: (changes: LiveChange[]) => void,
   ms = 150,
+  gap = 0,
 ): { push(e: LiveChange): void; stop(): void } {
   let pending: LiveChange[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let next = 0;
   return {
     push(e) {
       pending.push(e);
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        const out = pending;
-        pending = [];
-        flush(out);
-      }, ms);
+      timer ??= setTimeout(
+        () => {
+          timer = undefined;
+          const out = pending;
+          pending = [];
+          next = Date.now() + gap * (0.5 + Math.random());
+          flush(out);
+        },
+        Math.max(ms, next - Date.now()),
+      );
     },
     stop() {
       if (timer) clearTimeout(timer);

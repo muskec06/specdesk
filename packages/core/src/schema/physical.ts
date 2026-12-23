@@ -219,6 +219,13 @@ function objectTables(o: ObjectDef): Table[] {
         unique: true,
         where: LIVE,
       },
+      // Lists start with the newest records (faz-21/04c).
+      {
+        name: pgName(name, 'newest', 'idx'),
+        columns: ['tenant_id', 'created_at', 'id'],
+        unique: false,
+        where: LIVE,
+      },
     ],
   };
   const children: Table[] = [];

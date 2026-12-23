@@ -241,7 +241,13 @@ Phase 21 (everyday records):
   the fields asked; `GET|POST /api/v1/_forms/<name>` take a record, also with files. Limits per
   address and form, a hidden field against spam programs, and answers that tell nothing about
   records (docs/site/forms.md). The page is `/f/<name>`, also in `render --text`, and staff find it in
-  the command palette. The helpdesk example has one. Too large requests now answer 413
+  the command palette. The helpdesk example has one.
+- Many users at once: lists of the newest records use an index (made for every object at the next
+  `db apply` or `serve --migrate`; on a large table writes wait while it is built), and open screens
+  no longer all load again after every save. `scripts/load.mjs` measures it; docs/site/deploy.md has
+  the numbers.
+- `ctx.records.update` in hooks works without `version`: it writes over the newest state, so two
+  saves that touch the same other record no longer refuse one another. Too large requests now answer 413
   `AP006` everywhere (before, 400 `AP001` for JSON).
 - Fixed: a very long text in an email or number field could hold the server for seconds to a minute.
   Two dots in a row in an email's domain are now refused, as are NUL characters (before, a 500).

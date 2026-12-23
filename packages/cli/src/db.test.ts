@@ -81,8 +81,12 @@ describe('specdesk upgrade --check', () => {
     expect(check.code).toBe(1);
     expect(check.stdout.split('\n')).toEqual([
       `platform schema: 1 -> ${PLATFORM_SCHEMA_VERSION}`,
-      'app: 1 change pending',
+      'app: 5 changes pending',
       '  + table contact',
+      '  + index item (created_at, id)',
+      '  + index purchase_order (created_at, id)',
+      '  + index purchase_request (created_at, id)',
+      '  + index supplier (created_at, id)',
       expect.stringMatching(/^take a backup first: specdesk admin backup /),
     ]);
 

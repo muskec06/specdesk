@@ -72,7 +72,7 @@ it('finds the same records with and without it', async () => {
     for (const [name, city, note] of rows)
       await createRecordService(db, model).insert(ctx, 'firm', { name, city, note });
   // For five rows the planner takes any other index first: leave it the search index only.
-  await fast.exec('DROP INDEX app_si.firm_record_name_uq');
+  await fast.exec('DROP INDEX app_si.firm_record_name_uq, app_si.firm_newest_idx');
   const def = model.objects.find((o) => o.name === 'firm')!;
   const search = (db: Db, q: string) =>
     db.transaction(async (tx) => {

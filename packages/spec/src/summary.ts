@@ -137,7 +137,7 @@ export function hooksSummary(): string {
     '  get(object, id) -> record | undefined',
     "  list(object, {filter: {status: 'open', owner: null}, where: [{field, op: eq|ne|gt|gte|lt|lte|like|in|null, value}], sort: {field, dir: asc|desc}, limit, offset}) -> {rows, total}; limit 50, max 500; rows have no child tables",
     '  insert(object, {field: value}) -> record',
-    '  update(object, id, {version: rec.version, field: value}) -> record; the version is required',
+    '  update(object, id, {field: value}) -> record; add version: rec.version when the value depends on what you read',
     '  remove(object, id)',
     'record: id, record_name, version, created_at, created_by and its fields; links are ids, dates ISO strings, decimal and money strings ("12.50"), tables arrays',
     'jobs: export async function <name>(ctx) in hooks/_jobs.ts; ctx: tenantId, now, job, records, notify(to, title, {object, id})',

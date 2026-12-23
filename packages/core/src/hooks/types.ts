@@ -16,8 +16,12 @@ export interface HookRecords {
    */
   list(object: string, query?: ListQuery): Promise<ListResult>;
   insert(object: string, input: Input): Promise<Doc>;
-  /** The patch carries the version read: `{ version: rec.version, status: 'done' }`. */
-  update(object: string, id: string, patch: Input & { version: number }): Promise<Doc>;
+  /**
+   * `{ status: 'done' }` writes over the latest state, also when others save the record at the
+   * same time. With the version read, `{ version: rec.version, stock: rec.stock - 1 }`, the save
+   * fails when the record changed since: for a value worked out from what was read.
+   */
+  update(object: string, id: string, patch: Input & { version?: number }): Promise<Doc>;
   remove(object: string, id: string, version?: number): Promise<void>;
 }
 

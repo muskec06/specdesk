@@ -16,6 +16,8 @@ export default tseslint.config(
       'phone-out/**',
       'e2e-out/**',
       'bench-out/**',
+      'load-out/**',
+      'form-out/**',
       'docs-dist/**',
     ],
   },

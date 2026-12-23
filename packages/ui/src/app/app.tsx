@@ -26,7 +26,7 @@ import { LANGS, appLangs, label, t, type Lang } from '../i18n.js';
 import { loadComponentBundle } from './component-bundle.js';
 import { SourceError, type AppSource, type DemoInfo, type Me } from '../model/source.js';
 import { readOnlyModel } from '../model/keeping.js';
-import { batcher, createLiveBus, liveKeys } from '../model/live.js';
+import { LIVE_GAP, batcher, createLiveBus, liveKeys } from '../model/live.js';
 import { findView } from '../model/views.js';
 import { BoardPage } from './board.js';
 import { CalendarPage } from './calendar.js';
@@ -205,16 +205,20 @@ function Root({ source }: { source: AppSource }) {
   const signedIn = status.kind === 'in';
   useEffect(() => {
     if (!signedIn || !source.live) return;
-    const batch = batcher((changes) => {
-      const seen = new Set<string>();
-      for (const e of changes)
-        for (const key of liveKeys(e)) {
-          const k = JSON.stringify(key);
-          if (seen.has(k)) continue;
-          seen.add(k);
-          void client.invalidateQueries({ queryKey: key });
-        }
-    });
+    const batch = batcher(
+      (changes) => {
+        const seen = new Set<string>();
+        for (const e of changes)
+          for (const key of liveKeys(e)) {
+            const k = JSON.stringify(key);
+            if (seen.has(k)) continue;
+            seen.add(k);
+            void client.invalidateQueries({ queryKey: key });
+          }
+      },
+      150,
+      LIVE_GAP,
+    );
     const stop = source.live({
       change: (e) => {
         batch.push(e);

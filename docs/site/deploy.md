@@ -69,6 +69,36 @@ in the "A new version is ready" line, or closes the last tab. While replicas are
 one, a browser takes the new version only when all of its files come from it. A proxy must pass
 the `x-specdesk-shell` header and must not cache `/`, `/sw.js` or `/_app-components/`.
 
+## How many users one server takes
+
+One `specdesk serve` process with PostgreSQL, 100 000 orders and as many suppliers. A person does
+something every 5 seconds (lists, records, searches, a report, one save in six actions) and has a
+list and a live stream open. Measured on 2026-12-23 on 4 CPUs (2.1 GHz) that the server, the
+database and the test clients shared:
+
+| At once | Requests/s | Half within | 95% within | Slowest | Failed |
+| --- | --- | --- | --- | --- | --- |
+| 10 people | 3 | 21 ms | 57 ms | 70 ms | 0 |
+| 50 people | 19 | 19 ms | 63 ms | 253 ms | 0 |
+| 200 people | 75 | 22 ms | 228 ms | 1.3 s | 0 |
+| 50 clients without a pause | 194 | 264 ms | 382 ms | 0.8 s | 0 |
+
+- The last row is the most this machine answers, about 190 requests a second. Counting the rows of
+  a long list takes most of the time, in the database: give it more CPUs first.
+- The slowest answers come when a save refreshes every open list at the same moment. The web app
+  shows the first change at once and the next ones about every 4 seconds.
+- The server process used less than 300 MB of memory.
+- No save was lost or done twice. Two people saving the same record: the second is told (409).
+
+To repeat it on your machine with an empty database (about 5 minutes):
+
+```bash
+DATABASE_URL=postgres://user:password@localhost:5432/empty_db node scripts/load.mjs
+```
+
+`LOAD_CLIENTS=50,400`, `LOAD_PAUSE` (milliseconds) and `LOAD_SECONDS` change the steps. The nightly
+run of the repository reports the same table.
+
 ## Several processes
 
 Any number of `specdesk serve` processes can share one PostgreSQL database behind a load

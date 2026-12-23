@@ -210,9 +210,36 @@ describe('hook events', () => {
     ).toMatch(/the query is an object/);
     expect(
       await attempt(async (c) => {
-        await c.records.update('item', uuidv7(), { item_name: 'A' } as never);
+        await c.records.update('item', uuidv7(), { version: undefined } as never);
       }),
-    ).toMatch(/ctx\.records\.update\('item'\): the patch needs the version read/);
+    ).toMatch(/ctx\.records\.update\('item'\): version is the number read/);
+  });
+
+  it('updates another record without its version over the newest state', async () => {
+    const me = ctx();
+    const plain = createRecordService(db, model);
+    const unit = { item_name: 'Cable', unit: 'pcs' };
+    const other = await plain.insert(me, 'item', { item_code: 'L1', ...unit });
+    const svc = createRecordService(db, model, {
+      hooks: hooks({
+        after_save: async (c, doc) => {
+          if (doc['item_code'] !== 'L2') return;
+          const seen = await c.records.get('item', other.id);
+          await c.records.update('item', other.id, { item_name: 'First' });
+          // Read before the first update: without a version it still goes through.
+          const again = await c.records.update('item', other.id, { item_name: 'Second' });
+          expect(again.version).toBe(seen!.version + 2);
+          await expect(
+            c.records.update('item', other.id, { version: seen!.version, item_name: 'Old' }),
+          ).rejects.toMatchObject({ code: 'DA004' });
+          await expect(
+            c.records.update('item', uuidv7(), { item_name: 'None' }),
+          ).rejects.toMatchObject({ code: 'DA003' });
+        },
+      }),
+    });
+    await svc.insert(me, 'item', { item_code: 'L2', ...unit });
+    expect((await plain.get(me, 'item', other.id))?.['item_name']).toBe('Second');
   });
 
   it('lets hooks write other records in the same transaction with full access', async () => {

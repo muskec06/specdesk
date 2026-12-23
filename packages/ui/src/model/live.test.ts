@@ -68,6 +68,18 @@ describe('live updates in the UI (faz-15/04b)', () => {
     b.stop();
     vi.advanceTimersByTime(200);
     expect(got).toEqual([2]);
+    // Busy: the first batch at once, the next after the gap, all of it in one.
+    vi.advanceTimersByTime(60_000);
+    got.length = 0;
+    const busy = batcher((cs) => got.push(cs.length), 100, 4000);
+    for (let i = 0; i < 20; i++) {
+      busy.push(change({ id: `po${i}` }));
+      vi.advanceTimersByTime(100);
+    }
+    expect(got).toEqual([1]);
+    vi.advanceTimersByTime(6000);
+    expect(got).toEqual([1, 19]);
+    busy.stop();
     const bus = createLiveBus();
     const seen: string[] = [];
     const off = bus.on((e) => seen.push(e.id));

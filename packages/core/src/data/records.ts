@@ -1160,6 +1160,13 @@ export function createRecordService(
         ...denied,
       ];
       return db.transaction(async (tx) => {
+        // Waits for whoever is saving the record, then writes over what they saved.
+        // No stronger lock: saves that only link to the record go on (they would deadlock).
+        if (opts.latest)
+          await guard(o.table, object, () =>
+            tx.query(sql`SELECT id FROM ${ref(o.table)}
+              WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`),
+          );
         const before = await read(tx, ctx, object, id, scope);
         await checkLinks(tx, ctx, o.def, checked, before, opts.now);
         const doc = await save(
@@ -1170,7 +1177,7 @@ export function createRecordService(
           id,
           checked.values,
           before,
-          version,
+          opts.latest ? (before?.version ?? 0) : version,
           scope,
           opts.now,
         );
@@ -1396,7 +1403,9 @@ export function createRecordService(
         }
         const dir = unsafeRaw(k.dir === 'desc' ? 'DESC' : 'ASC');
         const f = def.fields.find((x) => x.name === k.field);
-        order.push(sql`${optionRank(f, sql`${ident(k.field)}`)} ${dir} NULLS LAST`);
+        const by = optionRank(f, sql`${ident(k.field)}`);
+        // Never empty; without NULLS LAST the `newest` index gives the order (physical.ts).
+        order.push(k.field === 'created_at' ? sql`${by} ${dir}` : sql`${by} ${dir} NULLS LAST`);
       }
       const last = sorts[sorts.length - 1]?.dir === 'desc' ? 'DESC' : 'ASC';
       order.push(sql`id ${unsafeRaw(last)}`);
@@ -1689,6 +1698,8 @@ async function guard<T>(t: Table, target: string, fn: () => Promise<T>): Promise
       case '22007':
       case '22008':
         throw new DataError(target, 'DA015', (err.message ?? '').split('\n')[0]!);
+      case '40P01': // two saves that wait for each other; PostgreSQL ended this one
+        throw new DataError(target, 'DA004', 'saved by someone else at the same moment; try again');
       case '54000': // a text longer than an index entry can be
         throw new DataError(target, 'DA013', 'a text is too long for an indexed field');
       default:

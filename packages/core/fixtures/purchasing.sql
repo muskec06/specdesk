@@ -150,11 +150,15 @@ ALTER TABLE "app_purchasing"."purchase_request__lines" ADD CONSTRAINT "purchase_
 
 CREATE UNIQUE INDEX "contact_record_name_uq" ON "app_purchasing"."contact" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
 
+CREATE INDEX "contact_newest_idx" ON "app_purchasing"."contact" ("tenant_id", "created_at", "id") WHERE deleted_at IS NULL;
+
 CREATE INDEX "contact_full_name_idx" ON "app_purchasing"."contact" ("tenant_id", "full_name");
 
 CREATE INDEX "contact_supplier_idx" ON "app_purchasing"."contact" ("tenant_id", "supplier");
 
 CREATE UNIQUE INDEX "item_record_name_uq" ON "app_purchasing"."item" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
+
+CREATE INDEX "item_newest_idx" ON "app_purchasing"."item" ("tenant_id", "created_at", "id") WHERE deleted_at IS NULL;
 
 CREATE UNIQUE INDEX "item_item_code_uq" ON "app_purchasing"."item" ("tenant_id", "item_code") WHERE deleted_at IS NULL;
 
@@ -163,6 +167,8 @@ CREATE INDEX "item_item_name_idx" ON "app_purchasing"."item" ("tenant_id", "item
 CREATE INDEX "item_default_supplier_idx" ON "app_purchasing"."item" ("tenant_id", "default_supplier");
 
 CREATE UNIQUE INDEX "purchase_order_record_name_uq" ON "app_purchasing"."purchase_order" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
+
+CREATE INDEX "purchase_order_newest_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "created_at", "id") WHERE deleted_at IS NULL;
 
 CREATE INDEX "purchase_order_supplier_idx" ON "app_purchasing"."purchase_order" ("tenant_id", "supplier");
 
@@ -180,11 +186,15 @@ CREATE INDEX "purchase_order__lines_item_idx" ON "app_purchasing"."purchase_orde
 
 CREATE UNIQUE INDEX "purchase_request_record_name_uq" ON "app_purchasing"."purchase_request" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
 
+CREATE INDEX "purchase_request_newest_idx" ON "app_purchasing"."purchase_request" ("tenant_id", "created_at", "id") WHERE deleted_at IS NULL;
+
 CREATE UNIQUE INDEX "purchase_request__lines_parent_id_idx" ON "app_purchasing"."purchase_request__lines" ("parent_id", "idx");
 
 CREATE INDEX "purchase_request__lines_item_idx" ON "app_purchasing"."purchase_request__lines" ("tenant_id", "item");
 
 CREATE UNIQUE INDEX "supplier_record_name_uq" ON "app_purchasing"."supplier" ("tenant_id", "record_name") WHERE deleted_at IS NULL;
+
+CREATE INDEX "supplier_newest_idx" ON "app_purchasing"."supplier" ("tenant_id", "created_at", "id") WHERE deleted_at IS NULL;
 
 CREATE UNIQUE INDEX "supplier_supplier_name_uq" ON "app_purchasing"."supplier" ("tenant_id", "supplier_name") WHERE deleted_at IS NULL;
 

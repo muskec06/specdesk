@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Ctx, RecordService } from '../data/records.js';
+import type { Ctx, Input, RecordService } from '../data/records.js';
 import type { HookCalls } from './calls.js';
 import type { HookRecords } from './types.js';
 
@@ -35,11 +35,15 @@ export function hookRecords(svc: RecordService, ctx: Ctx, calls: HookCalls): Hoo
       calls.call(at('insert', o), () => svc.insert(ctx, o, input, { system: true })),
     update: (o, id, patch) =>
       calls.call(at('update', o), async () => {
-        if (!Number.isInteger((patch as { version?: unknown } | undefined)?.version))
+        const { version } = (patch as { version?: unknown } | undefined) ?? {};
+        // `version: rec.version` of a record that is not there is a mistake, not "any version".
+        if (version === undefined && !('version' in (patch ?? {})))
+          return svc.update(ctx, o, id, { ...patch, version: 0 }, { system: true, latest: true });
+        if (!Number.isInteger(version))
           throw new Error(
-            `ctx.records.update('${o}'): the patch needs the version read, { version: rec.version, ... }`,
+            `ctx.records.update('${o}'): version is the number read, { version: rec.version, ... }`,
           );
-        return svc.update(ctx, o, id, patch, { system: true });
+        return svc.update(ctx, o, id, patch as Input & { version: number }, { system: true });
       }),
     remove: (o, id, version) => calls.call(at('remove', o), () => svc.remove(ctx, o, id, version)),
   };

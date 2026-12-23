@@ -27,7 +27,13 @@ describe('upgrade from an older release', () => {
     const physical = toPhysical(model!);
     const plan = await planMigration(db, physical);
     expect(plan.refused).toEqual([]);
-    expect(planText(plan)).toEqual(['+ table contact']);
+    expect(planText(plan)).toEqual([
+      '+ table contact',
+      '+ index item (created_at, id)',
+      '+ index purchase_order (created_at, id)',
+      '+ index purchase_request (created_at, id)',
+      '+ index supplier (created_at, id)',
+    ]);
 
     await applyMigration(db, physical, { model: model! });
     expect(await platformSchemaVersion(db)).toBe(PLATFORM_SCHEMA_VERSION);

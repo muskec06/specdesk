@@ -16,6 +16,7 @@ phone-out/
 form-out/
 e2e-out/
 bench-out/
+load-out/
 packages/evals/out/
 /files/
 *.files/
