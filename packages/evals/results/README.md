@@ -424,3 +424,26 @@ Fixed after the round (not measured again):
 - `spec_patch` starts a views file that is not there yet (choices-order lost a call).
 - A role `app.yaml` does not declare: the hint lists the declared ones (computed-total, two calls).
 - A link `filter` written as a map: the hint shows the text form (helpdesk, one call).
+
+## 2026-12-23 — after phase 21 (faz-21/06)
+
+New since the last run: `forms` and `keep_deleted` in app.yaml. Same prompts, limits and token
+measure. New task: `public-form` (a form for people without an account that makes a deal, with a
+role of its own, a label only the form uses and a value it sets). Three earlier tasks ran again for
+comparison; the helpdesk build did not, as nothing it uses changed. Cells: calls / tool errors /
+tokens. File: `2026-12-23-haiku-subagent-phase21.jsonl` (rounds 3 and 4 are after the fixes).
+
+| Haiku, task | faz-20/06 | faz-21/06 |
+| --- | --- | --- |
+| choices-order | pass 12 / 1 / 22.5k | pass 12 / 0 / 24.5k |
+| hook-rule | pass 7 / 1 / 11.3k | pass 9 / 3 / 14.4k |
+| workflow-notify | pass 8 / 2 / 13.6k | pass 10 / 1 / 16.7k |
+| public-form (new), before the fixes | | pass 9 / 2 / 24.8k, pass 8 / 2 / 19.9k |
+| public-form, after them | | pass 10 / 3 / 20.1k, pass 9 / 2 / 19.8k |
+
+Every run passes. Both first runs of `public-form` gave the form the role of the sales people, which
+`check` refuses (FM004). Now the schema says the role is the form's own and the hint names the lines
+to write in both files. After that both runs made a role of their own at once, but the calls did not
+fall: a role is declared in app.yaml and gets its rights in the object file, and whichever is written
+first is refused until the other is there. Both also looked for the form at a wrong route; the guide
+now lists `/f/<form>` (not measured again).

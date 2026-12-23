@@ -258,6 +258,8 @@ Phase 21 (everyday records):
   a line each.
 - **A text without a language is in the app's first language** (`languages: [tr]`), no longer
   always in English: an app in one language has plain labels and no missing translations.
+- Agents: the hint for a form whose role may do more than create (FM004) names the lines to write;
+  the guide lists the route of public forms.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

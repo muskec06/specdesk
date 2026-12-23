@@ -1,0 +1,27 @@
+task: public-form
+brief: |
+  Visitors of our site who have no account should be able to ask for a quote. Add a public form
+  named `quote` that makes a deal. Its heading is "Ask for a quote" and after sending it says
+  "We will call you." It asks for the deal's name, an email address and a message; the last two
+  are new on deals. On the form the email is called "Your email" and must be filled in, while our
+  sales people may leave it empty. Deals also get a source, web or phone, that starts at phone; a
+  deal sent with the form always has web, and the form does not ask for it. Deleted records should
+  be gone for good after 90 days. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: app.yaml
+    contains: ['forms:', 'quote:', 'set:', 'web', 'keep_deleted: 90']
+  - file: objects/deal.yaml
+    contains: ['format: email']
+  - render: /f/quote
+    contains: ['Ask for a quote', 'Your email*', 'We will call you.']
+    absent: ['Source', 'Amount']
+  - data:
+      op: insert
+      object: deal
+      values: { deal_name: By phone }
+    as: sales
+    match: 'source=phone'

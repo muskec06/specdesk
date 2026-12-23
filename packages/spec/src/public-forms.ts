@@ -79,14 +79,28 @@ export function checkForms(
       continue;
     }
     if (known) {
+      // Which file gets what: runs lost two calls finding out (faz-21/06).
+      const fix = (role: string) =>
+        `give the form a role of its own: ${role} in roles of app.yaml, permissions ${role}: [create] in objects/${form.object}.yaml`;
+      const free = ['website', 'visitor', 'public_form'].find((r) => !app.def.roles?.includes(r));
       if (!o.permissions[form.role]?.ops.includes('create'))
-        bad('FM004', at('role'), `role ${form.role} may not create ${form.object}`);
+        bad(
+          'FM004',
+          at('role'),
+          `role ${form.role} may not create ${form.object}`,
+          `add permissions ${form.role}: [create] in objects/${form.object}.yaml`,
+        );
       if (o.permissions[form.role]?.where !== undefined)
         bad('FM004', at('role'), `role ${form.role} has a row rule on ${form.object}`);
       for (const x of objects) {
         const more = x.permissions[form.role]?.ops.filter((op) => op !== 'create') ?? [];
         if (more.length)
-          bad('FM004', at('role'), `role ${form.role} may also ${more.join(', ')} ${x.def.object}`);
+          bad(
+            'FM004',
+            at('role'),
+            `role ${form.role} may also ${more.join(', ')} ${x.def.object}`,
+            fix(free ?? 'website'),
+          );
       }
     }
     const byName = new Map(o.fields.map((f) => [f.name, f]));

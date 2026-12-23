@@ -62,5 +62,5 @@ ST studio, UI browser, IN i18n, BK backups, DC docs,
 PK packages, WH webhooks, FM forms, TH theme, CM components.
 
 ## Routes for render
-/ (navigation), /<object>, /<object>/new, /<object>/@1 (first record), /<object>/views/<view>,
-/<object>/@1/print[/<view>], /p/<page>, /_inbox, /_search?q=x. Sample data unless the server has a database.
+/ (navigation), /<object>, /<object>/new, /<object>/@1 (the first), /<object>/views/<view>,
+/<object>/@1/print[/<view>], /p/<page>, /f/<form>, /_inbox, /_search?q=x. Sample data unless a database is attached.

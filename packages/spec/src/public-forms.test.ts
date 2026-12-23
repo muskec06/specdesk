@@ -126,6 +126,10 @@ describe('public forms', () => {
     expect(codes('  a: { object: firm, role: site, fields: [name] }\n').join()).toContain(
       'FM004 role site may not create firm',
     );
+    const hints = (forms: string) => load(forms).diagnostics.map((d) => d.hint);
+    expect(hints('  a: { object: ticket, role: leaky, fields: [subject] }\n')).toEqual([
+      'give the form a role of its own: website in roles of app.yaml, permissions website: [create] in objects/ticket.yaml',
+    ]);
   });
 
   it('refuse a record name that tells who wrote before, and values that never fit', () => {

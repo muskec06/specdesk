@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 21 — Günlük kayıtlar (kayıt kopyalama, silineni geri getirme, e-postayla rapor, hesapsız kişiler için form, stüdyo artıkları).
+Faz 22 — Zaman ve yapı (uygulamanın saat dilimi, stüdyonun görünümü ve gerçek önizleme, ağaç ve Gantt görünümleri).

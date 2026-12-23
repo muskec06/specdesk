@@ -1,0 +1,32 @@
+- tool: spec_patch
+  args:
+    path: objects/deal.yaml
+    ops:
+      - { at: fields.email, set: { type: text, format: email } }
+      - { at: fields.message, set: { type: longtext } }
+      - { at: fields.source, set: { type: select, options: [web, phone], default: phone } }
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: roles, set: [sales, website] }
+      - { at: keep_deleted, set: 90 }
+- tool: spec_patch
+  args:
+    path: objects/deal.yaml
+    ops: [{ at: permissions.website, set: [create] }]
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - at: forms.quote
+        set:
+          object: deal
+          role: website
+          label: Ask for a quote
+          thanks: We will call you.
+          fields: [deal_name, email, message]
+          required: [email]
+          labels: { email: Your email }
+          set: { source: web }
+- tool: db_apply

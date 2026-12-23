@@ -11,7 +11,7 @@ specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
 app.yaml: app*, label, description, roles, use, currency, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms
 app.yaml keep_deleted: <days until deleted records go; default never>
-app.yaml forms (no account needed): {<name>: {object*, role* (create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks}}; no links, tables, unique
+app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks}}; no links, tables, unique
 app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)
 object file: object*, label, description, icon, naming, title_field, renamed_from, fields*, permissions, hooks, workflow, comments, search
 fields: map of <name>: <type> | {type: <type>, ...keys}
