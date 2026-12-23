@@ -54,3 +54,11 @@
 - Run: `npx vitest run packages/core/src/data/multiselect.test.ts` (nightly also on PostgreSQL).
 - Decision: D-217.
 - Open: the UI is 338.5 of 340 KB gzip in total, so 20/05 has to trim first. Tests leave folders in the temp directory (42 GB after many runs in one container).
+
+### faz-20/05a — done (34c8135)
+
+- Has: `app/new-fields.tsx` (`NewFields`, `useTargets`), `newFieldsOps`, `nameFrom`, `labelFor`, `shortFields` (ui model/object-editor.ts); "Create and add another"; `newWorkflowOps` with a transition per option; pickers that add at once (view, block, menu group, condition); lists without TanStack Table.
+- Next step uses: `RolePicks`/`Picks`, `SortEditor`, `FieldLine` in app/object-editor.tsx (settings still typed); sizes 256.9 / 327.3 KB of 300 / 340.
+- Run: `node scripts/ui-studio.mjs` (82 actions, fails above 85; pictures in studio-out/)
+- Decision: D-218; step 05 split, typed settings are 05b
+- Open: labels made while the studio is in Turkish are written as `{ tr: … }`; the text form of objects not applied yet shows names, not labels, in the side list

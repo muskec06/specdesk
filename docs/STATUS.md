@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-copy-a-record
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-trash
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-20-faz-sonu.md](reports/2026-12-23-faz-20-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
@@ -39,7 +39,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-copy-a-record](steps/faz-21/01-copy-a-record.md) | pending | |
+| [01-copy-a-record](steps/faz-21/01-copy-a-record.md) | done | 6a04367 |
 | [02-trash](steps/faz-21/02-trash.md) | pending | |
 | [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | pending | |
 | [04-public-forms](steps/faz-21/04-public-forms.md) | pending | |
@@ -47,6 +47,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/01 — done (6a04367)
+
+- Has: `copyValues`, `formStart`, `copyHref`, `CopyOrigin` (ui model/views.ts); `loadFormData`/`loadFormView` take a `FormStart` ({prefill, copy}); `typing` (app/keys.ts); "Copy" on form, list row bar, key C, palette; `render --text "/<object>/new?_copy=<id|@n>"`.
+- Next step uses: the `remove` path in app/form.tsx and `runBulk` (views.ts) for "Undo"; delete and `deleted_at` in core data/records.ts (~1208); sizes 257.9 / 330.2 KB of 300 / 340.
+- Run: `npx vitest run packages/ui/src/node/views.test.ts packages/ui/src/app/form.test.tsx`; `node scripts/ui-smoke.mjs`
+- Decision: D-223 (what a copy leaves out; no server call)
+- Open: a value that is empty in the original gets the field's default in the copy, as in any new form
 
 ### faz-20/06 — done (4c3e6a8)
 
@@ -63,14 +71,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/app`; `node scripts/ui-studio.mjs` (82 actions)
 - Decision: D-219 (a saved option keeps its value, its label changes)
 - Open: fields of an object not applied yet are not offered to blocks and copied fields; file types, sample values, `set` values, links and page actions are still typed
-
-### faz-20/05a — done (34c8135)
-
-- Has: `app/new-fields.tsx` (`NewFields`, `useTargets`), `newFieldsOps`, `nameFrom`, `labelFor`, `shortFields` (ui model/object-editor.ts); "Create and add another"; `newWorkflowOps` with a transition per option; pickers that add at once (view, block, menu group, condition); lists without TanStack Table.
-- Next step uses: `RolePicks`/`Picks`, `SortEditor`, `FieldLine` in app/object-editor.tsx (settings still typed); sizes 256.9 / 327.3 KB of 300 / 340.
-- Run: `node scripts/ui-studio.mjs` (82 actions, fails above 85; pictures in studio-out/)
-- Decision: D-218; step 05 split, typed settings are 05b
-- Open: labels made while the studio is in Turkish are written as `{ tr: … }`; the text form of objects not applied yet shows names, not labels, in the side list
 
 ## Tried and dropped
 - (none)
