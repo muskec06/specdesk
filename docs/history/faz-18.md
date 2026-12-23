@@ -66,3 +66,10 @@ Older handoff notes of Phase 18 (moved from STATUS.md).
 - Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/model/keeping.test.ts packages/ui/src/app/offline.test.tsx`
 - Decision: D-206 (opt-in, one owner, read rights only while offline, not encrypted and documented)
 - Open: a request that hangs on a very weak network waits for the browser's own timeout before the kept answer shows; files and pictures are not kept; a part never opened shows a plain error; no studio field for `offline`; offline writes undecided
+
+### faz-18/06-phase-18-close — done (0e25afa)
+- Has: docs/reports/2026-12-22-faz-18-faz-sonu.md, docs/steps/faz-19/01–06, roadmap in PROJECT.md; nightly 51168754712 on 25057a9 green, 5 of 5 jobs
+- Next step uses: the list in docs/steps/faz-19/01-leftovers.md; `model/keeping.ts` (`read`) for the weak network, `theme.icon` for the PNG icons
+- Run: `node scripts/ui-phone.mjs`, `node scripts/ui-offline.mjs` (after build and build:app)
+- Decision: D-207 (Phase 19 is the studio; offline writes stay out)
+- Open: nobody tried a real phone yet; the release answers in docs/RELEASE.md are the user's

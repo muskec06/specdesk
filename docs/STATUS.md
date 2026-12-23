@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03a-rules-and-tables
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03b-views-and-filters
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-18-faz-sonu.md](reports/2026-12-22-faz-18-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
 
@@ -39,13 +39,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-leftovers](steps/faz-19/01-leftovers.md) | done | 3fbaf3d |
 | [02-studio-gaps](steps/faz-19/02-studio-gaps.md) | done | 05d9358 |
-| [03a-rules-and-tables](steps/faz-19/03a-rules-and-tables.md) | pending | |
+| [03a-rules-and-tables](steps/faz-19/03a-rules-and-tables.md) | done | db47214 |
 | [03b-views-and-filters](steps/faz-19/03b-views-and-filters.md) | pending | |
 | [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | pending | |
 | [05-agent-eval](steps/faz-19/05-agent-eval.md) | pending | |
 | [06-phase-19-close](steps/faz-19/06-phase-19-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-19/03a-rules-and-tables — done (db47214)
+- Has: `FieldRow.path`/`ref`/`children` (model/object-editor.ts; every op uses `path`), `FieldsTable` for fields and child columns, `Conditions` in access-editor.tsx (`if`, `require`, `set`), app/form-extras.tsx (`FormRules`, `RelatedLists`), `relatedChoices`; tests in rules-editor.test.tsx
+- Next step uses: `FieldList` (app/field-list.tsx, `ordered={false}` for sets), `openView`/`renderViews` for a new view type, `PLANNED` (only 03b is left); inputs keep a `w-*` class now
+- Run: `npx vitest run packages/ui/src/app/rules-editor.test.tsx packages/ui/src/app/studio-coverage.test.ts`
+- Decision: a new workflow also sets its field `readonly` (WF006); related lists are offered from the links of the running app, so a new link counts after Apply
+- Open: conditions are still typed as query text → 03b; the label of a short arrow in the state diagram is cut
 
 ### faz-19/02-studio-gaps — done (05d9358)
 - Has: `studio-coverage.test.ts` (462 spec keys: `EDITED`, `YAML_ONLY`, `PLANNED`), ui `model/app-editor.ts` + `app/app-editor.tsx` (/studio/app/settings), `IconSelect`, `CheckList`; object-editor.ts `objectSettingOps`, `optionOps`, `FLAG_SETTINGS`; `viewLabelOps`; field setting texts `studio.set.*` in i18n
@@ -60,13 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/model/keeping.test.ts`
 - Decision: D-208 (slow is not offline: the server is asked first)
 - Open: a write on a network that hangs still waits for the browser; components that load after 10 s are missing until a reload; the icons were not seen on a real iPhone
-
-### faz-18/06-phase-18-close — done (0e25afa)
-- Has: docs/reports/2026-12-22-faz-18-faz-sonu.md, docs/steps/faz-19/01–06, roadmap in PROJECT.md; nightly 51168754712 on 25057a9 green, 5 of 5 jobs
-- Next step uses: the list in docs/steps/faz-19/01-leftovers.md; `model/keeping.ts` (`read`) for the weak network, `theme.icon` for the PNG icons
-- Run: `node scripts/ui-phone.mjs`, `node scripts/ui-offline.mjs` (after build and build:app)
-- Decision: D-207 (Phase 19 is the studio; offline writes stay out)
-- Open: nobody tried a real phone yet; the release answers in docs/RELEASE.md are the user's
 
 ## Tried and dropped
 - (none)
