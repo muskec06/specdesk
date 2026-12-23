@@ -9,6 +9,7 @@ export {
   platformSchemaVersion,
 } from './schema.js';
 export {
+  ADMIN_ROLE,
   PlatformError,
   LIVE_TICKET_SECONDS,
   SESSION_TTL_SECONDS,
@@ -31,4 +32,16 @@ export {
   type IntegrationOptions,
   type Integrations,
 } from './integrations.js';
+export { LINK_ROUTE } from './link-route.js';
+export {
+  LINK_SECONDS,
+  PASSWORD_LENGTH,
+  createPeople,
+  type LinkKind,
+  type LinkResult,
+  type People,
+  type PeopleOptions,
+  type Person,
+  type PersonStatus,
+} from './people.js';
 export { createRateStore, type RateStore } from './limits.js';

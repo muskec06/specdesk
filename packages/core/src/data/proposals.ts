@@ -256,7 +256,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
     const members = await tx.query<{ id: string; roles: string[] }>(sql`
       SELECT u.id, m.roles FROM sd_core.memberships m
       JOIN sd_core.users u ON u.id = m.user_id AND u.active
-      WHERE m.tenant_id = ${ctx.tenantId} ORDER BY u.id`);
+      WHERE m.tenant_id = ${ctx.tenantId} AND m.active ORDER BY u.id`);
     const ids: string[] = [];
     for (const m of members) {
       const mctx: Ctx = { tenantId: ctx.tenantId, userId: m.id, roles: m.roles };

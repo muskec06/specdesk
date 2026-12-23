@@ -713,6 +713,38 @@ const NAME_PARAM: Json = {
   schema: { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,39}$' },
 };
 
+const bodyOf = (properties: Record<string, Json>, required: string[]): Json => ({
+  required: true,
+  content: {
+    'application/json': {
+      schema: { type: 'object', ...(required.length ? { required } : {}), properties },
+    },
+  },
+});
+
+const ROLES: Json = { type: 'array', minItems: 1, items: { type: 'string' } };
+
+const PERSON: Json = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', format: 'uuid' },
+    email: { type: 'string' },
+    full_name: { type: ['string', 'null'] },
+    roles: ROLES,
+    status: { type: 'string', enum: ['invited', 'active', 'deactivated'] },
+    last_seen_at: { type: ['string', 'null'], format: 'date-time' },
+    link: { type: ['object', 'null'], description: 'the live link: kind and expires_at' },
+  },
+};
+
+const PEOPLE: Json = {
+  type: 'object',
+  properties: {
+    data: { type: 'array', items: PERSON },
+    roles: { ...ROLES, description: 'roles that can be given' },
+  },
+};
+
 const AUTH_PATHS: Json = {
   '/_auth/login': {
     post: {
@@ -801,7 +833,9 @@ const AUTH_PATHS: Json = {
     get: {
       operationId: 'list_members',
       tags: ['auth'],
-      summary: 'Active users of this tenant (id, email, full_name)',
+      summary:
+        'Active users of this tenant (id, email, full_name); all=true adds those deactivated',
+      parameters: [{ name: 'all', in: 'query', schema: { type: 'boolean' } }],
       responses: { '200': json({ type: 'object' }), '401': ERRORS['401'] },
     },
   },
@@ -848,6 +882,111 @@ const AUTH_PATHS: Json = {
       tags: ['auth'],
       summary: 'Revoke one of your API keys',
       responses: { '204': { description: 'Revoked' }, '401': ERRORS['401'], '404': ERRORS['404'] },
+    },
+  },
+  '/_auth/forgot': {
+    post: {
+      operationId: 'forgot_password',
+      tags: ['auth'],
+      summary: 'Email a password link; the answer does not say whether the account exists',
+      security: [],
+      requestBody: bodyOf({ email: { type: 'string', format: 'email' } }, ['email']),
+      responses: {
+        '202': json({ type: 'object' }, 'Accepted'),
+        '400': ERRORS['400'],
+        '429': errorResponse('Too many requests for this email (Retry-After header)'),
+      },
+    },
+  },
+  '/_auth/link': {
+    post: {
+      operationId: 'open_password_link',
+      tags: ['auth'],
+      summary: 'Whom a password link is for: kind (invite or reset), email, full_name',
+      security: [],
+      requestBody: bodyOf({ token: { type: 'string' } }, ['token']),
+      responses: {
+        '200': json({ type: 'object' }),
+        '400': ERRORS['400'],
+        '410': errorResponse('The link was used, replaced or has expired (PL032)'),
+      },
+    },
+  },
+  '/_auth/password': {
+    post: {
+      operationId: 'set_password',
+      tags: ['auth'],
+      summary: 'Use a password link: sets the password and ends the sessions of the person',
+      security: [],
+      requestBody: bodyOf(
+        { token: { type: 'string' }, password: { type: 'string', minLength: 10, maxLength: 200 } },
+        ['token', 'password'],
+      ),
+      responses: {
+        '200': json({ type: 'object' }),
+        '400': ERRORS['400'],
+        '410': errorResponse('The link was used, replaced or has expired (PL032)'),
+        '422': ERRORS['422'],
+      },
+    },
+  },
+  '/_admin/people': {
+    get: {
+      operationId: 'list_people',
+      tags: ['auth'],
+      summary: 'People of this tenant with roles, status and last use (admin role)',
+      responses: { '200': json(PEOPLE), ...ERRORS },
+    },
+    post: {
+      operationId: 'add_person',
+      tags: ['auth'],
+      summary:
+        'Add a person; `link` tells whether the invitation was emailed, or holds its path once',
+      requestBody: bodyOf(
+        { email: { type: 'string', format: 'email' }, full_name: { type: 'string' }, roles: ROLES },
+        ['email', 'roles'],
+      ),
+      responses: {
+        '201': json({ type: 'object' }, 'Added'),
+        ...ERRORS,
+        '409': errorResponse('Already in the list (PL002), or an account elsewhere (PL029)'),
+      },
+    },
+  },
+  '/_admin/people/{id}': {
+    parameters: [ID_PARAM],
+    patch: {
+      operationId: 'change_person',
+      tags: ['auth'],
+      summary: 'Change roles or active; deactivating ends sessions and keys at once',
+      requestBody: bodyOf({ roles: ROLES, active: { type: 'boolean' } }, []),
+      responses: {
+        '200': json({ type: 'object', properties: { data: PERSON } }),
+        ...ERRORS,
+        '409': errorResponse('The last admin stays (PL030)'),
+      },
+    },
+  },
+  '/_admin/people/{id}/link': {
+    parameters: [ID_PARAM],
+    post: {
+      operationId: 'link_person',
+      tags: ['auth'],
+      summary: 'A new password link; older links stop working',
+      responses: {
+        '200': json({ type: 'object' }),
+        ...ERRORS,
+        '409': errorResponse('Deactivated (PL033), or an account elsewhere (PL029)'),
+      },
+    },
+  },
+  '/_admin/people/{id}/history': {
+    parameters: [ID_PARAM],
+    get: {
+      operationId: 'person_history',
+      tags: ['auth'],
+      summary: 'What was changed about a person, by whom and when (admin role)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
     },
   },
   '/_admin/integrations': {

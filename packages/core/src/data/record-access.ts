@@ -44,6 +44,7 @@ export async function memberWhoCanRead(
   const [u] = await tx.query<{ id: string; email: string; roles: string[] }>(sql`
     SELECT u.id, u.email, m.roles FROM sd_core.users u
     JOIN sd_core.memberships m ON m.user_id = u.id AND m.tenant_id = ${ctx.tenantId}
+      AND m.active
     WHERE u.active AND ${'id' in who ? sql`u.id = ${who.id}` : sql`lower(u.email) = ${who.email.toLowerCase()}`}`);
   if (!u) return undefined;
   const sees = await readableRecord(

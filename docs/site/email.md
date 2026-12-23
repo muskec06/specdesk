@@ -22,6 +22,9 @@ server offers it. Without `SMTP_URL` no email is queued and only in-app notifica
 - **Body:** the title and a link to the record (`Open: https://erp.example.com/purchase_order/…`),
   in the recipient's language (`Aç:` in Turkish). Plain text only.
 
+- **Password links:** with `PUBLIC_URL` also set, invitations and new-password links ([People](people.md)).
+  The link's secret is removed from the queue once the email is sent.
+
 ## Delivery
 
 Emails wait in a queue in the database (`sd_core.outbox`) and every serve process sends due

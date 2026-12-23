@@ -4,12 +4,9 @@
  * behind the integrations screen. The secret of a key leaves the server only once,
  * in the answer to a rotate.
  */
-import { createIntegrations, type Db, type RateStore } from '@specdesk/core';
+import { ADMIN_ROLE, createIntegrations, type Db, type RateStore } from '@specdesk/core';
 import type { FastifyInstance } from 'fastify';
 import { ApiError } from './errors.js';
-
-/** Role that may see and manage integrations in the app. */
-export const ADMIN_ROLE = 'admin';
 
 /**
  * Requests per key and minute, counted in fixed one-minute windows: in PostgreSQL with a

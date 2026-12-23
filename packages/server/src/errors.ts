@@ -22,7 +22,7 @@ export const API_CODES = {
   AU002: {
     status: 401,
     title: 'wrong email or password',
-    hint: 'check both; an admin can reset the password with specdesk admin',
+    hint: 'check both; ask an admin for a new password link',
   },
   AU003: { status: 422, title: 'tenant required', hint: 'pass tenant: <id>' },
   AU004: { status: 429, title: 'too many attempts', hint: 'wait and try again later' },
@@ -66,6 +66,11 @@ export const API_CODES = {
     status: 401,
     title: 'live ticket invalid or expired',
     hint: 'get a new one with POST /api/v1/_live/ticket; it lasts 60 seconds',
+  },
+  AU014: {
+    status: 403,
+    title: 'only a signed-in person manages people',
+    hint: 'sign in to the app; an API key reads the list but changes nobody',
   },
   AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
   AP002: {
@@ -159,6 +164,12 @@ const PLATFORM_STATUS: Record<string, number> = {
   PL024: 404,
   PL025: 409,
   PL026: 409,
+  PL027: 404,
+  PL029: 409,
+  PL030: 409,
+  PL031: 403,
+  PL032: 410,
+  PL033: 409,
 };
 
 /** HTTP status and body for any error thrown while handling a request. */

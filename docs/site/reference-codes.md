@@ -228,13 +228,21 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL024 | proposal not found | list the open proposals (GET /_proposals) |
 | PL025 | proposal already decided | an approved or rejected proposal stays as it is; propose again |
 | PL026 | proposal is stale | the record changed after it was proposed; reject it and propose again from the current record |
+| PL027 | no such person | list the people of the tenant (GET /_admin/people) |
+| PL028 | invalid roles | give one or more roles of the app, or admin |
+| PL029 | account of another tenant | the operator adds it with specdesk admin add-member; its password stays the one it has |
+| PL030 | last admin | give another person who has signed in the admin role first |
+| PL031 | no password links | PASSWORD_LOGIN=false: sign in with the provider |
+| PL032 | link does not work | ask an admin for a new one |
+| PL033 | person is deactivated | activate the person first |
+| PL034 | password refused | use a longer one, not your email address |
 
 ## AU — Authentication
 
 | Code | Meaning | Hint |
 | --- | --- | --- |
 | AU001 | not signed in | send Authorization: Bearer \<token\> |
-| AU002 | wrong email or password | check both; an admin can reset the password with specdesk admin |
+| AU002 | wrong email or password | check both; ask an admin for a new password link |
 | AU003 | tenant required | pass tenant: \<id\> |
 | AU004 | too many attempts | wait and try again later |
 | AU005 | roles beyond this token | a key may only get roles the current token has |
@@ -246,6 +254,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AU011 | cross-site request with the session cookie | call the API from the app itself, or send the token as Authorization: Bearer |
 | AU012 | agent keys only read | send the change as a proposal: POST /api/v1/_proposals with a reason |
 | AU013 | live ticket invalid or expired | get a new one with POST /api/v1/_live/ticket; it lasts 60 seconds |
+| AU014 | only a signed-in person manages people | sign in to the app; an API key reads the list but changes nobody |
 
 ## AP — API
 

@@ -21,6 +21,8 @@ import {
   type FileStore,
   createInbox,
   createNotifier,
+  ADMIN_ROLE,
+  createPeople,
   emailOutboxChannel,
   inAppChannel,
   parseAggregate,
@@ -74,6 +76,7 @@ import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
 import { studioRoutes, type StudioOptions } from './studio.js';
 import { KeyRateLimiter, integrationRoutes } from './integrations.js';
+import { peopleRoutes } from './people.js';
 import { DEMO_MAX_UPLOAD, demoRoutes, type DemoOptions } from './demo.js';
 
 export interface ServerOptions {
@@ -81,6 +84,8 @@ export interface ServerOptions {
   model: SpecModel;
   /** Also queue notifications as emails in sd_core.outbox (no sender is wired; D-076). */
   emailOutbox?: boolean;
+  /** Password links go out by email: a sender and a public address are set (faz-20/02a). */
+  emailLinks?: boolean;
   /** JSON request logs at this level (D-119): method, path, status, time; no bodies, queries or headers. Off when unset. */
   logLevel?: 'silent' | 'error' | 'warn' | 'info' | 'debug';
   /** Log destination (tests); stdout by default. */
@@ -443,6 +448,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const rates = createRateStore(db);
   const keyLimiter = opts.keyLimiter ?? new KeyRateLimiter(Date.now, rates);
   const oidc = opts.oidc ? new OidcClient(opts.oidc) : undefined;
+  const limiter = opts.limiter ?? new LoginLimiter(LOGIN_LIMIT, Date.now, rates);
+  const studioRole = opts.studio ? (opts.studio.role ?? ADMIN_ROLE) : undefined;
   await app.register(
     async (api) => {
       api.addHook('onRequest', async (req, reply) => {
@@ -507,8 +514,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       authRoutes(
         api,
         platform,
-        opts.limiter ?? new LoginLimiter(LOGIN_LIMIT, Date.now, rates),
-        opts.studio ? (opts.studio.role ?? 'admin') : undefined,
+        limiter,
+        studioRole,
         model.app.languages,
         opts.secureCookies ?? false,
         opts.demo !== undefined,
@@ -525,6 +532,21 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         );
       if (opts.studio) studioRoutes(api, opts.studio);
       integrationRoutes(api, db, opts.demo !== undefined);
+      peopleRoutes(
+        api,
+        createPeople(db, {
+          model,
+          mail: opts.emailLinks ?? false,
+          passwords: opts.passwordLogin ?? true,
+          extraRoles: studioRole === undefined ? [] : [studioRole],
+        }),
+        {
+          demo: opts.demo !== undefined,
+          passwordLogin: opts.passwordLogin ?? true,
+          limiter,
+          onError: (e) => app.log.error(e),
+        },
+      );
 
       // Liveness and readiness for containers (D-118): public, touches the database.
       const health = {
@@ -551,6 +573,10 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           ...(model.app.theme ? { theme: model.app.theme } : {}),
           ...(oidc ? { sso: { name: oidc.opts.name ?? 'SSO' } } : {}),
           ...(opts.passwordLogin === false ? { password: false } : {}),
+          // "Forgot password?" needs somewhere to send the link.
+          ...(opts.emailLinks && opts.passwordLogin !== false && !opts.demo
+            ? { forgot: true }
+            : {}),
         },
       }));
       api.get('/openapi.json', async () => openapi);
@@ -581,7 +607,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           return reply.code(404).send({
             errors: [{ target: '_live', code: 'AP003', message: 'live updates are off' }],
           });
-        const ctx = req.ctx;
+        let ctx = req.ctx;
+        const { tokenId } = req.auth;
         const raw = reply.raw;
         let n = 0;
         const off = await live.subscribe((e) => {
@@ -599,7 +626,18 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         });
         // Clients reconnect after 3 s; a reconnect means "refetch what you show".
         raw.write('retry: 3000\n: connected\n\n');
-        const beat = setInterval(() => raw.write(': ping\n\n'), (opts.liveHeartbeat ?? 25) * 1000);
+        // Signed out, deactivated or other roles since: the stream follows (faz-20/02a).
+        const check = async () => {
+          const now = await platform.contextOf(tokenId);
+          if (raw.writableEnded) return;
+          if (!now) return end();
+          ctx = { ...ctx, roles: now.roles };
+          raw.write(': ping\n\n');
+        };
+        const beat = setInterval(
+          () => void check().catch(() => raw.write(': ping\n\n')),
+          (opts.liveHeartbeat ?? 25) * 1000,
+        );
         beat.unref();
         const close = () => {
           clearInterval(beat);

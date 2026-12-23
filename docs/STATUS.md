@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-people
+**Next step:** 02a-people-api
 **Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-19-faz-sonu.md](reports/2026-12-23-faz-19-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
@@ -39,7 +39,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-order-and-leftovers](steps/faz-20/01-order-and-leftovers.md) | done | 7167613 |
-| [02-people](steps/faz-20/02-people.md) | pending | |
+| [02a-people-api](steps/faz-20/02a-people-api.md) | pending | |
+| [02b-people-screen](steps/faz-20/02b-people-screen.md) | pending | |
 | [03-as-a-role](steps/faz-20/03-as-a-role.md) | pending | |
 | [04-several-choices](steps/faz-20/04-several-choices.md) | pending | |
 | [05-fewer-steps](steps/faz-20/05-fewer-steps.md) | pending | |

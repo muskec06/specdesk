@@ -7,7 +7,7 @@ export { toOpenApi } from './openapi.js';
 export { API_CODES, ApiError, QueryError, toHttp, type ApiCode, type ApiIssue } from './errors.js';
 export { LOGIN_LIMIT, LoginLimiter } from './auth.js';
 export { OidcClient, OidcError, oidcRoutes, type OidcOptions } from './oidc.js';
-export { ADMIN_ROLE, KeyRateLimiter, integrationRoutes } from './integrations.js';
+export { KeyRateLimiter, integrationRoutes } from './integrations.js';
 export {
   StudioError,
   type PatchOp,

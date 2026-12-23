@@ -65,7 +65,7 @@ export function createNotifier(channels: Channel[] = [inAppChannel]): Notifier {
       const wanted = [...new Set(n.userIds)].filter((u) => isUuid(u) && u !== actor);
       if (!wanted.length) return;
       const rows = await tx.query<{ user_id: string }>(sql`SELECT user_id FROM sd_core.memberships
-        WHERE tenant_id = ${n.tenantId} AND user_id = ANY(${wanted}::uuid[]) ORDER BY user_id`);
+        WHERE tenant_id = ${n.tenantId} AND user_id = ANY(${wanted}::uuid[]) AND active ORDER BY user_id`);
       const userIds = rows.map((r) => r.user_id);
       if (!userIds.length) return;
       for (const c of channels) await c.deliver(tx, { ...n, userIds });
@@ -76,7 +76,7 @@ export function createNotifier(channels: Channel[] = [inAppChannel]): Notifier {
 /** Members of a tenant with a role. */
 export async function membersWithRole(tx: Db, tenantId: string, role: string): Promise<string[]> {
   const rows = await tx.query<{ user_id: string }>(sql`SELECT user_id FROM sd_core.memberships
-    WHERE tenant_id = ${tenantId} AND ${role} = ANY(roles) ORDER BY user_id`);
+    WHERE tenant_id = ${tenantId} AND ${role} = ANY(roles) AND active ORDER BY user_id`);
   return rows.map((r) => r.user_id);
 }
 

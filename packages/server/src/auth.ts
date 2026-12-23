@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { SESSION_TTL_SECONDS, type Platform, type RateStore } from '@specdesk/core';
+import { ADMIN_ROLE, SESSION_TTL_SECONDS, type Platform, type RateStore } from '@specdesk/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { SESSION_COOKIE } from './constants.js';
-import { ADMIN_ROLE } from './integrations.js';
 import { ApiError } from './errors.js';
 
 /** Failed logins allowed per email + IP within the window (D-039). */
@@ -57,7 +56,7 @@ export class LoginLimiter {
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
-function body(req: FastifyRequest): Record<string, unknown> {
+export function body(req: FastifyRequest): Record<string, unknown> {
   const b = req.body;
   if (b === null || typeof b !== 'object' || Array.isArray(b)) {
     throw new ApiError('body', 'AP001', 'body must be a JSON object');
@@ -84,6 +83,9 @@ export const PUBLIC_ROUTES = new Set([
   '/_brand',
   '/_auth/oidc/start',
   '/_auth/oidc/callback',
+  '/_auth/forgot',
+  '/_auth/link',
+  '/_auth/password',
 ]);
 
 /** /_auth routes: login, logout, me and API keys (D-039). */
@@ -188,11 +190,13 @@ export function authRoutes(
     return { data: { lang } };
   });
 
-  api.get('/_auth/members', async (req) => ({
-    data: (await platform.membersOf(req.ctx.tenantId)).map((u) => ({
+  // `?all=true` adds those deactivated, for the names on old records (faz-20/02a).
+  api.get<{ Querystring: { all?: string } }>('/_auth/members', async (req) => ({
+    data: (await platform.membersOf(req.ctx.tenantId, req.query.all === 'true')).map((u) => ({
       id: u.id,
       email: u.email,
       full_name: u.full_name,
+      ...(u.active ? {} : { active: false }),
     })),
   }));
 

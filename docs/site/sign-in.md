@@ -51,7 +51,8 @@ looks for a user with that email (case ignored):
   without a password.
 - **Deactivated user:** refused.
 
-Add users and roles as before (`specdesk admin`); the provider only proves who they are.
+Add users and roles as before ([People](people.md) or `specdesk admin`); the provider only proves
+who they are.
 
 ## Password sign-in
 

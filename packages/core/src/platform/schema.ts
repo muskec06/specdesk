@@ -220,16 +220,33 @@ CREATE TABLE IF NOT EXISTS sd_core.list_defaults (
   object text NOT NULL,
   filter_id uuid NOT NULL REFERENCES sd_core.saved_filters (id) ON DELETE CASCADE,
   PRIMARY KEY (tenant_id, user_id, app, object)
-);`;
+);
+ALTER TABLE sd_core.memberships ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
+CREATE TABLE IF NOT EXISTS sd_core.password_links (
+  id uuid PRIMARY KEY,
+  token_hash text NOT NULL UNIQUE,
+  kind text NOT NULL CHECK (kind IN ('invite', 'reset')),
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  created_by uuid REFERENCES sd_core.users (id) ON DELETE SET NULL,
+  shown boolean NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz,
+  revoked_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS password_links_user_idx
+  ON sd_core.password_links (user_id, created_at);`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
  * and audit transitions (Phase 8); 2: Phase 9; 3: outbox retries (faz-11/01); 4: outbox
  * responses (faz-11/02); 5: integrations (faz-11/03a); 6: key rate limits
- * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a); 9: assignments (faz-15/02a); 10: proposals and agent keys (faz-15/05a); 11: list views (faz-16/03a). Raise it with every change to
+ * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a); 9: assignments (faz-15/02a); 10: proposals and agent keys (faz-15/05a); 11: list views (faz-16/03a);
+ * 12: deactivated members and password links (faz-20/02a). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 11;
+export const PLATFORM_SCHEMA_VERSION = 12;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

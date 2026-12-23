@@ -6,6 +6,9 @@ import type { Ctx } from '../data/records.js';
 import { uuidv7 } from '../data/uuid.js';
 import { hashPassword, verifyPassword } from './password.js';
 
+/** Role that manages people and integrations in the app; `admin init` gives it. */
+export const ADMIN_ROLE = 'admin';
+
 export type TokenKind = 'session' | 'api_key';
 
 export type Tenant = {
@@ -128,6 +131,20 @@ export const PLATFORM_CODES = {
     title: 'proposal is stale',
     hint: 'the record changed after it was proposed; reject it and propose again from the current record',
   },
+  PL027: { title: 'no such person', hint: 'list the people of the tenant (GET /_admin/people)' },
+  PL028: { title: 'invalid roles', hint: 'give one or more roles of the app, or admin' },
+  PL029: {
+    title: 'account of another tenant',
+    hint: 'the operator adds it with specdesk admin add-member; its password stays the one it has',
+  },
+  PL030: {
+    title: 'last admin',
+    hint: 'give another person who has signed in the admin role first',
+  },
+  PL031: { title: 'no password links', hint: 'PASSWORD_LOGIN=false: sign in with the provider' },
+  PL032: { title: 'link does not work', hint: 'ask an admin for a new one' },
+  PL033: { title: 'person is deactivated', hint: 'activate the person first' },
+  PL034: { title: 'password refused', hint: 'use a longer one, not your email address' },
 } as const;
 export type PlatformCode = keyof typeof PLATFORM_CODES;
 
@@ -188,6 +205,7 @@ export function createPlatform(db: Db) {
         FROM sd_core.tokens t
         JOIN sd_core.users u ON u.id = t.user_id AND u.active
         JOIN sd_core.memberships m ON m.tenant_id = t.tenant_id AND m.user_id = t.user_id
+          AND m.active
         WHERE ${where} AND t.revoked_at IS NULL
           AND (t.expires_at IS NULL OR t.expires_at > now())`);
     if (!row) return undefined;
@@ -268,15 +286,19 @@ export function createPlatform(db: Db) {
       return db.query<Tenant & { roles: string[] }>(sql`
         SELECT t.id, t.name, m.roles FROM sd_core.memberships m
         JOIN sd_core.tenants t ON t.id = m.tenant_id
-        WHERE m.user_id = ${userId} ORDER BY t.name, t.id`);
+        WHERE m.user_id = ${userId} AND m.active ORDER BY t.name, t.id`);
     },
 
-    /** Active users of a tenant (for user links and pickers); no roles or secrets. */
-    async membersOf(tenantId: string): Promise<User[]> {
+    /**
+     * Active users of a tenant (for user links and pickers); no roles or secrets. With `all`
+     * also those deactivated, whose names old records still show.
+     */
+    async membersOf(tenantId: string, all = false): Promise<User[]> {
       return db.query<User>(sql`
-        SELECT u.id, u.email, u.full_name, u.active FROM sd_core.memberships m
+        SELECT u.id, u.email, u.full_name, (u.active AND m.active) AS active FROM sd_core.memberships m
         JOIN sd_core.users u ON u.id = m.user_id
-        WHERE m.tenant_id = ${tenantId} AND u.active ORDER BY lower(u.email)`);
+        WHERE m.tenant_id = ${tenantId} AND (${all} OR (u.active AND m.active))
+        ORDER BY lower(u.email)`);
     },
 
     /** Live (not revoked) API keys of a user in a tenant; never the secret. */
@@ -292,11 +314,11 @@ export function createPlatform(db: Db) {
       await db.query(sql`UPDATE sd_core.users SET active = ${active} WHERE id = ${userId}`);
     },
 
-    /** Adds or replaces the roles of a user in a tenant. */
+    /** Adds or replaces the roles of a user in a tenant; one deactivated there is active again. */
     async addMember(tenantId: string, userId: string, roles: string[]): Promise<void> {
       await db.query(sql`INSERT INTO sd_core.memberships (tenant_id, user_id, roles)
         VALUES (${tenantId}, ${userId}, ${roles}::text[])
-        ON CONFLICT (tenant_id, user_id) DO UPDATE SET roles = EXCLUDED.roles`);
+        ON CONFLICT (tenant_id, user_id) DO UPDATE SET roles = EXCLUDED.roles, active = true`);
     },
 
     async removeMember(tenantId: string, userId: string): Promise<void> {
@@ -317,7 +339,8 @@ export function createPlatform(db: Db) {
 
     async issueToken(tenantId: string, userId: string, opts: IssueOptions): Promise<IssuedToken> {
       const [member] = await db.query<{ roles: string[] }>(
-        sql`SELECT roles FROM sd_core.memberships WHERE tenant_id = ${tenantId} AND user_id = ${userId}`,
+        sql`SELECT roles FROM sd_core.memberships
+          WHERE tenant_id = ${tenantId} AND user_id = ${userId} AND active`,
       );
       if (!member) throw new PlatformError('token', 'PL003', 'user is not a member of the tenant');
       const extra = (opts.roles ?? []).filter((r) => !member.roles.includes(r));
@@ -353,6 +376,9 @@ export function createPlatform(db: Db) {
         );
       return ctx;
     },
+
+    /** What a token grants now, by its id: an open stream asks again (faz-20/02a). */
+    contextOf: (tokenId: string) => lookup(sql`t.id = ${tokenId}`),
 
     /**
      * A ticket for `GET /_live?ticket=` (faz-16/04b): EventSource cannot send a bearer

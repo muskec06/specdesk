@@ -221,6 +221,7 @@ export async function serveCommand(
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
       emailOutbox: config.mail !== undefined,
+      emailLinks: config.mail !== undefined && config.publicUrl !== undefined,
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,
       ...(config.oidc ? { oidc: { ...config.oidc, publicUrl: config.publicUrl! } } : {}),
       ...(config.passwordLogin ? {} : { passwordLogin: false }),

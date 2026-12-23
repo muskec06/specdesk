@@ -16,10 +16,18 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/_auth/oidc/callback` | Return from the provider; sets the session cookie, or redirects to /?sso_error= |
 | POST | `/api/v1/_auth/logout` | Revoke the current token and clear the cookie |
 | GET | `/api/v1/_auth/me` | The current user, tenant and roles |
-| GET | `/api/v1/_auth/members` | Active users of this tenant (id, email, full_name) |
+| GET | `/api/v1/_auth/members` | Active users of this tenant (id, email, full_name); all=true adds those deactivated |
 | GET | `/api/v1/_auth/keys` | Your live API keys in this tenant (never the secret) |
 | POST | `/api/v1/_auth/keys` | Create an API key; the secret is returned once |
 | DELETE | `/api/v1/_auth/keys/{id}` | Revoke one of your API keys |
+| POST | `/api/v1/_auth/forgot` | Email a password link; the answer does not say whether the account exists |
+| POST | `/api/v1/_auth/link` | Whom a password link is for: kind (invite or reset), email, full_name |
+| POST | `/api/v1/_auth/password` | Use a password link: sets the password and ends the sessions of the person |
+| GET | `/api/v1/_admin/people` | People of this tenant with roles, status and last use (admin role) |
+| POST | `/api/v1/_admin/people` | Add a person; `link` tells whether the invitation was emailed, or holds its path once |
+| PATCH | `/api/v1/_admin/people/{id}` | Change roles or active; deactivating ends sessions and keys at once |
+| POST | `/api/v1/_admin/people/{id}/link` | A new password link; older links stop working |
+| GET | `/api/v1/_admin/people/{id}/history` | What was changed about a person, by whom and when (admin role) |
 | GET | `/api/v1/_admin/integrations` | Integrations of this tenant with roles, limits and use (admin role) |
 | POST | `/api/v1/_admin/integrations/{name}/rotate` | New key for an integration; the secret is returned once (admin role) |
 | DELETE | `/api/v1/_admin/integrations/{name}` | Revoke every key of an integration (admin role) |

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { fileURLToPath } from 'node:url';
-import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@specdesk/core';
+import { applyMigration, createPlatform, sql, testDb, toPhysical, type Db } from '@specdesk/core';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -49,19 +49,23 @@ async function stream(who: string, base: string) {
     signal: ac.signal,
   });
   let text = '';
+  let ended = false;
   const reader = res.body!.getReader();
   void (async () => {
     try {
       for (;;) {
         const { value, done } = await reader.read();
-        if (done) return;
+        if (done) {
+          ended = true;
+          return;
+        }
         text += new TextDecoder().decode(value);
       }
     } catch {
       // aborted
     }
   })();
-  return { res, text: () => text, close: () => ac.abort() };
+  return { res, text: () => text, ended: () => ended, close: () => ac.abort() };
 }
 
 const until = async (check: () => boolean) => {
@@ -182,5 +186,14 @@ describe('live tickets for bearer clients (faz-16/04b)', () => {
     // Revoking the token ends its tickets.
     await pf.revokeToken(id!);
     expect((await open(t)).status).toBe(401);
+  });
+
+  it('ends the stream of a person who is deactivated (faz-20/02a)', async () => {
+    const rex = await stream('rex', urls[1]!);
+    await until(() => rex.text().includes(': connected'));
+    const pf = createPlatform(db);
+    const u = await pf.findUserByEmail('rex@x.test');
+    await db.query(sql`UPDATE sd_core.memberships SET active = false WHERE user_id = ${u!.id}`);
+    await until(rex.ended);
   });
 });

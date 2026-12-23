@@ -108,7 +108,8 @@ try {
   targets = [OLD];
   await page.getByRole('button', { name: 'Try again' }).click();
   await page.getByRole('button', { name: 'Agent' }).click();
-  await page.getByRole('heading', { level: 1 }).first().waitFor();
+  // Signed in: the login page has a heading too, and leaving it now would drop the sign-in.
+  await page.getByRole('button', { name: 'Sign out' }).waitFor();
   ok(true, 'the same behind a proxy without a server');
 
   // Records (faz-18/05): what was opened is read offline, until the sign-out.

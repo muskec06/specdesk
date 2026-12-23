@@ -403,7 +403,7 @@ export function createRecordService(
           k,
           db.query<{ id: string; name: string }>(sql`SELECT u.id, u.email AS name
             FROM sd_core.memberships m JOIN sd_core.users u ON u.id = m.user_id
-            WHERE m.tenant_id = ${ctx.tenantId} AND u.active
+            WHERE m.tenant_id = ${ctx.tenantId} AND u.active AND m.active
               AND lower(u.email) = ${key.trim().toLowerCase()}`),
         );
       if (!cache.has(k)) {

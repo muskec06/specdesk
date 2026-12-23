@@ -162,6 +162,11 @@ Phase 20 (people and daily use):
   and `data`: with `[low, normal, high]`, `sort=-priority` starts with high. Values that are no
   longer an option come last. A field that only held a rank can go (the helpdesk example lost its own).
 - A `list` block takes `sort`; the studio picks the sort of list and record blocks from the fields.
+- Admins manage people over the API (`/api/v1/_admin/people`): add with roles, change roles,
+  deactivate (sessions and API keys end at once), with a history; the last admin stays. A person
+  chooses their password through a one-time link, emailed when `SMTP_URL` and `PUBLIC_URL` are
+  set, else shown once to the admin; `/_auth/forgot` emails one on request. Live streams end
+  when their sign-in does. Platform schema 12.
 - Counts of one read as one: "1 card", "1 row".
 
 ## 0.2.0 — release candidate (not tagged yet)
@@ -226,6 +231,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 9 | Phase 15 (unreleased) | record assignments |
 | 10 | Phase 15 (unreleased) | proposals, agent keys, audit proposal_id |
 | 11 | Phase 16 (unreleased) | saved filter columns and density, list_defaults |
+| 12 | Phase 20 (unreleased) | deactivated members, password links |
 
 ## 0.1.0 — 2026-12-15
 

@@ -7,6 +7,7 @@
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { Trace } from '../db/trace.js';
+import { LINK_ROUTE } from '../platform/link-route.js';
 
 export interface MailMessage {
   to: string;
@@ -57,12 +58,14 @@ export interface DrainResult {
   failed: number;
 }
 
+const CHOOSE: Record<string, string> = { en: 'Choose a password', tr: 'Şifre belirle' };
 const OPEN: Record<string, string> = { en: 'Open', tr: 'Aç' };
 
 /** The plain-text body: the notice and a link to the record in the user's language. */
 export function mailText(row: Pick<OutboxRow, 'body' | 'link' | 'lang'>, publicUrl = ''): string {
   if (!row.link) return row.body;
-  const open = OPEN[row.lang ?? ''] ?? OPEN['en']!;
+  const words = row.link.startsWith(LINK_ROUTE) ? CHOOSE : OPEN;
+  const open = words[row.lang ?? ''] ?? words['en']!;
   return `${row.body}\n\n${open}: ${publicUrl}${row.link}\n`;
 }
 
@@ -114,7 +117,9 @@ export async function drainChannel(
       const response = (await deliver(r)) ?? null;
       await db.query(sql`UPDATE sd_core.outbox
         SET status = 'sent', sent_at = clock_timestamp(), attempts = attempts + 1,
-          last_error = NULL, response = ${response}
+          last_error = NULL, response = ${response},
+          -- The secret of a password link is kept no longer than the email needs it.
+          link = CASE WHEN link LIKE ${`${LINK_ROUTE}#%`} THEN NULL ELSE link END
         WHERE id = ${r.id}`);
       out.sent++;
       return undefined;
