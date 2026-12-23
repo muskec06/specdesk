@@ -2,6 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Button } from '../components/button.js';
+import { NativeSelect } from '../components/fields.js';
 import { t } from '../i18n.js';
 import type { PatchOp } from '../model/object-editor.js';
 import { SourceError } from '../model/source.js';
@@ -43,6 +44,17 @@ export function useDiskTag(path: string): string | undefined {
     refetchInterval: studioWatch.ms,
   });
   return files.data?.find((f) => f.path === path)?.tag;
+}
+
+/** The roles of the saved spec, also those the running app gets with the next apply. */
+export function useSpecRoles(): string[] {
+  const { source, model } = useApp();
+  const q = useQuery({
+    queryKey: ['studio', 'check'],
+    queryFn: () => source.studioCheck!(),
+    enabled: Boolean(source.studioCheck),
+  });
+  return q.data?.roles ?? model.app.roles;
 }
 
 export function useStudioDraft(path: string, checked: StudioDiagnostic[]): StudioDraft {
@@ -188,15 +200,26 @@ export function StudioPreview({
   route: string | undefined;
 }) {
   const { source, lang } = useApp();
+  const roles = useSpecRoles();
+  const [as, setAs] = useState('');
   const tag = d.file.data?.tag;
-  const want = tag && route ? { tag, ops: d.ops, route } : undefined;
+  const want = tag && route ? { tag, ops: d.ops, route, as } : undefined;
   const [asked, setAsked] = useState(want);
   const preview = useQuery({
-    queryKey: ['studio', 'preview', path, asked?.tag, JSON.stringify(asked?.ops), asked?.route],
-    queryFn: () => source.studioPreview!(path, asked!.ops, asked!.route),
+    queryKey: [
+      'studio',
+      'preview',
+      path,
+      asked?.tag,
+      JSON.stringify(asked?.ops),
+      asked?.route,
+      asked?.as,
+    ],
+    queryFn: () => source.studioPreview!(path, asked!.ops, asked!.route, asked!.as || undefined),
     enabled: Boolean(asked && source.studioPreview),
     // The text before the edit stays while its successor renders; another screen's does not.
-    placeholderData: (prev, was) => (was?.queryKey[5] === asked?.route ? prev : undefined),
+    placeholderData: (prev, was) =>
+      was?.queryKey[5] === asked?.route && was?.queryKey[6] === asked?.as ? prev : undefined,
   });
   const key = JSON.stringify(want);
   const due = key !== JSON.stringify(asked) && !d.pendingCheck && !preview.isFetching;
@@ -209,11 +232,24 @@ export function StudioPreview({
     return () => clearTimeout(timer);
   }, [due, key]);
   if (!route || !source.studioPreview) return null;
-  const shown = asked?.route === route ? preview : undefined;
+  const shown = asked?.route === route && asked.as === as ? preview : undefined;
   return (
     <figure className="flex flex-col gap-1">
-      <figcaption className="text-sm font-medium">
+      <figcaption className="flex flex-wrap items-center gap-2 text-sm font-medium">
         {t('studio.preview', lang)} <code className="text-muted">{route}</code>
+        <NativeSelect
+          aria-label={t('studio.viewAs', lang)}
+          value={as}
+          onChange={(e) => setAs(e.target.value)}
+          className="w-48 font-normal"
+        >
+          <option value="">{t('studio.viewAsAll', lang)}</option>
+          {roles.map((r) => (
+            <option key={r} value={r}>
+              {t('studio.viewAsRole', lang, { role: r })}
+            </option>
+          ))}
+        </NativeSelect>
       </figcaption>
       <pre
         aria-label={t('studio.preview', lang)}

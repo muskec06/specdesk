@@ -304,6 +304,8 @@ export type ViewType = ViewDef['type'];
 export interface MenuGroup {
   label?: I18nText;
   items: string[];
+  /** Who sees the group (faz-20/03); absent: everyone. The items' own rights still count. */
+  roles?: string[];
 }
 
 export type DateUnit = 'day' | 'week' | 'month' | 'quarter' | 'year';
@@ -440,6 +442,8 @@ export interface PageDef {
   type: 'dashboard' | 'page';
   label: I18nText;
   icon?: IconName;
+  /** Who sees the page (faz-20/03); absent: everyone. */
+  roles?: string[];
   /** Grid columns on wide screens, 1..4 (faz-12/02). */
   columns: number;
   header?: PageHeader;

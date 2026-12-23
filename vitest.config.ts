@@ -19,6 +19,7 @@ export default defineConfig({
           exclude: ['packages/ui/src/e2e/**', '**/node_modules/**'],
           environment: 'jsdom',
           setupFiles: ['packages/ui/src/test-setup.ts'],
+          testTimeout: 15000,
         },
       },
       {

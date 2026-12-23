@@ -438,6 +438,20 @@ describe('object editor screen', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: 'note' })).toBeNull());
   });
 
+  it('asks about roles saved but not applied yet', async () => {
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      signedIn: true,
+      studio: { ok: true, summary: 'ok', diagnostics: [], roles: ['buyer', 'auditor'] },
+      studioFiles: { 'objects/item.yaml': itemYaml },
+    });
+    render(<App source={source} initialPath="/studio" />);
+    const box = await screen.findByRole('checkbox', { name: 'May read it auditor' });
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('checkbox', { name: 'May read it approver' })).toBeNull();
+  });
+
   it('creates a new object and opens it', async () => {
     const files: Record<string, string> = { 'objects/item.yaml': itemYaml };
     const source = fakeSource({
@@ -454,11 +468,21 @@ describe('object editor screen', () => {
       within(form).getByRole('textbox', { name: 'Fields, optional (name:type, ! = required)' }),
       'title:text!,pages:int',
     );
-    await userEvent.click(within(form).getByRole('button', { name: 'Create object' }));
+    // Who may change it is asked, not assumed (faz-20/03).
+    const create = within(form).getByRole('button', { name: 'Create object' });
+    expect((create as HTMLButtonElement).disabled).toBe(true);
+    const box = (name: string) => within(form).getByRole('checkbox', { name });
+    await userEvent.click(box('May change it buyer'));
+    expect((box('May read it buyer') as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(box('May read it approver'));
+    await userEvent.click(create);
     const fields = await screen.findByRole('region', { name: 'Fields' });
     expect(within(fields).getByText('title', { selector: 'td' })).toBeTruthy();
     // One for its fields, one for its views.
     expect(screen.getAllByRole('link', { name: 'book' })).toHaveLength(2);
     expect(files['objects/book.yaml']).toMatch(/title: \{ type: text, required: true \}/);
+    expect(files['objects/book.yaml']).toContain(
+      'permissions:\n  buyer: all\n  requester: [read]\n',
+    );
   });
 });

@@ -221,6 +221,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     appViewFiles,
     objectFields(objects.map(fieldsOf)),
     comps.components,
+    app?.def.roles,
   );
 
   const diagnostics = sortDiagnostics([...extra, ...files.flatMap((f) => f.diagnostics)]);
@@ -238,7 +239,10 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       view: c.view,
     }));
   const languages = model.app.languages;
-  const warnings = languages ? sortDiagnostics(checkTranslations(files, languages)) : [];
+  const warnings = sortDiagnostics([
+    ...views.unseen,
+    ...(languages ? checkTranslations(files, languages) : []),
+  ]);
   return warnings.length ? { diagnostics, model, warnings } : { diagnostics, model };
 }
 

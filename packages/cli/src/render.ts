@@ -343,6 +343,13 @@ export async function renderCommand(
     }
     if (object === 'p') {
       const page = model.pages?.find((p) => p.name === id);
+      const closed = page ? undefined : spec.pages?.find((p) => p.name === id);
+      if (closed && !more.length)
+        return {
+          code: 1,
+          stdout: `/p/${closed.name} is for ${closed.roles!.join(', ')}, not for ${ctx.roles!.join(', ')}`,
+          stderr: '',
+        };
       if (!page || more.length) return usage(`unknown page '${id ?? ''}'; routes: ${ROUTES}`);
       return {
         code: 0,

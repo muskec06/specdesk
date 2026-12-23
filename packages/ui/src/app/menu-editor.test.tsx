@@ -51,6 +51,12 @@ describe('menu model', () => {
     ]);
     expect(groupOps(menu[0]!, { label: 'Start' })).toEqual([{ at: 'menu.0.group', set: 'Start' }]);
     expect(groupOps(menu[1]!, { label: '' })).toEqual([{ at: 'menu.1.group', remove: true }]);
+    expect(groupOps(menu[0]!, { roles: ['buyer'] })).toEqual([
+      { at: 'menu.0.roles', set: ['buyer'] },
+    ]);
+    expect(groupOps({ ...menu[0]!, roles: ['buyer'] }, { roles: [] })).toEqual([
+      { at: 'menu.0.roles', remove: true },
+    ]);
     expect(groupOps(menu[0]!, { items: [] })).toMatch(/remove the group/);
     expect(moveItemOps(menu, 'item', 2, 1)).toEqual([
       { at: 'menu.2.items', set: ['supplier', 'contact'] },
@@ -131,6 +137,11 @@ describe('menu editor screen', () => {
       'Buying',
     );
     expect(await within(region).findByText('2 unsaved changes')).toBeTruthy();
+    await ready(region);
+    await userEvent.click(
+      within(region).getByRole('checkbox', { name: 'Group 3 Shown to approver' }),
+    );
+    expect(await within(region).findByText('3 unsaved changes')).toBeTruthy();
     await ready(region);
     await userEvent.type(
       within(region).getByRole('textbox', { name: 'New group heading' }),

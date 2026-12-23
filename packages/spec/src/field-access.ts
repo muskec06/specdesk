@@ -7,6 +7,10 @@ import type { Block, Field, MenuGroup, ObjectDef, SpecModel, ViewDef } from './m
 type Rule = Pick<Field, 'read' | 'write'>;
 type Roles = readonly string[] | undefined;
 
+/** Whether `roles` get to see a page or menu group. */
+const shown = (x: { roles?: readonly string[] }, roles: readonly string[]): boolean =>
+  !x.roles || x.roles.some((r) => roles.includes(r));
+
 /** Whether `roles` may read a field of a record they may read; undefined roles: trusted code. */
 export function mayReadField(f: Rule, roles: Roles): boolean {
   return !roles || !f.read || f.read.some((r) => roles.includes(r));
@@ -28,10 +32,15 @@ const cache = new WeakMap<SpecModel, Map<string, SpecModel>>();
  * The app as `roles` see it: fields they cannot read are gone, with the columns, sorts and form
  * places that show them; views and page blocks that filter, group or measure by one are gone as
  * a whole, as they would tell something else without it. Fields they cannot write are readonly.
+ * Pages and menu groups for other roles are gone too (faz-20/03).
  * For reading and showing only: writes are checked against the full model.
  */
 export function modelFor(model: SpecModel, roles: Roles): SpecModel {
-  if (!roles || !model.objects.some((o) => o.fields.some((f) => f.read || f.write))) return model;
+  const limited =
+    model.objects.some((o) => o.fields.some((f) => f.read || f.write)) ||
+    model.pages?.some((p) => p.roles) ||
+    model.menu?.some((g) => g.roles);
+  if (!roles || !limited) return model;
   const known = model.app.roles.filter((r) => roles.includes(r));
   const key = known.join();
   let byRoles = cache.get(model);
@@ -145,6 +154,10 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
         ...b,
         tabs: b.tabs.map((t) => ({ ...t, blocks: t.blocks.flatMap((x) => block(x) ?? []) })),
       };
+    if (b.kind === 'links') {
+      const links = b.links.filter((l) => open(l.to));
+      return links.length ? { ...b, links } : undefined;
+    }
     if (!('object' in b) || b.object === undefined) return b;
     const n = names(b.object);
     const has = <K extends string>(k: K) => (b as { [P in K]?: unknown })[k] as string | undefined;
@@ -161,6 +174,12 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       return undefined;
     return reduce(b.object, b, ['fields' as keyof Block]);
   };
+
+  /** Pages for other roles, as link targets. */
+  const closed = new Set(
+    (model.pages ?? []).filter((p) => !shown(p, roles)).map((p) => `/p/${p.name}`),
+  );
+  const open = (to: string) => !closed.has(to.split('?')[0]!);
 
   const out: SpecModel = {
     ...model,
@@ -179,9 +198,27 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
   if (views) out.views = views;
   if (model.menu)
     out.menu = model.menu
-      .map((g): MenuGroup => ({ ...g, items: g.items.filter((i) => !lost.has(i)) }))
+      .filter((g) => shown(g, roles))
+      .map((g): MenuGroup => ({
+        ...g,
+        items: g.items.filter((i) => !lost.has(i) && !closed.has(i.replace(/^page:/, '/p/'))),
+      }))
       .filter((g) => g.items.length);
+  // An object in a group for others must not come back as one the menu does not name.
+  const off = (model.menu ?? [])
+    .filter((g) => !shown(g, roles))
+    .flatMap((g) => g.items)
+    .filter((i) => model.objects.some((o) => o.name === i));
+  if (off.length) out.hidden = [...new Set([...(model.hidden ?? []), ...off])];
   if (model.pages)
-    out.pages = model.pages.map((p) => ({ ...p, blocks: p.blocks.flatMap((b) => block(b) ?? []) }));
+    out.pages = model.pages
+      .filter((p) => shown(p, roles))
+      .map((p) => ({
+        ...p,
+        ...(p.header?.actions
+          ? { header: { ...p.header, actions: p.header.actions.filter((a) => open(a.to)) } }
+          : {}),
+        blocks: p.blocks.flatMap((b) => block(b) ?? []),
+      }));
   return out;
 }

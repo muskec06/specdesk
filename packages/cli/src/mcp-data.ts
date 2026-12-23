@@ -195,7 +195,7 @@ export function registerDataTools(
     'data',
     {
       description:
-        'As user: list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, comment (values.body), import (csv); id/key; real DB: proposals (+reason).',
+        'As user (or as=<role>): list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, comment (values.body), import (csv); id/key; real DB: proposals (+reason).',
       inputSchema: {
         op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'comment', 'import']),
         object: z.string(),
@@ -208,6 +208,7 @@ export function registerDataTools(
         upsert: z.string().optional(),
         dry_run: z.boolean().optional(),
         reason: z.string().optional(),
+        as: z.string().optional(),
       },
     },
     async (a) => text(await dataCall(opts, env, a).catch(errorText)),
@@ -226,6 +227,8 @@ interface DataArgs {
   upsert?: string | undefined;
   dry_run?: boolean | undefined;
   reason?: string | undefined;
+  /** Acts with this role only; never where the data is real (faz-20/03, D-176). */
+  as?: string | undefined;
 }
 
 /** `data list` over `object: *`: per object its total, then one line per hit. */
@@ -291,6 +294,13 @@ async function dataCall(
   if (propose && !a.reason?.trim())
     return fail(`data ${a.op} on a real database needs reason`, 'say why; a person approves it');
 
+  if (a.as !== undefined) {
+    if (!opts.pglite || opts.agent)
+      return fail('data as works only on a database without real data', 'leave out as');
+    if (!model.app.roles.includes(a.as))
+      return fail(`unknown role '${a.as}'`, `roles: ${model.app.roles.join(', ')}`);
+  }
+
   const db = opts.pglite ? await createPgliteDb(opts.pglite) : createPgDb(env['DATABASE_URL']!);
   try {
     await ensurePlatformSchema(db);
@@ -306,7 +316,7 @@ async function dataCall(
     const ctx: Ctx = {
       tenantId: tenant.id,
       userId: user.id,
-      roles: tenant.roles,
+      roles: a.as === undefined ? tenant.roles : [a.as],
       ...(propose ? { agent: true } : {}),
     };
     if (users) {

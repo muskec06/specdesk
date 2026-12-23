@@ -26,9 +26,10 @@ Open the address `serve` prints, sign in with the password `admin init` printed 
 
 ## 3. Make the objects
 
-Choose **Studio** again, write `equipment` as the object name and press **Create object**. It
+Choose **Studio** again and write `equipment` as the object name. Tick who **may change it**
+(admin and manager) and who **may read it** (everyone), then press **Create object**. It
 starts with a `name` field, which is also its title: the text links and record pages show.
-Add the other fields with **Add field**. A field that needs a setting, like the options of a
+For `loan` staff may change it too. Add the other fields with **Add field**. A field that needs a setting, like the options of a
 select, opens it by itself; **Settings** opens the others.
 
 | Object      | Fields                                                                                              |
@@ -48,9 +49,8 @@ in the menu and can be used.
 
 ## 5. Say who may do what
 
-A new object gives every role every right. In **Permissions** of `loan`, take update and delete
-from staff and set their rows to **Own rows only**; in `equipment` and `person` leave staff
-only read.
+You chose who changes and who reads each object when you made it. **Permissions** has the
+details: in `loan`, take update and delete from staff and set their rows to **Own rows only**.
 
 Still in `loan`, press **Add workflow on status**. The studio writes the first transition,
 from asked to lent; label it `Lend` and tick the role manager. Add `take_back` from lent to
@@ -63,6 +63,9 @@ returned for the manager as well. Now staff ask and the manager lends.
 - **Studio → New page**: a page named `home` replaces the start screen. Add a `kpi` block on
   `loan` with the condition _Status is Lent_, and a `list` block on `loan`.
 - **App → Menu**: without a menu the app lists every object. Add a group to put loans first.
+
+A menu group and a page can be **Shown to** some roles only. **View as** above the preview shows
+the screen as one role sees it.
 
 Views, pages and menus need no Apply; they are live after **Save**.
 

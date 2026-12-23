@@ -121,7 +121,7 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
 const NUMBERS = new Set(['span', 'span_md', 'limit', 'columns', 'history']);
 const BOOLEANS = new Set(['card', 'collapsible', 'collapsed', 'band', 'mine', 'form']);
 /** Comma lists in the editor, YAML lists in the file. */
-const LISTS = new Set(['fields']);
+const LISTS = new Set(['fields', 'roles']);
 
 export interface BlockRow {
   index: number;
@@ -169,7 +169,15 @@ export interface PageInfo {
 }
 
 /** Page settings the editor shows (faz-12/02b). */
-export const PAGE_SETTINGS = ['icon', 'columns', 'subtitle', 'band', 'cover', 'actions'] as const;
+export const PAGE_SETTINGS = [
+  'icon',
+  'roles',
+  'columns',
+  'subtitle',
+  'band',
+  'cover',
+  'actions',
+] as const;
 
 const text = (n: unknown): string =>
   isScalar(n) && n.value !== null && n.value !== undefined ? String(n.value) : '';
@@ -177,6 +185,15 @@ const inLang = (n: unknown, lang: Lang) =>
   isMap(n) ? i18nLabel(n.toJSON() as Record<string, string>, lang) : text(n);
 
 /** Pages of `views/_app.yaml` by name. */
+/** A `roles` list as `a, b`; '' when everyone. */
+const rolesOf = (n: unknown): string =>
+  isSeq(n)
+    ? n.items
+        .map((r) => text(r))
+        .filter(Boolean)
+        .join(', ')
+    : '';
+
 export function pageNames(source: string): string[] {
   const pages = parseDocument(source).get('pages', true);
   return isMap(pages) ? pages.items.map((p) => text(p.key)) : [];
@@ -197,6 +214,7 @@ export function pageOf(
   const settings: Record<string, string> = {
     icon: text(page.get('icon', true)),
     columns: text(page.get('columns', true)),
+    roles: rolesOf(page.get('roles', true)),
   };
   const maps: string[] = [];
   const header = page.get('header', true);
@@ -444,7 +462,8 @@ export function pageOps(
   const v = key === 'actions' ? value.replace(/\s+$/, '') : value.trim();
   if (v === (info.settings[key] ?? '').replace(/\s+$/, '')) return [];
   const page = `pages.${info.name}`;
-  if (key === 'columns' || key === 'icon') return settingOps(`${page}.${key}`, key, v, false, lang);
+  if (key === 'columns' || key === 'icon' || key === 'roles')
+    return settingOps(`${page}.${key}`, key, v, false, lang);
   const hasHeader = ['subtitle', 'band', 'cover', 'actions'].some((k) => info.settings[k]);
   const left = ['subtitle', 'band', 'cover', 'actions'].filter(
     (k) => k !== key && info.settings[k],

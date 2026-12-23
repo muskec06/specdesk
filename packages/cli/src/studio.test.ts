@@ -258,6 +258,16 @@ describe('object editor settings writes', () => {
     const again = await call('POST', '/object', { name: 'book', fields: 'a:text' });
     expect([again.status, again.error!.code]).toEqual([400, 'ST001']);
     expect(again.error!.message).toMatch(/already exists/);
+    // Who may change it and who may read it (faz-20/03).
+    const access = (v: unknown, name = 'shelf') =>
+      call('POST', '/object', { name, fields: 'a:text', access: v });
+    expect((await access({ change: ['buyer'], read: ['approver'] })).data?.ok).toBe(true);
+    expect(read('objects/shelf.yaml')).toContain(
+      'permissions:\n  buyer: all\n  approver: [read]\n',
+    );
+    expect((await access({ change: ['byer'] }, 'x')).error!.message).toMatch(/no role 'byer'/);
+    expect((await access({ change: [], read: ['buyer'] }, 'x')).error!.code).toBe('ST001');
+    expect((await access({ change: 'buyer' }, 'x')).error!.code).toBe('AP001');
     const bad = await call('POST', '/patch', {
       path: 'objects/book.yaml',
       ops: [{ at: 'fields.title', rename: 7 }],
@@ -324,6 +334,19 @@ describe('view editor preview', () => {
     expect(cheap.data?.code).toBe(0);
     expect(String(cheap.data?.text)).toMatch(/^\| Name +\| Last price +\|$/m);
     expect(read('views/item.yaml')).toBe(before);
+    // With the eyes of a role, on the unsaved ops too (faz-20/03).
+    const page = (as?: string) =>
+      call('POST', '/preview', {
+        path: 'views/_app.yaml',
+        ops: [{ at: 'pages.overview.roles', set: ['approver'] }],
+        route: '/p/overview',
+        as,
+      });
+    expect((await page('approver')).data?.code).toBe(0);
+    expect((await page('requester')).data).toEqual({
+      code: 1,
+      text: '/p/overview is for approver, not for requester',
+    });
     const bad = await call('POST', '/preview', { path: 'views/item.yaml', ops, route: '/studio' });
     expect(bad.error?.code).toBe('ST001');
   }, 30_000);

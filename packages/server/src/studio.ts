@@ -77,14 +77,27 @@ export interface StudioBackend {
     diagnostics: StudioDiagnostic[];
     /** Problems that do not stop the app, e.g. IN001 missing translations (D-115). */
     warnings?: StudioDiagnostic[];
+    /** Roles in app.yaml as saved; the app runs with the old ones until the next apply. */
+    roles?: string[];
   }>;
   /**
    * `render --text` of `route` with the patched file and sample data (D-095); `code` 1 with
    * the check lines when the patched spec does not load.
    */
-  preview(path: string, ops: PatchOp[], route: string): Promise<{ code: number; text: string }>;
+  /** `as`: a role whose eyes to see the screen with (faz-20/03). */
+  preview(
+    path: string,
+    ops: PatchOp[],
+    route: string,
+    as?: string,
+  ): Promise<{ code: number; text: string }>;
   /** New object from the compact field form of `scaffold object` (`a:text!,b:link>x`). */
-  createObject(name: string, fields: string): Promise<StudioWriteResult>;
+  /** `access`: who may change and who may read; without it every role may do everything. */
+  createObject(
+    name: string,
+    fields: string,
+    access?: { change: string[]; read: string[] },
+  ): Promise<StudioWriteResult>;
   /** Deletes an object with its views and menu entries; refused while something needs it. */
   deleteObject(name: string): Promise<{ deleted: string[] }>;
   /** Migration plan of the files on disk against the database; unset without a database. */
@@ -198,8 +211,9 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
       const bd = body(req);
       const ops = bd['ops'] ?? [];
       if (!Array.isArray(ops)) throw new ApiError('ops', 'AP001', "'ops' must be a list");
+      const as = bd['as'] === undefined ? undefined : str(bd, 'as');
       return {
-        data: await b.preview(str(bd, 'path'), ops as PatchOp[], str(bd, 'route')).catch(asApi),
+        data: await b.preview(str(bd, 'path'), ops as PatchOp[], str(bd, 'route'), as).catch(asApi),
       };
     });
     const noDb = () => new ApiError('database', 'ST004', 'the studio has no database to migrate');
@@ -221,8 +235,19 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
     });
     s.post('/_studio/object', async (req) => {
       const bd = body(req);
+      const names = (key: string): string[] => {
+        const v = (bd['access'] as Record<string, unknown>)[key] ?? [];
+        if (!Array.isArray(v) || !v.every((r) => typeof r === 'string'))
+          throw new ApiError(`access.${key}`, 'AP001', `'access.${key}' must be a list of roles`);
+        return v;
+      };
+      if (bd['access'] !== undefined && (typeof bd['access'] !== 'object' || !bd['access']))
+        throw new ApiError('access', 'AP001', "'access' must be { change: [..], read: [..] }");
+      const access = bd['access'] ? { change: names('change'), read: names('read') } : undefined;
       return {
-        data: await written(await b.createObject(str(bd, 'name'), str(bd, 'fields')).catch(asApi)),
+        data: await written(
+          await b.createObject(str(bd, 'name'), str(bd, 'fields'), access).catch(asApi),
+        ),
       };
     });
   });

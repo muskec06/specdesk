@@ -133,9 +133,10 @@ try {
   await save();
 
   step('three objects');
-  const object = async (name, label) => {
+  const object = async (name, label, ...change) => {
     await start();
     await fill('Object name', name);
+    for (const role of change) await tick(`May change it ${role}`);
     await press('Create object');
     await page.getByLabel('Object label', { exact: true }).waitFor();
     await fill('Object label', label);
@@ -146,18 +147,18 @@ try {
     await press('Add field');
     if (label) await fill(`${name} Label`, label);
   };
-  await object('equipment', 'Equipment');
+  await object('equipment', 'Equipment', 'admin', 'manager');
   await field('category', 'select');
   await fill('category options', 'tool|machine|vehicle');
   await field('available', 'bool');
   await fill('available Default', 'true');
   await save();
-  await object('person', 'Person');
+  await object('person', 'Person', 'admin', 'manager');
   await field('email', 'text', 'E-mail');
   await press('email Settings');
   await choose('email format', 'email');
   await save();
-  await object('loan', 'Loan');
+  await object('loan', 'Loan', 'admin', 'manager', 'staff');
   await field('equipment', 'link');
   await choose('equipment to', 'equipment');
   await tick('equipment Required');
@@ -184,11 +185,6 @@ try {
   await tick('staff delete', false);
   await choose('staff Rows', 'Own rows only');
   await save();
-  for (const name of ['Equipment', 'Person']) {
-    await open('Objects', name);
-    for (const o of ['create', 'update', 'delete']) await tick(`staff ${o}`, false);
-    await save();
-  }
 
   step('workflow');
   await open('Objects', 'Loan');

@@ -14,6 +14,7 @@ import {
 import { z } from 'zod';
 import { checkProps, type ComponentInfo } from './components.js';
 import { ICON_NAMES } from './icons.js';
+import type { Diagnostic } from './diagnostics.js';
 import { parseWith } from './issues.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
@@ -307,8 +308,14 @@ const objectViewsSchema = z.strictObject({
   object: name,
   views: z.record(z.string(), z.unknown()),
 });
+const roleList = z.array(name).min(1);
 export const appViewsSchema = z.strictObject({
-  menu: z.array(z.strictObject({ group: label.optional(), items: fieldList })).optional(),
+  /** `roles` of a group or page: who gets to see it; without them everyone (faz-20/03). */
+  menu: z
+    .array(
+      z.strictObject({ group: label.optional(), items: fieldList, roles: roleList.optional() }),
+    )
+    .optional(),
   /** Objects without a menu entry: the menu lists every other object it does not name. */
   hidden: z.array(name).optional(),
   pages: z.record(z.string(), z.unknown()).optional(),
@@ -317,6 +324,7 @@ export const pageSchema = z.strictObject({
   type: z.enum(PAGE_TYPES),
   label: label.optional(),
   icon: z.enum(ICON_NAMES).optional(),
+  roles: roleList.optional(),
   /** Grid columns on wide screens (faz-12/02); 2 on tablets, 1 on phones. */
   columns: z.number().int().min(1).max(4).optional(),
   header: z
@@ -374,6 +382,8 @@ export interface ParsedViews {
   menu?: MenuGroup[];
   hidden?: string[];
   pages?: PageDef[];
+  /** Warnings: pages nobody finds (VW017). */
+  unseen: Diagnostic[];
 }
 
 function i18n(text: string | Record<string, string> | undefined, fallback: string): I18nText {
@@ -387,6 +397,8 @@ export function parseViews(
   appFiles: { src: SourceFile; data: Record<string, unknown> }[],
   objects: ObjectFields,
   components: Map<string, ComponentInfo> = new Map(),
+  /** Roles of app.yaml; undefined when it names none. */
+  roles?: readonly string[],
 ): ParsedViews {
   const views: ViewDef[] = [];
   const seen = new Map<string, { path: string; pkg: string | undefined }>();
@@ -462,6 +474,7 @@ export function parseViews(
 
   const out: ParsedViews = {
     views: views.sort((a, b) => a.object.localeCompare(b.object) || a.name.localeCompare(b.name)),
+    unseen: [],
   };
   const app = appFiles[0];
   for (const extra of appFiles.slice(1)) {
@@ -470,6 +483,14 @@ export function parseViews(
   if (!app) return out;
   const def = parseWith(app.src, appViewsSchema, app.data, [], () => ['menu', 'hidden', 'pages']);
   if (!def) return out;
+  const checkRoles = (at: PathSeg[], list: readonly string[] | undefined) =>
+    list?.forEach((r, i) => {
+      if (roles && !roles.includes(r))
+        app.src.diag('SD036', [...at, 'roles', i], `role '${r}' is not declared in app.yaml`, {
+          hint: hintFor(r, roles, 'roles'),
+        });
+    });
+  const linked = new Set<string>();
   const pages: PageDef[] = [];
   const pageNames = new Set(Object.keys(def.pages ?? {}));
   for (const [pname, raw] of Object.entries(def.pages ?? {})) {
@@ -481,13 +502,22 @@ export function parseViews(
     const p = parseWith(app.src, pageSchema, raw, at, () => Object.keys(pageSchema.shape));
     if (!p) continue;
     const columns = p.columns ?? 4;
-    const ctx: BlockCtx = { src: app.src, objects, viewNames, pages: pageNames, components };
+    const ctx: BlockCtx = {
+      src: app.src,
+      objects,
+      viewNames,
+      pages: pageNames,
+      components,
+      linked,
+    };
+    checkRoles(at, p.roles);
     const blocks = checkBlocks(ctx, [...at, 'blocks'], p.blocks, columns, 0);
     const page: PageDef = {
       name: pname,
       type: p.type,
       label: i18n(p.label, pname),
       ...(p.icon ? { icon: p.icon } : {}),
+      ...(p.roles ? { roles: [...p.roles] } : {}),
       columns,
       blocks,
     };
@@ -505,6 +535,7 @@ export function parseViews(
   if (def.menu) {
     const seen = new Set<string>();
     out.menu = def.menu.map((g, gi) => {
+      checkRoles(['menu', gi], g.roles);
       g.items.forEach((item, ii) => {
         if (seen.has(item))
           app.src.diag('VW011', ['menu', gi, 'items', ii], `menu item '${item}' is listed twice`);
@@ -526,6 +557,7 @@ export function parseViews(
       });
       const group: MenuGroup = { items: [...g.items] };
       if (g.group !== undefined) group.label = i18n(g.group, 'group');
+      if (g.roles) group.roles = [...g.roles];
       return group;
     });
   }
@@ -539,6 +571,20 @@ export function parseViews(
       app.src.diag('VW011', at, `'${o}' is hidden and in the menu`, { hint: 'keep one of them' });
   });
   if (def.hidden?.length) out.hidden = def.hidden;
+  for (const p of pages) {
+    if (p.name === 'home' || linked.has(p.name)) continue;
+    const groups = out.menu?.filter((g) => g.items.includes(`page:${p.name}`)) ?? [];
+    if (groups.some((g) => !g.roles || !p.roles || g.roles.some((r) => p.roles!.includes(r))))
+      continue;
+    out.unseen.push({
+      file: app.src.path,
+      ...app.src.at(['pages', p.name], { key: true }),
+      code: 'VW017',
+      message: groups.length
+        ? `nobody sees page '${p.name}': it is for ${p.roles!.join(', ')}, its menu group for ${groups[0]!.roles!.join(', ')}`
+        : `page '${p.name}' is in no menu group and no page links to it`,
+    });
+  }
   if (def.pages) out.pages = pages.sort((a, b) => a.name.localeCompare(b.name));
   return out;
 }
@@ -1015,6 +1061,8 @@ interface BlockCtx {
   viewNames: Map<string, Set<string>>;
   pages: Set<string>;
   components: Map<string, ComponentInfo>;
+  /** Pages some link leads to, filled while links are checked. */
+  linked: Set<string>;
 }
 
 /** Blocks of a page, section or tab on a grid of `columns`; `depth` 1 = inside a group. */
@@ -1050,6 +1098,7 @@ function checkTo(ctx: BlockCtx, at: PathSeg[], to: string): string {
   const ok = to.startsWith('/p/')
     ? ctx.pages.has(to.slice(3).split(/[/?]/)[0]!)
     : ctx.objects.has(target);
+  if (ok && to.startsWith('/p/')) ctx.linked.add(to.slice(3).split(/[/?]/)[0]!);
   if (!ok)
     ctx.src.diag('VW006', at, `unknown link target '${to}'`, {
       hint: 'use /<object>[/new|?query] or /p/<page>',

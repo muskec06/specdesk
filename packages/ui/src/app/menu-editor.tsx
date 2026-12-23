@@ -21,13 +21,15 @@ import type { PatchOp } from '../model/object-editor.js';
 import { pageNames } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
-import { useStudioDraft, type StudioDraft } from './studio-draft.js';
+import { RolePicks } from './role-picks.js';
+import { useSpecRoles, useStudioDraft, type StudioDraft } from './studio-draft.js';
 
 const APP_FILE = 'views/_app.yaml';
 
 /** Menu groups and items of views/_app.yaml (Phase 7/07b). */
 export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
   const { lang, model } = useApp();
+  const roles = useSpecRoles();
   const d = useStudioDraft(APP_FILE, checked);
   const [label, setLabel] = useState('');
   const [first, setFirst] = useState('');
@@ -53,7 +55,7 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
         <ol className="flex flex-col gap-2 text-sm" key={d.version}>
           {menu?.map((g) => {
             const name = t('studio.groupN', lang, { n: g.index + 1 });
-            const edit = (next: { label?: string; items?: string[] }) =>
+            const edit = (next: { label?: string; items?: string[]; roles?: string[] }) =>
               d.add(groupOps(g, next, lang));
             const moveItem = (i: number, by: number) => {
               const next = [...g.items];
@@ -100,6 +102,14 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
                     {t('studio.removeGroup', lang, { name })}
                   </Button>
                 </div>
+                <RolePicks
+                  legend={t('studio.shownTo', lang)}
+                  name={`${name} ${t('studio.shownTo', lang)}`}
+                  hint={t('studio.everyone', lang)}
+                  roles={roles}
+                  value={g.roles}
+                  onChange={(next) => edit({ roles: next })}
+                />
                 {g.problems.map((p, i) => (
                   <p key={i} className="text-danger">
                     <span className="font-mono">{p.code}</span> {p.message}{' '}

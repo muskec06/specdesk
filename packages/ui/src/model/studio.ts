@@ -21,6 +21,8 @@ export interface StudioCheck {
   diagnostics: StudioDiagnostic[];
   /** IN001 missing translations and other problems that do not stop the app (D-115). */
   warnings?: StudioDiagnostic[];
+  /** Roles in app.yaml as saved; the running app may still have the old ones. */
+  roles?: string[];
 }
 
 /** Migration plan or apply result (GET /_studio/plan, POST /_studio/apply; D-097). */

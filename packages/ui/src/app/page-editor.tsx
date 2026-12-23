@@ -31,7 +31,8 @@ import { useApp } from './context.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
 import { SortEditor } from './sort-editor.js';
-import { StudioPreview, useStudioDraft } from './studio-draft.js';
+import { RolePicks } from './role-picks.js';
+import { StudioPreview, useSpecRoles, useStudioDraft } from './studio-draft.js';
 
 const UNITS = ['', 'day', 'week', 'month', 'quarter', 'year'];
 const FLAG = ['', 'true', 'false'];
@@ -57,6 +58,7 @@ interface Editing {
   page: string;
   lang: Lang;
   objects: string[];
+  roles: string[];
   add: (ops: PatchOp[] | string) => void;
 }
 
@@ -71,13 +73,20 @@ export function PageEditor({
   checked: StudioDiagnostic[];
 }) {
   const { lang, model, source } = useApp();
+  const roles = useSpecRoles();
   const d = useStudioDraft(path, checked);
   const route = `/p/${page}`;
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
   const saved = d.file.data;
   const info = pageOf(d.text ?? '', page, lang, d.diagnostics);
-  const ed: Editing = { page, lang, objects: model.objects.map((o) => o.name), add: d.add };
+  const ed: Editing = {
+    page,
+    lang,
+    objects: model.objects.map((o) => o.name),
+    roles,
+    add: d.add,
+  };
 
   return (
     <section aria-label={t('studio.blocks', lang)} className="flex flex-col gap-3">
@@ -171,6 +180,14 @@ function PageSettings({ info, ed }: { info: PageInfo; ed: Editing }) {
           />
         </label>
       ))}
+      <RolePicks
+        legend={t('studio.shownTo', lang)}
+        name={`${name} ${t('studio.shownTo', lang)}`}
+        hint={t('studio.everyone', lang)}
+        roles={ed.roles}
+        value={(info.settings['roles'] ?? '').split(', ').filter(Boolean)}
+        onChange={(roles) => set('roles', roles.join(', '))}
+      />
       <label className="flex w-full flex-col gap-1">
         actions
         <textarea

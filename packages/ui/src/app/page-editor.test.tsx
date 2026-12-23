@@ -324,6 +324,17 @@ describe('page editor screen', () => {
         '6. kpi label=Items object=item measure=count',
       ),
     );
+    // The same preview with the eyes of one role, and the roles that get to see the page.
+    await userEvent.selectOptions(
+      within(blocks).getByRole('combobox', { name: 'View as' }),
+      'As buyer',
+    );
+    await waitFor(() =>
+      expect(within(blocks).getByLabelText('Preview').textContent).toContain('as buyer: page'),
+    );
+    await userEvent.click(
+      within(blocks).getByRole('checkbox', { name: 'Page layout Shown to buyer' }),
+    );
     expect(files['views/_app.yaml']).toBe(appYaml);
     await waitFor(() =>
       expect(within(blocks).getByRole('button', { name: 'Save' })).toHaveProperty(
@@ -333,6 +344,7 @@ describe('page editor screen', () => {
     );
     await userEvent.click(within(blocks).getByRole('button', { name: 'Save' }));
     expect(await within(blocks).findByText('Saved.')).toBeTruthy();
+    expect(pageOf(files['views/_app.yaml'], 'overview')!.settings['roles']).toBe('buyer');
     expect(pageOf(files['views/_app.yaml'], 'overview')!.blocks[5]!.settings).toMatchObject({
       label: 'Items',
       object: 'item',

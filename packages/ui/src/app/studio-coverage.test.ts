@@ -57,7 +57,7 @@ const EDITED = new Set([
   ...under('app', ['label', ...APP_SETTINGS, 'offline.days', 'company', 'theme']),
   ...under('app.company', COMPANY_SETTINGS),
   ...under('app.theme', THEME_KEYS),
-  ...under('menu', ['menu', 'menu.group', 'menu.items', 'hidden', 'pages']),
+  ...under('menu', ['menu', 'menu.group', 'menu.items', 'menu.roles', 'hidden', 'pages']),
   // The name is given when the object or page is made.
   ...under('object', ['object', 'label', 'title_field', ...OBJECT_SETTINGS]),
   ...under('object', ['fields', 'permissions', 'workflow']),
@@ -85,7 +85,9 @@ const EDITED = new Set([
   'field.table.fields',
   ...under('field.select.options', ['value', 'label', 'tone']),
   ...under('page', ['type', 'label', 'blocks', 'header']),
-  ...PAGE_SETTINGS.map((k) => (k === 'icon' || k === 'columns' ? `page.${k}` : `page.header.${k}`)),
+  ...PAGE_SETTINGS.map((k) =>
+    ['icon', 'columns', 'roles'].includes(k) ? `page.${k}` : `page.header.${k}`,
+  ),
   ...under('page.header.actions', ['label', 'to']),
   ...(Object.keys(BLOCK_SETTINGS) as BlockKind[]).flatMap((k) =>
     under(`block.${k}`, BLOCK_SETTINGS[k]),

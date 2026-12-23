@@ -91,10 +91,18 @@ export function parseFields(spec: string): CompactField[] | string[] {
 }
 
 /** objects/<name>.yaml text. */
+/** Roles that may change records (every right) and those that only read them. */
+export interface ObjectAccess {
+  change: readonly string[];
+  read: readonly string[];
+}
+
 export function objectYaml(
   name: string,
   fields: readonly CompactField[],
   roles: readonly string[],
+  /** Without it every role gets every right. */
+  access?: ObjectAccess,
 ) {
   // Without a title field links and record pages show the record id (faz-19/04).
   const title = fields.find((f) => f.type === 'text')?.name;
@@ -107,7 +115,9 @@ export function objectYaml(
     if (f.required) keys.push('required: true');
     lines.push(`  ${f.name}: { ${keys.join(', ')} }`);
   }
-  lines.push('permissions:', ...roles.map((r) => `  ${r}: all`));
+  const may = (r: string) =>
+    !access || access.change.includes(r) ? 'all' : access.read.includes(r) ? '[read]' : undefined;
+  lines.push('permissions:', ...roles.flatMap((r) => (may(r) ? [`  ${r}: ${may(r)}`] : [])));
   return `${lines.join('\n')}\n`;
 }
 
@@ -217,7 +227,7 @@ export async function scaffoldObject(
   name: string,
   fieldSpec: string,
   /** The studio leaves the views file out: a list of the first columns breaks as fields change. */
-  opts: { views: boolean } = { views: true },
+  opts: { views: boolean; access?: ObjectAccess } = { views: true },
 ): Promise<CliResult> {
   if (!NAME.test(name)) return usage(`bad object name '${name}' (lower_snake_case)`);
   const roles = await appRoles(dir);
@@ -229,8 +239,14 @@ export async function scaffoldObject(
   const viewFile = join(dir, 'views', `${name}.yaml`);
   if (existsSync(objFile) || existsSync(viewFile))
     return usage(`object '${name}' already exists; edit objects/${name}.yaml`);
+  const { access } = opts;
+  if (access) {
+    const unknown = [...access.change, ...access.read].find((r) => !roles.includes(r));
+    if (unknown !== undefined) return usage(`no role '${unknown}'; roles: ${roles.join(', ')}`);
+    if (!access.change.length) return usage('name a role that may change the records');
+  }
   await mkdir(join(dir, 'objects'), { recursive: true });
-  await writeFile(objFile, objectYaml(name, fields as CompactField[], roles));
+  await writeFile(objFile, objectYaml(name, fields as CompactField[], roles, access));
   const wrote = [`objects/${name}.yaml`];
   if (opts.views) {
     await mkdir(join(dir, 'views'), { recursive: true });

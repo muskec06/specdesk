@@ -28,7 +28,7 @@ import { countLine, planLines } from './db.js';
 import { checkDir } from './index.js';
 import { appFile, dropObjectRefs, patchYaml, SPEC_PATH } from './mcp-write.js';
 import { renderCommand } from './render.js';
-import { scaffoldObject } from './scaffold.js';
+import { appRoles, scaffoldObject } from './scaffold.js';
 
 /** The one file an app can lack and still be edited: menu and pages start in it (faz-19/04). */
 const APP_VIEWS = 'views/_app.yaml';
@@ -203,8 +203,11 @@ export function createStudioBackend(
         throw new StudioError('ST001', path, 'empty text; deleting is not supported here');
       return save(file, yaml, opts.dryRun, []);
     },
-    check: () => check(),
-    async preview(path, ops, route) {
+    async check() {
+      const [c, roles] = await Promise.all([check(), appRoles(dir)]);
+      return { ...c, ...(roles ? { roles } : {}) };
+    },
+    async preview(path, ops, route, as) {
       const file = fileOf(path);
       if (!route.startsWith('/') || route.startsWith('/studio'))
         throw new StudioError('ST001', route, 'preview a screen route like /<object>');
@@ -212,7 +215,11 @@ export function createStudioBackend(
       const next = ops.length ? patchYaml(text, ops) : text;
       if (typeof next !== 'string')
         throw new StudioError('ST001', path, next.stderr.replace(/^mcp /, '').split('\n')[0]!);
-      const r = await renderCommand(['--text', dir, route], {}, { [file]: next });
+      const r = await renderCommand(
+        ['--text', dir, route, ...(as === undefined ? [] : [`--as=${as}`])],
+        {},
+        { [file]: next },
+      );
       return { code: r.code, text: (r.stdout || r.stderr).replaceAll(prefix, '') };
     },
     ...(opts.db ? migration(opts.db) : {}),
@@ -238,8 +245,11 @@ export function createStudioBackend(
         `'${name}' is still needed: ${broken.file}:${broken.line} ${broken.message}`,
       );
     },
-    async createObject(name, fields) {
-      const r = await scaffoldObject(dir, name, fields, { views: false });
+    async createObject(name, fields, access) {
+      const r = await scaffoldObject(dir, name, fields, {
+        views: false,
+        ...(access ? { access } : {}),
+      });
       if (r.code !== 0) {
         const line = (r.stderr || r.stdout).split('\n')[0]!.replace(/^cli /, '');
         throw new StudioError('ST001', name, line);

@@ -255,6 +255,9 @@ describe('specdesk mcp (database and data tools)', () => {
     const client = new Client({ name: 'test', version: '0.0.0' });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(a), client.connect(b)]);
+    const as = { op: 'list', object: 'supplier', as: 'buyer' };
+    const refused = (await client.callTool({ name: 'data', arguments: as })) as Out;
+    expect(refused.content[0]!.text).toContain('only on a database without real data');
     for (const args of [
       { op: 'insert', object: 'supplier', values: { supplier_name: 'X' } },
       { op: 'update', object: 'supplier', id: 'S-1', version: 1, values: {} },
@@ -354,6 +357,25 @@ describe('specdesk mcp (database and data tools)', () => {
     const page = (await call('render', { route: '/_proposals' })).text;
     expect(page).toMatch(/^\[proposals\] Agent proposals · open 1\n {2}Supplier · New Supplier · /);
     expect(page).toContain('    Name: Proposed Co\n    seen on an invoice');
+  });
+
+  it('data as a role acts with that role only, and never where data may be real', async () => {
+    const call = await connect({ pglite });
+    const values = { supplier_name: 'By role' };
+    const no = await call('data', { op: 'insert', object: 'supplier', values, as: 'requester' });
+    expect(no).toMatchObject({
+      error: true,
+      text: expect.stringContaining('requester cannot create'),
+    });
+    expect((await call('data', { op: 'list', object: 'supplier', as: 'buyer' })).error).toBe(false);
+    expect((await call('data', { op: 'list', object: 'supplier', as: 'boss' })).text).toMatch(
+      /unknown role 'boss'\n.*roles: requester, buyer, approver/,
+    );
+    const agent = await connect({ pglite, agent: true });
+    expect(await agent('data', { op: 'list', object: 'supplier', as: 'buyer' })).toMatchObject({
+      error: true,
+      text: expect.stringContaining('only on a database without real data'),
+    });
   });
 
   it('db_apply on PostgreSQL needs --allow-apply', async () => {

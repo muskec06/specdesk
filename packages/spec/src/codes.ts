@@ -420,6 +420,12 @@ export const CODES = {
     explain:
       'A `record` block shows one record: by `id`, the first match of `filter` (by `sort`, default -updated_at) or the newest record the signed-in user created (`mine: true`). With `form: true` it is a small form that creates a record, so it takes none of these and no `history`.\nExample: {record: {object: task, id: 0193..., filter: status=open}} -> {record: {object: task, filter: status=open}}',
   },
+  VW017: {
+    title: 'page nobody finds',
+    hint: 'add page:<name> to a menu group its roles see, or link to it',
+    explain:
+      'A warning. A page is reached from the menu, from a link on another page, or as `home`. This one has none of these, or its `roles` and the `roles` of its menu group have nobody in common.\nExample: menu: [{items: [task]}], pages: {stats: ...} -> menu: [{items: [task, page:stats]}]',
+  },
   CM001: {
     title: 'unknown component',
     hint: 'add components/<name>.ts and components/<name>.tsx, or fix the name',

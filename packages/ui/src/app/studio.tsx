@@ -11,6 +11,8 @@ import { t } from '../i18n.js';
 import { newPageOps, pageNames } from '../model/page-editor.js';
 import { studioModel, type StudioKind, type StudioPlan } from '../model/studio.js';
 import { AppEditor } from './app-editor.js';
+import { useSpecRoles } from './studio-draft.js';
+import { RolePicks } from './role-picks.js';
 import { useApp } from './context.js';
 import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor, PackageFields } from './object-editor.js';
@@ -261,17 +263,25 @@ export function StudioPage() {
 /** New object from a name and the compact field form of `scaffold object`. */
 function NewObject() {
   const { source, lang } = useApp();
+  const roles = useSpecRoles();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState('');
+  // Asked, not assumed: nobody may change the records until a role is ticked (faz-20/03).
+  const [change, setChange] = useState<string[]>([]);
+  const [unread, setUnread] = useState<string[]>([]);
   const [fields, setFields] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const read = roles.filter((r) => !unread.includes(r));
   const create = async () => {
     setBusy(true);
     setError('');
     try {
-      await source.studioCreateObject!(name.trim(), fields.trim() || 'name:text!');
+      await source.studioCreateObject!(name.trim(), fields.trim() || 'name:text!', {
+        change,
+        read: read.filter((r) => !change.includes(r)),
+      });
       await client.invalidateQueries({ queryKey: ['studio'] });
       void navigate(`/studio/object/${name.trim()}`);
     } catch (e) {
@@ -302,7 +312,25 @@ function NewObject() {
           className="w-80"
         />
       </label>
-      <Button type="submit" loading={busy} disabled={!name.trim()}>
+      <div className="flex w-full flex-col gap-1">
+        <RolePicks
+          legend={t('studio.mayChange', lang)}
+          name={t('studio.mayChange', lang)}
+          hint={t('studio.pickRole', lang)}
+          roles={roles}
+          value={change}
+          onChange={setChange}
+        />
+        <RolePicks
+          legend={t('studio.mayRead', lang)}
+          name={t('studio.mayRead', lang)}
+          roles={roles}
+          value={read}
+          fixed={change}
+          onChange={(on) => setUnread(roles.filter((r) => !on.includes(r)))}
+        />
+      </div>
+      <Button type="submit" loading={busy} disabled={!name.trim() || !change.length}>
         {t('studio.createObject', lang)}
       </Button>
       {error ? (

@@ -63,6 +63,8 @@ describe('studio flow over HTTP', () => {
       within(form).getByRole('textbox', { name: 'Fields, optional (name:type, ! = required)' }),
       'title:text!,pages:int',
     );
+    for (const box of within(form).getAllByRole('checkbox', { name: /^May change it/ }))
+      await userEvent.click(box);
     await userEvent.click(within(form).getByRole('button', { name: 'Create object' }));
 
     // 2. One more field, saved.

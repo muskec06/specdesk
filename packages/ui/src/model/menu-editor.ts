@@ -14,6 +14,8 @@ export interface MenuGroupRow {
   label: string;
   labelMap: boolean;
   items: string[];
+  /** Who sees the group; empty: everyone. */
+  roles: string[];
   line: number;
   endLine: number;
   problems: StudioDiagnostic[];
@@ -40,11 +42,13 @@ export function menuOf(
     const endLine = Math.max(line, lc.linePos(Math.max(start, end - 1)).line);
     const lbl = isMap(g) ? g.get('group', true) : undefined;
     const items = isMap(g) ? g.get('items', true) : undefined;
+    const roles = isMap(g) ? g.get('roles', true) : undefined;
     return {
       index,
       label: isMap(lbl) ? i18nLabel(lbl.toJSON() as Record<string, string>, lang) : text(lbl),
       labelMap: isMap(lbl),
       items: isSeq(items) ? items.items.map((i) => text(i)).filter(Boolean) : [],
+      roles: isSeq(roles) ? roles.items.map((i) => text(i)).filter(Boolean) : [],
       line,
       endLine,
       problems: diagnostics.filter((d) => d.line >= line && d.line <= endLine),
@@ -82,7 +86,7 @@ const gat = (i: number, key?: string) => `menu.${i}${key ? `.${key}` : ''}`;
 /** Ops that make group `cur` look like `next` (only what changed). */
 export function groupOps(
   cur: MenuGroupRow,
-  next: { label?: string; items?: string[] },
+  next: { label?: string; items?: string[]; roles?: string[] },
   lang: Lang = 'en',
 ): PatchOp[] | string {
   const ops: PatchOp[] = [];
@@ -94,6 +98,10 @@ export function groupOps(
   if (next.items && next.items.join(',') !== cur.items.join(',')) {
     if (!next.items.length) return 'a group needs an item: remove the group instead';
     ops.push({ at: gat(cur.index, 'items'), set: next.items });
+  }
+  if (next.roles && next.roles.join(',') !== cur.roles.join(',')) {
+    const at = gat(cur.index, 'roles');
+    ops.push(next.roles.length ? { at, set: next.roles } : { at, remove: true });
   }
   return ops;
 }
@@ -164,7 +172,9 @@ export function renderMenu(
   if (!menu) return ['menu: default (every object)', ...out].join('\n');
   const lines = ['menu:'];
   for (const g of menu) {
-    lines.push(`  ${g.label ? `"${g.label}"` : '(no heading)'}: ${g.items.join(', ')}`);
+    lines.push(
+      `  ${g.label ? `"${g.label}"` : '(no heading)'}${g.roles.length ? ` (${g.roles.join(', ')})` : ''}: ${g.items.join(', ')}`,
+    );
     for (const p of g.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
   }
   const placed = new Set(menu.flatMap((g) => g.items));

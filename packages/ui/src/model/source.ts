@@ -96,6 +96,12 @@ export interface LinkInfo {
   full_name: string | null;
 }
 
+/** Who may change (every right) and who may only read a new object's records. */
+export interface ObjectAccess {
+  change: string[];
+  read: string[];
+}
+
 export interface PeopleSource {
   list(): Promise<PeopleData>;
   add(input: {
@@ -600,7 +606,11 @@ export interface AppSource extends DataSource {
   /** Spec files with their tags (GET /_studio/files). */
   studioFiles?(): Promise<{ path: string; tag: string }[]>;
   /** New object from the compact field form (POST /_studio/object). */
-  studioCreateObject?(name: string, fields: string): Promise<StudioWriteResult>;
+  studioCreateObject?(
+    name: string,
+    fields: string,
+    access?: ObjectAccess,
+  ): Promise<StudioWriteResult>;
   /** Deletes an object, its views and menu entries (DELETE /_studio/object/<name>). */
   studioDeleteObject?(name: string): Promise<{ deleted: string[] }>;
   /** `render --text` of a route with the patched file and sample data (POST /_studio/preview). */
@@ -608,6 +618,8 @@ export interface AppSource extends DataSource {
     path: string,
     ops: PatchOp[],
     route: string,
+    /** A role whose eyes to see the screen with. */
+    as?: string,
   ): Promise<{ code: number; text: string }>;
   /** A spec file's text and tag (GET /_studio/file). */
   studioFile?(path: string): Promise<StudioFileText>;
@@ -1030,20 +1042,22 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async studioFiles() {
       return (await call<{ data: { path: string; tag: string }[] }>('GET', '/_studio/files')).data;
     },
-    async studioCreateObject(name, fields) {
-      return (await call<{ data: StudioWriteResult }>('POST', '/_studio/object', { name, fields }))
-        .data;
+    async studioCreateObject(name, fields, access) {
+      return (
+        await call<{ data: StudioWriteResult }>('POST', '/_studio/object', { name, fields, access })
+      ).data;
     },
     async studioDeleteObject(name) {
       return (await call<{ data: { deleted: string[] } }>('DELETE', `/_studio/object/${enc(name)}`))
         .data;
     },
-    async studioPreview(path, ops, route) {
+    async studioPreview(path, ops, route, as) {
       return (
         await call<{ data: { code: number; text: string } }>('POST', '/_studio/preview', {
           path,
           ops,
           route,
+          as,
         })
       ).data;
     },

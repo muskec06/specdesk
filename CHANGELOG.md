@@ -171,6 +171,11 @@ Phase 20 (people and daily use):
   a password link, see the history. The link opens a page to choose the password; the sign-in page
   has "Forgot password?" when links are emailed. Old records keep the names of deactivated people.
 - Counts of one read as one: "1 card", "1 row".
+- `roles` on a menu group or a page: only those roles see it, and links to it disappear for the
+  others. `check` warns about a page nobody finds (VW017).
+- Studio: "View as" shows the preview of views, forms and pages as one role sees it, and a new
+  object asks who may change it and who may read it.
+- MCP `data` takes `as: <role>` on a database without real data.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

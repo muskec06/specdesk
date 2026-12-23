@@ -30,6 +30,26 @@ pages:
             blocks: [{ list: { object: supplier, span: 3 } }]
 ```
 
+## Pages for some roles
+
+`roles` on a page or on a menu group names who gets to see it; without it everyone does:
+
+```yaml
+menu:
+  - items: [task]
+  - { group: Office, roles: [manager], items: [invoice, page:stats] }
+pages:
+  stats:
+    type: dashboard
+    roles: [manager]
+    blocks: [{ kpi: { object: invoice, measure: count } }]
+```
+
+For other roles the page, its menu entry and the links to it are gone, and so are the group's
+objects from the menu. This tidies the app; it protects nothing: records are guarded by the
+`permissions` of their object. `check` warns (VW017) about a page nobody finds.
+See a screen as a role with **View as** in the studio or `render --text --as <role>`.
+
 ## Grid
 
 - `columns` sets the number of columns on wide screens. Tablets use 2 columns and phones

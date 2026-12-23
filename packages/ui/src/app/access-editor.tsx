@@ -25,13 +25,14 @@ import type { FieldRow } from '../model/object-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
-import type { StudioDraft } from './studio-draft.js';
+import { useSpecRoles, type StudioDraft } from './studio-draft.js';
 
 /** Roles × operations of one object, with the `own` row rule (Phase 7/06). */
 export function PermissionsEditor({ d, fields }: { d: StudioDraft; fields: FieldRow[] }) {
-  const { lang, model } = useApp();
+  const { lang } = useApp();
+  const roles = useSpecRoles();
   const rowFields = condFields(fields, lang);
-  const rows = permissionRows(d.text ?? '', model.app.roles, d.diagnostics);
+  const rows = permissionRows(d.text ?? '', roles, d.diagnostics);
   return (
     <section aria-label={t('studio.permissions', lang)} className="flex flex-col gap-2">
       <h3 className="font-semibold">{t('studio.permissions', lang)}</h3>
@@ -114,7 +115,8 @@ export function PermissionsEditor({ d, fields }: { d: StudioDraft; fields: Field
 
 /** Status workflow of one object: transitions and a state diagram drawn from the spec. */
 export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow[] }) {
-  const { lang, model } = useApp();
+  const { lang } = useApp();
+  const roles = useSpecRoles();
   const [name, setName] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -211,7 +213,7 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
                     key={tr.name}
                     wf={wf}
                     tr={tr}
-                    roles={model.app.roles}
+                    roles={roles}
                     fields={fields.map((f) => f.name)}
                     conditionFields={condFields(fields, lang, false)}
                     open={opened[tr.name] ?? false}

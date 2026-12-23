@@ -34,6 +34,7 @@ import {
   type Me,
   type IntegrationItem,
   type NotificationItem,
+  type ObjectAccess,
   type PersonItem,
   type SavedFilter,
   type DemoInfo,
@@ -1203,9 +1204,9 @@ function studioFake(
         diagnostics,
       });
     },
-    async studioPreview(path: string, ops: PatchOp[], route: string) {
+    async studioPreview(path: string, ops: PatchOp[], route: string, as?: string) {
       const r = await api.studioPatch(path, ops, { dryRun: true });
-      return { code: 0, text: renderFn(path, r.text, route) };
+      return { code: 0, text: `${as ? `as ${as}: ` : ''}${renderFn(path, r.text, route)}` };
     },
     studioFiles: () =>
       Promise.resolve(
@@ -1218,7 +1219,7 @@ function studioFake(
       for (const p of deleted) Reflect.deleteProperty(files, p);
       return Promise.resolve({ deleted });
     },
-    studioCreateObject(name: string, fields: string) {
+    studioCreateObject(name: string, fields: string, access?: ObjectAccess) {
       const path = `objects/${name}.yaml`;
       if (files[path] !== undefined)
         return Promise.reject(
@@ -1231,7 +1232,10 @@ function studioFake(
         const req = type.endsWith('!');
         return `  ${n}: { type: ${type.replace('!', '')}${req ? ', required: true' : ''} }`;
       });
-      files[path] = `object: ${name}\nfields:\n${lines.join('\n')}\n`;
+      const rights = access
+        ? `permissions:\n${access.change.map((r) => `  ${r}: all\n`).join('')}${access.read.map((r) => `  ${r}: [read]\n`).join('')}`
+        : '';
+      files[path] = `object: ${name}\nfields:\n${lines.join('\n')}\n${rights}`;
       return Promise.resolve({
         ok: true,
         written: true,
