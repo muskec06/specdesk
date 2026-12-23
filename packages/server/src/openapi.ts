@@ -742,6 +742,7 @@ const PEOPLE: Json = {
   properties: {
     data: { type: 'array', items: PERSON },
     roles: { ...ROLES, description: 'roles that can be given' },
+    links: { type: 'boolean', description: 'password links can be made (POST …/link)' },
   },
 };
 

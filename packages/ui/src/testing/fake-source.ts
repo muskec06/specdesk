@@ -34,6 +34,7 @@ import {
   type Me,
   type IntegrationItem,
   type NotificationItem,
+  type PersonItem,
   type SavedFilter,
   type DemoInfo,
   type Session,
@@ -66,6 +67,10 @@ export interface FakeOptions {
   demo?: DemoInfo;
   /** Integrations of the tenant; turns on `me.admin` (faz-11/03b). */
   integrations?: IntegrationItem[];
+  /** People of the tenant; turns on `me.admin` (faz-20/02b). Links read `sdl_fake<n>`. */
+  people?: PersonItem[];
+  /** Links are emailed instead of shown; also turns on "Forgot password?". */
+  peopleMail?: boolean;
   /** Agent proposals (faz-15/05b); turns on the proposals screen. */
   proposals?: ProposalItem[];
   /** Turns on live changes (faz-15/04b): tests push them with `emitLive`. */
@@ -228,6 +233,95 @@ function integrationsFake(items: IntegrationItem[]): Partial<AppSource> {
   };
 }
 
+/** People in memory with the server's rules the screens depend on. */
+function peopleFake(items: PersonItem[], o: FakeOptions): Partial<AppSource> {
+  let n = 0;
+  const log: (AuditEntry & { of: string })[] = [];
+  const links = new Map<string, PersonItem>();
+  const refuse = (status: number, code: string): never => {
+    throw new SourceError(status, [{ target: 'person', code, message: code }]);
+  };
+  const find = (id: string) => items.find((p) => p.id === id) ?? refuse(404, 'PL027');
+  const note = (of: string, action: 'insert' | 'update', changes: AuditEntry['changes']) =>
+    log.unshift({
+      of,
+      id: `h${log.length + 1}`,
+      at: '2026-12-23T10:00:00Z',
+      user_id: fakeUser.id,
+      action,
+      changes,
+    });
+  const link = (p: PersonItem) => {
+    const token = `sdl_fake${++n}`;
+    const expires_at = '2026-12-30T10:00:00Z';
+    links.set(token, p);
+    p.link = { kind: p.status === 'invited' ? 'invite' : 'reset', expires_at };
+    return o.peopleMail
+      ? { sent: true, expires_at }
+      : { sent: false, path: `/set-password#${token}`, expires_at };
+  };
+  return {
+    people: {
+      list: async () => ({
+        people: items.map((p) => ({ ...p })),
+        roles: [...o.model.app.roles, 'admin'],
+        links: true,
+      }),
+      async add(input) {
+        if (items.some((p) => p.email === input.email)) refuse(409, 'PL002');
+        const p: PersonItem = {
+          id: `p${items.length + 1}`,
+          email: input.email,
+          full_name: input.full_name ?? null,
+          roles: input.roles,
+          status: 'invited',
+          last_seen_at: null,
+          link: null,
+        };
+        items.push(p);
+        note(p.id, 'insert', { email: [null, p.email], roles: [null, p.roles] });
+        const made = link(p);
+        return { person: { ...p }, link: made };
+      },
+      async update(id, next) {
+        const p = find(id);
+        const roles = next.roles ?? p.roles;
+        const active = next.active ?? p.status !== 'deactivated';
+        const admin = items.some(
+          (x) => x !== p && x.status === 'active' && x.roles.includes('admin'),
+        );
+        if (p.roles.includes('admin') && !admin && !(active && roles.includes('admin')))
+          refuse(409, 'PL030');
+        note(id, 'update', {
+          ...(next.roles ? { roles: [p.roles, roles] as [unknown, unknown] } : {}),
+          ...(next.active === undefined ? {} : { active: [!active, active] as [unknown, unknown] }),
+        });
+        p.roles = roles;
+        if (next.active !== undefined) p.status = active ? 'active' : 'deactivated';
+        if (!active) p.link = null;
+        return { ...p };
+      },
+      link: async (id) => link(find(id)),
+      history: async (id) => log.filter((e) => e.of === id),
+    },
+    async openLink(token) {
+      const p = links.get(token) ?? refuse(410, 'PL032');
+      return { kind: p.link?.kind ?? 'reset', email: p.email, full_name: p.full_name };
+    },
+    async setPassword(token) {
+      const p = links.get(token) ?? refuse(410, 'PL032');
+      links.delete(token);
+      p.status = 'active';
+      p.link = null;
+      return { email: p.email };
+    },
+    async forgotPassword() {},
+    ...(o.peopleMail
+      ? { brand: async () => ({ label: o.model.app.label, forgot: true as const }) }
+      : {}),
+  };
+}
+
 export function fakeSource(o: FakeOptions): FakeSource {
   const user = (uid: string | null) =>
     uid === fakeUser.id
@@ -332,7 +426,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     roles: o.roles,
     lang: src.userLang,
     ...(o.studio ? { studio: true } : {}),
-    ...(o.integrations ? { admin: true } : {}),
+    ...(o.integrations || o.people ? { admin: true } : {}),
   });
   let seq = 0;
   let plan = o.studioPlan;
@@ -525,6 +619,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
       : {}),
     ...(o.studio ? { studioCheck: () => Promise.resolve(o.studio!) } : {}),
     ...(o.integrations ? integrationsFake(o.integrations) : {}),
+    ...(o.people ? peopleFake(o.people, o) : {}),
     ...(o.studioFiles ? studioFake(o.studioFiles, o.studioDiagnose, o.studioRender) : {}),
     login(email, password) {
       if (password !== 'secret') {

@@ -5,4 +5,5 @@ export const USERS = [
   ['rita@example.com', 'Rita Requester', 'requester'],
   ['bob@example.com', 'Bob Buyer', 'buyer'],
   ['ada@example.com', 'Ada Approver', 'approver'],
+  ['olga@example.com', 'Olga Owner', 'admin'],
 ] as const;

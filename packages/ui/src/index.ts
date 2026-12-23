@@ -51,6 +51,10 @@ export {
   type DocLike,
   type HttpSourceOptions,
   type IntegrationItem,
+  type LinkInfo,
+  type LinkResult,
+  type PeopleData,
+  type PersonItem,
   type ListPage,
   type Me,
   type Member,
@@ -127,6 +131,7 @@ export {
   renderDashboard,
   renderInbox,
   renderIntegrations,
+  renderPeople,
   renderProposals,
   renderWork,
   renderSearch,
@@ -176,6 +181,7 @@ export {
   type IntegrationRow,
   type IntegrationsViewModel,
 } from './model/integrations.js';
+export { peopleView, type PeopleViewModel, type PersonRow } from './model/people.js';
 export {
   loadSearch,
   searchGroups,

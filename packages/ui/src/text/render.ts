@@ -2,6 +2,7 @@
 import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
+import type { PeopleViewModel } from '../model/people.js';
 import type { WorkViewModel } from '../model/work.js';
 import { proposalLines, type ProposalsViewModel } from '../model/proposals.js';
 import type { SearchViewModel } from '../model/search.js';
@@ -475,6 +476,29 @@ export function renderProposals(vm: ProposalsViewModel): string {
   for (const p of vm.items) lines.push(...proposalLines(p));
   if (!vm.decided && vm.items.length) lines.push('actions: approve, reject (note)');
   return lines.join('\n');
+}
+
+/** Text form of the people screen (faz-20/02b); never a link's secret. */
+export function renderPeople(vm: PeopleViewModel): string {
+  const cols = vm.columns.map((label, i) => ({
+    field: String(i),
+    label,
+    type: 'text' as const,
+    align: 'left' as const,
+  }));
+  const rows = vm.rows.map((r) => [
+    r.name,
+    r.email,
+    r.roles,
+    r.link ? `${r.statusText} (${r.link})` : r.statusText,
+    r.lastSeen,
+  ]);
+  const actions = ['add person', 'roles', ...(vm.links ? ['new link'] : []), 'history'];
+  return [
+    `[people] ${vm.title} · ${vm.rows.length}`,
+    ...table(cols, rows, '', 60),
+    `actions: ${actions.join(', ')}, deactivate, activate`,
+  ].join('\n');
 }
 
 /** Text form of the integrations screen (faz-11/03b); never a key's secret. */

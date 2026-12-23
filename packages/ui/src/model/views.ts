@@ -609,7 +609,7 @@ export async function loadTitles(
   await Promise.all(
     [...targets].map(async ([object, ids]) => {
       if (object === 'user') {
-        for (const m of await source.members()) {
+        for (const m of await source.members(true)) {
           if (ids.has(m.id)) titles.set(`user:${m.id}`, m.full_name ?? m.email);
         }
         return;

@@ -321,4 +321,39 @@ describe('purchasing logic over HTTP', () => {
     expect(screen.getByLabelText('Status').textContent).toBe('Sent to supplier');
     expect(screen.getByLabelText('Approved by').textContent).toBe('Ada Approver');
   });
+
+  it('takes a new colleague from the invitation to a first record (faz-20/02b)', async () => {
+    await signIn('olga@example.com');
+    await userEvent.click(within(nav()).getByRole('link', { name: 'People' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add person' }));
+    await userEvent.type(screen.getByLabelText('Email'), 'nora@example.com');
+    await userEvent.type(screen.getByLabelText('Full name'), 'Nora New');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Requester' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const url = new URL((await screen.findByLabelText('password link')).textContent!);
+    expect(url.hash).toMatch(/^#sdl_/);
+    cleanup();
+
+    render(<App source={browser()} initialPath={`${url.pathname}${url.hash}`} />);
+    await screen.findByRole('heading', { name: 'Welcome! Choose a password' });
+    expect(screen.getByText('For Nora New (nora@example.com)')).toBeTruthy();
+    await userEvent.type(screen.getByLabelText('New password'), 'nora chose this');
+    await userEvent.click(screen.getByRole('button', { name: 'Set password' }));
+    await screen.findByText('Your password is set. Sign in with it.');
+    expect(screen.getByLabelText('Email')).toHaveProperty('value', 'nora@example.com');
+    await userEvent.type(screen.getByLabelText('Password'), 'nora chose this');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByRole('heading', { name: 'Home', level: 1 });
+    expect(within(nav()).queryByRole('link', { name: 'People' })).toBeNull();
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Purchase Request' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New' }));
+    await userEvent.type(await screen.findByLabelText('Subject'), 'A chair');
+    await userEvent.click(screen.getByRole('button', { name: 'Add row' }));
+    await pick(screen.getByRole('combobox', { name: 'Item 1' }), 'bolt', /^Bolt M10/);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Quantity 1' }), '1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('heading', { name: 'A chair' });
+    const record = await screen.findByRole('region', { name: 'Activity' });
+    expect(await within(record).findByText('Nora New')).toBeTruthy();
+  });
 });

@@ -161,12 +161,13 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
       wrap(async () => {
         await inbox.markAllRead(ctx);
       }),
-    members: () =>
+    members: (all = false) =>
       wrap(async () =>
-        (await platform.membersOf(ctx.tenantId)).map((u) => ({
+        (await platform.membersOf(ctx.tenantId, all)).map((u) => ({
           id: u.id,
           email: u.email,
           full_name: u.full_name,
+          ...(u.active ? {} : { active: false }),
         })),
       ),
     me: () =>

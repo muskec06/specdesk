@@ -29,14 +29,9 @@ mkdirSync(out, { recursive: true });
 cli('scaffold', 'app', app);
 cli('db', 'apply', app, '--pglite', db);
 const tenant = admin('create-tenant', 'Workshop').split(' ')[1];
-for (const [email, name, role] of [
-  ['olga@example.com', 'Olga Owner', 'admin'],
-  ['mia@example.com', 'Mia Manager', 'manager'],
-  ['sam@example.com', 'Sam Staff', 'staff'],
-]) {
-  admin('create-user', email, '--name', name);
-  admin('add-member', tenant, email, role);
-}
+// Only the owner comes from the shell; the owner adds the others in the app (faz-20/02b).
+admin('create-user', 'olga@example.com', '--name', 'Olga Owner');
+admin('add-member', tenant, 'olga@example.com', 'admin');
 
 const server = spawn(
   'node',
@@ -258,6 +253,45 @@ try {
 
   step('apply');
   if (await button('Apply').count()) await apply();
+
+  step('add the people');
+  await click(page.getByRole('link', { name: 'People', exact: true }));
+  const invite = async (email, name, role) => {
+    await press('Add person');
+    await fill('Email', email);
+    await fill('Full name', name);
+    await tick(role);
+    await shot(`8-add-${role.toLowerCase()}`);
+    await press('Add');
+    const link = await page.getByLabel('password link').innerText();
+    await page.getByRole('row').filter({ hasText: email }).waitFor();
+    await shot('8-people');
+    await press('Close');
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await context.newPage();
+    last = p;
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(link);
+    await p.getByRole('heading', { name: 'Welcome! Choose a password' }).waitFor();
+    // The secret is gone from the address bar.
+    await p.waitForURL(`${base}/set-password`);
+    await p.screenshot({ path: `${out}/9-password.png` });
+    await p.getByLabel('New password').fill('studio-password');
+    await p.getByRole('button', { name: 'Set password' }).click();
+    await p.getByText('Your password is set.').waitFor();
+    await context.close();
+    last = page;
+  };
+  await invite('mia@example.com', 'Mia Manager', 'Manager');
+  await invite('sam@example.com', 'Sam Staff', 'Staff');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('list', { name: 'People' }).waitFor();
+  const wide = await page.evaluate(
+    () => globalThis.document.documentElement.scrollWidth - globalThis.innerWidth,
+  );
+  assert.ok(wide <= 0, `the people screen is ${wide} px too wide for a phone`);
+  await shot('8-people-phone');
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   step('use it as the manager');
   const mia = await signIn('mia@example.com');

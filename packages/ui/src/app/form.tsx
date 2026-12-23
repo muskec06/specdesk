@@ -182,8 +182,8 @@ function History({ def, id }: { def: ObjectDef; id: string }) {
     enabled: open,
   });
   const members = useQuery({
-    queryKey: ['members'],
-    queryFn: () => source.members(),
+    queryKey: ['members', 'all'],
+    queryFn: () => source.members(true),
     enabled: open,
   });
   const who = (uid: string | null) => {
@@ -416,8 +416,8 @@ export function FormPage({
     });
   }, [live, object, id, me.user.id, refetchForm]);
   const people = useQuery({
-    queryKey: ['members'],
-    queryFn: () => source.members(),
+    queryKey: ['members', 'all'],
+    queryFn: () => source.members(true),
     enabled: remote !== undefined,
   });
   const remoteName = (() => {

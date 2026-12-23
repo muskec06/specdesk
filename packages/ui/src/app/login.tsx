@@ -3,22 +3,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../components/button.js';
 import { ErrorState } from '../components/feedback.js';
 import { Input } from '../components/fields.js';
-import { Logo } from '../components/logo.js';
-import { label, t, type Lang } from '../i18n.js';
-import { useAppTheme } from './theme.js';
-import {
-  SourceError,
-  type AppSource,
-  type Brand,
-  type DemoInfo,
-  type Session,
-} from '../model/source.js';
-
-/** `purchase_manager` → `Purchase manager`. */
-export const roleLabel = (role: string): string => {
-  const s = role.replace(/_/g, ' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
+import { t, type Lang } from '../i18n.js';
+import { roleLabel } from '../model/role-label.js';
+import { SourceError, type AppSource, type DemoInfo, type Session } from '../model/source.js';
+import { AuthPage, useBrand } from './auth-page.js';
 
 /** Tenants offered by an AU003 message: `choose a tenant: <id> (<name>), …` (our server's format). */
 export function tenantChoices(message: string): { id: string; name: string }[] {
@@ -48,11 +36,13 @@ export interface LoginPageProps {
   source: AppSource;
   lang: Lang;
   notice?: string;
+  /** Filled in, e.g. after choosing a password. */
+  email?: string;
   onSignedIn: (s: Session) => void;
 }
 
-export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) {
-  const [email, setEmail] = useState('');
+export function LoginPage({ source, lang, notice, email: known, onSignedIn }: LoginPageProps) {
+  const [email, setEmail] = useState(known ?? '');
   const [password, setPassword] = useState('');
   const [tenant, setTenant] = useState('');
   const [tenants, setTenants] = useState<{ id: string; name: string }[]>([]);
@@ -62,18 +52,15 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
   });
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState<DemoInfo | null>(null);
-  const [brand, setBrand] = useState<Brand | null>(null);
-  useAppTheme(brand?.theme);
+  const brand = useBrand(source);
+  /** "Forgot password?": the form asks for the email only, then says what happens next. */
+  const [forgot, setForgot] = useState<'ask' | 'sent'>();
 
   useEffect(() => {
     let live = true;
     source
       .demo?.()
       .then((d) => live && setDemo(d))
-      .catch(() => undefined);
-    source
-      .brand?.()
-      .then((b) => live && setBrand(b))
       .catch(() => undefined);
     // The error is shown once; a reload should not repeat it.
     const loc = globalThis.location;
@@ -118,103 +105,160 @@ export function LoginPage({ source, lang, notice, onSignedIn }: LoginPageProps) 
     }
   }
 
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-bg p-4">
-      <form
-        onSubmit={(e) => void submit(e)}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-sd border border-border bg-surface p-7 shadow-lg shadow-black/5"
-        aria-labelledby="login-title"
+  async function sendLink(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    setBusy(true);
+    setError([]);
+    try {
+      await source.forgotPassword!(email);
+      setForgot('sent');
+    } catch (x) {
+      const late = x instanceof SourceError && x.issues.some((i) => i.code === 'AU004');
+      setError([late ? t('people.error.AU004', lang) : x instanceof Error ? x.message : String(x)]);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const emailField = (
+    <label className="flex flex-col gap-1 text-sm">
+      {t('login.email', lang)}
+      <Input
+        type="email"
+        autoComplete="username"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+    </label>
+  );
+
+  if (forgot)
+    return (
+      <AuthPage
+        source={source}
+        lang={lang}
+        brand={brand}
+        title={t('forgot.title', lang)}
+        onSubmit={(e) => void sendLink(e)}
       >
-        {brand ? (
-          <div className="flex items-center gap-2">
-            <Logo theme={brand.theme} url={source.assetUrl} className="h-8 max-w-32" />
-            <p className="font-semibold">{label(brand.label, lang)}</p>
-          </div>
-        ) : null}
-        <h1 id="login-title" className="text-lg font-semibold">
-          {t('login.title', lang)}
-        </h1>
-        {notice ? <p className="text-sm text-muted">{notice}</p> : null}
-        {demo?.roles.length ? (
-          <section aria-labelledby="demo-title" className="flex flex-col gap-2">
-            <h2 id="demo-title" className="text-sm font-medium">
-              {t('login.demo', lang)}
-            </h2>
-            <div className="grid grid-cols-2 gap-2">
-              {demo.roles.map((r) => (
-                <Button
-                  key={r}
-                  type="button"
-                  variant="secondary"
-                  icon="user"
-                  className="justify-start"
-                  disabled={busy}
-                  onClick={() => void demoSignIn(r)}
-                >
-                  {roleLabel(r)}
-                </Button>
-              ))}
-            </div>
-            <p className="mt-2 border-t border-border pt-3 text-xs text-muted">
-              {t('login.or', lang)}
-            </p>
-          </section>
-        ) : null}
-        {sso ? (
-          <section className="flex flex-col gap-2">
-            <Button asChild variant="primary">
-              <a href={source.ssoUrl!(here())}>{t('login.sso', lang, { name: sso.name })}</a>
-            </Button>
-            {passwords ? <p className="text-xs text-muted">{t('login.ssoOr', lang)}</p> : null}
-          </section>
-        ) : null}
-        {passwords ? (
+        {forgot === 'sent' ? (
+          <p role="status" className="text-sm">
+            {t('forgot.sent', lang, { email })}
+          </p>
+        ) : (
           <>
-            <label className="flex flex-col gap-1 text-sm">
-              {t('login.email', lang)}
-              <Input
-                type="email"
-                autoComplete="username"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              {t('login.password', lang)}
-              <Input
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-            {tenants.length ? (
-              <label className="flex flex-col gap-1 text-sm">
-                {t('login.tenant', lang)}
-                <select
-                  className="h-row rounded-sd-sm border border-border bg-surface px-pad"
-                  value={tenant}
-                  onChange={(e) => setTenant(e.target.value)}
-                >
-                  {tenants.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
+            <p className="text-sm text-muted">{t('forgot.text', lang)}</p>
+            {emailField}
+            {error.length ? <ErrorState lang={lang} lines={error} /> : null}
+            <Button type="submit" variant="primary" loading={busy}>
+              {t('forgot.send', lang)}
+            </Button>
           </>
-        ) : null}
-        {error.length ? <ErrorState lang={lang} lines={error} /> : null}
-        {passwords ? (
-          <Button type="submit" variant={sso ? 'secondary' : 'primary'} loading={busy}>
-            {t('action.signIn', lang)}
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            setError([]);
+            setForgot(undefined);
+          }}
+        >
+          {t('password.toSignIn', lang)}
+        </Button>
+      </AuthPage>
+    );
+
+  return (
+    <AuthPage
+      source={source}
+      lang={lang}
+      brand={brand}
+      title={t('login.title', lang)}
+      onSubmit={(e) => void submit(e)}
+    >
+      {notice ? <p className="text-sm text-muted">{notice}</p> : null}
+      {demo?.roles.length ? (
+        <section aria-labelledby="demo-title" className="flex flex-col gap-2">
+          <h2 id="demo-title" className="text-sm font-medium">
+            {t('login.demo', lang)}
+          </h2>
+          <div className="grid grid-cols-2 gap-2">
+            {demo.roles.map((r) => (
+              <Button
+                key={r}
+                type="button"
+                variant="secondary"
+                icon="user"
+                className="justify-start"
+                disabled={busy}
+                onClick={() => void demoSignIn(r)}
+              >
+                {roleLabel(r)}
+              </Button>
+            ))}
+          </div>
+          <p className="mt-2 border-t border-border pt-3 text-xs text-muted">
+            {t('login.or', lang)}
+          </p>
+        </section>
+      ) : null}
+      {sso ? (
+        <section className="flex flex-col gap-2">
+          <Button asChild variant="primary">
+            <a href={source.ssoUrl!(here())}>{t('login.sso', lang, { name: sso.name })}</a>
           </Button>
-        ) : null}
-      </form>
-    </main>
+          {passwords ? <p className="text-xs text-muted">{t('login.ssoOr', lang)}</p> : null}
+        </section>
+      ) : null}
+      {passwords ? (
+        <>
+          {emailField}
+          <label className="flex flex-col gap-1 text-sm">
+            {t('login.password', lang)}
+            <Input
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {tenants.length ? (
+            <label className="flex flex-col gap-1 text-sm">
+              {t('login.tenant', lang)}
+              <select
+                className="h-row rounded-sd-sm border border-border bg-surface px-pad"
+                value={tenant}
+                onChange={(e) => setTenant(e.target.value)}
+              >
+                {tenants.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </>
+      ) : null}
+      {error.length ? <ErrorState lang={lang} lines={error} /> : null}
+      {passwords ? (
+        <Button type="submit" variant={sso ? 'secondary' : 'primary'} loading={busy}>
+          {t('action.signIn', lang)}
+        </Button>
+      ) : null}
+      {passwords && brand?.forgot && source.forgotPassword ? (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            setError([]);
+            setForgot('ask');
+          }}
+        >
+          {t('login.forgot', lang)}
+        </Button>
+      ) : null}
+    </AuthPage>
   );
 }

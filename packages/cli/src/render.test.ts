@@ -19,6 +19,7 @@ const CASES: [string, string[]][] = [
   ['search', ['/_search?q=alpha']],
   ['search-requester-tr', ['/_search?q=a', '--as', 'requester', '--lang', 'tr']],
   ['integrations', ['/admin/integrations']],
+  ['people', ['/admin/people']],
   ['dashboard', ['/p/overview']],
   ['activity', ['/p/activity']],
   ['catalog', ['/p/catalog']],

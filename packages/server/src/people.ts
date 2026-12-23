@@ -50,7 +50,11 @@ export function peopleRoutes(api: FastifyInstance, people: People, opts: PeopleR
 
   api.get('/_admin/people', async (req) => {
     admin(req);
-    return { data: await people.list(req.ctx.tenantId), roles: people.roles };
+    return {
+      data: await people.list(req.ctx.tenantId),
+      roles: people.roles,
+      links: opts.passwordLogin,
+    };
   });
   api.post('/_admin/people', async (req, reply) => {
     const who = person(req);

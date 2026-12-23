@@ -17,6 +17,8 @@ import {
   Routes,
   createBrowserRouter,
   createMemoryRouter,
+  useLocation,
+  useNavigate,
   useParams,
 } from 'react-router';
 import { Spinner } from '../components/feedback.js';
@@ -47,6 +49,8 @@ const ProposalsPage = lazyPage(() => import('./proposals.js').then((m) => m.Prop
 const IntegrationsPage = lazyPage(() =>
   import('./integrations.js').then((m) => m.IntegrationsPage),
 );
+const PeoplePage = lazyPage(() => import('./people.js').then((m) => m.PeoplePage));
+const SetPasswordPage = lazyPage(() => import('./set-password.js').then((m) => m.SetPasswordPage));
 
 export interface AppProps {
   source: AppSource;
@@ -103,7 +107,7 @@ function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
 type Status =
   | { kind: 'loading' }
   | { kind: 'offline' }
-  | { kind: 'out'; notice?: string }
+  | { kind: 'out'; notice?: string; email?: string }
   | { kind: 'in'; me: Me; model: SpecModel; demo: DemoInfo | null };
 
 function Root({ source }: { source: AppSource }) {
@@ -222,6 +226,22 @@ function Root({ source }: { source: AppSource }) {
     };
   }, [signedIn, source, client, bus]);
 
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  if (pathname === '/set-password') {
+    const done = async (email?: string) => {
+      if (email !== undefined) {
+        // Whoever was signed in here before; the person signs in with the new password.
+        await source.logout().catch(() => undefined);
+        client.clear();
+        setStatus({ kind: 'out', email, notice: t('password.done', prefs.lang) });
+      }
+      await navigate('/', { replace: true });
+    };
+    return (
+      <SetPasswordPage source={source} lang={prefs.lang} onDone={(email) => void done(email)} />
+    );
+  }
   if (status.kind === 'loading') {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -236,6 +256,7 @@ function Root({ source }: { source: AppSource }) {
         source={source}
         lang={prefs.lang}
         {...(status.notice ? { notice: status.notice } : {})}
+        {...(status.email ? { email: status.email } : {})}
         onSignedIn={() => void load()}
       />
     );
@@ -257,6 +278,7 @@ function Root({ source }: { source: AppSource }) {
     },
     theme: prefs.theme,
     setTheme: (theme: Theme) => setPrefs((p) => ({ ...p, theme })),
+    reload: retry,
     reloadModel: async () => {
       const model = await source.spec();
       setStatus((s) => (s.kind === 'in' ? { ...s, model } : s));
@@ -294,6 +316,7 @@ function ShellRoutes() {
         <Route path="/p/:page" element={<Page />} />
         <Route path="/studio" element={<StudioPage />} />
         <Route path="/admin/integrations" element={<IntegrationsPage />} />
+        <Route path="/admin/people" element={<PeoplePage />} />
         <Route path="/_work" element={<WorkPage />} />
         <Route path="/_proposals" element={<ProposalsPage />} />
         <Route path="/studio/:kind/:name" element={<StudioPage />} />

@@ -1,37 +1,30 @@
 # People
 
 Someone with the `admin` role adds colleagues and gives them roles without a shell. `admin init`
-gives that role to the first user. For now this is an API; the screen follows.
+gives that role to the first user.
 
-```bash
-curl -X POST https://erp.example.com/api/v1/_admin/people \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"email": "sam@example.com", "full_name": "Sam Staff", "roles": ["buyer"]}'
-```
+## The people screen
 
-`TOKEN` is the token of a sign-in (`POST /api/v1/_auth/login`). An API key can read the list but
-changes nobody (`AU014`): a leaked key must not make itself an account.
+**People** in the side menu (`/admin/people`) lists everyone with roles, status and last use:
 
-| Request | What it does |
-| --- | --- |
-| `GET /_admin/people` | everyone with roles, status (`invited`, `active`, `deactivated`) and last use; `roles` lists what can be given |
-| `POST /_admin/people` | adds a person: `email`, `full_name`, `roles` |
-| `PATCH /_admin/people/<id>` | `{"roles": [...]}` or `{"active": false}` |
-| `POST /_admin/people/<id>/link` | a new password link; older ones stop working |
-| `GET /_admin/people/<id>/history` | who changed what, and when |
+- **Add person:** email, name and one or more roles. The person gets a link to choose a password.
+- **Roles:** change what a person may do; it holds from their next request.
+- **More (…):** a new link, the history of the person, deactivate or activate.
+
+`specdesk render --text /admin/people` prints the screen. In a [demo](demo.md) it is off.
 
 ## Password links
 
 Nobody types a password for somebody else. A new person gets a link to choose one:
 
-- With `SMTP_URL` and `PUBLIC_URL` set, it is **emailed**; the answer only says `"sent": true`.
-- Otherwise the answer holds its `path` **once** (`/set-password#sdl_…`). Put your address in
-  front and hand it over yourself. Whoever has the link can choose the password, so use a channel
-  you trust.
+- With `SMTP_URL` and `PUBLIC_URL` set ([Email](email.md)), it is **emailed**.
+- Otherwise the admin sees it **once**, to copy and hand over. Whoever has the link can choose the
+  password, so use a channel you trust.
 
 An invitation works for 7 days, a new link for someone who has a password for 24 hours, each
-only once. Using it ends the person's other sessions; their API keys stay. `POST /_auth/forgot`
-with an `email` sends a link for one hour, and answers the same whether or not the account exists.
+only once. Using it ends the person's other sessions; their API keys stay. When links are emailed,
+the sign-in page also has **Forgot password?**: it sends a link for one hour, and says the same
+whether or not the account exists.
 A password has 10 to 200 characters. The database keeps a hash of each link, not the link.
 
 With `PASSWORD_LOGIN=false` there are no links: people sign in with the
@@ -51,3 +44,22 @@ the old keys. The last admin who can sign in cannot be deactivated or lose the r
   decides about roles and access here only, and gets no link for it (`PL029`). The operator adds
   such an account with `specdesk admin add-member`.
 - Not covered: provisioning from a directory (SCIM).
+
+## Over the API
+
+```bash
+curl -X POST https://erp.example.com/api/v1/_admin/people \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"email": "sam@example.com", "full_name": "Sam Staff", "roles": ["buyer"]}'
+```
+
+`TOKEN` is the token of a sign-in (`POST /api/v1/_auth/login`). An API key can read the list but
+changes nobody (`AU014`): a leaked key must not make itself an account.
+
+| Request | What it does |
+| --- | --- |
+| `GET /_admin/people` | everyone with roles, status (`invited`, `active`, `deactivated`) and last use; `roles` lists what can be given |
+| `POST /_admin/people` | adds a person; `link` says `sent`, or holds the `path` to put behind your address |
+| `PATCH /_admin/people/<id>` | `{"roles": [...]}` or `{"active": false}` |
+| `POST /_admin/people/<id>/link` | a new password link; older ones stop working |
+| `GET /_admin/people/<id>/history` | who changed what, and when |

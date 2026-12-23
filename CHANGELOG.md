@@ -167,6 +167,9 @@ Phase 20 (people and daily use):
   chooses their password through a one-time link, emailed when `SMTP_URL` and `PUBLIC_URL` are
   set, else shown once to the admin; `/_auth/forgot` emails one on request. Live streams end
   when their sign-in does. Platform schema 12.
+- Screen **People** for admins (`/admin/people`): add a colleague, change roles, deactivate, copy
+  a password link, see the history. The link opens a page to choose the password; the sign-in page
+  has "Forgot password?" when links are emailed. Old records keep the names of deactivated people.
 - Counts of one read as one: "1 card", "1 row".
 
 ## 0.2.0 — release candidate (not tagged yet)

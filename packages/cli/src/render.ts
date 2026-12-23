@@ -10,6 +10,7 @@ import {
   createPlatform,
   createInbox,
   createIntegrations,
+  createPeople,
   createRecordService,
   ensurePlatformSchema,
   inAppChannel,
@@ -40,6 +41,7 @@ import {
   loadDashboard,
   loadInbox,
   integrationsView,
+  peopleView,
   loadListView,
   findView,
   navGroups,
@@ -51,6 +53,7 @@ import {
   renderDashboard,
   renderInbox,
   renderIntegrations,
+  renderPeople,
   renderProposals,
   renderWork,
   loadProposals,
@@ -95,7 +98,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -106,6 +109,8 @@ async function sampleDb(model: SpecModel): Promise<{ db: Db; ctx: Ctx }> {
   const tenant = await pf.createTenant('Sample');
   const user = await pf.createUser({ email: 'sample@example.com', full_name: 'Sample User' });
   await pf.addMember(tenant.id, user.id, model.app.roles);
+  // Has signed in, as whoever looks at a screen; no password matches this.
+  await db.query(sql`UPDATE sd_core.users SET password_hash = 'sample' WHERE id = ${user.id}`);
   const records = createRecordService(db, model);
   const ctx: Ctx = { tenantId: tenant.id, userId: user.id };
   await sampleData(records, model, ctx);
@@ -314,6 +319,11 @@ export async function renderCommand(
     if (object === 'admin' && id === 'integrations' && !more.length) {
       const items = await createIntegrations(db).list(ctx.tenantId!);
       return { code: 0, stdout: renderIntegrations(integrationsView(items, lang)), stderr: '' };
+    }
+    if (object === 'admin' && id === 'people' && !more.length) {
+      const people = createPeople(db, { model: spec });
+      const data = { people: await people.list(ctx.tenantId!), roles: people.roles, links: true };
+      return { code: 0, stdout: renderPeople(peopleView(data, lang)), stderr: '' };
     }
     if (object === '_work' && id === undefined)
       return { code: 0, stdout: renderWork(await loadWork(source, model, o)), stderr: '' };

@@ -19,6 +19,8 @@ export interface AppState {
   theme: Theme;
   setTheme: (theme: Theme) => void;
   signOut: () => Promise<void>;
+  /** Loads user, roles and spec again, e.g. after the user's own roles changed. */
+  reload: () => void;
   /** Loads the spec again, e.g. after the studio migrated the database (D-097). */
   reloadModel: () => Promise<void>;
   /** Demo mode of the server (D-123); the shell shows a banner. */

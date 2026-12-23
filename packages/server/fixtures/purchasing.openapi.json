@@ -767,6 +767,10 @@
                         "type": "string"
                       },
                       "description": "roles that can be given"
+                    },
+                    "links": {
+                      "type": "boolean",
+                      "description": "password links can be made (POST …/link)"
                     }
                   }
                 }

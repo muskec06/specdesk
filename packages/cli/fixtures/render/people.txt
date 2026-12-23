@@ -1,0 +1,4 @@
+[people] People · 1
+| Name        | Email              | Roles                      | Status | Last used |
+| Sample User | sample@example.com | Requester, Buyer, Approver | active | never     |
+actions: add person, roles, new link, history, deactivate, activate

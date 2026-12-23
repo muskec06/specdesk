@@ -31,6 +31,8 @@ export interface Member {
   id: string;
   email: string;
   full_name: string | null;
+  /** false: deactivated (only with `members(true)`). */
+  active?: boolean;
 }
 
 export interface Me {
@@ -58,6 +60,52 @@ export interface IntegrationItem {
   expires_at: string | null;
   last_used_at: string | null;
   use_count: number;
+}
+
+/** A person of the tenant as its admins see them (GET /_admin/people, faz-20/02a). */
+export interface PersonItem {
+  id: string;
+  email: string;
+  full_name: string | null;
+  roles: string[];
+  status: 'invited' | 'active' | 'deactivated';
+  last_seen_at: string | null;
+  /** The live password link, without its secret. */
+  link: { kind: 'invite' | 'reset'; expires_at: string } | null;
+}
+
+export interface PeopleData {
+  people: PersonItem[];
+  /** Roles that can be given. */
+  roles: string[];
+  /** false: only the identity provider signs people in, so there are no password links. */
+  links: boolean;
+}
+
+/** A new password link: emailed, or its app path to hand over (told only here). */
+export interface LinkResult {
+  sent: boolean;
+  path?: string;
+  expires_at: string;
+}
+
+/** Whom a password link is for (POST /_auth/link). */
+export interface LinkInfo {
+  kind: 'invite' | 'reset';
+  email: string;
+  full_name: string | null;
+}
+
+export interface PeopleSource {
+  list(): Promise<PeopleData>;
+  add(input: {
+    email: string;
+    full_name?: string;
+    roles: string[];
+  }): Promise<{ person: PersonItem; link?: LinkResult }>;
+  update(id: string, next: { roles?: string[]; active?: boolean }): Promise<PersonItem>;
+  link(id: string): Promise<LinkResult>;
+  history(id: string): Promise<AuditEntry[]>;
 }
 
 /** A notification of the signed-in user (D-076). */
@@ -88,6 +136,8 @@ export interface Brand {
   sso?: { name: string };
   /** false: password sign-in is off. */
   password?: false;
+  /** "Forgot password?" can email a link (faz-20/02a). */
+  forgot?: true;
 }
 
 export interface DemoInfo {
@@ -381,7 +431,8 @@ export interface DataSource {
   activity?(object: string, opts?: { limit?: number; before?: string }): Promise<TimelinePage>;
   /** Records by id, for link titles (missing or hidden ids are left out). */
   lookup(object: string, ids: string[]): Promise<DocLike[]>;
-  members(): Promise<Member[]>;
+  /** Active members, for pickers; with `all` also deactivated ones, for names on old records. */
+  members(all?: boolean): Promise<Member[]>;
   /** The user's notifications, unread first (GET /_notifications). */
   notifications(opts?: { unread?: boolean; limit?: number }): Promise<NotificationItem[]>;
   unreadCount(): Promise<number>;
@@ -532,6 +583,14 @@ export interface AppSource extends DataSource {
   rotateIntegration?(name: string): Promise<{ token: string; expires_at: string | null }>;
   /** Revokes every key of an integration. */
   revokeIntegration?(name: string): Promise<void>;
+  /** People of the tenant (/_admin/people); only when `me.admin`. */
+  people?: PeopleSource;
+  /** Whom a password link is for; fails when it does not work any more. */
+  openLink?(token: string): Promise<LinkInfo>;
+  /** Uses a password link. */
+  setPassword?(token: string, password: string): Promise<{ email: string }>;
+  /** Asks for a password link by email; succeeds whether or not the account exists. */
+  forgotPassword?(email: string): Promise<void>;
   /** Studio check results (GET /_studio/check); only when `me.studio`. */
   studioCheck?(): Promise<StudioCheck>;
   /** Migration plan of the spec files (GET /_studio/plan); 404 without a database. */
@@ -835,8 +894,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async markAllRead() {
       await call('POST', '/_notifications/read-all');
     },
-    async members() {
-      return (await call<{ data: Member[] }>('GET', '/_auth/members')).data;
+    async members(all = false) {
+      const path = `/_auth/members${all ? '?all=true' : ''}`;
+      return (await call<{ data: Member[] }>('GET', path)).data;
     },
     async me() {
       return (await call<{ data: Me }>('GET', '/_auth/me')).data;
@@ -921,6 +981,38 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async revokeIntegration(name) {
       await call('DELETE', `/_admin/integrations/${encodeURIComponent(name)}`);
+    },
+    people: {
+      async list() {
+        const r = await call<{ data: PersonItem[]; roles: string[]; links: boolean }>(
+          'GET',
+          '/_admin/people',
+        );
+        return { people: r.data, roles: r.roles, links: r.links };
+      },
+      async add(input) {
+        type Added = { data: { person: PersonItem; link?: LinkResult } };
+        return (await call<Added>('POST', '/_admin/people', input)).data;
+      },
+      async update(id, next) {
+        return (await call<{ data: PersonItem }>('PATCH', `/_admin/people/${id}`, next)).data;
+      },
+      async link(id) {
+        return (await call<{ data: LinkResult }>('POST', `/_admin/people/${id}/link`)).data;
+      },
+      async history(id) {
+        return (await call<{ data: AuditEntry[] }>('GET', `/_admin/people/${id}/history`)).data;
+      },
+    },
+    async openLink(token) {
+      return (await call<{ data: LinkInfo }>('POST', '/_auth/link', { token })).data;
+    },
+    async setPassword(token, password) {
+      const body = { token, password };
+      return (await call<{ data: { email: string } }>('POST', '/_auth/password', body)).data;
+    },
+    async forgotPassword(email) {
+      await call('POST', '/_auth/forgot', { email });
     },
     async studioCheck() {
       return (await call<{ data: StudioCheck }>('GET', '/_studio/check')).data;

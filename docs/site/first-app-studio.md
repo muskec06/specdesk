@@ -68,13 +68,9 @@ Views, pages and menus need no Apply; they are live after **Save**.
 
 ## 7. Use it
 
-Give people a role and sign in as each. Stop the server first: only one process can open a
-PGlite directory. `admin init` printed the tenant id.
-
-```bash
-specdesk admin create-user sam@example.com --name "Sam Staff" --password <password> --pglite .data/loans
-specdesk admin add-member <tenant-id> sam@example.com staff --pglite .data/loans
-```
+Open **People** in the side menu and press **Add person**: Sam with the role Staff, Mia with the
+role Manager. Without a mail server you get a link for each, once; open it in a private window to
+choose a password and sign in as that person. More in [People](people.md).
 
 Everything you did is in the files of `loans/`. `specdesk check loans` reads them, an agent or
 an editor can go on from there, and git can keep their history.
