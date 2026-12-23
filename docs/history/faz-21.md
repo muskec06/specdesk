@@ -47,3 +47,11 @@
 - Run: `npx vitest run packages/ui/src/app/trash.test.tsx`
 - Decision: D-228 (the notice has no timer; text renderers only from `@specdesk/ui/node`)
 - Open: an undo of many records restores one at a time; the Deleted list has search but no filters
+
+### faz-21/03 — done (0e9ac93)
+
+- Has: `createReportMails`, `queueReportMails`, `reportMailsJob` (core notify/report-mails.ts), `outbox.html` and `MailMessage.html`, routes `/_report_mails` (server report-mails.ts), `reportMail` (ui text/report-mail.ts), `reportBuilder` (cli), "Email me" (ui app/report-mail.tsx), `me.mail`
+- Next step uses: `me.mail` and the outbox with HTML for confirmations; UI code is at 334.8 of 340 KB, so trim or load apart
+- Run: `npx vitest run packages/cli/src/report-mails.test.ts` (also on PostgreSQL)
+- Decision: D-229 (own subscriptions, 05:00 UTC, numbers leave the outbox once sent)
+- Open: the hour is fixed and UTC; the window shows "filtered", not the filter itself; no "Email me" in `--demo`

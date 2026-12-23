@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04b-form-screen
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04c-load-test
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-21-ara-2.md](reports/2026-12-23-faz-21-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
@@ -48,13 +48,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | done | 0e9ac93 |
 | [03b-security-review](steps/faz-21/03b-security-review.md) | done | 33ce676 |
 | [04a-form-api](steps/faz-21/04a-form-api.md) | done | 588cb45 |
-| [04b-form-screen](steps/faz-21/04b-form-screen.md) | pending | |
+| [04b-form-screen](steps/faz-21/04b-form-screen.md) | done | ba6df0b |
 | [04c-load-test](steps/faz-21/04c-load-test.md) | pending | |
 | [04d-form-studio](steps/faz-21/04d-form-studio.md) | pending | |
 | [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/04b — done (ba6df0b)
+
+- Has: `/f/<name>` (`app/public-form.tsx`, own route outside `Root`, lazy), `source.form`/`sendForm`, `FilePicker` + `fileProblem` shared with file-field.tsx, `renderPublicForm`, `formInfo` (server), palette command, `scripts/ui-form.mjs` (nightly)
+- Next step uses: 04c `packages/cli` serve on PostgreSQL; 04d `app.forms` in the model and `formInfo` for a preview
+- Run: `node scripts/ui-form.mjs` (after build and build:app); `npx vitest run packages/ui/src/app/public-form.test.tsx`
+- Decision: the studio part became 04d: about 1 KB is left of the UI's 340 KB, so room comes first
+- Open: a form shows the labels of the object's fields ("Sender" instead of "Your name"); a visitor who loses the network after sending may send twice
 
 ### faz-21/04a — done (588cb45)
 
@@ -71,14 +79,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/server/src/security` (rows also on PostgreSQL)
 - Decision: D-230, D-231 (with the accepted risks)
 - Open: load test planned as 04c; a review by people from outside is still missing; UI code 334.9 of 340 KB
-
-### faz-21/03 — done (0e9ac93)
-
-- Has: `createReportMails`, `queueReportMails`, `reportMailsJob` (core notify/report-mails.ts), `outbox.html` and `MailMessage.html`, routes `/_report_mails` (server report-mails.ts), `reportMail` (ui text/report-mail.ts), `reportBuilder` (cli), "Email me" (ui app/report-mail.tsx), `me.mail`
-- Next step uses: `me.mail` and the outbox with HTML for confirmations; UI code is at 334.8 of 340 KB, so trim or load apart
-- Run: `npx vitest run packages/cli/src/report-mails.test.ts` (also on PostgreSQL)
-- Decision: D-229 (own subscriptions, 05:00 UTC, numbers leave the outbox once sent)
-- Open: the hour is fixed and UTC; the window shows "filtered", not the filter itself; no "Email me" in `--demo`
 
 ## Tried and dropped
 - (none)
