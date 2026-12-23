@@ -415,7 +415,7 @@ function TransitionLine({
                   }),
               })
             }
-            className="w-64"
+            className="w-56"
           />
         </td>
         <td className="py-1">
@@ -539,7 +539,7 @@ function Conditions({
   );
 }
 
-const W = 140;
+const W = 190;
 const H = 56;
 const BOX = { w: 104, h: 32 };
 
@@ -551,78 +551,87 @@ function Diagram({ wf, defaultState }: { wf: Workflow; defaultState: string }) {
   const cx = (x: number) => x * W + 12 + BOX.w / 2;
   const cy = (y: number) => y * H + 12 + BOX.h / 2;
   return (
-    <svg
-      role="img"
-      aria-label={t('studio.diagram', lang)}
-      width={g.width * W + 24}
-      height={g.height * H + 24}
-      className="max-w-full rounded-sd-sm border border-border bg-surface-2 text-xs"
-    >
-      <defs>
-        <marker
-          id="sd-arrow"
-          viewBox="0 0 8 8"
-          refX="8"
-          refY="4"
-          markerWidth="6"
-          markerHeight="6"
-          orient="auto"
-        >
-          <path d="M0 0 L8 4 L0 8 z" className="fill-muted" />
-        </marker>
-      </defs>
-      {g.edges.map((e, i) => {
-        const a = at.get(e.from);
-        const b = at.get(e.to);
-        if (!a || !b) return null;
-        const [x1, y1, x2, y2] = [cx(a.x), cy(a.y), cx(b.x), cy(b.y)];
-        // Stop the line at the target box edge.
-        const dx = x2 - x1;
-        const dy = y2 - y1;
-        const k = Math.min(
-          dx ? BOX.w / 2 / Math.abs(dx) : Infinity,
-          dy ? BOX.h / 2 / Math.abs(dy) : Infinity,
-          1,
-        );
-        return (
-          <g key={i}>
-            <title>{`${e.name}: ${e.from} → ${e.to}`}</title>
-            <line
-              x1={x1 + dx * k}
-              y1={y1 + dy * k}
-              x2={x2 - dx * k}
-              y2={y2 - dy * k}
-              strokeWidth={2}
-              className="stroke-muted"
-              markerEnd="url(#sd-arrow)"
+    <div className="overflow-x-auto">
+      <svg
+        role="img"
+        aria-label={t('studio.diagram', lang)}
+        width={g.width * W + 24}
+        height={g.height * H + 24}
+        className="rounded-sd-sm border border-border bg-surface-2 text-xs"
+      >
+        <defs>
+          <marker
+            id="sd-arrow"
+            viewBox="0 0 8 8"
+            refX="8"
+            refY="4"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto"
+          >
+            <path d="M0 0 L8 4 L0 8 z" className="fill-muted" />
+          </marker>
+        </defs>
+        {g.edges.map((e, i) => {
+          const a = at.get(e.from);
+          const b = at.get(e.to);
+          if (!a || !b) return null;
+          const [x1, y1, x2, y2] = [cx(a.x), cy(a.y), cx(b.x), cy(b.y)];
+          // Stop the line at the target box edge.
+          const dx = x2 - x1;
+          const dy = y2 - y1;
+          const k = Math.min(
+            dx ? BOX.w / 2 / Math.abs(dx) : Infinity,
+            dy ? BOX.h / 2 / Math.abs(dy) : Infinity,
+            1,
+          );
+          return (
+            <g key={i}>
+              <title>{`${e.name}: ${e.from} → ${e.to}`}</title>
+              <line
+                x1={x1 + dx * k}
+                y1={y1 + dy * k}
+                x2={x2 - dx * k}
+                y2={y2 - dy * k}
+                strokeWidth={2}
+                className="stroke-muted"
+                markerEnd="url(#sd-arrow)"
+              />
+              <text
+                x={(x1 + x2) / 2}
+                y={(y1 + y2) / 2 - 4}
+                textAnchor="middle"
+                className="fill-current"
+              >
+                {e.label}
+              </text>
+            </g>
+          );
+        })}
+        {g.nodes.map((n) => (
+          <g key={n.state}>
+            <rect
+              x={n.x * W + 12}
+              y={n.y * H + 12}
+              width={BOX.w}
+              height={BOX.h}
+              rx={6}
+              strokeWidth={n.final ? 3 : 1}
+              className={
+                n.initial ? 'fill-accent-soft stroke-accent' : 'fill-surface stroke-border'
+              }
             />
             <text
-              x={(x1 + x2) / 2}
-              y={(y1 + y2) / 2 - 4}
+              x={cx(n.x)}
+              y={cy(n.y) + 4}
               textAnchor="middle"
-              className="fill-current"
+              className="fill-current font-mono"
             >
-              {e.label}
+              {n.state}
             </text>
           </g>
-        );
-      })}
-      {g.nodes.map((n) => (
-        <g key={n.state}>
-          <rect
-            x={n.x * W + 12}
-            y={n.y * H + 12}
-            width={BOX.w}
-            height={BOX.h}
-            rx={6}
-            strokeWidth={n.final ? 3 : 1}
-            className={n.initial ? 'fill-accent-soft stroke-accent' : 'fill-surface stroke-border'}
-          />
-          <text x={cx(n.x)} y={cy(n.y) + 4} textAnchor="middle" className="fill-current font-mono">
-            {n.state}
-          </text>
-        </g>
-      ))}
-    </svg>
+        ))}
+      </svg>
+    </div>
   );
 }

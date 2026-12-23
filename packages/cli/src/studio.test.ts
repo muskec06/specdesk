@@ -267,6 +267,33 @@ describe('object editor settings writes', () => {
 });
 
 describe('studio text dump', () => {
+  it('deletes an object, but not one something needs, and starts the first page', async () => {
+    const own = join(root, 'own');
+    await run(['scaffold', 'app', own]);
+    const be = createStudioBackend(own);
+    await be.createObject('box', 'name:text!');
+    // No views file: the app shows every field until the views are started (faz-19/04).
+    expect(existsSync(join(own, 'views/box.yaml'))).toBe(false);
+    expect(readFileSync(join(own, 'objects/box.yaml'), 'utf8')).toContain('title_field: name');
+    await be.createObject('part', 'name:text!,box:link>box');
+    const menu = readFileSync(join(own, 'views/_app.yaml'), 'utf8');
+    await expect(be.deleteObject('box')).rejects.toThrow(/objects\/part.yaml:\d+ .*'box'/);
+    expect(existsSync(join(own, 'objects/box.yaml'))).toBe(true);
+    expect(readFileSync(join(own, 'views/_app.yaml'), 'utf8')).toBe(menu);
+    await expect(be.deleteObject('nope')).rejects.toThrow(/does not exist/);
+    expect((await be.deleteObject('note')).deleted).toEqual([
+      'objects/note.yaml',
+      'menu item note',
+    ]);
+    rmSync(join(own, 'views/_app.yaml'));
+    expect(await be.read('views/_app.yaml')).toMatchObject({ text: '', tag: '' });
+    const page = { type: 'page', blocks: [{ text: 'Hi' }] };
+    const r = await be.patch('views/_app.yaml', [{ at: 'pages.home', set: page }], {
+      dryRun: false,
+    });
+    expect(r).toMatchObject({ ok: true, written: true });
+  });
+
   it('renders /studio with the check of the files on disk', async () => {
     const r = await run(['render', '--text', dir, '/studio/object/item']);
     expect(r.code).toBe(0);

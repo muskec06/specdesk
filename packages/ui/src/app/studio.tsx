@@ -303,7 +303,7 @@ function NewObject() {
         />
       </label>
       <Button type="submit" loading={busy} disabled={!name.trim()}>
-        {t('studio.create', lang)}
+        {t('studio.createObject', lang)}
       </Button>
       {error ? (
         <p role="alert" className="w-full text-sm text-danger">
@@ -446,7 +446,7 @@ function NewPage({ text, tag }: { text: string; tag: string }) {
         </NativeSelect>
       </label>
       <Button type="submit" variant="secondary" disabled={!name.trim()}>
-        {t('studio.create', lang)}
+        {t('studio.createPage', lang)}
       </Button>
       {error ? (
         <p role="alert" className="w-full text-sm text-danger">

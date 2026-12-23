@@ -1,4 +1,5 @@
 object: note
+title_field: title
 fields:
   title: { type: text, required: true }
   body: { type: longtext }

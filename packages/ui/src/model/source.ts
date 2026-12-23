@@ -542,6 +542,8 @@ export interface AppSource extends DataSource {
   studioFiles?(): Promise<{ path: string; tag: string }[]>;
   /** New object from the compact field form (POST /_studio/object). */
   studioCreateObject?(name: string, fields: string): Promise<StudioWriteResult>;
+  /** Deletes an object, its views and menu entries (DELETE /_studio/object/<name>). */
+  studioDeleteObject?(name: string): Promise<{ deleted: string[] }>;
   /** `render --text` of a route with the patched file and sample data (POST /_studio/preview). */
   studioPreview?(
     path: string,
@@ -938,6 +940,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async studioCreateObject(name, fields) {
       return (await call<{ data: StudioWriteResult }>('POST', '/_studio/object', { name, fields }))
+        .data;
+    },
+    async studioDeleteObject(name) {
+      return (await call<{ data: { deleted: string[] } }>('DELETE', `/_studio/object/${enc(name)}`))
         .data;
     },
     async studioPreview(path, ops, route) {

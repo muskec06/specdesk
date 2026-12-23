@@ -16,6 +16,7 @@ import {
   pageOf,
   pageOps,
   pictureOps,
+  removePageOps,
   removeRowOps,
   tabOps,
   type BlockKind,
@@ -24,6 +25,7 @@ import {
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { ConditionEditor } from './condition-editor.js';
+import { DeleteButton } from './delete-button.js';
 import { useApp } from './context.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
@@ -66,11 +68,12 @@ export function PageEditor({
   page: string;
   checked: StudioDiagnostic[];
 }) {
-  const { lang, model } = useApp();
+  const { lang, model, source } = useApp();
   const d = useStudioDraft(path, checked);
   const route = `/p/${page}`;
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
+  const saved = d.file.data;
   const info = pageOf(d.text ?? '', page, lang, d.diagnostics);
   const ed: Editing = { page, lang, objects: model.objects.map((o) => o.name), add: d.add };
 
@@ -90,6 +93,20 @@ export function PageEditor({
         </fieldset>
       )}
       <StudioPreview path={path} d={d} route={route} />
+      {info ? (
+        <div>
+          <DeleteButton
+            name={page}
+            hint={t('studio.deletePageHint', lang)}
+            onDelete={() =>
+              source.studioPatch!(path, removePageOps(saved.text, page), {
+                dryRun: false,
+                base: saved.tag,
+              })
+            }
+          />
+        </div>
+      ) : null}
     </section>
   );
 }

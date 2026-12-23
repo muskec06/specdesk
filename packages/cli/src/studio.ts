@@ -5,7 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import {
   MigrationError,
@@ -26,9 +26,12 @@ import {
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { countLine, planLines } from './db.js';
 import { checkDir } from './index.js';
-import { appFile, patchYaml, SPEC_PATH } from './mcp-write.js';
+import { appFile, dropObjectRefs, patchYaml, SPEC_PATH } from './mcp-write.js';
 import { renderCommand } from './render.js';
 import { scaffoldObject } from './scaffold.js';
+
+/** The one file an app can lack and still be edited: menu and pages start in it (faz-19/04). */
+const APP_VIEWS = 'views/_app.yaml';
 
 /** Short content tag of a file text. */
 export const tagOf = (text: string): string =>
@@ -178,13 +181,14 @@ export function createStudioBackend(
     },
     async read(path) {
       const file = fileOf(path);
+      if (!existsSync(file) && path === APP_VIEWS) return { path, text: '', tag: '' };
       if (!existsSync(file)) throw new StudioError('ST004', path, `'${path}' does not exist`);
       const text = await readFile(file, 'utf8');
       return { path, text, tag: tagOf(text) };
     },
     async patch(path, ops, opts) {
       const file = fileOf(path);
-      const text = await current(path, file, opts.base);
+      const text = (await current(path, file, opts.base)) ?? (path === APP_VIEWS ? '' : undefined);
       if (text === undefined) throw new StudioError('ST004', path, `'${path}' does not exist`);
       const changes: string[] = [];
       const next = patchYaml(text, ops, changes);
@@ -212,8 +216,30 @@ export function createStudioBackend(
       return { code: r.code, text: (r.stdout || r.stderr).replaceAll(prefix, '') };
     },
     ...(opts.db ? migration(opts.db) : {}),
+    async deleteObject(name) {
+      const path = `objects/${name}.yaml`;
+      const file = fileOf(path);
+      if (!existsSync(file)) throw new StudioError('ST004', path, `'${path}' does not exist`);
+      const before = new Set((await check()).diagnostics.map((d) => `${d.file} ${d.message}`));
+      const touched = [file, join(dir, 'views', `${name}.yaml`), join(dir, APP_VIEWS)];
+      const old = await Promise.all(
+        touched.map((f) => (existsSync(f) ? readFile(f, 'utf8') : undefined)),
+      );
+      const deleted = [path, ...(await dropObjectRefs(dir, file))];
+      await rm(file);
+      const broken = (await check()).diagnostics.find((d) => !before.has(`${d.file} ${d.message}`));
+      if (!broken) return { deleted };
+      await Promise.all(
+        touched.map((f, i) => (old[i] === undefined ? undefined : writeFile(f, old[i]))),
+      );
+      throw new StudioError(
+        'ST001',
+        name,
+        `'${name}' is still needed: ${broken.file}:${broken.line} ${broken.message}`,
+      );
+    },
     async createObject(name, fields) {
-      const r = await scaffoldObject(dir, name, fields);
+      const r = await scaffoldObject(dir, name, fields, { views: false });
       if (r.code !== 0) {
         const line = (r.stderr || r.stdout).split('\n')[0]!.replace(/^cli /, '');
         throw new StudioError('ST001', name, line);

@@ -1053,6 +1053,7 @@ function studioFake(
   | 'studioPatch'
   | 'studioFiles'
   | 'studioCreateObject'
+  | 'studioDeleteObject'
   | 'studioPreview'
   | 'studioWrite'
 > & { studioExternalWrite: (path: string, text: string) => void } {
@@ -1096,6 +1097,11 @@ function studioFake(
           .sort()
           .map((path) => ({ path, tag: tag(path) })),
       ),
+    studioDeleteObject(name: string) {
+      const deleted = [`objects/${name}.yaml`, `views/${name}.yaml`].filter((p) => p in files);
+      for (const p of deleted) Reflect.deleteProperty(files, p);
+      return Promise.resolve({ deleted });
+    },
     studioCreateObject(name: string, fields: string) {
       const path = `objects/${name}.yaml`;
       if (files[path] !== undefined)

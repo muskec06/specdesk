@@ -33,5 +33,6 @@ a list and a form in the browser, and an MCP tool an agent can call.
 
 - [Install](install.md) with Docker or from source.
 - [Your first app](first-app.md): scaffold, check, serve and edit in the studio.
+- [Your first app in the studio](first-app-studio.md): the same without opening a file.
 - [Concepts](concepts.md): the spec, views, workflows, hooks and permissions.
 - [Deploying](deploy.md): settings, logs, health, backups and upgrades.

@@ -457,6 +457,21 @@ export function objectSettingOps(head: ObjectHead, key: ObjectSetting, value: st
   return [{ at: key, set: v }];
 }
 
+/** Field ops, with `title_field` following when they rename or remove the title field. */
+export function withTitle(head: ObjectHead, ops: PatchOp[] | string): PatchOp[] | string {
+  if (typeof ops === 'string' || !head.titleField) return ops;
+  const at = `fields.${head.titleField}`;
+  return ops.flatMap((op) =>
+    op.at !== at
+      ? [op]
+      : op.remove
+        ? [op, { at: 'title_field', remove: true }]
+        : op.rename
+          ? [op, { at: 'title_field', set: op.rename }]
+          : [op],
+  );
+}
+
 export function headOps(
   head: ObjectHead,
   edit: Partial<Pick<ObjectHead, 'label' | 'titleField'>>,

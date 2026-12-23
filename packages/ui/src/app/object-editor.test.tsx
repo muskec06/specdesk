@@ -9,6 +9,7 @@ import {
   addFieldOps,
   editOps,
   headOps,
+  withTitle,
   labelOps,
   labelText,
   moveOps,
@@ -396,6 +397,47 @@ describe('object editor screen', () => {
     expect(text).toMatch(/en: Article/);
   });
 
+  it('keeps the title field right when its field is renamed or removed', () => {
+    const head = objectHead(
+      'object: a\ntitle_field: name\nfields:\n  name: { type: text }\n',
+      'en',
+    );
+    const at = 'fields.name';
+    expect(withTitle(head, [{ at, remove: true }])).toEqual([
+      { at, remove: true },
+      { at: 'title_field', remove: true },
+    ]);
+    expect(withTitle(head, [{ at, rename: 'code' }])).toEqual([
+      { at, rename: 'code' },
+      { at: 'title_field', set: 'code' },
+    ]);
+    expect(withTitle(head, [{ at: 'fields.b', remove: true }])).toHaveLength(1);
+    expect(withTitle(head, 'no')).toBe('no');
+  });
+
+  it('deletes an object after a question', async () => {
+    const files: Record<string, string> = {
+      'objects/item.yaml': itemYaml,
+      'objects/note.yaml': 'object: note\nfields:\n  title: { type: text }\n',
+      'views/note.yaml': 'object: note\nviews: {}\n',
+    };
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      signedIn: true,
+      studio: { ok: true, summary: 'ok', diagnostics: [] },
+      studioFiles: files,
+    });
+    render(<App source={source} initialPath="/studio/object/note" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete note' }));
+    const ask = await screen.findByRole('dialog', { name: 'Delete note' });
+    expect(files['objects/note.yaml']).toBeTruthy();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
+    await screen.findByRole('form', { name: 'New object' });
+    expect(Object.keys(files)).toEqual(['objects/item.yaml']);
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'note' })).toBeNull());
+  });
+
   it('creates a new object and opens it', async () => {
     const files: Record<string, string> = { 'objects/item.yaml': itemYaml };
     const source = fakeSource({
@@ -412,7 +454,7 @@ describe('object editor screen', () => {
       within(form).getByRole('textbox', { name: 'Fields, optional (name:type, ! = required)' }),
       'title:text!,pages:int',
     );
-    await userEvent.click(within(form).getByRole('button', { name: 'Create' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Create object' }));
     const fields = await screen.findByRole('region', { name: 'Fields' });
     expect(within(fields).getByText('title', { selector: 'td' })).toBeTruthy();
     // One for its fields, one for its views.

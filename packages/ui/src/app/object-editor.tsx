@@ -14,6 +14,7 @@ import {
   editOps,
   hasColumn,
   headOps,
+  withTitle,
   modelRows,
   moveOps,
   objectFields,
@@ -34,6 +35,7 @@ import {
 import type { StudioDiagnostic } from '../model/studio.js';
 import { condFields, refFields } from '../model/conditions.js';
 import { ConditionEditor } from './condition-editor.js';
+import { DeleteButton } from './delete-button.js';
 import { useApp } from './context.js';
 import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
 import { IconSelect } from './icon-select.js';
@@ -125,6 +127,7 @@ export function ObjectEditor({
   );
   const targets = [...new Set([...model.objects.map((o) => o.name), ...written, 'user'])];
   const add = d.add;
+  const objectName = path.replace(/^objects\/|\.yaml$/g, '');
   // A package object's own fields are not in the file that extends it.
   const def = extend ? model.objects.find((o) => o.name === extend) : undefined;
   const every = [
@@ -199,7 +202,7 @@ export function ObjectEditor({
               </label>
             </>
           )}
-          <MenuButton item={path.replace(/^objects\/|\.yaml$/g, '')} />
+          <MenuButton item={objectName} />
         </div>
         <FieldsTable
           rows={rows}
@@ -208,12 +211,21 @@ export function ObjectEditor({
           targets={targets}
           toggled={toggled}
           onToggle={(ref, o) => setToggled((x) => ({ ...x, [ref]: o }))}
-          onOps={add}
+          onOps={(ops) => add(withTitle(head, ops))}
         />
       </section>
       {extend ? <PackageFields object={extend} skip={rows.map((r) => r.name)} /> : null}
       <PermissionsEditor d={d} fields={every} />
       {extend ? null : <WorkflowEditor d={d} fields={rows} />}
+      {extend || !source.studioDeleteObject ? null : (
+        <div>
+          <DeleteButton
+            name={objectName}
+            hint={t('studio.deleteObjectHint', lang)}
+            onDelete={() => source.studioDeleteObject!(objectName)}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -467,7 +479,7 @@ function FieldLine({
         <td className="py-1 pr-2">
           <NativeSelect
             aria-label={name('type')}
-            className="min-w-28"
+            className="min-w-24"
             value={row.type}
             onChange={(e) => onEdit(row, { type: e.target.value })}
           >
@@ -481,7 +493,7 @@ function FieldLine({
         <td className="py-1 pr-2">
           <Input
             aria-label={name('label')}
-            className="min-w-32"
+            className="min-w-28"
             defaultValue={row.label}
             placeholder={row.labelFallback}
             onBlur={(e) => onEdit(row, { label: e.target.value })}
@@ -547,7 +559,7 @@ function FieldLine({
             aria-label={name('remove')}
             onClick={() => onOps(removeFieldOps(row))}
           >
-            {t('studio.remove', lang)}
+            ×
           </Button>
         </td>
       </tr>

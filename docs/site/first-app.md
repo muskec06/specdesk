@@ -69,7 +69,8 @@ editor. Open the address that `serve` prints and sign in.
 Open **Studio** in the menu. Add a field to `book`, reorder the columns of its list or
 add a form section: the studio writes the same YAML files you created with `scaffold`,
 shows the database change it will make and applies it when you confirm. Edits made in
-an editor or by an agent appear in the studio too.
+an editor or by an agent appear in the studio too. A whole app can be made this way: see
+[your first app in the studio](first-app-studio.md).
 
 ## 6. Add a rule
 

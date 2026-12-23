@@ -331,7 +331,7 @@ export function toolText(r: CliResult, dir: string) {
  * When an object file is deleted, also deletes its view file and its menu entries, so one
  * call removes an object cleanly (agents delete the sample `note` first; D-090).
  */
-async function dropObjectRefs(dir: string, file: string): Promise<string[]> {
+export async function dropObjectRefs(dir: string, file: string): Promise<string[]> {
   const m = /^objects\/([a-z][a-z0-9_]*)\.yaml$/.exec(relative(dir, file).split(sep).join('/'));
   if (!m) return [];
   const gone: string[] = [];

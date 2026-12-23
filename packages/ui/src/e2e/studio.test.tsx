@@ -63,7 +63,7 @@ describe('studio flow over HTTP', () => {
       within(form).getByRole('textbox', { name: 'Fields, optional (name:type, ! = required)' }),
       'title:text!,pages:int',
     );
-    await userEvent.click(within(form).getByRole('button', { name: 'Create' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Create object' }));
 
     // 2. One more field, saved.
     const fields = await screen.findByRole('region', { name: 'Fields' });
@@ -79,11 +79,14 @@ describe('studio flow over HTTP', () => {
 
     // 4. The list view shows the new field (live: no migration needed).
     await userEvent.click(studioLink('Views', 'Book'));
-    const views = await screen.findByRole('region', { name: 'Views' });
+    // Views start on request with the fields there are now (faz-19/04).
+    await userEvent.click(await screen.findByRole('button', { name: 'Start with a list view' }));
+    // The start screen is a region of the same name: wait for the editor's own control.
     await userEvent.selectOptions(
-      await within(views).findByRole('combobox', { name: 'Add column…' }),
+      await screen.findByRole('combobox', { name: 'Sort by…' }),
       'isbn',
     );
+    const views = screen.getByRole('region', { name: 'Views' });
     await save(views);
 
     // 5. A record through the app.
@@ -92,7 +95,7 @@ describe('studio flow over HTTP', () => {
     await userEvent.type(await screen.findByLabelText(/^Title/), 'Dune');
     await userEvent.type(screen.getByLabelText(/^Isbn/), '978-0441013593');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    // Saved: the form now offers Delete (a new object has no title field, so the heading is Book).
+    // Saved: the form now offers Delete (the first text field is the title).
     expect(await screen.findByRole('button', { name: 'Delete' })).toBeTruthy();
     await userEvent.click(within(nav()).getByRole('link', { name: 'Book' }));
     expect(await screen.findByRole('columnheader', { name: /Isbn/ })).toBeTruthy();

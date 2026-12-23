@@ -5,6 +5,7 @@
  */
 import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
 import { label as i18nLabel, type Lang } from '../i18n.js';
+import { menuOf } from './menu-editor.js';
 import { labelOps, labelText, type LabelText, type PatchOp } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
@@ -648,6 +649,24 @@ export function newPageOps(
   if (!NAME_RE.test(n)) return 'use lower-case letters, digits and _ (start with a letter)';
   if (pageNames(source).includes(n)) return `'${n}' already exists`;
   return [{ at: `pages.${n}`, set: { type, blocks: [newBlock('text', '', lang)] } }];
+}
+
+/** Ops that delete a page and take it off the menu; a group left empty goes too. */
+export function removePageOps(source: string, name: string): PatchOp[] {
+  const item = `page:${name}`;
+  const menu = menuOf(source) ?? [];
+  const left = menu
+    .map((g, i) => ({ i, items: g.items.filter((x) => x !== item), had: g.items.length }))
+    .filter((g) => g.items.length !== g.had);
+  const gone = left.filter((g) => !g.items.length);
+  const pages = pageNames(source);
+  return [
+    { at: pages.length > 1 ? `pages.${name}` : 'pages', remove: true },
+    ...left.filter((g) => g.items.length).map((g) => ({ at: `menu.${g.i}.items`, set: g.items })),
+    ...(gone.length === menu.length && menu.length
+      ? [{ at: 'menu', remove: true }]
+      : gone.reverse().map((g) => ({ at: `menu.${g.i}`, remove: true }))),
+  ];
 }
 
 /** Text form of a page in the editor (D-044); sections and tabs indent their blocks. */

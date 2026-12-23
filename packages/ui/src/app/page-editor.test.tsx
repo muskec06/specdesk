@@ -11,6 +11,7 @@ import {
   moveBlockOps,
   newPageOps,
   pageNames,
+  removePageOps,
   pageOf,
   pageOps,
   removeBlockOps,
@@ -339,12 +340,30 @@ describe('page editor screen', () => {
     });
   });
 
+  it('deletes a page and its menu entry', async () => {
+    const files = {
+      'views/_app.yaml':
+        'menu:\n  - items: [page:a, item]\n  - items: [page:a]\npages:\n  a: { type: page, blocks: [{ text: A }] }\n  b: { type: page, blocks: [{ text: B }] }\n',
+    };
+    setup(files, '/studio/page/a');
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete a' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    await screen.findByRole('form', { name: 'New page' });
+    expect(pageNames(files['views/_app.yaml'])).toEqual(['b']);
+    expect(files['views/_app.yaml']).not.toContain('page:a');
+    // The last page takes `pages` with it, a menu of only that page `menu`.
+    expect(removePageOps('menu:\n  - items: [page:b]\npages:\n  b: {}\n', 'b')).toEqual([
+      { at: 'pages', remove: true },
+      { at: 'menu', remove: true },
+    ]);
+  });
+
   it('creates a page and opens it', async () => {
     const files = { 'views/_app.yaml': appYaml };
     setup(files, '/studio');
     const form = await screen.findByRole('form', { name: 'New page' });
     await userEvent.type(within(form).getByRole('textbox', { name: 'Page name' }), 'stock');
-    await userEvent.click(within(form).getByRole('button', { name: 'Create' }));
+    await userEvent.click(within(form).getByRole('button', { name: 'Create page' }));
     const blocks = await screen.findByRole('region', { name: 'Blocks' });
     expect(within(blocks).getByRole('group', { name: 'Block 1 (text)' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'stock' })).toBeTruthy();

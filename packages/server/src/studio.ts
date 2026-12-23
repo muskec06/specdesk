@@ -85,6 +85,8 @@ export interface StudioBackend {
   preview(path: string, ops: PatchOp[], route: string): Promise<{ code: number; text: string }>;
   /** New object from the compact field form of `scaffold object` (`a:text!,b:link>x`). */
   createObject(name: string, fields: string): Promise<StudioWriteResult>;
+  /** Deletes an object with its views and menu entries; refused while something needs it. */
+  deleteObject(name: string): Promise<{ deleted: string[] }>;
   /** Migration plan of the files on disk against the database; unset without a database. */
   plan?(): Promise<StudioPlan>;
   /** Applies the plan; destructive steps only with `allowDestructive` (D-097). */
@@ -210,6 +212,11 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
       const bd = req.body === undefined || req.body === null ? {} : body(req);
       const r = await b.apply({ allowDestructive: bd['allow_destructive'] === true });
       if (r.applied) await opts.onApplied?.();
+      return { data: r };
+    });
+    s.delete<{ Params: { name: string } }>('/_studio/object/:name', async (req) => {
+      const r = await b.deleteObject(req.params.name).catch(asApi);
+      await opts.onWritten?.();
       return { data: r };
     });
     s.post('/_studio/object', async (req) => {

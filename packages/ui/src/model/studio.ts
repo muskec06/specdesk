@@ -131,7 +131,8 @@ export function studioModel(
     if (!model.pages?.some((x) => x.name === p)) items.push(item('page', p, p));
   if (files.includes('app.yaml'))
     items.push(item('app', 'settings', lang === 'tr' ? 'Uygulama ayarları' : 'App settings'));
-  if (model.menu || files.includes('views/_app.yaml'))
+  // Without the file it opens empty and offers the first group (faz-19/04).
+  if (model.menu || files.includes('views/_app.yaml') || files.includes('app.yaml'))
     items.push(item('app', 'menu', lang === 'tr' ? 'Menü' : 'Menu'));
   if (files.includes('app.yaml'))
     items.push(item('app', 'theme', lang === 'tr' ? 'Tema' : 'Theme'));

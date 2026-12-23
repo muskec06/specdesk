@@ -19,3 +19,4 @@ packages/evals/out/
 /files/
 *.files/
 docs-dist/
+studio-out/

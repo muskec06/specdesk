@@ -96,7 +96,9 @@ export function objectYaml(
   fields: readonly CompactField[],
   roles: readonly string[],
 ) {
-  const lines = [`object: ${name}`, 'fields:'];
+  // Without a title field links and record pages show the record id (faz-19/04).
+  const title = fields.find((f) => f.type === 'text')?.name;
+  const lines = [`object: ${name}`, ...(title ? [`title_field: ${title}`] : []), 'fields:'];
   for (const f of fields) {
     const keys = [`type: ${f.type}`];
     if (f.to) keys.push(`to: ${f.to}`);
@@ -214,6 +216,8 @@ export async function scaffoldObject(
   dir: string,
   name: string,
   fieldSpec: string,
+  /** The studio leaves the views file out: a list of the first columns breaks as fields change. */
+  opts: { views: boolean } = { views: true },
 ): Promise<CliResult> {
   if (!NAME.test(name)) return usage(`bad object name '${name}' (lower_snake_case)`);
   const roles = await appRoles(dir);
@@ -226,10 +230,13 @@ export async function scaffoldObject(
   if (existsSync(objFile) || existsSync(viewFile))
     return usage(`object '${name}' already exists; edit objects/${name}.yaml`);
   await mkdir(join(dir, 'objects'), { recursive: true });
-  await mkdir(join(dir, 'views'), { recursive: true });
   await writeFile(objFile, objectYaml(name, fields as CompactField[], roles));
-  await writeFile(viewFile, viewsYaml(name, fields as CompactField[]));
-  const wrote = [`objects/${name}.yaml`, `views/${name}.yaml`];
+  const wrote = [`objects/${name}.yaml`];
+  if (opts.views) {
+    await mkdir(join(dir, 'views'), { recursive: true });
+    await writeFile(viewFile, viewsYaml(name, fields as CompactField[]));
+    wrote.push(`views/${name}.yaml`);
+  }
   const appViews = join(dir, 'views', '_app.yaml');
   if (existsSync(appViews)) {
     const next = addToMenu(await readFile(appViews, 'utf8'), name);

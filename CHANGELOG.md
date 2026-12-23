@@ -72,6 +72,11 @@ Phase 19 (studio):
   value, with options, dates like today − 7 days and other fields to pick; the text stays available.
 - Studio: quick edits share one preview, so Save no longer waits for the previews of earlier edits.
 - Input boxes with a set width keep it instead of filling the line.
+- Studio: objects and pages can be deleted with their views and menu entries, unless something still
+  needs them; the first page or menu can be made in an app without one.
+- A new object uses its first text field as its title (before: records showed their id), and the title
+  follows when that field is renamed or removed. The studio starts it without a views file.
+- Docs: "Your first app in the studio"; the nightly builds that app with a browser.
 
 Phase 18 (mobile):
 
