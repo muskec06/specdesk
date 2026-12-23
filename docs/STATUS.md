@@ -4,8 +4,8 @@ Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
 **Next step:** 04-public-forms
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-23-faz-21-ara.md](reports/2026-12-23-faz-21-ara.md)
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-23-faz-21-ara-2.md](reports/2026-12-23-faz-21-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
 ## Phases
@@ -46,13 +46,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-trash-api](steps/faz-21/02a-trash-api.md) | done | fbd9e1d |
 | [02b-trash-ui](steps/faz-21/02b-trash-ui.md) | done | beda287 |
 | [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | done | 0e9ac93 |
-| [03b-security-review](steps/faz-21/03b-security-review.md) | active | |
+| [03b-security-review](steps/faz-21/03b-security-review.md) | done | 33ce676 |
 | [04-public-forms](steps/faz-21/04-public-forms.md) | pending | |
 | [04c-load-test](steps/faz-21/04c-load-test.md) | pending | |
 | [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/03b — done (33ce676, fa20338)
+
+- Has: `withinLimits` (core data/permissions.ts), `signedIn` (server auth.ts), `readableNotices` (data/notices.ts), locked `openOne` (proposals.ts), `storedLinks`/`readOf` (records.ts), `seenObject` (app.ts); attacks in server security.test.ts and security-rows.test.ts
+- Next step uses: the public role of a form gets no session and no key; `signedIn`, the limiters in auth.ts/demo.ts; add its attacks to security-rows.test.ts
+- Run: `npx vitest run packages/server/src/security` (rows also on PostgreSQL)
+- Decision: D-230, D-231 (with the accepted risks)
+- Open: load test planned as 04c; a review by people from outside is still missing; UI code 334.9 of 340 KB
 
 ### faz-21/03 — done (0e9ac93)
 
@@ -69,14 +77,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/app/trash.test.tsx`
 - Decision: D-228 (the notice has no timer; text renderers only from `@specdesk/ui/node`)
 - Open: an undo of many records restores one at a time; the Deleted list has search but no filters
-
-### faz-21/02a — done (fbd9e1d)
-
-- Has: `records.restore`, `list({deleted: true})` (core data/records.ts), `purgeDeleted`/`purgeJob` (data/trash.ts), `keep_deleted` in app.yaml, hook `after_restore`, audit action and timeline kind `restore`
-- Next step uses: `GET /<object>/_deleted` (list filters; rows with `deleted_at`, `deleted_by` = user id), `POST /<object>/<id>/_restore` → the record, or 422 with DV023/DV024 issues; live event action `restore`
-- Run: `npx vitest run packages/server/src/trash.test.ts` (also on PostgreSQL with SPECDESK_TEST_DATABASE_URL)
-- Decision: D-227 (files stay with a deleted record; restored as it was)
-- Open: two deleted records that link to each other are never purged; `serve --demo` runs no jobs; 334 of 340 KB used, 02b must trim first
 
 ## Tried and dropped
 - (none)

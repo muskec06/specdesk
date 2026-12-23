@@ -31,3 +31,11 @@
 - Run: `node scripts/ui-visual.mjs --only dashboard`
 - Decision: D-226 (compare is gray without `better`)
 - Open: 334 of 340 KB used; steps 02–05 add screens, so the first of them that passes the budget has to trim or decide
+
+### faz-21/02a — done (fbd9e1d)
+
+- Has: `records.restore`, `list({deleted: true})` (core data/records.ts), `purgeDeleted`/`purgeJob` (data/trash.ts), `keep_deleted` in app.yaml, hook `after_restore`, audit action and timeline kind `restore`
+- Next step uses: `GET /<object>/_deleted` (list filters; rows with `deleted_at`, `deleted_by` = user id), `POST /<object>/<id>/_restore` → the record, or 422 with DV023/DV024 issues; live event action `restore`
+- Run: `npx vitest run packages/server/src/trash.test.ts` (also on PostgreSQL with SPECDESK_TEST_DATABASE_URL)
+- Decision: D-227 (files stay with a deleted record; restored as it was)
+- Open: two deleted records that link to each other are never purged; `serve --demo` runs no jobs; 334 of 340 KB used, 02b must trim first
