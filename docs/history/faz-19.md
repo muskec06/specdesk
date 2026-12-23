@@ -13,3 +13,10 @@
 - Run: `npx vitest run packages/ui/src/app/studio-coverage.test.ts packages/ui/src/app/app-editor.test.tsx`
 - Decision: D-209 (coverage test; what stays in YAML)
 - Open: an object without a views file cannot get a view in the studio → 03b; a new object gives every role all rights; list settings are still typed as `a|b`
+
+### faz-19/03a-rules-and-tables — done (db47214)
+- Has: `FieldRow.path`/`ref`/`children` (model/object-editor.ts; every op uses `path`), `FieldsTable` for fields and child columns, `Conditions` in access-editor.tsx (`if`, `require`, `set`), app/form-extras.tsx (`FormRules`, `RelatedLists`), `relatedChoices`; tests in rules-editor.test.tsx
+- Next step uses: `FieldList` (app/field-list.tsx, `ordered={false}` for sets), `openView`/`renderViews` for a new view type, `PLANNED` (only 03b is left); inputs keep a `w-*` class now
+- Run: `npx vitest run packages/ui/src/app/rules-editor.test.tsx packages/ui/src/app/studio-coverage.test.ts`
+- Decision: a new workflow also sets its field `readonly` (WF006); related lists are offered from the links of the running app, so a new link counts after Apply
+- Open: conditions are still typed as query text → 03b; the label of a short arrow in the state diagram is cut

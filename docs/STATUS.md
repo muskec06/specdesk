@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-build-in-studio
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-agent-eval
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-18-faz-sonu.md](reports/2026-12-22-faz-18-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
 
@@ -42,11 +42,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-rules-and-tables](steps/faz-19/03a-rules-and-tables.md) | done | db47214 |
 | [03b-views-and-filters](steps/faz-19/03b-views-and-filters.md) | done | b6214db |
 | [03c-filters-in-words](steps/faz-19/03c-filters-in-words.md) | done | 5508871 |
-| [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | pending | |
+| [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | done | 0f04dda |
 | [05-agent-eval](steps/faz-19/05-agent-eval.md) | pending | |
 | [06-phase-19-close](steps/faz-19/06-phase-19-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-19/04-build-in-studio — done (0f04dda)
+
+- Has: scripts/ui-studio.mjs (scaffold → loan app in 118 actions, used as manager and staff, `check` without warnings; nightly ui-smoke, studio-out/); DELETE `/_studio/object/<name>` (`deleteObject` in cli/studio.ts), app/delete-button.tsx, `removePageOps`; docs/site/first-app-studio.md. Dead ends fixed: the example object could not go, records showed ids (no title field), a new object's list broke when a field went, no menu or page without `views/_app.yaml`, two buttons "Create", tables wider than the panel, cut transition labels.
+- Next step uses: `scaffoldObject(dir, name, fields, { views })` writes `title_field` for agents too; `withTitle(head, ops)`
+- Run: `node scripts/ui-studio.mjs` (after build and build:app, under a minute)
+- Decision: D-212
+- Open: 52 of the 118 actions are fields; a new object gives every role all rights; roles, options and sums are typed text; people are added with `admin`, not in the app; "1 cards"; total UI code 330.4 of 340 KB
 
 ### faz-19/03c-filters-in-words — done (5508871)
 
@@ -63,13 +71,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/ui/src/app/view-types.test.tsx
 - Decision: D-210; filters in words split off to 03c; interim report written
 - Open: `PLANNED` is empty; a new object gives every role all rights; total UI code 325.6 of 340 KB
-
-### faz-19/03a-rules-and-tables — done (db47214)
-- Has: `FieldRow.path`/`ref`/`children` (model/object-editor.ts; every op uses `path`), `FieldsTable` for fields and child columns, `Conditions` in access-editor.tsx (`if`, `require`, `set`), app/form-extras.tsx (`FormRules`, `RelatedLists`), `relatedChoices`; tests in rules-editor.test.tsx
-- Next step uses: `FieldList` (app/field-list.tsx, `ordered={false}` for sets), `openView`/`renderViews` for a new view type, `PLANNED` (only 03b is left); inputs keep a `w-*` class now
-- Run: `npx vitest run packages/ui/src/app/rules-editor.test.tsx packages/ui/src/app/studio-coverage.test.ts`
-- Decision: a new workflow also sets its field `readonly` (WF006); related lists are offered from the links of the running app, so a new link counts after Apply
-- Open: conditions are still typed as query text → 03b; the label of a short arrow in the state diagram is cut
 
 ## Tried and dropped
 - (none)
