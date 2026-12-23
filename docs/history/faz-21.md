@@ -1,4 +1,4 @@
-# Phase 21 — People and daily use (history)
+# Phase 21 — Everyday records (history)
 
 ### faz-21/01 — done (6a04367)
 
