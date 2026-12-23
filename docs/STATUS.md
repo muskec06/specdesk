@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-agent-eval
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-phase-19-close
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-18-faz-sonu.md](reports/2026-12-22-faz-18-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
 
@@ -43,10 +43,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03b-views-and-filters](steps/faz-19/03b-views-and-filters.md) | done | b6214db |
 | [03c-filters-in-words](steps/faz-19/03c-filters-in-words.md) | done | 5508871 |
 | [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | done | 0f04dda |
-| [05-agent-eval](steps/faz-19/05-agent-eval.md) | pending | |
+| [05-agent-eval](steps/faz-19/05-agent-eval.md) | done | 2b1c6d0 |
 | [06-phase-19-close](steps/faz-19/06-phase-19-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-19/05-agent-eval — done (2b1c6d0)
+
+- Has: packages/evals/results/README.md (tables; Haiku, six tasks: 42 calls in faz-17, now 44 and 50, all pass; helpdesk with Sonnet 27/27, 70 calls against 59), task `tones-offline`; hints for form `layout` (spec/issues.ts), `sort` in a filter (VW004), views patched in the object file; `render /<object>/<record number>`
+- Next step uses: the gaps the helpdesk agent named, for the next phase plan: a select sorts by its text and not by option order; list blocks have no `sort`; no menu per role; no multi-select; `data` cannot act as another role
+- Run: `node packages/evals/dist/agent-cli.js prepare|brief|tools|call|score`
+- Decision: none; the texts were not shortened, they show no cost in the runs
+- Open: one run per cell, so a small slowdown cannot be ruled out; score an app only once (the checks insert records)
 
 ### faz-19/04-build-in-studio — done (0f04dda)
 
@@ -63,14 +71,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: npx vitest run packages/ui/src/app/condition-editor.test.tsx packages/ui/src/model/conditions.test.ts
 - Decision: D-211; report measures, computed fields and `set` values stay typed text
 - Open: `or` and sums stay text; a new object gives every role all rights; total UI code 329.6 of 340 KB; a child table test timed out once beside three other jobs, passes in 1.7 s alone
-
-### faz-19/03b-views-and-filters — done (b6214db)
-
-- Has: `newViewOps`/`newViewsFile`, `calendarOps`, `print*Ops`, board `limits` (model/view-editor.ts); app/view-forms.tsx (`CalendarForm`, `PrintForm`, `FieldSelect`); `FirstViews` (view-editor.tsx); `StudioPreview` (studio-draft.tsx); `hiddenOps` (menu-editor.ts); `pictureOps` (page-editor.ts)
-- Next step uses: every filter is an `Input` with `studio.filter` (view-editor.tsx, view-forms.tsx, page-editor.tsx); parsing in model/filters.ts; `modelRows` for fields of package objects
-- Run: npx vitest run packages/ui/src/app/view-types.test.tsx
-- Decision: D-210; filters in words split off to 03c; interim report written
-- Open: `PLANNED` is empty; a new object gives every role all rights; total UI code 325.6 of 340 KB
 
 ## Tried and dropped
 - (none)

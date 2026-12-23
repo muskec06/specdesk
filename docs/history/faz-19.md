@@ -20,3 +20,11 @@
 - Run: `npx vitest run packages/ui/src/app/rules-editor.test.tsx packages/ui/src/app/studio-coverage.test.ts`
 - Decision: a new workflow also sets its field `readonly` (WF006); related lists are offered from the links of the running app, so a new link counts after Apply
 - Open: conditions are still typed as query text → 03b; the label of a short arrow in the state diagram is cut
+
+### faz-19/03b-views-and-filters — done (b6214db)
+
+- Has: `newViewOps`/`newViewsFile`, `calendarOps`, `print*Ops`, board `limits` (model/view-editor.ts); app/view-forms.tsx (`CalendarForm`, `PrintForm`, `FieldSelect`); `FirstViews` (view-editor.tsx); `StudioPreview` (studio-draft.tsx); `hiddenOps` (menu-editor.ts); `pictureOps` (page-editor.ts)
+- Next step uses: every filter is an `Input` with `studio.filter` (view-editor.tsx, view-forms.tsx, page-editor.tsx); parsing in model/filters.ts; `modelRows` for fields of package objects
+- Run: npx vitest run packages/ui/src/app/view-types.test.tsx
+- Decision: D-210; filters in words split off to 03c; interim report written
+- Open: `PLANNED` is empty; a new object gives every role all rights; total UI code 325.6 of 340 KB
