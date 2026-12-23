@@ -59,3 +59,10 @@ Older handoff notes of Phase 18 (moved from STATUS.md).
 - Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/app/updates.test.tsx packages/server/src/app.test.ts`
 - Decision: D-205 (files from one kept set of one version; the user's reload switches; API never kept)
 - Open: the examples have no `theme.icon`, so on an iPhone they get no icon; tested in Chromium only
+
+### faz-18/05-offline-reading — done (a9cd871)
+- Has: ui `model/keeping.ts` (`keepingSource` around the HTTP source, `readOnlyModel`), `model/keep-store.ts` (IndexedDB and memory), `OfflineBanner`/`useOffline` in `app/offline.tsx`; spec `offline: true | {days}` → `app.offline.days`; docs/site/offline.md; the helpdesk example uses it
+- Next step uses: phase close: report, Phase 19 plan; nightly runs ui-phone and ui-offline for the first time
+- Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/model/keeping.test.ts packages/ui/src/app/offline.test.tsx`
+- Decision: D-206 (opt-in, one owner, read rights only while offline, not encrypted and documented)
+- Open: a request that hangs on a very weak network waits for the browser's own timeout before the kept answer shows; files and pictures are not kept; a part never opened shows a plain error; no studio field for `offline`; offline writes undecided

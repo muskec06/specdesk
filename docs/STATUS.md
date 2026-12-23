@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-studio-gaps
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03a-rules-and-tables
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-18-faz-sonu.md](reports/2026-12-22-faz-18-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
 
@@ -38,7 +38,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-leftovers](steps/faz-19/01-leftovers.md) | done | 3fbaf3d |
-| [02-studio-gaps](steps/faz-19/02-studio-gaps.md) | pending | |
+| [02-studio-gaps](steps/faz-19/02-studio-gaps.md) | done | 05d9358 |
 | [03a-rules-and-tables](steps/faz-19/03a-rules-and-tables.md) | pending | |
 | [03b-views-and-filters](steps/faz-19/03b-views-and-filters.md) | pending | |
 | [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | pending | |
@@ -46,6 +46,13 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-19-close](steps/faz-19/06-phase-19-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-19/02-studio-gaps — done (05d9358)
+- Has: `studio-coverage.test.ts` (462 spec keys: `EDITED`, `YAML_ONLY`, `PLANNED`), ui `model/app-editor.ts` + `app/app-editor.tsx` (/studio/app/settings), `IconSelect`, `CheckList`; object-editor.ts `objectSettingOps`, `optionOps`, `FLAG_SETTINGS`; `viewLabelOps`; field setting texts `studio.set.*` in i18n
+- Next step uses: `PLANNED` 03a in the coverage test; `objectFields`/`settingOps` read `fields.<name>` only, so child tables need a path; `Transition`/`transitionOps` in access-editor.ts; `formLayout` in view-editor.ts
+- Run: `npx vitest run packages/ui/src/app/studio-coverage.test.ts packages/ui/src/app/app-editor.test.tsx`
+- Decision: D-209 (coverage test; what stays in YAML)
+- Open: an object without a views file cannot get a view in the studio → 03b; a new object gives every role all rights; list settings are still typed as `a|b`
 
 ### faz-19/01-leftovers — done (3fbaf3d)
 - Has: ui `model/keeping.ts` (`inTime`, `SLOW`, `CHECK`), `NOT_KEPT` in source.ts shown by `ErrorState`, `dropReads` of the HTTP source, `model/measure-label.ts`, link buttons on hover in table cells, `assets/icon.png` in the three examples; ESLint refuses `addEventListener` inside `useEffect`
@@ -60,13 +67,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-phone.mjs`, `node scripts/ui-offline.mjs` (after build and build:app)
 - Decision: D-207 (Phase 19 is the studio; offline writes stay out)
 - Open: nobody tried a real phone yet; the release answers in docs/RELEASE.md are the user's
-
-### faz-18/05-offline-reading — done (a9cd871)
-- Has: ui `model/keeping.ts` (`keepingSource` around the HTTP source, `readOnlyModel`), `model/keep-store.ts` (IndexedDB and memory), `OfflineBanner`/`useOffline` in `app/offline.tsx`; spec `offline: true | {days}` → `app.offline.days`; docs/site/offline.md; the helpdesk example uses it
-- Next step uses: phase close: report, Phase 19 plan; nightly runs ui-phone and ui-offline for the first time
-- Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/model/keeping.test.ts packages/ui/src/app/offline.test.tsx`
-- Decision: D-206 (opt-in, one owner, read rights only while offline, not encrypted and documented)
-- Open: a request that hangs on a very weak network waits for the browser's own timeout before the kept answer shows; files and pictures are not kept; a part never opened shows a plain error; no studio field for `offline`; offline writes undecided
 
 ## Tried and dropped
 - (none)
