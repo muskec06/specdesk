@@ -39,3 +39,11 @@
 - Run: `npx vitest run packages/server/src/trash.test.ts` (also on PostgreSQL with SPECDESK_TEST_DATABASE_URL)
 - Decision: D-227 (files stay with a deleted record; restored as it was)
 - Open: two deleted records that link to each other are never purged; `serve --demo` runs no jobs; 334 of 340 KB used, 02b must trim first
+
+### faz-21/02b — done (beda287, c0283d2)
+
+- Has: `UndoProvider`/`useUndo` (ui app/undo.tsx), `/<object>/_deleted` (app/trash.tsx, model/trash.ts `loadDeleted`, `restoreProblems`), source `deleted`/`restore`, `renderDeleted`, `keep_deleted` in the studio's app settings
+- Next step uses: nothing from here; UI code is at 333.2 of 340 KB, so trim before adding screens
+- Run: `npx vitest run packages/ui/src/app/trash.test.tsx`
+- Decision: D-228 (the notice has no timer; text renderers only from `@specdesk/ui/node`)
+- Open: an undo of many records restores one at a time; the Deleted list has search but no filters
