@@ -23,3 +23,11 @@
 - Run: `node scripts/ui-visual.mjs` (pictures in visual-out/)
 - Decision: D-225
 - Open: date inputs still show the browser's own format; 333 of 340 KB used, so 01d has about 6 KB
+
+### faz-21/01d — done (4144010)
+
+- Has: `KpiModel.trend` and `news`, `gridRows`/`shareRows` (model/dashboard.ts), `Trend`, `Legend` and the donut total (app/charts.tsx), `.sd-band` (tokens.css), `better: up|down` on kpi and compare
+- Next step uses: nothing of this; 02 starts from its own file
+- Run: `node scripts/ui-visual.mjs --only dashboard`
+- Decision: D-226 (compare is gray without `better`)
+- Open: 334 of 340 KB used; steps 02–05 add screens, so the first of them that passes the budget has to trim or decide

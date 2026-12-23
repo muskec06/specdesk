@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-reports-by-mail
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-public-forms
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-21-ara.md](reports/2026-12-23-faz-21-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
@@ -45,12 +45,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01d-look-dashboard](steps/faz-21/01d-look-dashboard.md) | done | 4144010 |
 | [02a-trash-api](steps/faz-21/02a-trash-api.md) | done | fbd9e1d |
 | [02b-trash-ui](steps/faz-21/02b-trash-ui.md) | done | beda287 |
-| [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | pending | |
+| [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | done | 0e9ac93 |
 | [04-public-forms](steps/faz-21/04-public-forms.md) | pending | |
 | [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/03 — done (0e9ac93)
+
+- Has: `createReportMails`, `queueReportMails`, `reportMailsJob` (core notify/report-mails.ts), `outbox.html` and `MailMessage.html`, routes `/_report_mails` (server report-mails.ts), `reportMail` (ui text/report-mail.ts), `reportBuilder` (cli), "Email me" (ui app/report-mail.tsx), `me.mail`
+- Next step uses: `me.mail` and the outbox with HTML for confirmations; UI code is at 334.8 of 340 KB, so trim or load apart
+- Run: `npx vitest run packages/cli/src/report-mails.test.ts` (also on PostgreSQL)
+- Decision: D-229 (own subscriptions, 05:00 UTC, numbers leave the outbox once sent)
+- Open: the hour is fixed and UTC; the window shows "filtered", not the filter itself; no "Email me" in `--demo`
 
 ### faz-21/02b — done (beda287, c0283d2)
 
@@ -67,14 +75,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/server/src/trash.test.ts` (also on PostgreSQL with SPECDESK_TEST_DATABASE_URL)
 - Decision: D-227 (files stay with a deleted record; restored as it was)
 - Open: two deleted records that link to each other are never purged; `serve --demo` runs no jobs; 334 of 340 KB used, 02b must trim first
-
-### faz-21/01d — done (4144010)
-
-- Has: `KpiModel.trend` and `news`, `gridRows`/`shareRows` (model/dashboard.ts), `Trend`, `Legend` and the donut total (app/charts.tsx), `.sd-band` (tokens.css), `better: up|down` on kpi and compare
-- Next step uses: nothing of this; 02 starts from its own file
-- Run: `node scripts/ui-visual.mjs --only dashboard`
-- Decision: D-226 (compare is gray without `better`)
-- Open: 334 of 340 KB used; steps 02–05 add screens, so the first of them that passes the budget has to trim or decide
 
 ## Tried and dropped
 - (none)
