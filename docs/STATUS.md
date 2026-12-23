@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-20-close
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-23-faz-20-ara.md](reports/2026-12-23-faz-20-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
+**Next step:** 01-copy-a-record
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-23-faz-20-faz-sonu.md](reports/2026-12-23-faz-20-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
 ## Phases
 
@@ -32,22 +32,29 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 17 | Third reference app | done |
 | 18 | Mobile | done |
 | 19 | Studio | done |
-| 20 | People and daily use | active |
+| 20 | People and daily use | done |
+| 21 | Everyday records | active |
 
-## Phase 20 — People and daily use
+## Phase 21 — Everyday records
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-order-and-leftovers](steps/faz-20/01-order-and-leftovers.md) | done | 7167613 |
-| [02a-people-api](steps/faz-20/02a-people-api.md) | done | 0451018 |
-| [02b-people-screen](steps/faz-20/02b-people-screen.md) | done | 0907bbe |
-| [03-as-a-role](steps/faz-20/03-as-a-role.md) | done | 8af4037 |
-| [04-several-choices](steps/faz-20/04-several-choices.md) | done | 81c9f3c |
-| [05a-fewer-steps](steps/faz-20/05a-fewer-steps.md) | done | 34c8135 |
-| [05b-pickers](steps/faz-20/05b-pickers.md) | done | e81b4ee |
-| [06-phase-20-close](steps/faz-20/06-phase-20-close.md) | pending | |
+| [01-copy-a-record](steps/faz-21/01-copy-a-record.md) | pending | |
+| [02-trash](steps/faz-21/02-trash.md) | pending | |
+| [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | pending | |
+| [04-public-forms](steps/faz-21/04-public-forms.md) | pending | |
+| [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
+| [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-20/06 — done (4c3e6a8)
+
+- Has: eval task `choices-order`, `in_order` in render checks, results after phase 20 (evals/results/README.md); `strictArguments` (cli mcp.ts); `spec_patch` starts a views file; bench second try.
+- Next step uses: `HIDDEN` and the create path in core data/records.ts, ui app/form.tsx and list-tools.tsx (record menu); sizes 257.1 / 329.3 KB of 300 / 340.
+- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`; `node scripts/bench.mjs`
+- Decision: D-220 (unknown arguments refused), D-221 (Phase 21), D-222 (bench second try)
+- Open: the slow first page in two nightly runs is not explained; the last hints are not measured with agents; release decisions and a try on a real phone → user
 
 ### faz-20/05b — done (e81b4ee)
 
@@ -64,14 +71,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-studio.mjs` (82 actions, fails above 85; pictures in studio-out/)
 - Decision: D-218; step 05 split, typed settings are 05b
 - Open: labels made while the studio is in Turkish are written as `{ tr: … }`; the text form of objects not applied yet shows names, not labels, in the side list
-
-### faz-20/04 — done (81c9f3c)
-
-- Has: field type `multiselect` (jsonb list, `[has]=a,b`, SD049) through spec, migration (text with commas splits), import, export, OpenAPI, forms, lists, boards, filter bar and studio; the helpdesk article tags use it. Fixed on the way: `multiple` attachments could not be written on PostgreSQL (`stored` in data/records.ts).
-- Next step uses: `Picks` (ui components/picks.tsx: checkbox group, also behind `RolePicks`), `CellText` with `cell.badges`.
-- Run: `npx vitest run packages/core/src/data/multiselect.test.ts` (nightly also on PostgreSQL).
-- Decision: D-217.
-- Open: the UI is 338.5 of 340 KB gzip in total, so 20/05 has to trim first. Tests leave folders in the temp directory (42 GB after many runs in one container).
 
 ## Tried and dropped
 - (none)

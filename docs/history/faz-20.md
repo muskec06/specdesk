@@ -1,5 +1,18 @@
 # Phase 20 — People and daily use (history)
 
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-order-and-leftovers](../steps/faz-20/01-order-and-leftovers.md) | done | 7167613 |
+| [02a-people-api](../steps/faz-20/02a-people-api.md) | done | 0451018 |
+| [02b-people-screen](../steps/faz-20/02b-people-screen.md) | done | 0907bbe |
+| [03-as-a-role](../steps/faz-20/03-as-a-role.md) | done | 8af4037 |
+| [04-several-choices](../steps/faz-20/04-several-choices.md) | done | 81c9f3c |
+| [05a-fewer-steps](../steps/faz-20/05a-fewer-steps.md) | done | 34c8135 |
+| [05b-pickers](../steps/faz-20/05b-pickers.md) | done | e81b4ee |
+| [06-phase-20-close](../steps/faz-20/06-phase-20-close.md) | done | 4c3e6a8 |
+
 ## Handoff notes
 
 ### faz-20/01-order-and-leftovers — done (7167613)
@@ -33,3 +46,11 @@
 - Run: `npx vitest run packages/spec/src/shown-to.test.ts packages/cli/src/studio.test.ts`; `node scripts/ui-studio.mjs` (128 actions)
 - Decision: D-216; UI tests wait up to 4 s for an element (a loaded machine failed at 1 s)
 - Open: 337.9 of 340 KB of UI code used, so step 04 must trim or decide a new budget; a page's `roles` hide it, records stay guarded by permissions only
+
+### faz-20/04 — done (81c9f3c)
+
+- Has: field type `multiselect` (jsonb list, `[has]=a,b`, SD049) through spec, migration (text with commas splits), import, export, OpenAPI, forms, lists, boards, filter bar and studio; the helpdesk article tags use it. Fixed on the way: `multiple` attachments could not be written on PostgreSQL (`stored` in data/records.ts).
+- Next step uses: `Picks` (ui components/picks.tsx: checkbox group, also behind `RolePicks`), `CellText` with `cell.badges`.
+- Run: `npx vitest run packages/core/src/data/multiselect.test.ts` (nightly also on PostgreSQL).
+- Decision: D-217.
+- Open: the UI is 338.5 of 340 KB gzip in total, so 20/05 has to trim first. Tests leave folders in the temp directory (42 GB after many runs in one container).
