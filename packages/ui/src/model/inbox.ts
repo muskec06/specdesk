@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The notification inbox (D-076): shared by the header bell and `render --text /_inbox`. */
 import type { SpecModel } from '@specdesk/spec/browser';
-import { label, type Lang } from '../i18n.js';
+import { label, t, type Lang } from '../i18n.js';
 import type { DataSource, NotificationItem } from './source.js';
 
 export const INBOX_SIZE = 20;
@@ -27,12 +27,13 @@ export function inboxView(model: SpecModel, notes: NotificationItem[], lang: Lan
     const def = model.objects.find((o) => o.name === n.object);
     const item: InboxItem = {
       id: n.id,
-      title: n.title,
+      // Without a title: the record is gone or out of the reader's reach.
+      title: n.title || t('inbox.gone', lang),
       object: def ? label(def.label, lang) : n.object,
       at: n.created_at,
       unread: n.read_at === null,
     };
-    if (n.link) item.href = n.link;
+    if (n.link && n.title) item.href = n.link;
     return item;
   });
   return { kind: 'inbox', unread: items.filter((i) => i.unread).length, items };

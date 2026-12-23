@@ -241,6 +241,8 @@ describe('OIDC sign-in', () => {
     expect(safeNext('//evil.test')).toBe('/');
     expect(safeNext('/\\evil.test')).toBe('/');
     expect(safeNext('https://evil.test')).toBe('/');
+    expect(safeNext('/\t/evil.test')).toBe('/');
+    expect(safeNext('/\n\\evil.test')).toBe('/');
     expect(safeNext(undefined)).toBe('/');
   });
 

@@ -234,7 +234,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL026 | proposal is stale | the record changed after it was proposed; reject it and propose again from the current record |
 | PL027 | no such person | list the people of the tenant (GET /_admin/people) |
 | PL028 | invalid roles | give one or more roles of the app, or admin |
-| PL029 | account of another tenant | the operator adds it with specdesk admin add-member; its password stays the one it has |
+| PL029 | account of another tenant | the operator adds it with specdesk admin add-member; after its owner confirms the account is theirs |
 | PL030 | last admin | give another person who has signed in the admin role first |
 | PL031 | no password links | PASSWORD_LOGIN=false: sign in with the provider |
 | PL032 | link does not work | ask an admin for a new one |

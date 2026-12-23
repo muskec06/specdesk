@@ -21,6 +21,7 @@ specdesk admin integration rotate <tenant-id> erp-sync  # new key, same rights; 
 specdesk admin integration revoke <tenant-id> erp-sync  # every key of it stops at once
 ```
 
+The same goes for links: to fill a link the key needs `--read` on the object it points to.
 Comments and assignments on a record count as changing it, so they need `--write`; live updates
 and search tell the key only of its objects.
 

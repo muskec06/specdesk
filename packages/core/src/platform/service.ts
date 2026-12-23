@@ -135,7 +135,7 @@ export const PLATFORM_CODES = {
   PL028: { title: 'invalid roles', hint: 'give one or more roles of the app, or admin' },
   PL029: {
     title: 'account of another tenant',
-    hint: 'the operator adds it with specdesk admin add-member; its password stays the one it has',
+    hint: 'the operator adds it with specdesk admin add-member; after its owner confirms the account is theirs',
   },
   PL030: {
     title: 'last admin',
@@ -310,6 +310,18 @@ export function createPlatform(db: Db) {
         WHERE tenant_id = ${tenantId} AND user_id = ${userId} AND kind = 'api_key'
           AND revoked_at IS NULL
         ORDER BY created_at, id`);
+    },
+
+    /**
+     * Whether another tenant uses this account and it has a password: that tenant's admin may
+     * have made it and know the password (D-215).
+     */
+    async passwordFromElsewhere(tenantId: string, userId: string): Promise<boolean> {
+      const rows = await db.query(sql`SELECT 1 FROM sd_core.users u
+        WHERE u.id = ${userId} AND u.password_hash IS NOT NULL
+          AND EXISTS (SELECT 1 FROM sd_core.tenants WHERE id = ${tenantId}) AND EXISTS (
+          SELECT 1 FROM sd_core.memberships m WHERE m.user_id = u.id AND m.tenant_id <> ${tenantId})`);
+      return rows.length > 0;
     },
 
     async setActive(userId: string, active: boolean): Promise<void> {

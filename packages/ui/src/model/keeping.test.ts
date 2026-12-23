@@ -180,6 +180,19 @@ describe('reading offline (faz-18/05)', () => {
     await change(() => (t.server.status = 401));
   });
 
+  it('shows nothing of the last user to the next one who loses the network at the start', async () => {
+    const s = t.tab();
+    await t.start(s);
+    await s.get('supplier', 's1');
+    t.server.user = 'u2';
+    const next = t.tab();
+    await next.me();
+    t.server.status = 0;
+    await next.spec().catch(() => undefined);
+    await expect(next.get('supplier', 's1')).rejects.toMatchObject({ status: 0 });
+    expect(t.onClear).toHaveBeenCalled();
+  });
+
   it('drops what is refused, gone or too old', async () => {
     const s = t.tab();
     await t.start(s);

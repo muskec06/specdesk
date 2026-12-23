@@ -162,7 +162,14 @@ export function createSavedFilters(db: Db, model: SpecModel) {
     if (r.columns && def) {
       // A spec change may drop a column: the view keeps the rest and says what went.
       const kept = r.columns.filter((c) => isColumn(def, c.field));
-      const dropped = r.columns.filter((c) => !isColumn(def, c.field)).map((c) => c.field);
+      // One the caller may not read is left out without a word.
+      const hidden = hiddenFields(
+        model.objects.find((o) => o.name === r.object)!,
+        ctx.roles,
+      );
+      const dropped = r.columns
+        .filter((c) => !isColumn(def, c.field) && !hidden.includes(c.field))
+        .map((c) => c.field);
       if (kept.length) out.columns = kept;
       if (dropped.length) out.dropped = dropped;
     }

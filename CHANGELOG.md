@@ -229,6 +229,14 @@ Phase 21 (everyday records):
   could make itself one without limits). Object limits of a key also hold for comments,
   assignments, deciding proposals and live updates. An overdue reminder no longer goes to someone
   who may not read the record any more. Signing in takes as long for an unknown email.
+- From a second reviewer in the same review: a proposal approved by two people at once is applied
+  once; a link needs the right to read its target, also when its id stands in another field of the
+  record; **a key with object limits links only to objects it may read** (add them with `--read`);
+  others' comments are deleted only by who may delete that very record; notifications leave out the
+  title of a record the reader can no longer open; a new key after a revoke keeps the limits; the
+  API description and error messages name no field hidden from the caller; no redirect to another
+  site after single sign-on; what is kept offline goes as soon as somebody else signs in.
+  **`specdesk admin add-member` asks for `--shared`** when the account belongs to another tenant.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

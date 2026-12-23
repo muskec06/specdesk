@@ -189,11 +189,12 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
   const bad = (target: string, message: string) =>
     new PlatformError(`proposal.${target}`, 'PL008', message);
 
-  /** An open proposal of the tenant and app that `ctx` may see. */
+  /** An open proposal of the tenant and app that `ctx` may see, locked: it is decided once. */
   async function openOne(tx: Db, ctx: Ctx, id: string): Promise<Row> {
     const [r] = isUuid(id)
       ? await tx.query<Row>(
-          select(sql`p.id = ${id} AND p.tenant_id = ${ctx.tenantId} AND p.app = ${app}`),
+          select(sql`p.id = ${id} AND p.tenant_id = ${ctx.tenantId} AND p.app = ${app}
+            FOR UPDATE OF p`),
         )
       : [];
     if (!r || !(await visible(tx, ctx, r)))

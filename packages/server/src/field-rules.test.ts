@@ -83,13 +83,10 @@ it('answers the app, records and queries without the field', async () => {
     expect([url, r.statusCode]).toEqual([url, 200]);
     expect(r.body).not.toMatch(/987654321|cost/i);
   }
-  for (const url of [
-    '/doc?cost=987654321',
-    '/doc?sort=cost',
-    '/doc/_aggregate?sum=cost',
-    '/_reports/doc/sums',
-  ])
-    expect([url, (await call('guest', 'GET', url)).statusCode]).toEqual([url, 400]);
+  for (const url of ['/doc?cost=987654321', '/doc?sort=cost', '/doc/_aggregate?sum=cost'])
+    expect([url, (await call('guest', 'GET', url)).statusCode]).toEqual([url, 422]);
+  // To them there is no such report.
+  expect((await call('guest', 'GET', '/_reports/doc/sums')).statusCode).toBe(404);
   expect((await call('agent', 'GET', '/_reports/doc/sums')).statusCode).toBe(200);
 
   const refused = await call('guest', 'POST', '/doc', { title: 'B', level: 2 });

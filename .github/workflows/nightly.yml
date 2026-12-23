@@ -25,7 +25,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm -s build
-      - run: pnpm -s exec vitest run examples/purchasing/src/api.test.ts packages/core/src/live/live.test.ts packages/cli/src/mcp-data.test.ts packages/server/src/people.test.ts packages/server/src/trash.test.ts packages/core/src/data/multiselect.test.ts
+      - run: pnpm -s exec vitest run examples/purchasing/src/api.test.ts packages/core/src/live/live.test.ts packages/cli/src/mcp-data.test.ts packages/server/src/people.test.ts packages/server/src/trash.test.ts packages/server/src/security-rows.test.ts packages/core/src/data/multiselect.test.ts
   ui-smoke:
     runs-on: ubuntu-latest
     steps:

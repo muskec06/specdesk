@@ -315,6 +315,14 @@ export function keepingSource(
       const asked = round;
       try {
         const who = await inTime(inner.me(), 'me');
+        // Somebody else: what is kept goes at once, not only when the spec has come too.
+        const old = asked === round ? await quietly((s) => s.owner()) : undefined;
+        if (old && (old.user !== who.user.id || old.tenant !== who.tenant_id)) {
+          await clear();
+          start.me = who;
+          await began();
+          return who;
+        }
         if (asked === round) {
           start.me = who;
           await began();

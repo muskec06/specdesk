@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { can, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, allows, hiddenFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { createNotifier, type Notifier } from '../notify/notify.js';
@@ -146,6 +146,14 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
     return r;
   }
 
+  /** Whether the caller may delete this record; `where` rules may name fields they cannot read. */
+  async function mayDelete(ctx: Ctx, def: ObjectDef, id: string, doc: Record<string, unknown>) {
+    const full = hiddenFields(def, ctx.roles).length
+      ? await readable(db, { tenantId: ctx.tenantId }, def, id)
+      : doc;
+    return allows(def, access(def, ctx.roles, 'delete'), full, { userId: ctx.userId });
+  }
+
   return {
     async list(ctx: Ctx, object: string, id: string): Promise<Comment[]> {
       const def = objectOf(object);
@@ -205,11 +213,11 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
       const doc = await readable(db, ctx, def, id);
       const r = await own(db, ctx, def, id, commentId);
       const author = !!ctx.userId && r.author_id === ctx.userId;
-      if (!author && !(ctx.roles === undefined || can(def, ctx.roles, 'delete')))
+      if (!author && !(await mayDelete(ctx, def, id, doc)))
         throw new PlatformError(
           'comment',
           'PL016',
-          `only its author or a role that may delete ${def.name} deletes a comment`,
+          `only its author or who may delete this ${def.name} deletes a comment`,
         );
       await db.transaction(async (tx) => {
         await tx.query(

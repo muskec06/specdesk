@@ -85,7 +85,7 @@ usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
   backups [<dir>]                                 backup files (default BACKUP_DIR), newest first
   create-tenant <name>
   create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password
-  add-member <tenant-id> <email> <role,role>
+  add-member <tenant-id> <email> <role,role> [--shared]   shared: an account of another tenant
   create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>] [--agent]
   integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs]
       [--days <n>] [--rate <requests/min>]   rate: requests a minute, else 429

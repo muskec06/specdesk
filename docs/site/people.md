@@ -42,7 +42,10 @@ the old keys. The last admin who can sign in cannot be deactivated or lose the r
   the role as full access.
 - An account that also belongs to another tenant on the same server is protected: its admin here
   decides about roles and access here only, and gets no link for it (`PL029`). The operator adds
-  such an account with `specdesk admin add-member`.
+  such an account with `specdesk admin add-member ... --shared`, after its owner has confirmed that
+  the account is theirs and set a new password: the other tenant's admin may have made it.
+- With `--studio`, whoever has the studio role in any tenant changes the app for all tenants of the
+  server. Leave it off where companies share one.
 - Not covered: provisioning from a directory (SCIM).
 
 ## Over the API

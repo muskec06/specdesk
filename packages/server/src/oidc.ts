@@ -64,7 +64,10 @@ const random = (): string => b64url(randomBytes(32));
 
 /** Only same-site paths, so the flow cannot send the browser elsewhere. */
 export function safeNext(next: unknown): string {
-  return typeof next === 'string' && /^\/(?![/\\])/.test(next) ? next : '/';
+  if (typeof next !== 'string' || !/^\/(?![/\\])[\x21-\x7e]*$/.test(next)) return '/';
+  // Browsers drop tabs and line breaks from an address; ask the parser they share.
+  const here = 'http://here.invalid';
+  return URL.canParse(next, here) && new URL(next, here).origin === here ? next : '/';
 }
 
 /** Discovery and keys, cached; keys are fetched again when a token names an unknown kid. */

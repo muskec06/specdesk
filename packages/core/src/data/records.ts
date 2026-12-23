@@ -51,7 +51,14 @@ import {
   type ListQuery,
 } from './query.js';
 import { condition, escapeLike, rowCondition } from './conditions.js';
-import { access, checkLimits, demand, seesHistory, type Access } from './permissions.js';
+import {
+  access,
+  checkLimits,
+  demand,
+  seesHistory,
+  withinLimits,
+  type Access,
+} from './permissions.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { computeRows, computeTop, hasComputed } from './compute.js';
 import {
@@ -185,6 +192,21 @@ function plainFilter(filter: string): string {
   }
 }
 
+/** The links of a stored record, its child rows included, as `<object>:<id>`. */
+function storedLinks(def: ObjectDef, doc: Doc): Set<string> {
+  const out = new Set<string>();
+  const scan = (fields: readonly Field[], row: Record<string, unknown>) => {
+    for (const f of fields) {
+      const v = row[f.name];
+      if (f.type === 'link' && typeof v === 'string') out.add(`${f.to}:${v}`);
+      if (f.type === 'table' && Array.isArray(v))
+        for (const r of v as Record<string, unknown>[]) scan(f.fields ?? [], r);
+    }
+  };
+  scan(def.fields, doc);
+  return out;
+}
+
 /** CRUD over the tables of an app, derived from its spec (D-018..D-020). */
 export function createRecordService(
   db: Db,
@@ -196,6 +218,9 @@ export function createRecordService(
     checkLimits(ctx, def.name, op);
     return demand(def, ctx.roles, op);
   };
+  /** What the caller may read of an object they reach through a link; a key's limits hold too. */
+  const readOf = (ctx: Ctx, def: ObjectDef): Access =>
+    withinLimits(ctx, def.name, 'read') ? access(def, ctx.roles, 'read') : 'none';
   const physical: PhysicalSchema = physicalOf(model);
   const S = physical.schema;
   const app = model.app.name;
@@ -379,8 +404,7 @@ export function createRecordService(
         ? `${object}.${f.name}${sub ? `.${sub.name}` : ''}`
         : object;
     const readable = (t: ObjectInfo) =>
-      rowCondition(t.def, t.table, access(t.def, ctx.roles, 'read'), { userId: ctx.userId }) ??
-      sql`true`;
+      rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId }) ?? sql`true`;
     for (const name of [
       'record_name',
       ...o.def.fields.filter((f) => f.unique).map((f) => f.name),
@@ -484,7 +508,7 @@ export function createRecordService(
         cache.set(
           k,
           db.query<{ id: string; name: string }>(
-            sql`SELECT id, record_name AS name FROM ${ref(t.table)} WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${rowScope(ctx, objects.get(to)!, access(t.def, ctx.roles, 'read'))} AND (${join(
+            sql`SELECT id, record_name AS name FROM ${ref(t.table)} WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${rowScope(ctx, objects.get(to)!, readOf(ctx, t.def))} AND (${join(
               [...new Set(cols)].map((c) => sql`lower(trim(${ident(c)}::text)) = ${v}`),
               ' OR ',
             )}) ORDER BY record_name LIMIT 6`,
@@ -599,7 +623,7 @@ export function createRecordService(
       const title = o.def.fields.find((f) => f.name === o.def.title_field);
       const col = title && mayReadField(title, ctx.roles) ? title.name : 'record_name';
       const rows = await tx.query<{ id: string; name: string | null }>(
-        sql`SELECT id, coalesce(nullif(${ident(col)}::text, ''), record_name) AS name FROM ${ref(o.table)} WHERE id = ANY(${[...ids]}::uuid[]) AND tenant_id = ${ctx.tenantId}${rowScope(ctx, o, access(o.def, ctx.roles, 'read'))}`,
+        sql`SELECT id, coalesce(nullif(${ident(col)}::text, ''), record_name) AS name FROM ${ref(o.table)} WHERE id = ANY(${[...ids]}::uuid[]) AND tenant_id = ${ctx.tenantId}${rowScope(ctx, o, readOf(ctx, o.def))}`,
       );
       for (const r of rows) if (r.name) titles.set(r.id, r.name);
     }
@@ -639,7 +663,7 @@ export function createRecordService(
     }
     const found = new Set<string>();
     // Links already stored stay valid for someone who cannot read the linked record.
-    const stored = before ? JSON.stringify(before) : '';
+    const stored = before ? storedLinks(def, before) : new Set<string>();
     for (const [target, ids] of byObject) {
       if (target === 'user') {
         const members = await tx.query<{ id: string }>(
@@ -653,8 +677,8 @@ export function createRecordService(
       // A user links only what they may read (D-195); fetched values would show the rest.
       const readable = trusted
         ? undefined
-        : rowCondition(t.def, t.table, access(t.def, ctx.roles, 'read'), { userId: ctx.userId });
-      const kept = readable ? [...ids].filter((id) => stored.includes(id)) : [];
+        : rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId });
+      const kept = readable ? [...ids].filter((id) => stored.has(`${target}:${id}`)) : [];
       const rows = await tx.query<{ id: string }>(
         sql`SELECT id FROM ${ref(t.table)} WHERE id = ANY(${[...ids]}::uuid[]) AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${readable ? sql` AND (${readable} OR id = ANY(${kept}::uuid[]))` : sql``}`,
       );

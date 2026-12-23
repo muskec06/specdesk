@@ -20,6 +20,7 @@ import {
   createFileService,
   type FileStore,
   createInbox,
+  readableNotices,
   createNotifier,
   ADMIN_ROLE,
   createPeople,
@@ -570,7 +571,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         }
       });
 
-      const openapi = toOpenApi(model);
+      const openapi = new WeakMap<SpecModel, ReturnType<typeof toOpenApi>>();
       // The app as the caller sees it (D-196).
       api.get('/_spec', async (req) => modelFor(model, req.ctx.roles));
       // Name and theme for the login page (faz-12/01): public, nothing else of the spec.
@@ -586,19 +587,23 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             : {}),
         },
       }));
-      api.get('/openapi.json', async () => openapi);
+      api.get('/openapi.json', async (req) => {
+        const seen = modelFor(model, req.ctx.roles);
+        const doc = openapi.get(seen) ?? toOpenApi(seen);
+        openapi.set(seen, doc);
+        return doc;
+      });
 
       // Saved list filters (D-053): the caller's own and the shared ones of an object.
       api.get<{ Querystring: { limit?: string; unread?: string } }>(
         '/_notifications',
         async (req) => {
           const limit = Number(req.query.limit);
-          return {
-            data: await inbox.list(req.ctx, {
-              ...(Number.isFinite(limit) && req.query.limit !== undefined ? { limit } : {}),
-              unread: req.query.unread === 'true',
-            }),
-          };
+          const rows = await inbox.list(req.ctx, {
+            ...(Number.isFinite(limit) && req.query.limit !== undefined ? { limit } : {}),
+            unread: req.query.unread === 'true',
+          });
+          return { data: await readableNotices(db, model, req.ctx, rows) };
         },
       );
       // A short-lived ticket for /_live?ticket= (faz-16/04b), for clients with a bearer token.
@@ -704,9 +709,16 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         return reply.code(204).send();
       });
 
+      /** An object as the caller sees it: a message never names a field hidden from them. */
+      const seenObject = (ctx: Ctx, name: string): ObjectDef => {
+        object(name);
+        return modelFor(model, ctx.roles).objects.find((o) => o.name === name)!;
+      };
       const report = async (ctx: Ctx, of: string, name: string, query: URLSearchParams) => {
-        const def = object(of);
-        const view = model.views?.find((v) => v.object === def.name && v.name === name);
+        const def = seenObject(ctx, of);
+        const view = modelFor(model, ctx.roles).views?.find(
+          (v) => v.object === def.name && v.name === name,
+        );
         if (view?.type !== 'report')
           throw new ApiError(`${def.name}.${name}`, 'AP003', `no report '${name}' on ${def.name}`);
         const r = await runReport(records, ctx, def, view, query);
@@ -723,7 +735,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       );
 
       api.get<{ Params: { object: string } }>('/:object/_aggregate', async (req) => {
-        const def = object(req.params.object);
+        const def = seenObject(req.ctx, req.params.object);
         const q = parseAggregate(def, new URLSearchParams(req.url.split('?')[1] ?? ''), req.ctx);
         if (Array.isArray(q)) throw new QueryError(q);
         return { data: await records.aggregate(req.ctx, def.name, q) };
@@ -741,14 +753,14 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         };
       };
       api.get<{ Params: { object: string } }>('/:object', async (req, reply) => {
-        const def = object(req.params.object);
+        const def = seenObject(req.ctx, req.params.object);
         const qs = new URLSearchParams(req.url.split('?')[1] ?? '');
         if (qs.has('format')) return sendExport(req, reply, def, qs);
         return listed(req, def, false);
       });
       // Deleted records (faz-21/02a), for who may delete them.
       api.get<{ Params: { object: string } }>('/:object/_deleted', async (req) =>
-        listed(req, object(req.params.object), true),
+        listed(req, seenObject(req.ctx, req.params.object), true),
       );
 
       /** `GET /<object>?format=csv|json` (D-105): every matching row, streamed. */

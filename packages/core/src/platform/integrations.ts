@@ -47,7 +47,8 @@ async function userOf(db: Db, tenantId: string, name: string): Promise<string> {
   return u.id;
 }
 
-async function liveKey(db: Db, userId: string, tenantId: string) {
+/** The newest key, a revoked one included: a new key keeps its roles and limits. */
+async function lastKey(db: Db, userId: string, tenantId: string) {
   const [k] = await db.query<{
     id: string;
     roles: string[] | null;
@@ -56,7 +57,7 @@ async function liveKey(db: Db, userId: string, tenantId: string) {
   }>(
     sql`SELECT id, roles, objects, rate_limit FROM sd_core.tokens
       WHERE user_id = ${userId} AND tenant_id = ${tenantId} AND kind = 'api_key'
-        AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+      ORDER BY created_at DESC, id DESC LIMIT 1`,
   );
   return k;
 }
@@ -107,7 +108,7 @@ export function createIntegrations(db: Db) {
     /** A new key with the same roles and limits; the old one stops at once. */
     async rotate(tenantId: string, name: string, days?: number): Promise<IssuedToken> {
       const userId = await userOf(db, tenantId, name);
-      const old = await liveKey(db, userId, tenantId);
+      const old = await lastKey(db, userId, tenantId);
       const [m] = await db.query<{ roles: string[] }>(
         sql`SELECT roles FROM sd_core.memberships WHERE tenant_id = ${tenantId} AND user_id = ${userId}`,
       );

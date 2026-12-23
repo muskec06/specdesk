@@ -65,6 +65,12 @@ describe('specdesk admin', () => {
         ])
       ).stderr,
     ).toBe('tenant PL005 no such tenant');
+
+    // Ann's password may be known to the admin of Acme (D-230).
+    const other = (await run(['admin', 'create-tenant', 'Other', ...db])).stdout.split(' ')[1]!;
+    const add = ['admin', 'add-member', other, 'ann@acme.test', 'buyer', ...db];
+    expect((await run(add)).stderr).toMatch(/^member PL029 ann@acme\.test belongs to another/);
+    expect((await run([...add, '--shared'])).code).toBe(0);
   }, 30_000);
 
   it('sets up a first tenant and an admin once (admin init)', async () => {

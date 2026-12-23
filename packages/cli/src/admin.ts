@@ -33,7 +33,7 @@ export const ADMIN_USAGE = [
   '  backups [<dir>]                                 backup files (default BACKUP_DIR), newest first',
   '  create-tenant <name>',
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
-  '  add-member <tenant-id> <email> <role,role>',
+  '  add-member <tenant-id> <email> <role,role> [--shared]   shared: an account of another tenant',
   '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>] [--agent]',
   '  integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs]',
   '      [--days <n>] [--rate <requests/min>]   rate: requests a minute, else 429',
@@ -112,6 +112,7 @@ export async function adminCommand(
         'key-name': { type: 'string' },
         days: { type: 'string' },
         agent: { type: 'boolean' },
+        shared: { type: 'boolean' },
         email: { type: 'string' },
         out: { type: 'string' },
         files: { type: 'string' },
@@ -320,6 +321,11 @@ export async function adminCommand(
       case 'add-member': {
         const u = await user(pos[1]!);
         const roles = pos[2]!.split(',').filter(Boolean);
+        if (!parsed.values.shared && (await pf.passwordFromElsewhere(pos[0]!, u.id)))
+          return fail(
+            `member PL029 ${u.email} belongs to another tenant, whose admin may know its password\n` +
+              '  hint: ask the owner if the account is theirs and to reset the password, then add --shared',
+          );
         await pf.addMember(pos[0]!, u.id, roles);
         return { code: 0, stdout: `member ${u.email} roles ${roles.join(',')}`, stderr: '' };
       }
