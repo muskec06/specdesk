@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03b-views-and-filters
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03c-filters-in-words
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-18-faz-sonu.md](reports/2026-12-22-faz-18-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
 
@@ -40,12 +40,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-leftovers](steps/faz-19/01-leftovers.md) | done | 3fbaf3d |
 | [02-studio-gaps](steps/faz-19/02-studio-gaps.md) | done | 05d9358 |
 | [03a-rules-and-tables](steps/faz-19/03a-rules-and-tables.md) | done | db47214 |
-| [03b-views-and-filters](steps/faz-19/03b-views-and-filters.md) | pending | |
+| [03b-views-and-filters](steps/faz-19/03b-views-and-filters.md) | done | b6214db |
+| [03c-filters-in-words](steps/faz-19/03c-filters-in-words.md) | pending | |
 | [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | pending | |
 | [05-agent-eval](steps/faz-19/05-agent-eval.md) | pending | |
 | [06-phase-19-close](steps/faz-19/06-phase-19-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-19/03b-views-and-filters — done (b6214db)
+
+- Has: `newViewOps`/`newViewsFile`, `calendarOps`, `print*Ops`, board `limits` (model/view-editor.ts); app/view-forms.tsx (`CalendarForm`, `PrintForm`, `FieldSelect`); `FirstViews` (view-editor.tsx); `StudioPreview` (studio-draft.tsx); `hiddenOps` (menu-editor.ts); `pictureOps` (page-editor.ts)
+- Next step uses: every filter is an `Input` with `studio.filter` (view-editor.tsx, view-forms.tsx, page-editor.tsx); parsing in model/filters.ts; `modelRows` for fields of package objects
+- Run: npx vitest run packages/ui/src/app/view-types.test.tsx
+- Decision: D-210; filters in words split off to 03c; interim report written
+- Open: `PLANNED` is empty; a new object gives every role all rights; total UI code 325.6 of 340 KB
 
 ### faz-19/03a-rules-and-tables — done (db47214)
 - Has: `FieldRow.path`/`ref`/`children` (model/object-editor.ts; every op uses `path`), `FieldsTable` for fields and child columns, `Conditions` in access-editor.tsx (`if`, `require`, `set`), app/form-extras.tsx (`FormRules`, `RelatedLists`), `relatedChoices`; tests in rules-editor.test.tsx
@@ -60,13 +69,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/app/studio-coverage.test.ts packages/ui/src/app/app-editor.test.tsx`
 - Decision: D-209 (coverage test; what stays in YAML)
 - Open: an object without a views file cannot get a view in the studio → 03b; a new object gives every role all rights; list settings are still typed as `a|b`
-
-### faz-19/01-leftovers — done (3fbaf3d)
-- Has: ui `model/keeping.ts` (`inTime`, `SLOW`, `CHECK`), `NOT_KEPT` in source.ts shown by `ErrorState`, `dropReads` of the HTTP source, `model/measure-label.ts`, link buttons on hover in table cells, `assets/icon.png` in the three examples; ESLint refuses `addEventListener` inside `useEffect`
-- Next step uses: the studio editors `packages/ui/src/model/*-editor.ts` (`TYPE_SETTINGS` in object-editor.ts) and the schemas in packages/spec/src/schema.ts; `theme.icon` has a field already, `icon`, `tone`, `sample`, `offline` have none
-- Run: `node scripts/ui-offline.mjs` (after build and build:app), `npx vitest run packages/ui/src/model/keeping.test.ts`
-- Decision: D-208 (slow is not offline: the server is asked first)
-- Open: a write on a network that hangs still waits for the browser; components that load after 10 s are missing until a reload; the icons were not seen on a real iPhone
 
 ## Tried and dropped
 - (none)
