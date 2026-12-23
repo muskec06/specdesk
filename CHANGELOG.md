@@ -77,6 +77,8 @@ Phase 19 (studio):
 - A new object uses its first text field as its title (before: records showed their id), and the title
   follows when that field is renamed or removed. The studio starts it without a views file.
 - Docs: "Your first app in the studio"; the nightly builds that app with a browser.
+- `render /<object>/<record number>` opens that record. Clearer hints for a form's `layout`, a `sort`
+  written into a filter and a view patched in the object file.
 
 Phase 18 (mobile):
 

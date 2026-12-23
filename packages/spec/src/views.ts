@@ -614,7 +614,14 @@ function checkQuery(
     }
     const { field: f, op, value } = term;
     const info = fields.get(f);
-    if (!info) bad(`unknown filter field '${f}'`, hintFor(f, fields.keys(), 'fields'));
+    if (!info)
+      bad(
+        `unknown filter field '${f}'`,
+        // Agents write a whole query here (faz-19/05).
+        f === 'sort'
+          ? "a filter has no sort: set 'sort' of a list view; a list block takes it with 'view: <name>'"
+          : hintFor(f, fields.keys(), 'fields'),
+      );
     else if (!(FILTER_OPS as readonly string[]).includes(op))
       bad(`unknown operator '${op}'`, `operators: ${FILTER_OPS.join(', ')}`);
     else if (kind === 'filter' && (info.type === 'table' || info.type === 'attachment'))

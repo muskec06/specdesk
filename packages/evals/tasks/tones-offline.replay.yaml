@@ -1,0 +1,18 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops: [{ at: offline, set: { days: 3 } }]
+- tool: spec_patch
+  args:
+    path: objects/deal.yaml
+    ops:
+      - { at: icon, set: chart }
+      - at: fields.stage
+        set:
+          type: select
+          options:
+            - first_call
+            - { value: parked, tone: warning }
+            - { value: signed, tone: success }
+          default: first_call
+- tool: db_apply

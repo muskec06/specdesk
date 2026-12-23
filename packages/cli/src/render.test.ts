@@ -132,6 +132,11 @@ describe('specdesk render --text', () => {
     expect(nobody.stderr).toMatch(/^cli no user 'x@acme.test'/);
   }, 30_000);
 
+  it('opens a record by its number (faz-19/05)', async () => {
+    const r = await run(['render', '--text', EXAMPLE, '/purchase_order/PO-2027-00001']);
+    expect(r.stdout).toMatch(/^\[form purchase_order PO-2027-00001\]/);
+  });
+
   it('explains bad arguments and routes', async () => {
     const r = (...a: string[]) => run(['render', ...a]);
     expect((await r(EXAMPLE, '/')).stderr).toMatch(
@@ -141,7 +146,7 @@ describe('specdesk render --text', () => {
       /^cli unknown object 'nothing'/,
     );
     expect((await r('--text', EXAMPLE, '/item/xyz')).stderr).toMatch(
-      /^cli 'xyz' is not an id, @n or new/,
+      /^cli 'xyz' is not an id, a record number, @n or new/,
     );
     expect((await r('--text', EXAMPLE, '/', '--as', 'boss')).stderr).toMatch(
       /^cli unknown role 'boss'; roles: /,

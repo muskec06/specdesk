@@ -1068,6 +1068,37 @@ describe('shapes agents get wrong (faz-17/05)', () => {
     ]);
   });
 
+  it('shows the shape of a form layout, once (faz-19/05)', () => {
+    const at = (form: string) =>
+      loadSpec([
+        { path: 'app.yaml', text: 'app: a\nroles: [r]\n' },
+        { path: 'objects/book.yaml', text: 'object: book\nfields: { t: text, u: text }\n' },
+        {
+          path: 'views/book.yaml',
+          text: `object: book\nviews:\n  form:\n    type: form\n    ${form}\n`,
+        },
+      ]).diagnostics.map((d) => `${d.line} ${d.code} ${d.message}; ${d.hint}`);
+    const shape = '[{ section: <label>, fields: [..] }]';
+    expect(at('fields: [t, u]')).toEqual([
+      `5 SD010 unknown key 'fields'; use layout: ${shape}, or leave it out: the form shows every field`,
+    ]);
+    expect(at('layout: [t, u]')).toEqual([`5 SD012 'layout' must be object, got string; ${shape}`]);
+  });
+
+  it('says where a sort goes that was written into a filter (faz-19/05)', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: a\nroles: [r]\n' },
+      { path: 'objects/book.yaml', text: 'object: book\nfields: { t: text }\n' },
+      {
+        path: 'views/book.yaml',
+        text: 'object: book\nviews:\n  l: { type: list, columns: [t], filter: t=a&sort=t }\n',
+      },
+    ]);
+    expect(r.diagnostics.map((d) => `${d.code} ${d.message}; ${d.hint}`)).toEqual([
+      "VW004 unknown filter field 'sort'; a filter has no sort: set 'sort' of a list view; a list block takes it with 'view: <name>'",
+    ]);
+  });
+
   it('shows the shape of transitions', () => {
     const r = loadSpec([
       { path: 'app.yaml', text: 'app: a\nroles: [r]\n' },

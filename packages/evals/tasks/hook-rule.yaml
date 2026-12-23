@@ -4,11 +4,12 @@ brief: |
   a lowercase code with the error code ITM01 on the item_code field.
 start: examples/purchasing
 limits: { calls: 12 }
+# Codes no agent tries out itself: item_code is unique.
 accept:
   - check: ok
   - db_apply: ok
-  - data: { op: insert, object: item, values: { item_code: abc-1, item_name: Lower } }
+  - data: { op: insert, object: item, values: { item_code: accept-77, item_name: Lower } }
     expect: error
     match: 'item.item_code ITM01'
-  - data: { op: insert, object: item, values: { item_code: ABC-1, item_name: Upper } }
-    match: 'item_code=ABC-1'
+  - data: { op: insert, object: item, values: { item_code: ACCEPT-77, item_name: Upper } }
+    match: 'item_code=ACCEPT-77'

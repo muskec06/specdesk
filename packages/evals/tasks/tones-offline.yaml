@@ -1,0 +1,17 @@
+task: tones-offline
+brief: |
+  The sales people work on the road. Make records they opened readable without a network for
+  three days. Give deals the chart icon in the menu, and a stage: first call, parked or signed,
+  starting at first call. Parked deals must stand out in the attention color and signed ones in
+  the green one. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 12 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: app.yaml
+    contains: ['offline:', 'days: 3']
+  - file: objects/deal.yaml
+    contains: ['icon: chart', 'tone: warning', 'tone: success']
+  - render: /deal/new
+    contains: ['Stage: First']

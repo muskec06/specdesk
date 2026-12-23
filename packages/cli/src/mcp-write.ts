@@ -237,7 +237,11 @@ export function patchYaml(
         const near = parent === undefined ? pathsEndingWith(doc, path.slice(0, -1)) : [];
         return fail(
           `'${op.at}' appends only to a list`,
-          near.length ? `did you mean '${near[0]}.-'?` : 'point at a list, e.g. blocks.-',
+          near.length
+            ? `did you mean '${near[0]}.-'?`
+            : path[0] === 'views' && doc.has('object') && !doc.has('views')
+              ? `views of '${String(doc.get('object'))}' are in views/${String(doc.get('object'))}.yaml`
+              : 'point at a list, e.g. blocks.-',
         );
       }
       path[path.length - 1] = parent.items.length;

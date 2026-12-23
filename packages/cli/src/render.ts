@@ -289,7 +289,7 @@ export async function renderCommand(
     if (more.length > (viewName ? 2 : print ? 2 : 0)) return usage(`unknown route '${route}'`);
     if (v.pdf !== undefined && !print)
       return usage('--pdf needs a print route /<object>/<id>/print');
-    /** The form of `new`, `@n` (n-th record in default order) or a record id. */
+    /** The form of `new`, `@n` (n-th record in default order), a record id or its number. */
     const formOf = async (ref: string): Promise<FormViewModel | CliResult> => {
       let recordId: string | undefined;
       if (ref === 'new') recordId = undefined;
@@ -299,7 +299,11 @@ export async function renderCommand(
         recordId = page.rows[0]?.id;
         if (!recordId) return { code: 1, stdout: `${object} DA003 no record ${ref}`, stderr: '' };
       } else if (ID_RE.test(ref)) recordId = ref;
-      else return usage(`'${ref}' is not an id, @n or new`);
+      else {
+        const named = `limit=1&record_name=${encodeURIComponent(decodeURIComponent(ref))}`;
+        recordId = (await source.list(object!, named)).rows[0]?.id;
+        if (!recordId) return usage(`'${ref}' is not an id, a record number, @n or new`);
+      }
       const vm = await loadFormView(source, model, object!, recordId, o);
       return vm ?? { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
     };

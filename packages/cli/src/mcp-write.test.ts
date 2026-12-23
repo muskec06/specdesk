@@ -191,6 +191,10 @@ describe('specdesk mcp (write tools)', () => {
     const r = patchYaml(view, [{ at: 'list.columns.-', set: 'c' }]);
     expect(r).toMatchObject({ code: 1 });
     expect((r as { stderr: string }).stderr).toContain("did you mean 'views.list.columns.-'?");
+    const other = patchYaml('object: item\nfields: {}\n', [
+      { at: 'views.list.columns.-', set: 'c' },
+    ]) as { stderr: string };
+    expect(other.stderr).toContain("views of 'item' are in views/item.yaml");
     const gone = patchYaml(view, [{ at: 'list', remove: true }]) as { stderr: string };
     expect(gone.stderr).toContain("did you mean 'views.list'?");
     const app = 'menu: [a]\npages:\n  overview: { blocks: [] }\n  team: { blocks: [] }\n';

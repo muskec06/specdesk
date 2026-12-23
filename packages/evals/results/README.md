@@ -339,3 +339,49 @@ Fixed before round 3:
 - `transitions` or `notify` in the wrong shape: the SD012 hint shows the right one.
 
 Fixed after round 3, not measured: compact fields `book>book!` and `book:link!>book` are accepted.
+
+## 2026-12-23 — after phases 18 and 19 (faz-19/05)
+
+Did the longer spec texts (`schema` 2660 → 2972 characters, `schema views` 2814) make agents
+slower or worse? Same prompts, limits and token measure as in faz-17. Cells: calls / tool errors /
+tokens. Round 1 is the state of faz-19/04, round 2 after the fixes below. Files:
+`2026-12-23-haiku-subagent.jsonl`, `2026-12-23-helpdesk-build.jsonl`.
+
+| Haiku, task | faz-17, last round | round 1 | round 2 |
+| --- | --- | --- | --- |
+| add-field | pass 5 / 0 / 8.6k | pass 7 / 0 / 10.2k | pass 7 / 0 / 18.2k |
+| add-package | pass 6 / 0 / 11.3k | pass 4 / 0 / 10.0k | pass 8 / 0 / 11.8k |
+| computed-total | pass 6 / 0 / 11.6k | pass 6 / 0 / 11.0k | pass 7 / 0 / 12.4k |
+| hook-rule | pass 7 / 1 / 11.5k | pass 8 / 2 / 12.0k | pass 8 / 2 / 12.1k |
+| studio-extend | pass 11 / 2 / 17.0k | pass 8 / 1 / 12.2k | pass 9 / 0 / 11.2k |
+| workflow-notify | pass 7 / 2 / 13.6k | pass 11 / 2 / 16.3k | pass 11 / 2 / 17.5k |
+| **six tasks** | 6/6 · 42 / 5 / 74k | 6/6 · 44 / 5 / 72k | 6/6 · 50 / 4 / 83k |
+| tones-offline (new) | | pass 9 / 1 / 18.9k | pass 10 / 0 / 16.8k |
+
+| Sonnet, helpdesk build | checks | calls | tool errors | tokens |
+| --- | --- | --- | --- | --- |
+| faz-17/04c2 | 27/27 | 59 | 5 | 59584 |
+| faz-19/05 | 27/27 | 70 | 5 | 68153 |
+
+No sign that the texts hurt: every run passes and errors did not grow. Calls did not fall either;
+44 and 50 against 42, one run per cell, is within what the same task varies between rounds (4 and 8
+for add-package). The fixes did not lower the calls, only the errors they aim at. The texts were
+not shortened: most Haiku runs read one topic or none.
+
+- helpdesk: the 11 extra calls are 5 renders, 4 patches, a check and a data call. About five went
+  into one gap: a select sorts by its text, so "most urgent first" needs a computed rank.
+- add-field, round 2: the agent also called a session tool outside the eval, whose answer is part of
+  its 18.2k tokens. Two other agents tried such tools as well (one refused, one read-only).
+- Two checks were wrong, not the apps, and were corrected; round 1 is scored with the corrected
+  ones. hook-rule inserted the unique code the agent had tried itself; tones-offline expected
+  "First Call" where the brief says "first call".
+
+Fixed after round 1:
+
+- `fields:` or a plain list in a form view: the hint shows the shape of `layout`, once.
+- A patch of `views.*` sent to the object file: the hint names the views file.
+- `sort` inside a filter: the hint says where it goes.
+- `render /<object>/<record number>` works, as `data` does.
+
+Seen in both workflow runs that failed a call: `fields:` in a form view. With the new hint the next
+write passed (before: a second wrong shape, then a third write).

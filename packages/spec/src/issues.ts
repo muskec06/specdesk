@@ -7,6 +7,7 @@ import { describeValue, didYouMean, isPlainObject } from './util.js';
 /** Shapes agents get wrong the first time (faz-17/05). */
 const SHAPE_HINTS: Record<string, string> = {
   transitions: '<name>: { from: <state>, to: <state>, roles: [..] }',
+  layout: '[{ section: <label>, fields: [..] }]',
   notify: '[{ to: <role>, title: "text {field}" }]',
 };
 
@@ -74,6 +75,9 @@ const SYNONYMS: Record<string, string> = {
 };
 
 function synonym(key: string, allowed: readonly string[]): string | undefined {
+  // Agents list the fields of a form as they list columns (faz-19/05).
+  if (key === 'fields' && allowed.includes('layout'))
+    return `use layout: ${SHAPE_HINTS['layout']}, or leave it out: the form shows every field`;
   const s = SYNONYMS[key];
   return s && allowed.includes(s) ? `did you mean '${s}'?` : undefined;
 }
@@ -84,6 +88,8 @@ function report(
   base: readonly PathSeg[],
   keysAt: (rel: readonly PathSeg[]) => readonly string[],
 ): void {
+  // A list of the wrong kind of item says so once, not per item.
+  const lists = new Set<string>();
   for (const issue of issues) {
     const rel = issue.path.filter((s): s is PathSeg => typeof s !== 'symbol');
     const path = [...base, ...rel];
@@ -105,6 +111,11 @@ function report(
         if (input === undefined) {
           src.diag('SD011', path.slice(0, -1), `missing required key '${key}'`, { key: true });
         } else {
+          if (typeof path.at(-1) === 'number') {
+            const list = `${path.slice(0, -1).join('.')} ${issue.expected} ${typeof input}`;
+            if (lists.has(list)) break;
+            lists.add(list);
+          }
           src.diag(
             'SD012',
             path,
