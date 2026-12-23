@@ -1,4 +1,19 @@
-# Phase 19 — older handoff notes
+# Phase 19 — history
+
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-leftovers](../steps/faz-19/01-leftovers.md) | done | 3fbaf3d |
+| [02-studio-gaps](../steps/faz-19/02-studio-gaps.md) | done | 05d9358 |
+| [03a-rules-and-tables](../steps/faz-19/03a-rules-and-tables.md) | done | db47214 |
+| [03b-views-and-filters](../steps/faz-19/03b-views-and-filters.md) | done | b6214db |
+| [03c-filters-in-words](../steps/faz-19/03c-filters-in-words.md) | done | 5508871 |
+| [04-build-in-studio](../steps/faz-19/04-build-in-studio.md) | done | 0f04dda |
+| [05-agent-eval](../steps/faz-19/05-agent-eval.md) | done | 2b1c6d0 |
+| [06-phase-19-close](../steps/faz-19/06-phase-19-close.md) | done | a6e5c19 |
+
+## Handoff notes
 
 ### faz-19/01-leftovers — done (3fbaf3d)
 - Has: ui `model/keeping.ts` (`inTime`, `SLOW`, `CHECK`), `NOT_KEPT` in source.ts shown by `ErrorState`, `dropReads` of the HTTP source, `model/measure-label.ts`, link buttons on hover in table cells, `assets/icon.png` in the three examples; ESLint refuses `addEventListener` inside `useEffect`
@@ -28,3 +43,11 @@
 - Run: npx vitest run packages/ui/src/app/view-types.test.tsx
 - Decision: D-210; filters in words split off to 03c; interim report written
 - Open: `PLANNED` is empty; a new object gives every role all rights; total UI code 325.6 of 340 KB
+
+### faz-19/03c-filters-in-words — done (5508871)
+
+- Has: model/conditions.ts (`parseConditions`, `conditionsText`, `condFields`, `refFields`, `condOps`), app/condition-editor.tsx (`ConditionEditor`), used by view filters, page blocks, form rules, row rules, transition `if` and link filters
+- Next step uses: the whole studio; step 04 builds an app only there and lists what still needs YAML
+- Run: npx vitest run packages/ui/src/app/condition-editor.test.tsx packages/ui/src/model/conditions.test.ts
+- Decision: D-211; report measures, computed fields and `set` values stay typed text
+- Open: `or` and sums stay text; a new object gives every role all rights; total UI code 329.6 of 340 KB; a child table test timed out once beside three other jobs, passes in 1.7 s alone

@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-19-close
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-22-faz-18-faz-sonu.md](reports/2026-12-22-faz-18-faz-sonu.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
+**Next step:** 01-order-and-leftovers
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-23-faz-19-faz-sonu.md](reports/2026-12-23-faz-19-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 
 ## Phases
 
@@ -31,22 +31,28 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 16 | Search and views | done |
 | 17 | Third reference app | done |
 | 18 | Mobile | done |
-| 19 | Studio | active |
+| 19 | Studio | done |
+| 20 | People and daily use | active |
 
-## Phase 19 — Studio
+## Phase 20 — People and daily use
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-leftovers](steps/faz-19/01-leftovers.md) | done | 3fbaf3d |
-| [02-studio-gaps](steps/faz-19/02-studio-gaps.md) | done | 05d9358 |
-| [03a-rules-and-tables](steps/faz-19/03a-rules-and-tables.md) | done | db47214 |
-| [03b-views-and-filters](steps/faz-19/03b-views-and-filters.md) | done | b6214db |
-| [03c-filters-in-words](steps/faz-19/03c-filters-in-words.md) | done | 5508871 |
-| [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | done | 0f04dda |
-| [05-agent-eval](steps/faz-19/05-agent-eval.md) | done | 2b1c6d0 |
-| [06-phase-19-close](steps/faz-19/06-phase-19-close.md) | pending | |
+| [01-order-and-leftovers](steps/faz-20/01-order-and-leftovers.md) | pending | |
+| [02-people](steps/faz-20/02-people.md) | pending | |
+| [03-as-a-role](steps/faz-20/03-as-a-role.md) | pending | |
+| [04-several-choices](steps/faz-20/04-several-choices.md) | pending | |
+| [05-fewer-steps](steps/faz-20/05-fewer-steps.md) | pending | |
+| [06-phase-20-close](steps/faz-20/06-phase-20-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-19/06-phase-19-close — done (a6e5c19)
+
+- Has: phase-end report 2026-12-23-faz-19-faz-sonu.md, Phase 20 steps in docs/steps/faz-20, nightly 51288853562 green (5 of 5, with the studio script)
+- Next step uses: gaps named in packages/evals/results/README.md (faz-19/05)
+- Decision: D-213
+- Open: release decisions and a try on a real phone → user
 
 ### faz-19/05-agent-eval — done (2b1c6d0)
 
@@ -63,14 +69,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-studio.mjs` (after build and build:app, under a minute)
 - Decision: D-212
 - Open: 52 of the 118 actions are fields; a new object gives every role all rights; roles, options and sums are typed text; people are added with `admin`, not in the app; "1 cards"; total UI code 330.4 of 340 KB
-
-### faz-19/03c-filters-in-words — done (5508871)
-
-- Has: model/conditions.ts (`parseConditions`, `conditionsText`, `condFields`, `refFields`, `condOps`), app/condition-editor.tsx (`ConditionEditor`), used by view filters, page blocks, form rules, row rules, transition `if` and link filters
-- Next step uses: the whole studio; step 04 builds an app only there and lists what still needs YAML
-- Run: npx vitest run packages/ui/src/app/condition-editor.test.tsx packages/ui/src/model/conditions.test.ts
-- Decision: D-211; report measures, computed fields and `set` values stay typed text
-- Open: `or` and sums stay text; a new object gives every role all rights; total UI code 329.6 of 340 KB; a child table test timed out once beside three other jobs, passes in 1.7 s alone
 
 ## Tried and dropped
 - (none)
