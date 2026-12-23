@@ -38,7 +38,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-order-and-leftovers](steps/faz-20/01-order-and-leftovers.md) | pending | |
+| [01-order-and-leftovers](steps/faz-20/01-order-and-leftovers.md) | done | 7167613 |
 | [02-people](steps/faz-20/02-people.md) | pending | |
 | [03-as-a-role](steps/faz-20/03-as-a-role.md) | pending | |
 | [04-several-choices](steps/faz-20/04-several-choices.md) | pending | |
