@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Studio app settings (faz-19/02): the plain keys of app.yaml (name, roles, languages, currency,
+ * company, reading offline) read from the file text and written back as patch ops.
+ */
+import { isMap, isScalar, isSeq, parseDocument } from 'yaml';
+import type { Lang } from '../i18n.js';
+import { labelOps, labelText, type LabelText, type PatchOp } from './object-editor.js';
+
+/** Settings that are one text in the editor; roles and languages as `a, b`. */
+export const APP_SETTINGS = ['description', 'roles', 'languages', 'currency', 'offline'] as const;
+export const COMPANY_SETTINGS = ['name', 'address', 'logo'] as const;
+export type AppSetting = (typeof APP_SETTINGS)[number];
+export type CompanySetting = (typeof COMPANY_SETTINGS)[number];
+
+/** Days `offline: true` stands for. */
+const OFFLINE_DAYS = 7;
+
+export interface AppSettings extends LabelText {
+  /** Text by key, '' when unset; `offline` as days. */
+  settings: Record<AppSetting, string>;
+  company: Record<CompanySetting, string>;
+}
+
+const text = (n: unknown): string =>
+  isScalar(n) && n.value !== null && n.value !== undefined ? String(n.value) : '';
+const list = (n: unknown): string => (isSeq(n) ? n.items.map(text).filter(Boolean).join(', ') : '');
+
+export function appSettings(source: string, lang: Lang = 'en'): AppSettings {
+  const doc = parseDocument(source);
+  const get = (k: string) => doc.get(k, true);
+  const off = get('offline');
+  const company = get('company');
+  return {
+    ...labelText(get('label'), lang),
+    settings: {
+      description: text(get('description')),
+      roles: list(get('roles')),
+      languages: list(get('languages')),
+      currency: text(get('currency')),
+      offline: isMap(off)
+        ? text(off.get('days', true))
+        : text(off) === 'true'
+          ? String(OFFLINE_DAYS)
+          : '',
+    },
+    company: Object.fromEntries(
+      COMPANY_SETTINGS.map((k) => [k, isMap(company) ? text(company.get(k, true)) : '']),
+    ) as Record<CompanySetting, string>,
+  };
+}
+
+/** Ops for one setting ('' removes it), or a one-line problem. */
+export function appOps(
+  cur: AppSettings,
+  key: 'label' | AppSetting,
+  value: string,
+  lang: Lang = 'en',
+): PatchOp[] | string {
+  if (key === 'label') return labelOps('label', cur, value, lang);
+  const v = value.trim();
+  if (key === 'roles' || key === 'languages') {
+    const items = [...new Set(v.split(/[\s,|]+/).filter(Boolean))];
+    if (items.join(', ') === cur.settings[key]) return [];
+    return [items.length ? { at: key, set: items } : { at: key, remove: true }];
+  }
+  if (v === cur.settings[key]) return [];
+  if (!v) return [{ at: key, remove: true }];
+  if (key === 'offline') {
+    if (!/^\d+$/.test(v)) return 'days must be a whole number';
+    return [{ at: key, set: Number(v) === OFFLINE_DAYS ? true : { days: Number(v) } }];
+  }
+  return [{ at: key, set: key === 'currency' ? v.toUpperCase() : v }];
+}
+
+/** Ops for one company line; the company needs a name while it has anything else. */
+export function companyOps(
+  cur: AppSettings,
+  key: CompanySetting,
+  value: string,
+): PatchOp[] | string {
+  const v = value.trim();
+  if (v === cur.company[key]) return [];
+  const others = COMPANY_SETTINGS.filter((k) => k !== key && cur.company[k]);
+  if (!v && !others.length) return [{ at: 'company', remove: true }];
+  if (key === 'name' ? !v : !cur.company.name) return 'the company needs a name';
+  if (!v) return [{ at: `company.${key}`, remove: true }];
+  return cur.company.name
+    ? [{ at: `company.${key}`, set: v }]
+    : [{ at: 'company', set: { [key]: v } }];
+}

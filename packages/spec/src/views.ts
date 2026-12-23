@@ -305,13 +305,13 @@ const objectViewsSchema = z.strictObject({
   object: name,
   views: z.record(z.string(), z.unknown()),
 });
-const appViewsSchema = z.strictObject({
+export const appViewsSchema = z.strictObject({
   menu: z.array(z.strictObject({ group: label.optional(), items: fieldList })).optional(),
   /** Objects without a menu entry: the menu lists every other object it does not name. */
   hidden: z.array(name).optional(),
   pages: z.record(z.string(), z.unknown()).optional(),
 });
-const pageSchema = z.strictObject({
+export const pageSchema = z.strictObject({
   type: z.enum(PAGE_TYPES),
   label: label.optional(),
   icon: z.enum(ICON_NAMES).optional(),

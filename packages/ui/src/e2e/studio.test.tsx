@@ -60,7 +60,7 @@ describe('studio flow over HTTP', () => {
     const form = await screen.findByRole('form', { name: 'New object' });
     await userEvent.type(within(form).getByRole('textbox', { name: 'Object name' }), 'book');
     await userEvent.type(
-      within(form).getByRole('textbox', { name: 'Fields (name:type, ! = required)' }),
+      within(form).getByRole('textbox', { name: 'Fields, optional (name:type, ! = required)' }),
       'title:text!,pages:int',
     );
     await userEvent.click(within(form).getByRole('button', { name: 'Create' }));

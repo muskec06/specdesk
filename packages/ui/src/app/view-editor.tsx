@@ -27,6 +27,7 @@ import {
   reportOps,
   reportSettings,
   sectionOps,
+  viewLabelOps,
   viewRoute,
   type FormSection,
   type KanbanSettings,
@@ -141,6 +142,14 @@ export function ViewEditor({
               <span className="text-muted">{p.hint}</span>
             </p>
           ))}
+          <label className="flex w-64 flex-col gap-1 text-sm" key={`label/${formKey}`}>
+            {t('studio.viewLabel', lang)}
+            <Input
+              defaultValue={current.text.label}
+              placeholder={current.text.labelFallback || current.name}
+              onBlur={(e) => d.add(viewLabelOps(current, e.target.value, lang))}
+            />
+          </label>
           {['list', 'form', 'kanban', 'report'].includes(current.type) ? (
             // Edits wait for the dry run of the last one: settings are read from its text.
             <fieldset disabled={d.pendingCheck} className="contents">

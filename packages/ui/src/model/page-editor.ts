@@ -5,7 +5,7 @@
  */
 import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
 import { label as i18nLabel, type Lang } from '../i18n.js';
-import type { PatchOp } from './object-editor.js';
+import { labelOps, labelText, type LabelText, type PatchOp } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
 export const BLOCK_KINDS = [
@@ -156,7 +156,9 @@ export interface PageInfo {
   type: string;
   label: string;
   labelMap: boolean;
-  /** Page settings as text: columns, subtitle, band, cover, actions (`label | to` lines). */
+  /** The label as written, to edit it in one language. */
+  text: LabelText;
+  /** Page settings as text: icon, columns, subtitle, band, cover, actions (`label | to` lines). */
   settings: Record<string, string>;
   /** Settings whose value is a language map (subtitle, actions.<n>). */
   maps: string[];
@@ -164,7 +166,7 @@ export interface PageInfo {
 }
 
 /** Page settings the editor shows (faz-12/02b). */
-export const PAGE_SETTINGS = ['columns', 'subtitle', 'band', 'cover', 'actions'] as const;
+export const PAGE_SETTINGS = ['icon', 'columns', 'subtitle', 'band', 'cover', 'actions'] as const;
 
 const text = (n: unknown): string =>
   isScalar(n) && n.value !== null && n.value !== undefined ? String(n.value) : '';
@@ -189,7 +191,10 @@ export function pageOf(
   const page = doc.getIn(['pages', name], true);
   if (!isMap(page)) return undefined;
   const rows = rowsOf(page.get('blocks', true), `pages.${name}.blocks`, lang, diagnostics, lc);
-  const settings: Record<string, string> = { columns: text(page.get('columns', true)) };
+  const settings: Record<string, string> = {
+    icon: text(page.get('icon', true)),
+    columns: text(page.get('columns', true)),
+  };
   const maps: string[] = [];
   const header = page.get('header', true);
   if (isMap(header)) {
@@ -207,6 +212,7 @@ export function pageOf(
     type: text(page.get('type', true)),
     label: inLang(lbl, lang) || name,
     labelMap: isMap(lbl),
+    text: labelText(lbl, lang),
     settings,
     maps,
     blocks: rows,
@@ -400,10 +406,11 @@ export function pageOps(
   value: string,
   lang: Lang = 'en',
 ): PatchOp[] | string {
+  if (key === 'label') return labelOps(`pages.${info.name}.label`, info.text, value, lang);
   const v = key === 'actions' ? value.replace(/\s+$/, '') : value.trim();
   if (v === (info.settings[key] ?? '').replace(/\s+$/, '')) return [];
   const page = `pages.${info.name}`;
-  if (key === 'columns') return settingOps(`${page}.columns`, key, v, false, lang);
+  if (key === 'columns' || key === 'icon') return settingOps(`${page}.${key}`, key, v, false, lang);
   const hasHeader = ['subtitle', 'band', 'cover', 'actions'].some((k) => info.settings[k]);
   const left = ['subtitle', 'band', 'cover', 'actions'].filter(
     (k) => k !== key && info.settings[k],

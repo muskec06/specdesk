@@ -37,8 +37,12 @@ export {
   type FilterOp,
 } from './filter.js';
 export {
+  appSchema,
+  FIELD_SCHEMAS,
   FIELD_TYPES,
   HOOK_EVENTS,
+  objectSchema,
+  permissionRuleSchema,
   OPERATIONS,
   LIST_PARAMS,
   RESERVED_FIELD_NAMES,
@@ -53,7 +57,15 @@ export { access, allows, can, readRuleFields, type Access, type RowRule } from '
 export { defaultValue } from './defaults.js';
 export * from './expr.js';
 export * from './compute.js';
-export { BLOCK_KINDS, PAGE_TYPES, VIEW_TYPES } from './views.js';
+export {
+  appViewsSchema,
+  BLOCK_KINDS,
+  BLOCK_SCHEMAS,
+  PAGE_TYPES,
+  pageSchema,
+  VIEW_SCHEMAS,
+  VIEW_TYPES,
+} from './views.js';
 export {
   hooksSummary,
   QUERY_SYNTAX,

@@ -82,7 +82,7 @@ export interface StudioViewModel {
 export function studioFile(kind: StudioKind, name: string): string {
   if (kind === 'object') return `objects/${name}.yaml`;
   if (kind === 'view') return `views/${name}.yaml`;
-  if (kind === 'app' && name === 'theme') return 'app.yaml';
+  if (kind === 'app' && (name === 'theme' || name === 'settings')) return 'app.yaml';
   return 'views/_app.yaml';
 }
 
@@ -131,6 +131,8 @@ export function studioModel(
   for (const p of model.pages ?? []) items.push(item('page', p.name, label(p.label, lang)));
   for (const p of pages)
     if (!model.pages?.some((x) => x.name === p)) items.push(item('page', p, p));
+  if (files.includes('app.yaml'))
+    items.push(item('app', 'settings', lang === 'tr' ? 'Uygulama ayarları' : 'App settings'));
   if (model.menu || files.includes('views/_app.yaml'))
     items.push(item('app', 'menu', lang === 'tr' ? 'Menü' : 'Menu'));
   if (files.includes('app.yaml'))

@@ -39,7 +39,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-leftovers](steps/faz-19/01-leftovers.md) | done | 3fbaf3d |
 | [02-studio-gaps](steps/faz-19/02-studio-gaps.md) | pending | |
-| [03-studio-editors](steps/faz-19/03-studio-editors.md) | pending | |
+| [03a-rules-and-tables](steps/faz-19/03a-rules-and-tables.md) | pending | |
+| [03b-views-and-filters](steps/faz-19/03b-views-and-filters.md) | pending | |
 | [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | pending | |
 | [05-agent-eval](steps/faz-19/05-agent-eval.md) | pending | |
 | [06-phase-19-close](steps/faz-19/06-phase-19-close.md) | pending | |

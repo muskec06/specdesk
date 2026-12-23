@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * What the studio cannot edit (faz-19/02): every key of the spec schemas has a field in the
+ * studio (EDITED) or a reason to stay in YAML (YAML_ONLY, PLANNED). A new key fails here until
+ * it is in one of them.
+ */
+import {
+  appSchema,
+  appViewsSchema,
+  BLOCK_SCHEMAS,
+  FIELD_SCHEMAS,
+  objectSchema,
+  pageSchema,
+  permissionRuleSchema,
+  VIEW_SCHEMAS,
+} from '@specdesk/spec';
+import { describe, expect, it } from 'vitest';
+import { APP_SETTINGS, COMPANY_SETTINGS } from '../model/app-editor.js';
+import { FIELD_TYPES, hasColumn, OBJECT_SETTINGS, settingsOf } from '../model/object-editor.js';
+import { BLOCK_SETTINGS, PAGE_SETTINGS, type BlockKind } from '../model/page-editor.js';
+import { THEME_KEYS } from '../model/theme-editor.js';
+
+/** The parts of a zod schema the walk needs. */
+interface Node {
+  shape?: Record<string, Node>;
+  def?: { type: string; innerType?: Node; options?: Node[]; element?: Node; valueType?: Node };
+}
+
+/** `prefix.key` for every key, through optionals, unions, lists and maps. */
+function keysOf(node: Node, prefix: string): string[] {
+  const d = node.def;
+  if (d?.type === 'object')
+    return Object.entries(node.shape ?? {}).flatMap(([k, v]) => [
+      `${prefix}.${k}`,
+      ...keysOf(v, `${prefix}.${k}`),
+    ]);
+  const inner = [d?.innerType, d?.element, d?.valueType, ...(d?.options ?? [])];
+  return [...new Set(inner.flatMap((n) => (n ? keysOf(n, prefix) : [])))];
+}
+const under = (prefix: string, keys: readonly string[]) => keys.map((k) => `${prefix}.${k}`);
+
+const SPEC = new Set([
+  ...keysOf(appSchema as unknown as Node, 'app'),
+  ...keysOf(appViewsSchema as unknown as Node, 'menu'),
+  ...keysOf(objectSchema as unknown as Node, 'object'),
+  ...keysOf(permissionRuleSchema as unknown as Node, 'permission'),
+  ...keysOf(pageSchema as unknown as Node, 'page'),
+  ...Object.entries(FIELD_SCHEMAS).flatMap(([k, s]) => keysOf(s as unknown as Node, `field.${k}`)),
+  ...Object.entries(VIEW_SCHEMAS).flatMap(([k, s]) => keysOf(s as unknown as Node, `view.${k}`)),
+  ...Object.entries(BLOCK_SCHEMAS).flatMap(([k, s]) => keysOf(s as unknown as Node, `block.${k}`)),
+]);
+
+/** The columns of the field table, and the name kept when a field is renamed. */
+const ROW = ['type', 'label', 'required', 'renamed_from'];
+
+const EDITED = new Set([
+  ...under('app', ['label', ...APP_SETTINGS, 'offline.days', 'company', 'theme']),
+  ...under('app.company', COMPANY_SETTINGS),
+  ...under('app.theme', THEME_KEYS),
+  ...under('menu', ['menu', 'menu.group', 'menu.items', 'pages']),
+  // The name is given when the object or page is made.
+  ...under('object', ['object', 'label', 'title_field', ...OBJECT_SETTINGS]),
+  ...under('object', ['fields', 'permissions', 'workflow']),
+  ...under('object.workflow', ['field', 'initial', 'final', 'transitions']),
+  ...under('object.workflow.transitions', ['from', 'to', 'label', 'roles', 'notify']),
+  ...under('object.workflow.transitions.notify', ['to', 'title']),
+  ...under('permission', ['ops', 'only', 'where']),
+  ...FIELD_TYPES.flatMap((x) =>
+    under(`field.${x}`, [
+      ...ROW,
+      ...(['unique', 'default'] as const).filter((k) => hasColumn(x, k)),
+      ...settingsOf(x),
+    ]),
+  ),
+  ...under('field.select.options', ['value', 'label', 'tone']),
+  ...under('page', ['type', 'label', 'blocks', 'header']),
+  ...PAGE_SETTINGS.map((k) => (k === 'icon' || k === 'columns' ? `page.${k}` : `page.header.${k}`)),
+  ...under('page.header.actions', ['label', 'to']),
+  ...(Object.keys(BLOCK_SETTINGS) as BlockKind[]).flatMap((k) =>
+    under(`block.${k}`, BLOCK_SETTINGS[k]),
+  ),
+  ...under('block.links', ['label', 'to']),
+  'block.gallery.images.src',
+  'block.section.blocks',
+  ...under('block.tabs', ['label', 'blocks']),
+  ...Object.keys(VIEW_SCHEMAS).flatMap((k) => under(`view.${k}`, ['type', 'label'])),
+  ...under('view.list', ['columns', 'sort', 'filter', 'page_size']),
+  ...under('view.form', ['layout']),
+  ...under('view.form.layout', ['section', 'tab', 'columns', 'fields']),
+  ...under('view.kanban', ['group_by', 'card', 'filter']),
+  ...under('view.report', ['filter', 'group_by', 'measures', 'sort', 'totals', 'chart']),
+  ...under('view.report.measures', ['measure', 'label']),
+]);
+
+/** Decided to stay in YAML. A key covers the keys below it. */
+const YAML_ONLY: Record<string, string> = {
+  'app.app': 'the name of the database schema: set once by `specdesk init`',
+  'app.use': 'packages are installed as files or npm modules first',
+  'app.jobs': 'runs a hook, which is code',
+  'app.webhooks': 'needs a secret in the server environment',
+  'object.hooks': 'names code',
+  'object.renamed_from': 'renaming an object also moves its files and every link to it',
+  'object.workflow.transitions.hook': 'names code',
+  'field.attachment.index': 'files are not filtered',
+  'field.attachment.computed': 'files are not computed',
+  'field.attachment.fetch': 'files are not copied',
+  'field.attachment.widget': 'a component for files is written with its developer',
+  'block.component.props': 'the values a component takes are named by its code',
+};
+
+/** Gets an editor in the step named here. */
+const PLANNED: Record<string, string> = {
+  'object.workflow.transitions.if': '03a',
+  'object.workflow.transitions.require': '03a',
+  'object.workflow.transitions.set': '03a',
+  'field.table.fields': '03a',
+  'view.form.rules': '03a',
+  'view.form.related': '03a',
+  'menu.hidden': '03b',
+  'view.kanban.color_by': '03b',
+  'view.kanban.limits': '03b',
+  'view.calendar': '03b',
+  'view.master_detail': '03b',
+  'view.print': '03b',
+  'block.gallery.images.alt': '03b',
+  'block.gallery.images.to': '03b',
+};
+
+const covers = (list: Record<string, string>, key: string) =>
+  Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));
+
+describe('studio coverage of the spec (faz-19/02)', () => {
+  it('has a field, a reason or a step for every key', () => {
+    const missing = [...SPEC].filter(
+      (k) => !EDITED.has(k) && !covers(YAML_ONLY, k) && !covers(PLANNED, k),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('offers nothing the spec does not know', () => {
+    // Blocks that are a text or a list themselves.
+    const whole = ['block.text.text', 'block.links.links'];
+    expect([...EDITED].filter((k) => !SPEC.has(k) && !whole.includes(k))).toEqual([]);
+  });
+
+  it('lists nothing that has a field or is not in the spec', () => {
+    const listed = [...Object.keys(YAML_ONLY), ...Object.keys(PLANNED)];
+    const real = (k: string) => SPEC.has(k) || [...SPEC].some((s) => s.startsWith(`${k}.`));
+    expect(listed.filter((k) => EDITED.has(k) || !real(k))).toEqual([]);
+    expect(Object.keys(YAML_ONLY).filter((k) => covers(PLANNED, k))).toEqual([]);
+  });
+});

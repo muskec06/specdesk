@@ -106,7 +106,7 @@ describe('object editor settings model', () => {
   const row = (n: string) => rows.find((r) => r.name === n)!;
 
   it('reads and edits type settings', () => {
-    expect(row('unit').settings).toEqual({
+    expect(row('unit').settings).toMatchObject({
       options: 'pcs|kg|m|l|h',
       computed: '',
       fetch: '',
@@ -136,7 +136,7 @@ describe('object editor settings model', () => {
       { at: 'fields.item_code.max_length', remove: true },
     ]);
     expect(settingOps(row('item_code'), 'max_length', '40')).toEqual([]);
-    expect(row('image').settings).toEqual({
+    expect(row('image').settings).toMatchObject({
       accept: 'image/png|image/jpeg',
       max_size: '2MB',
       multiple: '',
@@ -409,7 +409,7 @@ describe('object editor screen', () => {
     const form = await screen.findByRole('form', { name: 'New object' });
     await userEvent.type(within(form).getByRole('textbox', { name: 'Object name' }), 'book');
     await userEvent.type(
-      within(form).getByRole('textbox', { name: 'Fields (name:type, ! = required)' }),
+      within(form).getByRole('textbox', { name: 'Fields, optional (name:type, ! = required)' }),
       'title:text!,pages:int',
     );
     await userEvent.click(within(form).getByRole('button', { name: 'Create' }));

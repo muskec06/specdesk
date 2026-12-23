@@ -10,6 +10,7 @@ import { SourceError } from '../model/source.js';
 import { t } from '../i18n.js';
 import { newPageOps, pageNames } from '../model/page-editor.js';
 import { studioModel, type StudioKind, type StudioPlan } from '../model/studio.js';
+import { AppEditor } from './app-editor.js';
 import { useApp } from './context.js';
 import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor, PackageFields } from './object-editor.js';
@@ -149,6 +150,13 @@ export function StudioPage() {
                 <ThemeEditor
                   checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
                 />
+              ) : vm.selected.kind === 'app' &&
+                vm.selected.name === 'settings' &&
+                source.studioFile &&
+                source.studioPatch ? (
+                <AppEditor
+                  checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
+                />
               ) : vm.selected.kind === 'app' && source.studioFile && source.studioPatch ? (
                 <MenuEditor
                   checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
@@ -251,7 +259,7 @@ function NewObject() {
     setBusy(true);
     setError('');
     try {
-      await source.studioCreateObject!(name.trim(), fields.trim());
+      await source.studioCreateObject!(name.trim(), fields.trim() || 'name:text!');
       await client.invalidateQueries({ queryKey: ['studio'] });
       void navigate(`/studio/object/${name.trim()}`);
     } catch (e) {
@@ -282,7 +290,7 @@ function NewObject() {
           className="w-80"
         />
       </label>
-      <Button type="submit" loading={busy} disabled={!name.trim() || !fields.trim()}>
+      <Button type="submit" loading={busy} disabled={!name.trim()}>
         {t('studio.create', lang)}
       </Button>
       {error ? (

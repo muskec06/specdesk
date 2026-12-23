@@ -23,6 +23,7 @@ import {
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
+import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
 import { useStudioDraft } from './studio-draft.js';
 
@@ -120,6 +121,24 @@ function PageSettings({ info, ed }: { info: PageInfo; ed: Editing }) {
       aria-label={name}
       className="flex flex-wrap gap-3 rounded-sd-sm border border-border p-2 text-sm"
     >
+      <label className="flex flex-col gap-1">
+        {t('studio.label', lang)}
+        <Input
+          aria-label={`${name} ${t('studio.label', lang)}`}
+          defaultValue={info.text.label}
+          placeholder={info.text.labelFallback || info.name}
+          onBlur={(e) => set('label', e.target.value)}
+          className="w-48"
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        {t('studio.icon', lang)}
+        <IconSelect
+          label={`${name} ${t('studio.icon', lang)}`}
+          value={info.settings['icon'] ?? ''}
+          onChange={(v) => set('icon', v)}
+        />
+      </label>
       {(['columns', 'band'] as const).map((key) => (
         <label key={key} className="flex flex-col gap-1">
           {key}

@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
-import { Spinner } from '../components/feedback.js';
+import { Badge, Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { label, t } from '../i18n.js';
+import { TONES, type OptionTone } from '@specdesk/spec/browser';
+import { label, t, type MessageKey } from '../i18n.js';
 import {
   FIELD_TYPES,
+  FLAG_SETTINGS,
   addFieldOps,
   editOps,
+  hasColumn,
   headOps,
   moveOps,
   objectFields,
   objectHead,
+  objectSettingOps,
+  optionOps,
+  optionRows,
   removeFieldOps,
   renameOps,
   settingOps,
@@ -23,6 +30,7 @@ import {
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
 import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
+import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
 import { useStudioDraft } from './studio-draft.js';
 
@@ -36,7 +44,15 @@ const PLACEHOLDERS: Record<string, string> = {
   max_size: '5MB',
   read: 'role|role',
   write: 'role|role',
+  sample: 'a|b|c',
+  fetch: 'link.field',
 };
+/** Settings that need a wide input. */
+const WIDE = new Set(['options', 'computed', 'filter', 'accept', 'sample', 'description']);
+
+/** A new select or link is not complete without its setting: show where it goes. */
+const needsSetting = (r: FieldRow) =>
+  (r.type === 'select' && !r.settings['options']) || (r.type === 'link' && !r.settings['to']);
 
 /** Fields and permissions of a package object, read-only (faz-10/05). */
 export function PackageFields({ object, skip = [] }: { object: string; skip?: string[] }) {
@@ -79,8 +95,15 @@ export function ObjectEditor({
   /** The package object this `extend:` file adds to: no label, title or workflow here. */
   extend?: string | undefined;
 }) {
-  const { lang, model } = useApp();
+  const { lang, model, source } = useApp();
   const d = useStudioDraft(path, checked);
+  // Kept here: a line starts over with every change, its open settings should not close.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const files = useQuery({
+    queryKey: ['studio', 'files'],
+    queryFn: () => source.studioFiles!(),
+    enabled: Boolean(source.studioFiles),
+  });
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState<string>('text');
 
@@ -90,7 +113,11 @@ export function ObjectEditor({
   const { rows, error } = objectFields(d.text ?? '', lang, d.diagnostics);
   const head = objectHead(d.text ?? '', lang);
   const saved = new Set(objectFields(d.file.data.text).rows.map((r) => r.name));
-  const targets = model.objects.map((o) => o.name);
+  // New objects are on disk before the running app knows them; `user` is built in.
+  const written = (files.data ?? []).flatMap(
+    (f) => /^objects\/([a-z][a-z0-9_]*)\.yaml$/.exec(f.path)?.[1] ?? [],
+  );
+  const targets = [...new Set([...model.objects.map((o) => o.name), ...written, 'user'])];
   const add = d.add;
   const edit = (row: FieldRow, e: FieldEdit) => add(editOps(row, e, lang));
   const rename = (row: FieldRow, to: string) => add(renameOps(rows, row, to, saved.has(row.name)));
@@ -137,6 +164,34 @@ export function ObjectEditor({
                   ))}
                 </NativeSelect>
               </label>
+              <label className="flex flex-col gap-1 text-sm">
+                {t('studio.icon', lang)}
+                <IconSelect
+                  label={t('studio.icon', lang)}
+                  value={head.settings.icon}
+                  onChange={(v) => add(objectSettingOps(head, 'icon', v))}
+                />
+              </label>
+              {(['naming', 'search', 'description'] as const).map((k) => (
+                <label key={k} className="flex flex-col gap-1 text-sm">
+                  {t(`studio.object.${k}`, lang)}
+                  <Input
+                    defaultValue={head.settings[k]}
+                    placeholder={HEAD_PLACEHOLDERS[k]}
+                    onBlur={(e) => add(objectSettingOps(head, k, e.target.value))}
+                    className="w-56"
+                  />
+                </label>
+              ))}
+              <label className="flex items-center gap-2 py-2 text-sm">
+                <Checkbox
+                  checked={head.settings.comments !== 'false'}
+                  onCheckedChange={(v) =>
+                    add(objectSettingOps(head, 'comments', v === true ? 'true' : 'false'))
+                  }
+                />
+                {t('studio.object.comments', lang)}
+              </label>
             </>
           )}
           <MenuButton item={path.replace(/^objects\/|\.yaml$/g, '')} />
@@ -159,6 +214,8 @@ export function ObjectEditor({
                 key={`${r.name}/${d.version}`}
                 row={r}
                 targets={targets}
+                open={toggled[r.name] ?? needsSetting(r)}
+                onOpen={(o) => setToggled((x) => ({ ...x, [r.name]: o }))}
                 onEdit={edit}
                 onOps={add}
                 onRename={rename}
@@ -175,13 +232,13 @@ export function ObjectEditor({
             onKeyDown={(e) => {
               if (e.key === 'Enter') addField();
             }}
-            className="w-48"
+            className="max-w-48"
           />
           <NativeSelect
             aria-label={t('studio.newType', lang)}
             value={newType}
             onChange={(e) => setNewType(e.target.value)}
-            className="w-36"
+            className="max-w-36"
           >
             {FIELD_TYPES.map((x) => (
               <option key={x} value={x}>
@@ -201,11 +258,69 @@ export function ObjectEditor({
   );
 }
 
+const HEAD_PLACEHOLDERS = { naming: 'PO-{YYYY}-{#####}', search: 'field|field', description: '' };
+
 const TEXT_FORMATS = ['email', 'phone', 'url'];
+
+/** Label and color of every option of a select field (faz-19/02). */
+function OptionsTable({ row, onOps }: { row: FieldRow; onOps: (ops: PatchOp[]) => void }) {
+  const { lang } = useApp();
+  const rows = optionRows(row, lang);
+  if (!rows.length) return null;
+  return (
+    <table className="text-sm" aria-label={`${row.name} ${t('studio.set.options', lang)}`}>
+      <thead>
+        <tr className="text-left text-muted">
+          <th className="py-1 pr-2 font-medium">{t('studio.optionValue', lang)}</th>
+          <th className="py-1 pr-2 font-medium">{t('studio.label', lang)}</th>
+          <th className="py-1 pr-2 font-medium">{t('studio.tone', lang)}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((o, i) => (
+          <tr key={o.value}>
+            <td className="py-1 pr-2 font-mono">{o.value}</td>
+            <td className="py-1 pr-2">
+              <Input
+                aria-label={`${row.name} ${o.value} ${t('studio.label', lang)}`}
+                defaultValue={o.label}
+                placeholder={o.labelFallback}
+                onBlur={(e) => onOps(optionOps(row, i, { label: e.target.value }, lang))}
+                className="w-48"
+              />
+            </td>
+            <td className="py-1 pr-2">
+              <span className="flex items-center gap-2">
+                <NativeSelect
+                  aria-label={`${row.name} ${o.value} ${t('studio.tone', lang)}`}
+                  value={o.tone}
+                  onChange={(e) => onOps(optionOps(row, i, { tone: e.target.value }, lang))}
+                  className="w-36"
+                >
+                  <option value="">{t('studio.toneAuto', lang)}</option>
+                  {TONES.map((x) => (
+                    <option key={x} value={x}>
+                      {t(`studio.tone.${x}`, lang)}
+                    </option>
+                  ))}
+                </NativeSelect>
+                {(TONES as readonly string[]).includes(o.tone) ? (
+                  <Badge tone={o.tone as OptionTone}>{o.label || o.labelFallback}</Badge>
+                ) : null}
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 function FieldLine({
   row,
   targets,
+  open,
+  onOpen,
   onEdit,
   onOps,
   onRename,
@@ -213,12 +328,14 @@ function FieldLine({
   row: FieldRow;
   /** Objects a link may point at. */
   targets: string[];
+  /** Whether the settings below the line show. */
+  open: boolean;
+  onOpen: (open: boolean) => void;
   onEdit: (row: FieldRow, e: FieldEdit) => void;
   onOps: (ops: PatchOp[]) => void;
   onRename: (row: FieldRow, to: string) => void;
 }) {
   const { lang } = useApp();
-  const [open, setOpen] = useState(false);
   const name = (
     k:
       | 'type'
@@ -273,19 +390,23 @@ function FieldLine({
           />
         </td>
         <td className="py-1 pr-2">
-          <Checkbox
-            aria-label={name('unique')}
-            checked={row.unique}
-            onCheckedChange={(v) => onEdit(row, { unique: v === true })}
-          />
+          {row.unique || hasColumn(row.type, 'unique') ? (
+            <Checkbox
+              aria-label={name('unique')}
+              checked={row.unique}
+              onCheckedChange={(v) => onEdit(row, { unique: v === true })}
+            />
+          ) : null}
         </td>
         <td className="py-1 pr-2">
-          <Input
-            aria-label={name('default')}
-            defaultValue={row.default}
-            onBlur={(e) => onEdit(row, { default: e.target.value })}
-            className="w-28 min-w-24"
-          />
+          {row.default || hasColumn(row.type, 'default') ? (
+            <Input
+              aria-label={name('default')}
+              defaultValue={row.default}
+              onBlur={(e) => onEdit(row, { default: e.target.value })}
+              className="w-28 min-w-24"
+            />
+          ) : null}
         </td>
         <td className="flex gap-1 py-1">
           <Button
@@ -293,7 +414,7 @@ function FieldLine({
             size="sm"
             aria-label={name('settings')}
             aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
+            onClick={() => onOpen(!open)}
           >
             {t('studio.settings', lang)}
           </Button>
@@ -338,16 +459,16 @@ function FieldLine({
               </label>
               {settingsOf(row.type).map((k) => (
                 <label key={k} className="flex flex-col gap-1">
-                  {k}
-                  {k === 'multiple' ? (
+                  {t(`studio.set.${k}` as MessageKey, lang)}
+                  {FLAG_SETTINGS.has(k) ? (
                     <NativeSelect
                       aria-label={setting(k)}
                       value={row.settings[k] ?? ''}
                       onChange={(e) => onOps(settingOps(row, k, e.target.value))}
                     >
                       <option value="">—</option>
-                      <option value="true">true</option>
-                      <option value="false">false</option>
+                      <option value="true">{t('value.yes', lang)}</option>
+                      <option value="false">{t('value.no', lang)}</option>
                     </NativeSelect>
                   ) : k === 'format' || k === 'to' ? (
                     <NativeSelect
@@ -375,11 +496,7 @@ function FieldLine({
                       defaultValue={row.settings[k] ?? ''}
                       placeholder={PLACEHOLDERS[k] ?? ''}
                       onBlur={(e) => onOps(settingOps(row, k, e.target.value))}
-                      className={
-                        k === 'options' || k === 'computed' || k === 'filter' || k === 'accept'
-                          ? 'w-64'
-                          : 'w-24'
-                      }
+                      className={WIDE.has(k) ? 'w-64' : 'w-28'}
                     />
                   )}
                 </label>
@@ -389,6 +506,7 @@ function FieldLine({
                   {t('studio.renamedFrom', lang, { name: row.renamedFrom })}
                 </p>
               ) : null}
+              {row.type === 'select' ? <OptionsTable row={row} onOps={onOps} /> : null}
             </div>
           </td>
         </tr>

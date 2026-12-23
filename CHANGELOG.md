@@ -58,6 +58,11 @@ Phase 19 (studio):
 - Long names in child tables use the whole cell; the open and clear buttons come with the mouse or
   the focus.
 - The example apps have an icon, also on iPhones.
+- Studio: a screen for the app settings (name, roles, languages, currency, company, reading offline);
+  icon, record number, searched fields and comments of an object; label and color of every option;
+  sample values and more field settings; label and icon of pages, label of views.
+- Studio: a new object needs only a name, links can point at new objects and at users, and field
+  settings stay open while they are edited.
 
 Phase 18 (mobile):
 

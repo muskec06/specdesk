@@ -20,28 +20,37 @@ export interface PatchOp {
 
 /** Type settings the editor shows, by field type; `computed` and `fetch` apply to all but table. */
 export const TYPE_SETTINGS: Record<string, readonly string[]> = {
-  text: ['max_length', 'format'],
-  int: ['min', 'max'],
-  decimal: ['min', 'max', 'precision', 'scale'],
-  money: ['min', 'max'],
+  text: ['max_length', 'format', 'sample'],
+  longtext: ['sample'],
+  int: ['min', 'max', 'gt', 'lt', 'sample'],
+  decimal: ['min', 'max', 'gt', 'lt', 'precision', 'scale', 'sample'],
+  money: ['min', 'max', 'gt', 'lt', 'sample'],
   select: ['options'],
   link: ['to', 'filter'],
   attachment: ['accept', 'max_size', 'multiple'],
 };
-const COMMON_SETTINGS = ['computed', 'fetch'] as const;
+const COMMON_SETTINGS = ['computed', 'fetch', 'index', 'widget'] as const;
+/** Settings of every type. */
+const SHOW_SETTINGS = ['description', 'readonly', 'hidden'] as const;
 /** Roles that may see and set a field (D-196). */
 const ROLE_SETTINGS = ['read', 'write'] as const;
 /** Settings written as `a|b|c` lists. */
-const LIST_SETTINGS = new Set(['accept', 'read', 'write']);
-const NUMBER_SETTINGS = new Set(['max_length', 'min', 'max', 'precision', 'scale']);
+const LIST_SETTINGS = new Set(['accept', 'read', 'write', 'sample']);
+const NUMBER_SETTINGS = new Set(['max_length', 'min', 'max', 'gt', 'lt', 'precision', 'scale']);
+/** Settings that are true or false. */
+export const FLAG_SETTINGS = new Set(['multiple', 'readonly', 'hidden', 'index']);
+
+/** Whether the spec lets a field of this type have the column's key. */
+export const hasColumn = (type: string, key: 'unique' | 'default'): boolean =>
+  type !== 'table' && !(key === 'default' && (type === 'link' || type === 'attachment'));
 
 /** Settings keys of a field type, in display order. */
 export const settingsOf = (type: string): string[] =>
   type === 'table'
-    ? [...ROLE_SETTINGS]
+    ? [...SHOW_SETTINGS, ...ROLE_SETTINGS]
     : type === 'attachment'
-      ? [...TYPE_SETTINGS['attachment']!, ...ROLE_SETTINGS]
-      : [...(TYPE_SETTINGS[type] ?? []), ...COMMON_SETTINGS, ...ROLE_SETTINGS];
+      ? [...TYPE_SETTINGS['attachment']!, ...SHOW_SETTINGS, ...ROLE_SETTINGS]
+      : [...(TYPE_SETTINGS[type] ?? []), ...COMMON_SETTINGS, ...SHOW_SETTINGS, ...ROLE_SETTINGS];
 
 /** A label as the studio edits it in one language (D-116). */
 export interface LabelText {
@@ -245,12 +254,69 @@ export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] 
         set: v
           .split('|')
           .map((x) => x.trim())
-          .filter(Boolean),
+          .filter(Boolean)
+          .map((x) => (key === 'sample' ? typedDefault(row.type, x) : x)),
       },
     ];
-  if (key === 'multiple' && (v === 'true' || v === 'false')) return [{ at, set: v === 'true' }];
+  if (FLAG_SETTINGS.has(key) && (v === 'true' || v === 'false')) return [{ at, set: v === 'true' }];
   if (NUMBER_SETTINGS.has(key) && /^-?\d+(\.\d+)?$/.test(v)) return [{ at, set: Number(v) }];
   return [{ at, set: v }];
+}
+
+/** An option of a select field as the studio edits it (faz-19/02). */
+export interface OptionRow {
+  value: string;
+  label: string;
+  /** What people see without a label in the language. */
+  labelFallback: string;
+  /** Color meaning (D-203); '' = chosen from the value and the workflow. */
+  tone: string;
+}
+
+type OptionMap = { value: string; label?: string | Record<string, string>; tone?: string };
+const optionMap = (o: unknown): OptionMap =>
+  o !== null && typeof o === 'object' ? (o as OptionMap) : { value: String(o) };
+
+export function optionRows(row: FieldRow, lang: Lang = 'en'): OptionRow[] {
+  return row.optionItems.map((item) => {
+    const o = optionMap(item);
+    const map = typeof o.label === 'object' ? o.label : o.label ? { en: o.label } : {};
+    return {
+      value: optionValue(item),
+      label: map[lang] ?? '',
+      labelFallback: map['en'] ?? Object.values(map)[0] ?? optionValue(item),
+      tone: o.tone ?? '',
+    };
+  });
+}
+
+/** Ops that change option `i`'s label in `lang` or its tone; what is left bare is a plain value. */
+export function optionOps(
+  row: FieldRow,
+  i: number,
+  edit: { label?: string; tone?: string },
+  lang: Lang = 'en',
+): PatchOp[] {
+  const cur = optionRows(row, lang)[i]!;
+  const o = optionMap(row.optionItems[i]);
+  const next: OptionMap = { ...o };
+  if (edit.label !== undefined && edit.label.trim() !== cur.label) {
+    const old = typeof o.label === 'object' ? o.label : o.label ? { en: o.label } : {};
+    const map = Object.fromEntries(
+      Object.entries({ ...old, [lang]: edit.label.trim() }).filter(([, v]) => v),
+    );
+    const keys = Object.keys(map);
+    if (!keys.length) delete next.label;
+    else
+      next.label = keys.length === 1 && map['en'] && typeof o.label !== 'object' ? map['en'] : map;
+  }
+  if (edit.tone !== undefined && edit.tone !== cur.tone) {
+    if (edit.tone) next.tone = edit.tone;
+    else delete next.tone;
+  }
+  if (JSON.stringify(next) === JSON.stringify(o)) return [];
+  const bare = next.label === undefined && next.tone === undefined;
+  return [{ at: `fields.${row.name}.options.${i}`, set: bare ? next.value : next }];
 }
 
 /**
@@ -277,17 +343,48 @@ export const moveOps = (row: FieldRow, by: number): PatchOp[] => [
   { at: `fields.${row.name}`, move: by },
 ];
 
+/** Object settings besides label and title field; `search` as `a|b`, `comments` '' or 'false'. */
+export const OBJECT_SETTINGS = ['icon', 'description', 'naming', 'search', 'comments'] as const;
+export type ObjectSetting = (typeof OBJECT_SETTINGS)[number];
+
 export interface ObjectHead extends LabelText {
   titleField: string;
+  settings: Record<ObjectSetting, string>;
 }
 
-/** The object's label and title field. */
+/** The object's label, title field and settings. */
 export function objectHead(text: string, lang: Lang = 'en'): ObjectHead {
   const doc = parseDocument(text);
   return {
     ...labelText(doc.get('label', true), lang),
     titleField: scalarText(doc.get('title_field', true)),
+    settings: Object.fromEntries(
+      OBJECT_SETTINGS.map((k) => {
+        const v = doc.get(k, true);
+        return [k, isSeq(v) ? (v.toJSON() as unknown[]).map(String).join('|') : scalarText(v)];
+      }),
+    ) as Record<ObjectSetting, string>,
   };
+}
+
+/** Ops for one object setting; comments are on unless the spec says false. */
+export function objectSettingOps(head: ObjectHead, key: ObjectSetting, value: string): PatchOp[] {
+  const v = value.trim();
+  if (v === head.settings[key]) return [];
+  if (!v || (key === 'comments' && v === 'true'))
+    return head.settings[key] ? [{ at: key, remove: true }] : [];
+  if (key === 'comments') return [{ at: key, set: false }];
+  if (key === 'search')
+    return [
+      {
+        at: key,
+        set: v
+          .split('|')
+          .map((x) => x.trim())
+          .filter(Boolean),
+      },
+    ];
+  return [{ at: key, set: v }];
 }
 
 export function headOps(

@@ -5,13 +5,15 @@
  */
 import { LineCounter, isMap, isPair, isScalar, isSeq, parseDocument, type Node } from 'yaml';
 import { label as i18nLabel, type Lang } from '../i18n.js';
-import type { PatchOp } from './object-editor.js';
+import { labelOps, labelText, type LabelText, type PatchOp } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
 export interface ViewRow {
   name: string;
   type: string;
   label: string;
+  /** The label as written, to edit it in one language. */
+  text: LabelText;
   line: number;
   endLine: number;
   problems: StudioDiagnostic[];
@@ -65,6 +67,7 @@ export function objectViews(
       label: isMap(lbl)
         ? i18nLabel(lbl.toJSON() as Record<string, string>, lang)
         : text(lbl) || name,
+      text: labelText(lbl, lang),
       line,
       endLine,
       problems: diagnostics.filter((d) => d.line >= line && d.line <= endLine),
@@ -147,6 +150,10 @@ export function addListViewOps(
   if (views.some((v) => v.name === n)) return `'${n}' already exists`;
   return [{ at: `views.${n}`, set: { type: 'list', columns } }];
 }
+
+/** Ops that set a view's label in one language. */
+export const viewLabelOps = (view: ViewRow, value: string, lang: Lang = 'en'): PatchOp[] =>
+  labelOps(`views.${view.name}.label`, view.text, value, lang);
 
 export const removeViewOps = (name: string): PatchOp[] => [{ at: `views.${name}`, remove: true }];
 

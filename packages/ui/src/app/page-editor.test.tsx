@@ -131,7 +131,7 @@ describe('page editor model', () => {
       `    ! ${line} VW007 unknown block 'lst'`,
     ]);
     expect(renderPage(overview).split('\n')[0]).toMatch(
-      /^page overview: dashboard "Overview" columns=3 subtitle=Orders, requests/,
+      /^page overview: dashboard "Overview" icon=\S+ columns=3 subtitle=Orders, requests/,
     );
   });
 

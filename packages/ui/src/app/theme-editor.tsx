@@ -15,6 +15,7 @@ import { Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { themeOf, themeOps, type ThemeKey } from '../model/theme-editor.js';
+import { CheckList } from './check-list.js';
 import { useApp } from './context.js';
 import { useStudioDraft } from './studio-draft.js';
 
@@ -108,19 +109,7 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
           />
         </label>
       </fieldset>
-      {d.diagnostics.length ? (
-        <ul className="flex flex-col gap-1 text-sm" aria-label={t('studio.check', lang)}>
-          {d.diagnostics.map((x, i) => (
-            <li key={i} className="text-danger">
-              <span className="font-mono">
-                {x.line} {x.code}
-              </span>{' '}
-              {x.message}
-              {x.hint ? <span className="block text-muted">{x.hint}</span> : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <CheckList diagnostics={d.diagnostics} />
       <ThemePreview theme={theme} />
     </section>
   );
