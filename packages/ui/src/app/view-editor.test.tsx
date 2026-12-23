@@ -347,7 +347,7 @@ describe('view editor screen', () => {
       within(views).getByRole('combobox', { name: 'Add column…' }),
       'description',
     );
-    expect(await within(views).findByText('2 unsaved change(s)')).toBeTruthy();
+    expect(await within(views).findByText('2 unsaved changes')).toBeTruthy();
     await waitFor(() =>
       expect(within(views).getByLabelText('Preview').textContent).toBe(
         '/item | item_code, unit, default_supplier, last_price, active, description',
@@ -405,7 +405,7 @@ describe('view editor screen', () => {
       within(s1).getByRole('combobox', { name: 'active Move to…' }),
       'Buying',
     );
-    expect(await within(views).findByText('2 unsaved change(s)')).toBeTruthy();
+    expect(await within(views).findByText('2 unsaved changes')).toBeTruthy();
     await waitFor(() =>
       expect(within(views).getByLabelText('Preview').textContent).toMatch(/^\/item\/@1/),
     );
@@ -419,7 +419,7 @@ describe('view editor screen', () => {
       within(views).getByRole('combobox', { name: 'Section 2 columns' }),
       '1',
     );
-    expect(await within(views).findByText('3 unsaved change(s)')).toBeTruthy();
+    expect(await within(views).findByText('3 unsaved changes')).toBeTruthy();
     await waitFor(() =>
       expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
     );

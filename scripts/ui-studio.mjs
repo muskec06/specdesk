@@ -77,7 +77,8 @@ try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const p = await context.newPage();
     last = p;
-    p.setDefaultTimeout(8_000);
+    // A save waits for the check and the preview: seconds on a busy machine.
+    p.setDefaultTimeout(20_000);
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(`${base}/`);
     await p.getByLabel('Email').fill(email);

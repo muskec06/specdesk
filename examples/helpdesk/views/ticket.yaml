@@ -27,13 +27,13 @@ views:
     label: Unassigned queue
     columns: [record_name, subject, customer, priority, due_at]
     filter: assigned_to[null]=true&status[in]=new,open,waiting
-    sort: -priority_rank,due_at
+    sort: -priority,due_at
   mine:
     type: list
     label: My open tickets
     columns: [record_name, subject, customer, priority, status, due_at]
     filter: assigned_to=$user&status[in]=new,open,waiting
-    sort: -priority_rank,due_at
+    sort: -priority,due_at
   overdue:
     type: list
     label: Overdue
@@ -59,4 +59,4 @@ views:
     label: Most urgent
     columns: [record_name, subject, priority, status, due_at]
     filter: status[in]=new,open,waiting
-    sort: -priority_rank,due_at
+    sort: -priority,due_at

@@ -50,6 +50,15 @@ views:
     group_by: ["a|-b"]
     measures: [sum:qty, count, "sum:qty where kind=move", "count minus kind=out"]
     totals: true
+  kinds:
+    type: report
+    group_by: [kind]
+    measures: [count]
+  kinds_down:
+    type: report
+    group_by: [kind]
+    measures: [count]
+    sort: -kind
 `,
   },
   {
@@ -169,6 +178,19 @@ describe('reports', () => {
     ]);
     // Child rows: the share is of the rows of the table.
     expect((await run(boss, 'shares')).totals).toEqual(['80.0', '50.0', '60.0']);
+  });
+
+  it('puts select groups in the order of their options (D-214)', async () => {
+    // Options: in, out, move. By text, move would come second.
+    const mover: Ctx = { ...boss, tenantId: uuidv7() };
+    for (const kind of ['move', null, 'out', 'in']) await rs.insert(mover, 'move', { kind });
+    const moves = model.objects.find((o) => o.name === 'move')!;
+    const kinds = async (name: string) => {
+      const v = model.views!.find((x) => x.name === name) as ReportViewDef;
+      return ((await runReport(rs, mover, moves, v)) as ReportResult).rows.map((r) => r.keys[0]);
+    };
+    expect(await kinds('kinds')).toEqual(['in', 'out', 'move', null]);
+    expect(await kinds('kinds_down')).toEqual(['move', 'out', 'in', null]);
   });
 
   it('groups and sums child-table rows under the parent rules (faz-10/01)', async () => {

@@ -63,7 +63,7 @@ describe('import dialog', () => {
       'Last priceLast priceskipped (not writable)',
     ]);
     const alert = within(dialog).getByRole('alert');
-    expect(alert.textContent).toContain('2 problem(s); nothing will be written');
+    expect(alert.textContent).toContain('2 problems; nothing will be written');
     expect(alert.textContent).toContain('Line 1 · Colour · IM001');
     expect(alert.textContent).toContain('Line 3 · Code · DV001');
     expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Import' }).disabled).toBe(
@@ -84,7 +84,7 @@ describe('import dialog', () => {
       csv('item_code,item_name\nBOLT,Hex bolt\nNUT,Nut\n'),
     );
     expect((await within(dialog).findByRole('status')).textContent).toBe(
-      '2 row(s) ready: 1 to add, 1 to update',
+      '2 rows ready: 1 to add, 1 to update',
     );
     const run = within(dialog).getByRole('button', { name: 'Import' });
     expect((run as HTMLButtonElement).disabled).toBe(false);

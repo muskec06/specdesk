@@ -142,7 +142,7 @@ try {
       'supplier_name,tax_id,payment_terms_days\nDelta Tools,TR-1001,45\nEcho Metals,TR-1002,30\n',
     ),
   });
-  await dialog.getByText('2 row(s) ready: 2 to add, 0 to update').waitFor();
+  await dialog.getByText('2 rows ready: 2 to add, 0 to update').waitFor();
   await page.screenshot({ path: `${out}/14-import.png` });
   await dialog.getByRole('button', { name: 'Import', exact: true }).click();
   await dialog.getByText('Imported: 2 added, 0 updated').waitFor();

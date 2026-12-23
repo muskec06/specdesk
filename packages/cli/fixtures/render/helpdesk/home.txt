@@ -17,7 +17,7 @@ row: [2] Tickets by priority · [2] Tickets created per week
 | Week of Jan 11, 2027 |     5 |
 row: [4] Most urgent open tickets
 ## Most urgent open tickets
-[list ticket] 5 of 5 · view urgent · sort -priority_rank,due_at
+[list ticket] 5 of 5 · view urgent · sort -priority,due_at
 | Number      | Subject                         | Priority | Status | Due At               |
 | T-2027-0004 | Report export stops halfway     | Urgent   | New    |                      |
 | T-2027-0003 | Printer prints blank pages      | High     | New    | Jan 9, 2027, 9:29 PM |

@@ -1,4 +1,4 @@
-[list ticket] 1 of 1 · view mine · sort -priority_rank,due_at
+[list ticket] 1 of 1 · view mine · sort -priority,due_at
 | Number      | Subject                      | Customer   | Priority | Status | Due At               |
 | T-2027-0005 | New phone does not get email | Nova Print | Normal   | New    | Jan 8, 2027, 1:09 AM |
 actions: new

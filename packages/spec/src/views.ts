@@ -201,6 +201,8 @@ export const BLOCK_SCHEMAS = {
     object: name,
     view: name.optional(),
     filter: query.optional(),
+    /** Instead of the view's own (faz-20/01). */
+    sort: query.optional(),
     limit: z.number().int().min(1).max(50).optional(),
   }),
   links: linkList,
@@ -619,7 +621,7 @@ function checkQuery(
         `unknown filter field '${f}'`,
         // Agents write a whole query here (faz-19/05).
         f === 'sort'
-          ? "a filter has no sort: set 'sort' of a list view; a list block takes it with 'view: <name>'"
+          ? "a filter has no sort: write 'sort: -a,b' beside the filter, in a list view or list block"
           : hintFor(f, fields.keys(), 'fields'),
       );
     else if (!(FILTER_OPS as readonly string[]).includes(op))
@@ -1325,6 +1327,8 @@ function checkBlock(
     return undefined;
   }
   checkQuery(src, [...p, 'filter'], o['filter'] as string | undefined, 'filter', fields);
+  if (kind === 'list')
+    checkQuery(src, [...p, 'sort'], o['sort'] as string | undefined, 'sort', fields);
   if (o.span !== undefined && o.span > columns)
     src.diag('VW012', [...p, 'span'], `span ${o.span} is wider than the ${columns} columns`, {
       hint: `use span 1..${columns}, or raise columns`,
@@ -1337,6 +1341,7 @@ function checkBlock(
   };
   if (o.card === false) out['card'] = false;
   if (o.label !== undefined) out['label'] = i18n(o.label, kind);
+  if (kind === 'list' && o['sort'] !== undefined) out['sort'] = o['sort'];
   for (const k of ['object', 'filter', 'chart', 'group', 'by', 'view', 'limit', 'date', 'period'])
     if (o[k] !== undefined) out[k] = o[k];
   if (kind === 'timeline' || kind === 'progress' || kind === 'compare')

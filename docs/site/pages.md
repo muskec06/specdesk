@@ -39,6 +39,8 @@ pages:
   tablet width; it defaults to `span`, capped at 2.
 - Blocks flow left to right and wrap when the next one does not fit.
 - Text and link blocks always take the full width.
+- A list block shows `limit` records (default 5) with the columns of its `view`; `filter` and
+  `sort` on the block replace those of the view, e.g. `sort: -priority,due_at`.
 - `card: false` drops the frame around a kpi, chart or list block.
 
 ## Data blocks

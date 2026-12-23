@@ -1273,9 +1273,9 @@ export function createRecordService(
         if (!queryable.has(k.field)) {
           throw new DataError(`${object}.${k.field}`, 'DA005', `cannot sort on '${k.field}'`);
         }
-        order.push(
-          sql`${ident(k.field)} ${unsafeRaw(k.dir === 'desc' ? 'DESC' : 'ASC')} NULLS LAST`,
-        );
+        const dir = unsafeRaw(k.dir === 'desc' ? 'DESC' : 'ASC');
+        const f = def.fields.find((x) => x.name === k.field);
+        order.push(sql`${optionRank(f, sql`${ident(k.field)}`)} ${dir} NULLS LAST`);
       }
       const last = sorts[sorts.length - 1]?.dir === 'desc' ? 'DESC' : 'ASC';
       order.push(sql`id ${unsafeRaw(last)}`);
@@ -1451,7 +1451,13 @@ export function createRecordService(
         ? join(keys.map((k, i) => sql`${k} AS ${ident(`sd_k${i}`)}`))
         : sql`NULL::text AS sd_k0`;
       const positions = join(keys.map((_, i) => unsafeRaw(String(i + 1))));
-      const order = join(keys.map((_, i) => sql`${unsafeRaw(String(i + 1))} NULLS LAST`));
+      const order = join(
+        keys.map((key, i) => {
+          const f = groups[i]!.sides ? undefined : fieldDef(groups[i]!.field);
+          const place = sql`${unsafeRaw(String(i + 1))} NULLS LAST`;
+          return f?.type === 'select' ? sql`${optionRank(f, key)} NULLS LAST, ${place}` : place;
+        }),
+      );
       const rows = await guard(o.table, object, () =>
         db.query(sql`SELECT ${keyCols}, ${join(values)} FROM ${from}
           WHERE ${join(where, ' AND ')}
@@ -1470,6 +1476,15 @@ export function createRecordService(
       }));
     },
   };
+}
+
+/**
+ * What a select sorts by (D-214): the place of its value among the options as written, so that
+ * low, normal, high is that order. A value that is none of them has no place: it comes last.
+ */
+function optionRank(f: Field | undefined, col: Sql): Sql {
+  if (f?.type !== 'select' || !f.options) return col;
+  return sql`array_position(${f.options.map((o) => o.value)}::text[], ${col}::text)`;
 }
 
 /** Ranks rows by the first search field: starts with the words, contains them, other. */

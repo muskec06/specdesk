@@ -242,12 +242,12 @@ describe('view types on screen', () => {
     await screen.findByRole('tab', { name: /^slip/ });
     const cols = await enabled(() => screen.getByRole('group', { name: 'Columns of lines' }));
     await userEvent.click(within(cols).getByRole('button', { name: 'price Remove' }));
-    await screen.findByText('2 unsaved change(s)');
+    await screen.findByText('2 unsaved changes');
     await userEvent.click(screen.getByRole('tab', { name: /^board/ }));
     const limit = await enabled(() => screen.getByRole('textbox', { name: 'sent limit' }));
     await userEvent.type(limit, '4');
     await userEvent.tab();
-    await screen.findByText('3 unsaved change(s)');
+    await screen.findByText('3 unsaved changes');
     await save();
     const out = files['views/purchase_order.yaml'];
     expect(printSettings(out, 'slip').tables['lines']).not.toContain('price');

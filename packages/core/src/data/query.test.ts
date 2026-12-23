@@ -177,6 +177,9 @@ describe('list with conditions', () => {
     ['title[like]=50%', ['Nuts 50%']],
     ['sort=-due,title', ['Nuts 50%', 'Bolts', 'Washers', 'Big bolts']],
     ['sort=qty,-title&limit=2&offset=1', ['Bolts', 'Washers']],
+    // A select by the order of its options (open, closed), empty last (D-214).
+    ['sort=status,title', ['Big bolts', 'Bolts', 'Nuts 50%', 'Washers']],
+    ['sort=-status,title', ['Nuts 50%', 'Big bolts', 'Bolts', 'Washers']],
     // q= (faz-16/01): every word, no case; title starts > contains unless sorted.
     ['q=bolt', ['Bolts', 'Big bolts']],
     ['q=BOLT&sort=title', ['Big bolts', 'Bolts']],

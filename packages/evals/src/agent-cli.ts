@@ -8,7 +8,15 @@
  *   call <wd> <tool> '<json>'  call one tool (logged to <wd>/calls.jsonl)
  *   score <wd> [--adapter n] [--tokens n] [--round n] [--out file]   acceptance checks -> result
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   connectTools,
@@ -124,9 +132,15 @@ async function main(argv: string[]): Promise<number> {
     const state = stateOf(wd);
     const task = await findTask(state.task);
     const log = logOf(wd);
-    const { raw, close } = await connectTools(join(wd, 'app'), join(wd, 'db'), task.agent);
-    const checks = await runChecks(task.accept, raw, join(wd, 'app'), join(wd, 'db'));
+    // On a copy: checks insert records, and a second score must not meet those of the first.
+    const copy = join(wd, 'score');
+    rmSync(copy, { recursive: true, force: true });
+    for (const d of ['app', 'db'])
+      if (existsSync(join(wd, d))) cpSync(join(wd, d), join(copy, d), { recursive: true });
+    const { raw, close } = await connectTools(join(copy, 'app'), join(copy, 'db'), task.agent);
+    const checks = await runChecks(task.accept, raw, join(copy, 'app'), join(copy, 'db'));
     await close();
+    rmSync(copy, { recursive: true, force: true });
     const byTool: TaskResult['byTool'] = {};
     for (const l of log) {
       const t = (byTool[l.name] ??= { calls: 0, bytes: 0 });

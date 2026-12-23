@@ -45,14 +45,14 @@ describe('formatValue', () => {
       'Bolt & Co',
     ],
     [f('link', { to: 'supplier' }), '0190a5d6-0000-7c2b-9a1d-1234567890ab', '0190a5d6', '0190a5d6'],
-    [f('attachment'), [{}, {}], '2 file(s)', '2 dosya'],
+    [f('attachment'), [{}, {}], '2 files', '2 dosya'],
     [
       f('attachment'),
       { id: 'f1', name: 'quote.pdf', size: 2048, type: 'application/pdf' },
       'quote.pdf (2 KB)',
       'quote.pdf (2 KB)',
     ],
-    [f('table'), [{}], '1 row(s)', '1 satır'],
+    [f('table'), [{}], '1 row', '1 satır'],
     [f('text'), null, '', ''],
   ])('%#: %s', (field, value, en, tr) => {
     expect(formatValue(field, value, { lang: 'en', currency: 'EUR', titles })).toBe(en);

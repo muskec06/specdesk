@@ -26,7 +26,8 @@ Every record belongs to a tenant: one database serves many companies, and no que
 reach another tenant's rows.
 
 Lists take a small query language: `status=draft`, `qty[gte]=5`, `name[like]=bolt*`,
-`sort=-order_date`. `q=steel bolt` finds records where every word appears in one of the
+`sort=-order_date`. A select sorts by the order of its options: with `[low, normal, high]`,
+`sort=-priority` starts with high. `q=steel bolt` finds records where every word appears in one of the
 object's search fields (no case); without a `sort`, records whose title starts with the
 words come first. The search fields are `search: [fields]` in the object file, by default
 the record name, the title field and the text fields. The same `q=` works on exports,

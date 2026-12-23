@@ -82,6 +82,7 @@ try {
       '/purchase_order?order_date[gte]=2026-01-01&order_date[lt]=2026-04-01&limit=50',
     ],
     ['sort by total', '/purchase_order?sort=-grand_total&limit=50'],
+    ['sort by status (option order)', '/purchase_order?sort=status&limit=50'],
     ['text search', '/purchase_order?notes[like]=*iris*&limit=50'],
     // Search (faz-16/05): five search fields per supplier. The last value is the share of
     // `count` that must match: a search that finds nothing by mistake proves nothing.

@@ -130,7 +130,7 @@ describe('menu editor screen', () => {
       within(g3).getByRole('combobox', { name: 'item Move to…' }),
       'Buying',
     );
-    expect(await within(region).findByText('2 unsaved change(s)')).toBeTruthy();
+    expect(await within(region).findByText('2 unsaved changes')).toBeTruthy();
     await ready(region);
     await userEvent.type(
       within(region).getByRole('textbox', { name: 'New group heading' }),

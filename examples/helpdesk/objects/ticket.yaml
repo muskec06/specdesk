@@ -28,7 +28,6 @@ fields:
   resolution: { type: longtext, write: [ agent, lead ], sample: [ Reset the session and signed in again., Corrected the setting and confirmed with the customer., Fixed in the latest version. ] }
   internal_notes: { type: longtext, read: [ agent, lead ] }
   attachments: { type: attachment, multiple: true, max_size: 10MB }
-  priority_rank: { type: int, readonly: true, label: Urgency, computed: 'if(priority = "urgent", 4, if(priority = "high", 3, if(priority = "normal", 2, 1)))', hidden: true }
   resolve_hours: { type: decimal, label: Hours to resolve, scale: 1, computed: 'hours_between(created_at, resolved_at)' }
   in_time: { type: bool, label: Resolved in time, computed: 'if(resolved_at = null, null, resolved_at <= due_at)' }
 permissions:

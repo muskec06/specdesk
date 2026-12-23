@@ -30,6 +30,16 @@ export interface SortKey {
   desc: boolean;
 }
 
+/** `-a,b` as keys, and back. */
+export const sortKeys = (text: string): SortKey[] =>
+  text
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => ({ field: s.replace(/^-/, ''), desc: s.startsWith('-') }));
+export const sortText = (keys: SortKey[]): string =>
+  keys.map((k) => `${k.desc ? '-' : ''}${k.field}`).join(',');
+
 export interface ListSettings {
   columns: string[];
   sort: SortKey[];
@@ -91,11 +101,7 @@ export function listSettings(source: string, name: string): ListSettings {
   const sort = text(v.get('sort', true));
   return {
     columns: isSeq(cols) ? cols.items.map((c) => text(c)).filter(Boolean) : [],
-    sort: sort
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((s) => ({ field: s.replace(/^-/, ''), desc: s.startsWith('-') })),
+    sort: sortKeys(sort),
     filter: text(v.get('filter', true)),
     pageSize: text(v.get('page_size', true)),
   };
@@ -124,8 +130,8 @@ export function listOps(view: string, cur: ListSettings, next: Partial<ListSetti
         : { at: at(view, 'columns'), remove: true },
     );
   if (next.sort) {
-    const s = next.sort.map((k) => `${k.desc ? '-' : ''}${k.field}`).join(',');
-    const was = cur.sort.map((k) => `${k.desc ? '-' : ''}${k.field}`).join(',');
+    const s = sortText(next.sort);
+    const was = sortText(cur.sort);
     if (s !== was)
       ops.push(s ? { at: at(view, 'sort'), set: s } : { at: at(view, 'sort'), remove: true });
   }

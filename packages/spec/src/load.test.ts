@@ -745,6 +745,11 @@ describe('page layout (faz-12/02)', () => {
       '8 VW013 empty tab',
       '9 VW014 tabs inside a section or tab',
     ]);
+    expect(
+      codes(
+        '    blocks:\n      - list: { object: task, sort: "-titel" }\n      - list: { object: task, sort: title }\n',
+      ).map((d) => d.replace(/^\d+ /, '')),
+    ).toEqual(["VW004 unknown sort field 'titel'"]);
     expect(codes('    grid: 2\n    blocks: [{ list: { object: task } }]\n')[0]).toMatch(
       /^4 SD010 unknown key 'grid'/,
     );
@@ -1095,7 +1100,7 @@ describe('shapes agents get wrong (faz-17/05)', () => {
       },
     ]);
     expect(r.diagnostics.map((d) => `${d.code} ${d.message}; ${d.hint}`)).toEqual([
-      "VW004 unknown filter field 'sort'; a filter has no sort: set 'sort' of a list view; a list block takes it with 'view: <name>'",
+      "VW004 unknown filter field 'sort'; a filter has no sort: write 'sort: -a,b' beside the filter, in a list view or list block",
     ]);
   });
 

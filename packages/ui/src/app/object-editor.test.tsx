@@ -280,7 +280,7 @@ describe('object editor screen', () => {
     setup(files);
     const fields = await screen.findByRole('region', { name: 'Fields' });
     await userEvent.click(within(fields).getByRole('checkbox', { name: 'description Required' }));
-    expect(await within(fields).findByText('1 unsaved change(s)')).toBeTruthy();
+    expect(await within(fields).findByText('1 unsaved change')).toBeTruthy();
     await waitFor(() =>
       expect(
         within(fields)
@@ -329,7 +329,7 @@ describe('object editor screen', () => {
       await within(fields).findByRole('combobox', { name: 'odd Type' }),
       'date',
     );
-    expect(await within(fields).findByText('2 unsaved change(s)')).toBeTruthy();
+    expect(await within(fields).findByText('2 unsaved changes')).toBeTruthy();
     expect(await within(fields).findByText('odd dates are not allowed')).toBeTruthy();
     expect(within(fields).getByText('pick another type')).toBeTruthy();
   });
@@ -346,7 +346,7 @@ describe('object editor screen', () => {
     expect(await within(fields).findByRole('alert')).toBeTruthy();
     await userEvent.click(within(fields).getByRole('button', { name: 'Keep my edits' }));
     await waitFor(() => expect(within(fields).queryByRole('alert')).toBeNull());
-    expect(within(fields).getByText('1 unsaved change(s)')).toBeTruthy();
+    expect(within(fields).getByText('1 unsaved change')).toBeTruthy();
     await waitFor(() =>
       expect(within(fields).getByRole('button', { name: 'Save' })).toHaveProperty(
         'disabled',
@@ -381,7 +381,7 @@ describe('object editor screen', () => {
     await userEvent.clear(label);
     await userEvent.type(label, 'Article');
     await userEvent.tab();
-    expect(await within(fields).findByText('5 unsaved change(s)')).toBeTruthy();
+    expect(await within(fields).findByText('5 unsaved changes')).toBeTruthy();
     await waitFor(() =>
       expect(within(fields).getByRole('button', { name: 'Save' })).toHaveProperty(
         'disabled',

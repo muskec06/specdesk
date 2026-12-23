@@ -193,10 +193,12 @@ function dateKey(v: string, by: string): string {
   return d;
 }
 
+const blank = (v: unknown) => v === undefined || v === null;
 function compare(a: unknown, b: unknown): number {
   if (a === b) return 0;
-  if (a === undefined || a === null) return 1;
-  if (b === undefined || b === null) return -1;
+  if (blank(a)) return 1;
+  if (blank(b)) return -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
   return String(a) < String(b) ? -1 : 1;
 }
 
@@ -358,6 +360,15 @@ export function fakeSource(o: FakeOptions): FakeSource {
   const resolved = (object: string, p: URLSearchParams) => {
     const def = o.model.objects.find((x) => x.name === object);
     return def ? resolveFilter(def, p, { userId: fakeUser.id }) : p;
+  };
+  /** What a field sorts by: a select by the place of its option (D-214). */
+  const ranked = (object: string, field: string) => {
+    const f = o.model.objects.find((x) => x.name === object)?.fields.find((x) => x.name === field);
+    return (r: DocLike): unknown => {
+      if (f?.type !== 'select') return r[field];
+      const at = f.options!.findIndex((x) => x.value === r[field]);
+      return at < 0 ? null : at;
+    };
   };
   const src: FakeSource = {
     search(q: string, limit = 5) {
@@ -563,9 +574,19 @@ export function fakeSource(o: FakeOptions): FakeSource {
         );
       const sort = p.get('sort');
       if (sort) {
-        const desc = sort.startsWith('-');
-        const f = sort.replace(/^-/, '').split(',')[0]!;
-        rows.sort((a, b) => (desc ? -1 : 1) * compare(a[f], b[f]));
+        const keys = sort.split(',').map((k) => ({
+          desc: k.startsWith('-'),
+          rank: ranked(object, k.replace(/^-/, '')),
+        }));
+        rows.sort((a, b) => {
+          for (const { desc, rank } of keys) {
+            const [x, y] = [rank(a), rank(b)];
+            const c = compare(x, y);
+            // Empty values are last in both directions, as in the database.
+            if (c) return desc && !blank(x) && !blank(y) ? -c : c;
+          }
+          return 0;
+        });
       }
       const limit = Number(p.get('limit') ?? 50);
       const offset = Number(p.get('offset') ?? 0);

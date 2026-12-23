@@ -348,7 +348,14 @@ export type Block =
       measure: Measure;
       filter?: string;
     })
-  | (BlockBase & { kind: 'list'; object: string; view?: string; filter?: string; limit?: number })
+  | (BlockBase & {
+      kind: 'list';
+      object: string;
+      view?: string;
+      filter?: string;
+      sort?: string;
+      limit?: number;
+    })
   | (BlockBase & { kind: 'links'; links: { label: I18nText; to: string }[] })
   | (BlockBase & {
       kind: 'timeline';

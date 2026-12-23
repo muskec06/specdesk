@@ -90,10 +90,10 @@ const en = {
   'bulk.transition': 'Run transition',
   'bulk.run': 'Run',
   'bulk.delete': 'Delete selected',
-  'bulk.deleteTitle': 'Delete {n} records?',
+  'bulk.deleteTitle': 'Delete {n} {n|record|records}?',
   'bulk.deleteText': 'The records are removed for everyone. This cannot be undone.',
   'bulk.result': '{done} done, {failed} failed',
-  'board.cards': '{n} cards',
+  'board.cards': '{n} {n|card|cards}',
   'board.card': 'card',
   'board.readonly': 'Cards cannot be moved here: {field} is set by the system.',
   'board.help':
@@ -206,8 +206,8 @@ const en = {
   'import.unknown': 'not in this object',
   'import.skipped': 'skipped (not writable)',
   'import.checking': 'Checking…',
-  'import.ready': '{n} row(s) ready: {i} to add, {u} to update',
-  'import.problems': '{n} problem(s); nothing will be written',
+  'import.ready': '{n} {n|row|rows} ready: {i} to add, {u} to update',
+  'import.problems': '{n} {n|problem|problems}; nothing will be written',
   'import.line': 'Line {line}',
   'import.run': 'Import',
   'import.done': 'Imported: {i} added, {u} updated',
@@ -249,7 +249,7 @@ const en = {
   'activity.unassigned': 'removed the assignment of {name}',
   'activity.someone': 'someone',
   'activity.system': 'System',
-  'activity.rows': '{n} rows',
+  'activity.rows': '{n} {n|row|rows}',
   'activity.proposal_approved': 'approved a proposal',
   'activity.proposal_rejected': 'rejected a proposal',
   'proposal.insert': 'proposed a new record',
@@ -326,8 +326,8 @@ const en = {
   'unit.w': 'weeks',
   'value.yes': 'Yes',
   'value.no': 'No',
-  'value.files': '{n} file(s)',
-  'value.rows': '{n} row(s)',
+  'value.files': '{n} {n|file|files}',
+  'value.rows': '{n} {n|row|rows}',
   'login.title': 'Sign in',
   'login.email': 'Email',
   'login.password': 'Password',
@@ -377,7 +377,7 @@ const en = {
   'studio.page': 'Pages',
   'studio.check': 'Check',
   'studio.ok': 'No problems',
-  'studio.errors': '{n} problem(s)',
+  'studio.errors': '{n} {n|problem|problems}',
   'studio.pick': 'Pick an object, view or page on the left.',
   'studio.file': 'File',
   'studio.soon': 'Editing comes in the next studio steps.',
@@ -397,7 +397,7 @@ const en = {
   'studio.addField': 'Add field',
   'studio.newName': 'New field name',
   'studio.newType': 'New field type',
-  'studio.pending': '{n} unsaved change(s)',
+  'studio.pending': '{n} unsaved {n|change|changes}',
   'studio.discard': 'Discard',
   'studio.saved': 'Saved.',
   'studio.savedErrors': 'Saved, but the spec has problems; see the messages.',
@@ -1396,8 +1396,13 @@ export function t(
   lang: Lang = 'en',
   vars: Record<string, string | number> = {},
 ): string {
-  return MESSAGES[lang][key].replace(/\{(\w+)\}/g, (m, k: string) =>
-    k in vars ? String(vars[k]) : m,
+  // `{n|row|rows}` is the first word for one, else the second.
+  return MESSAGES[lang][key].replace(
+    /\{(\w+)(?:\|([^|}]*)\|([^}]*))?\}/g,
+    (m, k: string, one?: string, more?: string) => {
+      if (!(k in vars)) return m;
+      return one === undefined ? String(vars[k]) : Number(vars[k]) === 1 ? one : more!;
+    },
   );
 }
 

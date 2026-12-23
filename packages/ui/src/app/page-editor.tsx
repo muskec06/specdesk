@@ -24,11 +24,13 @@ import {
   type PageInfo,
 } from '../model/page-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
+import { sortKeys, sortText } from '../model/view-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { DeleteButton } from './delete-button.js';
 import { useApp } from './context.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
+import { SortEditor } from './sort-editor.js';
 import { StudioPreview, useStudioDraft } from './studio-draft.js';
 
 const UNITS = ['', 'day', 'week', 'month', 'quarter', 'year'];
@@ -380,6 +382,16 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
                   value={value}
                   fields={filterFields}
                   onChange={(v) => onSet(key, v)}
+                />
+              );
+            if (key === 'sort')
+              return (
+                <SortEditor
+                  key={key}
+                  name={label}
+                  sort={sortKeys(value)}
+                  fields={filterFields.map((f) => f.name)}
+                  onChange={(v) => onSet(key, sortText(v))}
                 />
               );
             const choices =

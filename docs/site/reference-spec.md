@@ -27,7 +27,7 @@ type-specific keys:
   link: to*, filter
   table: fields*
   attachment: accept, max_size, multiple
-table: fields = map of child fields (no nested table, unique or index); select options: [a, b] or [{value, label, tone}]; tone (color): neutral|accent|success|warning|danger, default by meaning (urgent, approved)
+table: fields = map of child fields (no nested table, unique or index); select options: [a, b] or [{value, label, tone}], in sort order; tone (color): neutral|accent|success|warning|danger, default by meaning
 defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ
 computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today(), hours_between(a,b)
 text format: email|phone|url; title_field: shown for a record in links and titles; search: [fields] for q=
@@ -59,7 +59,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label}]; table.field: child rows; sort: group|measure
 views/_app.yaml: menu: [{group?: label, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>; page home is the start screen
-  blocks: one kind key each, every setting inside it: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, limit} | links: [{label, to}]
+  blocks: one kind key each, every setting inside it: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, sort, limit} | links: [{label, to}]
   timeline: {object, date, fields, filter, limit} | progress: {object, measure, filter, goal: number|measure, goal_filter} | compare: {object, measure, date, period, group} | activity: {object, limit}
   image: {src: assets/x.png | object+field, filter, alt, fit, height, to} | gallery: {images: [{src, alt, to}] | object+field, filter, limit}
   record: {object, id | filter+sort+mine: true, fields, history: N} | {object, form: true, fields}

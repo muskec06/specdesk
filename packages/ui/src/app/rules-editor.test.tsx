@@ -196,7 +196,7 @@ describe('rules and tables on screen', () => {
         initialPath={path}
       />,
     );
-  const settled = (n: number) => screen.findByText(`${n} unsaved change(s)`);
+  const settled = (n: number) => screen.findByText(`${n} unsaved change${n === 1 ? '' : 's'}`);
   const save = async () => {
     const button = screen.getAllByRole('button', { name: 'Save' })[0]!;
     await waitFor(() => expect(button).toHaveProperty('disabled', false));

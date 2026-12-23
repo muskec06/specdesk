@@ -58,7 +58,15 @@ const CONTENT = {
       }),
       'app theme accent',
     ),
-  list: (page) => must(page.locator('[data-widget]').count(), 'status widget in the list'),
+  list: async (page) => {
+    // The heading is there before the rows are.
+    const widget = page.locator('[data-widget]');
+    await widget
+      .first()
+      .waitFor()
+      .catch(() => {});
+    await must(widget.count(), 'status widget in the list');
+  },
   dashboard: (page) =>
     must(page.getByRole('link', { name: 'Activity' }).count(), 'header band actions'),
   page: async (page) => {

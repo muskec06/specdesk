@@ -69,7 +69,7 @@ describe('studio file watch', () => {
     const source = setup(files);
     const fields = await screen.findByRole('region', { name: 'Fields' });
     await userEvent.click(within(fields).getByRole('checkbox', { name: 'active Required' }));
-    expect(await within(fields).findByText('1 unsaved change(s)')).toBeTruthy();
+    expect(await within(fields).findByText('1 unsaved change')).toBeTruthy();
     source.studioExternalWrite!(
       'objects/item.yaml',
       itemYaml.replace('  active:', '  weight: { type: decimal }\n  active:'),
@@ -80,7 +80,7 @@ describe('studio file watch', () => {
     await userEvent.click(within(alert).getByRole('button', { name: 'Take theirs' }));
     expect(await within(fields).findByText('weight', { selector: 'td' })).toBeTruthy();
     await waitFor(() => expect(within(fields).queryByRole('alert')).toBeNull());
-    expect(within(fields).queryByText('1 unsaved change(s)')).toBeNull();
+    expect(within(fields).queryByText('1 unsaved change')).toBeNull();
   });
 });
 

@@ -919,14 +919,15 @@ export async function loadDashboard(
       if (b.kind === 'progress') return await progress(source, model, b, o, title);
       if (b.kind === 'compare') return await compare(source, model, b, o, title);
       if (b.kind === 'record') return await recordBlock(source, model, b, o, title);
-      const query = [b.filter, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');
+      const shown = [b.filter, b.sort && `sort=${b.sort}`].filter(Boolean).join('&');
+      const query = [shown, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');
       const list = await loadListView(source, model, b.object, query, o, b.view ?? 'list');
       return {
         kind: 'list',
         ...cell(b),
         label: title,
         list,
-        href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
+        href: `/${b.object}${shown ? `?${shown}` : ''}`,
       };
     } catch (e) {
       return { kind: 'error', ...cell(b), label: title, lines: errorLines(e) };

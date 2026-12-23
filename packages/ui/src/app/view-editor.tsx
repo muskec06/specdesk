@@ -40,7 +40,6 @@ import {
   type ReportGroupSetting,
   type ReportMeasureSetting,
   type ReportSettings,
-  type SortKey,
   type ViewKind,
 } from '../model/view-editor.js';
 import { condFields, type CondField } from '../model/conditions.js';
@@ -51,6 +50,7 @@ import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
 import { CalendarForm, FieldSelect, PrintForm } from './view-forms.js';
 import { FormRules, RelatedLists } from './form-extras.js';
+import { SortEditor } from './sort-editor.js';
 import { StudioPreview, useStudioDraft } from './studio-draft.js';
 
 /** Fields of `object` as its file has them, with a package's from the served model. */
@@ -320,7 +320,6 @@ function ListForm({
   onOps: (ops: ReturnType<typeof listOps>) => void;
 }) {
   const { lang } = useApp();
-  const setSort = (sort: SortKey[]) => onOps(listOps(view, settings, { sort }));
   return (
     <div className="flex flex-col gap-3 text-sm">
       <FieldList
@@ -330,49 +329,11 @@ function ListForm({
         fields={columns}
         onChange={(next) => onOps(listOps(view, settings, { columns: next }))}
       />
-      <div role="group" aria-label={t('studio.sort', lang)} className="flex flex-col gap-1">
-        <p className="font-medium">{t('studio.sort', lang)}</p>
-        {settings.sort.map((k, i) => (
-          <div key={k.field} className="flex items-center gap-2">
-            <span className="w-40 font-mono">{k.field}</span>
-            <label className="flex items-center gap-1">
-              <Checkbox
-                aria-label={`${k.field} ${t('studio.descending', lang)}`}
-                checked={k.desc}
-                onCheckedChange={(v) =>
-                  setSort(settings.sort.map((x, j) => (j === i ? { ...x, desc: v === true } : x)))
-                }
-              />
-              {t('studio.descending', lang)}
-            </label>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${k.field} ${t('studio.removeSort', lang)}`}
-              onClick={() => setSort(settings.sort.filter((_, j) => j !== i))}
-            >
-              ×
-            </Button>
-          </div>
-        ))}
-        <NativeSelect
-          aria-label={t('studio.addSort', lang)}
-          value=""
-          onChange={(e) =>
-            e.target.value && setSort([...settings.sort, { field: e.target.value, desc: false }])
-          }
-          className="w-56"
-        >
-          <option value="">{t('studio.addSort', lang)}</option>
-          {['record_name', 'created_at', 'updated_at', ...fields]
-            .filter((f) => !settings.sort.some((k) => k.field === f))
-            .map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-        </NativeSelect>
-      </div>
+      <SortEditor
+        sort={settings.sort}
+        fields={fields}
+        onChange={(sort) => onOps(listOps(view, settings, { sort }))}
+      />
       <div className="flex flex-wrap gap-3">
         <ConditionEditor
           label={t('studio.filter', lang)}

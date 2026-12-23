@@ -156,6 +156,14 @@ Phase 17 (third reference app):
   readable without a network for some days; nothing can be saved, and a sign-out clears them. A
   sign-out without a network ends the session once the server answers.
 
+Phase 20 (people and daily use):
+
+- A select sorts by the order of its options, not by their text, in lists, boards, reports, exports
+  and `data`: with `[low, normal, high]`, `sort=-priority` starts with high. Values that are no
+  longer an option come last. A field that only held a rank can go (the helpdesk example lost its own).
+- A `list` block takes `sort`; the studio picks the sort of list and record blocks from the fields.
+- Counts of one read as one: "1 card", "1 row".
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

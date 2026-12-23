@@ -109,6 +109,42 @@ describe('dashboard', () => {
     );
   });
 
+  it('sorts a list block by its own sort, a select by its options (faz-20/01)', async () => {
+    const page: PageDef = {
+      name: 'home',
+      type: 'dashboard',
+      label: { en: 'Home' },
+      columns: 4,
+      blocks: [
+        {
+          kind: 'list',
+          object: 'purchase_order',
+          sort: '-status,record_name',
+          limit: 5,
+          span: 2,
+          spanMd: 2,
+        },
+      ],
+    };
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      records: { purchase_order: orders },
+    });
+    const m = await loadDashboard(source, model, page, { lang: 'en', roles: ['buyer'], now });
+    const [b] = m.blocks;
+    if (b?.kind !== 'list') throw new Error(b?.kind);
+    // Options: draft, sent, …, cancelled.
+    expect(b.list.rows.map((r) => r.cells[0]!.text)).toEqual([
+      'PO-5',
+      'PO-2',
+      'PO-4',
+      'PO-1',
+      'PO-3',
+    ]);
+    expect(b.href).toBe('/purchase_order?sort=-status,record_name');
+  });
+
   it('leaves out blocks of objects the user may not read', async () => {
     const src = source(['buyer']);
     src.records['purchase_request'] = requests;

@@ -206,12 +206,12 @@ describe('permission and workflow screen', () => {
     setup(files, 'purchase_request');
     const perms = await screen.findByRole('region', { name: 'Permissions' });
     await userEvent.click(within(perms).getByRole('checkbox', { name: 'buyer delete' }));
-    expect(await screen.findByText('1 unsaved change(s)')).toBeTruthy();
+    expect(await screen.findByText('1 unsaved change')).toBeTruthy();
     const wf = screen.getByRole('region', { name: 'Workflow' });
     expect(within(wf).getByRole('img', { name: 'State diagram' })).toBeTruthy();
     await ready(wf, 'order role approver');
     await userEvent.click(within(wf).getByRole('checkbox', { name: 'order role approver' }));
-    expect(await screen.findByText('2 unsaved change(s)')).toBeTruthy();
+    expect(await screen.findByText('2 unsaved changes')).toBeTruthy();
     await userEvent.type(within(wf).getByRole('textbox', { name: 'Transition name' }), 'reopen');
     await userEvent.selectOptions(within(wf).getByRole('combobox', { name: 'From' }), 'rejected');
     await userEvent.selectOptions(within(wf).getByRole('combobox', { name: 'To' }), 'draft');

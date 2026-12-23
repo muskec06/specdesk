@@ -48,7 +48,7 @@ const show = (files: Record<string, string>, path: string) => {
   );
 };
 const settled = async (n: number) => {
-  await screen.findByText(`${n} unsaved change(s)`);
+  await screen.findByText(`${n} unsaved change${n === 1 ? '' : 's'}`);
   await waitFor(() =>
     expect(screen.getAllByRole('button', { name: 'Save' })[0]).toHaveProperty('disabled', false),
   );
@@ -123,6 +123,23 @@ describe('condition editor', () => {
       'grand_total > 0 and delivery_date >= order_date',
     );
     expect(o.fields['supplier']!.filter).toBe('active=true&tax_id[null]=false');
+  }, 30_000);
+
+  it('picks the sort of a list block (faz-20/01)', async () => {
+    const files = {
+      'views/_app.yaml':
+        'pages:\n  p:\n    type: page\n    blocks:\n      - list: { object: purchase_order }\n',
+    };
+    show(files, '/studio/page/p');
+    const name = 'Block 1 (list) sort';
+    const box = await screen.findByRole('combobox', { name: `${name}: Sort by…` });
+    await waitFor(() => expect(box.closest('fieldset')).toHaveProperty('disabled', false));
+    await userEvent.selectOptions(box, 'status');
+    await settled(1);
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'status Descending' }));
+    await settled(2);
+    await save();
+    expect(files['views/_app.yaml']).toMatch(/sort: ["']?-status/);
   }, 30_000);
 
   it('sets the filter of a block, with several options and a moving date', async () => {

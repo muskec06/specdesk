@@ -46,7 +46,7 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'span_md',
     'card',
   ],
-  list: ['label', 'object', 'view', 'filter', 'limit', 'span', 'span_md', 'card'],
+  list: ['label', 'object', 'view', 'filter', 'sort', 'limit', 'span', 'span_md', 'card'],
   links: ['links'],
   timeline: ['label', 'object', 'date', 'fields', 'filter', 'limit', 'span', 'span_md', 'card'],
   activity: ['label', 'object', 'limit', 'span', 'span_md', 'card'],

@@ -123,6 +123,13 @@ export function reportQuery(
   };
 }
 
+/** The options of a select, also one of a child table (`lines.kind`). */
+function optionsOf(def: ObjectDef, name: string) {
+  const [first, child] = name.split('.');
+  const f = def.fields.find((x) => x.name === first);
+  return (child ? f?.fields?.find((x) => x.name === child) : f)?.options;
+}
+
 function compare(a: number | string | null, b: number | string | null): number {
   if (a === b) return 0;
   if (a === null) return 1;
@@ -163,9 +170,17 @@ export async function runReport(
       const name = k.replace(/^-/, '');
       const g = view.group_by.findIndex((x) => x.field === name);
       const m = view.measures.findIndex((x) => x.measure === name);
+      const options = g >= 0 ? optionsOf(def, name) : undefined;
       return {
         desc: k.startsWith('-'),
-        get: (r: ReportRow) => (g >= 0 ? r.keys[g]! : r.values[m]!),
+        get: (r: ReportRow) => {
+          if (g < 0) return r.values[m]!;
+          const key = r.keys[g]!;
+          if (!options || key === null) return key;
+          // Like a list (D-214): the order of the options, a value that is none of them last.
+          const at = options.findIndex((o) => o.value === key);
+          return at < 0 ? null : at;
+        },
       };
     });
     rows.sort((a, b) => {
