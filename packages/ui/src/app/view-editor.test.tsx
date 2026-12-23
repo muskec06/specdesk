@@ -5,9 +5,9 @@ import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { objectFields } from '../model/object-editor.js';
 import {
-  addListViewOps,
-  addReportViewOps,
+  newViewOps,
   addSectionOps,
   formLayout,
   kanbanOps,
@@ -91,11 +91,15 @@ describe('view editor model', () => {
     ]);
     expect(listOps('list', cur, { sort: [] })).toEqual([{ at: 'views.list.sort', remove: true }]);
     const { views } = objectViews(viewsYaml);
-    expect(addListViewOps(views, 'cheap', ['item_code'])).toEqual([
-      { at: 'views.cheap', set: { type: 'list', columns: ['item_code'] } },
+    const fieldRows = objectFields(itemYaml).rows.filter((r) => r.type !== 'attachment');
+    expect(newViewOps(views, 'cheap', 'list', fieldRows)).toEqual([
+      {
+        at: 'views.cheap',
+        set: { type: 'list', columns: fieldRows.slice(0, 4).map((r) => r.name) },
+      },
     ]);
-    expect(addListViewOps(views, 'form', [])).toBe("'form' already exists");
-    expect(addListViewOps(views, 'Bad', [])).toMatch(/lower-case/);
+    expect(newViewOps(views, 'form', 'list', [])).toBe("'form' already exists");
+    expect(newViewOps(views, 'Bad', 'list', [])).toMatch(/lower-case/);
     expect(removeViewOps('by_unit')).toEqual([{ at: 'views.by_unit', remove: true }]);
   });
 
@@ -157,6 +161,8 @@ describe('form and kanban editor model', () => {
     expect(formLayout('views: { form: { type: form } }', 'form')).toBeUndefined();
     expect(kanbanSettings(viewsYaml, 'by_unit')).toEqual({
       groupBy: 'unit',
+      colorBy: '',
+      limits: {},
       card: ['item_code', 'default_supplier'],
       filter: 'active=true',
     });
@@ -274,13 +280,20 @@ describe('report editor model', () => {
       measure: 'count',
     });
     const { views } = objectViews(poViews);
-    expect(addReportViewOps(views, 'by_status', 'status')).toEqual([
+    expect(
+      newViewOps(
+        views,
+        'by_status',
+        'report',
+        objectFields('fields: { status: { type: select } }').rows,
+      ),
+    ).toEqual([
       {
         at: 'views.by_status',
         set: { type: 'report', group_by: ['status'], measures: ['count'], totals: true },
       },
     ]);
-    expect(addReportViewOps(views, 'spend', '')).toBe("'spend' already exists");
+    expect(newViewOps(views, 'spend', 'report', [])).toBe("'spend' already exists");
     expect(
       renderViews(
         'purchase_order',
@@ -361,11 +374,8 @@ describe('view editor screen', () => {
     const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
     setup(files);
     const views = await screen.findByRole('region', { name: 'Views' });
-    await userEvent.type(
-      within(views).getByRole('textbox', { name: 'New list view name' }),
-      'cheap',
-    );
-    await userEvent.click(within(views).getByRole('button', { name: 'Add list view' }));
+    await userEvent.type(within(views).getByRole('textbox', { name: 'New view name' }), 'cheap');
+    await userEvent.click(within(views).getByRole('button', { name: 'Add view' }));
     expect(await within(views).findByRole('tab', { name: /cheap/ })).toBeTruthy();
     await ready(views);
     await userEvent.selectOptions(
@@ -435,7 +445,11 @@ describe('view editor screen', () => {
     await waitFor(() =>
       expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
     );
-    expect(within(views).getByLabelText('Preview').textContent).toMatch(/^\/item\/views\/by_unit/);
+    await waitFor(() =>
+      expect(within(views).getByLabelText('Preview').textContent).toMatch(
+        /^\/item\/views\/by_unit/,
+      ),
+    );
     await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
     expect(await within(views).findByText('Saved.')).toBeTruthy();
     expect(kanbanSettings(files['views/item.yaml'], 'by_unit').card).toEqual(['item_code']);
@@ -469,11 +483,12 @@ describe('view editor screen', () => {
     const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
     setup(files);
     const views = await screen.findByRole('region', { name: 'Views' });
-    await userEvent.type(
-      within(views).getByRole('textbox', { name: 'New list view name' }),
-      'prices',
+    await userEvent.type(within(views).getByRole('textbox', { name: 'New view name' }), 'prices');
+    await userEvent.selectOptions(
+      within(views).getByRole('combobox', { name: 'New view type' }),
+      'Report',
     );
-    await userEvent.click(within(views).getByRole('button', { name: 'Add report' }));
+    await userEvent.click(within(views).getByRole('button', { name: 'Add view' }));
     expect(await within(views).findByRole('tab', { name: /prices \(report\)/ })).toBeTruthy();
     await ready(views, 'Chart');
     expect(within(views).getByRole('combobox', { name: 'Group 1' })).toHaveProperty(

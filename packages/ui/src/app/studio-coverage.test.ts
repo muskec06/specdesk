@@ -57,7 +57,7 @@ const EDITED = new Set([
   ...under('app', ['label', ...APP_SETTINGS, 'offline.days', 'company', 'theme']),
   ...under('app.company', COMPANY_SETTINGS),
   ...under('app.theme', THEME_KEYS),
-  ...under('menu', ['menu', 'menu.group', 'menu.items', 'pages']),
+  ...under('menu', ['menu', 'menu.group', 'menu.items', 'hidden', 'pages']),
   // The name is given when the object or page is made.
   ...under('object', ['object', 'label', 'title_field', ...OBJECT_SETTINGS]),
   ...under('object', ['fields', 'permissions', 'workflow']),
@@ -91,7 +91,7 @@ const EDITED = new Set([
     under(`block.${k}`, BLOCK_SETTINGS[k]),
   ),
   ...under('block.links', ['label', 'to']),
-  'block.gallery.images.src',
+  ...under('block.gallery.images', ['src', 'alt', 'to']),
   'block.section.blocks',
   ...under('block.tabs', ['label', 'blocks']),
   ...Object.keys(VIEW_SCHEMAS).flatMap((k) => under(`view.${k}`, ['type', 'label'])),
@@ -100,7 +100,11 @@ const EDITED = new Set([
   ...under('view.form.rules', ['show_if', 'require_if']),
   ...under('view.form.related', ['object', 'link_field', 'match', 'columns', 'sort']),
   ...under('view.form.layout', ['section', 'tab', 'columns', 'fields']),
-  ...under('view.kanban', ['group_by', 'card', 'filter']),
+  ...under('view.kanban', ['group_by', 'color_by', 'card', 'filter', 'limits']),
+  ...under('view.calendar', ['date_field', 'end_field', 'color_by', 'filter']),
+  ...under('view.master_detail', ['columns', 'sort', 'filter']),
+  ...under('view.print', ['title', 'header', 'sections', 'tables', 'totals', 'footer']),
+  ...under('view.print.sections', ['label', 'fields']),
   ...under('view.report', ['filter', 'group_by', 'measures', 'sort', 'totals', 'chart']),
   ...under('view.report.measures', ['measure', 'label']),
 ]);
@@ -122,16 +126,7 @@ const YAML_ONLY: Record<string, string> = {
 };
 
 /** Gets an editor in the step named here. */
-const PLANNED: Record<string, string> = {
-  'menu.hidden': '03b',
-  'view.kanban.color_by': '03b',
-  'view.kanban.limits': '03b',
-  'view.calendar': '03b',
-  'view.master_detail': '03b',
-  'view.print': '03b',
-  'block.gallery.images.alt': '03b',
-  'block.gallery.images.to': '03b',
-};
+const PLANNED: Record<string, string> = {};
 
 const covers = (list: Record<string, string>, key: string) =>
   Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));

@@ -36,7 +36,7 @@ import {
   workflowOf,
   kanbanOps,
   kanbanSettings,
-  addReportViewOps,
+  newViewOps,
   objectViews,
   reportOps,
   reportSettings,
@@ -326,7 +326,10 @@ describe('form and kanban editor writes', () => {
       ...(sectionOps('form', 2, layout[2]!, { kind: 'section' }) as PatchOp[]),
       ...(moveFieldOps('form', layout, 'active', 0, 1) as PatchOp[]),
       ...(addSectionOps('form', layout, 'tab', 'Notes', 'description') as PatchOp[]),
-      ...kanbanOps('by_unit', board, { card: ['item_name', 'last_price'], filter: '' }),
+      ...(kanbanOps('by_unit', board, {
+        card: ['item_name', 'last_price'],
+        filter: '',
+      }) as PatchOp[]),
     ];
     const r = await be.patch(path, ops, { dryRun: false, base: tagOf(original) });
     expect(r.ok).toBe(true);
@@ -367,7 +370,12 @@ describe('report editor writes', () => {
         measures: [...cur.measures, { measure: 'avg:grand_total', label: 'Average' }],
         sort: '-sum:grand_total',
       }),
-      ...(addReportViewOps(objectViews(original).views, 'by_status', 'status') as PatchOp[]),
+      ...(newViewOps(
+        objectViews(original).views,
+        'by_status',
+        'report',
+        objectFields('fields: { status: { type: select } }').rows,
+      ) as PatchOp[]),
     ];
     const preview = await call('POST', '/preview', {
       path,

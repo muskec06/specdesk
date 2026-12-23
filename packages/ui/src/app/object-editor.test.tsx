@@ -415,7 +415,8 @@ describe('object editor screen', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Create' }));
     const fields = await screen.findByRole('region', { name: 'Fields' });
     expect(within(fields).getByText('title', { selector: 'td' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'book' })).toBeTruthy();
+    // One for its fields, one for its views.
+    expect(screen.getAllByRole('link', { name: 'book' })).toHaveLength(2);
     expect(files['objects/book.yaml']).toMatch(/title: \{ type: text, required: true \}/);
   });
 });

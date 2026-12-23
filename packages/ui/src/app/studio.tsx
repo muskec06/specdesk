@@ -17,7 +17,7 @@ import { ObjectEditor, PackageFields } from './object-editor.js';
 import { PageEditor } from './page-editor.js';
 import { SourceEditor } from './source-editor.js';
 import { ThemeEditor } from './theme-editor.js';
-import { ViewEditor } from './view-editor.js';
+import { FirstViews, ViewEditor } from './view-editor.js';
 
 const KINDS: StudioKind[] = ['object', 'view', 'page', 'app'];
 
@@ -167,6 +167,15 @@ export function StudioPage() {
                   path={vm.selected.file}
                   page={vm.selected.name}
                   checked={q.data.diagnostics.filter((d) => d.file === vm.selected!.file)}
+                />
+              ) : vm.selected.kind === 'view' &&
+                source.studioWrite &&
+                files.data &&
+                !files.data.some((f) => f.path === vm.selected!.file) ? (
+                <FirstViews
+                  key={vm.selected.file}
+                  path={vm.selected.file}
+                  object={vm.selected.name}
                 />
               ) : vm.selected.kind === 'view' && source.studioFile && source.studioPatch ? (
                 <ViewEditor

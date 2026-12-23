@@ -141,6 +141,8 @@ export interface BlockRow {
   children?: BlockRow[];
   /** Tabs of a tabs block. */
   tabs?: TabRow[];
+  /** Pictures of a gallery of assets. */
+  images?: GalleryImage[];
 }
 
 export interface TabRow {
@@ -290,7 +292,13 @@ function rowsOf(
     } else if (kind && isMap(body)) {
       for (const key of BLOCK_SETTINGS[kind]) {
         const v = body.get(key, true);
-        // Gallery assets: one src per line (alt and to stay in the YAML).
+        if (key === 'images' && isSeq(v))
+          row.images = v.items.map((i) => ({
+            src: isMap(i) ? text(i.get('src', true)) : '',
+            alt: labelText(isMap(i) ? i.get('alt', true) : undefined, lang),
+            to: isMap(i) ? text(i.get('to', true)) : '',
+          }));
+        // Gallery assets: one src per line; the rest is in `images`.
         settings[key] =
           key === 'images' && isSeq(v)
             ? v.items.map((i) => (isMap(i) ? text(i.get('src', true)) : '')).join('\n')
@@ -346,6 +354,31 @@ export function blockOps(
   if (key === 'images')
     return imageOps(`${row.path}.${row.kind}.images`, row.settings[key] ?? '', v);
   return settingOps(`${row.path}.${row.kind}.${key}`, key, v, row.maps.includes(key), lang);
+}
+
+/** A gallery picture's text and link (faz-19/03b). */
+export interface GalleryImage {
+  src: string;
+  alt: LabelText;
+  to: string;
+}
+
+/** Ops that change the text (in `lang`) or the link of picture `i`. */
+export function pictureOps(
+  row: BlockRow,
+  i: number,
+  next: { alt?: string; to?: string },
+  lang: Lang = 'en',
+): PatchOp[] {
+  const cur = row.images![i]!;
+  const at = `${row.path}.gallery.images.${i}`;
+  const to = next.to?.trim();
+  return [
+    ...(next.alt === undefined ? [] : labelOps(`${at}.alt`, cur.alt, next.alt, lang)),
+    ...(to === undefined || to === cur.to
+      ? []
+      : [to ? { at: `${at}.to`, set: to } : { at: `${at}.to`, remove: true }]),
+  ];
 }
 
 /** Gallery assets, one src per line: entries keep their alt and to by position. */

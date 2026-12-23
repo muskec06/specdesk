@@ -170,3 +170,57 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
     bar,
   };
 }
+
+/** How long the studio waits after an edit before it asks for a new preview. */
+export const previewDelay = { ms: 250 };
+
+/**
+ * Text preview of `route` with the draft's edits. A preview renders the whole screen on the
+ * server, so only one runs at a time and edits made meanwhile share the next one (faz-19/03b).
+ */
+export function StudioPreview({
+  path,
+  d,
+  route,
+}: {
+  path: string;
+  d: StudioDraft;
+  route: string | undefined;
+}) {
+  const { source, lang } = useApp();
+  const tag = d.file.data?.tag;
+  const want = tag && route ? { tag, ops: d.ops, route } : undefined;
+  const [asked, setAsked] = useState(want);
+  const preview = useQuery({
+    queryKey: ['studio', 'preview', path, asked?.tag, JSON.stringify(asked?.ops), asked?.route],
+    queryFn: () => source.studioPreview!(path, asked!.ops, asked!.route),
+    enabled: Boolean(asked && source.studioPreview),
+    // The text before the edit stays while its successor renders; another screen's does not.
+    placeholderData: (prev, was) => (was?.queryKey[5] === asked?.route ? prev : undefined),
+  });
+  const key = JSON.stringify(want);
+  const due = key !== JSON.stringify(asked) && !d.pendingCheck && !preview.isFetching;
+  useEffect(() => {
+    if (!due) return;
+    const timer = setTimeout(
+      () => setAsked(key ? (JSON.parse(key) as typeof want) : undefined),
+      previewDelay.ms,
+    );
+    return () => clearTimeout(timer);
+  }, [due, key]);
+  if (!route || !source.studioPreview) return null;
+  const shown = asked?.route === route ? preview : undefined;
+  return (
+    <figure className="flex flex-col gap-1">
+      <figcaption className="text-sm font-medium">
+        {t('studio.preview', lang)} <code className="text-muted">{route}</code>
+      </figcaption>
+      <pre
+        aria-label={t('studio.preview', lang)}
+        className="overflow-auto rounded-sd-sm bg-surface-2 p-2 text-xs"
+      >
+        {shown?.data?.text ?? (shown?.isError ? String(shown.error) : '…')}
+      </pre>
+    </figure>
+  );
+}

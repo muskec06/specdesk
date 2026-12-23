@@ -65,6 +65,10 @@ Phase 19 (studio):
   settings stay open while they are edited.
 - Studio: columns of child tables; what a transition needs (`if`, `require`) and writes (`set`); form
   rules and related lists, offered from the links there are. A new workflow makes its field read-only.
+- Studio: every object can have views, also one without a views file, and every view type can be added
+  and edited: board (colors, limits), calendar, list with record and print included. The menu offers
+  named views and hides objects; gallery pictures get a text and a link.
+- Studio: quick edits share one preview, so Save no longer waits for the previews of earlier edits.
 - Input boxes with a set width keep it instead of filling the line.
 
 Phase 18 (mobile):

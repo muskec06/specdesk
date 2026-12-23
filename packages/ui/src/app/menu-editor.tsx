@@ -3,11 +3,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
-import { Input, NativeSelect } from '../components/fields.js';
+import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n.js';
 import {
   addGroupOps,
   groupOps,
+  hiddenOf,
+  hiddenOps,
   menuChoices,
   menuOf,
   moveGroupOps,
@@ -35,8 +37,12 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
   const choices = menuChoices(
     model.objects.map((o) => o.name),
     pageNames(d.text ?? ''),
+    model.views,
   );
+  const hidden = hiddenOf(d.text ?? '');
+  const objects = model.objects.map((o) => o.name);
   const placed = new Set(menu?.flatMap((g) => g.items) ?? []);
+  const off = objects.filter((o) => !placed.has(o) || hidden.includes(o));
 
   return (
     <section aria-label={t('studio.menu', lang)} className="flex flex-col gap-3">
@@ -159,7 +165,7 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
                 >
                   <option value="">{t('studio.addItem', lang)}</option>
                   {choices
-                    .filter((c) => !placed.has(c))
+                    .filter((c) => !placed.has(c) && !hidden.includes(c))
                     .map((c) => (
                       <option key={c} value={c}>
                         {c}
@@ -189,11 +195,13 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
             className="w-48"
           >
             <option value="">{t('studio.newGroupItem', lang)}</option>
-            {choices.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
+            {choices
+              .filter((c) => !hidden.includes(c))
+              .map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
           </NativeSelect>
           <Button
             variant="secondary"
@@ -210,6 +218,28 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
             {t('studio.addGroup', lang)}
           </Button>
         </div>
+        {off.length ? (
+          <div
+            role="group"
+            aria-label={t('studio.hiddenObjects', lang)}
+            className="flex flex-col gap-1 text-sm"
+          >
+            <p className="font-medium">{t('studio.hiddenObjects', lang)}</p>
+            <p className="text-muted">{t('studio.hiddenHint', lang)}</p>
+            <div className="flex flex-wrap gap-3">
+              {off.map((o) => (
+                <label key={o} className="flex items-center gap-1">
+                  <Checkbox
+                    aria-label={`${o} ${t('studio.set.hidden', lang)}`}
+                    checked={hidden.includes(o)}
+                    onCheckedChange={(v) => d.add(hiddenOps(hidden, o, v === true))}
+                  />
+                  <span className="font-mono">{o}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </fieldset>
     </section>
   );
@@ -230,7 +260,7 @@ export function MenuButton({ item, draft }: { item: string; draft?: StudioDraft 
   });
   const text = draft ? draft.text : file.data?.text;
   if (text === undefined) return null;
-  const ops: PatchOp[] = putOnMenuOps(menuOf(text), item);
+  const ops: PatchOp[] = putOnMenuOps(menuOf(text), item, hiddenOf(text));
   if (!ops.length) return null;
   const put = async () => {
     if (draft) return draft.add(ops);

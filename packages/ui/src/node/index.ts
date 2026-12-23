@@ -126,8 +126,7 @@ export {
   type PatchOp,
 } from '../model/object-editor.js';
 export {
-  addListViewOps,
-  addReportViewOps,
+  newViewOps,
   addSectionOps,
   formLayout,
   kanbanOps,
@@ -202,6 +201,7 @@ export {
   menuOf,
   moveGroupOps,
   moveItemOps,
+  hiddenOf,
   putOnMenuOps,
   removeGroupOps,
   renderMenu,

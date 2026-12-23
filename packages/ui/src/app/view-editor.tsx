@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t, type MessageKey } from '../i18n.js';
-import { objectFields } from '../model/object-editor.js';
+import { modelRows, objectFields } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import {
-  addListViewOps,
-  addReportViewOps,
   addSectionOps,
   formLayout,
   formRules,
@@ -21,6 +19,8 @@ import {
   moveFieldOps,
   moveSectionOps,
   newLayoutOps,
+  newViewOps,
+  newViewsFile,
   objectViews,
   removeSectionOps,
   removeViewOps,
@@ -31,6 +31,9 @@ import {
   sectionOps,
   viewLabelOps,
   viewRoute,
+  VIEW_KINDS,
+  calendarSettings,
+  printSettings,
   type FormSection,
   type KanbanSettings,
   type ListSettings,
@@ -38,12 +41,71 @@ import {
   type ReportMeasureSetting,
   type ReportSettings,
   type SortKey,
+  type ViewKind,
 } from '../model/view-editor.js';
-import type { PatchOp } from '../model/object-editor.js';
+import type { FieldRow, PatchOp } from '../model/object-editor.js';
+import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
+import { CalendarForm, FieldSelect, PrintForm } from './view-forms.js';
 import { FormRules, RelatedLists } from './form-extras.js';
-import { useStudioDraft } from './studio-draft.js';
+import { StudioPreview, useStudioDraft } from './studio-draft.js';
+
+/** Fields of `object` as its file has them, with a package's from the served model. */
+function useObjectRows(object: string): FieldRow[] {
+  const { source, lang, model } = useApp();
+  const file = useQuery({
+    queryKey: ['studio', 'file', `objects/${object}.yaml`],
+    queryFn: () => source.studioFile!(`objects/${object}.yaml`),
+    retry: false,
+  });
+  if (file.isPending) return [];
+  const text = file.data?.text ?? '';
+  const own = objectFields(text, lang).rows;
+  if (text && !/^extend:/m.test(text)) return own;
+  const def = model.objects.find((o) => o.name === object);
+  const names = new Set(own.map((r) => r.name));
+  return [...(def ? modelRows(def, lang).filter((r) => !names.has(r.name)) : []), ...own];
+}
+
+/** An object without a views file (faz-19/03b): the app shows its list and form by default. */
+export function FirstViews({ path, object }: { path: string; object: string }) {
+  const { source, lang, model, reloadModel } = useApp();
+  const client = useQueryClient();
+  const rows = useObjectRows(object);
+  const [error, setError] = useState('');
+  // A package may bring a view of that name (VW005).
+  const taken = model.views?.some((v) => v.object === object && v.name === 'list');
+  const name = taken ? 'app_list' : 'list';
+  const start = async () => {
+    setError('');
+    try {
+      // The empty tag: only when nobody made the file meanwhile.
+      await source.studioWrite!(path, newViewsFile(object, rows, name), {
+        dryRun: false,
+        base: '',
+      });
+      await reloadModel();
+      await client.invalidateQueries({ queryKey: ['studio'] });
+    } catch (e) {
+      setError(e instanceof SourceError ? (e.issues[0]?.message ?? e.message) : String(e));
+    }
+  };
+  return (
+    <section aria-label={t('studio.views', lang)} className="flex flex-col items-start gap-3">
+      <h3 className="font-semibold">{t('studio.views', lang)}</h3>
+      <p className="text-sm text-muted">{t('studio.noViews', lang)}</p>
+      <Button variant="secondary" disabled={!rows.length} onClick={() => void start()}>
+        {t('studio.startViews', lang)}
+      </Button>
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+    </section>
+  );
+}
 
 /** Views of one object (Phase 7/04a): list view settings and a text preview with sample data. */
 export function ViewEditor({
@@ -55,29 +117,21 @@ export function ViewEditor({
   object: string;
   checked: StudioDiagnostic[];
 }) {
-  const { source, lang } = useApp();
+  const { lang } = useApp();
   const d = useStudioDraft(path, checked);
   const [picked, setPicked] = useState<string | undefined>();
   const [newView, setNewView] = useState('');
-  const objectFile = useQuery({
-    queryKey: ['studio', 'file', `objects/${object}.yaml`],
-    queryFn: () => source.studioFile!(`objects/${object}.yaml`),
-  });
+  const [newType, setNewType] = useState<ViewKind>('list');
+  const rows = useObjectRows(object);
   const { views, error } = objectViews(d.text ?? '', lang, d.diagnostics);
   const current = views.find((v) => v.name === picked) ?? views.find((v) => v.type === 'list');
   const route = current ? viewRoute(object, current.name, current.type) : undefined;
-  const preview = useQuery({
-    queryKey: ['studio', 'preview', path, d.file.data?.tag, JSON.stringify(d.ops), route],
-    queryFn: () => source.studioPreview!(path, d.ops, route!),
-    enabled: Boolean(route && source.studioPreview && d.file.data),
-    placeholderData: (prev) => prev,
-  });
 
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
-  const rows = objectFields(objectFile.data?.text ?? '').rows;
   const fields = rows.map((r) => r.name);
-  const selects = rows.filter((r) => r.type === 'select').map((r) => r.name);
+  const shown = ['record_name', ...fields, 'created_at'];
+  const selects = rows.filter((r) => r.type === 'select');
   const formKey = current ? `${current.name}/${d.version}` : '';
 
   return (
@@ -106,12 +160,24 @@ export function ViewEditor({
           onChange={(e) => setNewView(e.target.value)}
           className="w-36"
         />
+        <NativeSelect
+          aria-label={t('studio.newViewType', lang)}
+          value={newType}
+          onChange={(e) => setNewType(e.target.value as ViewKind)}
+          className="w-44"
+        >
+          {VIEW_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {t(`studio.viewType.${k}`, lang)}
+            </option>
+          ))}
+        </NativeSelect>
         <Button
           variant="secondary"
           size="sm"
           disabled={!newView.trim()}
           onClick={() => {
-            const r = addListViewOps(views, newView, fields.slice(0, 4));
+            const r = newViewOps(views, newView, newType, rows);
             d.add(r);
             if (typeof r !== 'string') {
               setPicked(newView.trim());
@@ -120,22 +186,6 @@ export function ViewEditor({
           }}
         >
           {t('studio.addView', lang)}
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!newView.trim()}
-          onClick={() => {
-            const group = rows.find((r) => r.type === 'select' || r.type === 'link')?.name ?? '';
-            const r = addReportViewOps(views, newView, group);
-            d.add(r);
-            if (typeof r !== 'string') {
-              setPicked(newView.trim());
-              setNewView('');
-            }
-          }}
-        >
-          {t('studio.addReport', lang)}
         </Button>
       </div>
       {current ? (
@@ -154,15 +204,17 @@ export function ViewEditor({
               onBlur={(e) => d.add(viewLabelOps(current, e.target.value, lang))}
             />
           </label>
-          {['list', 'form', 'kanban', 'report'].includes(current.type) ? (
+          {(VIEW_KINDS as readonly string[]).includes(current.type) ? (
             // Edits wait for the dry run of the last one: settings are read from its text.
             <fieldset disabled={d.pendingCheck} className="contents">
-              {current.type === 'list' ? (
+              {current.type === 'list' || current.type === 'master_detail' ? (
                 <ListForm
                   key={formKey}
                   view={current.name}
                   settings={listSettings(d.text ?? '', current.name)}
                   fields={fields}
+                  columns={shown}
+                  paged={current.type === 'list'}
                   onOps={d.add}
                 />
               ) : current.type === 'form' ? (
@@ -187,6 +239,22 @@ export function ViewEditor({
                     onOps={d.add}
                   />
                 </div>
+              ) : current.type === 'calendar' ? (
+                <CalendarForm
+                  key={formKey}
+                  view={current.name}
+                  settings={calendarSettings(d.text ?? '', current.name)}
+                  rows={rows}
+                  onOps={d.add}
+                />
+              ) : current.type === 'print' ? (
+                <PrintForm
+                  key={formKey}
+                  view={current.name}
+                  settings={printSettings(d.text ?? '', current.name, lang)}
+                  rows={rows}
+                  onOps={d.add}
+                />
               ) : current.type === 'report' ? (
                 <ReportForm
                   key={formKey}
@@ -200,15 +268,13 @@ export function ViewEditor({
                   key={formKey}
                   view={current.name}
                   settings={kanbanSettings(d.text ?? '', current.name)}
-                  fields={fields}
+                  fields={shown}
                   selects={selects}
                   onOps={d.add}
                 />
               )}
             </fieldset>
-          ) : (
-            <p className="text-sm text-muted">{t('studio.viewSoon', lang)}</p>
-          )}
+          ) : null}
           <div>
             <Button
               variant="ghost"
@@ -221,19 +287,7 @@ export function ViewEditor({
               {t('studio.removeView', lang, { name: current.name })}
             </Button>
           </div>
-          {route && source.studioPreview ? (
-            <figure className="flex flex-col gap-1">
-              <figcaption className="text-sm font-medium">
-                {t('studio.preview', lang)} <code className="text-muted">{route}</code>
-              </figcaption>
-              <pre
-                aria-label={t('studio.preview', lang)}
-                className="overflow-auto rounded-sd-sm bg-surface-2 p-2 text-xs"
-              >
-                {preview.data?.text ?? (preview.isError ? String(preview.error) : '…')}
-              </pre>
-            </figure>
-          ) : null}
+          <StudioPreview path={path} d={d} route={route} />
         </div>
       ) : null}
     </section>
@@ -244,11 +298,17 @@ function ListForm({
   view,
   settings,
   fields,
+  columns,
+  paged,
   onOps,
 }: {
   view: string;
   settings: ListSettings;
   fields: string[];
+  /** What a column can show. */
+  columns: string[];
+  /** Whether the view has a page size. */
+  paged: boolean;
   onOps: (ops: ReturnType<typeof listOps>) => void;
 }) {
   const { lang } = useApp();
@@ -259,8 +319,8 @@ function ListForm({
         label={t('studio.columns', lang)}
         addLabel={t('studio.addColumn', lang)}
         items={settings.columns}
-        fields={fields}
-        onChange={(columns) => onOps(listOps(view, settings, { columns }))}
+        fields={columns}
+        onChange={(next) => onOps(listOps(view, settings, { columns: next }))}
       />
       <div role="group" aria-label={t('studio.sort', lang)} className="flex flex-col gap-1">
         <p className="font-medium">{t('studio.sort', lang)}</p>
@@ -315,14 +375,16 @@ function ListForm({
             className="w-64"
           />
         </label>
-        <label className="flex flex-col gap-1">
-          {t('studio.pageSize', lang)}
-          <Input
-            defaultValue={settings.pageSize}
-            onBlur={(e) => onOps(listOps(view, settings, { pageSize: e.target.value }))}
-            className="w-24"
-          />
-        </label>
+        {paged ? (
+          <label className="flex flex-col gap-1">
+            {t('studio.pageSize', lang)}
+            <Input
+              defaultValue={settings.pageSize}
+              onBlur={(e) => onOps(listOps(view, settings, { pageSize: e.target.value }))}
+              className="w-24"
+            />
+          </label>
+        ) : null}
       </div>
     </div>
   );
@@ -507,27 +569,52 @@ function KanbanForm({
   view: string;
   settings: KanbanSettings;
   fields: string[];
-  selects: string[];
-  onOps: (ops: PatchOp[]) => void;
+  selects: FieldRow[];
+  onOps: (ops: PatchOp[] | string) => void;
 }) {
   const { lang } = useApp();
-  const groups = selects.includes(settings.groupBy) ? selects : [settings.groupBy, ...selects];
+  const names = selects.map((r) => r.name);
+  const options = (selects.find((r) => r.name === settings.groupBy)?.settings['options'] ?? '')
+    .split('|')
+    .filter(Boolean);
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <label className="flex flex-col gap-1">
-        {t('studio.groupBy', lang)}
-        <NativeSelect
+      <div className="flex flex-wrap gap-3">
+        <FieldSelect
+          label={t('studio.groupBy', lang)}
           value={settings.groupBy}
-          onChange={(e) => onOps(kanbanOps(view, settings, { groupBy: e.target.value }))}
-          className="w-56"
-        >
-          {groups.map((f) => (
-            <option key={f} value={f}>
-              {f}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
+          fields={names}
+          onChange={(groupBy) => onOps(kanbanOps(view, settings, { groupBy }))}
+        />
+        <FieldSelect
+          label={t('studio.colorBy', lang)}
+          value={settings.colorBy}
+          fields={names}
+          optional
+          onChange={(colorBy) => onOps(kanbanOps(view, settings, { colorBy }))}
+        />
+      </div>
+      {options.length ? (
+        <div role="group" aria-label={t('studio.limits', lang)} className="flex flex-col gap-1">
+          <p className="font-medium">{t('studio.limits', lang)}</p>
+          <div className="flex flex-wrap gap-3">
+            {options.map((o) => (
+              <label key={o} className="flex items-center gap-2">
+                <span className="font-mono">{o}</span>
+                <Input
+                  aria-label={`${o} ${t('studio.limit', lang)}`}
+                  inputMode="numeric"
+                  defaultValue={settings.limits[o] ?? ''}
+                  onBlur={(e) =>
+                    onOps(kanbanOps(view, settings, { limit: { option: o, text: e.target.value } }))
+                  }
+                  className="w-16"
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <FieldList
         label={t('studio.card', lang)}
         addLabel={t('studio.addCard', lang)}

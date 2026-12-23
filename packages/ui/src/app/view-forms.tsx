@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Settings of calendar and print views in the studio (faz-19/03b). */
+import { Button } from '../components/button.js';
+import { Input, NativeSelect } from '../components/fields.js';
+import { t } from '../i18n.js';
+import type { FieldRow, PatchOp } from '../model/object-editor.js';
+import {
+  addPrintSectionOps,
+  calendarOps,
+  movePrintSectionOps,
+  printOps,
+  printSectionOps,
+  printTableOps,
+  removePrintSectionOps,
+  type CalendarSettings,
+  type PrintSettings,
+} from '../model/view-editor.js';
+import { useApp } from './context.js';
+import { FieldList } from './field-list.js';
+
+type OnOps = (ops: PatchOp[] | string) => void;
+
+/** Picks one field; a value the object does not have (anymore) stays visible. */
+export function FieldSelect({
+  label,
+  value,
+  fields,
+  optional = false,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  fields: string[];
+  optional?: boolean;
+  onChange: (field: string) => void;
+}) {
+  const all = fields.includes(value) || !value ? fields : [value, ...fields];
+  return (
+    <label className="flex flex-col gap-1">
+      {label}
+      <NativeSelect value={value} onChange={(e) => onChange(e.target.value)} className="w-56">
+        {optional || !value ? <option value="">—</option> : null}
+        {all.map((f) => (
+          <option key={f} value={f}>
+            {f}
+          </option>
+        ))}
+      </NativeSelect>
+    </label>
+  );
+}
+
+export function CalendarForm({
+  view,
+  settings,
+  rows,
+  onOps,
+}: {
+  view: string;
+  settings: CalendarSettings;
+  rows: FieldRow[];
+  onOps: OnOps;
+}) {
+  const { lang } = useApp();
+  const of = (...types: string[]) => rows.filter((r) => types.includes(r.type)).map((r) => r.name);
+  const dates = of('date', 'datetime');
+  const edit = (next: Partial<CalendarSettings>) => onOps(calendarOps(view, settings, next));
+  return (
+    <div className="flex flex-wrap gap-3 text-sm">
+      <FieldSelect
+        label={t('studio.dateField', lang)}
+        value={settings.date}
+        fields={dates}
+        onChange={(date) => edit({ date })}
+      />
+      <FieldSelect
+        label={t('studio.endField', lang)}
+        value={settings.end}
+        fields={dates.filter((f) => f !== settings.date)}
+        optional
+        onChange={(end) => edit({ end })}
+      />
+      <FieldSelect
+        label={t('studio.colorBy', lang)}
+        value={settings.colorBy}
+        fields={of('select')}
+        optional
+        onChange={(colorBy) => edit({ colorBy })}
+      />
+      <label className="flex flex-col gap-1">
+        {t('studio.filter', lang)}
+        <Input
+          defaultValue={settings.filter}
+          placeholder="active=true"
+          onBlur={(e) => edit({ filter: e.target.value })}
+          className="w-64"
+        />
+      </label>
+    </div>
+  );
+}
+
+export function PrintForm({
+  view,
+  settings,
+  rows,
+  onOps,
+}: {
+  view: string;
+  settings: PrintSettings;
+  rows: FieldRow[];
+  onOps: OnOps;
+}) {
+  const { lang } = useApp();
+  const fields = rows.filter((r) => r.type !== 'table').map((r) => r.name);
+  const tables = rows.filter((r) => r.type === 'table');
+  const numbers = rows
+    .filter((r) => ['int', 'decimal', 'money'].includes(r.type))
+    .map((r) => r.name);
+  const placed = settings.sections.flatMap((s) => s.fields);
+  const free = fields.filter((f) => !placed.includes(f));
+  const text = (k: 'title' | 'footer') => (
+    <label className="flex flex-col gap-1">
+      {t(k === 'title' ? 'studio.printTitle' : 'studio.printFooter', lang)}
+      <Input
+        defaultValue={settings[k].label}
+        placeholder={settings[k].labelFallback}
+        onBlur={(e) => onOps(printOps(view, settings, { [k]: e.target.value }, lang))}
+        className="w-80"
+      />
+    </label>
+  );
+  return (
+    <div className="flex flex-col gap-4 text-sm">
+      {text('title')}
+      <FieldList
+        label={t('studio.printHeader', lang)}
+        addLabel={t('studio.addPrintHeader', lang)}
+        items={settings.header}
+        fields={fields}
+        onChange={(header) => onOps(printOps(view, settings, { header }))}
+      />
+      {settings.sections.map((s, i) => {
+        const name = t('studio.sectionN', lang, { n: i + 1 });
+        return (
+          <div
+            key={i}
+            role="group"
+            aria-label={name}
+            className="flex flex-col gap-2 rounded-sd-sm border border-border p-2"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                aria-label={`${name} ${t('studio.sectionLabel', lang)}`}
+                defaultValue={s.label.label}
+                placeholder={s.label.labelFallback || t('studio.sectionLabel', lang)}
+                onBlur={(e) => onOps(printSectionOps(view, i, s, { label: e.target.value }, lang))}
+                className="w-48"
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`${name} ${t('studio.up', lang)}`}
+                onClick={() => onOps(movePrintSectionOps(view, i, -1))}
+              >
+                ↑
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`${name} ${t('studio.down', lang)}`}
+                onClick={() => onOps(movePrintSectionOps(view, i, 1))}
+              >
+                ↓
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onOps(removePrintSectionOps(view, settings, i))}
+              >
+                {t('studio.removeSection', lang, { name })}
+              </Button>
+            </div>
+            <FieldList
+              label={`${name} ${t('studio.fieldsOf', lang)}`}
+              addLabel={`${name} ${t('studio.addFieldTo', lang)}`}
+              items={s.fields}
+              fields={free}
+              onChange={(next) => onOps(printSectionOps(view, i, s, { fields: next }))}
+            />
+          </div>
+        );
+      })}
+      {free.length ? (
+        <NativeSelect
+          aria-label={t('studio.newSectionField', lang)}
+          value=""
+          onChange={(e) =>
+            e.target.value && onOps(addPrintSectionOps(view, settings, e.target.value))
+          }
+          className="w-64"
+        >
+          <option value="">{t('studio.newPrintSection', lang)}</option>
+          {free.map((f) => (
+            <option key={f} value={f}>
+              {f}
+            </option>
+          ))}
+        </NativeSelect>
+      ) : null}
+      {tables.map((x) => (
+        <FieldList
+          key={x.name}
+          label={t('studio.tableFields', lang, { name: x.name })}
+          addLabel={`${x.name} ${t('studio.addColumn', lang)}`}
+          items={settings.tables[x.name] ?? []}
+          fields={x.children.map((c) => c.name)}
+          onChange={(cols) => onOps(printTableOps(view, settings, x.name, cols))}
+        />
+      ))}
+      <FieldList
+        label={t('studio.printTotals', lang)}
+        addLabel={t('studio.addPrintTotal', lang)}
+        items={settings.totals}
+        fields={numbers}
+        onChange={(totals) => onOps(printOps(view, settings, { totals }))}
+      />
+      {text('footer')}
+    </div>
+  );
+}

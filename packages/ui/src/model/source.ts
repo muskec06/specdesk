@@ -953,7 +953,12 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       return (await call<{ data: StudioFileText }>('GET', `/_studio/file?path=${enc(path)}`)).data;
     },
     async studioWrite(path, yaml, o) {
-      const body = { path, yaml, dry_run: o.dryRun, ...(o.base ? { base: o.base } : {}) };
+      const body = {
+        path,
+        yaml,
+        dry_run: o.dryRun,
+        ...(o.base === undefined ? {} : { base: o.base }),
+      };
       return (await call<{ data: StudioWriteResult }>('PUT', '/_studio/file', body)).data;
     },
     async studioPatch(path, ops, o) {

@@ -123,11 +123,9 @@ export function studioModel(
     const m = /^objects\/([a-z][a-z0-9_]*)\.yaml$/.exec(f);
     if (m && !model.objects.some((o) => o.name === m[1])) items.push(item('object', m[1]!, m[1]!));
   }
-  const viewObjects = [...new Set((model.views ?? []).map((v) => v.object))];
-  for (const o of viewObjects) {
-    const def = model.objects.find((x) => x.name === o);
-    items.push(item('view', o, def ? label(def.label, lang) : o));
-  }
+  // Every object can have views; those the loaded model lacks are on disk.
+  for (const o of items.filter((i) => i.kind === 'object'))
+    items.push(item('view', o.name, o.label));
   for (const p of model.pages ?? []) items.push(item('page', p.name, label(p.label, lang)));
   for (const p of pages)
     if (!model.pages?.some((x) => x.name === p)) items.push(item('page', p, p));

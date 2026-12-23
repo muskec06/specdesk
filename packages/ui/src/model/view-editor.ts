@@ -5,7 +5,13 @@
  */
 import { LineCounter, isMap, isPair, isScalar, isSeq, parseDocument, type Node } from 'yaml';
 import { label as i18nLabel, type Lang } from '../i18n.js';
-import { labelOps, labelText, type LabelText, type PatchOp } from './object-editor.js';
+import {
+  labelOps,
+  labelText,
+  type FieldRow,
+  type LabelText,
+  type PatchOp,
+} from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
 export interface ViewRow {
@@ -101,6 +107,7 @@ export function listSettings(source: string, name: string): ListSettings {
  */
 export function viewRoute(object: string, view: string, type = 'list'): string | undefined {
   if (view === 'list' && type === 'list') return `/${object}`;
+  if (type === 'print') return `/${object}/@1/print/${view}`;
   if (type === 'form') return view === 'form' ? `/${object}/@1` : undefined;
   return `/${object}/views/${view}`;
 }
@@ -139,16 +146,83 @@ export function listOps(view: string, cur: ListSettings, next: Partial<ListSetti
   return ops;
 }
 
-/** Ops for a new list view, or a one-line problem with the name. */
-export function addListViewOps(
+/** View types in the order the studio offers them. */
+export const VIEW_KINDS = [
+  'list',
+  'form',
+  'kanban',
+  'calendar',
+  'master_detail',
+  'report',
+  'print',
+] as const;
+export type ViewKind = (typeof VIEW_KINDS)[number];
+
+const SCALAR = (r: FieldRow) => r.type !== 'table' && r.type !== 'attachment';
+
+/** Ops for a new view that works as it is, or a one-line problem (faz-19/03b). */
+export function newViewOps(
   views: ViewRow[],
   name: string,
-  columns: string[],
+  type: ViewKind,
+  rows: FieldRow[],
 ): PatchOp[] | string {
   const n = name.trim();
   if (!NAME_RE.test(n)) return 'use lower-case letters, digits and _ (start with a letter)';
   if (views.some((v) => v.name === n)) return `'${n}' already exists`;
-  return [{ at: `views.${n}`, set: { type: 'list', columns } }];
+  const set = newView(type, rows);
+  return typeof set === 'string' ? set : [{ at: `views.${n}`, set }];
+}
+
+function newView(type: ViewKind, rows: FieldRow[]): Record<string, unknown> | string {
+  const scalars = rows.filter(SCALAR).map((r) => r.name);
+  const first = (...types: string[]) => rows.find((r) => types.includes(r.type))?.name;
+  switch (type) {
+    case 'list':
+      return { type, ...(scalars.length ? { columns: scalars.slice(0, 4) } : {}) };
+    case 'master_detail':
+      return { type, ...(scalars.length ? { columns: scalars.slice(0, 3) } : {}) };
+    case 'form':
+      return { type };
+    case 'kanban': {
+      const group = first('select');
+      if (!group) return 'a board needs a select field on the object: its options are the columns';
+      const card = scalars.filter((x) => x !== group).slice(0, 3);
+      return { type, group_by: group, ...(card.length ? { card } : {}) };
+    }
+    case 'calendar': {
+      const date = first('date', 'datetime');
+      return date
+        ? { type, date_field: date }
+        : 'a calendar needs a date or datetime field on the object';
+    }
+    case 'report': {
+      const group = first('select', 'link');
+      return { type, ...(group ? { group_by: [group] } : {}), measures: ['count'], totals: true };
+    }
+    case 'print': {
+      const tables = rows.filter((r) => r.type === 'table' && r.children.length);
+      return {
+        type,
+        ...(scalars.length ? { header: scalars.slice(0, 3) } : {}),
+        ...(scalars.length > 3 ? { sections: [{ fields: scalars.slice(3) }] } : {}),
+        ...(tables.length
+          ? {
+              tables: Object.fromEntries(
+                tables.map((x) => [x.name, x.children.filter(SCALAR).map((c) => c.name)]),
+              ),
+            }
+          : {}),
+      };
+    }
+  }
+}
+
+/** Text of the first views file of an object: its list, as the app shows it without one. */
+export function newViewsFile(object: string, rows: FieldRow[], name = 'list'): string {
+  const columns = rows.filter(SCALAR).slice(0, 4);
+  const list = columns.length ? `, columns: [${columns.map((r) => r.name).join(', ')}]` : '';
+  return `object: ${object}\nviews:\n  ${name}: { type: list${list} }\n`;
 }
 
 /** Ops that set a view's label in one language. */
@@ -441,44 +515,197 @@ export const moveRelatedOps = (view: string, i: number, by: number): PatchOp[] =
   { at: `views.${view}.related.${i}`, move: by },
 ];
 
+/** Op that sets or removes one plain key of a view, when it changed. */
+function keyOps(view: string, key: string, cur: string, next: string | undefined): PatchOp[] {
+  const v = next?.trim();
+  if (v === undefined || v === cur) return [];
+  return [v ? { at: at(view, key), set: v } : { at: at(view, key), remove: true }];
+}
+function namesOps(view: string, key: string, cur: string[], next: string[] | undefined): PatchOp[] {
+  if (!next || next.join(',') === cur.join(',')) return [];
+  return [next.length ? { at: at(view, key), set: next } : { at: at(view, key), remove: true }];
+}
+const names = (n: unknown): string[] =>
+  isSeq(n) ? n.items.map((c) => text(c)).filter(Boolean) : [];
+
 export interface KanbanSettings {
   groupBy: string;
+  /** Select field that colors the cards; '' = none. */
+  colorBy: string;
   card: string[];
   filter: string;
+  /** Most cards of a column, by option. */
+  limits: Record<string, number>;
 }
 
 export function kanbanSettings(source: string, view: string): KanbanSettings {
   const v = parseDocument(source).getIn(['views', view], true);
-  if (!isMap(v)) return { groupBy: '', card: [], filter: '' };
-  const card = v.get('card', true);
+  const get = (k: string) => (isMap(v) ? v.get(k, true) : undefined);
+  const limits = get('limits');
   return {
-    groupBy: text(v.get('group_by', true)),
-    card: isSeq(card) ? card.items.map((c) => text(c)).filter(Boolean) : [],
-    filter: text(v.get('filter', true)),
+    groupBy: text(get('group_by')),
+    colorBy: text(get('color_by')),
+    card: names(get('card')),
+    filter: text(get('filter')),
+    limits: isMap(limits) ? (limits.toJSON() as Record<string, number>) : {},
   };
 }
 
 export function kanbanOps(
   view: string,
   cur: KanbanSettings,
-  next: Partial<KanbanSettings>,
-): PatchOp[] {
-  const ops: PatchOp[] = [];
-  if (next.groupBy && next.groupBy !== cur.groupBy)
-    ops.push({ at: at(view, 'group_by'), set: next.groupBy });
-  if (next.card && next.card.join(',') !== cur.card.join(','))
-    ops.push(
-      next.card.length
-        ? { at: at(view, 'card'), set: next.card }
-        : { at: at(view, 'card'), remove: true },
+  next: Partial<Omit<KanbanSettings, 'limits'>> & { limit?: { option: string; text: string } },
+): PatchOp[] | string {
+  const ops = [
+    ...(next.groupBy ? keyOps(view, 'group_by', cur.groupBy, next.groupBy) : []),
+    ...keyOps(view, 'color_by', cur.colorBy, next.colorBy),
+    ...namesOps(view, 'card', cur.card, next.card),
+    ...keyOps(view, 'filter', cur.filter, next.filter),
+  ];
+  // Limits are per option of the old group field.
+  if (ops.some((o) => o.at === at(view, 'group_by')) && Object.keys(cur.limits).length)
+    ops.push({ at: at(view, 'limits'), remove: true });
+  if (next.limit) {
+    const { option } = next.limit;
+    const v = next.limit.text.trim();
+    if (v === String(cur.limits[option] ?? '')) return ops;
+    if (v && !/^[1-9]\d*$/.test(v)) return 'a limit is a whole number above 0';
+    const limits = Object.fromEntries(
+      Object.entries({ ...cur.limits, [option]: Number(v) }).filter(([, n]) => n),
     );
-  if (next.filter !== undefined && next.filter.trim() !== cur.filter)
     ops.push(
-      next.filter.trim()
-        ? { at: at(view, 'filter'), set: next.filter.trim() }
-        : { at: at(view, 'filter'), remove: true },
+      Object.keys(limits).length
+        ? { at: at(view, 'limits'), set: limits }
+        : { at: at(view, 'limits'), remove: true },
     );
+  }
   return ops;
+}
+
+export interface CalendarSettings {
+  date: string;
+  end: string;
+  colorBy: string;
+  filter: string;
+}
+
+export function calendarSettings(source: string, view: string): CalendarSettings {
+  const v = parseDocument(source).getIn(['views', view], true);
+  const get = (k: string) => (isMap(v) ? text(v.get(k, true)) : '');
+  return {
+    date: get('date_field'),
+    end: get('end_field'),
+    colorBy: get('color_by'),
+    filter: get('filter'),
+  };
+}
+
+export const calendarOps = (
+  view: string,
+  cur: CalendarSettings,
+  next: Partial<CalendarSettings>,
+): PatchOp[] => [
+  ...(next.date ? keyOps(view, 'date_field', cur.date, next.date) : []),
+  ...keyOps(view, 'end_field', cur.end, next.end),
+  ...keyOps(view, 'color_by', cur.colorBy, next.colorBy),
+  ...keyOps(view, 'filter', cur.filter, next.filter),
+];
+
+export interface PrintSection {
+  label: LabelText;
+  fields: string[];
+}
+export interface PrintSettings {
+  title: LabelText;
+  header: string[];
+  sections: PrintSection[];
+  /** Columns by table field. */
+  tables: Record<string, string[]>;
+  totals: string[];
+  footer: LabelText;
+}
+
+export function printSettings(source: string, view: string, lang: Lang = 'en'): PrintSettings {
+  const v = parseDocument(source).getIn(['views', view], true);
+  const get = (k: string) => (isMap(v) ? v.get(k, true) : undefined);
+  const sections = get('sections');
+  const tables = get('tables');
+  return {
+    title: labelText(get('title'), lang),
+    header: names(get('header')),
+    sections: isSeq(sections)
+      ? sections.items.map((s) => ({
+          label: labelText(isMap(s) ? s.get('label', true) : undefined, lang),
+          fields: isMap(s) ? names(s.get('fields', true)) : [],
+        }))
+      : [],
+    tables: isMap(tables)
+      ? Object.fromEntries(tables.items.map((p) => [text(p.key), names(p.value)]))
+      : {},
+    totals: names(get('totals')),
+    footer: labelText(get('footer'), lang),
+  };
+}
+
+export function printOps(
+  view: string,
+  cur: PrintSettings,
+  next: { title?: string; footer?: string; header?: string[]; totals?: string[] },
+  lang: Lang = 'en',
+): PatchOp[] {
+  return [
+    ...(['title', 'footer'] as const).flatMap((k) =>
+      next[k] === undefined ? [] : labelOps(at(view, k), cur[k], next[k], lang),
+    ),
+    ...(['header', 'totals'] as const).flatMap((k) => namesOps(view, k, cur[k], next[k])),
+  ];
+}
+
+/** Ops that change section `i` of a print view. */
+export function printSectionOps(
+  view: string,
+  i: number,
+  cur: PrintSection,
+  next: { label?: string; fields?: string[] },
+  lang: Lang = 'en',
+): PatchOp[] | string {
+  if (next.fields && !next.fields.length)
+    return 'a section needs a field: remove the section instead';
+  const key = `sections.${i}`;
+  return [
+    ...(next.label === undefined
+      ? []
+      : labelOps(at(view, `${key}.label`), cur.label, next.label, lang)),
+    ...namesOps(view, `${key}.fields`, cur.fields, next.fields),
+  ];
+}
+
+export const addPrintSectionOps = (view: string, cur: PrintSettings, field: string): PatchOp[] => {
+  const set = { fields: [field] };
+  return [
+    cur.sections.length
+      ? { at: at(view, 'sections.-'), set }
+      : { at: at(view, 'sections'), set: [set] },
+  ];
+};
+export const removePrintSectionOps = (view: string, cur: PrintSettings, i: number): PatchOp[] => [
+  { at: at(view, cur.sections.length > 1 ? `sections.${i}` : 'sections'), remove: true },
+];
+export const movePrintSectionOps = (view: string, i: number, by: number): PatchOp[] => [
+  { at: at(view, `sections.${i}`), move: by },
+];
+
+/** Ops that set the printed columns of a child table; none leaves the table out. */
+export function printTableOps(
+  view: string,
+  cur: PrintSettings,
+  table: string,
+  columns: string[],
+): PatchOp[] {
+  const last = Object.keys(cur.tables).every((x) => x === table);
+  if (!columns.length && last)
+    return cur.tables[table] ? [{ at: at(view, 'tables'), remove: true }] : [];
+  return namesOps(view, `tables.${table}`, cur.tables[table] ?? [], columns);
 }
 
 export interface ReportGroupSetting {
@@ -591,23 +818,6 @@ export function reportOps(
   return ops;
 }
 
-/** Ops for a new report view counting records by `group`, or a one-line problem with the name. */
-export function addReportViewOps(
-  views: ViewRow[],
-  name: string,
-  group: string,
-): PatchOp[] | string {
-  const list = addListViewOps(views, name, []);
-  if (typeof list === 'string') return list;
-  const set = {
-    type: 'report',
-    ...(group ? { group_by: [group] } : {}),
-    measures: ['count'],
-    totals: true,
-  };
-  return [{ at: `views.${name.trim()}`, set }];
-}
-
 /** The open view's settings in the text form. */
 export interface OpenView {
   name: string;
@@ -616,12 +826,15 @@ export interface OpenView {
   rules?: FormRule[];
   related?: RelatedRow[];
   kanban?: KanbanSettings;
+  calendar?: CalendarSettings;
+  print?: PrintSettings;
   report?: ReportSettings;
 }
 
 /** Settings of view `name` by its type, for the text form. */
 export function openView(source: string, name: string, type: string, lang: Lang = 'en'): OpenView {
-  if (type === 'list') return { name, list: listSettings(source, name) };
+  if (type === 'list' || type === 'master_detail')
+    return { name, list: listSettings(source, name) };
   if (type === 'form')
     return {
       name,
@@ -629,6 +842,8 @@ export function openView(source: string, name: string, type: string, lang: Lang 
       rules: formRules(source, name),
       related: relatedLists(source, name),
     };
+  if (type === 'calendar') return { name, calendar: calendarSettings(source, name) };
+  if (type === 'print') return { name, print: printSettings(source, name, lang) };
   if (type === 'kanban') return { name, kanban: kanbanSettings(source, name) };
   if (type === 'report') return { name, report: reportSettings(source, name) };
   return { name };
@@ -676,8 +891,31 @@ export function renderViews(
     if (open?.kanban) {
       const k = open.kanban;
       lines.push(`    group by: ${k.groupBy}`);
+      if (k.colorBy) lines.push(`    color by: ${k.colorBy}`);
       if (k.card.length) lines.push(`    card: ${k.card.join(', ')}`);
+      const limits = Object.entries(k.limits);
+      if (limits.length)
+        lines.push(`    limits: ${limits.map(([o, n]) => `${o} ${n}`).join(', ')}`);
       if (k.filter) lines.push(`    filter: ${k.filter}`);
+    }
+    if (open?.calendar) {
+      const c = open.calendar;
+      lines.push(`    dates: ${c.date}${c.end ? ` to ${c.end}` : ''}`);
+      if (c.colorBy) lines.push(`    color by: ${c.colorBy}`);
+      if (c.filter) lines.push(`    filter: ${c.filter}`);
+    }
+    if (open?.print) {
+      const p = open.print;
+      if (p.title.labelFallback) lines.push(`    title: ${p.title.labelFallback}`);
+      if (p.header.length) lines.push(`    header: ${p.header.join(', ')}`);
+      for (const s of p.sections)
+        lines.push(
+          `    section${s.label.labelFallback ? ` "${s.label.labelFallback}"` : ''}: ${s.fields.join(', ')}`,
+        );
+      for (const [x, cols] of Object.entries(p.tables))
+        lines.push(`    table ${x}: ${cols.join(', ')}`);
+      if (p.totals.length) lines.push(`    totals: ${p.totals.join(', ')}`);
+      if (p.footer.labelFallback) lines.push(`    footer: ${p.footer.labelFallback}`);
     }
     if (open?.report) {
       const r = open.report;

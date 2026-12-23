@@ -1057,7 +1057,7 @@ function studioFake(
   | 'studioWrite'
 > & { studioExternalWrite: (path: string, text: string) => void } {
   const tags: Record<string, number> = {};
-  const tag = (p: string) => `v${tags[p] ?? 1}`;
+  const tag = (p: string) => (files[p] === undefined ? '' : `v${tags[p] ?? 1}`);
   const api = {
     studioExternalWrite(path: string, text: string) {
       files[path] = text;

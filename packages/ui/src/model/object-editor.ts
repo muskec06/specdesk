@@ -5,7 +5,8 @@
  * the browser only reads YAML.
  */
 import { LineCounter, isMap, isPair, isScalar, isSeq, parseDocument, type Node } from 'yaml';
-import type { Lang } from '../i18n.js';
+import type { Field, ObjectDef } from '@specdesk/spec/browser';
+import { label as i18nLabel, type Lang } from '../i18n.js';
 import type { StudioDiagnostic } from './studio.js';
 
 export interface PatchOp {
@@ -220,6 +221,39 @@ function fieldRows(
     });
   }
   return rows;
+}
+
+/** Rows of a served object, for the fields that are not in a file of the app (packages). */
+export function modelRows(def: ObjectDef, lang: Lang = 'en'): FieldRow[] {
+  const row = (x: Field, table?: { path: string; ref: string }): FieldRow => {
+    const path = `${table ? `${table.path}.` : ''}fields.${x.name}`;
+    const ref = table ? `${table.ref}.${x.name}` : x.name;
+    const text = i18nLabel(x.label, lang);
+    return {
+      name: x.name,
+      path,
+      ref,
+      children: (x.fields ?? []).map((c) => row(c, { path, ref })),
+      type: x.type,
+      label: text,
+      labelMap: true,
+      labelMissing: false,
+      labelFallback: text,
+      required: x.required === true,
+      unique: false,
+      default: '',
+      settings: {
+        ...(x.options ? { options: x.options.map((o) => o.value).join('|') } : {}),
+        ...(x.to ? { to: x.to } : {}),
+      },
+      optionItems: x.options ?? [],
+      renamedFrom: '',
+      line: 0,
+      endLine: 0,
+      problems: [],
+    };
+  };
+  return def.fields.map((x) => row(x));
 }
 
 /** Every field with its table's columns after it. */

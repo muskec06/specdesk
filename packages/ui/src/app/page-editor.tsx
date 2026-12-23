@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
@@ -15,6 +14,7 @@ import {
   moveRowOps,
   pageOf,
   pageOps,
+  pictureOps,
   removeRowOps,
   tabOps,
   type BlockKind,
@@ -25,7 +25,7 @@ import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
-import { useStudioDraft } from './studio-draft.js';
+import { StudioPreview, useStudioDraft } from './studio-draft.js';
 
 const UNITS = ['', 'day', 'week', 'month', 'quarter', 'year'];
 const FLAG = ['', 'true', 'false'];
@@ -64,15 +64,9 @@ export function PageEditor({
   page: string;
   checked: StudioDiagnostic[];
 }) {
-  const { source, lang, model } = useApp();
+  const { lang, model } = useApp();
   const d = useStudioDraft(path, checked);
   const route = `/p/${page}`;
-  const preview = useQuery({
-    queryKey: ['studio', 'preview', path, d.file.data?.tag, JSON.stringify(d.ops), route],
-    queryFn: () => source.studioPreview!(path, d.ops, route),
-    enabled: Boolean(source.studioPreview && d.file.data),
-    placeholderData: (prev) => prev,
-  });
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
   const info = pageOf(d.text ?? '', page, lang, d.diagnostics);
@@ -93,19 +87,7 @@ export function PageEditor({
           <BlockList rows={info.blocks} ed={ed} container={`pages.${page}.blocks`} />
         </fieldset>
       )}
-      {source.studioPreview ? (
-        <figure className="flex flex-col gap-1">
-          <figcaption className="text-sm font-medium">
-            {t('studio.preview', lang)} <code className="text-muted">{route}</code>
-          </figcaption>
-          <pre
-            aria-label={t('studio.preview', lang)}
-            className="overflow-auto rounded-sd-sm bg-surface-2 p-2 text-xs"
-          >
-            {preview.data?.text ?? (preview.isError ? String(preview.error) : '…')}
-          </pre>
-        </figure>
-      ) : null}
+      <StudioPreview path={path} d={d} route={route} />
     </section>
   );
 }
@@ -405,6 +387,7 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
           })}
         </div>
       ) : null}
+      {block.images?.length ? <Pictures block={block} ed={ed} name={name} /> : null}
       {block.children ? (
         <div className="flex flex-col gap-2 border-l-2 border-border pl-3">
           <BlockList
@@ -417,6 +400,47 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
       ) : null}
       {block.tabs ? <TabsEditor block={block} ed={ed} name={name} number={number} /> : null}
     </li>
+  );
+}
+
+/** Text and link of every picture of a gallery (faz-19/03b). */
+function Pictures({ block, ed, name }: { block: BlockRow; ed: Editing; name: string }) {
+  const { lang } = ed;
+  return (
+    <table aria-label={`${name} ${t('studio.pictures', lang)}`}>
+      <thead>
+        <tr className="text-left text-muted">
+          <th className="py-1 pr-2 font-medium">{t('studio.picture', lang)}</th>
+          <th className="py-1 pr-2 font-medium">{t('studio.pictureAlt', lang)}</th>
+          <th className="py-1 pr-2 font-medium">{t('studio.pictureTo', lang)}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {block.images!.map((p, i) => (
+          <tr key={i}>
+            <td className="py-1 pr-2 font-mono text-xs">{p.src}</td>
+            <td className="py-1 pr-2">
+              <Input
+                aria-label={`${name} ${i + 1} ${t('studio.pictureAlt', lang)}`}
+                defaultValue={p.alt.label}
+                placeholder={p.alt.labelFallback}
+                onBlur={(e) => ed.add(pictureOps(block, i, { alt: e.target.value }, lang))}
+                className="w-56"
+              />
+            </td>
+            <td className="py-1 pr-2">
+              <Input
+                aria-label={`${name} ${i + 1} ${t('studio.pictureTo', lang)}`}
+                defaultValue={p.to}
+                placeholder="page:home"
+                onBlur={(e) => ed.add(pictureOps(block, i, { to: e.target.value }))}
+                className="w-40"
+              />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

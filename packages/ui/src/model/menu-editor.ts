@@ -52,11 +52,30 @@ export function menuOf(
   });
 }
 
-/** What a menu can hold: objects, then `page:<name>`. */
-export const menuChoices = (objects: string[], pages: string[]): string[] => [
+/** What a menu can hold: objects, then `page:<name>`, then named views `<object>/<view>`. */
+export const menuChoices = (
+  objects: string[],
+  pages: string[],
+  views: { object: string; name: string; type: string }[] = [],
+): string[] => [
   ...objects,
   ...pages.map((p) => `page:${p}`),
+  ...views
+    .filter((v) => v.name !== 'list' && v.type !== 'form' && v.type !== 'print')
+    .map((v) => `${v.object}/${v.name}`),
 ];
+
+/** Objects that neither the menu nor "go to" offers (`hidden:`). */
+export function hiddenOf(source: string): string[] {
+  const h = parseDocument(source).get('hidden', true);
+  return isSeq(h) ? h.items.map((x) => text(x)).filter(Boolean) : [];
+}
+
+export function hiddenOps(cur: string[], object: string, hide: boolean): PatchOp[] {
+  if (cur.includes(object) === hide) return [];
+  const next = hide ? [...cur, object] : cur.filter((x) => x !== object);
+  return [next.length ? { at: 'hidden', set: next } : { at: 'hidden', remove: true }];
+}
 
 const gat = (i: number, key?: string) => `menu.${i}${key ? `.${key}` : ''}`;
 
@@ -123,22 +142,33 @@ export const removeGroupOps = (menu: MenuGroupRow[], i: number): PatchOp[] =>
 export const moveGroupOps = (i: number, by: number): PatchOp[] => [{ at: gat(i), move: by }];
 
 /** Ops that put `item` on the menu (end of the last group, or a first group). */
-export function putOnMenuOps(menu: MenuGroupRow[] | undefined, item: string): PatchOp[] {
+export function putOnMenuOps(
+  menu: MenuGroupRow[] | undefined,
+  item: string,
+  hidden: string[] = [],
+): PatchOp[] {
+  // A hidden object cannot be on the menu (VW011).
+  const show = hiddenOps(hidden, item, false);
   if (menu?.some((g) => g.items.includes(item))) return [];
-  if (!menu?.length) return [{ at: 'menu', set: [{ items: [item] }] }];
-  return [{ at: gat(menu.length - 1, 'items.-'), set: item }];
+  if (!menu?.length) return [...show, { at: 'menu', set: [{ items: [item] }] }];
+  return [...show, { at: gat(menu.length - 1, 'items.-'), set: item }];
 }
 
 /** Text form of the menu (D-044). */
-export function renderMenu(menu: MenuGroupRow[] | undefined, choices: string[] = []): string {
-  if (!menu) return 'menu: default (every object)';
+export function renderMenu(
+  menu: MenuGroupRow[] | undefined,
+  choices: string[] = [],
+  hidden: string[] = [],
+): string {
+  const out = hidden.length ? [`  hidden: ${hidden.join(', ')}`] : [];
+  if (!menu) return ['menu: default (every object)', ...out].join('\n');
   const lines = ['menu:'];
   for (const g of menu) {
     lines.push(`  ${g.label ? `"${g.label}"` : '(no heading)'}: ${g.items.join(', ')}`);
     for (const p of g.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
   }
   const placed = new Set(menu.flatMap((g) => g.items));
-  const off = choices.filter((c) => !placed.has(c));
+  const off = choices.filter((c) => !placed.has(c) && !hidden.includes(c));
   if (off.length) lines.push(`  not on the menu: ${off.join(', ')}`);
-  return lines.join('\n');
+  return [...lines, ...out].join('\n');
 }

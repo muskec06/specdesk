@@ -65,6 +65,7 @@ import {
   renderObjectFields,
   renderStudio,
   studioModel,
+  hiddenOf,
   menuChoices,
   menuOf,
   renderMenu,
@@ -230,7 +231,7 @@ export async function renderCommand(
         model.objects.map((o) => o.name),
         pageNames(appText),
       );
-      out.push(renderMenu(menuOf(appText, lang, own), choices));
+      out.push(renderMenu(menuOf(appText, lang, own), choices, hiddenOf(appText)));
     }
     if (vm.selected?.kind === 'page') {
       const own = check.diagnostics.filter((d) => d.file === vm.selected!.file);
