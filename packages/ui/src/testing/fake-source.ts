@@ -108,6 +108,8 @@ export type FakeSource = AppSource & {
   saved: SavedFilter[];
   /** Record ids whose update or remove fails with this error (bulk action tests). */
   failures: Map<string, SourceError>;
+  /** Deleted records, last first. */
+  trash: { object: string; doc: DocLike }[];
   /** The signed-in user's notifications. */
   notes: NotificationItem[];
 };
@@ -599,6 +601,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     listError: o.listError,
     saved: [],
     failures: new Map(),
+    trash: [],
     notes: [],
     me: () => (src.signedIn ? Promise.resolve(me()) : Promise.reject(unauthorized())),
     spec: () => Promise.resolve(applied && o.appliedModel ? o.appliedModel : o.model),
@@ -896,8 +899,36 @@ export function fakeSource(o: FakeOptions): FakeSource {
       if (i >= 0 && version !== undefined && list[i]!.version !== version) {
         return Promise.reject(conflict());
       }
-      if (i >= 0) list.splice(i, 1);
+      if (i >= 0) {
+        const [doc] = list.splice(i, 1);
+        const gone = { deleted_at: '2026-12-23T10:00:00.000Z', deleted_by: fakeUser.id };
+        src.trash.unshift({ object, doc: { ...doc!, ...gone } });
+      }
       return Promise.resolve();
+    },
+    deleted(object, query = '') {
+      src.calls.push(`${object}/_deleted?${query}`);
+      const p = new URLSearchParams(query);
+      const words = (p.get('q') ?? '').toLowerCase();
+      const all = src.trash
+        .filter((x) => x.object === object && JSON.stringify(x.doc).toLowerCase().includes(words))
+        .map((x) => x.doc);
+      const [limit, offset] = [Number(p.get('limit') ?? 50), Number(p.get('offset') ?? 0)];
+      const rows = all.slice(offset, offset + limit);
+      return Promise.resolve({ rows, total: all.length, limit, offset });
+    },
+    restore(object, id) {
+      src.writes.push(`restore ${object} ${id}`);
+      const fail = src.failures.get(id);
+      if (fail) return Promise.reject(fail);
+      const i = src.trash.findIndex((x) => x.object === object && x.doc.id === id);
+      if (i < 0) return Promise.reject(new SourceError(404, []));
+      const doc = { ...src.trash.splice(i, 1)[0]!.doc };
+      doc.version++;
+      delete doc['deleted_at'];
+      delete doc['deleted_by'];
+      (records[object] ??= []).push(doc);
+      return Promise.resolve(doc);
     },
     transition(object, id, name, version) {
       src.writes.push(`transition ${object} ${id} ${name} ${version}`);

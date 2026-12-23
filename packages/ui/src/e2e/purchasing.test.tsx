@@ -322,6 +322,33 @@ describe('purchasing logic over HTTP', () => {
     expect(screen.getByLabelText('Approved by').textContent).toBe('Ada Approver');
   });
 
+  it('a buyer takes back a delete, at once and later (faz-21/02b)', async () => {
+    await signIn('bob@example.com');
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Item' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'New' }));
+    await userEvent.type(await screen.findByLabelText('Code'), 'TMP-1');
+    await userEvent.type(screen.getByLabelText('Name'), 'Short lived');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const remove = async () => {
+      await screen.findByRole('heading', { name: 'Short lived' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      const ask = await screen.findByRole('dialog');
+      await userEvent.click(within(ask).getByRole('button', { name: 'Delete' }));
+      await screen.findByText('Short lived was deleted.');
+    };
+    await remove();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await screen.findByText('Short lived is back.');
+    await userEvent.click(screen.getByRole('link', { name: 'Open' }));
+    await remove();
+    await userEvent.click(await screen.findByRole('link', { name: 'Deleted' }));
+    const restore = await screen.findByRole('button', { name: 'Restore Short lived' });
+    expect(restore.closest('li')!.textContent).toMatch(/Code: TMP-1.*Deleted by /);
+    await userEvent.click(restore);
+    await screen.findByText('Short lived is back.');
+    await screen.findByText('Nothing deleted.');
+  });
+
   it('takes a new colleague from the invitation to a first record (faz-20/02b)', async () => {
     await signIn('olga@example.com');
     await userEvent.click(within(nav()).getByRole('link', { name: 'People' }));

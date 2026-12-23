@@ -129,9 +129,7 @@ const YAML_ONLY: Record<string, string> = {
 };
 
 /** Gets an editor in the step named here. */
-const PLANNED: Record<string, string> = {
-  'app.keep_deleted': 'faz-21/02b',
-};
+const PLANNED: Record<string, string> = {};
 
 const covers = (list: Record<string, string>, key: string) =>
   Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));

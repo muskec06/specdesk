@@ -909,6 +909,14 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               </a>
             </Button>
           ) : null}
+          {source.deleted && can(def, me.roles, 'delete') ? (
+            <Button asChild size="sm" variant="ghost">
+              <Link to={`/${object}/_deleted`}>
+                <Icon name="trash" />
+                {t('trash.open', lang)}
+              </Link>
+            </Button>
+          ) : null}
           {canCreate && source.importCsv ? (
             <>
               <Button size="sm" variant="ghost" icon="upload" onClick={() => setImporting(true)}>

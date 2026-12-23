@@ -19,6 +19,7 @@ const PLACEHOLDERS: Record<string, string> = {
   languages: 'en, tr',
   currency: 'EUR',
   offline: '7',
+  keep_deleted: '90',
   logo: 'assets/logo.svg',
 };
 

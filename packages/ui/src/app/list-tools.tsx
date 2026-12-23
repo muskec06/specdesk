@@ -17,7 +17,9 @@ import {
   type ListDraft,
   type ListViewModel,
 } from '../model/views.js';
+import { keepText } from '../model/trash.js';
 import { useApp } from './context.js';
+import { useUndo } from './undo.js';
 import { Widget, toApi } from './widgets.js';
 
 const issueText = (e: unknown): string =>
@@ -197,7 +199,8 @@ export function BulkBar({
   ids: string[];
   onDone: () => void;
 }) {
-  const { source, lang } = useApp();
+  const { source, model, lang } = useApp();
+  const undo = useUndo();
   const navigate = useNavigate();
   const client = useQueryClient();
   const [field, setField] = useState('');
@@ -217,7 +220,10 @@ export function BulkBar({
     const r = await runBulk(source, def.name, rows, action);
     setBusy(false);
     setConfirm(false);
-    setResult(r);
+    // The notice with "Undo" says how many were deleted; here only what failed.
+    const gone = action.kind === 'delete' && !!source.restore;
+    setResult(gone && !r.failed.length ? undefined : r);
+    if (gone) undo.deleted(def.name, r.ok);
     setField('');
     setValue(null);
     setTransition('');
@@ -351,7 +357,7 @@ export function BulkBar({
         open={confirm}
         onOpenChange={setConfirm}
         title={t('bulk.deleteTitle', lang, { n: rows.length })}
-        description={t('bulk.deleteText', lang)}
+        description={`${t('bulk.deleteText', lang)} ${keepText(model, lang)}`}
         footer={
           <>
             <Button onClick={() => setConfirm(false)}>{t('action.cancel', lang)}</Button>

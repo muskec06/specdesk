@@ -162,6 +162,7 @@ async function checkApp(browser, app, role, port) {
         );
       if (record) paths.add(record);
       paths.add(`${h}/new`);
+      if (await page.locator('main a[href$="/_deleted"]').count()) paths.add(`${h}/_deleted`);
     }
     for (const p of paths) {
       await open(p);

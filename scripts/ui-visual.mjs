@@ -36,6 +36,8 @@ const SCREENS = [
   ['dashboard', '/p/overview'],
   ['page', '/p/activity'],
   ['catalog', '/p/catalog'],
+  // Deletes three records first, so the list and the notice with "Undo" have something to show.
+  ['deleted', '/item/_deleted'],
 ].filter(([name]) => !only || name === only);
 
 /**
@@ -172,6 +174,15 @@ try {
       await page.locator('#login-title').waitFor({ state: 'detached' });
       await page.getByRole('heading', { level: 1 }).first().waitFor();
       for (const [name, path] of SCREENS) {
+        if (name === 'deleted') {
+          await page.goto(`${base}/item`);
+          const boxes = page.getByRole('checkbox', { name: /^Select (?!all)/ });
+          for (const i of [0, 1, 2]) await boxes.nth(i).click();
+          await page.getByRole('button', { name: 'Delete selected' }).click();
+          await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+          await page.getByRole('button', { name: 'Undo' }).waitFor();
+          await check('undo');
+        }
         if (path.startsWith('first:')) {
           await page.goto(`${base}${path.slice(6)}`);
           // A table on a desktop, cards on a phone.

@@ -127,23 +127,6 @@ export {
 export { loadReportView, type ReportViewModel } from './model/report.js';
 export { defaultPrint, loadPrintView, printViews, type PrintViewModel } from './model/print.js';
 export {
-  renderBoard,
-  renderPrint,
-  renderReport,
-  renderCalendar,
-  renderDashboard,
-  renderInbox,
-  renderIntegrations,
-  renderPeople,
-  renderProposals,
-  renderWork,
-  renderSearch,
-  renderForm,
-  renderList,
-  renderNav,
-  table,
-} from './text/render.js';
-export {
   BOARD_LIMIT,
   boardQuery,
   boardView,

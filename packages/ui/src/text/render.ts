@@ -3,6 +3,7 @@ import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
 import type { PeopleViewModel } from '../model/people.js';
+import type { DeletedViewModel } from '../model/trash.js';
 import type { WorkViewModel } from '../model/work.js';
 import { proposalLines, type ProposalsViewModel } from '../model/proposals.js';
 import type { SearchViewModel } from '../model/search.js';
@@ -450,6 +451,15 @@ export function renderSearch(vm: SearchViewModel): string {
     for (const h of g.hits) lines.push(`  ${h.title}${h.sub ? ` · ${h.sub}` : ''}`);
     if (g.more) lines.push(`  ${g.more.text} → ${g.more.href}`);
   }
+  return lines.join('\n');
+}
+
+/** Text form of an object's deleted records (faz-21/02b). */
+export function renderDeleted(vm: DeletedViewModel): string {
+  const lines = [`[deleted] ${vm.title} · ${vm.total}`, vm.keep];
+  if (!vm.rows.length) lines.push(`  (${vm.empty})`);
+  for (const r of vm.rows) lines.push(`  ${[r.title, ...r.facts, r.gone].join(' · ')}`);
+  if (vm.rows.length) lines.push('actions: restore');
   return lines.join('\n');
 }
 

@@ -218,6 +218,10 @@ Phase 21 (everyday records):
   its files**: set `keep_deleted: <days>` in app.yaml to remove both for good after a while. New
   hook event `after_restore`, webhook event `<object>.restore`. Platform schema 13. Records
   deleted before this release come back without their files.
+- "Undo" after deleting a record or a selection, and a "Deleted" screen per object
+  (`/<object>/_deleted`) for who may delete; `keep_deleted` is in the studio's app settings.
+- App components can no longer import the text renderers (`renderForm`, `renderList`, ...) from
+  `@specdesk/ui`; they were never documented and now stay out of the browser (D-228).
 
 ## 0.2.0 — release candidate (not tagged yet)
 

@@ -42,6 +42,7 @@ import { PrintPage } from './print.js';
 import { ReportPage } from './report.js';
 import { Shell } from './shell.js';
 import { lazyPage } from './lazy-page.js';
+import { UndoProvider } from './undo.js';
 import { WorkPage } from './work.js';
 
 const StudioPage = lazyPage(() => import('./studio.js').then((m) => m.StudioPage));
@@ -50,6 +51,7 @@ const IntegrationsPage = lazyPage(() =>
   import('./integrations.js').then((m) => m.IntegrationsPage),
 );
 const PeoplePage = lazyPage(() => import('./people.js').then((m) => m.PeoplePage));
+const TrashPage = lazyPage(() => import('./trash.js').then((m) => m.TrashPage));
 const SetPasswordPage = lazyPage(() => import('./set-password.js').then((m) => m.SetPasswordPage));
 
 export interface AppProps {
@@ -310,23 +312,26 @@ function Root({ source }: { source: AppSource }) {
 function ShellRoutes() {
   return (
     <Shell>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Navigate to="/" replace />} />
-        <Route path="/p/:page" element={<Page />} />
-        <Route path="/studio" element={<StudioPage />} />
-        <Route path="/admin/integrations" element={<IntegrationsPage />} />
-        <Route path="/admin/people" element={<PeoplePage />} />
-        <Route path="/_work" element={<WorkPage />} />
-        <Route path="/_proposals" element={<ProposalsPage />} />
-        <Route path="/studio/:kind/:name" element={<StudioPage />} />
-        <Route path="/:object" element={<ObjectPage mode="list" />} />
-        <Route path="/:object/views/:view" element={<ObjectPage mode="list" />} />
-        <Route path="/:object/views/:view/:id" element={<ObjectPage mode="list" />} />
-        <Route path="/:object/new" element={<ObjectPage mode="form" />} />
-        <Route path="/:object/:id" element={<ObjectPage mode="form" />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <UndoProvider>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/p/:page" element={<Page />} />
+          <Route path="/studio" element={<StudioPage />} />
+          <Route path="/admin/integrations" element={<IntegrationsPage />} />
+          <Route path="/admin/people" element={<PeoplePage />} />
+          <Route path="/_work" element={<WorkPage />} />
+          <Route path="/_proposals" element={<ProposalsPage />} />
+          <Route path="/studio/:kind/:name" element={<StudioPage />} />
+          <Route path="/:object" element={<ObjectPage mode="list" />} />
+          <Route path="/:object/views/:view" element={<ObjectPage mode="list" />} />
+          <Route path="/:object/views/:view/:id" element={<ObjectPage mode="list" />} />
+          <Route path="/:object/_deleted" element={<TrashPage />} />
+          <Route path="/:object/new" element={<ObjectPage mode="form" />} />
+          <Route path="/:object/:id" element={<ObjectPage mode="form" />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </UndoProvider>
     </Shell>
   );
 }

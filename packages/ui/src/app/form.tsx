@@ -37,7 +37,9 @@ import { Assignees } from './assignments.js';
 import { Comments } from './comments.js';
 import { WidgetView } from './component-view.js';
 import { CellText } from './cell-text.js';
+import { keepText } from '../model/trash.js';
 import { useApp } from './context.js';
+import { useUndo } from './undo.js';
 import { typing } from './keys.js';
 import { usePhone } from './phone.js';
 import { RecordCards } from './record-cards.js';
@@ -285,6 +287,7 @@ export function FormPage({
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [conflict, setConflict] = useState(false);
+  const undo = useUndo();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmTr, setConfirmTr] = useState<TransitionModel | undefined>(undefined);
   const [tab, setTab] = useState(0);
@@ -474,6 +477,7 @@ export function FormPage({
     try {
       await source.remove(object, vm.id, vm.version);
       setConfirmDelete(false);
+      undo.deleted(object, [{ id: vm.id, name: vm.title }]);
       void client.invalidateQueries({ queryKey: ['list', object] });
       void navigate(`/${object}`);
     } catch (e) {
@@ -824,7 +828,7 @@ export function FormPage({
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={t('form.deleteTitle', lang, { name: vm.title })}
-        description={t('form.deleteText', lang)}
+        description={`${t('form.deleteText', lang)} ${keepText(model, lang)}`}
         footer={
           <>
             <Button onClick={() => setConfirmDelete(false)}>{t('action.cancel', lang)}</Button>

@@ -56,6 +56,8 @@ import {
   renderIntegrations,
   renderPeople,
   renderProposals,
+  loadDeleted,
+  renderDeleted,
   renderWork,
   loadProposals,
   loadWork,
@@ -99,7 +101,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /studio[/<kind>/<name>] /p/<page> /<object> /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /studio[/<kind>/<name>] /p/<page> /<object> /<object>/_deleted /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -338,6 +340,14 @@ export async function renderCommand(
     }
     if (object === '_work' && id === undefined)
       return { code: 0, stdout: renderWork(await loadWork(source, model, o)), stderr: '' };
+    if (id === '_deleted' && !more.length) {
+      if (!model.objects.some((x) => x.name === object)) return usage(`no object '${object}'`);
+      return {
+        code: 0,
+        stdout: renderDeleted(await loadDeleted(source, model, object, query, o)),
+        stderr: '',
+      };
+    }
     if (object === '_proposals' && id === undefined) {
       const decided = new URLSearchParams(query).has('decided');
       const vm = await loadProposals(source, model, o, decided);

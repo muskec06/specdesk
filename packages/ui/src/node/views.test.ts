@@ -21,6 +21,8 @@ import {
   loadListView,
   navigation,
 } from '../model/views.js';
+import { loadDeleted } from '../model/trash.js';
+import { renderDeleted } from '../text/render.js';
 import { createRecordSource } from './record-source.js';
 
 let db: Db;
@@ -60,6 +62,27 @@ beforeAll(async () => {
 afterAll(() => db.close());
 
 describe('view models over the record source', () => {
+  it('shows deleted records in words, with who and what they link to (faz-21/02b)', async () => {
+    const src = createRecordSource(db, model, buyer);
+    const by = (await src.list('supplier')).rows[0]!.id;
+    const { id } = await src.insert('item', {
+      item_code: 'X-1',
+      item_name: 'Gone',
+      default_supplier: by,
+    });
+    await src.remove('item', id);
+    const load = (s: typeof src, lang: 'en' | 'tr') =>
+      loadDeleted(s, model, 'item', '', { lang, roles: ['buyer'] });
+    const text = renderDeleted(await load(src, 'en'));
+    expect(text).toMatch(
+      /^\[deleted\] Deleted: Item · 1\n.*\n {2}Gone · Code: X-1 · Unit: Pieces · Default supplier: Bolt & Co · Deleted by Bob Buyer, /,
+    );
+    await expect(load(createRecordSource(db, model, requester), 'en')).rejects.toThrow(/PE001/);
+    expect((await src.restore!('item', id))['item_code']).toBe('X-1');
+    expect((await load(src, 'tr')).rows).toEqual([]);
+    await src.remove('item', id);
+  });
+
   it('builds navigation and default columns from the spec', () => {
     expect(navigation(model, { lang: 'tr', roles: ['requester'] }).map((n) => n.label)).toEqual([
       'Kişi',

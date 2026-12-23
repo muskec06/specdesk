@@ -177,6 +177,8 @@ export type BulkAction =
 
 export interface BulkResult {
   done: number;
+  /** The records it worked for. */
+  ok: { id: string; name: string }[];
   /** `<record> CODE message` per failed row. */
   failed: string[];
 }
@@ -191,7 +193,7 @@ export async function runBulk(
   rows: { id: string; version: number; name: string }[],
   action: BulkAction,
 ): Promise<BulkResult> {
-  const out: BulkResult = { done: 0, failed: [] };
+  const out: BulkResult = { done: 0, ok: [], failed: [] };
   for (const r of rows) {
     try {
       if (action.kind === 'delete') await source.remove(object, r.id, r.version);
@@ -199,6 +201,7 @@ export async function runBulk(
         await source.transition(object, r.id, action.name, r.version);
       else await source.update(object, r.id, { [action.field]: action.value, version: r.version });
       out.done++;
+      out.ok.push({ id: r.id, name: r.name });
     } catch (e) {
       const i = e instanceof SourceError ? e.issues[0] : undefined;
       out.failed.push(

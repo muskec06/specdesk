@@ -8,7 +8,14 @@ import type { Lang } from '../i18n.js';
 import { labelOps, labelText, type LabelText, type PatchOp } from './object-editor.js';
 
 /** Settings that are one text in the editor; roles and languages as `a, b`. */
-export const APP_SETTINGS = ['description', 'roles', 'languages', 'currency', 'offline'] as const;
+export const APP_SETTINGS = [
+  'description',
+  'roles',
+  'languages',
+  'currency',
+  'offline',
+  'keep_deleted',
+] as const;
 export const COMPANY_SETTINGS = ['name', 'address', 'logo'] as const;
 export type AppSetting = (typeof APP_SETTINGS)[number];
 export type CompanySetting = (typeof COMPANY_SETTINGS)[number];
@@ -43,6 +50,7 @@ export function appSettings(source: string, lang: Lang = 'en'): AppSettings {
         : text(off) === 'true'
           ? String(OFFLINE_DAYS)
           : '',
+      keep_deleted: text(get('keep_deleted')),
     },
     company: Object.fromEntries(
       COMPANY_SETTINGS.map((k) => [k, isMap(company) ? text(company.get(k, true)) : '']),
@@ -66,8 +74,9 @@ export function appOps(
   }
   if (v === cur.settings[key]) return [];
   if (!v) return [{ at: key, remove: true }];
-  if (key === 'offline') {
+  if (key === 'offline' || key === 'keep_deleted') {
     if (!/^\d+$/.test(v)) return 'days must be a whole number';
+    if (key === 'keep_deleted') return [{ at: key, set: Number(v) }];
     return [{ at: key, set: Number(v) === OFFLINE_DAYS ? true : { days: Number(v) } }];
   }
   return [{ at: key, set: key === 'currency' ? v.toUpperCase() : v }];

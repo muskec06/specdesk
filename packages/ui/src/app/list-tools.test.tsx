@@ -172,7 +172,7 @@ describe('bulk actions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete selected' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete 2 records?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
-    expect((await screen.findByRole('status')).textContent).toContain('2 done, 0 failed');
+    expect(await screen.findByText('2 records were deleted.')).toBeTruthy();
     await waitFor(() => expect(rows()).toHaveLength(1));
     expect(source.writes).toEqual(['remove item i1 1', 'remove item i3 1']);
   });

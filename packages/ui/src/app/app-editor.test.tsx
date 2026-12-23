@@ -34,7 +34,11 @@ describe('app settings model (faz-19/02)', () => {
       languages: '',
       currency: '',
       offline: '',
+      keep_deleted: '',
     });
+    expect(appOps(plain, 'keep_deleted', '90')).toEqual([{ at: 'keep_deleted', set: 90 }]);
+    expect(appOps(plain, 'keep_deleted', 'x')).toMatch(/whole number/);
+    expect(appSettings('keep_deleted: 30\n').settings.keep_deleted).toBe('30');
     expect(appOps(plain, 'roles', 'a, b')).toEqual([]);
     expect(appOps(plain, 'roles', 'a,b c')).toEqual([{ at: 'roles', set: ['a', 'b', 'c'] }]);
     expect(appOps(plain, 'languages', 'tr, en')).toEqual([{ at: 'languages', set: ['tr', 'en'] }]);

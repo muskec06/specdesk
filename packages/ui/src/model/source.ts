@@ -391,6 +391,10 @@ export interface DataSource {
     patch: Record<string, unknown> & { version: number },
   ): Promise<DocLike>;
   remove(object: string, id: string, version?: number): Promise<void>;
+  /** Deleted records (faz-21/02b), with `deleted_at` and `deleted_by`; absent: no undo. */
+  deleted?(object: string, query?: string): Promise<ListPage>;
+  /** Brings a deleted record back; clashes are DV023 and DV024 issues. */
+  restore?(object: string, id: string): Promise<DocLike>;
   /** Runs a workflow transition (D-073); returns the saved record. */
   transition(object: string, id: string, name: string, version: number): Promise<DocLike>;
   history(object: string, id: string): Promise<AuditEntry[]>;
@@ -692,19 +696,21 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     return json as T;
   }
   const enc = encodeURIComponent;
+  async function page(path: string, query = ''): Promise<ListPage> {
+    const r = await call<{ data: DocLike[]; total: number; limit: number; offset: number }>(
+      'GET',
+      `${path}${query ? `?${query.replace(/^\?/, '')}` : ''}`,
+    );
+    return { rows: r.data, total: r.total, limit: r.limit, offset: r.offset };
+  }
 
   return {
     dropReads() {
       reads.abort();
       reads = new AbortController();
     },
-    async list(object, query = '') {
-      const r = await call<{ data: DocLike[]; total: number; limit: number; offset: number }>(
-        'GET',
-        `/${enc(object)}${query ? `?${query.replace(/^\?/, '')}` : ''}`,
-      );
-      return { rows: r.data, total: r.total, limit: r.limit, offset: r.offset };
-    },
+    list: (object, query) => page(`/${enc(object)}`, query),
+    deleted: (object, query) => page(`/${enc(object)}/_deleted`, query),
     async get(object, id) {
       try {
         return (await call<{ data: DocLike }>('GET', `/${enc(object)}/${enc(id)}`)).data;
@@ -802,6 +808,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async remove(object, id, version) {
       const ifMatch = version === undefined ? {} : { 'if-match': `"${version}"` };
       await call('DELETE', `/${enc(object)}/${enc(id)}`, undefined, ifMatch);
+    },
+    async restore(object, id) {
+      return (await call<{ data: DocLike }>('POST', `/${enc(object)}/${enc(id)}/_restore`)).data;
     },
     async transition(object, id, name, version) {
       const url = `/${enc(object)}/${enc(id)}/_transition/${enc(name)}`;

@@ -58,19 +58,22 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
   }
 
   const inbox = createInbox(db);
+  const page = (object: string, query: string, deleted: boolean) =>
+    wrap(async () => {
+      const q = parseQuery(def(object), new URLSearchParams(query.replace(/^\?/, '')), who());
+      if (Array.isArray(q)) throw new QueryError(q);
+      const r = await records.list(ctx, object, deleted ? { ...q, deleted } : q);
+      return {
+        rows: r.rows as DocLike[],
+        total: r.total,
+        limit: q.limit ?? 50,
+        offset: q.offset ?? 0,
+      };
+    });
   return {
-    list: (object, query = '') =>
-      wrap(async () => {
-        const q = parseQuery(def(object), new URLSearchParams(query.replace(/^\?/, '')), who());
-        if (Array.isArray(q)) throw new QueryError(q);
-        const r = await records.list(ctx, object, q);
-        return {
-          rows: r.rows as DocLike[],
-          total: r.total,
-          limit: q.limit ?? 50,
-          offset: q.offset ?? 0,
-        };
-      }),
+    list: (object, query = '') => page(object, query, false),
+    deleted: (object, query = '') => page(object, query, true),
+    restore: (object, id) => wrap(async () => (await records.restore(ctx, object, id)) as DocLike),
     get: (object, id) =>
       wrap(async () => (await records.get(ctx, object, id)) as DocLike | undefined),
     insert: (object, input) =>
