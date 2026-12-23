@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03c-filters-in-words
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-build-in-studio
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-22-faz-18-faz-sonu.md](reports/2026-12-22-faz-18-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
 
@@ -41,12 +41,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-studio-gaps](steps/faz-19/02-studio-gaps.md) | done | 05d9358 |
 | [03a-rules-and-tables](steps/faz-19/03a-rules-and-tables.md) | done | db47214 |
 | [03b-views-and-filters](steps/faz-19/03b-views-and-filters.md) | done | b6214db |
-| [03c-filters-in-words](steps/faz-19/03c-filters-in-words.md) | pending | |
+| [03c-filters-in-words](steps/faz-19/03c-filters-in-words.md) | done | 5508871 |
 | [04-build-in-studio](steps/faz-19/04-build-in-studio.md) | pending | |
 | [05-agent-eval](steps/faz-19/05-agent-eval.md) | pending | |
 | [06-phase-19-close](steps/faz-19/06-phase-19-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-19/03c-filters-in-words — done (5508871)
+
+- Has: model/conditions.ts (`parseConditions`, `conditionsText`, `condFields`, `refFields`, `condOps`), app/condition-editor.tsx (`ConditionEditor`), used by view filters, page blocks, form rules, row rules, transition `if` and link filters
+- Next step uses: the whole studio; step 04 builds an app only there and lists what still needs YAML
+- Run: npx vitest run packages/ui/src/app/condition-editor.test.tsx packages/ui/src/model/conditions.test.ts
+- Decision: D-211; report measures, computed fields and `set` values stay typed text
+- Open: `or` and sums stay text; a new object gives every role all rights; total UI code 329.6 of 340 KB; a child table test timed out once beside three other jobs, passes in 1.7 s alone
 
 ### faz-19/03b-views-and-filters — done (b6214db)
 
@@ -62,13 +70,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/app/rules-editor.test.tsx packages/ui/src/app/studio-coverage.test.ts`
 - Decision: a new workflow also sets its field `readonly` (WF006); related lists are offered from the links of the running app, so a new link counts after Apply
 - Open: conditions are still typed as query text → 03b; the label of a short arrow in the state diagram is cut
-
-### faz-19/02-studio-gaps — done (05d9358)
-- Has: `studio-coverage.test.ts` (462 spec keys: `EDITED`, `YAML_ONLY`, `PLANNED`), ui `model/app-editor.ts` + `app/app-editor.tsx` (/studio/app/settings), `IconSelect`, `CheckList`; object-editor.ts `objectSettingOps`, `optionOps`, `FLAG_SETTINGS`; `viewLabelOps`; field setting texts `studio.set.*` in i18n
-- Next step uses: `PLANNED` 03a in the coverage test; `objectFields`/`settingOps` read `fields.<name>` only, so child tables need a path; `Transition`/`transitionOps` in access-editor.ts; `formLayout` in view-editor.ts
-- Run: `npx vitest run packages/ui/src/app/studio-coverage.test.ts packages/ui/src/app/app-editor.test.tsx`
-- Decision: D-209 (coverage test; what stays in YAML)
-- Open: an object without a views file cannot get a view in the studio → 03b; a new object gives every role all rights; list settings are still typed as `a|b`
 
 ## Tried and dropped
 - (none)
