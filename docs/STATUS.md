@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-21-close
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-23-faz-21-ara-3.md](reports/2026-12-23-faz-21-ara-3.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
+**Next step:** 01-time-zone
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-23-faz-21-faz-sonu.md](reports/2026-12-23-faz-21-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
 
 ## Phases
 
@@ -33,28 +33,29 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 18 | Mobile | done |
 | 19 | Studio | done |
 | 20 | People and daily use | done |
-| 21 | Everyday records | active |
+| 21 | Everyday records | done |
+| 22 | Time and structure | active |
 
-## Phase 21 — Everyday records
+## Phase 22 — Time and structure
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-copy-a-record](steps/faz-21/01-copy-a-record.md) | done | 6a04367 |
-| [01b-look-base](steps/faz-21/01b-look-base.md) | done | 0fd1d37 |
-| [01c-look-records](steps/faz-21/01c-look-records.md) | done | e3095b0 |
-| [01d-look-dashboard](steps/faz-21/01d-look-dashboard.md) | done | 4144010 |
-| [02a-trash-api](steps/faz-21/02a-trash-api.md) | done | fbd9e1d |
-| [02b-trash-ui](steps/faz-21/02b-trash-ui.md) | done | beda287 |
-| [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | done | 0e9ac93 |
-| [03b-security-review](steps/faz-21/03b-security-review.md) | done | 33ce676 |
-| [04a-form-api](steps/faz-21/04a-form-api.md) | done | 588cb45 |
-| [04b-form-screen](steps/faz-21/04b-form-screen.md) | done | ba6df0b |
-| [04c-load-test](steps/faz-21/04c-load-test.md) | done | a39ed41 |
-| [04d-form-studio](steps/faz-21/04d-form-studio.md) | done | 753c2c5 |
-| [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | done | 966b784 |
-| [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
+| [01-time-zone](steps/faz-22/01-time-zone.md) | pending | |
+| [02-studio-look](steps/faz-22/02-studio-look.md) | pending | |
+| [03-real-preview](steps/faz-22/03-real-preview.md) | pending | |
+| [04-tree-view](steps/faz-22/04-tree-view.md) | pending | |
+| [05-gantt-view](steps/faz-22/05-gantt-view.md) | pending | |
+| [06-phase-22-close](steps/faz-22/06-phase-22-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/06 — done (c4ed19a)
+
+- Has: eval task `public-form`, results after phase 21 (evals/results/README.md); FM004 hint with the lines to write (spec public-forms.ts); steps of Phase 22
+- Next step uses: `today()` and date defaults (core), `FormatOptions.timeZone` (ui model/format.ts, UTC now), report mail hour and job cron in UTC; platform schema 14
+- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
+- Decision: D-239 (Phase 22: time zone, studio look and real preview, tree, Gantt)
+- Open: a new role is refused in whichever file is written first (one lost call per run); the agent guide has 3 of 4096 bytes left; real phone, captcha, penetration test, release answers → user
 
 ### faz-21/05 — done (966b784)
 
@@ -72,13 +73,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-236 (UI size: start 280, app 290, studio 80 KB)
 - Open: if the last of the three writes of a new form fails, the role stays (harmless; the next try uses it)
 
-### faz-21/04c — done (a39ed41)
 
-- Has: `scripts/load.mjs` (nightly bench job, report only), index `<table>_newest_idx` (`schema/physical.ts`), `LIVE_GAP` + `batcher(flush, ms, gap)` (`ui/src/model/live.ts`), `WriteOptions.latest`, `ctx.records.update` without `version`; numbers in docs/site/deploy.md
-- Next step uses: 04d nothing of it; the UI total is 338.7 of 340 KB
-- Run: `DATABASE_URL=postgres://... node scripts/load.mjs` (empty database, about 5 minutes)
-- Decision: D-234 (index, gap), D-235 (hook updates)
-- Open: the row count of a long list is now its main cost (about 20 ms at 100k); all screens refetch together on the first change after a quiet time (slowest answer 1.3 s at 200 people)
 
 ## Tried and dropped
 - (none)

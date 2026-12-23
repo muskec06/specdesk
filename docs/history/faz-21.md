@@ -1,5 +1,26 @@
 # Phase 21 — Everyday records (history)
 
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-copy-a-record](../steps/faz-21/01-copy-a-record.md) | done | 6a04367 |
+| [01b-look-base](../steps/faz-21/01b-look-base.md) | done | 0fd1d37 |
+| [01c-look-records](../steps/faz-21/01c-look-records.md) | done | e3095b0 |
+| [01d-look-dashboard](../steps/faz-21/01d-look-dashboard.md) | done | 4144010 |
+| [02a-trash-api](../steps/faz-21/02a-trash-api.md) | done | fbd9e1d |
+| [02b-trash-ui](../steps/faz-21/02b-trash-ui.md) | done | beda287 |
+| [03-reports-by-mail](../steps/faz-21/03-reports-by-mail.md) | done | 0e9ac93 |
+| [03b-security-review](../steps/faz-21/03b-security-review.md) | done | 33ce676 |
+| [04a-form-api](../steps/faz-21/04a-form-api.md) | done | 588cb45 |
+| [04b-form-screen](../steps/faz-21/04b-form-screen.md) | done | ba6df0b |
+| [04c-load-test](../steps/faz-21/04c-load-test.md) | done | a39ed41 |
+| [04d-form-studio](../steps/faz-21/04d-form-studio.md) | done | 753c2c5 |
+| [05-studio-leftovers](../steps/faz-21/05-studio-leftovers.md) | done | 966b784 |
+| [06-phase-21-close](../steps/faz-21/06-phase-21-close.md) | done | c4ed19a |
+
+## Handoff notes
+
 ### faz-21/01 — done (6a04367)
 
 - Has: `copyValues`, `formStart`, `copyHref`, `CopyOrigin` (ui model/views.ts); `loadFormData`/`loadFormView` take a `FormStart` ({prefill, copy}); `typing` (app/keys.ts); "Copy" on form, list row bar, key C, palette; `render --text "/<object>/new?_copy=<id|@n>"`.
@@ -79,3 +100,11 @@
 - Run: `node scripts/ui-form.mjs` (after build and build:app); `npx vitest run packages/ui/src/app/public-form.test.tsx`
 - Decision: the studio part became 04d: about 1 KB is left of the UI's 340 KB, so room comes first
 - Open: a form shows the labels of the object's fields ("Sender" instead of "Your name"); a visitor who loses the network after sending may send twice
+
+### faz-21/04c — done (a39ed41)
+
+- Has: `scripts/load.mjs` (nightly bench job, report only), index `<table>_newest_idx` (`schema/physical.ts`), `LIVE_GAP` + `batcher(flush, ms, gap)` (`ui/src/model/live.ts`), `WriteOptions.latest`, `ctx.records.update` without `version`; numbers in docs/site/deploy.md
+- Next step uses: 04d nothing of it; the UI total is 338.7 of 340 KB
+- Run: `DATABASE_URL=postgres://... node scripts/load.mjs` (empty database, about 5 minutes)
+- Decision: D-234 (index, gap), D-235 (hook updates)
+- Open: the row count of a long list is now its main cost (about 20 ms at 100k); all screens refetch together on the first change after a quiet time (slowest answer 1.3 s at 200 people)
