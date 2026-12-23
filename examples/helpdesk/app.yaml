@@ -1,6 +1,18 @@
 app: helpdesk
 label: Helpdesk
-roles: [requester, agent, lead]
+# `website` only makes tickets: the public form below writes as it (docs/site/forms.md).
+roles: [requester, agent, lead, website]
 theme: { icon: assets/icon.png }
 # What an agent opened stays readable without a network for a week (docs/site/offline.md).
 offline: true
+# /f/contact: customers without an account write to the helpdesk.
+forms:
+  contact:
+    object: ticket
+    role: website
+    label: Contact support
+    intro: Tell us what happened. Screenshots help.
+    thanks: Your message has reached the helpdesk. We will answer by email.
+    fields: [subject, description, from_name, from_email, attachments]
+    required: [description, from_email]
+    set: {channel: web}

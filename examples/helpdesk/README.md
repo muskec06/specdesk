@@ -36,7 +36,8 @@ published articles by a row rule (`where: status=published`); the copy `publishe
 hook are gone. Since 04b2 notes are the field `internal_notes` (`read: [agent, lead]`) instead of
 the object `ticket_note`, and only agents and leads set priority, assignee, due time and
 resolution (`write`). Since 04c1 the board marks cards by priority and the dashboard is the
-start screen (page `home`).
+start screen (page `home`). Since faz-21/04a somebody without an account can send a ticket
+(`forms.contact`); `customer` is optional for those, and the hook files known senders.
 
 ## Gaps found, by cost
 

@@ -413,6 +413,30 @@ export const appSchema = z.strictObject({
       }),
     )
     .optional(),
+  /** Forms for people without an account (faz-21/04a), at /f/<name>; FM001–FM004. */
+  forms: z
+    .record(
+      name,
+      z.strictObject({
+        object: name,
+        /** The role it writes as: may create this object and do nothing else. */
+        role: name,
+        label: label.optional(),
+        /** Above the fields. */
+        intro: label.optional(),
+        /** After sending. */
+        thanks: label.optional(),
+        /** Fields asked, in order. */
+        fields: z.array(name).min(1),
+        /** Of those, the ones this form needs although the object does not. */
+        required: z.array(name).min(1).optional(),
+        /** Values every record sent here gets. */
+        set: z
+          .record(name, z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]))
+          .optional(),
+      }),
+    )
+    .optional(),
 });
 export type AppInput = z.infer<typeof appSchema>;
 

@@ -6,14 +6,19 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createServer } from '@specdesk/server';
 import {
+  applyMigration,
   createPgliteDb,
   createPlatform,
   createRecordService,
   formatQueryIssue,
   loadHooks,
+  memoryStore,
   parseQuery,
   runReport,
+  testDb,
+  toPhysical,
   uuidv7,
 } from '@specdesk/core';
 import { loadSpecDir, type ReportViewDef } from '@specdesk/spec';
@@ -23,6 +28,59 @@ import { run } from './index.js';
 const APP = resolve(import.meta.dirname, '../../../examples/helpdesk');
 
 describe('examples/helpdesk', () => {
+  it('takes a ticket from somebody without an account', async () => {
+    const model = (await loadSpecDir(APP)).model!;
+    const db = await testDb();
+    const app = await createServer({
+      model,
+      db,
+      files: memoryStore(),
+      hooks: await loadHooks(APP, model),
+    });
+    try {
+      await applyMigration(db, toPhysical(model));
+      const tenantId = (await createPlatform(db).createTenant('Desk')).id;
+      const svc = createRecordService(db, model);
+      const ctx = { tenantId, roles: ['lead'] };
+      const acme = await svc.insert(ctx, 'customer', { name: 'Acme' });
+      const ann = { name: 'Ann', email: 'ann@acme.example', customer: acme.id };
+      const contact = await svc.insert(ctx, 'contact', ann);
+      const send = async (from_email: string) => {
+        const form = new FormData();
+        form.append('_values', JSON.stringify({ subject: 'Help', description: 'x', from_email }));
+        form.append('attachments', new File(['png'], 'screen.png', { type: 'image/png' }));
+        const r = new Response(form);
+        const answer = await app.inject({
+          method: 'POST',
+          url: '/api/v1/_forms/contact',
+          headers: { 'content-type': r.headers.get('content-type')! },
+          payload: Buffer.from(await r.arrayBuffer()),
+        });
+        const { rows } = await svc.list(ctx, 'ticket', { filter: { from_email } });
+        return { answer: [answer.statusCode, answer.body], ticket: rows[0]! };
+      };
+      const known = await send('ann@acme.example');
+      expect(known.ticket).toMatchObject({
+        customer: acme.id,
+        contact: contact.id,
+        channel: 'web',
+      });
+      expect(known.ticket['attachments']).toMatchObject([{ name: 'screen.png' }]);
+      const stranger = await send('who@else.example');
+      expect(stranger.ticket).toMatchObject({ customer: null, contact: null, status: 'new' });
+      // The answer does not tell which of the two is a customer.
+      expect(stranger.answer).toEqual([201, '{"data":{"sent":true}}']);
+      expect(known.answer).toEqual(stranger.answer);
+      const staff = createRecordService(db, model, { hooks: await loadHooks(APP, model) });
+      await expect(staff.insert(ctx, 'ticket', { subject: 'S' })).rejects.toThrow(
+        'ticket.customer HD001 choose the customer',
+      );
+    } finally {
+      await app.close();
+      await db.close();
+    }
+  }, 60_000);
+
   it('checks clean', async () => {
     expect((await run(['check', APP])).stdout).toMatch(/^ok helpdesk: 5 objects, /);
   });

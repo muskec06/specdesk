@@ -270,6 +270,30 @@ export const CODES = {
     explain:
       "app.yaml `webhooks` POST a signed JSON body (event, object, id, version, record) when records change. Each `on` entry is '<object>.<event>': insert, update, delete, restore or a transition name of the object's workflow (a transition sends only its own event).\nExample: webhooks: { erp: { url: 'https://erp.example.com/hooks', on: [purchase_order.approve], secret_env: ERP_SECRET } }",
   },
+  FM001: {
+    title: 'unknown name in a form',
+    hint: 'use an object, role and fields of the app',
+    explain:
+      'app.yaml `forms` are pages for people without an account, at /f/<name>. Each names an object, the role it writes as and the fields it asks; `required` may only name asked fields.\nExample: forms: { contact: { object: ticket, role: website, fields: [subject, description, email], required: [email], thanks: We answer within a day } }',
+  },
+  FM002: {
+    title: 'field cannot be on a form',
+    hint: 'leave it out; a hook can fill it in before the record is saved',
+    explain:
+      "A stranger must not learn about other records from a form: links would list them, and a refused unique value would tell that it exists; so would a record name without a counter ({####}). Tables, readonly, hidden, computed and workflow fields, and fields the form's role may not write, cannot be asked either. `set` gives a fixed value to a field the form does not ask.\nExample: 'fields: [subject, customer]' with customer a link -> ask email, and let a before_save hook find the customer",
+  },
+  FM003: {
+    title: 'form cannot make a valid record',
+    hint: 'ask the field, give it a value in set or a default, or make it optional in the object',
+    explain:
+      'A field the object requires is neither asked nor set and has no default, so every record sent would be refused. Where only people with an account must fill it in, make it optional and use `require_if` in the form view.\nExample: ticket.customer is required -> make it optional, or give it a default',
+  },
+  FM004: {
+    title: 'role of a form is not create-only',
+    hint: 'make a role for forms that may only create',
+    explain:
+      "Anybody on the internet writes with the role of a form, so it may create the form's object and read, change or delete nothing anywhere in the app. It has no `where` either: the form could not say why a record is refused.\nExample: roles: [..., website]; ticket permissions: { website: [create] }",
+  },
   TH001: {
     title: 'invalid theme color',
     hint: 'use #rrggbb or a preset: blue, indigo, violet, teal, green, orange, red, pink',

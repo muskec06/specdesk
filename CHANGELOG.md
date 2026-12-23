@@ -237,6 +237,13 @@ Phase 21 (everyday records):
   API description and error messages name no field hidden from the caller; no redirect to another
   site after single sign-on; what is kept offline goes as soon as somebody else signs in.
   **`specdesk admin add-member` asks for `--shared`** when the account belongs to another tenant.
+- Forms for people without an account: `forms` in app.yaml names the object, a create-only role and
+  the fields asked; `GET|POST /api/v1/_forms/<name>` take a record, also with files. Limits per
+  address and form, a hidden field against spam programs, and answers that tell nothing about
+  records (docs/site/forms.md). The helpdesk example has one. Too large requests now answer 413
+  `AP006` everywhere (before, 400 `AP001` for JSON).
+- Fixed: a very long text in an email or number field could hold the server for seconds to a minute.
+  Two dots in a row in an email's domain are now refused, as are NUL characters (before, a 500).
 
 ## 0.2.0 — release candidate (not tagged yet)
 

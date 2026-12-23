@@ -2,14 +2,14 @@
 grid: 4 columns
 row: [1] Open · [1] Overdue · [1] Unassigned · [1] Waiting for customer
 # Open: 5
-# Overdue: 2
-# Unassigned: 4
+# Overdue: 1
+# Unassigned: 3
 # Waiting for customer: 0
 row: [2] Tickets by priority · [2] Tickets created per week
 ## Tickets by priority (donut, Count)
 | Priority | Count |
-| Low      |     1 |
-| Normal   |     2 |
+| Low      |     2 |
+| Normal   |     1 |
 | High     |     1 |
 | Urgent   |     1 |
 ## Tickets created per week (bar, Count)
@@ -18,11 +18,11 @@ row: [2] Tickets by priority · [2] Tickets created per week
 row: [4] Most urgent open tickets
 ## Most urgent open tickets
 [list ticket] 5 of 5 · view urgent · sort -priority,due_at
-| Number      | Subject                         | Priority | Status | Due At               |
-| T-2027-0004 | Report export stops halfway     | Urgent   | New    |                      |
-| T-2027-0003 | Printer prints blank pages      | High     | New    | Jan 9, 2027, 9:29 PM |
-| T-2027-0005 | New phone does not get email    | Normal   | New    | Jan 8, 2027, 1:09 AM |
-| T-2027-0002 | Invoice shows the wrong address | Normal   | New    |                      |
-| T-2027-0001 | Cannot sign in after the update | Low      | New    | Feb 1, 2027, 2:34 AM |
+| Number      | Subject                         | Priority | Status | Due At                 |
+| T-2027-0004 | Report export stops halfway     | Urgent   | New    | Jan 24, 2027, 7:18 AM  |
+| T-2027-0003 | Printer prints blank pages      | High     | New    |                        |
+| T-2027-0002 | Invoice shows the wrong address | Normal   | New    | Jan 10, 2027, 12:36 AM |
+| T-2027-0001 | Cannot sign in after the update | Low      | New    |                        |
+| T-2027-0005 | New phone does not get email    | Low      | New    |                        |
 actions: new
 selection: delete, set customer|contact|category|priority|channel|assigned_to

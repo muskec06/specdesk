@@ -125,10 +125,16 @@ const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/;
 const NUMBER_RE = /^-?(\d+)(?:\.(\d+))?$/;
 const FORMATS = {
-  email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+  // Dots only between the parts of the domain: linear on any text (D-233).
+  email: /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/,
   phone: /^\+?[0-9][0-9 ()./-]{3,24}$/,
   url: /^https?:\/\/[^\s]+$/,
 } as const;
+
+/** Longest text looked at as a number: far above any that can be stored. */
+const NUMBER_CHARS = 100;
+/** Longest email address there is (RFC 5321). */
+const EMAIL_CHARS = 254;
 
 const MONEY = { precision: 18, scale: 4 };
 const DECIMAL = { precision: 18, scale: 6 };
@@ -138,6 +144,7 @@ function validDate(s: string): boolean {
   if (!m) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return (
+    d.getUTCFullYear() >= 1 &&
     d.getUTCFullYear() === Number(m[1]) &&
     d.getUTCMonth() + 1 === Number(m[2]) &&
     d.getUTCDate() === Number(m[3])
@@ -166,11 +173,14 @@ function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?
           `'${v}' is not an option of '${f.name}' (${f.options?.map((o) => o.value).join('|')})`,
         );
       }
+      if (v.includes('\0'))
+        return bad('DV007', `'${f.name}' has a character that cannot be stored`);
       if (f.required && v.trim() === '') return bad('DV001', `'${f.name}' is required`);
       if (f.max_length !== undefined && [...v].length > f.max_length) {
         return bad('DV003', `'${f.name}' has ${[...v].length} characters, max ${f.max_length}`);
       }
-      if (f.format && v !== '' && !FORMATS[f.format].test(v)) {
+      const tooLong = f.format === 'email' && v.length > EMAIL_CHARS;
+      if (f.format && v !== '' && (tooLong || !FORMATS[f.format].test(v))) {
         return bad('DV007', `'${f.name}' is not a valid ${f.format}`);
       }
       return [v];
@@ -197,6 +207,7 @@ function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?
             : undefined;
       const m = text === undefined ? null : NUMBER_RE.exec(text);
       if (!m || text === undefined) return typeErr('a number');
+      if (text.length > NUMBER_CHARS) return bad('DV005', `'${f.name}' is too long`);
       if (f.type === 'int' && m[2] !== undefined) return typeErr('a whole number');
       if (f.type !== 'int') {
         const { precision, scale } =
@@ -230,7 +241,8 @@ function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?
     case 'datetime': {
       if (typeof v !== 'string') return typeErr('a datetime text');
       const d = new Date(v);
-      if (!DATETIME_RE.test(v) || Number.isNaN(d.getTime()) || !validDate(v.slice(0, 10))) {
+      const year = d.getUTCFullYear(); // the time zone can move it out of the range
+      if (!DATETIME_RE.test(v) || !(year >= 1 && year <= 9999) || !validDate(v.slice(0, 10))) {
         return bad('DV012', `'${f.name}' is not a valid datetime: '${v}'`);
       }
       return [d.toISOString()];

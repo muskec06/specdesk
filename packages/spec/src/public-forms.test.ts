@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { modelFor } from './field-access.js';
+import { loadSpec } from './load.js';
+
+const OBJECTS = [
+  {
+    path: 'objects/firm.yaml',
+    text: `object: firm
+fields:
+  name: { type: text, unique: true }
+permissions:
+  staff: all
+  leaky: [read]
+`,
+  },
+  {
+    path: 'objects/ticket.yaml',
+    text: `object: ticket
+fields:
+  subject: { type: text, required: true }
+  body: longtext
+  email: { type: text, format: email }
+  firm: { type: link, to: firm }
+  code: { type: text, unique: true }
+  total: { type: int, computed: '1 + 1' }
+  secret: { type: text, read: [staff] }
+  seen: { type: bool, readonly: true }
+  channel: { type: select, options: [web, phone] }
+  file: attachment
+  rows: { type: table, fields: { a: text } }
+  status: { type: select, options: [new, done], default: new, readonly: true }
+permissions:
+  staff: all
+  site: [create]
+  leaky: [create]
+workflow:
+  field: status
+  transitions:
+    finish: { from: new, to: done, roles: [staff] }
+`,
+  },
+];
+const load = (forms: string) =>
+  loadSpec([
+    { path: 'app.yaml', text: `app: x\nroles: [staff, site, leaky]\nforms:\n${forms}` },
+    ...OBJECTS,
+  ]);
+const codes = (forms: string) =>
+  load(forms).diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`);
+
+describe('public forms', () => {
+  it('become part of the model', () => {
+    const r = load(
+      '  ask:\n    object: ticket\n    role: site\n    thanks: Bye\n    fields: [subject, email, file]\n    required: [email]\n    set: { channel: web }\n',
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.app.forms).toEqual([
+      {
+        name: 'ask',
+        object: 'ticket',
+        role: 'site',
+        label: { en: 'Ask' },
+        thanks: { en: 'Bye' },
+        fields: ['subject', 'email', 'file'],
+        required: ['email'],
+        set: { channel: 'web' },
+      },
+    ]);
+  });
+
+  it('name an object, a role and fields of the app', () => {
+    expect(
+      codes(
+        '  a: { object: tickt, role: site, fields: [x] }\n  b: { object: ticket, role: sit, fields: [subjct, subject], required: [body] }\n',
+      ),
+    ).toEqual([
+      "4 FM001 unknown object 'tickt'",
+      "5 FM001 unknown role 'sit'",
+      "5 FM001 unknown field 'subjct' of ticket",
+      "5 FM001 'body' is not in fields",
+    ]);
+  });
+
+  it('ask nothing that shows other records or that nobody may type', () => {
+    const f = ['firm', 'code', 'total', 'secret', 'seen', 'rows', 'status'];
+    const out = codes(`  a: { object: ticket, role: site, fields: [subject, ${f.join(', ')}] }\n`);
+    expect(out.map((l) => /FM002 '(\w+)'/.exec(l)?.[1])).toEqual(f);
+    expect(
+      codes(
+        '  a:\n    object: ticket\n    role: site\n    fields: [subject, subject, body]\n    set: { body: x, channel: fax, file: y, firm: z }\n',
+      ),
+    ).toEqual([
+      "7 FM002 'subject' is listed twice",
+      "8 FM002 'body' is asked and set",
+      "8 FM002 'fax' is no value for select field 'channel'",
+      "8 FM002 'file' cannot be set: files are uploaded",
+      "8 FM002 'firm' cannot be set: a link would show other records",
+    ]);
+  });
+
+  it('can make a valid record as a role that can do nothing else', () => {
+    expect(codes('  a: { object: ticket, role: site, fields: [body] }\n')).toEqual([
+      '4 FM003 ticket needs subject, which the form does not give',
+    ]);
+    expect(codes('  a: { object: ticket, role: staff, fields: [subject] }\n').join()).toMatch(
+      /FM004 role staff may also read, update, delete firm|FM004 role staff may also read/,
+    );
+    expect(codes('  a: { object: ticket, role: leaky, fields: [subject] }\n')).toEqual([
+      '4 FM004 role leaky may also read firm',
+    ]);
+    expect(codes('  a: { object: firm, role: site, fields: [name] }\n').join()).toContain(
+      'FM004 role site may not create firm',
+    );
+  });
+
+  it('refuse a record name that tells who wrote before, and values that never fit', () => {
+    const app = (naming: string, set: string, rule = '[create]') =>
+      loadSpec([
+        {
+          path: 'app.yaml',
+          text: `app: x\nroles: [site]\nforms:\n  a: { object: t, role: site, fields: [email], set: {${set}} }\n`,
+        },
+        {
+          path: 'objects/t.yaml',
+          text: `object: t
+naming: '${naming}'
+fields:
+  email: text
+  code: text
+  n: { type: int, max: 5 }
+  day: date
+  mail: { type: text, format: email }
+permissions:
+  site: ${rule}
+`,
+        },
+      ]).diagnostics.map((d) => `${d.code} ${d.message}`);
+    expect(app('T-{####}', 'n: 5, day: 2026-01-31, mail: a@b.example')).toEqual([]);
+    expect(app('C-{email}', '').join()).toMatch(
+      /^FM002 t is named 'C-\{email\}' without a counter/,
+    );
+    expect(app('{code}-{##}', '')).toEqual(['FM003 t needs code, which the form does not give']);
+    expect(app('T-{##}', 'n: 6, day: soon, mail: me')).toHaveLength(3);
+    expect(app('T-{##}', 'n: 1.5')).toHaveLength(1);
+    expect(app('T-{##}', '', '{ ops: [create], where: code=x }')).toEqual([
+      'FM004 role site has a row rule on t',
+    ]);
+  });
+
+  it('are not shown to people who may not see one of their fields', () => {
+    const model = load(
+      '  ask:\n    object: ticket\n    role: site\n    fields: [subject]\n    set: { body: x }\n',
+    ).model!;
+    const body = model.objects
+      .find((o) => o.name === 'ticket')!
+      .fields.find((f) => f.name === 'body')!;
+    body.read = ['staff', 'site'];
+    expect(modelFor(model, ['leaky']).app.forms).toEqual([]);
+    expect(modelFor(model, ['staff']).app.forms).toHaveLength(1);
+  });
+});

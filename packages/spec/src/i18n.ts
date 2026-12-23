@@ -7,9 +7,18 @@ import type { Diagnostic } from './diagnostics.js';
 import type { PathSeg, SourceFile } from './source.js';
 import { isPlainObject } from './util.js';
 
-const TEXT_KEYS = new Set(['label', 'title', 'footer', 'text']);
+const TEXT_KEYS = new Set(['label', 'title', 'footer', 'text', 'intro', 'thanks']);
 /** Maps whose keys are names (a field called `title` is not a text). */
-const NAME_MAPS = new Set(['fields', 'views', 'transitions', 'jobs', 'permissions', 'hooks']);
+const NAME_MAPS = new Set([
+  'fields',
+  'views',
+  'transitions',
+  'jobs',
+  'permissions',
+  'hooks',
+  'forms',
+  'set',
+]);
 const LANG = /^[a-z]{2}$/;
 
 export interface TextEntry {

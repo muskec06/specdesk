@@ -1,27 +1,25 @@
 [form ticket New phone does not get email] v1
-summary: customer, priority, assigned_to, due_at
 == Request ==
 Subject*: New phone does not get email
 Description: It started this morning and happens every time.
-Customer*: Nova Print
+Customer*: —
 Contact: —
-Category: —
-Priority: Normal
-Channel: Web
+Category: Billing
+Priority: Low
+Channel: Phone
 Attachments: —
 == Handling ==
 Status: New (read-only)
-Assigned To: Sample User
-Due At: Jan 8, 2027, 1:09 AM
+Assigned To: —
+Due At: —
 First Answered At: — (read-only)
 Resolution: Corrected the setting and confirmed with the customer.
 Resolved At: — (read-only)
 Hours to resolve = —
 Resolved in time = —
-Internal Notes: Bravo notes for record 5.
+Internal Notes: Harbor notes for record 5.
 actions: save, delete, copy
 transitions: open -> open
->> Ticket (0) · by customer · new
 comments: none
 activity (1):
   Jan 15, 2027, 9:00 AM · Sample User created the record

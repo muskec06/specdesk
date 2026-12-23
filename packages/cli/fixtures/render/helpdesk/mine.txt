@@ -1,5 +1,6 @@
-[list ticket] 1 of 1 · view mine · sort -priority,due_at
-| Number      | Subject                      | Customer   | Priority | Status | Due At               |
-| T-2027-0005 | New phone does not get email | Nova Print | Normal   | New    | Jan 8, 2027, 1:09 AM |
+[list ticket] 2 of 2 · view mine · sort -priority,due_at
+| Number      | Subject                         | Customer          | Priority | Status | Due At                 |
+| T-2027-0002 | Invoice shows the wrong address |                   | Normal   | New    | Jan 10, 2027, 12:36 AM |
+| T-2027-0001 | Cannot sign in after the update | Greenfield School | Low      | New    |                        |
 actions: new
 selection: delete, set customer|contact|category|priority|channel|assigned_to

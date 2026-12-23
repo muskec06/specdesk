@@ -195,6 +195,14 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       };
     }),
   };
+  // What a form asks and sets would name the fields hidden from them.
+  if (model.app.forms)
+    out.app = {
+      ...model.app,
+      forms: model.app.forms.filter(
+        (f) => ![...f.fields, ...Object.keys(f.set)].some((x) => names(f.object).no(x)),
+      ),
+    };
   if (views) out.views = views;
   if (model.menu)
     out.menu = model.menu

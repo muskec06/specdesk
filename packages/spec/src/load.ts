@@ -34,6 +34,7 @@ import {
   type FieldType,
   type ObjectInput,
 } from './schema.js';
+import { checkForms } from './public-forms.js';
 import { SEARCH_TYPES } from './search.js';
 import { SourceFile, type PathSeg } from './source.js';
 import {
@@ -214,6 +215,7 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   checkHooks(objects, hookExports);
   if (app) checkJobs(app, hookExports);
   if (app) checkWebhooks(app, objects);
+  if (app) checkForms(app, objects);
   if (app) checkTheme(app);
   if (app) checkDbNames(app, objects);
   const views = parseViews(
@@ -1219,6 +1221,18 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
         on: [...w.on],
         ...(w.secret_env !== undefined ? { secretEnv: w.secret_env } : {}),
       }));
+  if (app.forms)
+    appDef.forms = Object.entries(app.forms).map(([n, f]) => ({
+      name: n,
+      object: f.object,
+      role: f.role,
+      label: i18n(f.label, n),
+      ...(f.intro !== undefined ? { intro: i18n(f.intro, n) } : {}),
+      ...(f.thanks !== undefined ? { thanks: i18n(f.thanks, n) } : {}),
+      fields: [...f.fields],
+      required: [...(f.required ?? [])],
+      set: { ...f.set },
+    }));
   return { specVersion: 0, app: appDef, objects: objs };
 }
 

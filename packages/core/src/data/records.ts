@@ -1689,6 +1689,8 @@ async function guard<T>(t: Table, target: string, fn: () => Promise<T>): Promise
       case '22007':
       case '22008':
         throw new DataError(target, 'DA015', (err.message ?? '').split('\n')[0]!);
+      case '54000': // a text longer than an index entry can be
+        throw new DataError(target, 'DA013', 'a text is too long for an indexed field');
       default:
         throw e;
     }

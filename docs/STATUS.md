@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-public-forms
+**Next step:** 04a-form-api
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-21-ara-2.md](reports/2026-12-23-faz-21-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
@@ -47,7 +47,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-trash-ui](steps/faz-21/02b-trash-ui.md) | done | beda287 |
 | [03-reports-by-mail](steps/faz-21/03-reports-by-mail.md) | done | 0e9ac93 |
 | [03b-security-review](steps/faz-21/03b-security-review.md) | done | 33ce676 |
-| [04-public-forms](steps/faz-21/04-public-forms.md) | pending | |
+| [04a-form-api](steps/faz-21/04a-form-api.md) | pending | |
+| [04b-form-screen](steps/faz-21/04b-form-screen.md) | pending | |
 | [04c-load-test](steps/faz-21/04c-load-test.md) | pending | |
 | [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |

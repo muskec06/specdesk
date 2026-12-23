@@ -10,8 +10,18 @@ const DUE_HOURS: Record<string, number> = { urgent: 4, high: 24, normal: 72, low
 
 const time = (v: unknown): number => new Date(v as string).getTime();
 
-/** before_save: due time from the priority, assignee from the category. */
+/** before_save: customer from the sender, due time from the priority, assignee from the category. */
 export async function fill_ticket(ctx: HookContext, doc: HookDoc): Promise<void> {
+  if (!doc['customer']) {
+    const email = doc['from_email'] as string | null | undefined;
+    if (!email) ctx.fail('customer', 'HD001', 'choose the customer');
+    // Anybody can type any address: the ticket is filed under the contact, nobody is told so.
+    const known = await ctx.records.list('contact', { filter: { email }, limit: 1 });
+    if (known.rows[0]) {
+      doc['contact'] = known.rows[0].id;
+      doc['customer'] = known.rows[0]['customer'];
+    }
+  }
   if (!doc['due_at']) {
     const start = doc['created_at'] ? time(doc['created_at']) : ctx.now.getTime();
     const hours = DUE_HOURS[doc['priority'] as string] ?? 72;

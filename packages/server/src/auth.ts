@@ -95,6 +95,7 @@ export const PUBLIC_ROUTES = new Set([
   '/_auth/forgot',
   '/_auth/link',
   '/_auth/password',
+  '/_forms/:name',
 ]);
 
 /** /_auth routes: login, logout, me and API keys (D-039). */

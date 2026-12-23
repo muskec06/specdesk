@@ -52,6 +52,7 @@ import { modelFor, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { formRoutes, type FormLimits } from './forms.js';
 import { LOGIN_LIMIT, LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
 import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
 import { RequestMetrics, metricsRoute, type MetricsOptions } from './metrics.js';
@@ -125,6 +126,8 @@ export interface ServerOptions {
   oidc?: OidcOptions;
   /** false: POST /_auth/login is refused (PASSWORD_LOGIN=false). */
   passwordLogin?: boolean;
+  /** Limits of public forms (faz-21/04a); see FORM_LIMITS. */
+  formLimits?: Partial<FormLimits>;
   /** Prometheus metrics at GET /metrics (METRICS=true, faz-13/03a); off when unset. */
   metrics?: MetricsOptions;
   /** OpenTelemetry tracing (faz-13/03b): request and database spans; off when unset. */
@@ -575,6 +578,20 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       // The app as the caller sees it (D-196).
       api.get('/_spec', async (req) => modelFor(model, req.ctx.roles));
       // Name and theme for the login page (faz-12/01): public, nothing else of the spec.
+      if (model.app.forms)
+        api.register(
+          formRoutes({
+            model,
+            platform,
+            records,
+            files,
+            rates,
+            limits: {
+              ...(opts.demo ? { bytes: opts.demo.maxUpload ?? DEMO_MAX_UPLOAD } : {}),
+              ...opts.formLimits,
+            },
+          }),
+        );
       api.get('/_brand', async () => ({
         data: {
           label: model.app.label,

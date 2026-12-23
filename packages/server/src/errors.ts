@@ -90,6 +90,12 @@ export const API_CODES = {
     hint: 'API keys, the studio and outgoing email are off in a demo; run your own server for them',
   },
   AP006: { status: 413, title: 'upload too large', hint: 'send a smaller file' },
+  AP007: {
+    status: 422,
+    title: 'form not accepted',
+    hint: 'the server log says why; a visitor is told only about the fields asked',
+  },
+  AP008: { status: 429, title: 'too many forms sent', hint: 'wait as long as Retry-After says' },
   ST001: {
     status: 400,
     title: 'not a studio file',
@@ -132,6 +138,14 @@ export class QueryError extends Error {
   constructor(readonly issues: QueryIssue[]) {
     super(issues.map((i) => `${i.target} ${i.code} ${i.message}`).join('\n'));
     this.name = 'QueryError';
+  }
+}
+
+/** What is wrong with a public form, each issue on the field's bare name (faz-21/04a). */
+export class FormError extends Error {
+  constructor(readonly issues: ApiIssue[]) {
+    super(issues.map((i) => `${i.target} ${i.code} ${i.message}`).join('\n'));
+    this.name = 'FormError';
   }
 }
 
@@ -182,7 +196,7 @@ export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
       errors: e.issues.map((i) => ({ ...i, hint: VALIDATION_CODES[i.code].hint })),
     };
   }
-  if (e instanceof QueryError) return { status: 422, errors: e.issues };
+  if (e instanceof QueryError || e instanceof FormError) return { status: 422, errors: e.issues };
   if (e instanceof HookFailure)
     return { status: 422, errors: [{ target: e.target, code: e.code, message: e.detail }] };
   // The hook's own message can name tables or paths: it goes to the log, not to the client.
@@ -218,6 +232,8 @@ export function toHttp(e: unknown): { status: number; errors: ApiIssue[] } {
     };
   }
   const fst = e as { code?: string; statusCode?: number; message?: string };
+  if (fst.code === 'FST_ERR_CTP_BODY_TOO_LARGE')
+    return toHttp(new ApiError('body', 'AP006', 'the request is too large'));
   if (
     typeof fst.code === 'string' &&
     fst.code.startsWith('FST_') &&

@@ -21,6 +21,16 @@ export interface Upload {
 }
 
 export interface FileService {
+  /**
+   * Makes a record with its files at once (faz-21/04a), for a caller who may not read or change
+   * it afterwards. Nothing stays in the store when the record is refused.
+   */
+  insert(
+    ctx: Ctx,
+    object: string,
+    values: Record<string, unknown>,
+    files: Readonly<Record<string, readonly Upload[]>>,
+  ): Promise<Doc>;
   /** Stores the file and writes it into the field (replaces a single file, appends to `multiple`). */
   upload(ctx: Ctx, object: string, id: string, field: string, file: Upload): Promise<Doc>;
   /** The file of a record the caller can read; `fileId` picks one of a `multiple` field. */
@@ -48,6 +58,14 @@ export function filesOf(v: unknown): FileRef[] {
 
 // eslint-disable-next-line no-control-regex -- control characters are what it removes
 const SAFE_NAME = /[\\/\u0000-\u001f"]/g;
+/** A cut must not leave half of a character: the database refuses that. */
+const safeName = (name: string) =>
+  name
+    .slice(0, 255)
+    .replace(SAFE_NAME, '_')
+    .replace(/[\ud800-\udbff]$/, '') || 'file';
+/** The type comes from the sender and goes into the record and a header. */
+const MIME = /^[\w.+-]{1,100}\/[\w.+-]{1,100}$/;
 
 /** Attachment upload, download and removal on top of the record service (D-103). */
 export function createFileService(
@@ -71,6 +89,14 @@ export function createFileService(
     return f;
   }
 
+  const attachments = (object: string) =>
+    new Set(
+      model.objects
+        .find((x) => x.name === object)
+        ?.fields.filter((f) => f.type === 'attachment')
+        .map((f) => f.name),
+    );
+
   async function read(ctx: Ctx, object: string, id: string): Promise<Doc> {
     const doc = await records.get(ctx, object, id);
     if (!doc) throw new DataError(object, 'DA003', `record ${id} not found`);
@@ -90,29 +116,61 @@ export function createFileService(
     return ref;
   }
 
+  /** Refuses a file that is too large or of a wrong type; its reference otherwise. */
+  function accept(f: Field, target: string, file: Upload): FileRef {
+    const max = f.max_size ?? DEFAULT_MAX_FILE_SIZE;
+    if (file.data.byteLength > max)
+      throw new DataError(
+        target,
+        'DA013',
+        `file is ${formatSize(file.data.byteLength)}, the limit is ${formatSize(max)}`,
+        { hint: 'upload a smaller file' },
+      );
+    if (!acceptsFile(f.accept ?? [], file.name, file.type))
+      throw new DataError(target, 'DA013', `'${file.name}' (${file.type}) is not accepted`, {
+        hint: `accepted: ${(f.accept ?? []).join(', ')}`,
+      });
+    return {
+      id: uuidv7(),
+      name: safeName(file.name),
+      size: file.data.byteLength,
+      type: MIME.test(file.type) ? file.type : 'application/octet-stream',
+    };
+  }
+
   return {
+    async insert(ctx, object, values, files) {
+      const all: { key: string; data: Uint8Array }[] = [];
+      const input = { ...values };
+      for (const [field, list] of Object.entries(files)) {
+        if (!list.length) continue;
+        const f = attachment(object, field);
+        const refs = list.map((file) => {
+          const ref = accept(f, `${object}.${field}`, file);
+          all.push({ key: fileKey(ctx, object, ref.id), data: file.data });
+          return ref;
+        });
+        if (!f.multiple && refs.length > 1)
+          throw new DataError(`${object}.${field}`, 'DA013', 'takes one file');
+        input[field] = f.multiple ? refs : refs[0];
+      }
+      // A reference in the values would give the record a file of another one.
+      for (const field of Object.keys(values))
+        if (attachments(object).has(field))
+          throw new DataError(`${object}.${field}`, 'DA013', 'files are uploaded, not named');
+      try {
+        for (const x of all) await store.put(x.key, x.data);
+        return await records.insert(ctx, object, input, { files: true });
+      } catch (e) {
+        for (const x of all) await store.delete(x.key);
+        throw e;
+      }
+    },
+
     async upload(ctx, object, id, field, file) {
       const f = attachment(object, field);
-      const target = `${object}.${field}`;
-      const max = f.max_size ?? DEFAULT_MAX_FILE_SIZE;
-      if (file.data.byteLength > max)
-        throw new DataError(
-          target,
-          'DA013',
-          `file is ${formatSize(file.data.byteLength)}, the limit is ${formatSize(max)}`,
-          { hint: 'upload a smaller file' },
-        );
-      if (!acceptsFile(f.accept ?? [], file.name, file.type))
-        throw new DataError(target, 'DA013', `'${file.name}' (${file.type}) is not accepted`, {
-          hint: `accepted: ${(f.accept ?? []).join(', ')}`,
-        });
+      const ref = accept(f, `${object}.${field}`, file);
       const doc = await read(ctx, object, id);
-      const ref: FileRef = {
-        id: uuidv7(),
-        name: file.name.replace(SAFE_NAME, '_').slice(0, 255) || 'file',
-        size: file.data.byteLength,
-        type: file.type || 'application/octet-stream',
-      };
       const old = filesOf(doc[f.name]);
       const value = f.multiple ? [...old, ref] : ref;
       const key = fileKey(ctx, object, ref.id);

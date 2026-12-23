@@ -1,10 +1,10 @@
 [board ticket board] 5 cards · group status
 -- New (5) --
-  - Cannot sign in after the update · [Low] · Harbor Hotels · Feb 1, 2027, 2:34 AM · -> open
-  - Invoice shows the wrong address · [Normal] · Greenfield School · -> open
-  - Printer prints blank pages · [High] · Greenfield School · Jan 9, 2027, 9:29 PM · -> open
-  - Report export stops halfway · [Urgent] · Altin Foods · -> open
-  - New phone does not get email · [Normal] · Nova Print · Jan 8, 2027, 1:09 AM · -> open
+  - Cannot sign in after the update · [Low] · Greenfield School · -> open
+  - Invoice shows the wrong address · [Normal] · Jan 10, 2027, 12:36 AM · -> open
+  - Printer prints blank pages · [High] · Nova Print · -> open
+  - Report export stops halfway · [Urgent] · Jan 24, 2027, 7:18 AM · -> open
+  - New phone does not get email · [Low] · -> open
 -- Open (0) --
   (empty)
 -- Waiting (0) --

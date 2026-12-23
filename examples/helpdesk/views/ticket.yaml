@@ -10,10 +10,15 @@ views:
     layout:
       - tab: Request
         columns: 2
-        fields: [subject, description, customer, contact, category, priority, channel, attachments]
+        fields: [subject, description, customer, contact, category, priority, channel, from_name, from_email, attachments]
       - tab: Handling
         columns: 2
         fields: [status, assigned_to, due_at, first_answered_at, resolution, resolved_at, resolve_hours, in_time, internal_notes]
+    rules:
+      # A ticket from the website form may come from somebody we do not know yet.
+      customer: {require_if: 'from_email[null]=true'}
+      from_name: {show_if: 'from_email[null]=false'}
+      from_email: {show_if: 'from_email[null]=false'}
     related:
       - {object: ticket, link_field: customer, match: customer, columns: [record_name, subject, priority, status], sort: -created_at}
   board:

@@ -1526,6 +1526,50 @@ const VIEW_PATHS: Json = {
 };
 
 /** OpenAPI 3.1 description of the REST API for an app (deterministic). */
+const FORM_PARAMS = [
+  { name: 'name', in: 'path', required: true, schema: { type: 'string' } },
+  {
+    name: 'tenant',
+    in: 'query',
+    description: 'tenant id; needed when the server has several tenants',
+    schema: { type: 'string' },
+  },
+];
+/** Forms for people without an account (faz-21/04a). */
+const FORM_PATHS: Json = {
+  '/_forms/{name}': {
+    parameters: FORM_PARAMS,
+    get: {
+      operationId: 'get_form',
+      summary: 'What a public form asks: its texts and fields',
+      security: [],
+      responses: { '200': json({ type: 'object' }), '404': ERRORS['404'] },
+    },
+    post: {
+      operationId: 'send_form',
+      summary: 'Send a public form: field values as JSON, or with files as multipart/form-data',
+      description:
+        'With files: one part per file, named after its field, and the values as JSON in the part `_values`. The answer names no record.',
+      security: [],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': { schema: { type: 'object' } },
+          'multipart/form-data': { schema: { type: 'object' } },
+        },
+      },
+      responses: {
+        '201': json({ type: 'object' }, 'Sent'),
+        '400': ERRORS['400'],
+        '404': ERRORS['404'],
+        '413': errorResponse('Too large (AP006)'),
+        '422': ERRORS['422'],
+        '429': errorResponse('Too many forms from this address (AP008, Retry-After header)'),
+      },
+    },
+  },
+};
+
 export function toOpenApi(model: SpecModel): Json {
   const objects = [...model.objects].sort((a, b) => a.name.localeCompare(b.name));
   const schemas: Json = {
@@ -1773,6 +1817,7 @@ export function toOpenApi(model: SpecModel): Json {
     },
   };
   Object.assign(paths, AUTH_PATHS, VIEW_PATHS, NOTIFICATION_PATHS);
+  if (model.app.forms) Object.assign(paths, FORM_PATHS);
   for (const o of objects) for (const [k, v] of objectPaths(o)) paths[k] = v;
   return {
     openapi: '3.1.0',

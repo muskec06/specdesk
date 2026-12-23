@@ -142,6 +142,22 @@ export interface AppDef {
   jobs?: JobDef[];
   /** Outgoing webhooks in name order (faz-11/02). */
   webhooks?: WebhookDef[];
+  /** Forms for people without an account, in spec order (faz-21/04a). */
+  forms?: PublicFormDef[];
+}
+
+/** `/f/<name>`: anybody makes a record of `object` as `role`, from `fields` and `set`. */
+export interface PublicFormDef {
+  name: string;
+  object: string;
+  role: string;
+  label: I18nText;
+  intro?: I18nText;
+  thanks?: I18nText;
+  fields: string[];
+  /** Needed here although the object does not need them. */
+  required: string[];
+  set: Record<string, string | number | boolean | string[]>;
 }
 
 /** POSTs a signed JSON body to `url` for each event in `on`. */

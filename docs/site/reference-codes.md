@@ -272,6 +272,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AP004 | too many writes | the demo limits writes per address; wait a minute |
 | AP005 | off in demo mode | API keys, the studio and outgoing email are off in a demo; run your own server for them |
 | AP006 | upload too large | send a smaller file |
+| AP007 | form not accepted | the server log says why; a visitor is told only about the fields asked |
+| AP008 | too many forms sent | wait as long as Retry-After says |
 | AP500 | internal error | the server log has details |
 | AP501 | hook failed | fix the hook named in the message; the write was rolled back |
 
@@ -335,6 +337,15 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | CM002 | broken component file | export const props = { name: 'type' } and export function text(props, data, ctx) |
 | CM003 | wrong component props | give the props the component declares, with their types |
 | CM004 | component is not a field widget | a widget component declares value: { value: 'string?' } |
+
+## FM — FM
+
+| Code | Meaning | Hint |
+| --- | --- | --- |
+| FM001 | unknown name in a form | use an object, role and fields of the app |
+| FM002 | field cannot be on a form | leave it out; a hook can fill it in before the record is saved |
+| FM003 | form cannot make a valid record | ask the field, give it a value in set or a default, or make it optional in the object |
+| FM004 | role of a form is not create-only | make a role for forms that may only create |
 
 ## TH — TH
 

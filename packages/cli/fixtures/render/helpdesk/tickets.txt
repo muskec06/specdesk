@@ -1,9 +1,9 @@
 [list ticket] 5 of 5 · sort -created_at
-| Number      | Subject                         | Customer          | Priority | Status | Assigned To | Due At               |
-| T-2027-0005 | New phone does not get email    | Nova Print        | Normal   | New    | Sample User | Jan 8, 2027, 1:09 AM |
-| T-2027-0004 | Report export stops halfway     | Altin Foods       | Urgent   | New    |             |                      |
-| T-2027-0003 | Printer prints blank pages      | Greenfield School | High     | New    |             | Jan 9, 2027, 9:29 PM |
-| T-2027-0002 | Invoice shows the wrong address | Greenfield School | Normal   | New    |             |                      |
-| T-2027-0001 | Cannot sign in after the update | Harbor Hotels     | Low      | New    |             | Feb 1, 2027, 2:34 AM |
+| Number      | Subject                         | Customer          | Priority | Status | Assigned To | Due At                 |
+| T-2027-0005 | New phone does not get email    |                   | Low      | New    |             |                        |
+| T-2027-0004 | Report export stops halfway     |                   | Urgent   | New    |             | Jan 24, 2027, 7:18 AM  |
+| T-2027-0003 | Printer prints blank pages      | Nova Print        | High     | New    |             |                        |
+| T-2027-0002 | Invoice shows the wrong address |                   | Normal   | New    | Sample User | Jan 10, 2027, 12:36 AM |
+| T-2027-0001 | Cannot sign in after the update | Greenfield School | Low      | New    | Sample User |                        |
 actions: new
 selection: delete, set customer|contact|category|priority|channel|assigned_to
