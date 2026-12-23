@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04d-form-studio
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-23-faz-21-ara-2.md](reports/2026-12-23-faz-21-ara-2.md)
+**Next step:** 05-studio-leftovers
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-23-faz-21-ara-3.md](reports/2026-12-23-faz-21-ara-3.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
 
 ## Phases
@@ -50,11 +50,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04a-form-api](steps/faz-21/04a-form-api.md) | done | 588cb45 |
 | [04b-form-screen](steps/faz-21/04b-form-screen.md) | done | ba6df0b |
 | [04c-load-test](steps/faz-21/04c-load-test.md) | done | a39ed41 |
-| [04d-form-studio](steps/faz-21/04d-form-studio.md) | pending | |
+| [04d-form-studio](steps/faz-21/04d-form-studio.md) | done | 753c2c5 |
 | [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-21/04d — done (753c2c5)
+
+- Has: `app/form-editor.tsx` + `model/form-editor.ts` (`formRows`, `newFormSteps`, ops), `spec/form-fields.ts` (`formRefusal`, `neededFields`, shared by `check` and the studio), `labels` of a form, studio item `app/forms`
+- Next step uses: `useStudioDraft` and `FieldList` (`extra`); fields come from the running model, so a new object needs Apply before it can have a form (05 may lift this)
+- Run: `npx vitest run packages/ui/src/app/form-editor.test.tsx`; `node scripts/ui-studio.mjs`
+- Decision: D-236 (UI size: start 280, app 290, studio 80 KB)
+- Open: if the last of the three writes of a new form fails, the role stays (harmless; the next try uses it)
 
 ### faz-21/04c — done (a39ed41)
 
@@ -71,14 +79,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-form.mjs` (after build and build:app); `npx vitest run packages/ui/src/app/public-form.test.tsx`
 - Decision: the studio part became 04d: about 1 KB is left of the UI's 340 KB, so room comes first
 - Open: a form shows the labels of the object's fields ("Sender" instead of "Your name"); a visitor who loses the network after sending may send twice
-
-### faz-21/04a — done (588cb45)
-
-- Has: `forms` in app.yaml (spec `public-forms.ts`, FM001–FM004; `PublicFormDef`), `server/forms.ts` (`formRoutes`, `FORM_LIMITS`), `FileService.insert` (record and files at once), `forms.contact` in the helpdesk, docs/site/forms.md
-- Next step uses: `GET /api/v1/_forms/<name>?tenant=` → label, intro, thanks, fields, trap, limits; `POST` JSON or multipart (`_values` + files); 422 issues carry the bare field name; 429 AP008 with Retry-After
-- Run: `npx vitest run packages/server/src/forms.test.ts packages/spec/src/public-forms.test.ts`
-- Decision: D-232 (create-only role, silent answers), D-233 (linear checks of typed values)
-- Open: no captcha (outside service); many addresses can use up a form's 500 per hour; the page `/f/<name>` and the studio come in 04b, with about 5 KB left in the UI budget
 
 ## Tried and dropped
 - (none)

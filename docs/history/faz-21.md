@@ -63,3 +63,11 @@
 - Run: `npx vitest run packages/server/src/security` (rows also on PostgreSQL)
 - Decision: D-230, D-231 (with the accepted risks)
 - Open: load test planned as 04c; a review by people from outside is still missing; UI code 334.9 of 340 KB
+
+### faz-21/04a — done (588cb45)
+
+- Has: `forms` in app.yaml (spec `public-forms.ts`, FM001–FM004; `PublicFormDef`), `server/forms.ts` (`formRoutes`, `FORM_LIMITS`), `FileService.insert` (record and files at once), `forms.contact` in the helpdesk, docs/site/forms.md
+- Next step uses: `GET /api/v1/_forms/<name>?tenant=` → label, intro, thanks, fields, trap, limits; `POST` JSON or multipart (`_values` + files); 422 issues carry the bare field name; 429 AP008 with Retry-After
+- Run: `npx vitest run packages/server/src/forms.test.ts packages/spec/src/public-forms.test.ts`
+- Decision: D-232 (create-only role, silent answers), D-233 (linear checks of typed values)
+- Open: no captcha (outside service); many addresses can use up a form's 500 per hour; the page `/f/<name>` and the studio come in 04b, with about 5 KB left in the UI budget
