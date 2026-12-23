@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-as-a-role
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-several-choices
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-20-ara.md](reports/2026-12-23-faz-20-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
 
@@ -41,12 +41,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-order-and-leftovers](steps/faz-20/01-order-and-leftovers.md) | done | 7167613 |
 | [02a-people-api](steps/faz-20/02a-people-api.md) | done | 0451018 |
 | [02b-people-screen](steps/faz-20/02b-people-screen.md) | done | 0907bbe |
-| [03-as-a-role](steps/faz-20/03-as-a-role.md) | pending | |
+| [03-as-a-role](steps/faz-20/03-as-a-role.md) | done | 8af4037 |
 | [04-several-choices](steps/faz-20/04-several-choices.md) | pending | |
 | [05-fewer-steps](steps/faz-20/05-fewer-steps.md) | pending | |
 | [06-phase-20-close](steps/faz-20/06-phase-20-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-20/03-as-a-role — done (8af4037)
+
+- Has: `roles` on menu groups and pages (spec views.ts, applied in `modelFor`, links to closed pages go too), warning VW017 (page nobody finds), `preview(path, ops, route, as)`, `createObject(name, fields, access)` (cli scaffold.ts `ObjectAccess`), MCP `data` `as`, ui app/role-picks.tsx (`RolePicks`)
+- Next step uses: `useSpecRoles()` (app/studio-draft.tsx: the roles as saved, not only as applied); `RolePicks` as a pattern for ticking several choices
+- Run: `npx vitest run packages/spec/src/shown-to.test.ts packages/cli/src/studio.test.ts`; `node scripts/ui-studio.mjs` (128 actions)
+- Decision: D-216; UI tests wait up to 4 s for an element (a loaded machine failed at 1 s)
+- Open: 337.9 of 340 KB of UI code used, so step 04 must trim or decide a new budget; a page's `roles` hide it, records stay guarded by permissions only
 
 ### faz-20/02b-people-screen — done (0907bbe)
 
@@ -63,14 +71,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/server/src/people.test.ts` (also on PostgreSQL with `SPECDESK_TEST_DATABASE_URL`)
 - Decision: D-215; step 02 split into 02a and 02b
 - Open: the page `/set-password` that links point to comes with 02b; a live stream of a deactivated person ends within 25 s, not at once
-
-### faz-20/01-order-and-leftovers — done (7167613)
-
-- Has: `optionRank` (core data/records.ts; lists and groups), report sort by option place (data/report.ts), `sort` on `list` blocks, ui `SortEditor` (app/sort-editor.tsx, also for record blocks), `sortKeys`/`sortText` (model/view-editor.ts), `{n|one|more}` in i18n texts, eval `score` on a copy of the app
-- Next step uses: for 02a the platform service (packages/core/src/platform/service.ts: `createUser`, `addMember`), the integrations screen and its role as the pattern, the outbox for mail
-- Run: `npx vitest run packages/core/src/data/query.test.ts packages/core/src/data/report.test.ts`
-- Decision: D-214 (no index: about 17 ms more at 100k rows)
-- Open: CLI and import messages still say "1 row(s)"; the nightly bench has a new case "sort by status"
 
 ## Tried and dropped
 - (none)
