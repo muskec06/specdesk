@@ -62,8 +62,24 @@ export function useCommands(): Command[] {
         href: `/${d.name}/new`,
       });
     }
+    // Its address is what people without an account get.
+    for (const f of model.app.forms ?? []) {
+      if (
+        !can(
+          model.objects.find((o) => o.name === f.object)!,
+          me.roles,
+          'read',
+        )
+      )
+        continue;
+      out.push({
+        id: `form:${f.name}`,
+        title: t('palette.form', lang, { name: label(f.label, lang) }),
+        href: `/f/${f.name}?tenant=${me.tenant_id}`,
+      });
+    }
     return out;
-  }, [model, me.roles, lang, source, pathname]);
+  }, [model, me.roles, me.tenant_id, lang, source, pathname]);
 }
 
 /** One row of the palette: a command, a record or "All N" of an object (faz-16/02b). */

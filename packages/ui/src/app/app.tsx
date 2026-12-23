@@ -54,6 +54,8 @@ const PeoplePage = lazyPage(() => import('./people.js').then((m) => m.PeoplePage
 const TrashPage = lazyPage(() => import('./trash.js').then((m) => m.TrashPage));
 const SetPasswordPage = lazyPage(() => import('./set-password.js').then((m) => m.SetPasswordPage));
 
+const PublicFormPage = lazyPage(() => import('./public-form.js').then((m) => m.PublicFormPage));
+
 export interface AppProps {
   source: AppSource;
   /** Tests: start at this path in memory instead of the browser URL. */
@@ -339,7 +341,11 @@ function ShellRoutes() {
 /** The whole app: sign-in gate, shell and routes (D-041); a data router for leave guards. */
 export function App({ source, initialPath }: AppProps): ReactNode {
   const [router] = useState(() => {
-    const routes = [{ path: '*', element: <Root source={source} /> }];
+    const routes = [
+      // Apart from the app: a visitor has no session, and one there is not used.
+      { path: '/f/:name', element: <PublicFormPage source={source} /> },
+      { path: '*', element: <Root source={source} /> },
+    ];
     return initialPath === undefined
       ? createBrowserRouter(routes)
       : createMemoryRouter(routes, { initialEntries: [initialPath] });

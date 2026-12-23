@@ -27,7 +27,13 @@ permissions:
   website: [create]
 ```
 
-`examples/helpdesk` has this form.
+`examples/helpdesk` has this form. People open it at `/f/contact`; staff who may read the object find
+the address in the command palette (`Ctrl/⌘ K`, "Public form"). With several tenants on a server the
+address needs `?tenant=<id>`; the palette adds it.
+
+The page shows the app's name, logo and colors, and speaks the visitor's language when the form has
+it. The labels are those of the object's fields. `specdesk render --text <app> /f/contact` prints it.
+The page cannot be shown in a frame of another site: link to it.
 
 ## What a form can ask
 
@@ -43,7 +49,7 @@ reaches the visitor, so do not let it tell whether a record exists; a failure on
 shows as "the form could not be accepted" with the reason in the server log. A hook that copies
 what was typed into a unique field gives the same thing away: the second record is refused.
 
-## Sending
+## Sending without the page
 
 ```bash
 curl https://desk.example.com/api/v1/_forms/contact        # what to ask

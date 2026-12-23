@@ -29,6 +29,8 @@ export interface AuthPageProps {
   title: string;
   /** The caller's brand, when it has asked for it already. */
   brand?: Brand | null;
+  /** Room for a form that asks more than an email. */
+  wide?: boolean;
   onSubmit: FormEventHandler;
   children: ReactNode;
 }
@@ -47,6 +49,7 @@ function Card({
   lang,
   title,
   brand,
+  wide,
   onSubmit,
   children,
 }: AuthPageProps & { brand: Brand | null }) {
@@ -66,7 +69,8 @@ function Card({
       <div className="flex flex-1 items-center justify-center p-6">
         <form
           onSubmit={onSubmit}
-          className="flex w-full max-w-sm flex-col gap-4"
+          noValidate={wide}
+          className={cn('flex w-full flex-col gap-4', wide ? 'max-w-lg py-6' : 'max-w-sm')}
           aria-labelledby="login-title"
         >
           <div className="flex items-center gap-3 lg:hidden">
@@ -77,9 +81,11 @@ function Card({
             )}
             <p className="font-semibold">{name}</p>
           </div>
-          <h1 id="login-title" className="mb-1 text-2xl font-semibold">
-            {title}
-          </h1>
+          {title ? (
+            <h1 id="login-title" className="mb-1 text-2xl font-semibold">
+              {title}
+            </h1>
+          ) : null}
           {children}
         </form>
       </div>

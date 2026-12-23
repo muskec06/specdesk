@@ -13,6 +13,7 @@ coverage/
 smoke-out/
 visual-out/
 phone-out/
+form-out/
 e2e-out/
 bench-out/
 packages/evals/out/

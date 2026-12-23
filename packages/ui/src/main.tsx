@@ -37,7 +37,8 @@ createRoot(document.getElementById('root')!).render(
 );
 
 // After the page is there: the first visit downloads the files a second time, in the background.
-if (import.meta.env.PROD) {
+// Not for a public form: its visitors come once and need nothing of the app.
+if (import.meta.env.PROD && !globalThis.location.pathname.startsWith('/f/')) {
   if (document.readyState === 'complete') void startWorker();
   else globalThis.addEventListener('load', () => void startWorker(), { once: true });
 }

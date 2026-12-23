@@ -1,6 +1,6 @@
-# Phase 21 / 04b — Public forms: screen and studio
+# Phase 21 / 04b — Public forms: screen
 
-**Goal:** A customer sends the form in a browser, and an app builder makes one without YAML.
+**Goal:** A customer sends the form in a browser.
 
 **Tasks**
 
@@ -10,10 +10,8 @@
   screen readers and autofill. Loaded apart from the rest: the first load has about 5 KB left in its budget.
 - Phone, dark mode, keyboard; a link to the form that a signed-in user can copy.
 - `render --text <app> /f/<name>`, so an agent sees the form.
-- Studio: list, add, change and remove forms; making one offers to add its create-only role;
-  `app.forms` leaves PLANNED in studio-coverage.test.ts. FM002 reasons shown when a field cannot be asked.
 - A real browser test on the helpdesk with a file (scripts/ui-smoke.mjs or its own), and pictures.
 
 **Done when:** the helpdesk takes a ticket from a browser that is not signed in.
 
-**Out of scope:** captchas; editing after sending; embedding in other sites (the page policy forbids frames).
+**Out of scope:** the studio ([04d](04d-form-studio.md)); captchas; editing after sending; embedding in other sites (the page policy forbids frames).

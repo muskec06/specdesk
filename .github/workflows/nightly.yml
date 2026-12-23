@@ -74,6 +74,11 @@ jobs:
         with: { name: ui-phone, path: phone-out/, if-no-files-found: ignore }
       - run: node scripts/ui-offline.mjs
         if: always()
+      - run: node scripts/ui-form.mjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ui-form, path: form-out/, if-no-files-found: ignore }
   bench:
     runs-on: ubuntu-latest
     services:

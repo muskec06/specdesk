@@ -50,6 +50,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04a-form-api](steps/faz-21/04a-form-api.md) | done | 588cb45 |
 | [04b-form-screen](steps/faz-21/04b-form-screen.md) | pending | |
 | [04c-load-test](steps/faz-21/04c-load-test.md) | pending | |
+| [04d-form-studio](steps/faz-21/04d-form-studio.md) | pending | |
 | [05-studio-leftovers](steps/faz-21/05-studio-leftovers.md) | pending | |
 | [06-phase-21-close](steps/faz-21/06-phase-21-close.md) | pending | |
 

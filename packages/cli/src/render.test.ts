@@ -66,6 +66,7 @@ const HELPDESK: [string, string[]][] = [
   ['tickets', ['/ticket']],
   ['ticket-new-requester', ['/ticket/new', '--as', 'requester']],
   ['ticket', ['/ticket/@1']],
+  ['public-form', ['/f/contact']],
   ['ticket-from-form', ['/ticket/@3']],
   ['board', ['/ticket/views/board']],
   ['mine', ['/ticket/views/mine']],

@@ -56,6 +56,8 @@ import {
   renderIntegrations,
   renderPeople,
   renderProposals,
+  renderPublicForm,
+  type PublicForm,
   loadDeleted,
   renderDeleted,
   renderWork,
@@ -88,6 +90,7 @@ import {
   printPdf,
   readLogo,
 } from '@specdesk/ui/node';
+import { formInfo } from '@specdesk/server';
 import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
 
@@ -101,7 +104,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /studio[/<kind>/<name>] /p/<page> /<object> /<object>/_deleted /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -255,6 +258,20 @@ export async function renderCommand(
       out.push(error ?? renderViews(object, views, open));
     }
     return { code: 0, stdout: out.join('\n'), stderr: '' };
+  }
+
+  // A public form needs no records and no user (faz-21/04b).
+  const asked = /^\/f\/([^/?]*)\/?(?:\?.*)?$/.exec(route);
+  if (asked) {
+    const forms = model.app.forms ?? [];
+    const form = forms.find((f) => f.name === asked[1]);
+    if (!form)
+      return usage(
+        `no form '${asked[1]}'; ${forms.length ? `forms: ${forms.map((f) => f.name).join(', ')}` : 'app.yaml names none'}`,
+      );
+    const def = model.objects.find((o) => o.name === form.object)!;
+    const info = formInfo(model, form, def) as PublicForm;
+    return { code: 0, stdout: renderPublicForm(info, lang), stderr: '' };
   }
 
   let db: Db;

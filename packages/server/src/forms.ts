@@ -88,6 +88,31 @@ function shown(f: Field, required: boolean): Partial<Field> {
   };
 }
 
+/** What `GET /_forms/<name>` tells: all a page needs to show the form, and no more. */
+export function formInfo(
+  model: SpecModel,
+  form: PublicFormDef,
+  def: ObjectDef,
+  limits: Pick<FormLimits, 'bytes' | 'files'> = FORM_LIMITS,
+) {
+  const fields = form.fields.map((n) => {
+    const f = def.fields.find((x) => x.name === n)!;
+    return shown(f, f.required || form.required.includes(n));
+  });
+  const { bytes, files } = limits;
+  return {
+    name: form.name,
+    label: form.label,
+    ...(form.intro ? { intro: form.intro } : {}),
+    ...(form.thanks ? { thanks: form.thanks } : {}),
+    fields,
+    trap: FORM_TRAP,
+    ...(model.app.languages ? { languages: model.app.languages } : {}),
+    ...(model.app.currency ? { currency: model.app.currency } : {}),
+    ...(fields.some((f) => f.type === 'attachment') ? { limits: { bytes, files } } : {}),
+  };
+}
+
 const empty = (v: unknown) =>
   v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
 
@@ -234,24 +259,7 @@ export function formRoutes(o: FormRouteOptions) {
 
     api.get<Req>('/_forms/:name', async (req) => {
       const { form, def } = await find(req.params.name, req.query.tenant);
-      const asked = form.fields.map((n) => {
-        const f = def.fields.find((x) => x.name === n)!;
-        return shown(f, f.required || form.required.includes(n));
-      });
-      const has = asked.some((f) => f.type === 'attachment');
-      return {
-        data: {
-          name: form.name,
-          label: form.label,
-          ...(form.intro ? { intro: form.intro } : {}),
-          ...(form.thanks ? { thanks: form.thanks } : {}),
-          fields: asked,
-          trap: FORM_TRAP,
-          ...(model.app.languages ? { languages: model.app.languages } : {}),
-          ...(model.app.currency ? { currency: model.app.currency } : {}),
-          ...(has ? { limits: { bytes: limits.bytes, files: limits.files } } : {}),
-        },
-      };
+      return { data: formInfo(model, form, def, limits) };
     });
 
     api.post<Req>(

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { PatchOp } from './object-editor.js';
 import type { StudioCheck, StudioFileText, StudioPlan, StudioWriteResult } from './studio.js';
-import type { I18nText, SpecModel, ThemeDef } from '@specdesk/spec/browser';
+import type { Field, I18nText, SpecModel, ThemeDef } from '@specdesk/spec/browser';
 import type { Offline } from './keeping.js';
 
 /** A record as the API returns it. */
@@ -136,6 +136,20 @@ export interface Session {
 }
 
 /** Demo mode of the server (D-123): roles with a one-click demo user, next data reset. */
+/** A form for people without an account, as the server describes it (faz-21/04b). */
+export interface PublicForm {
+  name: string;
+  label: I18nText;
+  intro?: I18nText;
+  thanks?: I18nText;
+  fields: Field[];
+  /** Name of the field people do not see: only programs fill it in. */
+  trap: string;
+  languages?: string[];
+  /** For all files together, and for the number of files in one field. */
+  limits?: { bytes: number; files: number };
+}
+
 /** App name and theme for the login page (GET /_brand, faz-12/01). */
 export interface Brand {
   label: I18nText;
@@ -595,6 +609,15 @@ export interface AppSource extends DataSource {
   login(email: string, password: string, tenant?: string): Promise<Session>;
   /** Where the browser starts provider sign-in (GET /_auth/oidc/start); `next` is the path after it. */
   ssoUrl?(next: string): string;
+  /** What a public form asks (GET /_forms/<name>, faz-21/04b); no sign-in needed. */
+  form?(name: string, tenant?: string): Promise<PublicForm>;
+  /** Sends a public form; the answer names no record. */
+  sendForm?(
+    name: string,
+    values: Record<string, unknown>,
+    files: Record<string, File[]>,
+    tenant?: string,
+  ): Promise<void>;
   /** App name and theme before sign-in (GET /_brand); null when the server has none. */
   brand?(): Promise<Brand | null>;
   /** Demo mode (GET /_demo, D-123); null when the server is not a demo. */
@@ -687,13 +710,15 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       const message = `the server cannot be reached (${e instanceof Error ? e.message : String(e)})`;
       throw new SourceError(0, [{ target: path, code: 'HTTP', message }]);
     };
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    // The browser writes the type of a form itself: it holds the boundary of the parts.
+    const parts = body instanceof FormData;
+    if (body !== undefined && !parts) headers['content-type'] = 'application/json';
     if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
     const res = await doFetch(`${base}${path}`, {
       method,
       headers,
       credentials: 'same-origin',
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: parts ? body : JSON.stringify(body) }),
       ...(method === 'GET' ? { signal: reads.signal } : {}),
     }).catch(lost);
     if (res.status === 204) return undefined as T;
@@ -995,6 +1020,18 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     ssoUrl(next) {
       return `${base}/_auth/oidc/start?next=${encodeURIComponent(next)}`;
+    },
+    async form(name, tenant) {
+      const q = tenant ? `?tenant=${enc(tenant)}` : '';
+      return (await call<{ data: PublicForm }>('GET', `/_forms/${enc(name)}${q}`)).data;
+    },
+    async sendForm(name, values, files, tenant) {
+      const q = tenant ? `?tenant=${enc(tenant)}` : '';
+      const all = Object.entries(files).flatMap(([k, list]) => list.map((f) => [k, f] as const));
+      const form = new FormData();
+      form.append('_values', JSON.stringify(values));
+      for (const [k, f] of all) form.append(k, f, f.name);
+      await call('POST', `/_forms/${enc(name)}${q}`, all.length ? form : values);
     },
     async brand() {
       try {

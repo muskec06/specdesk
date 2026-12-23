@@ -52,6 +52,7 @@ export {
   renderIntegrations,
   renderPeople,
   renderProposals,
+  renderPublicForm,
   renderDeleted,
   renderWork,
   renderSearch,
@@ -91,7 +92,7 @@ export {
   type ListViewModel,
   type ViewOptions,
 } from '../model/views.js';
-export { SourceError, type DataSource } from '../model/source.js';
+export { SourceError, type DataSource, type PublicForm } from '../model/source.js';
 export {
   INBOX_SIZE,
   inboxView,

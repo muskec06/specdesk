@@ -20,6 +20,7 @@ import type {
 import {
   SourceError,
   type AppSource,
+  type PublicForm,
   type AuditEntry,
   type CommentItem,
   type AssignmentItem,
@@ -59,6 +60,9 @@ export interface FakeOptions {
   studioDiagnose?: (path: string, text: string) => StudioDiagnostic[];
   /** Preview text for a route with a patched file (default: the route and the new text). */
   studioRender?: (path: string, text: string, route: string) => string;
+  /** What a public form asks; `sent` gets what is sent, and may throw (faz-21/04b). */
+  form?: PublicForm;
+  sent?: (values: Record<string, unknown>, files: Record<string, File[]>, tenant?: string) => void;
   /** Migration plan the studio shows; apply turns it into the result and clears it. */
   studioPlan?: StudioPlan;
   /** Model served after an apply (default: the same model). */
@@ -614,6 +618,16 @@ export function fakeSource(o: FakeOptions): FakeSource {
         label: o.model.app.label,
         ...(o.model.app.theme ? { theme: o.model.app.theme } : {}),
       }),
+    form: async (name: string) => {
+      if (o.form?.name === name) return o.form;
+      throw new SourceError(404, [{ target: 'form', code: 'AP003', message: 'no such form' }]);
+    },
+    sendForm: async (
+      _name: string,
+      values: Record<string, unknown>,
+      files: Record<string, File[]>,
+      tenant?: string,
+    ) => o.sent?.(values, files, tenant),
     ...(o.studioPlan
       ? {
           studioPlan: () => Promise.resolve(plan!),

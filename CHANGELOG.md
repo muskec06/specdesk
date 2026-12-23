@@ -240,7 +240,8 @@ Phase 21 (everyday records):
 - Forms for people without an account: `forms` in app.yaml names the object, a create-only role and
   the fields asked; `GET|POST /api/v1/_forms/<name>` take a record, also with files. Limits per
   address and form, a hidden field against spam programs, and answers that tell nothing about
-  records (docs/site/forms.md). The helpdesk example has one. Too large requests now answer 413
+  records (docs/site/forms.md). The page is `/f/<name>`, also in `render --text`, and staff find it in
+  the command palette. The helpdesk example has one. Too large requests now answer 413
   `AP006` everywhere (before, 400 `AP001` for JSON).
 - Fixed: a very long text in an email or number field could hold the server for seconds to a minute.
   Two dots in a row in an email's domain are now refused, as are NUL characters (before, a 500).

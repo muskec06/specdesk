@@ -19,5 +19,5 @@ export {
   type StudioWriteResult,
 } from './studio.js';
 export { createAppHost, type AppHost } from './host.js';
-export { FORM_LIMITS, FORM_TRAP, FORM_VALUES, type FormLimits } from './forms.js';
+export { FORM_LIMITS, FORM_TRAP, FORM_VALUES, formInfo, type FormLimits } from './forms.js';
 export { DEMO_MAX_UPLOAD, WriteLimiter, demoRoutes, type DemoOptions } from './demo.js';

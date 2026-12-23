@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { formatSize } from '@specdesk/spec/browser';
+import { label, t, type Lang } from '../i18n.js';
+import type { PublicForm } from '../model/source.js';
 import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
@@ -181,6 +184,29 @@ function formField(lines: string[], f: FormField, canSave: boolean): void {
     }
     if (f.error) lines.push(`  ! ${f.error}`);
   }
+}
+
+/** Text form of `/f/<name>`, as somebody without an account sees it (faz-21/04b). */
+export function renderPublicForm(form: PublicForm, lang: Lang): string {
+  const lines = [`[public form ${form.name}] ${label(form.label, lang)}`];
+  if (form.intro) lines.push(label(form.intro, lang));
+  for (const f of form.fields) {
+    const about = [
+      f.format ?? f.type,
+      f.options?.map((o) => label(o.label, lang)).join(' | '),
+      f.max_length === undefined ? '' : `max ${f.max_length}`,
+      f.default === undefined ? '' : `default ${String(f.default)}`,
+      f.accept?.join(', '),
+      f.multiple ? 'several' : '',
+      f.max_size === undefined ? '' : `max ${formatSize(f.max_size)}`,
+    ].filter(Boolean);
+    lines.push(`${label(f.label, lang)}${f.required ? '*' : ''}: ${about.join(', ')}`);
+  }
+  lines.push(
+    `actions: ${t('public.send', lang)}`,
+    `after sending: ${form.thanks ? label(form.thanks, lang) : t('public.thanks', lang)}`,
+  );
+  return lines.join('\n');
 }
 
 /** Text form of the navigation (the app's start screen), in menu groups. */

@@ -27,6 +27,84 @@ const errorText = (e: unknown): string => {
   return i ? `${i.code} ${i.message}` : e instanceof Error ? e.message : String(e);
 };
 
+/** Why the server would refuse a file; undefined when it takes it. */
+export function fileProblem(field: Field, file: File, lang: Lang): string | undefined {
+  const accept = field.accept ?? [];
+  const max = field.max_size ?? DEFAULT_MAX_FILE_SIZE;
+  const { name } = file;
+  if (file.size > max)
+    return t('file.tooBig', lang, { name, size: formatSize(file.size), max: formatSize(max) });
+  if (!acceptsFile(accept, name, file.type))
+    return t('file.notAccepted', lang, { name, accept: accept.join(', ') });
+  return undefined;
+}
+
+/** Choose files or drop them: hands them over, checks nothing. */
+export function FilePicker({
+  id,
+  field,
+  has,
+  disabled,
+  onFiles,
+  lang,
+}: {
+  id?: string;
+  field: Field;
+  /** There is a file already. */
+  has: boolean;
+  disabled: boolean;
+  onFiles: (files: File[]) => void;
+  lang: Lang;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const accept = field.accept ?? [];
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setOver(false);
+    onFiles([...e.dataTransfer.files]);
+  };
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={onDrop}
+      className={cn(
+        'flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border px-3 py-2',
+        over && 'border-accent bg-accent/5',
+      )}
+    >
+      <Button
+        type="button"
+        size="sm"
+        variant="secondary"
+        id={id}
+        disabled={disabled}
+        onClick={() => input.current?.click()}
+      >
+        {t(field.multiple ? 'file.chooseMore' : has ? 'file.replace' : 'file.choose', lang)}
+      </Button>
+      <span className="text-muted">{t('file.drop', lang)}</span>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        data-testid={`file-${field.name}`}
+        multiple={field.multiple ?? false}
+        {...(accept.length ? { accept: accept.join(',') } : {})}
+        onChange={(e) => {
+          const list = [...(e.target.files ?? [])];
+          e.target.value = '';
+          onFiles(list);
+        }}
+      />
+    </div>
+  );
+}
+
 /**
  * Files of an attachment field on a saved record (D-103): a link per file, an image
  * preview, and, when the user may change the record, upload (button or drop), replace
@@ -53,14 +131,10 @@ export function FileField({
   lang: Lang;
 }) {
   const { source } = useApp();
-  const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | undefined>();
   const [notice, setNotice] = useState<{ error: boolean; text: string } | undefined>();
-  const [over, setOver] = useState(false);
   const files = filesOf(value);
   const canEdit = !readonly && id !== undefined && source.uploadFile !== undefined;
-  const accept = field.accept ?? [];
-  const max = field.max_size ?? DEFAULT_MAX_FILE_SIZE;
   const url = (r: FileRef) =>
     id && source.fileUrl
       ? source.fileUrl(object, id, field.name, field.multiple ? r.id : undefined)
@@ -69,24 +143,8 @@ export function FileField({
   async function upload(list: File[]) {
     if (!canEdit || busy) return;
     for (const file of field.multiple ? list : list.slice(0, 1)) {
-      if (file.size > max) {
-        setNotice({
-          error: true,
-          text: t('file.tooBig', lang, {
-            name: file.name,
-            size: formatSize(file.size),
-            max: formatSize(max),
-          }),
-        });
-        return;
-      }
-      if (!acceptsFile(accept, file.name, file.type)) {
-        setNotice({
-          error: true,
-          text: t('file.notAccepted', lang, { name: file.name, accept: accept.join(', ') }),
-        });
-        return;
-      }
+      const problem = fileProblem(field, file, lang);
+      if (problem) return setNotice({ error: true, text: problem });
       setBusy(file.name);
       setNotice(undefined);
       try {
@@ -113,12 +171,6 @@ export function FileField({
       setBusy(undefined);
     }
   }
-
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setOver(false);
-    void upload([...e.dataTransfer.files]);
-  };
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2 text-sm">
@@ -166,46 +218,13 @@ export function FileField({
       ) : null}
       {id === undefined && !readonly ? <p className="text-muted">{t('form.files', lang)}</p> : null}
       {canEdit ? (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={onDrop}
-          className={cn(
-            'flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border px-3 py-2',
-            over && 'border-accent bg-accent/5',
-          )}
-        >
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={busy !== undefined}
-            onClick={() => input.current?.click()}
-          >
-            {field.multiple
-              ? t('file.chooseMore', lang)
-              : files.length
-                ? t('file.replace', lang)
-                : t('file.choose', lang)}
-          </Button>
-          <span className="text-muted">{t('file.drop', lang)}</span>
-          <input
-            ref={input}
-            type="file"
-            hidden
-            data-testid={`file-${field.name}`}
-            multiple={field.multiple ?? false}
-            {...(accept.length ? { accept: accept.join(',') } : {})}
-            onChange={(e) => {
-              const list = [...(e.target.files ?? [])];
-              e.target.value = '';
-              void upload(list);
-            }}
-          />
-        </div>
+        <FilePicker
+          field={field}
+          has={files.length > 0}
+          disabled={busy !== undefined}
+          onFiles={(list) => void upload(list)}
+          lang={lang}
+        />
       ) : null}
       <p role="status" className={cn('text-xs', notice?.error ? 'text-danger' : 'text-muted')}>
         {busy ? t('file.uploading', lang, { name: busy }) : (notice?.text ?? '')}
