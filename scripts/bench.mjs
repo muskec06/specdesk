@@ -126,7 +126,8 @@ try {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('heading', { level: 1 }).first().waitFor();
+  // Not any heading: the sign-in page has one too, and leaving it early drops the sign-in.
+  await page.getByRole('button', { name: 'Sign out' }).waitFor();
   const paints = [];
   for (let i = 0; i < 3; i++) {
     const p = await ctx.newPage();

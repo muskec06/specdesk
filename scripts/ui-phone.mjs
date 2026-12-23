@@ -135,6 +135,8 @@ async function checkApp(browser, app, role, port) {
     await page.getByRole('button', { name: role }).waitFor();
     await check('login');
     await page.getByRole('button', { name: role }).click();
+    // Not any heading: the sign-in page has one too, and leaving it early drops the sign-in.
+    await page.getByRole('button', { name: 'Menu', exact: true }).waitFor();
     await page.getByRole('heading', { level: 1 }).first().waitFor();
     await check('home');
     await page.getByRole('button', { name: 'Menu', exact: true }).click();

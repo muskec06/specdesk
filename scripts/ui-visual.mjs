@@ -168,6 +168,8 @@ try {
       }
       await page.goto(`${base}/`);
       await page.getByRole('button', { name: 'Buyer' }).click();
+      // Not any heading: the sign-in page has one too, and leaving it early drops the sign-in.
+      await page.locator('#login-title').waitFor({ state: 'detached' });
       await page.getByRole('heading', { level: 1 }).first().waitFor();
       for (const [name, path] of SCREENS) {
         if (path.startsWith('first:')) {
