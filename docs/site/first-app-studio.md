@@ -26,42 +26,44 @@ Open the address `serve` prints, sign in with the password `admin init` printed 
 
 ## 3. Make the objects
 
-Choose **Studio** again and write `equipment` as the object name. Tick who **may change it**
-(admin and manager) and who **may read it** (everyone), then press **Create object**. It
-starts with a `name` field, which is also its title: the text links and record pages show.
-For `loan` staff may change it too. Add the other fields with **Add field**. A field that needs a setting, like the options of a
-select, opens it by itself; **Settings** opens the others.
+Choose **Studio** again and write `Equipment` as the object name. Below it is a line per field;
+an empty one is always there for the next. Write names as people read them (`Back by`): the
+studio makes the name for the files (`back_by`) from it. The first line, `Name`, is also the
+object's title: the text links and record pages show. Tick who **may change it** (admin and
+manager) and who **may read it** (everyone), then press **Create and add another**; the roles
+stay ticked. For the loan staff may change it too; press **Create object** to open it.
 
-| Object      | Fields                                                                                              |
-| ----------- | --------------------------------------------------------------------------------------------------- |
-| `equipment` | `category` (select `tool\|machine\|vehicle`), `available` (bool, default `true`)                    |
-| `person`    | `email` (text, format email)                                                                        |
-| `loan`      | `equipment` and `person` (links), `due` (date), `status` (select `asked\|lent\|returned`, default `asked`) |
+| Object    | Fields                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Equipment | Name, Category (select: `tool, machine, vehicle`), Available (bool, default Yes)                                                      |
+| Person    | Name, E-mail (email)                                                                                                                  |
+| Loan      | Equipment (link → equipment), Borrower (link → person), Back by (date), all required; Status (select: `asked, lent, returned`)         |
 
-A loan has no name of its own: remove `name` with **×** and give it a record number such as
-`L-{YYYY}-{####}`. Save each object.
+A loan has no name of its own: write `Equipment` over `Name` in the first line, and give the
+loan a record number such as `L-{YYYY}-{####}` when it opens.
 
-## 4. Apply
+## 4. Say who may do what
+
+You chose who changes and who reads each object when you made it. **Permissions** has the
+details: in the loan, take update and delete from staff and set their rows to **Own rows only**.
+
+Below it press **Add workflow on status**. The studio writes a transition from each option to
+the next: label `to_lent` as `Lend` and `to_returned` as `Take back`, and tick the role manager
+for both. Now staff ask and the manager lends. Press **Save**.
+
+## 5. Apply
 
 The box at the top lists what will change in the database. Deleting `note` drops its table, so
 tick **Allow destructive steps** this once, then press **Apply**. From here on the objects are
 in the menu and can be used.
 
-## 5. Say who may do what
-
-You chose who changes and who reads each object when you made it. **Permissions** has the
-details: in `loan`, take update and delete from staff and set their rows to **Own rows only**.
-
-Still in `loan`, press **Add workflow on status**. The studio writes the first transition,
-from asked to lent; label it `Lend` and tick the role manager. Add `take_back` from lent to
-returned for the manager as well. Now staff ask and the manager lends.
-
 ## 6. Views, home page and menu
 
-- **Views → Loan**: press **Start with a list view**, then add a view named `board` of type
-  Board and one named `by_equipment` of type Report, grouped by `equipment`.
-- **Studio → New page**: a page named `home` replaces the start screen. Add a `kpi` block on
-  `loan` with the condition _Status is Lent_, and a `list` block on `loan`.
+- **Views → Loan**: press **Start with a list view**, then pick Board in
+  **Add view…**. Write `Loans by equipment` as the name and pick Report; group it by `equipment`.
+- **Studio → New page**: a page named `home` replaces the start screen. Pick `loan` in
+  **Add block for…** for a `kpi` and give it the condition _Status is Lent_; then choose the kind
+  `list` and pick `loan` again.
 - **App → Menu**: without a menu the app lists every object. Add a group to put loans first.
 
 A menu group and a page can be **Shown to** some roles only. **View as** above the preview shows

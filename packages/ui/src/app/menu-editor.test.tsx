@@ -120,10 +120,9 @@ describe('menu editor screen', () => {
   }
   const ready = (region: HTMLElement) =>
     waitFor(() =>
-      expect(within(region).getByRole('button', { name: 'Add group' })).toHaveProperty(
-        'disabled',
-        false,
-      ),
+      expect(
+        within(region).getByRole('combobox', { name: 'Add group with…' }).closest('fieldset'),
+      ).toHaveProperty('disabled', false),
     );
 
   it('moves an item, adds a group and saves the menu', async () => {
@@ -148,10 +147,9 @@ describe('menu editor screen', () => {
       'Start',
     );
     await userEvent.selectOptions(
-      within(region).getByRole('combobox', { name: 'First item…' }),
+      within(region).getByRole('combobox', { name: 'Add group with…' }),
       'page:home',
     );
-    await userEvent.click(within(region).getByRole('button', { name: 'Add group' }));
     expect(await within(region).findByRole('group', { name: 'Group 4' })).toBeTruthy();
     await waitFor(() =>
       expect(within(region).getByRole('button', { name: 'Save' })).toHaveProperty(

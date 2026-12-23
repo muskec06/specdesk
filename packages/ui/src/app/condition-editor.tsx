@@ -89,14 +89,21 @@ function Editor({
             />
           ))}
           <div className="flex gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
+            <NativeSelect
               aria-label={`${name}: ${t('cond.add', lang)}`}
-              onClick={() => setList([...list, { field: '', op: 'eq', value: '' }])}
+              value=""
+              onChange={(e) =>
+                change([...list, start(fields.find((f) => f.name === e.target.value)!)])
+              }
+              className="w-40"
             >
-              {t('cond.add', lang)}
-            </Button>
+              <option value="">{t('cond.add', lang)}</option>
+              {fields.map((f) => (
+                <option key={f.name} value={f.name}>
+                  {f.label}
+                </option>
+              ))}
+            </NativeSelect>
             <Button
               variant="ghost"
               size="sm"
@@ -188,7 +195,6 @@ function Line({
         }}
         className="w-40"
       >
-        {c.field ? null : <option value="">{t('cond.pickField', lang)}</option>}
         {c.field && !f ? <option value={c.field}>{c.field}</option> : null}
         {fields.map((x) => (
           <option key={x.name} value={x.name}>

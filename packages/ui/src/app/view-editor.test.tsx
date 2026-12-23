@@ -99,7 +99,12 @@ describe('view editor model', () => {
       },
     ]);
     expect(newViewOps(views, 'form', 'list', [])).toBe("'form' already exists");
-    expect(newViewOps(views, 'Bad', 'list', [])).toMatch(/lower-case/);
+    expect(newViewOps(views, '2 bad', 'list', [])).toMatch(/start with a letter/);
+    expect(newViewOps(views, 'By month', 'report', [])).toMatchObject([
+      { at: 'views.by_month', set: { type: 'report', label: 'By month' } },
+    ]);
+    expect(newViewOps([], '', 'report', [])).toMatchObject([{ at: 'views.report' }]);
+    expect(newViewOps(views, '', 'form', [])).toMatchObject([{ at: 'views.form_2' }]);
     expect(removeViewOps('by_unit')).toEqual([{ at: 'views.by_unit', remove: true }]);
   });
 
@@ -374,8 +379,14 @@ describe('view editor screen', () => {
     const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
     setup(files);
     const views = await screen.findByRole('region', { name: 'Views' });
-    await userEvent.type(within(views).getByRole('textbox', { name: 'New view name' }), 'cheap');
-    await userEvent.click(within(views).getByRole('button', { name: 'Add view' }));
+    await userEvent.type(
+      within(views).getByRole('textbox', { name: 'New view name, optional' }),
+      'cheap',
+    );
+    await userEvent.selectOptions(
+      within(views).getByRole('combobox', { name: 'Add view…' }),
+      'List',
+    );
     expect(await within(views).findByRole('tab', { name: /cheap/ })).toBeTruthy();
     await ready(views);
     await userEvent.selectOptions(
@@ -483,12 +494,14 @@ describe('view editor screen', () => {
     const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
     setup(files);
     const views = await screen.findByRole('region', { name: 'Views' });
-    await userEvent.type(within(views).getByRole('textbox', { name: 'New view name' }), 'prices');
+    await userEvent.type(
+      within(views).getByRole('textbox', { name: 'New view name, optional' }),
+      'prices',
+    );
     await userEvent.selectOptions(
-      within(views).getByRole('combobox', { name: 'New view type' }),
+      within(views).getByRole('combobox', { name: 'Add view…' }),
       'Report',
     );
-    await userEvent.click(within(views).getByRole('button', { name: 'Add view' }));
     expect(await within(views).findByRole('tab', { name: /prices \(report\)/ })).toBeTruthy();
     await ready(views, 'Chart');
     expect(within(views).getByRole('combobox', { name: 'Group 1' })).toHaveProperty(

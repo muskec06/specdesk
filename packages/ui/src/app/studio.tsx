@@ -8,12 +8,14 @@ import { ErrorState, Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { SourceError } from '../model/source.js';
 import { t } from '../i18n.js';
+import { labelFor, nameFrom, newFieldsOps, NO_FIELD, shortFields } from '../model/object-editor.js';
 import { newPageOps, pageNames } from '../model/page-editor.js';
 import { studioModel, type StudioKind, type StudioPlan } from '../model/studio.js';
 import { AppEditor } from './app-editor.js';
 import { useSpecRoles } from './studio-draft.js';
 import { RolePicks } from './role-picks.js';
 import { useApp } from './context.js';
+import { NewFields } from './new-fields.js';
 import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor, PackageFields } from './object-editor.js';
 import { PageEditor } from './page-editor.js';
@@ -260,58 +262,65 @@ export function StudioPage() {
   );
 }
 
-/** New object from a name and the compact field form of `scaffold object`. */
+/** A new object: its name, its first fields and who may change it. */
 function NewObject() {
   const { source, lang } = useApp();
   const roles = useSpecRoles();
   const client = useQueryClient();
   const navigate = useNavigate();
-  const [name, setName] = useState('');
+  const first = { ...NO_FIELD, label: t('studio.name', lang), required: true };
+  const [title, setTitle] = useState('');
   // Asked, not assumed: nobody may change the records until a role is ticked (faz-20/03).
   const [change, setChange] = useState<string[]>([]);
   const [unread, setUnread] = useState<string[]>([]);
-  const [fields, setFields] = useState('');
+  const [fields, setFields] = useState([first]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const read = roles.filter((r) => !unread.includes(r));
-  const create = async () => {
+  const name = nameFrom(title);
+  /** `more`: stay here for the next one, with the same roles ticked. */
+  const create = async (more: boolean) => {
+    const ops = newFieldsOps([], fields, lang);
+    if (typeof ops === 'string') return setError(ops);
     setBusy(true);
     setError('');
     try {
-      await source.studioCreateObject!(name.trim(), fields.trim() || 'name:text!', {
+      const { tag } = await source.studioCreateObject!(name, shortFields(ops), {
         change,
         read: read.filter((r) => !change.includes(r)),
       });
+      // Labels, formats and defaults are more than the short form holds.
+      const label = labelFor(title, lang);
+      await source.studioPatch!(
+        `objects/${name}.yaml`,
+        [...(label ? [{ at: 'label', set: label }] : []), ...ops],
+        { dryRun: false, ...(tag === undefined ? {} : { base: tag }) },
+      );
       await client.invalidateQueries({ queryKey: ['studio'] });
-      void navigate(`/studio/object/${name.trim()}`);
+      if (!more) return void navigate(`/studio/object/${name}`);
+      setTitle('');
+      setFields([first]);
     } catch (e) {
       setError(e instanceof SourceError ? (e.issues[0]?.message ?? e.message) : String(e));
     } finally {
       setBusy(false);
     }
   };
+  const ready = name && change.length;
   return (
     <form
       aria-label={t('studio.newObject', lang)}
-      className="mt-4 flex flex-wrap items-end gap-2"
+      className="mt-4 flex flex-col items-start gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        void create();
+        if (ready) void create(false);
       }}
     >
       <label className="flex flex-col gap-1 text-sm">
         {t('studio.objectName', lang)}
-        <Input value={name} onChange={(e) => setName(e.target.value)} className="w-40" />
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} className="w-48" />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
-        {t('studio.objectFields', lang)}
-        <Input
-          value={fields}
-          placeholder="title:text!,pages:int"
-          onChange={(e) => setFields(e.target.value)}
-          className="w-80"
-        />
-      </label>
+      <NewFields fields={fields} onChange={setFields} />
       <div className="flex w-full flex-col gap-1">
         <RolePicks
           legend={t('studio.mayChange', lang)}
@@ -330,11 +339,16 @@ function NewObject() {
           onChange={(on) => setUnread(roles.filter((r) => !on.includes(r)))}
         />
       </div>
-      <Button type="submit" loading={busy} disabled={!name.trim() || !change.length}>
-        {t('studio.createObject', lang)}
-      </Button>
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" loading={busy} disabled={!ready}>
+          {t('studio.createObject', lang)}
+        </Button>
+        <Button variant="ghost" disabled={!ready || busy} onClick={() => void create(true)}>
+          {t('studio.createAnother', lang)}
+        </Button>
+      </div>
       {error ? (
-        <p role="alert" className="w-full text-sm text-danger">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       ) : null}

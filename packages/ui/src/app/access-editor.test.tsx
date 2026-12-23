@@ -19,6 +19,7 @@ import {
   workflowDiagram,
   workflowOf,
 } from '../model/access-editor.js';
+import type { PatchOp } from '../model/object-editor.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
@@ -137,8 +138,14 @@ describe('workflow model', () => {
         at: 'workflow',
         set: { field: 'stage', transitions: { to_done: { from: 'new', to: 'done' } } },
       },
+      { at: 'fields.stage.default', set: 'new' },
       { at: 'fields.stage.readonly', set: true },
     ]);
+    const chain = newWorkflowOps('stage', ['new', 'in work', 'done'], 'new') as PatchOp[];
+    expect(chain).toHaveLength(2);
+    expect(chain[0]!.set).toMatchObject({
+      transitions: { to_in_work: { from: 'new', to: 'in work' }, to_done: { from: 'in work' } },
+    });
     expect(newWorkflowOps('stage', ['new'])).toMatch(/two options/);
     expect(finalOps(wf, ['ordered'])).toEqual([{ at: 'workflow.final', set: ['ordered'] }]);
     expect(finalOps(wf, [])).toEqual([]);

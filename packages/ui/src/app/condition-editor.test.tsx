@@ -59,11 +59,10 @@ const save = async () => {
 };
 const pick = (name: string, option: string) =>
   userEvent.selectOptions(screen.getByRole('combobox', { name }), option);
-const add = async (name: string, field: string, n = 1) => {
-  const button = await screen.findByRole('button', { name: `${name}: Add condition` });
-  await waitFor(() => expect(button.closest('fieldset')).toHaveProperty('disabled', false));
-  await userEvent.click(button);
-  await pick(`${name} ${n} Field`, field);
+const add = async (name: string, field: string) => {
+  const select = await screen.findByRole('combobox', { name: `${name}: Add condition` });
+  await waitFor(() => expect(select.closest('fieldset')).toHaveProperty('disabled', false));
+  await userEvent.selectOptions(select, field);
 };
 
 describe('condition editor', () => {
@@ -102,14 +101,16 @@ describe('condition editor', () => {
     await add('buyer Rows where', 'Created by');
     await settled(1);
     await userEvent.click(screen.getByRole('button', { name: 'approve Conditions' }));
-    await add('approve Only if', 'Delivery date', 2);
+    await add('approve Only if', 'Delivery date');
     await pick('approve Only if 2 Operator', 'from');
     await pick('approve Only if 2 Value: compare with', 'Order date of this record');
     await settled(2);
     await userEvent.click(screen.getByRole('button', { name: 'supplier Settings' }));
     const filter = screen.getByRole('group', { name: 'supplier filter' });
-    await userEvent.click(within(filter).getByRole('button', { name: /Add condition/ }));
-    await pick('supplier filter 2 Field', 'Tax ID');
+    await userEvent.selectOptions(
+      within(filter).getByRole('combobox', { name: /Add condition/ }),
+      'Tax ID',
+    );
     await pick('supplier filter 2 Operator', 'is not empty');
     await settled(3);
     await save();
@@ -158,7 +159,7 @@ describe('condition editor', () => {
       screen.getByRole('checkbox', { name: `${name} 1 Value Sent to supplier` }),
     );
     await settled(2);
-    await add(name, 'Order date', 2);
+    await add(name, 'Order date');
     await pick(`${name} 2 Operator`, 'before');
     await pick(`${name} 2 Value: compare with`, 'today');
     await settled(3);

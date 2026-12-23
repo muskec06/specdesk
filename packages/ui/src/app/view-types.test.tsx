@@ -205,9 +205,11 @@ describe('view types on screen', () => {
     await screen.findByText('Saved.');
   };
   const add = async (name: string, type: string) => {
-    await userEvent.type(await screen.findByRole('textbox', { name: 'New view name' }), name);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'New view type' }), type);
-    await userEvent.click(screen.getByRole('button', { name: 'Add view' }));
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: 'New view name, optional' }),
+      name,
+    );
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Add view…' }), type);
   };
   const enabled = async (find: () => HTMLElement) => {
     await waitFor(() => expect(find().closest('fieldset')).toHaveProperty('disabled', false));
@@ -270,7 +272,7 @@ describe('view types on screen', () => {
       return real(path, ops, route);
     };
     render(<App source={source} initialPath="/studio/view/purchase_order" />);
-    await screen.findByRole('textbox', { name: 'New view name' });
+    await screen.findByRole('textbox', { name: 'New view name, optional' });
     await waitFor(() => expect(routes).toHaveLength(1));
     for (const tab of [/^schedule/, /^spend/, /^board/])
       await userEvent.click(screen.getByRole('tab', { name: tab }));

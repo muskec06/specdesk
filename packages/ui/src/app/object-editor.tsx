@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Badge, Spinner } from '../components/feedback.js';
@@ -9,7 +8,8 @@ import { label, t, type MessageKey } from '../i18n.js';
 import {
   FIELD_TYPES,
   FLAG_SETTINGS,
-  addFieldOps,
+  newFieldsOps,
+  type NewField,
   allRows,
   editOps,
   hasColumn,
@@ -37,6 +37,7 @@ import { condFields, refFields } from '../model/conditions.js';
 import { ConditionEditor } from './condition-editor.js';
 import { DeleteButton } from './delete-button.js';
 import { useApp } from './context.js';
+import { NewFields, TEXT_FORMATS, useTargets } from './new-fields.js';
 import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
@@ -109,11 +110,7 @@ export function ObjectEditor({
   const d = useStudioDraft(path, checked);
   // Kept here: a line starts over with every change, its open settings should not close.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
-  const files = useQuery({
-    queryKey: ['studio', 'files'],
-    queryFn: () => source.studioFiles!(),
-    enabled: Boolean(source.studioFiles),
-  });
+  const targets = useTargets();
 
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
@@ -121,11 +118,6 @@ export function ObjectEditor({
   const { rows, error } = objectFields(d.text ?? '', lang, d.diagnostics);
   const head = objectHead(d.text ?? '', lang);
   const saved = new Set(allRows(objectFields(d.file.data.text).rows).map((r) => r.ref));
-  // New objects are on disk before the running app knows them; `user` is built in.
-  const written = (files.data ?? []).flatMap(
-    (f) => /^objects\/([a-z][a-z0-9_]*)\.yaml$/.exec(f.path)?.[1] ?? [],
-  );
-  const targets = [...new Set([...model.objects.map((o) => o.name), ...written, 'user'])];
   const add = d.add;
   const objectName = path.replace(/^objects\/|\.yaml$/g, '');
   // A package object's own fields are not in the file that extends it.
@@ -255,8 +247,7 @@ function FieldsTable({
   onOps: (ops: PatchOp[] | string) => void;
 }) {
   const { lang } = useApp();
-  const [newName, setNewName] = useState('');
-  const [newType, setNewType] = useState<string>('text');
+  const [fresh, setFresh] = useState<NewField[]>([]);
   const siblings = [...rows, ...outer.filter((o) => !rows.some((r) => r.name === o.name))];
   const prefix = table ? `${table.name} ` : '';
   // Such a field opens for its setting, and stays open once that is given.
@@ -269,12 +260,13 @@ function FieldsTable({
   };
   const rename = (row: FieldRow, to: string) =>
     onOps(renameOps(rows, row, to, wasSaved(saved, row, table)));
-  const addField = () => {
-    const r = addFieldOps(rows, newName, newType, table);
+  const addFields = () => {
+    const r = newFieldsOps(rows, fresh, lang, table);
     onOps(r);
     if (typeof r === 'string') return;
-    openFor(`${table ? `${table.ref}.` : ''}${newName.trim()}`, newType);
-    setNewName('');
+    for (const o of r)
+      if ((o.set as { type: string }).type === 'table') onToggle(o.at.split('.').at(-1)!, true);
+    setFresh([]);
   };
   return (
     <>
@@ -327,33 +319,18 @@ function FieldsTable({
           ))}
         </tbody>
       </table>
-      <div className="flex flex-wrap items-end gap-2">
-        <Input
-          aria-label={`${prefix}${t('studio.newName', lang)}`}
-          placeholder={t('studio.newName', lang)}
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') addField();
-          }}
-          className="max-w-48"
+      <div className="flex flex-col items-start gap-2">
+        <NewFields
+          prefix={prefix}
+          fields={fresh}
+          tables={!table}
+          onChange={setFresh}
+          onEnter={addFields}
         />
-        <NativeSelect
-          aria-label={`${prefix}${t('studio.newType', lang)}`}
-          value={newType}
-          onChange={(e) => setNewType(e.target.value)}
-          className="max-w-36"
-        >
-          {FIELD_TYPES.filter((x) => !(table && x === 'table')).map((x) => (
-            <option key={x} value={x}>
-              {x}
-            </option>
-          ))}
-        </NativeSelect>
         <Button
           variant="secondary"
-          onClick={addField}
-          disabled={!newName.trim()}
+          onClick={addFields}
+          disabled={!fresh.some((f) => f.label.trim())}
           {...(table ? { 'aria-label': `${prefix}${t('studio.addField', lang)}` } : {})}
         >
           {t('studio.addField', lang)}
@@ -364,8 +341,6 @@ function FieldsTable({
 }
 
 const HEAD_PLACEHOLDERS = { naming: 'PO-{YYYY}-{#####}', search: 'field|field', description: '' };
-
-const TEXT_FORMATS = ['email', 'phone', 'url'];
 
 /** Label and color of every option of a select field (faz-19/02). */
 function OptionsTable({ row, onOps }: { row: FieldRow; onOps: (ops: PatchOp[]) => void }) {

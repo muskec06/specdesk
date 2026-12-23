@@ -137,7 +137,7 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
                 key={f.name}
                 variant="secondary"
                 size="sm"
-                onClick={() => d.add(newWorkflowOps(f.name, optionsOf(f)))}
+                onClick={() => d.add(newWorkflowOps(f.name, optionsOf(f), f.default))}
               >
                 {t('studio.addWorkflow', lang, { field: f.name })}
               </Button>

@@ -24,7 +24,7 @@ zekâ ajanlarının az token ile hatasız uygulama kurabilmesi. Ayrıntı: docs/
 ## Araçlar (D-001, D-003..D-006)
 - Node 22, pnpm workspace, TypeScript strict, Vitest, ESLint + Prettier
 - Spec doğrulama: Zod. Sunucu: Fastify. Veritabanı: PostgreSQL; testlerde PGlite (süreç içi)
-- Web: React + Vite + Tailwind + Radix tabanlı bileşenler, TanStack Query/Table
+- Web: React + Vite + Tailwind + Radix tabanlı bileşenler, TanStack Query
 - Paketler: packages/spec, core, server, ui, cli; örnek uygulama: examples/purchasing
 
 ## Komutlar (Faz 0'da kurulur)

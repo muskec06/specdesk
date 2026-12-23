@@ -507,17 +507,84 @@ export function headOps(
 }
 
 /** Ops for a new field (or a column of `table`), or a one-line problem with the name. */
-export function addFieldOps(
+/** A field about to be added: what the studio asks in one line (faz-20/05a). */
+export interface NewField {
+  /** As people read it; the name is made from it. */
+  label: string;
+  /** A field type, `text:<format>` or `link:<object>`. */
+  type: string;
+  /** Options as `a, b`; for a bool its default. */
+  options: string;
+  required: boolean;
+}
+export const NO_FIELD: NewField = { label: '', type: 'text', options: '', required: false };
+
+/** `Geri dönüş (gün)` → `geri_donus_gun`: a name for the spec out of a label. */
+export const nameFrom = (label: string): string =>
+  label
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+
+/** The label to write for something named `nameFrom(label)`; undefined when the name says it. */
+export function labelFor(label: string, lang: Lang): unknown {
+  const v = label.trim();
+  const said = nameFrom(v)
+    .split('_')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+  // A bare name typed as such is no label either.
+  if (!v || v === nameFrom(v) || (lang === 'en' && v === said)) return undefined;
+  return lang === 'en' ? v : { [lang]: v };
+}
+
+/** Ops for new fields, or a one-line problem; lines without a name are left out. */
+export function newFieldsOps(
   rows: FieldRow[],
-  name: string,
-  type: string,
+  fields: NewField[],
+  lang: Lang = 'en',
   table?: FieldRow,
 ): PatchOp[] | string {
-  const n = name.trim();
-  if (!NAME_RE.test(n)) return 'use lower-case letters, digits and _ (start with a letter)';
-  if (rows.some((r) => r.name === n)) return `'${n}' already exists`;
-  return [{ at: `${table ? `${table.path}.` : ''}fields.${n}`, set: { type } }];
+  const ops: PatchOp[] = [];
+  const taken = new Set(rows.map((r) => r.name));
+  for (const f of fields) {
+    if (!f.label.trim()) continue;
+    const name = nameFrom(f.label);
+    if (!NAME_RE.test(name)) return `'${f.label.trim()}' has to start with a letter`;
+    if (taken.has(name)) return `'${name}' already exists`;
+    taken.add(name);
+    const [type, about] = f.type.split(':');
+    const label = labelFor(f.label, lang);
+    const options = f.options.split(/[,|]/).flatMap((x) => x.trim() || []);
+    if (type!.endsWith('select') && !options.length) return `'${name}' needs options, like a, b`;
+    ops.push({
+      at: `${table ? `${table.path}.` : ''}fields.${name}`,
+      set: {
+        type,
+        ...(label ? { label } : {}),
+        ...(f.required ? { required: true } : {}),
+        ...(type === 'link' && about ? { to: about } : {}),
+        ...(type === 'text' && about ? { format: about } : {}),
+        ...(type!.endsWith('select') ? { options: [...new Set(options)] } : {}),
+        ...(type === 'bool' && f.options ? { default: f.options === 'true' } : {}),
+      },
+    });
+  }
+  return ops.length ? ops : 'name a field first';
 }
+
+/** The fields in the short form object creation takes (`name:type=a|b!`). */
+export const shortFields = (ops: PatchOp[]): string =>
+  ops
+    .map((o) => {
+      const f = o.set as { type: string; to?: string; options?: string[]; required?: boolean };
+      const rest = f.to ? `>${f.to}` : f.options ? `=${f.options.join('|')}` : '';
+      return `${o.at.slice('fields.'.length)}:${f.type}${rest}${f.required ? '!' : ''}`;
+    })
+    .join(',');
 
 export const removeFieldOps = (row: FieldRow): PatchOp[] => [{ at: row.path, remove: true }];
 

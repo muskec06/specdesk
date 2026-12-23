@@ -8,7 +8,8 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { transitionOps, workflowOf } from '../model/access-editor.js';
 import {
-  addFieldOps,
+  newFieldsOps,
+  NO_FIELD,
   allRows,
   editOps,
   moveOps,
@@ -70,10 +71,12 @@ describe('child table model', () => {
     expect(settingOps(qty, 'min', '1')).toEqual([{ at: `${at}.min`, set: 1 }]);
     expect(moveOps(qty, -1)).toEqual([{ at, move: -1 }]);
     expect(removeFieldOps(qty)).toEqual([{ at, remove: true }]);
-    expect(addFieldOps(lines.children, 'note', 'text', lines)).toEqual([
+    expect(newFieldsOps(lines.children, [{ ...NO_FIELD, label: 'note' }], 'en', lines)).toEqual([
       { at: 'fields.lines.fields.note', set: { type: 'text' } },
     ]);
-    expect(addFieldOps(lines.children, 'qty', 'text', lines)).toBe("'qty' already exists");
+    expect(newFieldsOps(lines.children, [{ ...NO_FIELD, label: 'qty' }], 'en', lines)).toBe(
+      "'qty' already exists",
+    );
   });
 
   it('keeps the data of a renamed column, also when its table was renamed first', () => {
@@ -211,10 +214,10 @@ describe('rules and tables on screen', () => {
     const table = screen.getByRole('table', { name: 'Columns of lines' });
     await userEvent.click(within(table).getByRole('checkbox', { name: 'lines.price Required' }));
     await settled(1);
-    const type = screen.getByRole('combobox', { name: 'lines New field type' });
+    const type = screen.getByRole('combobox', { name: 'lines New field 1 Type' });
     expect(within(type).queryByRole('option', { name: 'table' })).toBeNull();
-    await userEvent.type(screen.getByRole('textbox', { name: 'lines New field name' }), 'note');
-    await userEvent.click(screen.getByRole('button', { name: 'lines Add field' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'lines New field 1 Name' }), 'note');
+    await userEvent.click(screen.getByRole('button', { name: 'lines Add fields' }));
     expect(await screen.findByRole('textbox', { name: 'lines.note Label' })).toBeTruthy();
     await save();
     const lines = objectFields(files['objects/purchase_order.yaml']).rows.find(
@@ -262,11 +265,8 @@ describe('rules and tables on screen', () => {
       within(rules()).getByRole('combobox', { name: 'Field' }),
       'tax_id',
     );
-    await userEvent.click(
-      within(rules()).getByRole('button', { name: 'Condition: Add condition' }),
-    );
     await userEvent.selectOptions(
-      within(rules()).getByRole('combobox', { name: 'Condition 1 Field' }),
+      within(rules()).getByRole('combobox', { name: 'Condition: Add condition' }),
       'Active',
     );
     await userEvent.click(within(rules()).getByRole('button', { name: 'Add rule' }));

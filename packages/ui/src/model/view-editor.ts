@@ -11,6 +11,8 @@ import {
   type FieldRow,
   type LabelText,
   type PatchOp,
+  labelFor,
+  nameFrom,
 } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
@@ -169,15 +171,21 @@ const SCALAR = (r: FieldRow) => r.type !== 'table' && r.type !== 'attachment';
 /** Ops for a new view that works as it is, or a one-line problem (faz-19/03b). */
 export function newViewOps(
   views: ViewRow[],
-  name: string,
+  /** As people read it; without one the view is named after its type. */
+  title: string,
   type: ViewKind,
   rows: FieldRow[],
+  lang: Lang = 'en',
 ): PatchOp[] | string {
-  const n = name.trim();
-  if (!NAME_RE.test(n)) return 'use lower-case letters, digits and _ (start with a letter)';
-  if (views.some((v) => v.name === n)) return `'${n}' already exists`;
+  const taken = (x: string) => views.some((v) => v.name === x);
+  let n = nameFrom(title);
+  if (!title.trim()) for (let i = 1; !n || taken(n); i++) n = i > 1 ? `${type}_${i}` : type;
+  if (!NAME_RE.test(n)) return `'${title.trim()}' has to start with a letter`;
+  if (taken(n)) return `'${n}' already exists`;
   const set = newView(type, rows);
-  return typeof set === 'string' ? set : [{ at: `views.${n}`, set }];
+  if (typeof set === 'string') return set;
+  const label = labelFor(title, lang);
+  return [{ at: `views.${n}`, set: { ...set, ...(label ? { label } : {}) } }];
 }
 
 function newView(type: ViewKind, rows: FieldRow[]): Record<string, unknown> | string {

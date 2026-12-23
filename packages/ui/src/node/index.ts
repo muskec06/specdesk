@@ -112,7 +112,8 @@ export {
   type StudioViewModel,
 } from '../model/studio.js';
 export {
-  addFieldOps,
+  newFieldsOps,
+  NO_FIELD,
   editOps,
   headOps,
   moveOps,

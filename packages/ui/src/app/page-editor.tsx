@@ -246,7 +246,12 @@ function AddBlock({
   const { model } = useApp();
   const kinds: readonly BlockKind[] = owner ? INNER_KINDS : BLOCK_KINDS;
   const [kind, setKind] = useState<BlockKind>('kpi');
-  const [object, setObject] = useState('');
+  const add = (object: string) => {
+    const files = model.objects
+      .find((o) => o.name === object)
+      ?.fields.find((f) => f.type === 'attachment')?.name;
+    ed.add(addBlockOps(ed.page, kind, object, lang, container, files));
+  };
   // Nested forms carry their owner's name so every control has a name of its own.
   const named = (s: string) => (owner ? `${owner} ${s}` : s);
   return (
@@ -267,11 +272,20 @@ function AddBlock({
           </option>
         ))}
       </NativeSelect>
-      {['text', 'links', 'section', 'tabs'].includes(kind) ? null : (
+      {['text', 'links', 'section', 'tabs'].includes(kind) ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-label={named(t('studio.addBlock', lang))}
+          onClick={() => add('')}
+        >
+          {t('studio.addBlock', lang)}
+        </Button>
+      ) : (
         <NativeSelect
           aria-label={named(t('studio.blockObject', lang))}
-          value={object}
-          onChange={(e) => setObject(e.target.value)}
+          value=""
+          onChange={(e) => add(e.target.value)}
           className="w-48"
         >
           <option value="">{t('studio.blockObject', lang)}</option>
@@ -284,19 +298,6 @@ function AddBlock({
           )}
         </NativeSelect>
       )}
-      <Button
-        variant="secondary"
-        size="sm"
-        aria-label={named(t('studio.addBlock', lang))}
-        onClick={() => {
-          const files = model.objects
-            .find((o) => o.name === object)
-            ?.fields.find((f) => f.type === 'attachment')?.name;
-          ed.add(addBlockOps(ed.page, kind, object, lang, container, files));
-        }}
-      >
-        {t('studio.addBlock', lang)}
-      </Button>
     </div>
   );
 }

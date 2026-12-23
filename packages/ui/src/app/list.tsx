@@ -2,16 +2,8 @@
 import { can, searchFields, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-  type ColumnDef,
-  type RowSelectionState,
-} from '@tanstack/react-table';
-import {
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -518,7 +510,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   const pad =
     vm?.density === 'compact' ? 'py-0.5' : vm?.density === 'comfortable' ? 'py-2.5' : 'py-1.5';
 
-  const [selection, setSelection] = useState<RowSelectionState>({});
+  const [selection, setSelection] = useState<Record<string, true>>({});
   const [focus, setFocus] = useState(0);
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
   useEffect(() => {
@@ -539,52 +531,16 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     return () => window.removeEventListener('keydown', onKey);
   }, [canCreate, navigate, object]);
 
-  const columns = useMemo<ColumnDef<Row>[]>(() => {
-    if (!vm) return [];
-    return [
-      {
-        id: '_select',
-        header: ({ table }) => (
-          <Checkbox
-            aria-label={t('list.selectAll', lang)}
-            checked={table.getIsAllRowsSelected()}
-            onCheckedChange={(v) => table.toggleAllRowsSelected(v)}
-          />
-        ),
-        cell: ({ row }) => (
-          <Checkbox
-            aria-label={t('list.selectRow', lang, { name: row.original.cells[0]?.text ?? '' })}
-            checked={row.getIsSelected()}
-            onCheckedChange={(v) => row.toggleSelected(v)}
-          />
-        ),
-      },
-      ...vm.columns.map((c, i): ColumnDef<Row> => ({
-        id: c.field,
-        header: c.label,
-        cell: ({ row }) => (
-          <CellView
-            column={c}
-            cell={row.original.cells[i]!}
-            first={i === 0}
-            href={row.original.href}
-            object={vm.object}
-            id={row.original.id}
-          />
-        ),
-      })),
-    ];
-  }, [vm, lang]);
-
-  const table = useReactTable({
-    data: vm?.rows ?? [],
-    columns,
-    getRowId: (r) => r.id,
-    getCoreRowModel: getCoreRowModel(),
-    state: { rowSelection: selection },
-    onRowSelectionChange: setSelection,
-    enableRowSelection: true,
-  });
+  const all = !!vm?.rows.length && vm.rows.every((r) => selection[r.id]);
+  const selectAll = (on: boolean) =>
+    setSelection(on ? Object.fromEntries(vm!.rows.map((r) => [r.id, true])) : {});
+  const select = (id: string, on: boolean) =>
+    setSelection((old) =>
+      Object.fromEntries([
+        ...Object.entries(old).filter(([k]) => k !== id),
+        ...(on ? [[id, true] as const] : []),
+      ]),
+    );
 
   const move = (to: number) => {
     const n = vm?.rows.length ?? 0;
@@ -600,7 +556,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     else if (e.key === 'Home') move(0);
     else if (e.key === 'End') move(Number.MAX_SAFE_INTEGER);
     else if (e.key === 'Enter') void navigate(row.href);
-    else if (e.key === ' ') table.getRow(row.id).toggleSelected();
+    else if (e.key === ' ') select(row.id, !selection[row.id]);
     else return;
     e.preventDefault();
   };
@@ -658,8 +614,8 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           <label className="flex min-h-11 items-center gap-3 px-3 text-sm">
             <Checkbox
               aria-label={t('list.selectAll', lang)}
-              checked={table.getIsAllRowsSelected()}
-              onCheckedChange={(v) => table.toggleAllRowsSelected(v)}
+              checked={all}
+              onCheckedChange={selectAll}
             />
             <span aria-hidden>{t('list.selectAll', lang)}</span>
           </label>
@@ -676,7 +632,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
             <Checkbox
               aria-label={t('list.selectRow', lang, { name: r.cells[0]?.text ?? '' })}
               checked={selection[r.id] === true}
-              onCheckedChange={(v) => table.getRow(r.id).toggleSelected(v)}
+              onCheckedChange={(v) => select(r.id, v)}
             />
           )}
           value={(r, c, cell) =>
@@ -715,95 +671,100 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               data-density={vm.density}
             >
               <thead className="bg-surface-2 text-left text-xs text-muted">
-                {table.getHeaderGroups().map((hg) => (
-                  <tr key={hg.id}>
-                    {hg.headers.map((h) => {
-                      if (h.id === '_select') {
-                        return (
-                          <th key={h.id} className="w-8 px-pad py-2">
-                            {flexRender(h.column.columnDef.header, h.getContext())}
-                          </th>
-                        );
-                      }
-                      const c = vm.columns.find((x) => x.field === h.id)!;
-                      const dir = sortOf(sorted, c.field);
-                      const width = widthOf(c.field);
-                      return (
-                        <th
-                          key={h.id}
-                          ref={(el) => {
-                            headRefs.current[c.field] = el;
-                          }}
-                          style={width ? { width, minWidth: width, maxWidth: width } : undefined}
-                          className={cn(
-                            'relative px-pad py-2 font-medium whitespace-nowrap',
-                            c.align === 'right' && 'text-right',
-                          )}
-                          aria-sort={
-                            dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined
-                          }
+                <tr>
+                  <th className="w-8 px-pad py-2">
+                    <Checkbox
+                      aria-label={t('list.selectAll', lang)}
+                      checked={all}
+                      onCheckedChange={selectAll}
+                    />
+                  </th>
+                  {vm.columns.map((c) => {
+                    const dir = sortOf(sorted, c.field);
+                    const width = widthOf(c.field);
+                    return (
+                      <th
+                        key={c.field}
+                        ref={(el) => {
+                          headRefs.current[c.field] = el;
+                        }}
+                        style={width ? { width, minWidth: width, maxWidth: width } : undefined}
+                        className={cn(
+                          'relative px-pad py-2 font-medium whitespace-nowrap',
+                          c.align === 'right' && 'text-right',
+                        )}
+                        aria-sort={
+                          dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined
+                        }
+                      >
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 enabled:hover:text-text"
+                          disabled={!sortable(c)}
+                          onClick={() => go(toggleSort(sorted, c.field, !viewSort))}
                         >
-                          <button
-                            type="button"
-                            className="inline-flex items-center gap-1 enabled:hover:text-text"
-                            disabled={!sortable(c)}
-                            onClick={() => go(toggleSort(sorted, c.field, !viewSort))}
-                          >
-                            {c.label}
-                            <span aria-hidden>
-                              {dir === 'asc' ? '↑' : dir === 'desc' ? '↓' : ''}
-                            </span>
-                          </button>
-                          <ResizeHandle
-                            name={c.label}
-                            width={() =>
-                              widthOf(c.field) ??
-                              headRefs.current[c.field]?.getBoundingClientRect().width ??
-                              0
-                            }
-                            onWidth={(px) => setWidth(c.field, px)}
-                          />
-                        </th>
-                      );
-                    })}
-                  </tr>
-                ))}
+                          {c.label}
+                          <span aria-hidden>{dir === 'asc' ? '↑' : dir === 'desc' ? '↓' : ''}</span>
+                        </button>
+                        <ResizeHandle
+                          name={c.label}
+                          width={() =>
+                            widthOf(c.field) ??
+                            headRefs.current[c.field]?.getBoundingClientRect().width ??
+                            0
+                          }
+                          onWidth={(px) => setWidth(c.field, px)}
+                        />
+                      </th>
+                    );
+                  })}
+                </tr>
               </thead>
               <tbody>
-                {table.getRowModel().rows.map((r, i) => (
+                {vm.rows.map((r, i) => (
                   <tr
                     key={r.id}
                     ref={(el) => {
                       rowRefs.current[i] = el;
                     }}
                     tabIndex={i === focus ? 0 : -1}
-                    aria-selected={r.getIsSelected()}
+                    aria-selected={!!selection[r.id]}
                     className="cursor-pointer border-t border-border hover:bg-surface-2 focus:bg-accent-soft focus:outline-none"
                     onFocus={() => setFocus(i)}
-                    onKeyDown={(e) => onRowKey(e, i, r.original)}
+                    onKeyDown={(e) => onRowKey(e, i, r)}
                     onClick={(e) => {
                       if ((e.target as HTMLElement).closest('button, a, [role="checkbox"]')) return;
-                      void navigate(r.original.href);
+                      void navigate(r.href);
                     }}
                   >
-                    {r.getVisibleCells().map((cell) => {
-                      const c = vm.columns.find((x) => x.field === cell.column.id);
-                      const width = c && widthOf(c.field);
+                    <td className={cn('px-pad', pad)} onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        aria-label={t('list.selectRow', lang, { name: r.cells[0]?.text ?? '' })}
+                        checked={!!selection[r.id]}
+                        onCheckedChange={(v) => select(r.id, v)}
+                      />
+                    </td>
+                    {vm.columns.map((c, k) => {
+                      const width = widthOf(c.field);
                       return (
                         <td
-                          key={cell.id}
+                          key={c.field}
                           style={width ? { maxWidth: width } : undefined}
                           className={cn(
                             'px-pad whitespace-nowrap',
                             pad,
                             !!width && 'overflow-hidden text-ellipsis',
-                            c?.align === 'right' && 'text-right tabular-nums',
+                            c.align === 'right' && 'text-right tabular-nums',
                           )}
-                          onClick={
-                            cell.column.id === '_select' ? (e) => e.stopPropagation() : undefined
-                          }
                         >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          <CellView
+                            column={c}
+                            cell={r.cells[k]!}
+                            first={k === 0}
+                            href={r.href}
+                            object={vm.object}
+                            id={r.id}
+                          />
                         </td>
                       );
                     })}

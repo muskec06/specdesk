@@ -6,7 +6,10 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
-  addFieldOps,
+  nameFrom,
+  newFieldsOps,
+  NO_FIELD,
+  shortFields,
   editOps,
   headOps,
   withTitle,
@@ -78,11 +81,44 @@ describe('object editor model', () => {
       { at: 'fields.last_price.default', set: 2.5 },
     ]);
     expect(removeFieldOps(row('image'))).toEqual([{ at: 'fields.image', remove: true }]);
-    expect(addFieldOps(rows, 'weight', 'decimal')).toEqual([
+    const add = (...fields: Partial<typeof NO_FIELD>[]) =>
+      newFieldsOps(
+        rows,
+        fields.map((f) => ({ ...NO_FIELD, ...f })),
+      );
+    expect(
+      add(
+        { label: 'weight', type: 'decimal' },
+        {},
+        { label: 'Back by', type: 'date', required: true },
+        { label: 'Kind', type: 'select', options: 'tool, machine|tool' },
+        { label: 'Open', type: 'bool', options: 'true' },
+        { label: 'Contact', type: 'text:email' },
+        { label: 'Owner', type: 'link:user' },
+      ),
+    ).toEqual([
       { at: 'fields.weight', set: { type: 'decimal' } },
+      { at: 'fields.back_by', set: { type: 'date', label: 'Back by', required: true } },
+      { at: 'fields.kind', set: { type: 'select', options: ['tool', 'machine'] } },
+      { at: 'fields.open', set: { type: 'bool', default: true } },
+      { at: 'fields.contact', set: { type: 'text', format: 'email' } },
+      { at: 'fields.owner', set: { type: 'link', to: 'user' } },
     ]);
-    expect(addFieldOps(rows, 'unit', 'text')).toBe("'unit' already exists");
-    expect(addFieldOps(rows, 'Bad Name', 'text')).toMatch(/lower-case/);
+    expect(add({ label: 'unit' })).toBe("'unit' already exists");
+    expect(add({ label: 'a' }, { label: 'A' })).toBe("'a' already exists");
+    expect(add({ label: '2nd' })).toMatch(/start with a letter/);
+    expect(add({ label: 'Kind', type: 'select' })).toMatch(/needs options/);
+    expect(add({})).toBe('name a field first');
+    expect(nameFrom('İade günü (ısı)')).toBe('iade_gunu_isi');
+    expect(newFieldsOps([], [{ ...NO_FIELD, label: 'Dönüş' }], 'tr')).toEqual([
+      { at: 'fields.donus', set: { type: 'text', label: { tr: 'Dönüş' } } },
+    ]);
+    expect(
+      shortFields([
+        { at: 'fields.a', set: { type: 'link', to: 'b', required: true } },
+        { at: 'fields.c', set: { type: 'select', options: ['x', 'y'] } },
+      ]),
+    ).toBe('a:link>b!,c:select=x|y');
   });
 
   it('puts check messages on the field they point at', () => {
@@ -253,8 +289,8 @@ describe('object editor screen', () => {
     const pkg = screen.getByRole('region', { name: 'Fields from the package' });
     expect(within(pkg).getByText('email')).toBeTruthy();
     expect(within(pkg).queryByText('supplier')).toBeNull();
-    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field name' }), 'role');
-    await userEvent.click(within(fields).getByRole('button', { name: 'Add field' }));
+    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field 1 Name' }), 'role');
+    await userEvent.click(within(fields).getByRole('button', { name: 'Add fields' }));
     await waitFor(() =>
       expect(within(fields).getByRole('button', { name: 'Save' })).toHaveProperty(
         'disabled',
@@ -288,12 +324,15 @@ describe('object editor screen', () => {
           .getAttribute('aria-checked'),
       ).toBe('true'),
     );
-    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field name' }), 'weight');
+    await userEvent.type(
+      within(fields).getByRole('textbox', { name: 'New field 1 Name' }),
+      'weight',
+    );
     await userEvent.selectOptions(
-      within(fields).getByRole('combobox', { name: 'New field type' }),
+      within(fields).getByRole('combobox', { name: 'New field 1 Type' }),
       'decimal',
     );
-    await userEvent.click(within(fields).getByRole('button', { name: 'Add field' }));
+    await userEvent.click(within(fields).getByRole('button', { name: 'Add fields' }));
     expect(await within(fields).findByText('weight', { selector: 'td' })).toBeTruthy();
     expect(files['objects/item.yaml']).toBe(itemYaml);
     await waitFor(() =>
@@ -322,8 +361,8 @@ describe('object editor screen', () => {
   it('shows check messages next to the field', async () => {
     setup({ 'objects/item.yaml': itemYaml });
     const fields = await screen.findByRole('region', { name: 'Fields' });
-    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field name' }), 'odd');
-    await userEvent.click(within(fields).getByRole('button', { name: 'Add field' }));
+    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field 1 Name' }), 'odd');
+    await userEvent.click(within(fields).getByRole('button', { name: 'Add fields' }));
     // The fake check refuses a date field named odd.
     await userEvent.selectOptions(
       await within(fields).findByRole('combobox', { name: 'odd Type' }),
@@ -464,9 +503,16 @@ describe('object editor screen', () => {
     render(<App source={source} initialPath="/studio" />);
     const form = await screen.findByRole('form', { name: 'New object' });
     await userEvent.type(within(form).getByRole('textbox', { name: 'Object name' }), 'book');
+    // The first line is there already: the field that names the record.
+    await userEvent.clear(within(form).getByRole('textbox', { name: 'New field 1 Name' }));
+    await userEvent.type(within(form).getByRole('textbox', { name: 'New field 1 Name' }), 'Title');
     await userEvent.type(
-      within(form).getByRole('textbox', { name: 'Fields, optional (name:type, ! = required)' }),
-      'title:text!,pages:int',
+      within(form).getByRole('textbox', { name: 'New field 2 Name' }),
+      'Page count',
+    );
+    await userEvent.selectOptions(
+      within(form).getByRole('combobox', { name: 'New field 2 Type' }),
+      'int',
     );
     // Who may change it is asked, not assumed (faz-20/03).
     const create = within(form).getByRole('button', { name: 'Create object' });
@@ -480,9 +526,11 @@ describe('object editor screen', () => {
     expect(within(fields).getByText('title', { selector: 'td' })).toBeTruthy();
     // One for its fields, one for its views.
     expect(screen.getAllByRole('link', { name: 'book' })).toHaveLength(2);
-    expect(files['objects/book.yaml']).toMatch(/title: \{ type: text, required: true \}/);
-    expect(files['objects/book.yaml']).toContain(
-      'permissions:\n  buyer: all\n  requester: [read]\n',
+    expect(files['objects/book.yaml']).toMatch(
+      /title:\s+type: text\s+required: true\s+page_count:\s+type: int\s+label: Page count/,
+    );
+    expect(files['objects/book.yaml']).toMatch(
+      /permissions:\n +buyer: all\n +requester:\s+(\[ ?read ?\]|- read)\n/,
     );
   });
 });

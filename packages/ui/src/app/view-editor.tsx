@@ -123,7 +123,6 @@ export function ViewEditor({
   const d = useStudioDraft(path, checked);
   const [picked, setPicked] = useState<string | undefined>();
   const [newView, setNewView] = useState('');
-  const [newType, setNewType] = useState<ViewKind>('list');
   const rows = useObjectRows(object);
   const { views, error } = objectViews(d.text ?? '', lang, d.diagnostics);
   const current = views.find((v) => v.name === picked) ?? views.find((v) => v.type === 'list');
@@ -160,35 +159,27 @@ export function ViewEditor({
           placeholder={t('studio.newView', lang)}
           value={newView}
           onChange={(e) => setNewView(e.target.value)}
-          className="w-36"
+          className="w-52"
         />
         <NativeSelect
-          aria-label={t('studio.newViewType', lang)}
-          value={newType}
-          onChange={(e) => setNewType(e.target.value as ViewKind)}
+          aria-label={t('studio.addView', lang)}
+          value=""
+          onChange={(e) => {
+            const r = newViewOps(views, newView, e.target.value as ViewKind, rows, lang);
+            d.add(r);
+            if (typeof r === 'string') return;
+            setPicked(r[0]!.at.slice('views.'.length));
+            setNewView('');
+          }}
           className="w-44"
         >
+          <option value="">{t('studio.addView', lang)}</option>
           {VIEW_KINDS.map((k) => (
             <option key={k} value={k}>
               {t(`studio.viewType.${k}`, lang)}
             </option>
           ))}
         </NativeSelect>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!newView.trim()}
-          onClick={() => {
-            const r = newViewOps(views, newView, newType, rows);
-            d.add(r);
-            if (typeof r !== 'string') {
-              setPicked(newView.trim());
-              setNewView('');
-            }
-          }}
-        >
-          {t('studio.addView', lang)}
-        </Button>
       </div>
       {current ? (
         <div className="flex flex-col gap-3">

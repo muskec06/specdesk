@@ -7,7 +7,8 @@ import { createServer } from '@specdesk/server';
 import { loadSpecDir } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import {
-  addFieldOps,
+  newFieldsOps,
+  NO_FIELD,
   editOps,
   headOps,
   moveOps,
@@ -198,7 +199,7 @@ describe('object editor writes', () => {
       ...editOps(row('email'), { required: true, label: 'E-mail' }, 'en'),
       ...editOps(row('payment_terms_days'), { default: '45' }),
       ...removeFieldOps(row('website')),
-      ...(addFieldOps(rows, 'rating', 'int') as PatchOp[]),
+      ...(newFieldsOps(rows, [{ ...NO_FIELD, label: 'rating', type: 'int' }]) as PatchOp[]),
       { at: 'fields.rating.min', set: 1 },
     ];
     const r = await be.patch(path, ops, { dryRun: false, base: tagOf(read(path)) });
@@ -455,7 +456,7 @@ describe('extend file writes (faz-10/05)', () => {
     const original = read(path);
     const be = createStudioBackend(dir);
     const { rows } = objectFields(original, 'en');
-    const add = addFieldOps(rows, 'role', 'text') as PatchOp[];
+    const add = newFieldsOps(rows, [{ ...NO_FIELD, label: 'role' }]) as PatchOp[];
     const perms = permissionRows(original, ['buyer', 'approver', 'requester']);
     const ops = [...add, ...permissionOps(perms[1]!, ['read', 'update'], '')];
     const r = await be.patch(path, ops, { dryRun: false, base: tagOf(original) });

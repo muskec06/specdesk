@@ -55,13 +55,17 @@ describe('studio flow over HTTP', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await screen.findByRole('heading', { name: 'Home', level: 1 });
 
-    // 1. A new object from the compact field form.
+    // 1. A new object from the new object form.
     await userEvent.click(within(nav()).getByRole('link', { name: 'Studio' }));
     const form = await screen.findByRole('form', { name: 'New object' });
     await userEvent.type(within(form).getByRole('textbox', { name: 'Object name' }), 'book');
-    await userEvent.type(
-      within(form).getByRole('textbox', { name: 'Fields, optional (name:type, ! = required)' }),
-      'title:text!,pages:int',
+    const name = (n: number) => within(form).getByRole('textbox', { name: `New field ${n} Name` });
+    await userEvent.clear(name(1));
+    await userEvent.type(name(1), 'Title');
+    await userEvent.type(name(2), 'Pages');
+    await userEvent.selectOptions(
+      within(form).getByRole('combobox', { name: 'New field 2 Type' }),
+      'int',
     );
     for (const box of within(form).getAllByRole('checkbox', { name: /^May change it/ }))
       await userEvent.click(box);
@@ -69,8 +73,8 @@ describe('studio flow over HTTP', () => {
 
     // 2. One more field, saved.
     const fields = await screen.findByRole('region', { name: 'Fields' });
-    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field name' }), 'isbn');
-    await userEvent.click(within(fields).getByRole('button', { name: 'Add field' }));
+    await userEvent.type(within(fields).getByRole('textbox', { name: 'New field 1 Name' }), 'isbn');
+    await userEvent.click(within(fields).getByRole('button', { name: 'Add fields' }));
     await save(fields);
 
     // 3. The database is behind the spec: apply from the banner.
@@ -109,10 +113,9 @@ describe('studio flow over HTTP', () => {
     await userEvent.click(studioLink('Pages', 'Overview'));
     const blocks = await screen.findByRole('region', { name: 'Blocks' });
     await userEvent.selectOptions(
-      within(blocks).getByRole('combobox', { name: 'Object…' }),
+      within(blocks).getByRole('combobox', { name: 'Add block for…' }),
       'book',
     );
-    await userEvent.click(within(blocks).getByRole('button', { name: 'Add block' }));
     const kpi = await within(blocks).findByRole('group', { name: 'Block 6 (kpi)' });
     await waitFor(() =>
       expect(within(kpi).getByRole('textbox', { name: 'Block 6 (kpi) label' })).toHaveProperty(

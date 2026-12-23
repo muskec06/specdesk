@@ -5,7 +5,7 @@
  */
 import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
 import { label as i18nLabel, type Lang } from '../i18n.js';
-import type { PatchOp } from './object-editor.js';
+import { nameFrom, type PatchOp } from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
 export const OPS = ['read', 'create', 'update', 'delete'] as const;
@@ -257,14 +257,27 @@ export const removeTransitionOps = (wf: Workflow, name: string): PatchOp[] | str
     ? [{ at: tat(name), remove: true }]
     : 'a workflow needs a transition: remove the workflow instead';
 
-/** Ops for a first workflow on select field `field`: its first two options, one transition. */
-export function newWorkflowOps(field: string, states: string[]): PatchOp[] | string {
+/**
+ * Ops for a first workflow on select field `field`: a transition from each option to the next.
+ * Without a default new records start at the first option.
+ */
+export function newWorkflowOps(
+  field: string,
+  states: string[],
+  byDefault = '',
+): PatchOp[] | string {
   if (states.length < 2) return `'${field}' needs two options for a workflow`;
   return [
     {
       at: 'workflow',
-      set: { field, transitions: { [`to_${states[1]}`]: { from: states[0], to: states[1] } } },
+      set: {
+        field,
+        transitions: Object.fromEntries(
+          states.slice(1).map((to, i) => [`to_${nameFrom(to)}`, { from: states[i], to }]),
+        ),
+      },
     },
+    ...(byDefault ? [] : [{ at: `fields.${field}.default`, set: states[0] }]),
     // Only transitions change it (WF006).
     { at: `fields.${field}.readonly`, set: true },
   ];

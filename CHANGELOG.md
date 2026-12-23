@@ -178,6 +178,11 @@ Phase 20 (people and daily use):
 - MCP `data` takes `as: <role>` on a database without real data.
 - Field type `multiselect`: several of its options, as badges and checkboxes, filtered with
   `[has]=a,b` (any of them). A text field with commas can become one; the migration splits it.
+- Studio: new fields are lines with name, type, options and required side by side, several at once
+  and already while making the object; names are typed as people read them. A workflow starts with
+  a transition from each option to the next. Views, blocks, menu groups and conditions are added
+  by picking them. The loan app of the tutorial takes 82 actions instead of 128.
+- The web app is 11 KB smaller (gzip) without TanStack Table, which only kept the selected rows.
 - Fixed: on PostgreSQL a `multiple` attachment field could not be written (PGlite could).
 
 ## 0.2.0 — release candidate (not tagged yet)

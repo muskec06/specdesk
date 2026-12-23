@@ -32,7 +32,6 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
   const roles = useSpecRoles();
   const d = useStudioDraft(APP_FILE, checked);
   const [label, setLabel] = useState('');
-  const [first, setFirst] = useState('');
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
   const menu = menuOf(d.text ?? '', lang, d.diagnostics);
@@ -200,8 +199,12 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
           />
           <NativeSelect
             aria-label={t('studio.newGroupItem', lang)}
-            value={first}
-            onChange={(e) => setFirst(e.target.value)}
+            value=""
+            onChange={(e) => {
+              const r = addGroupOps(menu, label, e.target.value);
+              d.add(r);
+              if (typeof r !== 'string') setLabel('');
+            }}
             className="w-48"
           >
             <option value="">{t('studio.newGroupItem', lang)}</option>
@@ -213,20 +216,6 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
                 </option>
               ))}
           </NativeSelect>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              const r = addGroupOps(menu, label, first);
-              d.add(r);
-              if (typeof r !== 'string') {
-                setLabel('');
-                setFirst('');
-              }
-            }}
-          >
-            {t('studio.addGroup', lang)}
-          </Button>
         </div>
         {off.length ? (
           <div

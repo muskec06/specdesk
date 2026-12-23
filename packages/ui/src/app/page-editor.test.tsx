@@ -304,10 +304,9 @@ describe('page editor screen', () => {
     setup(files, '/studio/page/overview');
     const blocks = await screen.findByRole('region', { name: 'Blocks' });
     await userEvent.selectOptions(
-      within(blocks).getByRole('combobox', { name: 'Object…' }),
+      within(blocks).getByRole('combobox', { name: 'Add block for…' }),
       'item',
     );
-    await userEvent.click(within(blocks).getByRole('button', { name: 'Add block' }));
     const kpi = await within(blocks).findByRole('group', { name: 'Block 6 (kpi)' });
     await waitFor(() =>
       expect(within(kpi).getByRole('textbox', { name: 'Block 6 (kpi) label' })).toHaveProperty(
@@ -395,10 +394,9 @@ describe('page editor screen', () => {
     const blocks = await screen.findByRole('region', { name: 'Blocks' });
     const ready = () =>
       waitFor(() =>
-        expect(within(blocks).getByRole('button', { name: 'Add block' })).toHaveProperty(
-          'disabled',
-          false,
-        ),
+        expect(
+          within(blocks).getByRole('combobox', { name: 'Block kind' }).closest('fieldset'),
+        ).toHaveProperty('disabled', false),
       );
     await userEvent.selectOptions(
       within(blocks).getByRole('combobox', { name: 'Page layout columns' }),
@@ -418,11 +416,8 @@ describe('page editor screen', () => {
       'kpi',
     );
     await userEvent.selectOptions(
-      within(section).getByRole('combobox', { name: 'Block 2 (section) Object…' }),
+      within(section).getByRole('combobox', { name: 'Block 2 (section) Add block for…' }),
       'item',
-    );
-    await userEvent.click(
-      within(section).getByRole('button', { name: 'Block 2 (section) Add block' }),
     );
     expect(await within(blocks).findByRole('group', { name: 'Block 2.2 (kpi)' })).toBeTruthy();
     await ready();

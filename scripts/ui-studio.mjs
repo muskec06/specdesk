@@ -133,45 +133,55 @@ try {
   await save();
 
   step('three objects');
-  const object = async (name, label, ...change) => {
-    await start();
-    await fill('Object name', name);
-    for (const role of change) await tick(`May change it ${role}`);
-    await press('Create object');
-    await page.getByLabel('Object label', { exact: true }).waitFor();
-    await fill('Object label', label);
+  /** A line of the new-field form; the empty line after it is there already. */
+  const field = async (n, name, type, { options, required, yes } = {}) => {
+    const line = `New field ${n}`;
+    if (name) await fill(`${line} Name`, name);
+    if (type) await choose(`${line} Type`, type);
+    if (options) await fill(`${line} Options`, options);
+    if (yes) await choose(`${line} Default`, 'true');
+    if (required) await tick(`${line} Required`);
   };
-  const field = async (name, type, label) => {
-    await fill('New field name', name);
-    await choose('New field type', type);
-    await press('Add field');
-    if (label) await fill(`${name} Label`, label);
+  const another = async () => {
+    await press('Create and add another');
+    await page.waitForFunction(
+      () => globalThis.document.querySelector('form[aria-label="New object"] input')?.value === '',
+    );
   };
-  await object('equipment', 'Equipment', 'admin', 'manager');
-  await field('category', 'select');
-  await fill('category options', 'tool|machine|vehicle');
-  await field('available', 'bool');
-  await fill('available Default', 'true');
-  await save();
-  await object('person', 'Person', 'admin', 'manager');
-  await field('email', 'text', 'E-mail');
-  await press('email Settings');
-  await choose('email format', 'email');
-  await save();
-  await object('loan', 'Loan', 'admin', 'manager', 'staff');
-  await field('equipment', 'link');
-  await choose('equipment to', 'equipment');
-  await tick('equipment Required');
-  await field('person', 'link', 'Borrower');
-  await choose('person to', 'person');
-  await tick('person Required');
-  await field('due', 'date', 'Back by');
-  await tick('due Required');
-  await field('status', 'select');
-  await fill('status options', 'asked|lent|returned');
-  await fill('status Default', 'asked');
-  await click(button('name Remove'));
+  await start();
+  await fill('Object name', 'Equipment');
+  await tick('May change it admin');
+  await tick('May change it manager');
+  await field(2, 'Category', 'select', { options: 'tool, machine, vehicle' });
+  await field(3, 'Available', 'bool', { yes: true });
+  await shot('1-object');
+  await another();
+  await fill('Object name', 'Person');
+  await field(2, 'E-mail', 'text:email');
+  await another();
+  await fill('Object name', 'Loan');
+  await tick('May change it staff');
+  // A loan is known by its number: its first field is no name but the equipment.
+  await field(1, 'Equipment', 'link:equipment');
+  await field(2, 'Borrower', 'link:person', { required: true });
+  await field(3, 'Back by', 'date', { required: true });
+  await field(4, 'Status', 'select', { options: 'asked, lent, returned' });
+  await press('Create object');
+  await page.getByLabel('Object label', { exact: true }).waitFor();
   await fill('Record number', 'L-{YYYY}-{####}');
+
+  step('who may do what');
+  await tick('staff update', false);
+  await tick('staff delete', false);
+  await choose('staff Rows', 'Own rows only');
+
+  step('workflow');
+  // Lending and taking back: one transition for each option after the first.
+  await press('Add workflow on status');
+  await fill('to_lent Label', 'Lend');
+  await tick('to_lent role manager');
+  await fill('to_returned Label', 'Take back');
+  await tick('to_returned role manager');
   await save();
   await shot('1-loan');
 
@@ -179,44 +189,17 @@ try {
   await tick('Allow destructive steps (data is lost)');
   await apply();
 
-  step('who may do what');
-  await open('Objects', 'Loan');
-  await tick('staff update', false);
-  await tick('staff delete', false);
-  await choose('staff Rows', 'Own rows only');
-  await save();
-
-  step('workflow');
-  await open('Objects', 'Loan');
-  await press('Add workflow on status');
-  const transition = async (name, from, to, label) => {
-    await fill('Transition name', name);
-    await choose('From', from);
-    await choose('To', to);
-    await press('Add transition');
-    await fill(`${name} Label`, label);
-    await tick(`${name} role manager`);
-  };
-  // Adding the workflow wrote the first transition already.
-  await fill('to_lent Label', 'Lend');
-  await tick('to_lent role manager');
-  await transition('take_back', 'lent', 'returned', 'Take back');
-  await save();
-  await shot('2-workflow');
-
   step('views');
-  const view = async (name, type) => {
-    await fill('New view name', name);
-    await choose('New view type', type);
-    await press('Add view');
-    await page.getByRole('tab', { name: new RegExp(`^${name}`), selected: true }).waitFor();
+  const view = async (type, tab) => {
+    await choose('Add view…', type);
+    await page.getByRole('tab', { name: tab, selected: true }).waitFor();
   };
   await open('Views', 'Loan');
   await press('Start with a list view');
-  await page.getByLabel('New view name', { exact: true }).waitFor();
-  await view('board', 'Board');
-  await view('by_equipment', 'Report');
-  await fill('View label', 'Loans by equipment');
+  await page.getByLabel('New view name, optional', { exact: true }).waitFor();
+  await view('Board', /^kanban/);
+  await fill('New view name, optional', 'Loans by equipment');
+  await view('Report', /^Loans by equipment|^loans_by_equipment/);
   await choose('Group 1', 'equipment');
   await save();
   await shot('3-report');
@@ -227,23 +210,19 @@ try {
   await press('Create page');
   await page.getByLabel('Block 1 (text) text', { exact: true }).waitFor();
   await fill('Block 1 (text) text', '# Equipment loans');
-  await choose('Object…', 'loan');
-  await press('Add block');
+  await choose('Add block for…', 'loan');
   await fill('Block 2 (kpi) label', 'Out now');
-  await press('Block 2 (kpi) filter: Add condition');
-  await choose('Block 2 (kpi) filter 1 Field', 'Status');
+  await choose('Block 2 (kpi) filter: Add condition', 'Status');
   await choose('Block 2 (kpi) filter 1 Value', 'lent');
   await choose('Block kind', 'list');
-  await choose('Object…', 'loan');
-  await press('Add block');
+  await choose('Add block for…', 'loan');
   await save();
   await shot('4-home');
 
   step('menu');
   await open('App', 'Menu');
   await fill('New group heading', 'Lending');
-  await choose('First item…', 'loan');
-  await press('Add group');
+  await choose('Add group with…', 'loan');
   await save();
   await shot('5-menu');
 
@@ -259,10 +238,10 @@ try {
     await tick(role);
     await shot(`8-add-${role.toLowerCase()}`);
     await press('Add');
+    await page.getByRole('status').filter({ hasText: name }).waitFor();
     const link = await page.getByLabel('password link').innerText();
     await page.getByRole('row').filter({ hasText: email }).waitFor();
     await shot('8-people');
-    await press('Close');
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const p = await context.newPage();
     last = p;
@@ -324,13 +303,13 @@ try {
   await mia.goto(record);
   await mia.getByRole('button', { name: 'Lend', exact: true }).click();
   await mia.getByRole('button', { name: 'Take back', exact: true }).waitFor();
-  await mia.goto(`${base}/loan/views/board`);
+  await mia.goto(`${base}/loan/views/kanban`);
   await mia
     .getByText(/^L-\d{4}-0001$/)
     .first()
     .waitFor();
   await mia.screenshot({ path: `${out}/6-board.png` });
-  await mia.goto(`${base}/loan/views/by_equipment`);
+  await mia.goto(`${base}/loan/views/loans_by_equipment`);
   await mia.getByText('Cordless drill').first().waitFor();
   await mia.goto(`${base}/`);
   await mia.getByText('Out now').waitFor();
@@ -345,6 +324,8 @@ try {
   for (const c of counts.filter((c) => c.actions)) console.log(`  ${c.actions} ${c.name}`);
   const total = counts.reduce((n, c) => n + c.actions, 0);
   console.log(`studio: ok, ${total} actions`);
+  // faz-20/05a: it was 128. More steps for the same app need a reason.
+  assert.ok(total <= 85, `${total} actions, at most 85`);
 } catch (e) {
   // What the person would see: the screen and its messages.
   await last?.screenshot({ path: `${out}/failed.png`, fullPage: true });
