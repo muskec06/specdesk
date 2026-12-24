@@ -296,6 +296,7 @@ function applyExtensions(objects: ParsedObject[], extensions: Extension[]): void
 function fieldsOf(o: ParsedObject) {
   return {
     name: o.def.object,
+    ...(o.def.workflow?.amend ? { amend: true } : {}),
     fields: o.fields.map((f) => {
       const d = f.def as Record<string, unknown> & FieldInput;
       const out: {
@@ -925,6 +926,7 @@ function checkWebhooks(app: { src: SourceFile; def: AppInput }, objects: ParsedO
           'update',
           'delete',
           'restore',
+          ...(o.def.workflow?.amend ? ['amend'] : []),
           ...Object.keys(o.def.workflow?.transitions ?? {}),
         ]),
       ];

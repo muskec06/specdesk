@@ -2,6 +2,7 @@
 /** Report views (D-108): the server groups and sums; this turns keys and values into text. */
 import { measureText } from './measure-label.js';
 import {
+  currentOnly,
   parseMeasure,
   parseSides,
   type DateUnit,
@@ -209,7 +210,7 @@ export async function loadReportView(
     return valueText(i, f === COUNT_FIELD ? x : x.toFixed(f.scale ?? 2));
   };
   const fns = v.measures.map((m) => parseMeasure(m.measure)?.fn ?? 'count');
-  const base = data.filter;
+  const base = currentOnly(def, data.filter);
   const hrefOf = (keys: (string | null)[]) =>
     `/${object}?${parentOnly(
       [

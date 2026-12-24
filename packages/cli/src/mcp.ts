@@ -70,6 +70,8 @@ function objectDetail(model: SpecModel, o: ObjectDef): string {
   if (o.workflow)
     for (const t of o.workflow.transitions)
       lines.push(`transition ${t.name}: ${t.from.join('|')} -> ${t.to} (${t.roles.join(', ')})`);
+  const amend = o.workflow?.amend;
+  if (amend) lines.push(`amend from ${amend.from.join('|')} (${amend.roles.join(', ')})`);
   for (const v of (model.views ?? []).filter((x) => x.object === o.name))
     lines.push(`view ${v.name}: ${v.type}`);
   return lines.join('\n');

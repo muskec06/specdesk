@@ -132,6 +132,8 @@ export function renderForm(vm: FormViewModel): string {
     lines.push(
       `copy of ${vm.copyOf.title}${vm.copyOf.left.length ? `; not copied: ${vm.copyOf.left.join(', ')}` : ''}`,
     );
+  if (vm.corrects) lines.push(`corrects ${vm.corrects.name}`);
+  if (vm.replacedBy) lines.push(`replaced by ${vm.replacedBy.name}`);
   if (vm.assignments?.length)
     lines.push(
       `assigned: ${vm.assignments
@@ -161,6 +163,7 @@ export function renderForm(vm: FormViewModel): string {
   if (!actions.length) actions.push('(read only)');
   if (vm.copyHref) actions.push('copy');
   if (vm.canRepeat) actions.push('repeat');
+  if (vm.canAmend) actions.push('correct');
   lines.push(`actions: ${actions.join(', ')}`);
   if (vm.transitions?.length)
     lines.push(

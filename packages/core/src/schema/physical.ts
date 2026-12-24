@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createHash } from 'node:crypto';
-import type { Field, ObjectDef, SpecModel } from '@specdesk/spec';
+import { AMEND_FIELDS, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
 
 /**
  * Physical schema: the tables, columns and indexes derived from a spec (D-018, D-019).
@@ -182,8 +182,8 @@ function sys(name: string, type: string, nullable: boolean, def?: string): Colum
   return c;
 }
 
-function fieldIndexes(table: string, f: Field, live: boolean): Index[] {
-  const where = live ? { where: LIVE } : {};
+function fieldIndexes(table: string, f: Field, live: string | undefined): Index[] {
+  const where = live ? { where: live } : {};
   if (f.unique) {
     return [
       { name: pgName(table, f.name, 'uq'), columns: ['tenant_id', f.name], unique: true, ...where },
@@ -197,6 +197,9 @@ function fieldIndexes(table: string, f: Field, live: boolean): Index[] {
 
 function objectTables(o: ObjectDef): Table[] {
   const name = o.name;
+  // A corrected record takes over the unique values of the one it replaces (D-250).
+  const amend = o.workflow?.amend !== undefined;
+  const current = amend ? `${LIVE} AND replaced_by IS NULL` : LIVE;
   const parent: Table = {
     name,
     object: name,
@@ -212,6 +215,7 @@ function objectTables(o: ObjectDef): Table[] {
       sys('updated_by', 'uuid', true),
       sys('version', 'int8', false, '1'),
       sys('deleted_at', 'timestamptz', true),
+      ...(amend ? AMEND_FIELDS.map((f) => sys(f, 'uuid', true)) : []),
     ],
     indexes: [
       {
@@ -233,7 +237,7 @@ function objectTables(o: ObjectDef): Table[] {
   for (const f of o.fields) {
     if (f.type !== 'table') {
       parent.columns.push(fieldColumn(name, f, o.timezone));
-      parent.indexes.push(...fieldIndexes(name, f, true));
+      parent.indexes.push(...fieldIndexes(name, f, current));
       continue;
     }
     const childName = `${name}__${f.name}`;
@@ -268,7 +272,7 @@ function objectTables(o: ObjectDef): Table[] {
     };
     for (const cf of f.fields ?? []) {
       child.columns.push(fieldColumn(childName, cf, o.timezone));
-      child.indexes.push(...fieldIndexes(childName, cf, false));
+      child.indexes.push(...fieldIndexes(childName, cf, undefined));
     }
     children.push(child);
   }

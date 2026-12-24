@@ -79,16 +79,17 @@ query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | 
 ## Workflows
 
 ```text
-object key workflow: field*, initial, final, transitions*
+object key workflow: field*, initial, final, transitions*, amend
   field: a readonly select; its options are the states
   initial: default = field default, else first option; final: default = states with no way out
   transitions: {<name>: {from*, to*, label, roles, if, require, set, hook, notify}}
   from: state | [states]; roles: default = roles with update permission
+  amend: {from: states (default final), roles}: a corrected copy replaces a closed record
   if: boolean expression; require: [fields] (table: a row); set: {field: expression}
   expressions: as computed, plus $user (acting user id) and now()
   notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped
   hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition
-run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers
+run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers; .../_amend {version, values?}
 app.yaml jobs: {<name>: {cron: "m h dom mon dow", hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant
 example: approve: {from: pending, to: approved, roles: [approver], if: total > 0, set: {approved_by: $user, approved_at: now()}}
 ```

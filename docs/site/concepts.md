@@ -304,6 +304,36 @@ day of the next one, an end, and the fields to leave empty.
 - Over HTTP: `GET`, `PUT` and `DELETE /api/v1/<object>/<id>/_repeat`,
   `GET /api/v1/<object>/_repeats`. An API key may read them, not set them.
 
+## Correcting a closed record
+
+`amend` under a workflow lets people replace a record that went on, an approved order with a wrong
+price, by a corrected one:
+
+```yaml
+workflow:
+  field: status
+  final: [received, cancelled]
+  amend: { from: [approved, sent, received], roles: [buyer] }
+```
+
+`from` lists the states a record is corrected in (default: the final ones; never the first one, such
+a record is still open). `roles` need `create`; the default is every role that may create and update.
+
+- "Correct" on the record makes a copy in the first state, named after it: PO-2027-00012-1, the next
+  one PO-2027-00012-2. It takes over what people and hooks wrote, unique values and hidden fields
+  too; what transitions set (who approved it) and files stay with the old record.
+- Each record links to the other one: `amends` on the new, `replaced_by` on the old. A replaced
+  record can be read, not changed, moved on or deleted (`DA018`), and lists show it as "Replaced".
+  Records that linked to it still do.
+- Reports, tiles, charts, boards and calendars leave replaced records out, unless a filter names
+  `replaced_by`: `replaced_by[null]=false` counts what was corrected.
+- Of two people who correct it at the same time, the second is sent to the record of the first.
+- Deleting the corrected record brings the old one back into force.
+- Hooks run for the new record as for any other and see `doc.amends`. What they did for the old one
+  outside the app (a mail, a call to another system) is not undone.
+- Over HTTP: `POST /api/v1/<object>/<id>/_amend` with `version` and optional `values`. An agent
+  proposes it (`operation: amend`), a person approves it.
+
 ## Deleted records
 
 A deleted record leaves every list, report and search but stays in the database with its files.

@@ -276,6 +276,16 @@ export const workflowSchema = z.strictObject({
   /** States with no way out; omitted = states without outgoing transitions. */
   final: z.array(name).optional(),
   transitions: z.record(name, transitionSchema),
+  /**
+   * A record that went on may be replaced by a corrected one (D-250): from which states
+   * (omitted = the final ones) and by whom (omitted = roles that may create and update).
+   */
+  amend: z
+    .strictObject({
+      from: z.union([name, z.array(name).min(1)]).optional(),
+      roles: z.array(name).min(1).optional(),
+    })
+    .optional(),
 });
 export type WorkflowInput = z.infer<typeof workflowSchema>;
 

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  amendBlocker,
+  amendValues,
+  isReplaced,
   transitionBlockers,
   transitionsFrom,
   transitionValues,
@@ -43,7 +46,7 @@ import {
 import { diffRecords, readAudit, writeAudit, type AuditAction, type AuditEntry } from './audit.js';
 import { DataError } from './errors.js';
 import { publishLive, rowOf } from '../live/live.js';
-import { recordName } from './naming.js';
+import { correctedName, recordName } from './naming.js';
 import {
   LIST_LIMIT,
   parseQuery,
@@ -140,6 +143,19 @@ export interface RecordService {
     id: string,
     name: string,
     /** The version read; undefined runs on the latest version (no conflict check). */
+    version: number | undefined,
+    opts?: { now?: Date; values?: Input },
+  ): Promise<Doc>;
+  /**
+   * Replaces a record that went on with a corrected one (D-250): a copy in the initial state,
+   * named after it (PO-1 -> PO-1-1), with `values` on top. The two point at each other, and the
+   * old one can no longer be changed. Who comes second gets DA018 with the name of the first's.
+   */
+  amend(
+    ctx: Ctx,
+    object: string,
+    id: string,
+    /** The version read; undefined corrects the latest version. */
     version: number | undefined,
     opts?: { now?: Date; values?: Input },
   ): Promise<Doc>;
@@ -415,9 +431,10 @@ export function createRecordService(
       ...o.def.fields.filter((f) => f.unique).map((f) => f.name),
     ]) {
       const col = ident(name);
+      const others = amends(o) && name !== 'record_name' ? sql` AND replaced_by IS NULL` : sql``;
       const [r] = await tx.query<{ value: unknown; name: string; seen: boolean }>(
         sql`SELECT ${col} AS value, record_name AS name, (${readable(o)}) AS seen FROM ${ref(o.table)}
-          WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL
+          WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${others}
             AND ${col} = (SELECT x.${col} FROM ${ref(o.table)} x WHERE x.id = ${id})`,
       );
       if (!r) continue;
@@ -514,7 +531,13 @@ export function createRecordService(
           k,
           db.query<{ id: string; name: string }>(
             sql`SELECT id, record_name AS name FROM ${ref(t.table)} WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${rowScope(ctx, objects.get(to)!, readOf(ctx, t.def))} AND (${join(
-              [...new Set(cols)].map((c) => sql`lower(trim(${ident(c)}::text)) = ${v}`),
+              [...new Set(cols)].map((c) => {
+                const hit = sql`lower(trim(${ident(c)}::text)) = ${v}`;
+                // A value names the corrected record, not the one it replaced (D-250).
+                return amends(t) && c !== 'record_name'
+                  ? sql`(${hit} AND replaced_by IS NULL)`
+                  : hit;
+              }),
               ' OR ',
             )}) ORDER BY record_name LIMIT 6`,
           ),
@@ -1127,6 +1150,128 @@ export function createRecordService(
     }
   }
 
+  /** Records of the object may be replaced by corrected ones: it has the columns of D-250. */
+  const amends = (o: ObjectInfo): boolean => o.def.workflow?.amend !== undefined;
+
+  /** DA018: the record can no longer be changed; names the one that took its place. */
+  async function replacedError(tx: Db, ctx: Ctx, o: ObjectInfo, by: unknown): Promise<DataError> {
+    const [r] = await tx.query<{ name: string }>(
+      sql`SELECT record_name AS name FROM ${ref(o.table)} WHERE id = ${by} AND tenant_id = ${ctx.tenantId}`,
+    );
+    return new DataError(o.def.name, 'DA018', `replaced by ${r?.name ?? 'a corrected record'}`);
+  }
+
+  /**
+   * Points a record at the corrected one that takes its place (`to` null: it is gone again). What
+   * comes back on a rhythm goes along: the next one is a copy of the record that counts.
+   */
+  async function setReplaced(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    id: string,
+    from: string | null,
+    to: string | null,
+    version?: number,
+  ): Promise<boolean> {
+    const object = o.def.name;
+    const at = version === undefined ? sql`` : sql` AND version = ${version}`;
+    const [row] = await guard(o.table, object, () =>
+      tx.query(sql`UPDATE ${ref(o.table)} SET replaced_by = ${to}, version = version + 1,
+          updated_at = now(), updated_by = ${ctx.userId ?? null}
+        WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL
+          AND replaced_by IS NOT DISTINCT FROM ${from}::uuid${at} RETURNING *`),
+    );
+    if (!row) return false;
+    await audit(tx, ctx, object, id, 'amend', { ...row, replaced_by: from }, visible(row));
+    if (o.def.repeat)
+      await tx.query(sql`UPDATE sd_core.repeats SET record_id = ${to ?? id}
+        WHERE tenant_id = ${ctx.tenantId} AND app = ${app} AND object = ${object}
+          AND record_id = ${from ?? id}`);
+    return true;
+  }
+
+  /** Takes the place of the corrected record again, for a restore; what stands in the way. */
+  async function reclaim(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    old: string,
+    id: string,
+  ): Promise<FieldIssue[]> {
+    if (await setReplaced(tx, ctx, o, old, null, id)) return [];
+    const [r] = await tx.query<{ name: string; by: string | null }>(
+      sql`SELECT x.record_name AS name, y.record_name AS by FROM ${ref(o.table)} x
+        LEFT JOIN ${ref(o.table)} y ON y.id = x.replaced_by
+        WHERE x.id = ${old} AND x.tenant_id = ${ctx.tenantId}`,
+    );
+    if (!r) return []; // removed for good since
+    const target = `${o.def.name}.amends`;
+    return [
+      r.by
+        ? { target, code: 'DV026', message: `${r.name} was replaced by ${r.by} since` }
+        : { target, code: 'DV024', message: `${o.def.name} ${r.name} was deleted too` },
+    ];
+  }
+
+  /** The write half of an insert: links, fetch, compute, hooks, name, rows, audit, after_save. */
+  async function create(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    id: string,
+    checked: ReturnType<typeof validateRecord>,
+    at: Date | undefined,
+    /** The record a corrected one replaces. */
+    old?: Doc,
+  ): Promise<Doc> {
+    const object = o.def.name;
+    await checkLinks(tx, ctx, o.def, checked, undefined, at);
+    await fillFetched(tx, ctx, o.def, checked.values, undefined);
+    const now = at ?? new Date();
+    if (hasComputed(o.def)) withComputed(o.def, checked.values, undefined, now);
+    await beforeSave(tx, ctx, o.def, checked.values, undefined, now);
+    const { cols, children } = split(object, o, checked.values);
+    const names = [
+      'id',
+      'tenant_id',
+      'record_name',
+      'created_by',
+      'updated_by',
+      ...(old ? ['amends'] : []),
+      ...cols.map(([k]) => k),
+    ];
+    const name = old
+      ? o.def.naming === undefined
+        ? id
+        : await correctedName(old, async (n) => {
+            const [r] = await tx.query(sql`SELECT id FROM ${ref(o.table)}
+              WHERE tenant_id = ${ctx.tenantId} AND record_name = ${n}`);
+            return r !== undefined;
+          })
+      : await recordName(tx, ctx.tenantId, o.def, checked.values, id, now);
+    const values = [
+      id,
+      ctx.tenantId,
+      name,
+      ctx.userId ?? null,
+      ctx.userId ?? null,
+      ...(old ? [old.id] : []),
+      ...cols.map(([, v]) => stored(v)),
+    ];
+    await guard(o.table, object, () =>
+      tx.query(
+        sql`INSERT INTO ${ref(o.table)} (${join(names.map((n) => ident(n)))}) VALUES (${join(values)})`,
+      ),
+    );
+    await checkRowRule(tx, ctx, o, id, 'create');
+    for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
+    const doc = (await read(tx, ctx, object, id))!;
+    await audit(tx, ctx, object, id, 'insert', undefined, doc);
+    await runHooks(tx, ctx, object, 'after_save', structuredClone(doc));
+    return doc;
+  }
+
   /**
    * The write half of an update (and of a transition): fetch, compute, hooks, UPDATE with
    * the version check, child rows, audit, after_save.
@@ -1191,48 +1336,8 @@ export function createRecordService(
         ...denied,
       ];
       if (o.def.workflow) checked.values[o.def.workflow.field] = o.def.workflow.initial;
-      const id = uuidv7();
       return db.transaction(async (tx) => {
-        await checkLinks(tx, ctx, o.def, checked, undefined, opts.now);
-        await fillFetched(tx, ctx, o.def, checked.values, undefined);
-        const now = opts.now ?? new Date();
-        if (hasComputed(o.def)) withComputed(o.def, checked.values, undefined, now);
-        await beforeSave(tx, ctx, o.def, checked.values, undefined, now);
-        const { cols, children } = split(object, o, checked.values);
-        const names = [
-          'id',
-          'tenant_id',
-          'record_name',
-          'created_by',
-          'updated_by',
-          ...cols.map(([k]) => k),
-        ];
-        const name = await recordName(
-          tx,
-          ctx.tenantId,
-          o.def,
-          checked.values,
-          id,
-          opts.now ?? new Date(),
-        );
-        const values = [
-          id,
-          ctx.tenantId,
-          name,
-          ctx.userId ?? null,
-          ctx.userId ?? null,
-          ...cols.map(([, v]) => stored(v)),
-        ];
-        await guard(o.table, object, () =>
-          tx.query(
-            sql`INSERT INTO ${ref(o.table)} (${join(names.map((n) => ident(n)))}) VALUES (${join(values)})`,
-          ),
-        );
-        await checkRowRule(tx, ctx, o, id, 'create');
-        for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
-        const doc = (await read(tx, ctx, object, id))!;
-        await audit(tx, ctx, object, id, 'insert', undefined, doc);
-        await runHooks(tx, ctx, object, 'after_save', structuredClone(doc));
+        const doc = await create(tx, ctx, o, uuidv7(), checked, opts.now);
         return shownTo(ctx, o.def)(doc);
       });
     },
@@ -1269,6 +1374,8 @@ export function createRecordService(
               WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`),
           );
         const before = await read(tx, ctx, object, id, scope);
+        if (before && isReplaced(before))
+          throw await replacedError(tx, ctx, o, before['replaced_by']);
         await checkLinks(tx, ctx, o.def, checked, before, opts.now);
         const doc = await save(
           tx,
@@ -1375,6 +1482,48 @@ export function createRecordService(
       });
     },
 
+    async amend(ctx, object, id, version, aopts = {}) {
+      const o = info(object);
+      if (!amends(o))
+        throw new DataError(object, 'DA017', `${object} has no workflow.amend`, {
+          hint: 'let a role correct closed records with workflow.amend in the spec',
+        });
+      const input = aopts.values ?? {};
+      may(ctx, o.def, 'create');
+      const scope = rowScope(ctx, o, may(ctx, o.def, 'read'));
+      checkId(object, id);
+      const denied = fieldIssues(ctx, o.def, input);
+      const keyed = await resolveKeys(ctx, object, o.def, input);
+      return db.transaction(async (tx) => {
+        const old = await read(tx, ctx, object, id, scope);
+        if (!old) throw new DataError(object, 'DA003', `record ${id} not found`);
+        if (isReplaced(old)) throw await replacedError(tx, ctx, o, old['replaced_by']);
+        const why = amendBlocker(o.def, old, ctx);
+        if (why) throw new DataError(object, why.kind === 'role' ? 'PE001' : 'DA017', why.message);
+        const checked = validateRecord(
+          o.def,
+          { ...amendValues(o.def, old), ...keyed.input },
+          'insert',
+          aopts.now ? { now: aopts.now } : {},
+        );
+        const keyTargets = new Set(keyed.issues.map((i) => i.target));
+        checked.issues = [
+          ...checked.issues.filter((i) => !keyTargets.has(i.target)),
+          ...keyed.issues,
+          ...denied,
+        ];
+        checked.values[o.def.workflow!.field] = o.def.workflow!.initial;
+        const next = uuidv7();
+        // First: it waits for whoever corrects the record too, and it frees the unique values.
+        if (!(await setReplaced(tx, ctx, o, id, null, next, version ?? old.version))) {
+          const now = await read(tx, ctx, object, id, scope);
+          if (now && isReplaced(now)) throw await replacedError(tx, ctx, o, now['replaced_by']);
+          await missingOrConflict(tx, ctx, ref(o.table), object, id, version ?? old.version, scope);
+        }
+        return shownTo(ctx, o.def)(await create(tx, ctx, o, next, checked, aopts.now, old));
+      });
+    },
+
     async transitions(ctx, object, id) {
       const o = info(object);
       const scope = rowScope(ctx, o, may(ctx, o.def, 'read'));
@@ -1408,7 +1557,11 @@ export function createRecordService(
           WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${versionCheck}${scope} RETURNING *`);
         if (done.length === 0)
           await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
+        if (isReplaced(done[0]!)) throw await replacedError(tx, ctx, o, done[0]!['replaced_by']);
         await audit(tx, ctx, object, id, 'delete', undefined, undefined, undefined, done[0]);
+        // The record this one corrected counts again.
+        if (amends(o) && typeof done[0]!['amends'] === 'string')
+          await setReplaced(tx, ctx, o, done[0]!['amends'], id, null);
         if (doc) await runHooks(tx, ctx, object, 'after_delete', structuredClone(doc));
       });
     },
@@ -1419,10 +1572,15 @@ export function createRecordService(
       checkId(object, id);
       return db.transaction(async (tx) => {
         const [row] = await tx.query(
-          sql`SELECT id FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NOT NULL${scope} FOR UPDATE`,
+          sql`SELECT * FROM ${ref(o.table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NOT NULL${scope} FOR UPDATE`,
         );
         if (!row) throw new DataError(object, 'DA003', `no deleted record ${id}`);
-        const issues = await restoreIssues(tx, ctx, o, id);
+        const issues = [
+          ...(typeof row['amends'] === 'string'
+            ? await reclaim(tx, ctx, o, row['amends'], id)
+            : []),
+          ...(await restoreIssues(tx, ctx, o, id)),
+        ];
         if (issues.length) throw new ValidationError(issues);
         await guard(o.table, object, () =>
           tx.query(sql`UPDATE ${ref(o.table)} SET deleted_at = NULL, version = version + 1,
@@ -1654,6 +1812,9 @@ export function createRecordService(
       const where = [sql`${col('tenant_id')} = ${ctx.tenantId}`, sql`${col('deleted_at')} IS NULL`];
       const scope = rowCondition(o.def, o.table, readable, { userId: ctx.userId }, col);
       if (scope) where.push(scope);
+      // Only the record that counts, unless the question is about the others (D-250).
+      if (amends(o) && !named.includes('replaced_by'))
+        where.push(sql`${col('replaced_by')} IS NULL`);
       for (const c of query.where ?? []) {
         if (c.op === 'search') {
           const own = searchable(def, c);

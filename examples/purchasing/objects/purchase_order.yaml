@@ -51,6 +51,8 @@ hooks:
 workflow:
   field: status
   final: [received, cancelled]
+  # Something was wrong after it was approved: PO-2027-00012 is replaced by PO-2027-00012-1.
+  amend: { from: [approved, sent, received], roles: [buyer] }
   transitions:
     submit:
       { from: draft, to: pending_approval, roles: [buyer], label: { en: Submit for approval, tr: Onaya gönder },

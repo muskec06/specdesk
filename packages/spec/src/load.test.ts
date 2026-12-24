@@ -530,6 +530,30 @@ describe('workflow', () => {
     expect(rw.diagnostics.map((d) => `${d.line} ${d.code}`)).toEqual(['3 WF006']);
   });
 
+  it('WF010 and WF004 of amend; its defaults are the final states and who may create', () => {
+    const wf = (amend: string) =>
+      `  field: status\n  amend: ${amend}\n  transitions:\n` +
+      '    open: { from: draft, to: open }\n' +
+      '    close: { from: open, to: done }\n' +
+      '    lose: { from: [draft, open], to: lost }\n';
+    expect(diags(wf('{ from: [draft, opn], roles: [bos] }')).map((l) => l.split('\n')[0])).toEqual([
+      "objects/doc.yaml:13 WF010 a record in 'draft' is still open: change it instead",
+      "objects/doc.yaml:13 WF001 'opn' is not an option of status",
+      "objects/doc.yaml:13 WF004 role 'bos' may not create doc",
+    ]);
+    const ok = load(wf('{}'));
+    expect(ok.diagnostics).toEqual([]);
+    expect(ok.model!.objects[0]!.workflow!.amend!.from).toEqual(['done', 'lost']);
+    const taken = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/doc.yaml',
+        text: `object: doc\nfields:\n${STATUS}  amends: text\npermissions:\n  boss: all\nworkflow:\n${wf('{}')}`,
+      },
+    ]);
+    expect(taken.diagnostics.map((d) => d.code)).toEqual(['WF010']);
+  });
+
   it('WF008 notification target, WF009 title placeholder; notify is kept', () => {
     const wf =
       '  field: status\n  transitions:\n' +

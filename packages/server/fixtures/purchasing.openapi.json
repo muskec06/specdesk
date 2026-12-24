@@ -2394,7 +2394,8 @@
                       "insert",
                       "update",
                       "transition",
-                      "comment"
+                      "comment",
+                      "amend"
                     ]
                   },
                   "id": {
@@ -6283,6 +6284,22 @@
           },
           {
             "in": "query",
+            "name": "amends",
+            "description": "Equals; also amends[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "replaced_by",
+            "description": "Equals; also replaced_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "supplier",
             "description": "Equals; also supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
@@ -6436,7 +6453,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Comma-separated fields, '-' for descending: id, record_name, created_at, created_by, updated_at, updated_by, version, supplier, request, order_date, delivery_date, status, subtotal, tax_total, grand_total, approved_by, approved_at, notes",
+            "description": "Comma-separated fields, '-' for descending: id, record_name, created_at, created_by, updated_at, updated_by, version, amends, replaced_by, supplier, request, order_date, delivery_date, status, subtotal, tax_total, grand_total, approved_by, approved_at, notes",
             "schema": {
               "type": "string"
             }
@@ -6530,6 +6547,22 @@
             "in": "query",
             "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "amends",
+            "description": "Equals; also amends[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "replaced_by",
+            "description": "Equals; also replaced_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
@@ -6763,7 +6796,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Comma-separated fields, '-' for descending: id, record_name, created_at, created_by, updated_at, updated_by, version, supplier, request, order_date, delivery_date, status, subtotal, tax_total, grand_total, approved_by, approved_at, notes",
+            "description": "Comma-separated fields, '-' for descending: id, record_name, created_at, created_by, updated_at, updated_by, version, amends, replaced_by, supplier, request, order_date, delivery_date, status, subtotal, tax_total, grand_total, approved_by, approved_at, notes",
             "schema": {
               "type": "string"
             }
@@ -6857,6 +6890,22 @@
             "in": "query",
             "name": "version",
             "description": "Equals; also version[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "amends",
+            "description": "Equals; also amends[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "replaced_by",
+            "description": "Equals; also replaced_by[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
             }
@@ -7539,6 +7588,111 @@
           },
           "409": {
             "description": "Version conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          },
+          "428": {
+            "description": "Version missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/purchase_order/{id}/_amend": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "amend_purchase_order",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "Replace a Purchase Order record in approved, sent, received with a corrected one (needs its version)",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "Record version, e.g. \"3\" (instead of version in the body)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  },
+                  "values": {
+                    "type": "object",
+                    "description": "Field values the corrected record differs in"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseOrder"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Version conflict, or already replaced",
             "content": {
               "application/json": {
                 "schema": {
@@ -12295,6 +12449,7 @@
               "delete",
               "restore",
               "transition",
+              "amend",
               "comment",
               "assigned",
               "assignment_done",
@@ -12448,7 +12603,8 @@
               "insert",
               "update",
               "transition",
-              "comment"
+              "comment",
+              "amend"
             ]
           },
           "transition": {
@@ -12674,7 +12830,8 @@
               "update",
               "delete",
               "restore",
-              "transition"
+              "transition",
+              "amend"
             ]
           },
           "transition": {
@@ -13142,6 +13299,22 @@
           "version": {
             "type": "integer",
             "minimum": 1
+          },
+          "amends": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The record this one corrects"
+          },
+          "replaced_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The corrected record that took its place; it can no longer be changed"
           },
           "supplier": {
             "type": "string",

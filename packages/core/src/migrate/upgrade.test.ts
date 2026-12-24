@@ -29,6 +29,8 @@ describe('upgrade from an older release', () => {
     expect(plan.refused).toEqual([]);
     expect(planText(plan)).toEqual([
       '+ table contact',
+      '+ column purchase_order.amends uuid',
+      '+ column purchase_order.replaced_by uuid',
       '+ index item (created_at, id)',
       '+ index purchase_order (created_at, id)',
       '+ index purchase_request (created_at, id)',

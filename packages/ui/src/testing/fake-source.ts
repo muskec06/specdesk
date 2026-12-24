@@ -352,6 +352,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     delete: 'delete',
     restore: 'restore',
     transition: 'transition',
+    amend: 'amend',
   };
   /** Audit (for every record), comments and assignments of a record as timeline events. */
   const eventsOf = (object: string, id: string): TimelineEvent[] => [
@@ -1043,6 +1044,27 @@ export function fakeSource(o: FakeOptions): FakeSource {
       if (list[i]!.version !== version) return Promise.reject(conflict());
       const doc: DocLike = { ...list[i]!, [def!.workflow!.field]: t.to, version: version + 1 };
       list[i] = doc;
+      return Promise.resolve(doc);
+    },
+    amend(object, id, version) {
+      src.writes.push(`amend ${object} ${id} ${version}`);
+      const fail = src.failures.get(id);
+      if (fail) return Promise.reject(fail);
+      const def = o.model.objects.find((x) => x.name === object)!;
+      const list = records[object] ?? [];
+      const i = list.findIndex((r) => r.id === id);
+      if (i < 0) return Promise.reject(new SourceError(404, []));
+      const old = list[i]!;
+      const doc: DocLike = {
+        ...old,
+        id: `${id}-1`,
+        record_name: `${old.record_name}-1`,
+        version: 1,
+        [def.workflow!.field]: def.workflow!.initial,
+        amends: id,
+      };
+      list[i] = { ...old, replaced_by: doc.id, version: version + 1 };
+      list.push(doc);
       return Promise.resolve(doc);
     },
     history: () => Promise.resolve(src.audit),

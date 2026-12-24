@@ -50,6 +50,8 @@ CREATE TABLE "app_purchasing"."purchase_order" (
   "updated_by" uuid,
   "version" int8 NOT NULL DEFAULT 1,
   "deleted_at" timestamptz,
+  "amends" uuid,
+  "replaced_by" uuid,
   "supplier" uuid NOT NULL,
   "request" uuid,
   "order_date" date NOT NULL,

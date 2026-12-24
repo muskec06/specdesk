@@ -175,6 +175,8 @@ export async function activityModels(
           name: tr ? label(tr.label, o.lang) : (e.transition ?? ''),
         });
       }
+      case 'amend':
+        return t(e.changes?.['replaced_by']?.[1] ? 'activity.amend' : 'activity.unamend', o.lang);
       case 'assigned':
         return t('activity.assigned', o.lang, { name: person(e.assignee ?? null) }) + due(e);
       case 'assignment_done':
@@ -209,7 +211,7 @@ export async function activityModels(
           ]
         : e.kind === 'proposal_rejected' && e.proposal?.note
           ? [t('proposal.note', o.lang, { text: e.proposal.note })]
-          : e.kind === 'create'
+          : e.kind === 'create' || e.kind === 'amend'
             ? []
             : Object.entries(e.changes ?? {}).map(
                 ([k, [a, b]]) =>

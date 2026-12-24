@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { clockValue } from './clock.js';
 import {
+  amendBlocker,
+  isReplaced,
   copyValues,
   access,
   allows,
@@ -281,6 +283,11 @@ export interface FormViewModel {
   copyHref?: string;
   /** The record may come back on a rhythm (edit mode, may create; faz-23/03). */
   canRepeat?: true;
+  /** The user may replace the record with a corrected one (edit mode, D-250). */
+  canAmend?: true;
+  /** The record this one corrects, and the one that took its place. */
+  corrects?: { name: string; href: string };
+  replacedBy?: { name: string; href: string };
   /** Create mode: the record the values come from, and the fields it does not hand on. */
   copyOf?: CopyOrigin;
   /** Workflow transitions from the record's current state (edit mode, D-073). */
@@ -521,6 +528,9 @@ const SYSTEM_FIELDS: Record<string, [Field['type'], string, string, string?]> = 
   updated_at: ['datetime', 'Updated', 'Güncellenme'],
   created_by: ['link', 'Created by', 'Oluşturan', 'user'],
   updated_by: ['link', 'Updated by', 'Güncelleyen', 'user'],
+  // Links to the object itself (D-250).
+  amends: ['link', 'Corrects', 'Düzelttiği kayıt', ''],
+  replaced_by: ['link', 'Replaced by', 'Yerine geçen kayıt', ''],
 };
 
 /** @internal Shared with the other view models. */
@@ -530,7 +540,7 @@ export function fieldOf(def: ObjectDef, name: string, lang: Lang): Field {
   const sys = SYSTEM_FIELDS[name];
   if (!sys) return NAME_FIELD(lang);
   const f: Field = { ...NAME_FIELD(lang), name, type: sys[0], label: { en: sys[1], tr: sys[2] } };
-  if (sys[3]) f.to = sys[3];
+  if (sys[3] !== undefined) f.to = sys[3] || def.name;
   return f;
 }
 
@@ -703,6 +713,16 @@ export function objectCell(
   return c;
 }
 
+const replacedBadge = (lang: Lang): StateBadge => ({
+  value: 'replaced',
+  label: t('amend.replaced', lang),
+  tone: 'neutral',
+});
+const replacedCell = (lang: Lang): Omit<Cell, 'value'> => ({
+  text: t('amend.replaced', lang),
+  tone: 'neutral',
+});
+
 export function cell(f: Field, v: unknown, fmt: FormatOptions, record?: object): Cell {
   const c: Cell = { text: formatValue(f, v, fmt, record), value: v };
   if (f.type === 'link' && typeof v === 'string' && f.to && f.to !== 'user') {
@@ -769,7 +789,12 @@ export function listView(
       id: d.id,
       version: d.version,
       href: `/${object}/${d.id}`,
-      cells: fields.map((f) => objectCell(def, f, d[f.name], fmt, d)),
+      cells: fields.map((f) =>
+        // Its state no longer counts: a corrected record took its place (D-250).
+        f.name === def.workflow?.field && isReplaced(d)
+          ? { ...replacedCell(o.lang), value: d[f.name] }
+          : objectCell(def, f, d[f.name], fmt, d),
+      ),
     })),
     total: page.total,
     limit: page.limit,
@@ -828,7 +853,10 @@ export function formView(
   const fmt = fmtOf(model, o, extra.titles ?? new Map());
   const mine = (a: Access): boolean =>
     !!doc && allows(def, a, doc, { userId: o.userId, now: o.now });
-  const canWrite = doc ? mine(access(def, o.roles, 'update')) : can(def, o.roles, 'create');
+  const replaced = !!doc && isReplaced(doc);
+  const canWrite = doc
+    ? !replaced && mine(access(def, o.roles, 'update'))
+    : can(def, o.roles, 'create');
   const issues = extra.issues ?? [];
   const used = new Set<ApiIssue>();
   const issueAt = (target: string): string | undefined => {
@@ -978,7 +1006,7 @@ export function formView(
     fields: ordered,
     errors: issues.filter((i) => !used.has(i)).map((i) => `${i.target} ${i.code} ${i.message}`),
     canSave: canWrite,
-    canDelete: mine(access(def, o.roles, 'delete')),
+    canDelete: !replaced && mine(access(def, o.roles, 'delete')),
   };
   if (doc) {
     vm.id = doc.id;
@@ -987,9 +1015,21 @@ export function formView(
     const summary = summaryOf(model, def, vm);
     if (summary.length > 1) vm.summary = summary;
     if (can(def, o.roles, 'create')) vm.copyHref = copyHref(object, doc.id);
-    if (def.repeat && can(def, o.roles, 'create')) vm.canRepeat = true;
+    if (def.repeat && !replaced && can(def, o.roles, 'create')) vm.canRepeat = true;
+    const other = (key: string) => {
+      const to = def.workflow?.amend ? doc[key] : undefined;
+      const name = typeof to === 'string' ? extra.titles?.get(`record:${to}`) : undefined;
+      return name === undefined ? undefined : { name, href: `/${object}/${String(to)}` };
+    };
+    const [corrects, replacedBy] = [other('amends'), other('replaced_by')];
+    if (corrects) vm.corrects = corrects;
+    if (replacedBy) vm.replacedBy = replacedBy;
+    if (can(def, o.roles, 'create') && !amendBlocker(def, doc, { roles: o.roles }))
+      vm.canAmend = true;
     if (def.workflow) {
-      const badge = stateBadge(def, doc[def.workflow.field], o.lang);
+      const badge = replaced
+        ? replacedBadge(o.lang)
+        : stateBadge(def, doc[def.workflow.field], o.lang);
       if (badge) vm.state = badge;
       const actor = { userId: o.userId, roles: o.roles };
       // Transitions of other roles are left out: nothing the user does here makes them run.
@@ -1197,5 +1237,12 @@ export async function loadFormData(
     model,
     linkTargets(def, doc ? [doc] : [{ id: '', record_name: '', version: 0, ...prefill }]),
   );
+  // The records before and after a correction, by their own names (their titles are the same).
+  const pair = def.workflow?.amend
+    ? [doc?.['amends'], doc?.['replaced_by']].filter((x) => typeof x === 'string')
+    : [];
+  if (pair.length)
+    for (const d of await source.lookup(object, pair))
+      titles.set(`record:${d.id}`, def.naming ? d.record_name : recordTitle(def, d));
   return { doc, titles, ...(doc ? {} : { prefill }), ...(copyOf ? { copyOf } : {}) };
 }

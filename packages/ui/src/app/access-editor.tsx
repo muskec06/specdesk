@@ -9,6 +9,7 @@ import { t } from '../i18n-studio.js';
 import {
   OPS,
   addTransitionOps,
+  amendOps,
   finalOps,
   finalStates,
   initialOps,
@@ -27,6 +28,8 @@ import { condFields, type CondField } from '../model/conditions.js';
 import type { FieldRow } from '../model/object-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { Choice } from './choice.js';
+import { Picks } from '../components/picks.js';
+import { RolePicks } from './role-picks.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
 import { useSpecRoles, type StudioDraft } from './studio-draft.js';
@@ -200,6 +203,39 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
                   ))}
                 </div>
               </div>
+            </div>
+            <div
+              role="group"
+              aria-label={t('studio.amend', lang)}
+              className="flex flex-wrap items-start gap-x-6 gap-y-2"
+            >
+              <label className="flex items-center gap-1.5" title={t('studio.amend.hint', lang)}>
+                <Checkbox
+                  aria-label={t('studio.amend', lang)}
+                  checked={wf.amend !== undefined}
+                  onCheckedChange={(v) => d.add(amendOps(wf, v === true ? {} : undefined))}
+                />
+                {t('studio.amend', lang)}
+              </label>
+              {wf.amend ? (
+                <>
+                  <Picks
+                    name={t('studio.amend.from', lang)}
+                    prefix={`${t('studio.amend.from', lang)} `}
+                    options={wf.states.map((s) => ({ value: s, label: s }))}
+                    value={wf.amend.from.length ? wf.amend.from : finalStates(wf)}
+                    onChange={(from) => d.add(amendOps(wf, { from }))}
+                  />
+                  <RolePicks
+                    legend={t('studio.amend.roles', lang)}
+                    name={t('studio.amend.roles', lang)}
+                    hint={t('studio.byDefault', lang)}
+                    roles={roles}
+                    value={wf.amend.roles}
+                    onChange={(x) => d.add(amendOps(wf, { roles: x }))}
+                  />
+                </>
+              ) : null}
             </div>
             <Diagram
               wf={wf}

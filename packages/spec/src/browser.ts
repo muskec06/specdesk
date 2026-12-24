@@ -18,7 +18,10 @@ export {
   filterValue,
   meetsSpans,
   resolveFilter,
+  AMEND_FIELDS,
   SYSTEM_FILTER_FIELDS,
+  systemFilterFields,
+  currentOnly,
   timeParts,
   type FilterContext,
   type FilterField,
@@ -52,6 +55,8 @@ export {
 } from './expr.js';
 export { computePlan, computeRows, computeTop, hasComputed, placesOf } from './compute.js';
 export {
+  amendBlocker,
+  isReplaced,
   transitionBlockers,
   transitionsFrom,
   transitionValues,
@@ -75,6 +80,7 @@ export { humanize } from './util.js';
 export {
   REPEAT_EVERY,
   alongWith,
+  amendValues,
   copyValues,
   moveDate,
   nextRepeat,

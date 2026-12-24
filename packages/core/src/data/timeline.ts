@@ -8,6 +8,7 @@ import { DataError } from './errors.js';
 import { rowCondition } from './conditions.js';
 import { checkLimits, demand, historyAccess, seesHistory, type Access } from './permissions.js';
 import { readableRecord } from './record-access.js';
+import type { ProposalOperation } from './proposals.js';
 import { physicalOf, type Ctx } from './records.js';
 
 const unsafeCol = (alias: string) => unsafeRaw(alias);
@@ -18,6 +19,7 @@ export type TimelineKind =
   | 'delete'
   | 'restore'
   | 'transition'
+  | 'amend'
   | 'comment'
   | 'assigned'
   | 'assignment_done'
@@ -29,7 +31,7 @@ export type TimelineKind =
 /** A proposal on a timeline event (faz-15/05b). */
 export interface TimelineProposal {
   id: string;
-  operation: 'insert' | 'update' | 'transition' | 'comment';
+  operation: ProposalOperation;
   status: 'open' | 'approved' | 'rejected';
   /** Proposed values the reader may see (a comment: `{ body }`). */
   values: Record<string, unknown>;
@@ -80,6 +82,7 @@ const KIND: Record<string, TimelineKind> = {
   delete: 'delete',
   restore: 'restore',
   transition: 'transition',
+  amend: 'amend',
 };
 
 type Row = {
@@ -225,9 +228,9 @@ export function createTimeline(db: Db, model: SpecModel) {
       user: user(r.user_id, r.email, r.full_name),
     };
     if (r.transition) e.transition = r.transition;
-    if (kind === 'create' || kind === 'update' || kind === 'transition') {
+    if (kind === 'create' || kind === 'update' || kind === 'transition' || kind === 'amend') {
       const raw = typeof r.changes === 'string' ? (JSON.parse(r.changes) as Changes) : r.changes;
-      e.changes = visibleChanges(def, raw ?? {});
+      e.changes = kind === 'amend' ? (raw ?? {}) : visibleChanges(def, raw ?? {});
       // An update of hidden fields only tells the reader nothing.
       if (kind === 'update' && !Object.keys(e.changes).length) return [];
     }

@@ -239,6 +239,9 @@ export async function importRows(
               const found = (
                 await svc.list(ctx, object, {
                   filter: { [kn]: kn === 'record_name' ? kv : ((values[kn] as string) ?? kv) },
+                  ...(def.workflow?.amend && kn !== 'record_name'
+                    ? { where: [{ field: 'replaced_by', op: 'null' as const, value: true }] }
+                    : {}),
                   limit: 2,
                 })
               ).rows;

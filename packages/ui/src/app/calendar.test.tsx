@@ -72,14 +72,16 @@ describe('calendar', () => {
     const source = setup('/purchase_order/views/schedule?_at=2027-01-14');
     await screen.findByRole('grid', { name: 'January 2027' });
     expect(source.calls.filter((c) => c.startsWith('purchase_order?'))).toEqual([
-      'purchase_order?order_date[gte]=2026-12-28&order_date[lt]=2027-02-01&sort=order_date&limit=500',
+      'purchase_order?replaced_by[null]=true&order_date[gte]=2026-12-28&order_date[lt]=2027-02-01&sort=order_date&limit=500',
     ]);
     expect(titlesOn('2027-01-14')).toEqual(['PO-1, Draft', 'PO-2, Sent to supplier']);
     expect(cell('2026-12-28').className).toContain('bg-surface-2');
 
     await userEvent.click(screen.getByRole('button', { name: 'Week' }));
     await screen.findByRole('grid', { name: 'Week of Jan 11, 2027' });
-    expect(source.calls.at(-1)).toContain('order_date[gte]=2027-01-11&order_date[lt]=2027-01-18');
+    expect(source.calls.at(-1)).toContain(
+      'replaced_by[null]=true&order_date[gte]=2027-01-11&order_date[lt]=2027-01-18',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('grid', { name: 'Week of Jan 18, 2027' });
   });
@@ -126,8 +128,8 @@ describe('calendar', () => {
     expect(
       calendarQueries(model, 'purchase_order', 'span', '', calendarRange('week', '2027-01-10')),
     ).toEqual([
-      'order_date[gte]=2027-01-04&order_date[lt]=2027-01-11&sort=order_date&limit=500',
-      'order_date[lt]=2027-01-04&delivery_date[gte]=2027-01-04&sort=order_date&limit=500',
+      'replaced_by[null]=true&order_date[gte]=2027-01-04&order_date[lt]=2027-01-11&sort=order_date&limit=500',
+      'replaced_by[null]=true&order_date[lt]=2027-01-04&delivery_date[gte]=2027-01-04&sort=order_date&limit=500',
     ]);
     expect(titlesOn('2027-01-08')).toEqual(['PO-3']);
     expect(titlesOn('2027-01-10')).toEqual(['PO-3']);

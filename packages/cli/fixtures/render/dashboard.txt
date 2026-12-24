@@ -31,7 +31,7 @@ actions: new
 === tab: Open orders ===
 row: [3] Latest orders
 ## Latest orders
-[list purchase_order] 5 of 5 · sort -order_date,record_name · filter status[ne]=cancelled
+[list purchase_order] 5 of 5 · sort -order_date,record_name · filter status[ne]=cancelled&replaced_by[null]=true
 | Number        | Supplier          | Order date   | Delivery date | Status    |     Total |
 | PO-2027-00001 | Rijnmond Metals   | Jan 15, 2027 |               | 1/5 Draft |   €453.60 |
 | PO-2027-00003 | Safeline Workwear | Jan 15, 2027 | Jan 23, 2027  | 1/5 Draft |   €684.00 |

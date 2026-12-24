@@ -18,6 +18,7 @@ export default tseslint.config(
       'bench-out/**',
       'load-out/**',
       'form-out/**',
+      'amend-out/**',
       'docs-dist/**',
     ],
   },

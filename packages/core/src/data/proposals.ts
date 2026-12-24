@@ -6,6 +6,8 @@
 import {
   access,
   allows,
+  amendBlocker,
+  amendValues,
   hiddenFields,
   mayWriteField,
   type ObjectDef,
@@ -24,13 +26,14 @@ import { isUuid, uuidv7 } from './uuid.js';
 import { checkInput, validateRecord } from './validate.js';
 import { publishLive, rowOf } from '../live/live.js';
 
-export type ProposalOperation = 'insert' | 'update' | 'transition' | 'comment';
+export type ProposalOperation = 'insert' | 'update' | 'transition' | 'comment' | 'amend';
 export type ProposalStatus = 'open' | 'approved' | 'rejected';
 export const PROPOSAL_OPERATIONS: readonly ProposalOperation[] = [
   'insert',
   'update',
   'transition',
   'comment',
+  'amend',
 ];
 export const REASON_MAX = 1000;
 export const PROPOSAL_LIMIT = { default: 50, max: 200 } as const;
@@ -58,7 +61,7 @@ export interface Proposal {
   decided_by: ProposalUser | null;
   decided_at: string | null;
   note: string | null;
-  /** The record (insert) or comment (comment) the approval made. */
+  /** The record (insert, amend) or comment (comment) the approval made. */
   result_id: string | null;
   created_at: string;
 }
@@ -66,12 +69,12 @@ export interface Proposal {
 export interface ProposeInput {
   object: string;
   operation: ProposalOperation;
-  /** The record (update, transition, comment). */
+  /** The record (update, transition, comment, amend). */
   id?: string;
   values?: Record<string, unknown>;
   /** Transition name. */
   transition?: string;
-  /** Record version (update: required; transition: optional). */
+  /** Record version (update: required; transition, amend: optional). */
   version?: number;
   reason: string;
 }
@@ -98,6 +101,7 @@ const VERB: Record<ProposalOperation, string> = {
   insert: 'a new',
   update: 'a change to',
   transition: 'a transition of',
+  amend: 'a correction of',
   comment: 'a comment on',
 };
 
@@ -245,6 +249,20 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
           })
         : false;
     const doc = await readableRecord(tx, model, ctx, def, r.record_id!);
+    if (r.operation === 'amend')
+      return (
+        withinLimits(ctx, def.name, 'create') &&
+        amendBlocker(def, doc, ctx)?.kind !== 'role' &&
+        allows(
+          def,
+          access(def, ctx.roles, 'create'),
+          newRecord(def, ctx, {
+            ...amendValues(def, doc),
+            ...r.values,
+          }),
+          { userId: ctx.userId },
+        )
+      );
     return r.operation === 'comment'
       ? withinLimits(ctx, def.name, 'update')
       : mayUpdate(def, ctx, doc);
@@ -329,6 +347,11 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
             );
           if (Object.keys(values).length) checkInput(def, values, 'update');
           transition = t.name;
+        }
+        if (op === 'amend') {
+          const why = amendBlocker(def, doc, {});
+          if (why) throw bad('operation', why.message);
+          if (Object.keys(values).length) checkInput(def, values, 'update');
         }
         if (op === 'comment') {
           if (def.comments === false)
@@ -433,6 +456,15 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
                 { values: r.values },
               );
               break;
+            case 'amend':
+              record = await records.amend(
+                actx,
+                r.object,
+                r.record_id!,
+                r.base_version ?? undefined,
+                { values: r.values },
+              );
+              break;
             case 'comment':
               comment = await services
                 .comments(tx)
@@ -448,7 +480,8 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
             );
           throw e;
         }
-        const result = r.operation === 'insert' ? record!.id : (comment?.id ?? null);
+        const result =
+          r.operation === 'insert' || r.operation === 'amend' ? record!.id : (comment?.id ?? null);
         await tx.query(sql`UPDATE sd_core.proposals SET status = 'approved',
           decided_by = ${ctx.userId ?? null}, decided_at = clock_timestamp(),
           result_id = ${result} WHERE id = ${r.id}`);

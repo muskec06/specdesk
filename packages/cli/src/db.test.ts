@@ -81,8 +81,10 @@ describe('specdesk upgrade --check', () => {
     expect(check.code).toBe(1);
     expect(check.stdout.split('\n')).toEqual([
       `platform schema: 1 -> ${PLATFORM_SCHEMA_VERSION}`,
-      'app: 5 changes pending',
+      'app: 7 changes pending',
       '  + table contact',
+      '  + column purchase_order.amends uuid',
+      '  + column purchase_order.replaced_by uuid',
       '  + index item (created_at, id)',
       '  + index purchase_order (created_at, id)',
       '  + index purchase_request (created_at, id)',

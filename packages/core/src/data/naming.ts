@@ -78,6 +78,18 @@ export function seriesCounter(tx: Db, tenantId: string): NextValue {
   };
 }
 
+/** Name of a corrected record (D-250): PO-7 -> PO-7-1 -> PO-7-2, the first that is not `taken`. */
+export async function correctedName(
+  old: Record<string, unknown>,
+  taken: (name: string) => Promise<boolean>,
+): Promise<string> {
+  const name = String(old['record_name']);
+  const m = typeof old['amends'] === 'string' ? /^(.+)-(\d+)$/.exec(name) : null;
+  const base = m?.[1] ?? name;
+  for (let n = Number(m?.[2] ?? 0) + 1; ; n++)
+    if (!(await taken(`${base}-${n}`))) return `${base}-${n}`;
+}
+
 /** record_name of a new record: from `naming`, else the id (title_field is display only). */
 export function recordName(
   tx: Db,

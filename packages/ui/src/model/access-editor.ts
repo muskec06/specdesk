@@ -98,6 +98,8 @@ export interface Workflow {
   field: string;
   initial: string;
   final: string[];
+  /** Closed records may be corrected; empty lists: not written (D-250). */
+  amend?: { from: string[]; roles: string[] };
   transitions: Transition[];
   /** Options of the workflow field, in order. */
   states: string[];
@@ -156,7 +158,13 @@ export function workflowOf(
         problems: diagnostics.filter((d) => d.line >= line && d.line <= endLine),
       });
     }
+  const amend = wf.get('amend', true);
   return {
+    ...(isMap(amend)
+      ? {
+          amend: { from: list(amend.get('from', true)), roles: list(amend.get('roles', true)) },
+        }
+      : {}),
     field,
     initial: text(wf.get('initial', true)),
     final: list(wf.get('final', true)),
@@ -289,6 +297,23 @@ export function finalOps(wf: Workflow, final: string[]): PatchOp[] {
   return sorted.length
     ? [{ at: 'workflow.final', set: sorted }]
     : [{ at: 'workflow.final', remove: true }];
+}
+
+/** Lets people correct closed records, or no longer; empty lists stand for the defaults. */
+export function amendOps(
+  wf: Workflow,
+  next: { from?: string[]; roles?: string[] } | undefined,
+): PatchOp[] {
+  if (!next) return wf.amend ? [{ at: 'workflow.amend', remove: true }] : [];
+  const from = next.from ?? wf.amend?.from ?? [];
+  const roles = next.roles ?? wf.amend?.roles ?? [];
+  const states = wf.states.filter((s) => from.includes(s));
+  return [
+    {
+      at: 'workflow.amend',
+      set: { ...(states.length ? { from: states } : {}), ...(roles.length ? { roles } : {}) },
+    },
+  ];
 }
 
 export function initialOps(wf: Workflow, initial: string): PatchOp[] {

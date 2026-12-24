@@ -71,6 +71,10 @@ export const VALIDATION_CODES = {
     title: 'record under itself',
     hint: 'pick a parent that is not below this record (a tree view uses the field)',
   },
+  DV026: {
+    title: 'another correction since',
+    hint: 'delete the corrected record that took its place first',
+  },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;
 

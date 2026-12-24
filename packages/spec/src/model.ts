@@ -99,6 +99,7 @@ export interface Workflow {
   final: string[];
   /** In spec order (the order of the buttons). */
   transitions: Transition[];
+  amend?: AmendRule;
 }
 
 export interface Transition {
@@ -115,6 +116,12 @@ export interface Transition {
   hook?: string;
   /** Notifications sent when it runs (D-076). */
   notify?: NotifyRule[];
+}
+
+/** Who may replace a record with a corrected one, and from which states (D-250). */
+export interface AmendRule {
+  from: string[];
+  roles: string[];
 }
 
 /** `to`: a role, a link-to-user field of the object, or `$creator`; `title`: text with {field}. */

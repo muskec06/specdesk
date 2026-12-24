@@ -7,6 +7,7 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addTransitionOps,
+  amendOps,
   finalOps,
   finalStates,
   initialOps,
@@ -149,6 +150,12 @@ describe('workflow model', () => {
     expect(newWorkflowOps('stage', ['new'])).toMatch(/two options/);
     expect(finalOps(wf, ['ordered'])).toEqual([{ at: 'workflow.final', set: ['ordered'] }]);
     expect(finalOps(wf, [])).toEqual([]);
+    expect(amendOps(wf, {})).toEqual([{ at: 'workflow.amend', set: {} }]);
+    const amending = { ...wf, amend: { from: [], roles: ['buyer'] } };
+    expect(amendOps(amending, { from: ['ordered'] })).toEqual([
+      { at: 'workflow.amend', set: { from: ['ordered'], roles: ['buyer'] } },
+    ]);
+    expect(amendOps(amending, undefined)).toEqual([{ at: 'workflow.amend', remove: true }]);
     expect(initialOps(wf, 'draft')).toEqual([{ at: 'workflow.initial', set: 'draft' }]);
   });
 

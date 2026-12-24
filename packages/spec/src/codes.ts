@@ -258,6 +258,12 @@ export const CODES = {
     explain:
       "A notification title is text; {name} is replaced with the record's value of that field (formatted as text), {record_name} with its name.\nExample: 'title: \"{recordname} needs approval\"' -> '{record_name}'",
   },
+  WF010: {
+    title: 'amend cannot work',
+    hint: 'list states a record is closed in, and keep amends and replaced_by free',
+    explain:
+      "workflow.amend lets people replace a closed record with a corrected one. A record in the initial state is still open, so it is changed instead; and the platform keeps the two records' links in amends and replaced_by, so no field may have those names.\nExample: 'amend: { from: [draft, sent] }' -> 'amend: { from: [sent] }'",
+  },
   JB001: {
     title: 'invalid cron schedule',
     hint: "use 5 fields: minute hour day month weekday, e.g. '0 6 * * *'",

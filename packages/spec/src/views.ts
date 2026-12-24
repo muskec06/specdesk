@@ -8,6 +8,7 @@ import {
   filterProblem,
   filterRef,
   filterTerms,
+  AMEND_FIELDS,
   SYSTEM_FILTER_FIELDS,
   type FilterOp,
 } from './filter.js';
@@ -1615,6 +1616,8 @@ function recordBlock(
 export function objectFields(
   objects: {
     name: string;
+    /** Records may be replaced by a corrected one (D-250). */
+    amend?: boolean;
     fields: {
       name: string;
       type: FieldType;
@@ -1630,6 +1633,7 @@ export function objectFields(
     const m = new Map<string, FieldInfo>();
     for (const s of SYSTEM)
       m.set(s, { type: SYSTEM_TYPES[s] ?? 'system', ...(s.endsWith('_by') ? { to: 'user' } : {}) });
+    if (o.amend) for (const s of AMEND_FIELDS) m.set(s, { type: 'link', to: o.name });
     for (const f of o.fields) {
       const info: FieldInfo = { type: f.type };
       if (f.options) info.options = f.options;

@@ -32,7 +32,10 @@ export {
   filterValue,
   meetsSpans,
   resolveFilter,
+  AMEND_FIELDS,
   SYSTEM_FILTER_FIELDS,
+  systemFilterFields,
+  currentOnly,
   timeParts,
   type FilterContext,
   type FilterField,
@@ -98,6 +101,7 @@ export { currencyOf, inAppCurrency, RATE_FIELDS } from './currency.js';
 export {
   REPEAT_EVERY,
   alongWith,
+  amendValues,
   copyValues,
   moveDate,
   nextRepeat,

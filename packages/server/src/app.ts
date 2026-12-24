@@ -1056,6 +1056,40 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         },
       );
 
+      // A corrected record in place of a closed one (D-250).
+      api.post<{ Params: { object: string; id: string } }>(
+        '/:object/:id/_amend',
+        async (req, reply) => {
+          const def = object(req.params.object);
+          const body = req.body === undefined || req.body === null ? {} : bodyObject(req);
+          const version = versionOf(req, body);
+          if (version === undefined)
+            throw new ApiError(
+              `${def.name}.version`,
+              'AP002',
+              'a correction needs the record version',
+            );
+          const { values } = body;
+          if (
+            values !== undefined &&
+            (typeof values !== 'object' || !values || Array.isArray(values))
+          )
+            throw new ApiError(
+              `${def.name}.values`,
+              'AP002',
+              'values is an object of field values',
+            );
+          const doc = await records.amend(
+            req.ctx,
+            def.name,
+            req.params.id,
+            version,
+            values === undefined ? {} : { values: values as Record<string, unknown> },
+          );
+          return sendDoc(reply, doc, 201);
+        },
+      );
+
       // Comments on a record (faz-15/01a).
       type CommentParams = { object: string; id: string; comment: string };
       api.get<{ Params: { object: string; id: string } }>('/:object/:id/_comments', async (req) => {

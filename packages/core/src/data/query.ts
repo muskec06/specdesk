@@ -2,7 +2,7 @@
 import {
   FILTER_OPS,
   LIST_PARAMS,
-  SYSTEM_FILTER_FIELDS,
+  systemFilterFields,
   didYouMean,
   filterField,
   filterProblem,
@@ -98,7 +98,10 @@ const RESERVED_PARAMS = new Set<string>(LIST_PARAMS);
 /** Fields a list may filter and sort on, with their value kind. */
 export function queryableFields(object: ObjectDef): Map<string, ValueKind> {
   const out = new Map<string, ValueKind>(
-    Object.entries(SYSTEM_FILTER_FIELDS).map(([k, f]) => [k, f.type === 'link' ? 'uuid' : f.type]),
+    Object.entries(systemFilterFields(object)).map(([k, f]) => [
+      k,
+      f.type === 'link' ? 'uuid' : f.type,
+    ]),
   );
   for (const f of object.fields) {
     if (f.type === 'table' || f.type === 'attachment') continue;

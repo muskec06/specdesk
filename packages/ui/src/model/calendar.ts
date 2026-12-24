@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   can,
+  currentOnly,
   type CalendarViewDef,
   type ObjectDef,
   type SpecModel,
@@ -154,7 +155,9 @@ export function rangeQueries(
   const bound = (n: string, d: string) =>
     typeOf(n) === 'datetime' ? dayStart(d, def.timezone).toISOString() : d;
   const f = v.start;
-  const common = [v.filter, userFilters(query)].filter(Boolean);
+  const common = [
+    currentOnly(def, [v.filter, userFilters(query)].filter(Boolean).join('&')),
+  ].filter(Boolean);
   const tail = [`sort=${f}`, `limit=${CALENDAR_LIMIT}`];
   const out = [
     [

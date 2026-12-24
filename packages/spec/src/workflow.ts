@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Workflow (state machine) checks and canonical form (D-072). */
 import { checkExpr, ExprError, exprTypeOf, parseExpr, type ExprScope } from './expr.js';
+import { AMEND_FIELDS } from './filter.js';
 import type { ParsedField, ParsedObject } from './load.js';
 import type { I18nText, Transition, Workflow } from './model.js';
 import type { PathSeg } from './source.js';
@@ -56,6 +57,10 @@ function updaters(o: ParsedObject): string[] {
     .filter(([, p]) => p.ops.includes('update'))
     .map(([r]) => r);
 }
+
+/** Roles that may create and update the object: the default of `amend.roles`. */
+const amenders = (o: ParsedObject): string[] =>
+  updaters(o).filter((r) => o.permissions[r]!.ops.includes('create'));
 
 /** WF001..WF007 and expression checks of `if` and `set` (EX codes). */
 export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
@@ -174,6 +179,7 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
       expr(text, [...tp, 'set', n], want === 'table' ? undefined : want, `'${n}' (${f.def.type})`);
     }
   }
+  checkAmend(o, states, initial, unknown);
   // WF002: every state is reachable from the initial one.
   const seen = new Set([initial]);
   for (let grew = true; grew;) {
@@ -195,6 +201,51 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
         hint: `add a transition with 'to: ${s}', or remove the option`,
       },
     );
+}
+
+/** WF001, WF004 and WF010 of `amend` (D-250). */
+function checkAmend(
+  o: ParsedObject,
+  states: string[],
+  initial: string,
+  unknown: (s: string, path: PathSeg[]) => boolean,
+): void {
+  const amend = o.def.workflow!.amend;
+  if (!amend) return;
+  const ap = [...WF, 'amend'];
+  const written = amend.from === undefined ? [] : [amend.from].flat();
+  written.forEach((s, i) => {
+    const path = Array.isArray(amend.from) ? [...ap, 'from', i] : [...ap, 'from'];
+    if (!unknown(s, path) && s === initial)
+      o.src.diag('WF010', path, `a record in '${s}' is still open: change it instead`, {
+        hint: `remove '${s}' from amend.from`,
+      });
+  });
+  if (!written.length && !finalOf(o, states).some((s) => s !== initial))
+    o.src.diag('WF010', ap, `the workflow has no final state to correct a record from`, {
+      key: true,
+      hint: 'list states under amend.from',
+    });
+  for (const name of AMEND_FIELDS) {
+    const f = o.fields.find((x) => x.name === name);
+    if (f)
+      o.src.diag('WF010', [...f.path], `amend keeps the other record in '${name}'`, {
+        key: true,
+        hint: `give the field another name (renamed_from: ${name})`,
+      });
+  }
+  const creates = (r: string) => o.permissions[r]?.ops.includes('create');
+  amend.roles?.forEach((r, i) => {
+    if (!creates(r))
+      o.src.diag('WF004', [...ap, 'roles', i], `role '${r}' may not create ${o.def.object}`, {
+        hint: `a correction is a new record: add create to '${r}' under permissions`,
+      });
+  });
+  if (!amend.roles && !amenders(o).length)
+    o.src.diag('WF004', ap, `no role may create and update ${o.def.object}`, {
+      key: true,
+      hint: 'list roles: [..] under amend',
+    });
 }
 
 function i18n(v: unknown, fallback: string): I18nText {
@@ -227,5 +278,14 @@ export function canonicalWorkflow(o: ParsedObject): Workflow | undefined {
     if (t.notify) out.notify = t.notify.map((n) => ({ to: n.to, title: n.title }));
     return out;
   });
-  return { field: wf.field, initial: initialOf(o, states), final: finalOf(o, states), transitions };
+  const initial = initialOf(o, states);
+  const final = finalOf(o, states);
+  const out: Workflow = { field: wf.field, initial, final, transitions };
+  if (wf.amend)
+    out.amend = {
+      from:
+        wf.amend.from === undefined ? final.filter((s) => s !== initial) : [wf.amend.from].flat(),
+      roles: wf.amend.roles ?? amenders(o),
+    };
+  return out;
 }

@@ -63,6 +63,31 @@ export function copyValues(
   return { values: take(def.fields, doc, true), left };
 }
 
+/**
+ * What a corrected record takes over (D-250): everything people or hooks wrote, unique values and
+ * hidden fields too; not what transitions and expressions set, and not files, which belong to one
+ * record.
+ */
+export function amendValues(def: ObjectDef, doc: Record<string, unknown>): Record<string, unknown> {
+  const take = (fields: readonly Field[], from: Record<string, unknown>) => {
+    const values: Record<string, unknown> = {};
+    for (const f of fields) {
+      const v = from[f.name];
+      if (f.readonly || f.computed !== undefined || f.name === def.workflow?.field) continue;
+      if (f.type === 'attachment') continue;
+      if (f.type === 'table')
+        values[f.name] = ((v as Record<string, unknown>[] | undefined) ?? []).map((r) =>
+          take(f.fields ?? [], r),
+        );
+      else if (!isEmpty(v)) values[f.name] = v;
+      // Emptied on purpose: the default does not come back.
+      else if (f.default !== undefined && !f.required) values[f.name] = null;
+    }
+    return values;
+  };
+  return take(def.fields, doc);
+}
+
 export const REPEAT_EVERY = ['day', 'week', 'month', 'year'] as const;
 export type RepeatEvery = (typeof REPEAT_EVERY)[number];
 

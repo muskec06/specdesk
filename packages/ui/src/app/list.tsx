@@ -40,6 +40,7 @@ import {
 } from '../model/filters.js';
 import { SourceError, type ViewColumn } from '../model/source.js';
 import {
+  fieldOf,
   copyHref,
   findView,
   listQuery,
@@ -274,11 +275,13 @@ export function FilterBar({
     >
       {filters.map((f, i) => {
         const fd = def.fields.find((x) => x.name === f.field);
-        const name = fd ? label(fd.label, lang) : f.field;
+        const name = label((fd ?? fieldOf(def, f.field, lang)).label, lang);
         const chip =
-          f.op === 'null'
-            ? `${name} ${t(f.value === 'false' ? 'op.notnull' : 'op.null', lang)}`
-            : `${name} ${t(`op.${f.op}`, lang)} ${valueText(fd, f, lang, zone)}`;
+          f.field === 'replaced_by' && f.op === 'null'
+            ? t(f.value === 'false' ? 'amend.only' : 'amend.without', lang)
+            : f.op === 'null'
+              ? `${name} ${t(f.value === 'false' ? 'op.notnull' : 'op.null', lang)}`
+              : `${name} ${t(`op.${f.op}`, lang)} ${valueText(fd, f, lang, zone)}`;
         return (
           <span
             key={`${i}-${f.field}`}

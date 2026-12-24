@@ -426,6 +426,7 @@ export function readOnlyModel(model: SpecModel): SpecModel {
             workflow: {
               ...o.workflow,
               transitions: o.workflow.transitions.map((tr) => ({ ...tr, roles: [] })),
+              ...(o.workflow.amend ? { amend: { ...o.workflow.amend, roles: [] } } : {}),
             },
           }
         : {}),

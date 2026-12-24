@@ -110,6 +110,7 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/purchase_order/{id}/pdf` | A Purchase Order record as PDF |
 | GET | `/api/v1/purchase_order/{id}/_transitions` | Transitions of a Purchase Order record from its current status, with blockers |
 | POST | `/api/v1/purchase_order/{id}/_transition/{name}` | Run a workflow transition on a Purchase Order record (needs its version) |
+| POST | `/api/v1/purchase_order/{id}/_amend` | Replace a Purchase Order record in approved, sent, received with a corrected one (needs its version) |
 | GET | `/api/v1/purchase_order/{id}/_comments` | Comments on a Purchase Order record, oldest first |
 | POST | `/api/v1/purchase_order/{id}/_comments` | Comment on a Purchase Order record (read permission) |
 | PATCH | `/api/v1/purchase_order/{id}/_comments/{comment}` | Edit an own comment |

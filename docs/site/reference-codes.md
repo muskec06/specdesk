@@ -85,6 +85,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | WF007 | workflow field not a select | name a select field of this object |
 | WF008 | unknown notification target | use a role, a link-to-user field or $creator |
 | WF009 | unknown placeholder in notification title | use {field} with a field of this object or {record_name} |
+| WF010 | amend cannot work | list states a record is closed in, and keep amends and replaced_by free |
 
 ## HK — Hooks
 
@@ -142,6 +143,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV023 | value taken since the delete | change that record first, then restore this one |
 | DV024 | linked record deleted | restore the linked record first |
 | DV025 | record under itself | pick a parent that is not below this record (a tree view uses the field) |
+| DV026 | another correction since | delete the corrected record that took its place first |
 
 ## DA — Data
 
@@ -160,6 +162,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DA014 | value not unique | another record already has this value |
 | DA015 | invalid value | give a value of the field type |
 | DA016 | no exchange rate | add the rate of that currency for that day or an earlier one |
+| DA017 | cannot be corrected | the object's workflow.amend says from which states and by whom |
+| DA018 | replaced record | work on the corrected record that took its place |
 
 ## IM — Import
 

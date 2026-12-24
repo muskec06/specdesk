@@ -63,6 +63,33 @@ function run(
 const empty = (v: unknown) =>
   v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 
+/** A corrected record took this one's place (D-250). */
+export const isReplaced = (doc: Record<string, unknown>): boolean => !empty(doc['replaced_by']);
+
+const REPLACED: Blocker = { kind: 'state', message: 'a corrected record replaced this one' };
+
+/** What stops `actor` from replacing `doc` with a corrected record (D-250); undefined = nothing. */
+export function amendBlocker(
+  def: ObjectDef,
+  doc: Record<string, unknown>,
+  actor: Actor,
+): Blocker | undefined {
+  const wf = def.workflow;
+  const rule = wf?.amend;
+  if (!rule) return { kind: 'state', message: `${def.name} has no workflow.amend` };
+  if (actor.roles && !actor.roles.some((r) => rule.roles.includes(r)))
+    return { kind: 'role', message: `a correction needs role ${rule.roles.join(' or ')}` };
+  if (isReplaced(doc)) return REPLACED;
+  const state = doc[wf.field];
+  return typeof state === 'string' && rule.from.includes(state)
+    ? undefined
+    : {
+        kind: 'state',
+        field: wf.field,
+        message: `a record is corrected from ${rule.from.join(', ')}, not ${String(state)}`,
+      };
+}
+
 /** Everything that stops `t` on `doc` for `actor` now; empty = it may run. */
 export function transitionBlockers(
   def: ObjectDef,
@@ -74,6 +101,7 @@ export function transitionBlockers(
   const wf = def.workflow!;
   const out: Blocker[] = [];
   const state = doc[wf.field];
+  if (isReplaced(doc)) return [REPLACED];
   if (typeof state !== 'string' || !t.from.includes(state))
     out.push({
       kind: 'state',
@@ -99,7 +127,7 @@ export function transitionsFrom(
   now: Date,
 ): { transition: Transition; blockers: Blocker[] }[] {
   const wf = def.workflow;
-  if (!wf) return [];
+  if (!wf || isReplaced(doc)) return [];
   const state = doc[wf.field];
   return wf.transitions
     .filter((t) => typeof state === 'string' && t.from.includes(state))

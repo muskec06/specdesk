@@ -202,7 +202,7 @@ describe('report model', () => {
     });
     expect(points(first)).toEqual(['Acme 3', 'Bolt Co 1']);
     expect(vm.rows[0]!.href).toBe(
-      '/purchase_order?status[ne]=cancelled&supplier=s1&order_date[gte]=2027-01-01&order_date[lt]=2027-02-01',
+      '/purchase_order?status[ne]=cancelled&replaced_by[null]=true&supplier=s1&order_date[gte]=2027-01-01&order_date[lt]=2027-02-01',
     );
     expect(reportCsv(vm).split('\r\n')).toEqual([
       '﻿Supplier,Order date,Orders,Spend',
@@ -245,7 +245,7 @@ describe('report screen', () => {
     ]);
     const link = within(table).getByRole('link', { name: 'Records of Bolt Co · Jan 2027' });
     expect(link.getAttribute('href')).toBe(
-      '/purchase_order?status[ne]=cancelled&supplier=s2&order_date[gte]=2027-01-01&order_date[lt]=2027-02-01',
+      '/purchase_order?status[ne]=cancelled&replaced_by[null]=true&supplier=s2&order_date[gte]=2027-01-01&order_date[lt]=2027-02-01',
     );
   });
 

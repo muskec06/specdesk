@@ -4,7 +4,7 @@ import { sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { uuidv7 } from './uuid.js';
 
-export type AuditAction = 'insert' | 'update' | 'delete' | 'restore' | 'transition';
+export type AuditAction = 'insert' | 'update' | 'delete' | 'restore' | 'transition' | 'amend';
 
 /**
  * Field → [old, new]. Scalar fields carry their values; table fields carry row
@@ -41,6 +41,11 @@ export function diffRecords(
     } else if (stable(a) !== stable(b)) {
       out[f.name] = [a, b];
     }
+  }
+  // Which record took its place (D-250).
+  if (def.workflow?.amend) {
+    const [a, b] = [before?.['replaced_by'] ?? null, after?.['replaced_by'] ?? null];
+    if (a !== b) out['replaced_by'] = [a, b];
   }
   return out;
 }

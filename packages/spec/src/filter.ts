@@ -62,6 +62,31 @@ export const SYSTEM_FILTER_FIELDS: Readonly<Record<string, FilterField>> = {
   version: { type: 'int' },
 };
 
+/** What a record with `workflow.amend` holds besides (D-250): the one it corrects, the one that corrects it. */
+export const AMEND_FIELDS = ['amends', 'replaced_by'] as const;
+
+/** The columns the platform keeps on every record of an object, as filter fields. */
+export const systemFilterFields = (
+  def: Pick<ObjectDef, 'name' | 'workflow'>,
+): Readonly<Record<string, FilterField>> =>
+  def.workflow?.amend
+    ? {
+        ...SYSTEM_FILTER_FIELDS,
+        ...Object.fromEntries(
+          AMEND_FIELDS.map((f): [string, FilterField] => [f, { type: 'link', to: def.name }]),
+        ),
+      }
+    : SYSTEM_FILTER_FIELDS;
+
+/**
+ * A filter without the records a corrected one replaced, unless it asks about them itself: what
+ * reports, tiles and boards show (D-250).
+ */
+export function currentOnly(def: Pick<ObjectDef, 'workflow'>, filter: string): string {
+  if (!def.workflow?.amend || /(^|&)replaced_by(\[|=|%5B)/i.test(filter)) return filter;
+  return [filter, 'replaced_by[null]=true'].filter(Boolean).join('&');
+}
+
 /** The parts of a dynamic time (`$now-4h`), for showing it in words. */
 export function timeParts(
   raw: string,
@@ -320,7 +345,7 @@ export function resolveFilter(
 /** The filter field `name` of an object (system columns included). */
 export function filterField(def: ObjectDef, name: string): FilterField | undefined {
   const f = def.fields.find((x) => x.name === name);
-  if (!f) return SYSTEM_FILTER_FIELDS[name];
+  if (!f) return systemFilterFields(def)[name];
   return { type: f.type, options: f.options?.map((o) => o.value), to: f.to };
 }
 

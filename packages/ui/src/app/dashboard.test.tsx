@@ -175,7 +175,7 @@ describe('dashboard', () => {
       'PO-1',
       'PO-3',
     ]);
-    expect(b.href).toBe('/purchase_order?sort=-status,record_name');
+    expect(b.href).toBe('/purchase_order?replaced_by[null]=true&sort=-status,record_name');
   });
 
   it('leaves out blocks of objects the user may not read', async () => {

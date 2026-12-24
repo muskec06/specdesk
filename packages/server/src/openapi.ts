@@ -110,6 +110,12 @@ function objectSchemas(o: ObjectDef): [string, Json][] {
   const name = pascal(o.name);
   const out: [string, Json][] = [];
   const outProps: Json = Object.fromEntries(SYSTEM_OUT);
+  if (o.workflow?.amend)
+    for (const [f, description] of [
+      ['amends', 'The record this one corrects'],
+      ['replaced_by', 'The corrected record that took its place; it can no longer be changed'],
+    ] as const)
+      outProps[f] = { type: ['string', 'null'], format: 'uuid', description };
   const inProps: Json = {};
   const required: string[] = [];
   for (const f of o.fields) {
@@ -863,6 +869,45 @@ function workflowPaths(o: ObjectDef, name: string, label: string, tag: string[])
         },
       },
     ],
+    ...(wf.amend
+      ? ([
+          [
+            `/${o.name}/{id}/_amend`,
+            {
+              parameters: [ID_PARAM],
+              post: {
+                operationId: `amend_${o.name}`,
+                tags: tag,
+                summary: `Replace a ${label} record in ${wf.amend.from.join(', ')} with a corrected one (needs its version)`,
+                parameters: [IF_MATCH],
+                requestBody: {
+                  required: false,
+                  content: {
+                    'application/json': {
+                      schema: {
+                        type: 'object',
+                        properties: {
+                          version: { type: 'integer' },
+                          values: {
+                            type: 'object',
+                            description: 'Field values the corrected record differs in',
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+                responses: {
+                  '201': json(dataOf(name)),
+                  ...ERRORS,
+                  '409': errorResponse('Version conflict, or already replaced'),
+                  '428': errorResponse('Version missing'),
+                },
+              },
+            },
+          ],
+        ] as [string, Json][])
+      : []),
   ];
 }
 
@@ -1433,7 +1478,10 @@ const NOTIFICATION_PATHS: Json = {
               required: ['object', 'operation', 'reason'],
               properties: {
                 object: { type: 'string' },
-                operation: { type: 'string', enum: ['insert', 'update', 'transition', 'comment'] },
+                operation: {
+                  type: 'string',
+                  enum: ['insert', 'update', 'transition', 'comment', 'amend'],
+                },
                 id: { type: 'string', format: 'uuid', description: 'the record, except insert' },
                 values: { type: 'object', description: 'field values; a comment: {body}' },
                 transition: { type: 'string' },
@@ -1761,6 +1809,7 @@ export function toOpenApi(model: SpecModel): Json {
             'delete',
             'restore',
             'transition',
+            'amend',
             'comment',
             'assigned',
             'assignment_done',
@@ -1825,7 +1874,7 @@ export function toOpenApi(model: SpecModel): Json {
         id: { type: 'string', format: 'uuid' },
         object: { type: 'string' },
         record_id: { type: ['string', 'null'], format: 'uuid' },
-        operation: { type: 'string', enum: ['insert', 'update', 'transition', 'comment'] },
+        operation: { type: 'string', enum: ['insert', 'update', 'transition', 'comment', 'amend'] },
         transition: { type: ['string', 'null'] },
         base_version: { type: ['integer', 'null'] },
         values: { type: 'object' },
@@ -1891,7 +1940,10 @@ export function toOpenApi(model: SpecModel): Json {
         id: { type: 'string', format: 'uuid' },
         at: { type: 'string', format: 'date-time' },
         user_id: { type: ['string', 'null'], format: 'uuid' },
-        action: { type: 'string', enum: ['insert', 'update', 'delete', 'restore', 'transition'] },
+        action: {
+          type: 'string',
+          enum: ['insert', 'update', 'delete', 'restore', 'transition', 'amend'],
+        },
         transition: { type: 'string', description: "workflow transition (action 'transition')" },
         changes: {
           type: 'object',

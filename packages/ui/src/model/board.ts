@@ -2,6 +2,7 @@
 import {
   can,
   currencyOf,
+  currentOnly,
   transitionsFrom,
   type Field,
   type KanbanViewDef,
@@ -99,7 +100,7 @@ export function boardQuery(model: SpecModel, object: string, query: string, view
   const p = new URLSearchParams(withDefaults(query, { sort: 'record_name' }));
   p.delete('offset');
   p.set('limit', String(BOARD_LIMIT));
-  return [v.filter, p.toString()].filter(Boolean).join('&');
+  return currentOnly(objectDef(model, object), [v.filter, p.toString()].filter(Boolean).join('&'));
 }
 
 /** Board screen data: one column per option of `group_by`, in option order (D-057). */

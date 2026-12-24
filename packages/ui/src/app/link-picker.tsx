@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { searchFields, type ObjectDef } from '@specdesk/spec/browser';
+import { currentOnly, searchFields, type ObjectDef } from '@specdesk/spec/browser';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
@@ -48,7 +48,8 @@ export const PICK_LIMIT = 10;
 export function pickQuery(def: ObjectDef | undefined, search: string, filter?: string): string {
   const s = search.trim();
   const key = def && searchFields(def).length ? 'q' : `${def?.title_field ?? 'record_name'}[like]`;
-  const parts = [filter, s ? `${key}=${encodeURIComponent(s)}` : '', `limit=${PICK_LIMIT}`];
+  const base = def ? currentOnly(def, filter ?? '') : filter;
+  const parts = [base, s ? `${key}=${encodeURIComponent(s)}` : '', `limit=${PICK_LIMIT}`];
   return parts.filter(Boolean).join('&');
 }
 

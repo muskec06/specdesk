@@ -247,7 +247,12 @@ function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) 
           <li key={e.id}>
             <p>
               <span className="text-muted">{at(e.at)}</span> · {who(e.user_id)}{' '}
-              {t(`history.${e.action}`, lang)}
+              {t(
+                e.action === 'amend' && !e.changes['replaced_by']?.[1]
+                  ? 'history.unamend'
+                  : `history.${e.action}`,
+                lang,
+              )}
               {e.transition !== undefined ? ` ${transitionLabel(e.transition)}` : null}
             </p>
             {e.action === 'update' || e.action === 'transition' ? (
@@ -301,6 +306,7 @@ export function FormPage({
   const undo = useUndo();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [repeating, setRepeating] = useState(false);
+  const [amending, setAmending] = useState(false);
   const [confirmTr, setConfirmTr] = useState<TransitionModel | undefined>(undefined);
   const [tab, setTab] = useState(0);
   /** The record of a finished workflow the user asked to edit (D-225). */
@@ -442,6 +448,26 @@ export function FormPage({
     } catch (e) {
       setConfirmTr(undefined);
       fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** Replaces the closed record with a corrected one (D-250) and opens that. */
+  const correct = async () => {
+    if (!vm?.id || busy || !source.amend) return;
+    setBusy(true);
+    try {
+      const made = await source.amend(object, vm.id, vm.version!);
+      void client.invalidateQueries({ queryKey: ['list', object] });
+      void client.invalidateQueries({ queryKey: ['form', object, id ?? ''] });
+      void client.invalidateQueries({ queryKey: ['history', object, vm.id] });
+      setAmending(false);
+      void navigate(`/${object}/${made.id}`);
+    } catch (e) {
+      setAmending(false);
+      // Someone corrected it a moment ago: the record shows the way to theirs.
+      if (e instanceof SourceError && e.issues.some((x) => x.code === 'DA018')) await reload();
+      else fail(e);
     } finally {
       setBusy(false);
     }
@@ -720,6 +746,11 @@ export function FormPage({
             {vm.id && repeating ? (
               <RepeatDialog def={def} id={vm.id} onClose={() => setRepeating(false)} />
             ) : null}
+            {vm.canAmend && source.amend && !dirty ? (
+              <Button variant="secondary" onClick={() => setAmending(true)}>
+                {t('amend.button', lang)}
+              </Button>
+            ) : null}
             {vm.canDelete ? (
               <Button variant="danger-quiet" icon="trash" onClick={() => setConfirmDelete(true)}>
                 {t('action.delete', lang)}
@@ -813,6 +844,26 @@ export function FormPage({
                   </Button>
                 </div>
               ) : null}
+              {vm.replacedBy ? (
+                <p
+                  role="status"
+                  className="rounded-sd border border-border bg-surface-2 px-3 py-2 text-sm"
+                >
+                  {t('amend.replacedBy', lang)}{' '}
+                  <Link to={vm.replacedBy.href} className="font-medium text-accent hover:underline">
+                    {vm.replacedBy.name}
+                  </Link>
+                  . {t('amend.replacedText', lang)}
+                </p>
+              ) : null}
+              {vm.corrects ? (
+                <p className="text-sm text-muted">
+                  {t('amend.corrects', lang)}{' '}
+                  <Link to={vm.corrects.href} className="text-accent hover:underline">
+                    {vm.corrects.name}
+                  </Link>
+                </p>
+              ) : null}
               {vm.copyOf ? (
                 <p className="text-sm text-muted">
                   {t('form.copyOf', lang)}{' '}
@@ -867,6 +918,20 @@ export function FormPage({
             <Button onClick={() => setConfirmDelete(false)}>{t('action.cancel', lang)}</Button>
             <Button variant="danger" loading={busy} onClick={() => void remove()}>
               {t('action.delete', lang)}
+            </Button>
+          </>
+        }
+      />
+      <Dialog
+        open={amending}
+        onOpenChange={setAmending}
+        title={t('amend.title', lang, { name: vm.title })}
+        description={t('amend.text', lang)}
+        footer={
+          <>
+            <Button onClick={() => setAmending(false)}>{t('action.cancel', lang)}</Button>
+            <Button variant="primary" loading={busy} onClick={() => void correct()}>
+              {t('amend.start', lang)}
             </Button>
           </>
         }

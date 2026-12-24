@@ -300,6 +300,12 @@ Phase 23 (money and routine):
   the rights of the person who set it, once per day also after a restart, makes up for days the server
   was down, and tells the person when a copy was refused. `/<object>/_repeats` lists them;
   `/api/v1/<object>/<id>/_repeat`. Platform schema 15.
+- **Correcting a closed record**: `amend: { from, roles }` under a workflow, and "Correct" on its
+  records: a copy that starts over takes the place of PO-2027-00012 as PO-2027-00012-1. The old one
+  stays readable, can no longer be changed, and leaves reports, tiles and boards; the two link to
+  each other (`amends`, `replaced_by`). `POST /api/v1/<object>/<id>/_amend`, the MCP tool `data` and
+  proposals (`operation: amend`), webhook event `<object>.amend`, a setting in the studio. Example:
+  purchase orders. Platform schema 16.
 - Studio and MCP: a field in its short form (`qty: int`) shows its type and takes settings.
 - **Changed: a day in a filter on a date-time is the whole day** in the app's time zone, typed or
   `$today`: `seen=2026-12-24` finds everything of that day, `[lte]` counts until its end and `[gt]`
@@ -380,6 +386,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 13 | Phase 21 (unreleased) | audit of restores |
 | 14 | Phase 21 (unreleased) | report emails; HTML of an email |
 | 15 | Phase 23 (unreleased) | records that come back |
+| 16 | Phase 23 (unreleased) | corrected records in the audit log and proposals |
 
 ## 0.1.0 — 2026-12-15
 

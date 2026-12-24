@@ -9,6 +9,7 @@ import {
   type ImageFit,
   type ImageHeight,
   isFileRef,
+  currentOnly,
   type FileRef,
   type I18nText,
   type PageDef,
@@ -1014,6 +1015,11 @@ export async function loadDashboard(
       }
     }
     if (!readable(b.object)) return undefined;
+    // What a corrected record replaced stays out of the tiles and of what they open (D-250).
+    if (b.kind !== 'activity' && !(b.kind === 'record' && (b.form || b.id))) {
+      const filter = currentOnly(objectDef(model, b.object), b.filter ?? '');
+      if (filter) b = { ...b, filter };
+    }
     const title = b.label
       ? label(b.label, o.lang)
       : label(objectDef(model, b.object).label, o.lang);

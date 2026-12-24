@@ -14,6 +14,14 @@ export const DATA_CODES = {
   },
   DA006: { title: 'invalid id', hint: 'ids are UUIDs' },
   DA007: { title: 'unknown transition', hint: "use a transition name from the object's workflow" },
+  DA017: {
+    title: 'cannot be corrected',
+    hint: "the object's workflow.amend says from which states and by whom",
+  },
+  DA018: {
+    title: 'replaced record',
+    hint: 'work on the corrected record that took its place',
+  },
   DA011: { title: 'value required', hint: 'give a value for the field' },
   DA012: {
     title: 'linked record not found',

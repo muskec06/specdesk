@@ -195,9 +195,9 @@ export function registerDataTools(
     'data',
     {
       description:
-        'As user (or as=<role>): list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, comment (values.body), import (csv); id/key; real DB: proposals (+reason).',
+        'As user (or as=<role>): list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, amend (corrected copy), comment (values.body), import (csv); id/key; real DB: proposals (+reason).',
       inputSchema: {
-        op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'comment', 'import']),
+        op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'amend', 'comment', 'import']),
         object: z.string(),
         id: z.string().optional(),
         query: z.string().optional(),
@@ -216,7 +216,7 @@ export function registerDataTools(
 }
 
 interface DataArgs {
-  op: 'list' | 'get' | 'insert' | 'update' | 'transition' | 'comment' | 'import';
+  op: 'list' | 'get' | 'insert' | 'update' | 'transition' | 'amend' | 'comment' | 'import';
   object: string;
   id?: string | undefined;
   query?: string | undefined;
@@ -395,6 +395,12 @@ async function dataCall(
         case 'transition':
           return one(
             await svc.transition(ctx, o.name, a.id!, a.name!, a.version, {
+              ...(a.values ? { values: a.values } : {}),
+            }),
+          );
+        case 'amend':
+          return one(
+            await svc.amend(ctx, o.name, a.id!, a.version, {
               ...(a.values ? { values: a.values } : {}),
             }),
           );

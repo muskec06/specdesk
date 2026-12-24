@@ -77,7 +77,8 @@ const EDITED = new Set([
   ...under('object', ['object', 'label', 'title_field', ...OBJECT_SETTINGS]),
   ...under('object', ['currency', 'fields', 'permissions', 'workflow']),
   ...under('object.currency', CURRENCY_SETTINGS),
-  ...under('object.workflow', ['field', 'initial', 'final', 'transitions']),
+  ...under('object.workflow', ['field', 'initial', 'final', 'transitions', 'amend']),
+  ...under('object.workflow.amend', ['from', 'roles']),
   ...under('object.workflow.transitions', [
     'from',
     'to',

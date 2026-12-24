@@ -96,8 +96,8 @@ describe('time line', () => {
       expect.arrayContaining(['Alfa', 'Zeta', 'No Supplier']),
     );
     expect(source.calls.filter((c) => c.startsWith('purchase_order?'))).toEqual([
-      'purchase_order?status[ne]=cancelled&order_date[gte]=2026-12-14&order_date[lt]=2027-06-14&sort=order_date&limit=500',
-      'purchase_order?status[ne]=cancelled&order_date[lt]=2026-12-14&delivery_date[gte]=2026-12-14&sort=order_date&limit=500',
+      'purchase_order?status[ne]=cancelled&replaced_by[null]=true&order_date[gte]=2026-12-14&order_date[lt]=2027-06-14&sort=order_date&limit=500',
+      'purchase_order?status[ne]=cancelled&replaced_by[null]=true&order_date[lt]=2026-12-14&delivery_date[gte]=2026-12-14&sort=order_date&limit=500',
     ]);
   });
 
