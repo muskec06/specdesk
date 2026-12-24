@@ -1,4 +1,18 @@
-# faz-23: handoff notes
+# Phase 23 — Money and routine (history)
+
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-room-and-leftovers](../steps/faz-23/01-room-and-leftovers.md) | done | 1901db5 |
+| [02a-currencies](../steps/faz-23/02a-currencies.md) | done | c1ef48e |
+| [02b-currencies-in-use](../steps/faz-23/02b-currencies-in-use.md) | done | a0a369f |
+| [03-recurring-records](../steps/faz-23/03-recurring-records.md) | done | f98fd0a |
+| [04-excel-files](../steps/faz-23/04-excel-files.md) | moved to 24/01 | |
+| [05-correct-a-closed-record](../steps/faz-23/05-correct-a-closed-record.md) | done | f1f5169 |
+| [06-phase-23-close](../steps/faz-23/06-phase-23-close.md) | done | fc0fa64 |
+
+## Handoff notes
 
 ### faz-23/01 — done (1901db5)
 
@@ -15,3 +29,11 @@
 - Run: `npx vitest run packages/cli/src/currencies.test.ts packages/spec/src/currency.test.ts`
 - Decision: D-248 (currency set per object, rates are ordinary records); step split into 02a/02b; `specdesk schema` may be 3740 characters
 - Open: 50k records over 3.6k rates take 0.8 s to sum; a missing rate shows as a code line on the screen (02b); no example uses it yet
+
+### faz-23/02b — done (a0a369f)
+
+- Has: `examples/quotes`; studio app settings (`currencies`, `rates`, MakeRates in app-editor.tsx) and object settings (`currencyOps`, `withTitle` follows renames); `sampleRates` in core sample.ts; `currencyTrail`/`proposedRecord` in ui activity.ts; board sums of mixed columns through `aggregate`; `sign` on Widget; the DA016 sentence in ErrorState; eval task second-currency
+- Next step uses: `copyValues` in ui views.ts (D-223), report-mails.ts in core/server/cli as the pattern for a person's own schedule
+- Run: `npx vitest run packages/cli/src/quotes.test.ts packages/ui/src/app/app-editor.test.tsx`
+- Decision: a rates object gets monthly sample rates for 26 months; the amount editor shows the code only where records may differ
+- Open: fixed on the way: fields in short form (`qty: int`) had no type in the studio; ui-studio-fit waited for requests a navigation had cut

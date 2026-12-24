@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 23 — Para ve rutin (kayıt başına para birimi, tekrarlayan kayıtlar, Excel dosyaları, kapanmış kaydı düzeltme).
+Faz 24 — Süreler ve onaylar (Excel dosyaları, tarihten hatırlatma, birden çok kişinin onayı ve vekil, çevrimdışı taslak, takvim akışı).

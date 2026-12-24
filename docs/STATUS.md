@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-23-close
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-24-faz-23-ara.md](reports/2026-12-24-faz-23-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22
+**Next step:** 01-excel-files
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-24-faz-23-faz-sonu.md](reports/2026-12-24-faz-23-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
 
 ## Phases
 
@@ -35,21 +35,29 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 20 | People and daily use | done |
 | 21 | Everyday records | done |
 | 22 | Time and structure | done |
-| 23 | Money and routine | active |
+| 23 | Money and routine | done |
+| 24 | Deadlines and approvals | active |
 
-## Phase 23 — Money and routine
+## Phase 24 — Deadlines and approvals
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-room-and-leftovers](steps/faz-23/01-room-and-leftovers.md) | done | 1901db5 |
-| [02a-currencies](steps/faz-23/02a-currencies.md) | done | c1ef48e |
-| [02b-currencies-in-use](steps/faz-23/02b-currencies-in-use.md) | done | a0a369f |
-| [03-recurring-records](steps/faz-23/03-recurring-records.md) | done | f98fd0a |
-| [04-excel-files](steps/faz-23/04-excel-files.md) | partial, code on `wip/04-excel-files` | |
-| [05-correct-a-closed-record](steps/faz-23/05-correct-a-closed-record.md) | done | f1f5169 |
-| [06-phase-23-close](steps/faz-23/06-phase-23-close.md) | pending | |
+| [01-excel-files](steps/faz-24/01-excel-files.md) | pending | |
+| [02-date-reminders](steps/faz-24/02-date-reminders.md) | pending | |
+| [03-approval-steps](steps/faz-24/03-approval-steps.md) | pending | |
+| [04-offline-drafts](steps/faz-24/04-offline-drafts.md) | pending | |
+| [05-calendar-feed](steps/faz-24/05-calendar-feed.md) | pending | |
+| [06-phase-24-close](steps/faz-24/06-phase-24-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-23/06 — done (fc0fa64)
+
+- Has: eval tasks `second-currency` and `correct-invoice` (data check op `amend`), results after phase 23 (packages/evals/results/README.md); `schema hooks` starts with what needs no hook, `repeat` has a line; steps of Phase 24
+- Next step uses: branch `wip/04-excel-files`: `packages/core/src/xlsx/{zip,write,read}.ts`, edits to export.ts and import.ts; it needs main merged, DA019 and D-252
+- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
+- Decision: D-251 (Phase 24: Excel files, reminders from dates, approval by several, offline drafts, calendar feed)
+- Open: a feature that is only a name in the schema's list of keys is not found by agents; states cannot be locked without a hook (24/03); real phone, captcha, penetration test, release answers → user
 
 ### faz-23/05 — done (f1f5169)
 
@@ -66,14 +74,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/repeats.test.ts packages/ui/src/app/repeat.test.tsx`
 - Decision: D-249 (rhythm set per record by a person, days counted from the first, refusals stay due)
 - Open: PL037 is one code for every bad rhythm; a run makes 60 copies of one record at most
-
-### faz-23/02b — done (a0a369f)
-
-- Has: `examples/quotes`; studio app settings (`currencies`, `rates`, MakeRates in app-editor.tsx) and object settings (`currencyOps`, `withTitle` follows renames); `sampleRates` in core sample.ts; `currencyTrail`/`proposedRecord` in ui activity.ts; board sums of mixed columns through `aggregate`; `sign` on Widget; the DA016 sentence in ErrorState; eval task second-currency
-- Next step uses: `copyValues` in ui views.ts (D-223), report-mails.ts in core/server/cli as the pattern for a person's own schedule
-- Run: `npx vitest run packages/cli/src/quotes.test.ts packages/ui/src/app/app-editor.test.tsx`
-- Decision: a rates object gets monthly sample rates for 26 months; the amount editor shows the code only where records may differ
-- Open: fixed on the way: fields in short form (`qty: int`) had no type in the studio; ui-studio-fit waited for requests a navigation had cut
 
 ## Tried and dropped
 - (none)
