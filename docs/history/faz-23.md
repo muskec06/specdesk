@@ -37,3 +37,11 @@
 - Run: `npx vitest run packages/cli/src/quotes.test.ts packages/ui/src/app/app-editor.test.tsx`
 - Decision: a rates object gets monthly sample rates for 26 months; the amount editor shows the code only where records may differ
 - Open: fixed on the way: fields in short form (`qty: int`) had no type in the studio; ui-studio-fit waited for requests a navigation had cut
+
+### faz-23/03 — done (f98fd0a)
+
+- Has: `repeat: true` on an object; `copy.ts` in spec (`copyValues`, `repeatDay`, `nextRepeat`, `alongWith`); `data/repeats.ts` in core (`createRepeats`, `makeRepeats`, job `sd:repeats` at 00:05), table `sd_core.repeats` (schema 15); routes in server repeats.ts; app/repeat.tsx (dialog), app/repeats.tsx (`/<object>/_repeats`); purchase requests of the example repeat
+- Next step uses: `export.ts`, `import.ts` in core; `reportCsv` in ui report.ts; outbox and report-mails for the attachment
+- Run: `npx vitest run packages/core/src/data/repeats.test.ts packages/ui/src/app/repeat.test.tsx`
+- Decision: D-249 (rhythm set per record by a person, days counted from the first, refusals stay due)
+- Open: PL037 is one code for every bad rhythm; a run makes 60 copies of one record at most

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-excel-files
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03a-locked-states
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-24-faz-23-faz-sonu.md](reports/2026-12-24-faz-23-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
 
@@ -42,14 +42,24 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-excel-files](steps/faz-24/01-excel-files.md) | pending | |
-| [02-date-reminders](steps/faz-24/02-date-reminders.md) | pending | |
-| [03-approval-steps](steps/faz-24/03-approval-steps.md) | pending | |
+| [01-excel-files](steps/faz-24/01-excel-files.md) | open: adding the Excel library needs the user's permission | |
+| [02-date-reminders](steps/faz-24/02-date-reminders.md) | done | ed2ffab |
+| [03a-locked-states](steps/faz-24/03a-locked-states.md) | pending | |
+| [03b-approvals](steps/faz-24/03b-approvals.md) | pending | |
+| [03c-stand-ins](steps/faz-24/03c-stand-ins.md) | pending | |
 | [04-offline-drafts](steps/faz-24/04-offline-drafts.md) | pending | |
 | [05-calendar-feed](steps/faz-24/05-calendar-feed.md) | pending | |
 | [06-phase-24-close](steps/faz-24/06-phase-24-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-24/02 — done (ed2ffab)
+
+- Has: object key `reminders` (spec schema.ts, `checkReminders` in load.ts, SD051; `checkNotify` of workflow.ts is shared), packages/core/src/data/reminders.ts (`sendReminders`, `remindersJob`, daily 06:10 app time), table `sd_core.reminders` (schema 17), `noticeUsers` in notify.ts, `memberView` in record-access.ts; studio section "Reminders" (reminders-editor.tsx); example purchase_order `late`
+- Next step uses: `noticeUsers`, `memberView` (a record as one member sees it)
+- Run: `npx vitest run packages/core/src/data/reminders.test.ts`
+- Decision: D-252 (reminders on the object, once per record, rule and date, caught up for a week)
+- Open: 24/01 (Excel) is still open, its branch needs DA020 and the next free decision number
 
 ### faz-23/06 — done (fc0fa64)
 
@@ -66,14 +76,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-amend.mjs` (nightly), `npx vitest run packages/core/src/data/amend.test.ts packages/ui/src/app/amend.test.tsx`
 - Decision: D-250; platform schema 16; 23/04 waits, see the table: its reader and writer are on `wip/04-excel-files`, not wired or tested
 - Open: lists still show replaced records, marked; links from other records keep pointing at the old one; the wip branch must use DA019 and D-252
-
-### faz-23/03 — done (f98fd0a)
-
-- Has: `repeat: true` on an object; `copy.ts` in spec (`copyValues`, `repeatDay`, `nextRepeat`, `alongWith`); `data/repeats.ts` in core (`createRepeats`, `makeRepeats`, job `sd:repeats` at 00:05), table `sd_core.repeats` (schema 15); routes in server repeats.ts; app/repeat.tsx (dialog), app/repeats.tsx (`/<object>/_repeats`); purchase requests of the example repeat
-- Next step uses: `export.ts`, `import.ts` in core; `reportCsv` in ui report.ts; outbox and report-mails for the attachment
-- Run: `npx vitest run packages/core/src/data/repeats.test.ts packages/ui/src/app/repeat.test.tsx`
-- Decision: D-249 (rhythm set per record by a person, days counted from the first, refusals stay due)
-- Open: PL037 is one code for every bad rhythm; a run makes 60 copies of one record at most
 
 ## Tried and dropped
 - (none)
