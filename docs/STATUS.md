@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-offline-drafts
-**Report counter:** 4 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-calendar-feed
+**Report counter:** 5 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-24-faz-23-faz-sonu.md](reports/2026-12-24-faz-23-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
 
@@ -47,11 +47,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-locked-states](steps/faz-24/03a-locked-states.md) | done | 774bbd6 |
 | [03b-approvals](steps/faz-24/03b-approvals.md) | done | f3e9447 |
 | [03c-stand-ins](steps/faz-24/03c-stand-ins.md) | done | 75b6a4a |
-| [04-offline-drafts](steps/faz-24/04-offline-drafts.md) | pending | |
+| [04-offline-drafts](steps/faz-24/04-offline-drafts.md) | done | daaf4e4 |
 | [05-calendar-feed](steps/faz-24/05-calendar-feed.md) | pending | |
 | [06-phase-24-close](steps/faz-24/06-phase-24-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-24/04 — done (daaf4e4)
+
+- What exists: ui model/drafts.ts (`createDrafts`, `draftsView`; own IndexedDB store), app/drafts.tsx (`/_drafts`), `useDrafts` in offline.tsx, `?_draft=` of the new form; core `insert(..., { key })` with `madeBefore`, header `Idempotency-Key`, DA020.
+- For the next step: nothing needed by 24/05.
+- Run: `node scripts/ui-offline.mjs` (after build and build:app)
+- Decision: D-256. Without a network only new records are written, never changes to records.
+- Open: attachments cannot be added to a draft; a real phone is not tried.
 
 ### faz-24/03c — done (75b6a4a)
 
@@ -67,14 +75,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - For the next step: `tally(t, need, given, ctx)` decides who counts; `transitions()` gives blockers and counts for the form.
 - Run: `node scripts/ui-approvals.mjs` (after build and build:app)
 - Decision: D-254. An approval holds for one version of the record.
-- Open: none.
-
-### faz-24/03a — done (774bbd6)
-
-- What exists: `workflow.locked: [states]` (spec, WF001), `isLocked` (spec/transitions.ts), DA019 through `refuseLocked` (core records.ts: update, delete), `locked` of the form view, studio "Locked in", text form, mcp line.
-- For the next step: a transition out of a locked state may bring only its `require` fields (`unlock` write option); a ctx without roles (code of the app) still writes.
-- Run: `npx vitest run packages/core/src/data/locked.test.ts`
-- Decision: D-253. Example: purchase orders locked in approved, sent and received; cancelled ones stay open to edits.
 - Open: none.
 
 ## Tried and dropped
