@@ -283,6 +283,27 @@ fields:
 - In the studio: the app settings list the currencies and make the object of the rates; the settings
   of an object say which field holds the currency of a record.
 
+## Records that come back
+
+`repeat: true` on an object lets people make a record of it come back: the rent every month, an
+inspection every year. The record's form has "Repeat": every 1–99 days, weeks, months or years, the
+day of the next one, an end, and the fields to leave empty.
+
+- Just after midnight in the app's time zone a new record is made, a copy as "Copy" makes it: the
+  workflow starts again; computed and unique values and files are left out. A date with
+  `default: today` is the day of the copy, the other dates move along (due ten days after it, still
+  due ten days after it). The 31st is the last day in a shorter month and the 31st again after it.
+- It is made with the rights the person who set it has on that day, through the same rules and hooks
+  as any record, and they get a notice.
+- Each day gives one record, also after a restart or with several servers. Days missed while the
+  server was down are made when it is back (60 for one record at a time).
+- A copy that is refused (a field became required, the right to create is gone, the record was
+  deleted) stays due and is tried again every day. The person gets one notice with the reason.
+- "Repeating" above the list, `/<object>/_repeats`, shows what comes back, when, who set it and what
+  went wrong, and stops it. What was made stays. `render --text /<object>/_repeats` prints it.
+- Over HTTP: `GET`, `PUT` and `DELETE /api/v1/<object>/<id>/_repeat`,
+  `GET /api/v1/<object>/_repeats`. An API key may read them, not set them.
+
 ## Deleted records
 
 A deleted record leaves every list, report and search but stays in the database with its files.

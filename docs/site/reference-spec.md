@@ -15,7 +15,7 @@ app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, ra
 app.yaml keep_deleted: <days until deleted records go; default never>
 app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks}}; no links, tables, unique
 app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)
-object file: object*, label, description, icon, naming, title_field, renamed_from, currency, fields*, permissions, hooks, workflow, comments, search
+object file: object*, label, description, icon, naming, title_field, renamed_from, currency, fields*, permissions, hooks, workflow, comments, repeat, search
 fields: map of <name>: <type> | {type: <type>, ...keys}
 field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from, widget, read, write
 type-specific keys:

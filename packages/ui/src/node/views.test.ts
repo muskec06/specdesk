@@ -10,11 +10,10 @@ import {
   type Ctx,
   type Db,
 } from '@specdesk/core';
-import { loadSpecDir, modelFor, type SpecModel } from '@specdesk/spec';
+import { copyValues, loadSpecDir, modelFor, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SourceError } from '../model/source.js';
 import {
-  copyValues,
   defaultColumns,
   formView,
   loadFormView,
@@ -268,7 +267,6 @@ describe('view models over the record source', () => {
       copyValues(
         modelFor(ruled, [role]).objects.find((x) => x.name === 'purchase_order')!,
         doc,
-        'en',
       );
     expect(as('buyer')).toEqual({ values: {}, left: [] });
     expect(as('approver').values).toEqual(doc);

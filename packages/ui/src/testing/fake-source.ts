@@ -31,6 +31,7 @@ import {
   type SearchGroupItem,
   type LiveHandlers,
   type DocLike,
+  type RepeatItem,
   type ReportMailItem,
   type ImportResult,
   type Me,
@@ -75,6 +76,8 @@ export interface FakeOptions {
   demo?: DemoInfo;
   /** The server sends email (faz-21/03); the caller's report emails. */
   reportMails?: ReportMailItem[];
+  /** The records that come back (faz-23/03). */
+  repeats?: RepeatItem[];
   /** Integrations of the tenant; turns on `me.admin` (faz-11/03b). */
   integrations?: IntegrationItem[];
   /** People of the tenant; turns on `me.admin` (faz-20/02b). Links read `sdl_fake<n>`. */
@@ -798,6 +801,32 @@ export function fakeSource(o: FakeOptions): FakeSource {
           };
         }),
       );
+    },
+    repeats: (object) => Promise.resolve((o.repeats ?? []).filter((r) => r.object === object)),
+    repeat: (object, id) =>
+      Promise.resolve(o.repeats?.find((r) => r.object === object && r.record_id === id) ?? null),
+    setRepeat(object, id, input) {
+      src.writes.push(`repeat ${object} ${id} ${JSON.stringify(input)}`);
+      const fail = src.failures.get(id);
+      if (fail) return Promise.reject(fail);
+      const r: RepeatItem = {
+        id: `r-${id}`,
+        object,
+        record_id: id,
+        title: id,
+        starts_on: input.next_on,
+        by: { id: fakeUser.id, name: fakeUser.email },
+        last_id: null,
+        problem: null,
+        ...input,
+      };
+      o.repeats = [...(o.repeats ?? []).filter((x) => x.record_id !== id), r];
+      return Promise.resolve(r);
+    },
+    endRepeat(object, id) {
+      src.writes.push(`no repeat ${object} ${id}`);
+      o.repeats = (o.repeats ?? []).filter((x) => x.record_id !== id);
+      return Promise.resolve();
     },
     reportMails: () => Promise.resolve([...(o.reportMails ?? [])]),
     saveReportMail(input) {

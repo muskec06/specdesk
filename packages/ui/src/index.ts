@@ -80,7 +80,6 @@ export {
   navGroups,
   loadRelated,
   copyHref,
-  copyValues,
   formStart,
   prefillOf,
   RELATED_LIMIT,

@@ -1287,6 +1287,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       }
       if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;
       if (o.def.comments === false) def.comments = false;
+      if (o.def.repeat) def.repeat = true;
       if (o.def.search !== undefined) def.search = [...o.def.search];
       return def;
     });

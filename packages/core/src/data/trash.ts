@@ -55,6 +55,7 @@ export async function purgeDeleted(
       const of = sql`app = ${app} AND object = ${object} AND record_id = ANY(${ids}::uuid[])`;
       await tx.query(sql`DELETE FROM sd_core.comments WHERE ${of}`);
       await tx.query(sql`DELETE FROM sd_core.assignments WHERE ${of}`);
+      await tx.query(sql`DELETE FROM sd_core.repeats WHERE ${of}`);
       await tx.query(sql`DELETE FROM sd_core.notifications WHERE ${of}`);
       await tx.query(sql`DELETE FROM sd_core.proposals WHERE app = ${app} AND object = ${object}
         AND (record_id = ANY(${ids}::uuid[]) OR result_id = ANY(${ids}::uuid[]))`);

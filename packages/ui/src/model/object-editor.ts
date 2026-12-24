@@ -542,8 +542,15 @@ export function renameOps(
 /** Move a field up (-1) or down (+1). */
 export const moveOps = (row: FieldRow, by: number): PatchOp[] => [{ at: row.path, move: by }];
 
-/** Object settings besides label and title field; `search` as `a|b`, `comments` '' or 'false'. */
-export const OBJECT_SETTINGS = ['icon', 'description', 'naming', 'search', 'comments'] as const;
+/** Object settings besides label and title field; `search` as `a|b`, `comments` '' or 'false', `repeat` '' or 'true'. */
+export const OBJECT_SETTINGS = [
+  'icon',
+  'description',
+  'naming',
+  'search',
+  'comments',
+  'repeat',
+] as const;
 export type ObjectSetting = (typeof OBJECT_SETTINGS)[number];
 
 export interface ObjectHead extends LabelText {
@@ -597,6 +604,7 @@ export function objectSettingOps(head: ObjectHead, key: ObjectSetting, value: st
   if (v === head.settings[key]) return [];
   if (!v || (key === 'comments' && v === 'true'))
     return head.settings[key] ? [{ at: key, remove: true }] : [];
+  if (key === 'repeat') return [{ at: key, set: true }];
   if (key === 'comments') return [{ at: key, set: false }];
   if (key === 'search')
     return [

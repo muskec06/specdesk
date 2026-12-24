@@ -42,6 +42,7 @@ const IntegrationsPage = lazyPage(() =>
   import('./integrations.js').then((m) => m.IntegrationsPage),
 );
 const PeoplePage = lazyPage(() => import('./people.js').then((m) => m.PeoplePage));
+const RepeatsPage = lazyPage(() => import('./repeats.js').then((m) => m.RepeatsPage));
 const TrashPage = lazyPage(() => import('./trash.js').then((m) => m.TrashPage));
 const SetPasswordPage = lazyPage(() => import('./set-password.js').then((m) => m.SetPasswordPage));
 
@@ -278,6 +279,7 @@ function ShellRoutes() {
           <Route path="/:object" element={<ObjectPage mode="list" />} />
           <Route path="/:object/views/:view" element={<ObjectPage mode="list" />} />
           <Route path="/:object/views/:view/:id" element={<ObjectPage mode="list" />} />
+          <Route path="/:object/_repeats" element={<RepeatsPage />} />
           <Route path="/:object/_deleted" element={<TrashPage />} />
           <Route path="/:object/new" element={<ObjectPage mode="form" />} />
           <Route path="/:object/:id" element={<ObjectPage mode="form" />} />

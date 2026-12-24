@@ -310,6 +310,8 @@ export const objectSchema = z.strictObject({
   workflow: workflowSchema.optional(),
   /** Comments on records (faz-15/01a); on unless false. */
   comments: z.boolean().optional(),
+  /** Records may come back on a rhythm a person sets (D-249). */
+  repeat: z.boolean().optional(),
   /** Fields `q=` searches (faz-16/01); default: record name, title and text fields. */
   search: z.array(z.string()).min(1).optional(),
 });

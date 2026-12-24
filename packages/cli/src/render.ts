@@ -63,7 +63,9 @@ import {
   renderPublicForm,
   type PublicForm,
   loadDeleted,
+  loadRepeats,
   renderDeleted,
+  renderRepeats,
   renderWork,
   loadProposals,
   loadWork,
@@ -108,7 +110,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/_repeats /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -368,6 +370,12 @@ export async function renderCommand(
         stdout: renderDeleted(await loadDeleted(source, model, object, query, o)),
         stderr: '',
       };
+    }
+    if (id === '_repeats' && !more.length) {
+      if (!model.objects.some((x) => x.name === object && x.repeat))
+        return usage(`no object '${object}' with repeat: true`);
+      const vm = await loadRepeats(source, model, object, o);
+      return { code: 0, stdout: renderRepeats(vm), stderr: '' };
     }
     if (object === '_proposals' && id === undefined) {
       const decided = new URLSearchParams(query).has('decided');

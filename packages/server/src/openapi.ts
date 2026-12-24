@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { FILTER_OPS, LIST_LIMIT, SEARCH_LIMIT, queryableFields } from '@specdesk/core';
 import {
+  REPEAT_EVERY,
   QUERY_SYNTAX,
   searchFields,
   type Field,
@@ -383,6 +384,7 @@ function objectPaths(o: ObjectDef): [string, Json][] {
   return [
     aggregate,
     deleted,
+    ...repeatPaths(o, label, tag),
     ...trees,
     restore,
     [
@@ -624,6 +626,95 @@ function assignmentPaths(o: ObjectDef, label: string, tag: string[]): [string, J
           tags: tag,
           summary: 'Remove an assignment (update permission)',
           responses: { '204': { description: 'Removed' }, ...ERRORS },
+        },
+      },
+    ],
+  ];
+}
+
+/** The rhythm of a record (faz-23/03), on objects with `repeat: true`. */
+function repeatPaths(o: ObjectDef, label: string, tag: string[]): [string, Json][] {
+  if (!o.repeat) return [];
+  const day = { type: 'string', format: 'date' };
+  const input = {
+    every: { enum: [...REPEAT_EVERY] },
+    step: { type: 'integer', minimum: 1, maximum: 99, default: 1 },
+    next_on: { ...day, description: 'the day of the next copy, after today' },
+    ends_on: { type: ['string', 'null'], format: 'date', description: 'no copy after this day' },
+    skip: { type: 'array', items: { type: 'string' }, description: 'fields that start empty' },
+  };
+  const repeat = {
+    type: 'object',
+    properties: {
+      id: { type: 'string', format: 'uuid' },
+      object: { type: 'string' },
+      record_id: { type: 'string', format: 'uuid' },
+      title: { type: 'string' },
+      ...input,
+      starts_on: { ...day, description: 'the first day of the rhythm' },
+      by: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } },
+      last_id: { type: ['string', 'null'], format: 'uuid', description: 'the last copy made' },
+      problem: { type: ['string', 'null'], description: 'why the copy that is due was not made' },
+    },
+  };
+  return [
+    [
+      `/${o.name}/_repeats`,
+      {
+        get: {
+          operationId: `repeats_${o.name}`,
+          tags: tag,
+          summary: `The ${label} records that come back, soonest first`,
+          responses: {
+            '200': json({
+              type: 'object',
+              properties: { data: { type: 'array', items: repeat } },
+            }),
+            ...ERRORS,
+          },
+        },
+      },
+    ],
+    [
+      `/${o.name}/{id}/_repeat`,
+      {
+        parameters: [ID_PARAM],
+        get: {
+          operationId: `repeat_${o.name}`,
+          tags: tag,
+          summary: `The rhythm of a ${label} record, or null`,
+          responses: {
+            '200': json({
+              type: 'object',
+              properties: { data: { anyOf: [repeat, { type: 'null' }] } },
+            }),
+            ...ERRORS,
+          },
+        },
+        put: {
+          operationId: `set_repeat_${o.name}`,
+          tags: tag,
+          summary: `Make a ${label} record come back (create permission, a signed-in person)`,
+          description:
+            'Each copy is made just after midnight of its day with the rights the person has then; the workflow starts again and the other dates move along.',
+          requestBody: {
+            required: true,
+            content: {
+              'application/json': {
+                schema: { type: 'object', required: ['every', 'next_on'], properties: input },
+              },
+            },
+          },
+          responses: {
+            '200': json({ type: 'object', properties: { data: repeat } }),
+            ...ERRORS,
+          },
+        },
+        delete: {
+          operationId: `end_repeat_${o.name}`,
+          tags: tag,
+          summary: 'End the rhythm; what it made stays',
+          responses: { '204': { description: 'Ended' }, ...ERRORS },
         },
       },
     ],

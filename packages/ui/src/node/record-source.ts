@@ -3,6 +3,7 @@ import {
   createInbox,
   createPlatform,
   createRecordService,
+  createRepeats,
   createSavedFilters,
   createComments,
   createAssignments,
@@ -34,6 +35,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
   const saved = createSavedFilters(db, model);
   const notes = createComments(db, model);
   const tasks = createAssignments(db, model);
+  const rhythms = createRepeats(db, model, () => now ?? new Date());
   const events = createTimeline(db, model);
   const ideas = createProposals(db, model, {
     records: (tx) => createRecordService(tx, model),
@@ -78,6 +80,10 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
     deleted: (object, query = '') => page(object, query, { deleted: true }),
     tree: (object, field, query, under) =>
       page(object, query, { tree: { field, ...(under ? { under } : {}) } }),
+    repeats: (object) => wrap(() => rhythms.list(ctx, object)),
+    repeat: (object, id) => wrap(() => rhythms.get(ctx, object, id)),
+    setRepeat: (object, id, input) => wrap(() => rhythms.set(ctx, object, id, input)),
+    endRepeat: (object, id) => wrap(() => rhythms.remove(ctx, object, id)),
     restore: (object, id) => wrap(async () => (await records.restore(ctx, object, id)) as DocLike),
     get: (object, id) =>
       wrap(async () => (await records.get(ctx, object, id)) as DocLike | undefined),

@@ -3,6 +3,7 @@ label: { en: Purchase Request, tr: Satınalma Talebi }
 icon: clipboard
 naming: "PR-{YYYY}-{#####}"
 title_field: subject
+repeat: true
 fields:
   subject: { type: text, label: { en: Subject, tr: Konu }, required: true, max_length: 140,
       sample: [New chairs for the meeting room, Monitors for the design team, Copy paper for the third quarter, Protective gloves for the workshop, Cable for the second hall, Oil change of press 3, Steel for the shelf project, Cleaning supplies, Boxes for the autumn campaign, Yearly maintenance of the forklift, LED lights for the corridor, Desks for new colleagues] }

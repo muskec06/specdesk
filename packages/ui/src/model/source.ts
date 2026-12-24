@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { PatchOp } from './object-editor.js';
 import type { StudioCheck, StudioFileText, StudioPlan, StudioWriteResult } from './studio.js';
-import type { Field, I18nText, SpecModel, ThemeDef } from '@specdesk/spec/browser';
+import type { Field, I18nText, RepeatEvery, SpecModel, ThemeDef } from '@specdesk/spec/browser';
 import type { Offline } from './keeping.js';
 
 /** A record as the API returns it. */
@@ -482,6 +482,11 @@ export interface DataSource {
   reportMails?(): Promise<ReportMailItem[]>;
   saveReportMail?(input: ReportMailInput): Promise<ReportMailItem>;
   removeReportMail?(id: string): Promise<void>;
+  /** The records of an object that come back (faz-23/03), soonest first. */
+  repeats?(object: string): Promise<RepeatItem[]>;
+  repeat?(object: string, id: string): Promise<RepeatItem | null>;
+  setRepeat?(object: string, id: string, input: RepeatInput): Promise<RepeatItem>;
+  endRepeat?(object: string, id: string): Promise<void>;
   /** The caller's saved filters of an object and the shared ones (D-053). */
   filters(object: string): Promise<SavedFilter[]>;
   saveFilter(input: SavedFilterInput): Promise<SavedFilter>;
@@ -503,6 +508,28 @@ export interface ReportMailItem extends ReportMailInput {
   id: string;
   next_run_at: string;
   last_sent_at: string | null;
+  problem: string | null;
+}
+
+/** How a record comes back (faz-23/03); days are YYYY-MM-DD. */
+export interface RepeatInput {
+  every: RepeatEvery;
+  step: number;
+  next_on: string;
+  ends_on: string | null;
+  /** Fields that start empty. */
+  skip: string[];
+}
+
+export interface RepeatItem extends RepeatInput {
+  id: string;
+  object: string;
+  record_id: string;
+  title: string;
+  /** The first day of the rhythm: Jan 31 still counts after Feb 28. */
+  starts_on: string;
+  by: { id: string; name: string };
+  last_id: string | null;
   problem: string | null;
 }
 
@@ -998,6 +1025,15 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       (await call<{ data: ReportMailItem }>('POST', '/_report_mails', input)).data,
     async removeReportMail(id) {
       await call('DELETE', `/_report_mails/${enc(id)}`);
+    },
+    repeats: async (object) =>
+      (await call<{ data: RepeatItem[] }>('GET', `/${enc(object)}/_repeats`)).data,
+    repeat: async (object, id) =>
+      (await call<{ data: RepeatItem | null }>('GET', `/${enc(object)}/${enc(id)}/_repeat`)).data,
+    setRepeat: async (object, id, input) =>
+      (await call<{ data: RepeatItem }>('PUT', `/${enc(object)}/${enc(id)}/_repeat`, input)).data,
+    async endRepeat(object, id) {
+      await call('DELETE', `/${enc(object)}/${enc(id)}/_repeat`);
     },
     async report(object, view, query) {
       const q = query.replace(/^\?/, '');

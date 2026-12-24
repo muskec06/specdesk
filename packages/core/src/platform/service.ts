@@ -147,6 +147,10 @@ export const PLATFORM_CODES = {
   PL034: { title: 'password refused', hint: 'use a longer one, not your email address' },
   PL035: { title: 'too many report emails', hint: 'remove one you no longer read' },
   PL036: { title: 'report email not found', hint: 'list yours (GET /_report_mails)' },
+  PL037: {
+    title: 'cannot repeat like this',
+    hint: 'an object allows it with repeat: true; the next day is tomorrow or later',
+  },
 } as const;
 export type PlatformCode = keyof typeof PLATFORM_CODES;
 

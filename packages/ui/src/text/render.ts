@@ -6,6 +6,7 @@ import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
 import type { PeopleViewModel } from '../model/people.js';
+import type { RepeatsViewModel } from '../model/repeats.js';
 import type { DeletedViewModel } from '../model/trash.js';
 import type { WorkViewModel } from '../model/work.js';
 import { proposalLines, type ProposalsViewModel } from '../model/proposals.js';
@@ -159,6 +160,7 @@ export function renderForm(vm: FormViewModel): string {
   ].filter(Boolean);
   if (!actions.length) actions.push('(read only)');
   if (vm.copyHref) actions.push('copy');
+  if (vm.canRepeat) actions.push('repeat');
   lines.push(`actions: ${actions.join(', ')}`);
   if (vm.transitions?.length)
     lines.push(
@@ -550,6 +552,18 @@ export function renderDeleted(vm: DeletedViewModel): string {
   if (!vm.rows.length) lines.push(`  (${vm.empty})`);
   for (const r of vm.rows) lines.push(`  ${[r.title, ...r.facts, r.gone].join(' · ')}`);
   if (vm.rows.length) lines.push('actions: restore');
+  return lines.join('\n');
+}
+
+/** Text form of the records that come back (faz-23/03). */
+export function renderRepeats(vm: RepeatsViewModel): string {
+  const lines = [`[repeats] ${vm.title} · ${vm.rows.length}`, vm.note];
+  if (!vm.rows.length) lines.push(`  (${vm.empty})`);
+  for (const r of vm.rows) {
+    lines.push(`  ${r.title}`, `    ${r.when}`, `    ${r.how}`);
+    if (r.problem) lines.push(`    ! ${r.problem}`);
+  }
+  if (vm.rows.length && vm.canEnd) lines.push('actions: end');
   return lines.join('\n');
 }
 

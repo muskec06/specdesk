@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Node-only entry (`@specdesk/ui/node`): never imported by the browser bundle. */
 export { createRecordSource } from './record-source.js';
+export { loadRepeats } from '../model/repeats.js';
 export { loadDeleted } from '../model/trash.js';
 export { loadWork, type WorkViewModel } from '../model/work.js';
 export { loadProposals, type ProposalsViewModel } from '../model/proposals.js';
@@ -58,6 +59,7 @@ export {
   renderProposals,
   renderPublicForm,
   renderDeleted,
+  renderRepeats,
   renderWork,
   renderSearch,
   renderForm,

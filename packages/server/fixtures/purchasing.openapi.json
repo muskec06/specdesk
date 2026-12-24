@@ -8574,6 +8574,469 @@
         }
       }
     },
+    "/purchase_request/_repeats": {
+      "get": {
+        "operationId": "repeats_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "The Purchase Request records that come back, soonest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "object": {
+                            "type": "string"
+                          },
+                          "record_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "every": {
+                            "enum": [
+                              "day",
+                              "week",
+                              "month",
+                              "year"
+                            ]
+                          },
+                          "step": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 99,
+                            "default": 1
+                          },
+                          "next_on": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "the day of the next copy, after today"
+                          },
+                          "ends_on": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date",
+                            "description": "no copy after this day"
+                          },
+                          "skip": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "fields that start empty"
+                          },
+                          "starts_on": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "the first day of the rhythm"
+                          },
+                          "by": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "last_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uuid",
+                            "description": "the last copy made"
+                          },
+                          "problem": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "why the copy that is due was not made"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request/{id}/_repeat": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "repeat_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "The rhythm of a Purchase Request record, or null",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "object": {
+                              "type": "string"
+                            },
+                            "record_id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "every": {
+                              "enum": [
+                                "day",
+                                "week",
+                                "month",
+                                "year"
+                              ]
+                            },
+                            "step": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 99,
+                              "default": 1
+                            },
+                            "next_on": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "the day of the next copy, after today"
+                            },
+                            "ends_on": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date",
+                              "description": "no copy after this day"
+                            },
+                            "skip": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "fields that start empty"
+                            },
+                            "starts_on": {
+                              "type": "string",
+                              "format": "date",
+                              "description": "the first day of the rhythm"
+                            },
+                            "by": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "last_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "uuid",
+                              "description": "the last copy made"
+                            },
+                            "problem": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "why the copy that is due was not made"
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "set_repeat_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Make a Purchase Request record come back (create permission, a signed-in person)",
+        "description": "Each copy is made just after midnight of its day with the rights the person has then; the workflow starts again and the other dates move along.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "every",
+                  "next_on"
+                ],
+                "properties": {
+                  "every": {
+                    "enum": [
+                      "day",
+                      "week",
+                      "month",
+                      "year"
+                    ]
+                  },
+                  "step": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 99,
+                    "default": 1
+                  },
+                  "next_on": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "the day of the next copy, after today"
+                  },
+                  "ends_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date",
+                    "description": "no copy after this day"
+                  },
+                  "skip": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "fields that start empty"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "object": {
+                          "type": "string"
+                        },
+                        "record_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "every": {
+                          "enum": [
+                            "day",
+                            "week",
+                            "month",
+                            "year"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99,
+                          "default": 1
+                        },
+                        "next_on": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "the day of the next copy, after today"
+                        },
+                        "ends_on": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date",
+                          "description": "no copy after this day"
+                        },
+                        "skip": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "fields that start empty"
+                        },
+                        "starts_on": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "the first day of the rhythm"
+                        },
+                        "by": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "last_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid",
+                          "description": "the last copy made"
+                        },
+                        "problem": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "why the copy that is due was not made"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "end_repeat_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "End the rhythm; what it made stays",
+        "responses": {
+          "204": {
+            "description": "Ended"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/purchase_request/{id}/_restore": {
       "parameters": [
         {

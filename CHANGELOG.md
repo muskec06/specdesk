@@ -295,6 +295,11 @@ Phase 23 (money and routine):
   Apps without `currencies` are unchanged. The studio sets it up (app settings, object settings), forms
   show the currency an amount is typed in, history keeps the one it had, boards add up mixed columns
   in the app's currency, and sample data has rates. Example: `examples/quotes`.
+- **Records that come back**: `repeat: true` on an object, and "Repeat" on its records: every so many
+  days, weeks, months or years, until a day, with fields left empty. A nightly job makes the copy with
+  the rights of the person who set it, once per day also after a restart, makes up for days the server
+  was down, and tells the person when a copy was refused. `/<object>/_repeats` lists them;
+  `/api/v1/<object>/<id>/_repeat`. Platform schema 15.
 - Studio and MCP: a field in its short form (`qty: int`) shows its type and takes settings.
 - **Changed: a day in a filter on a date-time is the whole day** in the app's time zone, typed or
   `$today`: `seen=2026-12-24` finds everything of that day, `[lte]` counts until its end and `[gt]`
@@ -374,6 +379,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 12 | Phase 20 (unreleased) | deactivated members, password links |
 | 13 | Phase 21 (unreleased) | audit of restores |
 | 14 | Phase 21 (unreleased) | report emails; HTML of an email |
+| 15 | Phase 23 (unreleased) | records that come back |
 
 ## 0.1.0 — 2026-12-15
 

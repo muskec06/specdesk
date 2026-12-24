@@ -923,6 +923,14 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               </a>
             </Button>
           ) : null}
+          {source.repeats && def.repeat ? (
+            <Button asChild size="sm" variant="ghost">
+              <Link to={`/${object}/_repeats`}>
+                <Icon name="repeat" />
+                {t('repeat.open', lang)}
+              </Link>
+            </Button>
+          ) : null}
           {source.deleted && can(def, me.roles, 'delete') ? (
             <Button asChild size="sm" variant="ghost">
               <Link to={`/${object}/_deleted`}>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { clockValue } from './clock.js';
 import {
+  copyValues,
   access,
   allows,
   type Access,
@@ -278,6 +279,8 @@ export interface FormViewModel {
   canDelete: boolean;
   /** Screen of a new record with this one's values (edit mode, may create; faz-21/01). */
   copyHref?: string;
+  /** The record may come back on a rhythm (edit mode, may create; faz-23/03). */
+  canRepeat?: true;
   /** Create mode: the record the values come from, and the fields it does not hand on. */
   copyOf?: CopyOrigin;
   /** Workflow transitions from the record's current state (edit mode, D-073). */
@@ -984,6 +987,7 @@ export function formView(
     const summary = summaryOf(model, def, vm);
     if (summary.length > 1) vm.summary = summary;
     if (can(def, o.roles, 'create')) vm.copyHref = copyHref(object, doc.id);
+    if (def.repeat && can(def, o.roles, 'create')) vm.canRepeat = true;
     if (def.workflow) {
       const badge = stateBadge(def, doc[def.workflow.field], o.lang);
       if (badge) vm.state = badge;
@@ -1102,45 +1106,6 @@ export function formStart(def: ObjectDef, search: string): FormStart {
   return { prefill: prefillOf(def, search), copy };
 }
 
-const isEmpty = (v: unknown): boolean =>
-  v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
-
-/**
- * The values a copy of `doc` starts with (D-223): what a person could have typed here. Left out
- * are readonly and computed fields, the workflow state, files and unique values; a date that
- * defaults to today or now starts again. `def` is the object as the caller's roles see it, so
- * fields they may not read or write are not copied either.
- */
-export function copyValues(
-  def: ObjectDef,
-  doc: Record<string, unknown>,
-  lang: Lang,
-): { values: Record<string, unknown>; left: string[] } {
-  const left: string[] = [];
-  const take = (fields: readonly Field[], from: Record<string, unknown>) => {
-    const values: Record<string, unknown> = {};
-    for (const f of fields) {
-      const v = from[f.name];
-      if (f.hidden || f.readonly || f.computed !== undefined || isEmpty(v)) continue;
-      if (f.name === def.workflow?.field) continue;
-      if (f.unique || f.type === 'attachment') {
-        const name = label(f.label, lang);
-        if (!left.includes(name)) left.push(name);
-      } else if (
-        !(f.type === 'date' && f.default === 'today') &&
-        !(f.type === 'datetime' && f.default === 'now')
-      )
-        // New rows: without their ids the server stores them as rows of the copy.
-        values[f.name] =
-          f.type === 'table'
-            ? (v as Record<string, unknown>[]).map((r) => take(f.fields ?? [], r))
-            : v;
-    }
-    return values;
-  };
-  return { values: take(def.fields, doc), left };
-}
-
 /** The related lists of a record's form view (D-058), each with its first rows. */
 export async function loadRelated(
   source: DataSource,
@@ -1219,9 +1184,13 @@ export async function loadFormData(
   if (id === undefined && start.copy) {
     const from = await source.get(object, start.copy);
     if (!from) return undefined;
-    const { values, left } = copyValues(def, from, lang);
+    const { values, left } = copyValues(def, from);
     prefill = { ...values, ...prefill };
-    copyOf = { title: recordTitle(def, from), href: `/${object}/${from.id}`, left };
+    copyOf = {
+      title: recordTitle(def, from),
+      href: `/${object}/${from.id}`,
+      left: [...new Set(left.map((f) => label(f.label, lang)))],
+    };
   }
   const titles = await loadTitles(
     source,

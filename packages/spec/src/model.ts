@@ -86,6 +86,8 @@ export interface ObjectDef {
   workflow?: Workflow;
   /** false turns record comments off (faz-15/01a); on when absent. */
   comments?: false;
+  /** Records may come back on a rhythm a person sets (D-249). */
+  repeat?: true;
   /** Fields `q=` searches as written in the spec (faz-16/01); see `searchFields`. */
   search?: string[];
 }

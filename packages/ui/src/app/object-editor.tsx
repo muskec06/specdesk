@@ -262,6 +262,13 @@ export function ObjectEditor({
                 />
                 {t('studio.object.comments', lang)}
               </label>
+              <label className="flex items-center gap-2 self-end py-2 text-sm">
+                <Checkbox
+                  checked={head.settings.repeat === 'true'}
+                  onCheckedChange={(v) => add(objectSettingOps(head, 'repeat', v ? 'true' : ''))}
+                />
+                {t('studio.object.repeat', lang)}
+              </label>
             </>
           )}
           <span className="self-end">

@@ -24,6 +24,7 @@ import {
   searchIndexText,
   queuedEmails,
   drainWebhooks,
+  repeatsJob,
   assignmentReminders,
   purgeJob,
   alignReportMails,
@@ -274,6 +275,17 @@ export async function serveCommand(
         notifier: createNotifier(config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel]),
       }),
       ...(purge ? [purge] : []),
+      // Records that come back (faz-23/03).
+      repeatsJob(
+        workDb,
+        () => served,
+        () => ({
+          hooks,
+          notifier: createNotifier(
+            config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel],
+          ),
+        }),
+      ),
       // Reports people asked for by email (faz-21/03).
       ...(config.mail
         ? [

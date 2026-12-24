@@ -9,7 +9,7 @@ Items*: 1 row(s)
   | Office chair |      100 |           €6.20 |      |
 Estimated total = €620.00
 Attachments: —
-actions: save, copy
+actions: save, copy, repeat
 transitions: submit -> submitted (blocked: 'needed_by' is required for 'submit')
 >> Purchase Order (1) · by request · new
   | Number        | Supplier        | Status    |   Total |

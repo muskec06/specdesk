@@ -146,3 +146,13 @@ export {
 export { PURGE_JOB, purgeDeleted, purgeJob } from './trash.js';
 export { WORK_LIMIT, myWork, type Work } from './work.js';
 export { SEARCH_LIMIT, searchApp, type SearchGroup, type SearchHit } from './search.js';
+export {
+  REPEATS_JOB,
+  createRepeats,
+  makeRepeats,
+  repeatsJob,
+  type Repeat,
+  type RepeatInput,
+  type RepeatOptions,
+  type Repeats,
+} from './repeats.js';

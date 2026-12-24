@@ -245,6 +245,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL034 | password refused | use a longer one, not your email address |
 | PL035 | too many report emails | remove one you no longer read |
 | PL036 | report email not found | list yours (GET /_report_mails) |
+| PL037 | cannot repeat like this | an object allows it with repeat: true; the next day is tomorrow or later |
 
 ## AU — Authentication
 

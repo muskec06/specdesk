@@ -56,6 +56,7 @@ const CASES: [string, string[]][] = [
   ['item-list', ['/item?sort=item_code&limit=8']],
   ['supplier-list', ['/supplier']],
   ['item-deleted', ['/item/_deleted']],
+  ['pr-repeats', ['/purchase_request/_repeats', '--as', 'requester']],
   ['supplier-form', ['/supplier/@1']],
   ['item-form-approver', ['/item/@2', '--as', 'approver']],
 ];

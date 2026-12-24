@@ -122,6 +122,10 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/purchase_order/{id}/_timeline` | Activity of a Purchase Order record: changes, transitions, comments, assignments |
 | GET | `/api/v1/purchase_request/_aggregate` | Count and sum Purchase Request records, optionally per group |
 | GET | `/api/v1/purchase_request/_deleted` | List deleted Purchase Request records, last deleted first (needs delete permission) |
+| GET | `/api/v1/purchase_request/_repeats` | The Purchase Request records that come back, soonest first |
+| GET | `/api/v1/purchase_request/{id}/_repeat` | The rhythm of a Purchase Request record, or null |
+| PUT | `/api/v1/purchase_request/{id}/_repeat` | Make a Purchase Request record come back (create permission, a signed-in person) |
+| DELETE | `/api/v1/purchase_request/{id}/_repeat` | End the rhythm; what it made stays |
 | POST | `/api/v1/purchase_request/{id}/_restore` | Bring back a deleted Purchase Request record (needs delete permission) |
 | GET | `/api/v1/purchase_request` | List Purchase Request records |
 | POST | `/api/v1/purchase_request` | Create a Purchase Request record |

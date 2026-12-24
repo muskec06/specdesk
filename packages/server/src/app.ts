@@ -24,6 +24,7 @@ import {
   createNotifier,
   ADMIN_ROLE,
   createPeople,
+  createRepeats,
   createReportMails,
   emailOutboxChannel,
   inAppChannel,
@@ -82,6 +83,7 @@ import { fileRoutes } from './files.js';
 import { studioRoutes, type StudioOptions } from './studio.js';
 import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { peopleRoutes } from './people.js';
+import { repeatRoutes } from './repeats.js';
 import { reportMailRoutes } from './report-mails.js';
 import { DEMO_MAX_UPLOAD, demoRoutes, type DemoOptions } from './demo.js';
 
@@ -293,6 +295,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const filters = createSavedFilters(db, model);
   const comments = createComments(db, model, { notifier });
   const assignments = createAssignments(db, model, { notifier });
+  const repeats = createRepeats(db, model);
   const proposals = createProposals(db, model, {
     records: (tx) =>
       createRecordService(tx, model, {
@@ -806,6 +809,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           { deleted: true },
         ),
       );
+
+      repeatRoutes(api, repeats, object);
 
       // One level of a tree view (faz-22/04): `under` a record, or the top of the tree.
       api.get<{ Params: { object: string; field: string } }>(

@@ -35,6 +35,7 @@ import {
   fmtOf,
 } from '../model/views.js';
 import { Activity } from './activity.js';
+import { lazyPage } from './lazy-page.js';
 import { Assignees } from './assignments.js';
 import { Comments } from './comments.js';
 import { WidgetView } from './component-view.js';
@@ -48,6 +49,8 @@ import { RecordCards } from './record-cards.js';
 import { FileField } from './file-field.js';
 import { TableEditor } from './table-editor.js';
 import { Widget, editableField, labelClass, rowsToApi, toApi } from './widgets.js';
+
+const RepeatDialog = lazyPage(() => import('./repeat.js').then((m) => m.RepeatDialog));
 
 function ReadOnly({
   f,
@@ -297,6 +300,7 @@ export function FormPage({
   const [conflict, setConflict] = useState(false);
   const undo = useUndo();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [repeating, setRepeating] = useState(false);
   const [confirmTr, setConfirmTr] = useState<TransitionModel | undefined>(undefined);
   const [tab, setTab] = useState(0);
   /** The record of a finished workflow the user asked to edit (D-225). */
@@ -707,6 +711,14 @@ export function FormPage({
               >
                 {t('action.copy', lang)}
               </Button>
+            ) : null}
+            {vm.canRepeat && source.repeat ? (
+              <Button variant="ghost" icon="repeat" onClick={() => setRepeating(true)}>
+                {t('repeat.button', lang)}
+              </Button>
+            ) : null}
+            {vm.id && repeating ? (
+              <RepeatDialog def={def} id={vm.id} onClose={() => setRepeating(false)} />
             ) : null}
             {vm.canDelete ? (
               <Button variant="danger-quiet" icon="trash" onClick={() => setConfirmDelete(true)}>

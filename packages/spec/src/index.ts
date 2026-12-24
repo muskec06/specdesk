@@ -95,3 +95,13 @@ export { ICON_NAMES, type IconName } from './icons.js';
 export { optionTones, TONES, type OptionTone } from './tone.js';
 export { checkProps, PROP_TYPES, readComponents, type ComponentInfo } from './components.js';
 export { currencyOf, inAppCurrency, RATE_FIELDS } from './currency.js';
+export {
+  REPEAT_EVERY,
+  alongWith,
+  copyValues,
+  moveDate,
+  nextRepeat,
+  repeatDay,
+  type CopyMove,
+  type RepeatEvery,
+} from './copy.js';
