@@ -53,3 +53,11 @@
 - Run: `node scripts/ui-amend.mjs` (nightly), `npx vitest run packages/core/src/data/amend.test.ts packages/ui/src/app/amend.test.tsx`
 - Decision: D-250; platform schema 16; 23/04 waits, see the table: its reader and writer are on `wip/04-excel-files`, not wired or tested
 - Open: lists still show replaced records, marked; links from other records keep pointing at the old one; the wip branch must use DA019 and D-252
+
+### faz-23/06 — done (fc0fa64)
+
+- Has: eval tasks `second-currency` and `correct-invoice` (data check op `amend`), results after phase 23 (packages/evals/results/README.md); `schema hooks` starts with what needs no hook, `repeat` has a line; steps of Phase 24
+- Next step uses: branch `wip/04-excel-files`: `packages/core/src/xlsx/{zip,write,read}.ts`, edits to export.ts and import.ts; it needs main merged, DA019 and D-252
+- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
+- Decision: D-251 (Phase 24: Excel files, reminders from dates, approval by several, offline drafts, calendar feed)
+- Open: a feature that is only a name in the schema's list of keys is not found by agents; states cannot be locked without a hook (24/03); real phone, captcha, penetration test, release answers → user

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03b-approvals
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-offline-drafts
+**Report counter:** 4 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-24-faz-23-faz-sonu.md](reports/2026-12-24-faz-23-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
 
@@ -45,13 +45,29 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-excel-files](steps/faz-24/01-excel-files.md) | open: adding the Excel library needs the user's permission | |
 | [02-date-reminders](steps/faz-24/02-date-reminders.md) | done | ed2ffab |
 | [03a-locked-states](steps/faz-24/03a-locked-states.md) | done | 774bbd6 |
-| [03b-approvals](steps/faz-24/03b-approvals.md) | pending | |
-| [03c-stand-ins](steps/faz-24/03c-stand-ins.md) | pending | |
+| [03b-approvals](steps/faz-24/03b-approvals.md) | done | f3e9447 |
+| [03c-stand-ins](steps/faz-24/03c-stand-ins.md) | done | 75b6a4a |
 | [04-offline-drafts](steps/faz-24/04-offline-drafts.md) | pending | |
 | [05-calendar-feed](steps/faz-24/05-calendar-feed.md) | pending | |
 | [06-phase-24-close](steps/faz-24/06-phase-24-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-24/03c — done (75b6a4a)
+
+- What exists: core data/stand-ins.ts (`createStandIns`, `representedBy`, table `sd_core.stand_ins`, schema 19), `for` of `_transition` and `transitions()`, `ctx.behalf` → `behalf_of` in audit, approvals and timeline, `/_stand_in`, `myApprovals` (data/work.ts), app/away.tsx in My work.
+- For the next step: nothing needed by 24/04.
+- Run: `npx vitest run packages/core/src/data/stand-ins.test.ts`
+- Decision: D-255. A stand-in runs transitions only; one person counts once, whoever acts for them.
+- Open: My work looks at the 100 longest waiting records per object.
+
+### faz-24/03b — done (f3e9447)
+
+- What exists: `approvals` of a transition (spec/approvals.ts: `countApprovals`, `helps`; `approvalsNeeded`; WF011), core data/approvals.ts (`tally`, `giveApproval`, table `sd_core.approvals`, schema 18), `_approvals` in the answer, DV027, panel app/approvals.tsx, scripts/ui-approvals.mjs (nightly).
+- For the next step: `tally(t, need, given, ctx)` decides who counts; `transitions()` gives blockers and counts for the form.
+- Run: `node scripts/ui-approvals.mjs` (after build and build:app)
+- Decision: D-254. An approval holds for one version of the record.
+- Open: none.
 
 ### faz-24/03a — done (774bbd6)
 
@@ -60,22 +76,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/locked.test.ts`
 - Decision: D-253. Example: purchase orders locked in approved, sent and received; cancelled ones stay open to edits.
 - Open: none.
-
-### faz-24/02 — done (ed2ffab)
-
-- Has: object key `reminders` (spec schema.ts, `checkReminders` in load.ts, SD051; `checkNotify` of workflow.ts is shared), packages/core/src/data/reminders.ts (`sendReminders`, `remindersJob`, daily 06:10 app time), table `sd_core.reminders` (schema 17), `noticeUsers` in notify.ts, `memberView` in record-access.ts; studio section "Reminders" (reminders-editor.tsx); example purchase_order `late`
-- Next step uses: `noticeUsers`, `memberView` (a record as one member sees it)
-- Run: `npx vitest run packages/core/src/data/reminders.test.ts`
-- Decision: D-252 (reminders on the object, once per record, rule and date, caught up for a week)
-- Open: 24/01 (Excel) is still open, its branch needs DA020 and the next free decision number
-
-### faz-23/06 — done (fc0fa64)
-
-- Has: eval tasks `second-currency` and `correct-invoice` (data check op `amend`), results after phase 23 (packages/evals/results/README.md); `schema hooks` starts with what needs no hook, `repeat` has a line; steps of Phase 24
-- Next step uses: branch `wip/04-excel-files`: `packages/core/src/xlsx/{zip,write,read}.ts`, edits to export.ts and import.ts; it needs main merged, DA019 and D-252
-- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
-- Decision: D-251 (Phase 24: Excel files, reminders from dates, approval by several, offline drafts, calendar feed)
-- Open: a feature that is only a name in the schema's list of keys is not found by agents; states cannot be locked without a hook (24/03); real phone, captcha, penetration test, release answers → user
 
 ## Tried and dropped
 - (none)
