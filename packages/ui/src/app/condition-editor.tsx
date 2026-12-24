@@ -91,7 +91,7 @@ function Editor({
               onRemove={() => change(list.filter((_, j) => j !== i))}
             />
           ))}
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
             <NativeSelect
               aria-label={`${name}: ${t('cond.add', lang)}`}
               value=""
