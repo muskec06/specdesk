@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-real-preview
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-23-faz-21-faz-sonu.md](reports/2026-12-23-faz-21-faz-sonu.md)
+**Next step:** 03b-preview-screen
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-24-faz-22-ara.md](reports/2026-12-24-faz-22-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
 
 ## Phases
@@ -43,12 +43,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-time-zone-server](steps/faz-22/01a-time-zone-server.md) | done | e83cf9c |
 | [01b-time-zone-screens](steps/faz-22/01b-time-zone-screens.md) | done | 6fef4ec |
 | [02-studio-look](steps/faz-22/02-studio-look.md) | done | e02d448 |
-| [03-real-preview](steps/faz-22/03-real-preview.md) | pending | |
+| [03a-preview-server](steps/faz-22/03a-preview-server.md) | done | 9e2e049 |
+| [03b-preview-screen](steps/faz-22/03b-preview-screen.md) | pending | |
 | [04-tree-view](steps/faz-22/04-tree-view.md) | pending | |
 | [05-gantt-view](steps/faz-22/05-gantt-view.md) | pending | |
 | [06-phase-22-close](steps/faz-22/06-phase-22-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-22/03a — done (9e2e049)
+
+- Has: `createSandboxes` (cli sandbox.ts: `open(model, as)`, `get(id, url)`, `close`), `sandbox`/`sandboxGet` of `StudioBackend`, `POST /_studio/sandbox` {path, ops, as?} → {id} or {lines}, `GET /_studio/sandbox/<id>/<api path>`; codes ST005 (read-only), ST006 (not kept, start again)
+- Next step uses: `createHttpSource({ baseUrl: '/api/v1/_studio/sandbox/<id>' })` is a whole `AppSource`; `/_live` is ST006 there; the asker of `studioPreview` in studio-draft.tsx shows the pause and the last picture; `UI_CSP` (server app.ts) forbids frames
+- Run: `npx vitest run packages/cli/src/sandbox.test.ts`
+- Decision: D-242; step 03 split in two, the screen in a frame of its own address
+- Open: the first picture takes 1.5–2 s (new database), later view edits reuse it; studio chunk 76 of 80 KB; hooks do not run, so fields a hook fills are empty
 
 ### faz-22/02 — done (e02d448)
 
@@ -65,14 +74,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-zone.mjs` (browser in New York, app a day off UTC; nightly), `npx vitest run packages/ui/src/model/timezone.test.ts`
 - Decision: a URL prefill without an offset (`seen=2027-01-02T09:00`) is on the app's clock
 - Open: a date-only value for a datetime filter still means UTC midnight
-
-### faz-22/01a — done (e83cf9c)
-
-- Has: `timezone` in app.yaml, on the app and every object of the model; `spec/zone.ts` (`localDate`, `dayStart`, `wallClock`, `fromWallClock`, `zonedIso`, `zoneProblem`); `nextRun(cron, after, zone)`; `ctx.today` in hooks and jobs; `alignReportMails`; list in the studio's app settings
-- Next step uses: `zone.ts` through `@specdesk/spec/browser`; `defaultValue(f, now, zone)`; `fmtOf` (ui views.ts) formats in the zone already, the plain formats in views.ts, calendar.ts, `periodStart` and kpi ranges in dashboard.ts, datetime inputs (`form.utc`), table-editor, public-form, condition-editor and list.tsx do not
-- Run: `npx vitest run packages/cli/src/timezone.test.ts packages/spec/src/zone.test.ts`
-- Decision: D-240; step 01 split in two
-- Open: until 01b the browser fills `today` of a new form in UTC; a date-only value for a datetime filter still means UTC midnight
 
 ## Tried and dropped
 - (none)
