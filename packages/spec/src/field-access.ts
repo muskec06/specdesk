@@ -108,6 +108,13 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
         if (n.no(v.color_by)) delete out.color_by;
         return out;
       }
+      case 'gantt': {
+        if (n.no(v.start) || n.no(v.end) || n.noFilter(v.filter)) return undefined;
+        const out = { ...v };
+        if (n.no(v.group_by)) delete out.group_by;
+        if (n.no(v.color_by)) delete out.color_by;
+        return out;
+      }
       case 'report':
         return n.noFilter(v.filter) ||
           v.group_by.some((g) => n.noGroup(g.field)) ||

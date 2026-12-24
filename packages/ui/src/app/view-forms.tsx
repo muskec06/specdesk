@@ -9,6 +9,7 @@ import type { FieldRow, PatchOp } from '../model/object-editor.js';
 import {
   addPrintSectionOps,
   calendarOps,
+  ganttOps,
   movePrintSectionOps,
   printOps,
   printSectionOps,
@@ -60,11 +61,14 @@ export function FieldSelect({
 
 export function CalendarForm({
   view,
+  gantt = false,
   settings,
   rows,
   onOps,
 }: {
   view: string;
+  /** A time line has a second date for sure, and groups. */
+  gantt?: boolean;
   settings: CalendarSettings;
   rows: FieldRow[];
   onOps: OnOps;
@@ -72,11 +76,12 @@ export function CalendarForm({
   const { lang } = useApp();
   const of = (...types: string[]) => rows.filter((r) => types.includes(r.type)).map((r) => r.name);
   const dates = of('date', 'datetime');
-  const edit = (next: Partial<CalendarSettings>) => onOps(calendarOps(view, settings, next));
+  const edit = (next: Partial<CalendarSettings>) =>
+    onOps((gantt ? ganttOps : calendarOps)(view, settings, next));
   return (
     <div className="flex flex-wrap gap-3 text-sm">
       <FieldSelect
-        label={t('studio.dateField', lang)}
+        label={t(gantt ? 'studio.startField' : 'studio.dateField', lang)}
         value={settings.date}
         fields={dates}
         onChange={(date) => edit({ date })}
@@ -85,9 +90,18 @@ export function CalendarForm({
         label={t('studio.endField', lang)}
         value={settings.end}
         fields={dates.filter((f) => f !== settings.date)}
-        optional
+        optional={!gantt}
         onChange={(end) => edit({ end })}
       />
+      {gantt ? (
+        <FieldSelect
+          label={t('studio.groupBy', lang)}
+          value={settings.groupBy ?? ''}
+          fields={of('select', 'link')}
+          optional
+          onChange={(groupBy) => edit({ groupBy })}
+        />
+      ) : null}
       <FieldSelect
         label={t('studio.colorBy', lang)}
         value={settings.colorBy}

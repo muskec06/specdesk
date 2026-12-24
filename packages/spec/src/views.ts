@@ -52,6 +52,7 @@ export const VIEW_TYPES = [
   'calendar',
   'master_detail',
   'tree',
+  'gantt',
   'report',
   'print',
 ] as const;
@@ -126,6 +127,14 @@ export const VIEW_SCHEMAS = {
     ...common,
     date_field: z.string(),
     end_field: z.string().optional(),
+    color_by: z.string().optional(),
+    filter: query.optional(),
+  }),
+  gantt: z.strictObject({
+    ...common,
+    start: z.string(),
+    end: z.string(),
+    group_by: z.string().optional(),
     color_by: z.string().optional(),
     filter: query.optional(),
   }),
@@ -856,6 +865,28 @@ function checkView(
         ...base,
         type: 'calendar',
         ...copy(['date_field', 'end_field', 'color_by', 'filter']),
+      } as ViewDef;
+    }
+    case 'gantt': {
+      const ref = (key: string, types: Parameters<typeof fieldRef>[4]) =>
+        v[key] === undefined || fieldRef(src, [...at, key], v[key], fields, types);
+      const dates = { types: ['date', 'datetime'], what: 'a bar needs a date or datetime field' };
+      ref('start', dates);
+      ref('end', dates);
+      if (v['start'] === v['end'])
+        src.diag('VW003', [...at, 'end'], `'${String(v['end'])}' is the start too`, {
+          hint: 'a bar needs two fields; for one date use a calendar',
+        });
+      ref('group_by', {
+        types: ['select', 'link'],
+        what: 'groups come from a select or link field',
+      });
+      ref('color_by', { types: ['select'], what: 'colors come from a select field' });
+      q('filter', 'filter');
+      return {
+        ...base,
+        type: 'gantt',
+        ...copy(['start', 'end', 'group_by', 'color_by', 'filter']),
       } as ViewDef;
     }
     case 'report':

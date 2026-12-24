@@ -164,6 +164,7 @@ export const VIEW_KINDS = [
   'calendar',
   'master_detail',
   'tree',
+  'gantt',
   'report',
   'print',
 ] as const;
@@ -222,6 +223,13 @@ function newView(
       if (!group) return 'a board needs a select field on the object: its options are the columns';
       const card = scalars.filter((x) => x !== group).slice(0, 3);
       return { type, group_by: group, ...(card.length ? { card } : {}) };
+    }
+    case 'gantt': {
+      const [start, end] = rows.filter((r) => /^date/.test(r.type)).map((r) => r.name);
+      const color = first('select');
+      return end
+        ? { type, start, end, ...(color ? { color_by: color } : {}) }
+        : 'a time line needs two date or datetime fields on the object: a start and an end';
     }
     case 'calendar': {
       const date = first('date', 'datetime');
@@ -619,8 +627,35 @@ export interface CalendarSettings {
   date: string;
   end: string;
   colorBy: string;
+  /** Of a time line only. */
+  groupBy?: string;
   filter: string;
 }
+
+/** The settings of a time line (faz-22/05) are a calendar's under other keys. */
+export function ganttSettings(source: string, view: string): CalendarSettings {
+  const v = parseDocument(source).getIn(['views', view], true);
+  const get = (k: string) => (isMap(v) ? text(v.get(k, true)) : '');
+  return {
+    date: get('start'),
+    end: get('end'),
+    groupBy: get('group_by'),
+    colorBy: get('color_by'),
+    filter: get('filter'),
+  };
+}
+
+export const ganttOps = (
+  view: string,
+  cur: CalendarSettings,
+  next: Partial<CalendarSettings>,
+): PatchOp[] => [
+  ...(next.date ? keyOps(view, 'start', cur.date, next.date) : []),
+  ...(next.end ? keyOps(view, 'end', cur.end, next.end) : []),
+  ...keyOps(view, 'group_by', cur.groupBy ?? '', next.groupBy),
+  ...keyOps(view, 'color_by', cur.colorBy, next.colorBy),
+  ...keyOps(view, 'filter', cur.filter, next.filter),
+];
 
 export function calendarSettings(source: string, view: string): CalendarSettings {
   const v = parseDocument(source).getIn(['views', view], true);
@@ -897,6 +932,7 @@ export function openView(source: string, name: string, type: string, lang: Lang 
       rules: formRules(source, name),
       related: relatedLists(source, name),
     };
+  if (type === 'gantt') return { name, calendar: ganttSettings(source, name) };
   if (type === 'calendar') return { name, calendar: calendarSettings(source, name) };
   if (type === 'print') return { name, print: printSettings(source, name, lang) };
   if (type === 'kanban') return { name, kanban: kanbanSettings(source, name) };
@@ -957,6 +993,7 @@ export function renderViews(
     if (open?.calendar) {
       const c = open.calendar;
       lines.push(`    dates: ${c.date}${c.end ? ` to ${c.end}` : ''}`);
+      if (c.groupBy) lines.push(`    group by: ${c.groupBy}`);
       if (c.colorBy) lines.push(`    color by: ${c.colorBy}`);
       if (c.filter) lines.push(`    filter: ${c.filter}`);
     }

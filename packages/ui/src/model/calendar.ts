@@ -2,13 +2,14 @@
 import {
   can,
   type CalendarViewDef,
+  type ObjectDef,
   type SpecModel,
   dayStart,
   fromWallClock,
   localDate,
   wallClock,
 } from '@specdesk/spec/browser';
-import { label, t } from '../i18n.js';
+import { label, t, type Lang } from '../i18n.js';
 import { recordTitle } from './format.js';
 import type { DataSource, DocLike } from './source.js';
 import { findView, objectDef, type ViewOptions } from './views.js';
@@ -75,7 +76,15 @@ const DAY = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const at = (s: string) => new Date(`${s}T00:00:00Z`);
 export const addDays = (s: string, n: number): string => iso(new Date(at(s).getTime() + n * DAY));
-const monday = (s: string) => addDays(s, -((at(s).getUTCDay() + 6) % 7));
+/** Whole days from `a` to `b`. */
+export const daysBetween = (a: string, b: string): number =>
+  Math.round((at(b).getTime() - at(a).getTime()) / DAY);
+/** The first of the month `n` months after that of `s`. */
+export const monthsOn = (s: string, n: number): string => {
+  const d = at(s);
+  return iso(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)));
+};
+export const monday = (s: string) => addDays(s, -((at(s).getUTCDay() + 6) % 7));
 
 /** First and last+1 day of what a calendar shows around `anchor`. */
 export function calendarRange(mode: CalendarMode, anchor: string): { start: string; end: string } {
@@ -118,10 +127,7 @@ function userFilters(query: string): string {
   return p.toString();
 }
 
-/**
- * The list queries of a calendar range (D-060): records starting in the range and, with
- * an end field, records that start before it and end inside or after its start.
- */
+/** The list queries of a calendar range (D-060). */
 export function calendarQueries(
   model: SpecModel,
   object: string,
@@ -130,11 +136,24 @@ export function calendarQueries(
   range: { start: string; end: string },
 ): string[] {
   const v = calendarDef(model, object, view);
-  const def = objectDef(model, object);
+  const { filter, date_field: start, end_field: end } = v;
+  return rangeQueries(objectDef(model, object), { filter, start, end }, query, range);
+}
+
+/**
+ * The list queries of a range of days: records starting in it and, with an end field, records
+ * that start before it and end inside or after it.
+ */
+export function rangeQueries(
+  def: ObjectDef,
+  v: { filter?: string | undefined; start: string; end?: string | undefined },
+  query: string,
+  range: { start: string; end: string },
+): string[] {
   const typeOf = (n: string) => def.fields.find((f) => f.name === n)?.type;
   const bound = (n: string, d: string) =>
     typeOf(n) === 'datetime' ? dayStart(d, def.timezone).toISOString() : d;
-  const f = v.date_field;
+  const f = v.start;
   const common = [v.filter, userFilters(query)].filter(Boolean);
   const tail = [`sort=${f}`, `limit=${CALENDAR_LIMIT}`];
   const out = [
@@ -145,8 +164,8 @@ export function calendarQueries(
       ...tail,
     ].join('&'),
   ];
-  if (v.end_field) {
-    const e = v.end_field;
+  if (v.end) {
+    const e = v.end;
     out.push(
       [
         ...common,
@@ -179,6 +198,57 @@ export async function loadCalendarView(
   return calendarView(model, object, view, { mode, anchor, today, range }, docs, o);
 }
 
+/** A stored value as its day and hour here; dates have no hour. */
+const local = (x: unknown, zone: string | undefined): string | undefined =>
+  typeof x !== 'string' || x.length < 10
+    ? undefined
+    : x.length === 10
+      ? x
+      : wallClock(new Date(x), zone).toISOString();
+export const dayOf = (x: unknown, zone: string | undefined): string | undefined =>
+  local(x, zone)?.slice(0, 10);
+
+/** A stored date moved by whole days; a datetime keeps its time of day. */
+export function shiftDays(v: string, n: number, zone: string | undefined): string {
+  if (v.length === 10) return addDays(v, n);
+  const wall = wallClock(new Date(v), zone).getTime() + n * DAY;
+  return fromWallClock(new Date(wall), zone).toISOString();
+}
+
+/** A record on its days; nothing without a start. */
+export function toEvent(
+  def: ObjectDef,
+  d: DocLike,
+  v: { start: string; end?: string | undefined; colorBy?: string | undefined },
+  lang: Lang,
+  zone: string | undefined,
+): CalendarEvent | undefined {
+  const start = dayOf(d[v.start], zone);
+  if (!start) return undefined;
+  const endRaw = v.end ? dayOf(d[v.end], zone) : undefined;
+  const ev: CalendarEvent = {
+    id: d.id,
+    version: d.version,
+    href: `/${def.name}/${d.id}`,
+    title: recordTitle(def, d),
+    start,
+    end: endRaw && endRaw > start ? endRaw : start,
+    value: String(d[v.start]),
+  };
+  if (v.end && typeof d[v.end] === 'string') ev.endValue = d[v.end] as string;
+  if (def.fields.find((f) => f.name === v.start)?.type === 'datetime')
+    ev.time = local(d[v.start], zone)!.slice(11, 16);
+  const color = v.colorBy ? def.fields.find((f) => f.name === v.colorBy) : undefined;
+  const ci = color?.options?.findIndex((x) => x.value === d[color.name]) ?? -1;
+  if (color && ci >= 0) {
+    const tone = tonesOf(def, color.name)?.[color.options![ci]!.value];
+    if (tone) ev.tone = tone;
+    else ev.color = ci;
+    ev.colorLabel = label(color.options![ci]!.label, lang);
+  }
+  return ev;
+}
+
 /** Calendar screen data from loaded records. */
 export function calendarView(
   model: SpecModel,
@@ -191,42 +261,9 @@ export function calendarView(
   const v = calendarDef(model, object, view);
   const def = objectDef(model, object);
   const field = def.fields.find((f) => f.name === v.date_field)!;
-  const colorField = v.color_by ? def.fields.find((f) => f.name === v.color_by) : undefined;
   const zone = model.app.timezone;
-  /** A stored value as its day and hour here; dates have no hour. */
-  const local = (x: unknown): string | undefined =>
-    typeof x !== 'string' || x.length < 10
-      ? undefined
-      : x.length === 10
-        ? x
-        : wallClock(new Date(x), zone).toISOString();
-  const day = (x: unknown) => local(x)?.slice(0, 10);
-  const events: CalendarEvent[] = [];
-  for (const d of docs) {
-    const start = day(d[v.date_field]);
-    if (!start) continue;
-    const endRaw = v.end_field ? day(d[v.end_field]) : undefined;
-    const ev: CalendarEvent = {
-      id: d.id,
-      version: d.version,
-      href: `/${object}/${d.id}`,
-      title: recordTitle(def, d),
-      start,
-      end: endRaw && endRaw > start ? endRaw : start,
-      value: String(d[v.date_field]),
-    };
-    if (v.end_field && typeof d[v.end_field] === 'string') ev.endValue = d[v.end_field] as string;
-    if (field.type === 'datetime') ev.time = local(d[v.date_field])!.slice(11, 16);
-    const cv = colorField ? d[colorField.name] : undefined;
-    const ci = colorField?.options?.findIndex((x) => x.value === cv) ?? -1;
-    if (colorField && ci >= 0) {
-      const tone = tonesOf(def, colorField.name)?.[colorField.options![ci]!.value];
-      if (tone) ev.tone = tone;
-      else ev.color = ci;
-      ev.colorLabel = label(colorField.options![ci]!.label, o.lang);
-    }
-    events.push(ev);
-  }
+  const fields = { start: v.date_field, end: v.end_field, colorBy: v.color_by };
+  const events = docs.flatMap((d) => toEvent(def, d, fields, o.lang, zone) ?? []);
   const days: CalendarDay[] = [];
   const month = s.anchor.slice(0, 7);
   for (let d = s.range.start; d < s.range.end; d = addDays(d, 1))
@@ -243,8 +280,7 @@ export function calendarView(
     }).format(at(d));
   const step = (n: number) => {
     if (s.mode === 'week') return addDays(s.anchor, 7 * n);
-    const a = at(`${month}-01`);
-    return iso(new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + n, 1)));
+    return monthsOn(s.anchor, n);
   };
   const vm: CalendarViewModel = {
     kind: 'calendar',
@@ -284,12 +320,8 @@ export async function reschedule(
   ev: Pick<CalendarEvent, 'id' | 'version' | 'start' | 'value' | 'endValue'>,
   to: string,
 ): Promise<DocLike> {
-  const delta = Math.round((at(to).getTime() - at(ev.start).getTime()) / DAY);
-  const shift = (v: string) => {
-    if (v.length === 10) return addDays(v, delta);
-    const wall = wallClock(new Date(v), vm.timezone).getTime() + delta * DAY;
-    return fromWallClock(new Date(wall), vm.timezone).toISOString();
-  };
+  const delta = daysBetween(ev.start, to);
+  const shift = (v: string) => shiftDays(v, delta, vm.timezone);
   const patch: Record<string, unknown> & { version: number } = {
     version: ev.version,
     [vm.field]: shift(ev.value),

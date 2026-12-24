@@ -29,6 +29,7 @@ const CASES: [string, string[]][] = [
   ['po-form', ['/purchase_order/@1']],
   ['po-board', ['/purchase_order/views/board']],
   ['po-calendar', ['/purchase_order/views/schedule']],
+  ['po-gantt', ['/purchase_order/views/deliveries']],
   [
     'po-calendar-week-tr',
     ['/purchase_order/views/schedule?_mode=week&_at=2027-01-14', '--lang', 'tr'],

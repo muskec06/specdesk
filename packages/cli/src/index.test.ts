@@ -33,7 +33,7 @@ describe('specdesk check', () => {
       fileURLToPath(new URL('../../../examples/purchasing', import.meta.url)),
     );
     const r = await run(['check', dir]);
-    expect(r.stdout).toMatch(/^ok purchasing: 5 objects, \d+ fields, 13 views, 4 pages$/);
+    expect(r.stdout).toMatch(/^ok purchasing: 5 objects, \d+ fields, 14 views, 4 pages$/);
     expect(r.code).toBe(0);
   });
 
@@ -147,7 +147,7 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const t of ['list', 'form', 'kanban', 'calendar', 'master_detail', 'dashboard'])
       expect(r.stdout).toContain(t);
-    expect(r.stdout.length).toBeLessThan(2990); // +90 tree (22/04), +30 better (21/01d), +30 has (20/04), +20 roles of menu and pages (20/03), +10 icon (18/02c), +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a), +50 hidden and home (17/04c1), +40 share (18/01)
+    expect(r.stdout.length).toBeLessThan(3080); // +90 gantt (22/05), +90 tree (22/04), +30 better (21/01d), +30 has (20/04), +20 roles of menu and pages (20/03), +10 icon (18/02c), +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a), +50 hidden and home (17/04c1), +40 share (18/01)
   });
 
   it('describes what a hook can call', async () => {

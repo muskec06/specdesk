@@ -89,7 +89,7 @@ export function viewsSummary(): string {
     ...types,
     '  form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}',
     '  form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]',
-    '  kanban group_by, color_by: select field; date_field/end_field: date|datetime; tree parent: link to its own object',
+    '  kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object',
     '  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}',
     `  report group_by: [<field> | <date>:<unit> | a|-b] (max ${REPORT_MAX_GROUPS}; a|-b: per side); measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label}]; table.field: child rows; sort: group|measure`,
     'views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>; page home is the start screen',

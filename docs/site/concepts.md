@@ -129,10 +129,28 @@ name adds a tab at `/<object>/views/<name>`:
 | `form` | sections and tabs, show/require rules, related lists (records that link here, or with `match` those that share a link) |
 | `kanban` | cards grouped by a select field; `color_by` marks them by another one |
 | `calendar` | records on their dates |
+| `gantt` | records from a start to an end on one time line, in groups |
 | `tree` | records under each other, by a link of the object to itself |
 | `master_detail` | a list with the selected record beside it |
 | `report` | groups, measures (counts, sums, averages, shares), totals and a chart |
 | `print` | a print format, also as PDF |
+
+A time line shows work with a start and an end:
+
+```yaml
+views:
+  deliveries:
+    { type: gantt, start: order_date, end: delivery_date, group_by: supplier, color_by: status }
+```
+
+- The scale is days, weeks or months. Bars move with the mouse, and so do their ends; with the
+  keyboard Space lifts a bar, the arrows move it by a day, with Shift its end, Space saves.
+- A move is a normal save: rights, rules and hooks hold, and a refused bar goes back. A field that is
+  readonly or computed does not move.
+- A record without an end takes one day with a dashed edge; one without a start is not shown. At most
+  500 records that start in the range are shown, and 500 that began before it; the screen says so when
+  there are more.
+- A phone lists the records in the order of their start.
 
 A tree shows records that belong under each other, such as departments, categories or accounts:
 

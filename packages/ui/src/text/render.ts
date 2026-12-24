@@ -11,6 +11,8 @@ import type { WorkViewModel } from '../model/work.js';
 import { proposalLines, type ProposalsViewModel } from '../model/proposals.js';
 import type { SearchViewModel } from '../model/search.js';
 import type { BoardViewModel } from '../model/board.js';
+import { addDays } from '../model/calendar.js';
+import type { GanttViewModel } from '../model/gantt.js';
 import type { CalendarViewModel } from '../model/calendar.js';
 import {
   gridRows,
@@ -481,6 +483,33 @@ export function renderCalendar(vm: CalendarViewModel, lang: 'en' | 'tr' = 'en'):
   const actions = [`previous ${vm.prev}`, `next ${vm.next}`];
   if (!vm.readonly) actions.push(`move record (sets ${vm.field})`);
   if (vm.newHref) actions.push('new on a day');
+  lines.push(`actions: ${actions.join(', ')}`);
+  return lines.join('\n');
+}
+
+/** Text form of a time line (faz-22/05): each record with its first and last day. */
+export function renderGantt(vm: GanttViewModel): string {
+  const head = [
+    `[gantt ${vm.object} ${vm.view}] ${vm.from}..${addDays(vm.to, -1)}`,
+    vm.scale,
+    vm.shown < vm.total ? `${vm.shown} of ${vm.total} records` : `${vm.total} records`,
+    `bars ${vm.start}..${vm.end}`,
+  ];
+  if (vm.groupBy) head.push(`group ${vm.groupBy}`);
+  if (!vm.moves.bar && !vm.moves.end) head.push('read-only');
+  const lines = [head.join(' · ')];
+  for (const g of vm.groups) {
+    if (g.label !== undefined) lines.push(`${g.label} (${g.bars.length})`);
+    for (const b of g.bars)
+      lines.push(
+        `  - ${[`${b.start}..${b.endValue ? b.end : '?'}`, b.title, b.colorLabel].filter(Boolean).join(' · ')}`,
+      );
+  }
+  if (!vm.shown) lines.push('(no records)');
+  const actions = [`previous ${vm.prev}`, `next ${vm.next}`];
+  if (vm.moves.bar) actions.push('move a bar');
+  if (vm.moves.start) actions.push(`set ${vm.start}`);
+  if (vm.moves.end) actions.push(`set ${vm.end}`);
   lines.push(`actions: ${actions.join(', ')}`);
   return lines.join('\n');
 }

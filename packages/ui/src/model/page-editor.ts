@@ -493,7 +493,7 @@ export function linkTargets(
     ...(model.pages ?? []).map((p) => one('page', `/p/${p.name}`, servedText(p.label))),
     ...objects.map((o) => one('object', `/${o.name}`, servedText(o.label))),
     ...(model.views ?? [])
-      .filter((v) => ['kanban', 'calendar', 'tree', 'report'].includes(v.type))
+      .filter((v) => ['kanban', 'calendar', 'tree', 'gantt', 'report'].includes(v.type))
       .map((v) => one('view', `/${v.object}/views/${v.name}`, servedText(v.label))),
     ...objects.map((o) =>
       one(

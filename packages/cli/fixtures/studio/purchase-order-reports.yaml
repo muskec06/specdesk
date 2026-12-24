@@ -30,6 +30,14 @@ views:
     label: { en: Calendar, tr: Takvim }
     date_field: order_date
     color_by: status
+  deliveries:
+    type: gantt
+    label: { en: Deliveries, tr: Teslimatlar }
+    start: order_date
+    end: delivery_date
+    group_by: supplier
+    color_by: status
+    filter: "status[ne]=cancelled"
   spend:
     type: report
     label: { en: Spend by supplier, tr: Tedarikçiye göre harcama }

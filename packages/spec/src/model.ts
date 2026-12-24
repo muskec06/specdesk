@@ -272,6 +272,17 @@ export interface CalendarViewDef extends ViewBase {
   filter?: string;
 }
 
+/** Records from a start to an end on one time line (faz-22/05). */
+export interface GanttViewDef extends ViewBase {
+  type: 'gantt';
+  start: string;
+  end: string;
+  /** Select or link field. */
+  group_by?: string;
+  color_by?: string;
+  filter?: string;
+}
+
 export interface MasterDetailViewDef extends ViewBase {
   type: 'master_detail';
   columns?: string[];
@@ -336,6 +347,7 @@ export type ViewDef =
   | CalendarViewDef
   | MasterDetailViewDef
   | TreeViewDef
+  | GanttViewDef
   | ReportViewDef
   | PrintViewDef;
 export type ViewType = ViewDef['type'];

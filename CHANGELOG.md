@@ -278,6 +278,9 @@ Phase 22 (time and structure):
   click away. It saves nothing and leads nowhere outside.
 - Fixed: filters on a time typed in a list or the studio were read in the browser's zone while the
   list showed UTC; a date assignment could look overdue by the browser's day.
+- View type `gantt`: records from a `start` to an `end` on one time line by day, week or month, in groups
+  and colors. Bars and their ends move with the mouse and the keyboard as a normal save; a phone lists
+  the records by their start.
 - View type `tree` for an object with a link to itself (`parent`): records under each other, a level
   loads when it is opened, with a text form and an editor in the studio. A record under itself or
   under one of its own is refused with `DV025`, also when two people write at once.

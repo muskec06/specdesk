@@ -124,6 +124,7 @@ const EDITED = new Set([
   ...under('view.calendar', ['date_field', 'end_field', 'color_by', 'filter']),
   ...under('view.master_detail', ['columns', 'sort', 'filter']),
   ...under('view.tree', ['parent', 'columns', 'sort', 'filter']),
+  ...under('view.gantt', ['start', 'end', 'group_by', 'color_by', 'filter']),
   ...under('view.print', ['title', 'header', 'sections', 'tables', 'totals', 'footer']),
   ...under('view.print.sections', ['label', 'fields']),
   ...under('view.report', ['filter', 'group_by', 'measures', 'sort', 'totals', 'chart']),

@@ -39,6 +39,7 @@ import {
   viewRoute,
   VIEW_KINDS,
   calendarSettings,
+  ganttSettings,
   printSettings,
   type FormSection,
   type KanbanSettings,
@@ -270,11 +271,15 @@ export function ViewEditor({
                         onOps={d.add}
                       />
                     </div>
-                  ) : current.type === 'calendar' ? (
+                  ) : current.type === 'calendar' || current.type === 'gantt' ? (
                     <CalendarForm
                       key={formKey}
                       view={current.name}
-                      settings={calendarSettings(d.text ?? '', current.name)}
+                      gantt={current.type === 'gantt'}
+                      settings={(current.type === 'gantt' ? ganttSettings : calendarSettings)(
+                        d.text ?? '',
+                        current.name,
+                      )}
                       rows={rows}
                       onOps={d.add}
                     />

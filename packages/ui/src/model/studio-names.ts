@@ -131,6 +131,7 @@ const NAMES = {
     board: ['Board', 'Kart panosu'],
     calendar: ['Calendar', 'Takvim'],
     tree: ['Tree', 'Ağaç'],
+    gantt: ['Time line', 'Zaman çizelgesi'],
     clock: ['Clock', 'Saat'],
     list: ['List', 'Liste'],
     file: ['File', 'Dosya'],

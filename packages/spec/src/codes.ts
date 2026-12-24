@@ -370,7 +370,7 @@ export const CODES = {
     title: 'field type not allowed here',
     hint: 'pick a field of the type the view key needs',
     explain:
-      "Some view keys need a certain field type: kanban group_by and calendar color_by a select field, calendar date_field/end_field a date or datetime, sum/avg/min/max a number, related link_field a link to the form's object, tree parent a link of the object to itself.\nExample: 'group_by: supplier' -> 'group_by: status'",
+      "Some view keys need a certain field type: kanban group_by and calendar color_by a select field, calendar date_field/end_field a date or datetime, sum/avg/min/max a number, related link_field a link to the form's object, tree parent a link of the object to itself, gantt start/end two date or datetime fields.\nExample: 'group_by: supplier' -> 'group_by: status'",
   },
   VW004: {
     title: 'invalid query in a view',
@@ -394,7 +394,7 @@ export const CODES = {
     title: 'unknown view or block type',
     hint: 'use one of the listed types',
     explain:
-      "Object views have type list, form, kanban, calendar, master_detail, tree, report or print. Page blocks are single-key maps: text, kpi, chart, list or links.\nExample: 'type: board' -> 'type: kanban'",
+      "Object views have type list, form, kanban, calendar, master_detail, tree, gantt, report or print. Page blocks are single-key maps: text, kpi, chart, list or links.\nExample: 'type: board' -> 'type: kanban'",
   },
   VW008: {
     title: 'report has too many groups',

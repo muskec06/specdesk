@@ -7,10 +7,13 @@ import { CalendarPage } from './calendar.js';
 import { useApp } from './context.js';
 import { DashboardPage } from './dashboard.js';
 import { FormPage } from './form.js';
+import { lazyPage } from './lazy-page.js';
 import { ListPage } from './list.js';
 import { MasterDetailPage } from './master-detail.js';
 import { ReportPage } from './report.js';
 import { TreePage } from './tree.js';
+
+const GanttPage = lazyPage(() => import('./gantt.js').then((m) => m.GanttPage));
 
 /** Start screen: the app's `home` page when views/_app.yaml has one (D-061), else a greeting. */
 export function Home() {
@@ -47,6 +50,7 @@ export function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
     if (v?.type === 'master_detail')
       return <MasterDetailPage key={`${def.name}/${view}`} def={def} view={view} id={id} />;
     if (v?.type === 'tree') return <TreePage key={`${def.name}/${view}`} def={def} view={view} />;
+    if (v?.type === 'gantt') return <GanttPage key={`${def.name}/${view}`} def={def} view={view} />;
     if (v?.type === 'calendar')
       return <CalendarPage key={`${def.name}/${view}`} def={def} view={view} />;
     if (v?.type === 'report')

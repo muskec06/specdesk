@@ -56,11 +56,12 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   calendar: label, date_field*, end_field, color_by, filter
   master_detail: label, columns, sort, filter
   tree: label, parent*, columns, sort, filter
+  gantt: label, start*, end*, group_by, color_by, filter
   report: label, filter, group_by, measures, sort, totals, chart
   print: label, title, header, sections, tables, totals, footer
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
   form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]
-  kanban group_by, color_by: select field; date_field/end_field: date|datetime; tree parent: link to its own object
+  kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object
   print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label}]; table.field: child rows; sort: group|measure
 views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>; page home is the start screen

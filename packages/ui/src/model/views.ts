@@ -74,6 +74,7 @@ export interface NavItem {
 const VIEW_ICONS: Partial<Record<ViewDef['type'], IconName>> = {
   kanban: 'board',
   calendar: 'calendar',
+  gantt: 'clock',
   report: 'chart',
   list: 'list',
   tree: 'layers',
@@ -553,6 +554,7 @@ const TAB_TYPES = new Set<ViewDef['type']>([
   'calendar',
   'master_detail',
   'tree',
+  'gantt',
   'report',
 ]);
 

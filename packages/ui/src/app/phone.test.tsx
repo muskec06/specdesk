@@ -117,6 +117,13 @@ describe('phone layout', () => {
     expect(screen.getByText('Nothing on this day.')).toBeTruthy();
   });
 
+  it('lists the records of a time line by their start', async () => {
+    setup('/purchase_order/views/deliveries?_at=2027-01-14');
+    const link = await screen.findByRole('link', { name: /PO-1/ });
+    expect(link.textContent).toContain('Jan 14, 2027 – ');
+    expect(link.textContent).toContain('Acme Tools');
+  });
+
   it('moves a board card from its menu, only to columns that take it', async () => {
     const source = setup('/purchase_order/views/board');
     await userEvent.click(await screen.findByRole('button', { name: 'Move PO-1' }));

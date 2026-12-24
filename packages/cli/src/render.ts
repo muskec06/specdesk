@@ -37,6 +37,7 @@ import {
   loadFormView,
   loadBoardView,
   loadCalendarView,
+  loadGanttView,
   loadReportView,
   loadTree,
   loadPrintView,
@@ -50,6 +51,7 @@ import {
   renderForm,
   renderBoard,
   renderCalendar,
+  renderGantt,
   renderReport,
   renderTree,
   renderPrint,
@@ -431,6 +433,11 @@ export async function renderCommand(
       if (view.type === 'calendar') {
         const vm = await loadCalendarView(source, model, object, viewName, query, o);
         return { code: 0, stdout: renderCalendar(vm, lang), stderr: '' };
+      }
+      if (view.type === 'gantt') {
+        if (detail) return usage(`unknown route '${route}'`);
+        const vm = await loadGanttView(source, model, object, viewName, query, o);
+        return { code: 0, stdout: renderGantt(vm), stderr: '' };
       }
       if (view.type === 'report') {
         if (detail) return usage(`unknown route '${route}'`);
