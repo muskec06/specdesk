@@ -48,6 +48,10 @@ permissions:
 hooks:
   before_save: check_dates
   after_save: remember_prices
+reminders:
+  late:
+    { date: delivery_date, after: 1, where: status=sent,
+      notify: [{ to: $creator, title: "{record_name} should have arrived on {delivery_date}" }] }
 workflow:
   field: status
   final: [received, cancelled]

@@ -197,8 +197,11 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
     objects: model.objects.map((o) => {
       const n = names(o.name);
       if (o.fields.every((f) => !f.read && !f.write)) return o;
+      // Reminders are the server's business, and name fields hidden here.
+      const seen = { ...o };
+      delete seen.reminders;
       return {
-        ...o,
+        ...seen,
         fields: o.fields
           .filter((f) => !n.no(f.name))
           .map((f) => (mayWriteField(f, roles) ? f : { ...f, readonly: true })),

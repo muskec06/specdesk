@@ -80,6 +80,19 @@ export async function membersWithRole(tx: Db, tenantId: string, role: string): P
   return rows.map((r) => r.user_id);
 }
 
+/** The users a notice rule names on a record: a role's members, a linked user or `$creator`. */
+export async function noticeUsers(
+  tx: Db,
+  tenantId: string,
+  def: ObjectDef,
+  doc: Record<string, unknown>,
+  to: string,
+): Promise<string[]> {
+  if (to === '$creator') return [String(doc['created_by'] ?? '')];
+  if (def.fields.some((f) => f.name === to)) return [String(doc[to] ?? '')];
+  return membersWithRole(tx, tenantId, to);
+}
+
 /** `{field}` placeholders filled with the record's values as text (numbers at their places). */
 export function fillTitle(title: string, doc: Record<string, unknown>, def?: ObjectDef): string {
   return title.replace(/\{([^}]*)\}/g, (_, name: string) => {

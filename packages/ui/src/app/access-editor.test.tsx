@@ -20,7 +20,7 @@ import {
   workflowDiagram,
   workflowOf,
 } from '../model/access-editor.js';
-import type { PatchOp } from '../model/object-editor.js';
+import { objectHead, remindersOf, withTitle, type PatchOp } from '../model/object-editor.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
@@ -259,6 +259,61 @@ describe('permission and workflow screen', () => {
       (x) => x.name === 'order',
     )!;
     expect(order.notify).toEqual([{ to: '$creator', title: 'Ordered: {subject}' }]);
+  });
+
+  it('adds, changes and removes a reminder (D-252)', async () => {
+    const files = { 'objects/purchase_request.yaml': prYaml };
+    setup(files, 'purchase_request');
+    const part = await screen.findByRole('region', { name: 'Reminders' });
+    const saved = () => remindersOf(files['objects/purchase_request.yaml']);
+    const field = (role: string, name: string) => within(part).getByRole(role, { name });
+    const free = () =>
+      waitFor(() =>
+        expect(field('button', 'Add reminder').closest('fieldset')).toHaveProperty(
+          'disabled',
+          false,
+        ),
+      );
+    expect(within(part).getByText(/Nobody is told/)).toBeTruthy();
+    await userEvent.click(field('button', 'Add reminder'));
+    const name = within(await within(part).findByRole('group', { name: /_soon$/ })).getAllByRole(
+      'spinbutton',
+    )[0]!;
+    const rule = name.getAttribute('aria-label')!.split(' ')[0]!;
+    await free();
+    await userEvent.selectOptions(field('combobox', `${rule} When`), 'after');
+    await free();
+    await userEvent.clear(field('spinbutton', `${rule} Days`));
+    await userEvent.type(field('spinbutton', `${rule} Days`), '3');
+    await userEvent.tab();
+    await free();
+    await save();
+    const date = rule.replace(/_soon$/, '');
+    expect(saved()).toEqual([
+      {
+        name: rule,
+        date,
+        when: 'after',
+        days: 3,
+        where: '',
+        notify: [{ to: 'requester', title: `{record_name}: {${date}}` }],
+      },
+    ]);
+    // The rule follows its field, and goes with it.
+    const text = files['objects/purchase_request.yaml'];
+    const head = objectHead(text);
+    expect(withTitle(head, [{ at: `fields.${date}`, rename: 'day' }], saved())).toContainEqual({
+      at: `reminders.${rule}.date`,
+      set: 'day',
+    });
+    expect(withTitle(head, [{ at: `fields.${date}`, remove: true }], saved())).toContainEqual({
+      at: 'reminders',
+      remove: true,
+    });
+    await userEvent.click(field('button', `${rule} Remove`));
+    await free();
+    await save();
+    expect(files['objects/purchase_request.yaml']).not.toContain('reminders');
   });
 
   it('starts a workflow on a select field', async () => {

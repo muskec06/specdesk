@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Reminders from dates (faz-24/02): an object's `reminders` say whom to tell so many days before
+ * or after one of its dates. A daily system job sends each once per record, rule and date.
+ */
+import {
+  AMEND_FIELDS,
+  localDate,
+  type ObjectDef,
+  type Reminder,
+  type SpecModel,
+} from '@specdesk/spec';
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import type { SystemJob } from '../jobs/runner.js';
+import { createNotifier, fillTitle, noticeUsers, type Notifier } from '../notify/notify.js';
+import { formatQueryIssue, parseQuery } from './query.js';
+import { memberView } from './record-access.js';
+import { createRecordService, type Ctx, type Doc } from './records.js';
+
+export const REMINDERS_JOB = 'sd:reminders';
+/** A reminder missed while the server was down is still sent this many days later. */
+const CATCH_UP = 7;
+const PAGE = 500;
+
+const shift = (day: string, n: number): string => {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * The dates a rule speaks up for on `today`. Before: up to the day itself, so a contract entered
+ * late is still announced. After: a week long, so a new rule does not dig up years.
+ */
+export function reminderDays(
+  r: Pick<Reminder, 'before' | 'after'>,
+  today: string,
+): [string, string] {
+  if (r.after !== undefined) return [shift(today, -r.after - CATCH_UP), shift(today, -r.after)];
+  return [r.before ? today : shift(today, -CATCH_UP), shift(today, r.before ?? 0)];
+}
+
+/** Sends what is due on the day of `now` in the app's time zone; returns how many records. */
+export async function sendReminders(
+  db: Db,
+  model: SpecModel,
+  now: Date,
+  notifier: Notifier = createNotifier(),
+): Promise<number> {
+  const app = model.app.name;
+  const zone = model.app.timezone;
+  const today = localDate(now, zone);
+  const records = createRecordService(db, model);
+  const tenants = await db.query<{ id: string }>(sql`SELECT id FROM sd_core.tenants ORDER BY id`);
+
+  /** The rule and its date are noted in the transaction of the notice: a restart sends none twice. */
+  const send = (ctx: Ctx, def: ObjectDef, r: Reminder, doc: Doc): Promise<boolean> => {
+    const date = localDay(doc[r.date], zone);
+    return db.transaction(async (tx) => {
+      const [fresh] = await tx.query(sql`INSERT INTO sd_core.reminders AS s
+          (tenant_id, app, object, record_id, name, for_date)
+        VALUES (${ctx.tenantId}, ${app}, ${def.name}, ${doc.id}, ${r.name}, ${date}::date)
+        ON CONFLICT (tenant_id, app, object, record_id, name)
+          DO UPDATE SET for_date = excluded.for_date WHERE s.for_date <> excluded.for_date
+        RETURNING record_id`);
+      if (!fresh) return false;
+      const told = new Set<string>();
+      for (const rule of r.notify) {
+        for (const id of await noticeUsers(tx, ctx.tenantId, def, doc, rule.to)) {
+          if (told.has(id)) continue;
+          // Each in their own words: a field somebody may not read stays empty in the text.
+          const m = await memberView(tx, model, ctx, def, doc.id, { id });
+          if (!m) continue;
+          told.add(id);
+          await notifier.notify(tx, {
+            tenantId: ctx.tenantId,
+            userIds: [id],
+            app,
+            object: def.name,
+            recordId: doc.id,
+            title: fillTitle(rule.title, m.doc, def),
+            link: `/${def.name}/${doc.id}`,
+          });
+        }
+      }
+      return true;
+    });
+  };
+
+  let n = 0;
+  let failed: unknown;
+  for (const def of model.objects)
+    for (const r of def.reminders ?? []) {
+      const [from, to] = reminderDays(r, today);
+      const params = new URLSearchParams(r.where ?? '');
+      params.append(`${r.date}[gte]`, from);
+      params.append(`${r.date}[lte]`, to);
+      if (def.workflow?.amend) params.append(`${AMEND_FIELDS[1]}[null]`, 'true');
+      params.append('sort', `${r.date},id`);
+      const query = parseQuery(def, params, { now });
+      if (Array.isArray(query))
+        throw new Error(
+          `reminder ${def.name}.${r.name}: ${query.map(formatQueryIssue).join('; ')}`,
+        );
+      for (const { id: tenantId } of tenants)
+        try {
+          for (let offset = 0; ; offset += PAGE) {
+            const window = { ...query, limit: PAGE, offset };
+            const page = await records.list({ tenantId }, def.name, window);
+            for (const doc of page.rows) if (await send({ tenantId }, def, r, doc)) n++;
+            if (page.rows.length < PAGE) break;
+          }
+        } catch (e) {
+          // The rest is still sent; the job fails after it and is tried again.
+          failed ??= e;
+        }
+    }
+  if (failed !== undefined) throw failed as Error;
+  return n;
+}
+
+const localDay = (v: unknown, zone: string | undefined): string => {
+  const text = String(v);
+  return text.length > 10 ? localDate(new Date(text), zone) : text;
+};
+
+/** The daily job, early in the morning on the app's clock. */
+export function remindersJob(
+  db: Db,
+  /** Read at each run: the studio can change it while the server runs. */
+  model: () => SpecModel,
+  notifier?: Notifier,
+): SystemJob {
+  return {
+    name: REMINDERS_JOB,
+    cron: '10 6 * * *',
+    run: async (now) => {
+      await sendReminders(db, model(), now, notifier);
+    },
+  };
+}

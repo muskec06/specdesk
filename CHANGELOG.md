@@ -320,6 +320,13 @@ Phase 23 (money and routine):
 - Tree: records that stood under themselves before the view was added are shown at the top, marked,
   so that they can be repaired.
 
+Phase 24 (deadlines and approvals):
+
+- **Reminders**: `reminders` on an object tell people so many days before or after one of its dates
+  (`before: 30`, `where: status=active`), once per record and again when the date moves. Sent every
+  morning, made up for a week after the server was down, only to people who may read the record, and
+  with a section in the studio. Example: orders that did not arrive. Platform schema 17.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production
@@ -387,6 +394,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 14 | Phase 21 (unreleased) | report emails; HTML of an email |
 | 15 | Phase 23 (unreleased) | records that come back |
 | 16 | Phase 23 (unreleased) | corrected records in the audit log and proposals |
+| 17 | Phase 24 (unreleased) | reminders sent, once per record, rule and date |
 
 ## 0.1.0 — 2026-12-15
 

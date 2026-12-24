@@ -88,6 +88,8 @@ export interface ObjectDef {
   comments?: false;
   /** Records may come back on a rhythm a person sets (D-249). */
   repeat?: true;
+  /** Notices from its dates (D-252). */
+  reminders?: Reminder[];
   /** Fields `q=` searches as written in the spec (faz-16/01); see `searchFields`. */
   search?: string[];
 }
@@ -116,6 +118,17 @@ export interface Transition {
   hook?: string;
   /** Notifications sent when it runs (D-076). */
   notify?: NotifyRule[];
+}
+
+/** Tells `notify` so many days before or after the day in `date` (D-252); one of the two is set. */
+export interface Reminder {
+  name: string;
+  date: string;
+  before?: number;
+  after?: number;
+  /** Filter that limits it to some records. */
+  where?: string;
+  notify: NotifyRule[];
 }
 
 /** Who may replace a record with a corrected one, and from which states (D-250). */

@@ -598,6 +598,59 @@ export function currencyFieldOps(own: string, others: readonly string[]): PatchO
   ];
 }
 
+/** A notice from a date of the record (D-252), as the studio edits it. */
+export interface ReminderRow {
+  name: string;
+  date: string;
+  when: 'before' | 'after';
+  days: number;
+  where: string;
+  notify: { to: string; title: string }[];
+}
+export const REMINDER_SETTINGS = ['date', 'before', 'after', 'where', 'notify'] as const;
+
+export function remindersOf(text: string): ReminderRow[] {
+  const map = parseDocument(text).get('reminders', true);
+  if (!isMap(map)) return [];
+  return Object.entries(map.toJSON() as Record<string, Record<string, unknown> | null>).map(
+    ([name, r]) => ({
+      name,
+      date: String(r?.['date'] ?? ''),
+      when: r?.['after'] === undefined ? 'before' : 'after',
+      days: Number(r?.['after'] ?? r?.['before'] ?? 0),
+      where: String(r?.['where'] ?? ''),
+      notify: (Array.isArray(r?.['notify']) ? r['notify'] : []).map(
+        (n: { to?: unknown; title?: unknown }) => ({
+          to: String(n.to ?? ''),
+          title: String(n.title ?? ''),
+        }),
+      ),
+    }),
+  );
+}
+
+/** Ops for one reminder; without `next` it goes, and the last one takes the key along. */
+export function reminderOps(all: ReminderRow[], name: string, next?: ReminderRow): PatchOp[] {
+  if (!next) return [{ at: all.length > 1 ? `reminders.${name}` : 'reminders', remove: true }];
+  const set = {
+    date: next.date,
+    [next.when]: next.days,
+    ...(next.where.trim() ? { where: next.where.trim() } : {}),
+    notify: next.notify,
+  };
+  return [
+    all.length ? { at: `reminders.${name}`, set } : { at: 'reminders', set: { [name]: set } },
+  ];
+}
+
+/** A new reminder: a week before the first date, to the first role. */
+export function newReminder(all: ReminderRow[], date: string, to: string): ReminderRow {
+  let name = `${date}_soon`;
+  for (let i = 2; all.some((r) => r.name === name); i++) name = `${date}_soon_${i}`;
+  const title = `{record_name}: {${date}}`;
+  return { name, date, when: 'before', days: 7, where: '', notify: [{ to, title }] };
+}
+
 /** Ops for one object setting; comments are on unless the spec says false. */
 export function objectSettingOps(head: ObjectHead, key: ObjectSetting, value: string): PatchOp[] {
   const v = value.trim();
@@ -620,7 +673,11 @@ export function objectSettingOps(head: ObjectHead, key: ObjectSetting, value: st
 }
 
 /** Field ops, with the object's settings that name the field following a rename or a removal. */
-export function withTitle(head: ObjectHead, ops: PatchOp[] | string): PatchOp[] | string {
+export function withTitle(
+  head: ObjectHead,
+  ops: PatchOp[] | string,
+  reminders: ReminderRow[] = [],
+): PatchOp[] | string {
   if (typeof ops === 'string') return ops;
   const named: [field: string, at: string, gone: string][] = [
     [head.titleField, 'title_field', 'title_field'],
@@ -628,6 +685,11 @@ export function withTitle(head: ObjectHead, ops: PatchOp[] | string): PatchOp[] 
     ...(head.currency.field
       ? [[head.currency.date, 'currency.date', 'currency.date'] as [string, string, string]]
       : []),
+    ...reminders.map((r): [string, string, string] => [
+      r.date,
+      `reminders.${r.name}.date`,
+      reminders.every((x) => x.date === r.date) ? 'reminders' : `reminders.${r.name}`,
+    ]),
   ];
   return ops.flatMap((op) => [
     op,
@@ -635,7 +697,9 @@ export function withTitle(head: ObjectHead, ops: PatchOp[] | string): PatchOp[] 
       !field || op.at !== `fields.${field}`
         ? []
         : op.remove
-          ? [{ at: gone, remove: true }]
+          ? gone === 'reminders' && at !== `reminders.${reminders[0]!.name}.date`
+            ? []
+            : [{ at: gone, remove: true }]
           : op.rename
             ? [{ at, set: op.rename }]
             : [],

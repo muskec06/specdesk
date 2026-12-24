@@ -304,6 +304,34 @@ day of the next one, an end, and the fields to leave empty.
 - Over HTTP: `GET`, `PUT` and `DELETE /api/v1/<object>/<id>/_repeat`,
   `GET /api/v1/<object>/_repeats`. An API key may read them, not set them.
 
+## Reminders
+
+`reminders` on an object tell people so many days before or after one of its dates:
+
+```yaml
+reminders:
+  ends_soon:
+    date: ends_on
+    before: 30
+    where: status=active
+    notify:
+      - { to: account_manager, title: '{name} ends on {ends_on}' }
+      - { to: $creator, title: '{name} ends on {ends_on}' }
+  unpaid: { date: due_on, after: 3, where: status=sent, notify: [{ to: accountant, title: '{name} is overdue' }] }
+```
+
+- They are sent every morning at 06:10 on the app's clock, in the app and by email where mail is set
+  up; each record once per reminder, and again when its date changes. A person named twice hears once.
+- `before` speaks up until the day itself, so a contract entered ten days before its end is announced
+  at once. `after` and `before: 0` are caught up for a week when the server was down; older dates stay
+  quiet, also when the reminder is new.
+- `to` is a role, a field that links to a user, or `$creator`, as in the `notify` of a transition. Only
+  people who may read the record are told, and a field they may not read stays empty in the text.
+- `where` limits it to some records with the filters of a row rule. Deleted records and those a
+  corrected one replaced are left out.
+
+The studio has them under "Reminders" of an object.
+
 ## Correcting a closed record
 
 `amend` under a workflow lets people replace a record that went on, an approved order with a wrong

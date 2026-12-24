@@ -41,6 +41,19 @@ export async function memberWhoCanRead(
   id: string,
   who: { email: string } | { id: string },
 ): Promise<{ id: string; email: string } | undefined> {
+  const m = await memberView(tx, model, ctx, def, id, who);
+  return m && { id: m.id, email: m.email };
+}
+
+/** An active member who may read the record, and the record as they see it. */
+export async function memberView(
+  tx: Db,
+  model: SpecModel,
+  ctx: Ctx,
+  def: ObjectDef,
+  id: string,
+  who: { email: string } | { id: string },
+): Promise<{ id: string; email: string; doc: Record<string, unknown> } | undefined> {
   if ('id' in who && !isUuid(who.id)) return undefined;
   const [u] = await tx.query<{ id: string; email: string; roles: string[] }>(sql`
     SELECT u.id, u.email, m.roles FROM sd_core.users u
@@ -48,17 +61,14 @@ export async function memberWhoCanRead(
       AND m.active
     WHERE u.active AND ${'id' in who ? sql`u.id = ${who.id}` : sql`lower(u.email) = ${who.email.toLowerCase()}`}`);
   if (!u) return undefined;
-  const sees = await readableRecord(
+  const doc = await readableRecord(
     tx,
     model,
     { tenantId: ctx.tenantId, userId: u.id, roles: u.roles },
     def,
     id,
-  ).then(
-    () => true,
-    () => false,
-  );
-  return sees ? { id: u.id, email: u.email } : undefined;
+  ).catch(() => undefined);
+  return doc && { id: u.id, email: u.email, doc };
 }
 
 /** A record's title for notices: its title field, else its record name, else the id. */

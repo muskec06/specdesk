@@ -48,6 +48,7 @@ import {
   type FieldEdit,
   type FieldRow,
   type PatchOp,
+  remindersOf,
 } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { condFields, refFields } from '../model/conditions.js';
@@ -58,6 +59,7 @@ import { DeleteButton } from './delete-button.js';
 import { useApp } from './context.js';
 import { NewFields, TEXT_FORMATS, useObjectNames, useTargets } from './new-fields.js';
 import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
+import { RemindersEditor } from './reminders-editor.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
 import { RolePicks } from './role-picks.js';
@@ -284,13 +286,14 @@ export function ObjectEditor({
             targets={targets}
             toggled={toggled}
             onToggle={(ref, o) => setToggled((x) => ({ ...x, [ref]: o }))}
-            onOps={(ops) => add(withTitle(head, ops))}
+            onOps={(ops) => add(withTitle(head, ops, remindersOf(d.text ?? '')))}
           />
         </div>
       </section>
       {extend ? <PackageFields object={extend} skip={rows.map((r) => r.name)} /> : null}
       <PermissionsEditor d={d} fields={every} />
       {extend ? null : <WorkflowEditor d={d} fields={rows} />}
+      {extend ? null : <RemindersEditor d={d} fields={rows} />}
       {extend || !source.studioDeleteObject ? null : (
         <div>
           <DeleteButton

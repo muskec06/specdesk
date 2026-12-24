@@ -279,7 +279,16 @@ CREATE TABLE IF NOT EXISTS sd_core.repeats (
   problem text,
   UNIQUE (tenant_id, app, object, record_id)
 );
-CREATE INDEX IF NOT EXISTS repeats_due_idx ON sd_core.repeats (app, next_on);`;
+CREATE INDEX IF NOT EXISTS repeats_due_idx ON sd_core.repeats (app, next_on);
+CREATE TABLE IF NOT EXISTS sd_core.reminders (
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  record_id uuid NOT NULL,
+  name text NOT NULL,
+  for_date date NOT NULL,
+  PRIMARY KEY (tenant_id, app, object, record_id, name)
+);`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
@@ -288,10 +297,10 @@ CREATE INDEX IF NOT EXISTS repeats_due_idx ON sd_core.repeats (app, next_on);`;
  * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a); 9: assignments (faz-15/02a); 10: proposals and agent keys (faz-15/05a); 11: list views (faz-16/03a);
  * 12: deactivated members and password links (faz-20/02a);
  * 13: audit of restores (faz-21/02a); 14: report emails (faz-21/03);
- * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05). Raise it with every change to
+ * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 16;
+export const PLATFORM_SCHEMA_VERSION = 17;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

@@ -25,6 +25,7 @@ import {
   hasColumn,
   CURRENCY_SETTINGS,
   OBJECT_SETTINGS,
+  REMINDER_SETTINGS,
   settingsOf,
 } from '../model/object-editor.js';
 import {
@@ -75,7 +76,9 @@ const EDITED = new Set([
   ...under('menu', ['menu', 'menu.group', 'menu.items', 'menu.roles', 'hidden', 'pages']),
   // The name is given when the object or page is made.
   ...under('object', ['object', 'label', 'title_field', ...OBJECT_SETTINGS]),
-  ...under('object', ['currency', 'fields', 'permissions', 'workflow']),
+  ...under('object', ['currency', 'fields', 'permissions', 'workflow', 'reminders']),
+  ...under('object.reminders', REMINDER_SETTINGS),
+  ...under('object.reminders.notify', ['to', 'title']),
   ...under('object.currency', CURRENCY_SETTINGS),
   ...under('object.workflow', ['field', 'initial', 'final', 'transitions', 'amend']),
   ...under('object.workflow.amend', ['from', 'roles']),
@@ -212,6 +215,7 @@ const PLAIN_INPUTS: Record<string, number> = {
   'new-fields.tsx': 1,
   'object-editor.tsx': 6,
   'page-editor.tsx': 5,
+  'reminders-editor.tsx': 1,
   'studio.tsx': 2,
   'view-editor.tsx': 7,
   'view-forms.tsx': 2,

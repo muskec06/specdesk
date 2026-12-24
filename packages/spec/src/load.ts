@@ -47,7 +47,7 @@ import {
   type FilterOp,
 } from './filter.js';
 import { objectFields, parseViews } from './views.js';
-import { canonicalWorkflow, checkWorkflow } from './workflow.js';
+import { canonicalWorkflow, checkNotify, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 import { checkFieldRules } from './field-rules.js';
@@ -594,6 +594,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     };
     visit(o.fields);
     checkWorkflow(o, checkComputed(o));
+    checkReminders(o, fieldMap.get(o.def.object)!);
     checkFetch(o, byName);
     if (o.def.naming !== undefined) checkNaming(o);
     const title = o.def.title_field;
@@ -935,6 +936,34 @@ function checkWebhooks(app: { src: SourceFile; def: AppInput }, objects: ParsedO
           hint: `events of ${obj}: ${events.join(', ')}`,
         });
     });
+  }
+}
+
+/** SD051 and the filter and notice codes of `reminders` (D-252). */
+function checkReminders(
+  o: ParsedObject,
+  fields: NonNullable<ReturnType<ReturnType<typeof objectFields>['get']>>,
+): void {
+  for (const [name, r] of Object.entries(o.def.reminders ?? {})) {
+    const path = ['reminders', name];
+    const dates = o.fields.filter((f) => f.def.type === 'date' || f.def.type === 'datetime');
+    if (!dates.some((f) => f.name === r.date))
+      o.src.diag('SD051', [...path, 'date'], `'${r.date}' is not a date field of ${o.def.object}`, {
+        hint: didYouMean(
+          r.date,
+          dates.map((f) => f.name),
+        ),
+      });
+    if ((r.before === undefined) === (r.after === undefined))
+      o.src.diag('SD051', path, `reminder '${name}' needs one of before and after`, { key: true });
+    if (r.where !== undefined) {
+      if (/\$user\b/.test(r.where))
+        o.src.diag('SD051', [...path, 'where'], `nobody is signed in when reminders are sent`, {
+          hint: 'name the person under notify: to: <user link field>',
+        });
+      checkRowRule(o.src, [...path, 'where'], r.where, fields);
+    }
+    checkNotify(o, r.notify, [...path, 'notify']);
   }
 }
 
@@ -1290,6 +1319,16 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;
       if (o.def.comments === false) def.comments = false;
       if (o.def.repeat) def.repeat = true;
+      const reminders = Object.entries(o.def.reminders ?? {});
+      if (reminders.length)
+        def.reminders = reminders.map(([name, r]) => ({
+          name,
+          date: r.date,
+          ...(r.before !== undefined ? { before: r.before } : {}),
+          ...(r.after !== undefined ? { after: r.after } : {}),
+          ...(r.where !== undefined ? { where: r.where } : {}),
+          notify: r.notify.map((n) => ({ to: n.to, title: n.title })),
+        }));
       if (o.def.search !== undefined) def.search = [...o.def.search];
       return def;
     });

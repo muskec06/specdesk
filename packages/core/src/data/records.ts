@@ -31,7 +31,13 @@ import {
 import { createHookCalls } from '../hooks/calls.js';
 import { hookRecords } from '../hooks/records.js';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
-import { createNotifier, fillTitle, membersWithRole, type Notifier } from '../notify/notify.js';
+import {
+  createNotifier,
+  fillTitle,
+  membersWithRole,
+  noticeUsers,
+  type Notifier,
+} from '../notify/notify.js';
 import { queueWebhooks } from '../notify/webhook.js';
 import type { Db, Row } from '../db/types.js';
 import { createFileService } from '../files/service.js';
@@ -1458,12 +1464,7 @@ export function createRecordService(
           t.name,
         );
         for (const rule of t.notify ?? []) {
-          const userIds =
-            rule.to === '$creator'
-              ? [String(doc['created_by'] ?? '')]
-              : o.def.fields.some((f) => f.name === rule.to)
-                ? [String(doc[rule.to] ?? '')]
-                : await membersWithRole(tx, ctx.tenantId, rule.to);
+          const userIds = await noticeUsers(tx, ctx.tenantId, o.def, doc, rule.to);
           await notifier.notify(
             tx,
             {

@@ -62,6 +62,40 @@ function updaters(o: ParsedObject): string[] {
 const amenders = (o: ParsedObject): string[] =>
   updaters(o).filter((r) => o.permissions[r]!.ops.includes('create'));
 
+/** WF008 and WF009: who is told, and the fields in the text. */
+export function checkNotify(
+  o: ParsedObject,
+  rules: readonly { to: string; title: string }[] | undefined,
+  path: PathSeg[],
+): void {
+  const roles = new Set(Object.keys(o.permissions));
+  const people = o.fields
+    .filter((x) => x.def.type === 'link' && x.def.to === 'user')
+    .map((x) => x.name);
+  const names = [...o.fields.map((f) => f.name), ...TITLE_SYSTEM];
+  rules?.forEach((n, i) => {
+    if (n.to !== '$creator' && !roles.has(n.to) && !people.includes(n.to))
+      o.src.diag(
+        'WF008',
+        [...path, i, 'to'],
+        `'${n.to}' is not a role, a user link field or $creator`,
+        { hint: didYouMean(n.to, [...roles, ...people, '$creator']) },
+      );
+    for (const m of n.title.matchAll(/\{([^}]*)\}/g)) {
+      const name = m[1]!;
+      if (!names.includes(name))
+        o.src.diag(
+          'WF009',
+          [...path, i, 'title'],
+          `'{${name}}' is not a field of ${o.def.object}`,
+          {
+            hint: didYouMean(name, names),
+          },
+        );
+    }
+  });
+}
+
 /** WF001..WF007 and expression checks of `if` and `set` (EX codes). */
 export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
   const wf = o.def.workflow;
@@ -144,33 +178,7 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
         hint: 'list roles: [..] on the transition',
       });
     if (t.if !== undefined) expr(t.if, [...tp, 'if'], 'bool', "'if'");
-    t.notify?.forEach((n, i) => {
-      const np = [...tp, 'notify', i];
-      const f = byName.get(n.to);
-      const userLink = f?.def.type === 'link' && f.def.to === 'user';
-      if (n.to !== '$creator' && !roles.has(n.to) && !userLink)
-        o.src.diag(
-          'WF008',
-          [...np, 'to'],
-          `'${n.to}' is not a role, a user link field or $creator`,
-          {
-            hint: didYouMean(n.to, [
-              ...roles,
-              ...o.fields
-                .filter((x) => x.def.type === 'link' && x.def.to === 'user')
-                .map((x) => x.name),
-              '$creator',
-            ]),
-          },
-        );
-      for (const m of n.title.matchAll(/\{([^}]*)\}/g)) {
-        const name = m[1]!;
-        if (!byName.has(name) && !TITLE_SYSTEM.includes(name))
-          o.src.diag('WF009', [...np, 'title'], `'{${name}}' is not a field of ${o.def.object}`, {
-            hint: didYouMean(name, [...byName.keys(), ...TITLE_SYSTEM]),
-          });
-      }
-    });
+    checkNotify(o, t.notify, [...tp, 'notify']);
     t.require?.forEach((n, i) => field(n, [...tp, 'require', i], false));
     for (const [n, text] of Object.entries(t.set ?? {})) {
       const f = field(n, [...tp, 'set', n], true);

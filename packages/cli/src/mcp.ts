@@ -70,6 +70,10 @@ function objectDetail(model: SpecModel, o: ObjectDef): string {
   if (o.workflow)
     for (const t of o.workflow.transitions)
       lines.push(`transition ${t.name}: ${t.from.join('|')} -> ${t.to} (${t.roles.join(', ')})`);
+  for (const r of o.reminders ?? [])
+    lines.push(
+      `reminder ${r.name}: ${r.before ?? r.after} days ${r.after === undefined ? 'before' : 'after'} ${r.date}${r.where ? ` where ${r.where}` : ''} -> ${r.notify.map((n) => n.to).join(', ')}`,
+    );
   const amend = o.workflow?.amend;
   if (amend) lines.push(`amend from ${amend.from.join('|')} (${amend.roles.join(', ')})`);
   for (const v of (model.views ?? []).filter((x) => x.object === o.name))

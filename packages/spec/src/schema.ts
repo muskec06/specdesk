@@ -242,6 +242,24 @@ const hookName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/);
 const states = z.union([name, z.array(name).min(1)]);
 
 /** A workflow transition (D-072): moves `field` from one of `from` to `to`. */
+const notifySchema = z.strictObject({
+  to: z.string().min(1),
+  /** Text with {field} placeholders. */
+  title: z.string().min(1),
+});
+
+/** Tells people so many days before or after a date of a record (D-252). */
+export const reminderSchema = z.strictObject({
+  /** A date or datetime field; its days are those of the app's clock. */
+  date: name,
+  before: z.number().int().min(0).max(730).optional(),
+  after: z.number().int().min(0).max(730).optional(),
+  /** Which records, as in a row rule: `status=active`. */
+  where: z.string().optional(),
+  notify: z.array(notifySchema).min(1),
+});
+export type ReminderInput = z.infer<typeof reminderSchema>;
+
 export const transitionSchema = z.strictObject({
   from: states,
   to: name,
@@ -256,15 +274,7 @@ export const transitionSchema = z.strictObject({
   set: z.record(z.string(), z.string().min(1)).optional(),
   hook: hookName.optional(),
   /** Who hears about it (D-076): a role, a link-to-user field or $creator. */
-  notify: z
-    .array(
-      z.strictObject({
-        to: z.string().min(1),
-        /** Text with {field} placeholders. */
-        title: z.string().min(1),
-      }),
-    )
-    .optional(),
+  notify: z.array(notifySchema).optional(),
 });
 export type TransitionInput = z.infer<typeof transitionSchema>;
 
@@ -322,6 +332,8 @@ export const objectSchema = z.strictObject({
   comments: z.boolean().optional(),
   /** Records may come back on a rhythm a person sets (D-249). */
   repeat: z.boolean().optional(),
+  /** Notices from its dates (D-252), sent once a day. */
+  reminders: z.record(name, reminderSchema).optional(),
   /** Fields `q=` searches (faz-16/01); default: record name, title and text fields. */
   search: z.array(z.string()).min(1).optional(),
 });

@@ -24,6 +24,7 @@ import {
   searchIndexText,
   queuedEmails,
   drainWebhooks,
+  remindersJob,
   repeatsJob,
   assignmentReminders,
   purgeJob,
@@ -285,6 +286,12 @@ export async function serveCommand(
             config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel],
           ),
         }),
+      ),
+      // Notices before and after the dates of records (faz-24/02).
+      remindersJob(
+        workDb,
+        () => served,
+        createNotifier(config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel]),
       ),
       // Reports people asked for by email (faz-21/03).
       ...(config.mail

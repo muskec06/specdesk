@@ -144,6 +144,12 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has a main currency, set in app.yaml. Records may have their own (object key currency); sums then convert with the app's rates, without a hook.\nExample: 'currency: TRY'",
   },
+  SD051: {
+    title: 'reminder cannot work',
+    hint: 'reminders: {<name>: {date: <date field>, before: <days> or after: <days>, notify: [{to, title}]}}',
+    explain:
+      'A reminder counts days from a date or datetime field of its object: before (up to the day) or after, not both. It is sent once a day by the platform, so there is no $user in where.\nExample: \'ends_soon: { date: ends_on, before: 30, where: status=active, notify: [{ to: sales, title: "{name} ends on {ends_on}" }] }\'',
+  },
   SD050: {
     title: 'currency setup is incomplete',
     hint: 'app.yaml: currencies + rates; the object: currency: { field: <select>, date: <date> }',

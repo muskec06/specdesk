@@ -131,11 +131,7 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const wf = workflowOf(d.text ?? '', lang, d.diagnostics);
   const selects = fields.filter((f) => f.type === 'select');
-  const people = [
-    ...roles,
-    '$creator',
-    ...fields.filter((f) => f.settings['to'] === 'user').map((f) => f.name),
-  ];
+  const people = peopleOf(roles, fields);
   const optionsOf = (f: FieldRow) => (f.settings['options'] ?? '').split('|').filter(Boolean);
   return (
     <section aria-label={t('studio.workflow', lang)} className={cn(CARD, 'flex flex-col gap-3')}>
@@ -339,15 +335,27 @@ function StateSelect({
   );
 }
 
-/** Who hears about a transition and in which words. */
-function Notify({
+/** Roles, fields that link to a user, `$creator`: who a notice can go to. */
+export const peopleOf = (roles: string[], fields: FieldRow[]): string[] => [
+  ...roles,
+  '$creator',
+  ...fields.filter((f) => f.settings['to'] === 'user').map((f) => f.name),
+];
+
+/** Who hears about a transition or a date, and in which words. */
+export function Notify({
   tr,
+  title,
   people,
+  last = false,
   onChange,
 }: {
-  tr: Transition;
-  /** Roles, fields that link to a user, `$creator`. */
+  tr: Pick<Transition, 'name' | 'notify'>;
+  /** Text of a new notice. */
+  title: string;
   people: string[];
+  /** The last one stays: nobody told is no notice. */
+  last?: boolean;
   onChange: (notify: Transition['notify']) => void;
 }) {
   const { lang } = useApp();
@@ -380,11 +388,13 @@ function Notify({
             }}
             className="w-64"
           />
-          <RowButton
-            does="remove"
-            label={`${name} ${i + 1} ${t('studio.remove', lang)}`}
-            onClick={() => onChange(tr.notify.filter((_, j) => j !== i))}
-          />
+          {last && tr.notify.length === 1 ? null : (
+            <RowButton
+              does="remove"
+              label={`${name} ${i + 1} ${t('studio.remove', lang)}`}
+              onClick={() => onChange(tr.notify.filter((_, j) => j !== i))}
+            />
+          )}
         </div>
       ))}
       <Choice
@@ -393,7 +403,7 @@ function Notify({
         options={people}
         show={(x) => studioName('who', x, lang)}
         empty={t('studio.addNotify', lang)}
-        onChange={(to) => onChange([...tr.notify, { to, title: `{record_name}: ${tr.label}` }])}
+        onChange={(to) => onChange([...tr.notify, { to, title }])}
         className="w-auto min-w-40 self-start"
       />
     </div>
@@ -519,7 +529,12 @@ function TransitionLine({
           <span className={HEAD}>{t('studio.notify', lang)}</span>
         </td>
         <td colSpan={4} className="pb-2">
-          <Notify tr={tr} people={people} onChange={(notify) => edit({ notify })} />
+          <Notify
+            tr={tr}
+            title={`{record_name}: ${tr.label}`}
+            people={people}
+            onChange={(notify) => edit({ notify })}
+          />
         </td>
       </tr>
       {open ? (

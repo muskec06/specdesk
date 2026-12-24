@@ -530,6 +530,37 @@ describe('workflow', () => {
     expect(rw.diagnostics.map((d) => `${d.line} ${d.code}`)).toEqual(['3 WF006']);
   });
 
+  it('SD051, SD047, WF008 and WF009 of reminders', () => {
+    const doc = (reminders: string) =>
+      loadSpec([
+        { path: 'app.yaml', text: 'app: x\n' },
+        {
+          path: 'objects/doc.yaml',
+          text: `object: doc\nfields:\n  title: text\n  ends: date\n  owner: { type: link, to: user }\npermissions:\n  boss: all\nreminders:\n${reminders}`,
+        },
+      ]);
+    const r = doc(
+      '  a: { date: end, before: 3, notify: [{ to: bos, title: "{titel}" }] }\n' +
+        '  b: { date: ends, before: 3, after: 1, notify: [{ to: boss, title: x }] }\n' +
+        '  c: { date: ends, notify: [{ to: owner, title: x }] }\n' +
+        '  d: { date: ends, after: 0, where: owner=$user, notify: [{ to: $creator, title: x }] }\n' +
+        '  e: { date: ends, after: 0, where: "title[like]=a", notify: [{ to: boss, title: x }] }\n',
+    );
+    expect(r.diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`)).toEqual([
+      "9 SD051 'end' is not a date field of doc",
+      "9 WF008 'bos' is not a role, a user link field or $creator",
+      "9 WF009 '{titel}' is not a field of doc",
+      "10 SD051 reminder 'b' needs one of before and after",
+      "11 SD051 reminder 'c' needs one of before and after",
+      '12 SD051 nobody is signed in when reminders are sent',
+      "13 SD047 a row rule cannot use [like] on text field 'title'",
+    ]);
+    const ok = doc('  a: { date: ends, before: 3, notify: [{ to: boss, title: "{title}" }] }\n');
+    expect(ok.model!.objects[0]!.reminders).toEqual([
+      { name: 'a', date: 'ends', before: 3, notify: [{ to: 'boss', title: '{title}' }] },
+    ]);
+  });
+
   it('WF010 and WF004 of amend; its defaults are the final states and who may create', () => {
     const wf = (amend: string) =>
       `  field: status\n  amend: ${amend}\n  transitions:\n` +
