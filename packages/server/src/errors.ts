@@ -169,6 +169,7 @@ const DATA_STATUS: Record<string, number> = {
   DA014: 409,
   DA018: 409,
   DA019: 409,
+  DA020: 409,
   PE001: 403,
   PE002: 403,
   PE003: 403,

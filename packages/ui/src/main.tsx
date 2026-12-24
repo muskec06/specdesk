@@ -13,6 +13,7 @@ import { startWorker } from './app/updates.js';
 import * as ui from './index.js';
 import { PREVIEW_PATH } from './model/preview.js';
 import { indexedDbKeepStore } from './model/keep-store.js';
+import { createDrafts, indexedDbDraftStore } from './model/drafts.js';
 import { keepingSource } from './model/keeping.js';
 import { forgetRecords } from './model/recent.js';
 import { createHttpSource } from './model/source.js';
@@ -34,11 +35,14 @@ if (preview) {
     createRoot(root).render(<PreviewFrame />);
   });
 } else {
-  const source = keepingSource(createHttpSource(), {
+  const kept = keepingSource(createHttpSource(), {
     store: globalThis.indexedDB ? indexedDbKeepStore(globalThis.indexedDB) : undefined,
     storage: globalThis.localStorage,
     onClear: forgetRecords,
   });
+  const source = globalThis.indexedDB
+    ? { ...kept, drafts: createDrafts(indexedDbDraftStore(globalThis.indexedDB), kept) }
+    : kept;
   createRoot(root).render(
     <StrictMode>
       <App source={source} />

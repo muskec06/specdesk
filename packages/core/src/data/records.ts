@@ -125,7 +125,13 @@ export interface ListResult {
 
 export interface RecordService {
   /** Validates (DVxxx, all issues at once), applies defaults, then writes. */
-  insert(ctx: Ctx, object: string, input: Input, opts?: WriteOptions): Promise<Doc>;
+  insert(
+    ctx: Ctx,
+    object: string,
+    input: Input,
+    /** `key` becomes the id: the same one again gives the record it made (D-256). */
+    opts?: WriteOptions & { key?: string },
+  ): Promise<Doc>;
   get(ctx: Ctx, object: string, id: string): Promise<Doc | undefined>;
   /** `patch.version` must equal the stored version (optimistic locking). */
   update(
@@ -1213,6 +1219,29 @@ export function createRecordService(
       );
   }
 
+  /** The record the caller made under this key; DA020 when the key stands for anything else. */
+  async function madeBefore(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    key: string,
+  ): Promise<Doc | undefined> {
+    const object = o.def.name;
+    // Two tries at once: the second one waits for the first one's record.
+    await tx.query(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`key ${key}`}, 0))`);
+    const [row] = await tx.query<{ mine: boolean }>(sql`SELECT tenant_id = ${ctx.tenantId}
+        AND created_by IS NOT DISTINCT FROM ${ctx.userId ?? null}::uuid AS mine
+      FROM ${ref(o.table)} WHERE id = ${key}`);
+    const doc = row?.mine ? await read(tx, ctx, object, key) : undefined;
+    if (doc) return doc;
+    const [gone] = row
+      ? [row]
+      : await tx.query(sql`SELECT id FROM sd_core.audit WHERE tenant_id = ${ctx.tenantId}
+          AND app = ${app} AND object = ${object} AND record_id = ${key} LIMIT 1`);
+    if (gone) throw new DataError(object, 'DA020', 'this key made a record before');
+    return undefined;
+  }
+
   /** DA018: the record can no longer be changed; names the one that took its place. */
   async function replacedError(tx: Db, ctx: Ctx, o: ObjectInfo, by: unknown): Promise<DataError> {
     const [r] = await tx.query<{ name: string }>(
@@ -1385,6 +1414,8 @@ export function createRecordService(
     async insert(ctx, object, input, opts = {}) {
       const o = info(object);
       may(ctx, o.def, 'create');
+      const { key } = opts;
+      if (key !== undefined) checkId(object, key);
       const denied = fieldIssues(ctx, o.def, input);
       const keyed = await resolveKeys(ctx, object, o.def, input);
       const checked = validateRecord(o.def, keyed.input, 'insert', opts);
@@ -1397,7 +1428,8 @@ export function createRecordService(
       ];
       if (o.def.workflow) checked.values[o.def.workflow.field] = o.def.workflow.initial;
       return db.transaction(async (tx) => {
-        const doc = await create(tx, ctx, o, uuidv7(), checked, opts.now);
+        const made = key === undefined ? undefined : await madeBefore(tx, ctx, o, key);
+        const doc = made ?? (await create(tx, ctx, o, key ?? uuidv7(), checked, opts.now));
         return shownTo(ctx, o.def)(doc);
       });
     },

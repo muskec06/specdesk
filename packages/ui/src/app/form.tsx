@@ -40,6 +40,8 @@ import { lazyPage } from './lazy-page.js';
 import { Assignees } from './assignments.js';
 import { Comments } from './comments.js';
 import { WidgetView } from './component-view.js';
+import { useDrafts } from './offline.js';
+import { newKey } from '../model/drafts.js';
 import { CellText } from './cell-text.js';
 import { keepText } from '../model/trash.js';
 import { useApp } from './context.js';
@@ -274,7 +276,7 @@ function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) 
 
 /** Create (id undefined) or edit one record: typed widgets, errors at fields, delete, history. */
 export function FormPage({
-  def,
+  def: given,
   id,
   back,
 }: {
@@ -283,7 +285,11 @@ export function FormPage({
   /** Where the link above the title leads (default: the object's list). */
   back?: string;
 }) {
-  const { model, source, me, lang, live } = useApp();
+  const app = useApp();
+  const { source, me, lang, live } = app;
+  // Without a network a new record is still written, as a draft (faz-24/04).
+  const model = (id ? undefined : app.drafting) ?? app.model;
+  const def = model.objects.find((o) => o.name === given.name) ?? given;
   const object = def.name;
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -312,9 +318,31 @@ export function FormPage({
   const [tab, setTab] = useState(0);
   /** The record of a finished workflow the user asked to edit (D-225). */
   const [editing, setEditing] = useState<string>();
-  const dirty = Object.keys(values).length > 0;
+  const draftId = useMemo(
+    () => (id ? undefined : (new URLSearchParams(search).get('_draft') ?? undefined)),
+    [id, search],
+  );
+  const draft = useDrafts(source).find((d) => d.id === draftId);
+  /** The draft as it was opened: that is not a change yet. */
+  const opened = useRef<Record<string, unknown>>(undefined);
+  const dirty = Object.keys(values).length > 0 && values !== opened.current;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+
+  useLayoutEffect(() => {
+    if (!draft || opened.current) return;
+    opened.current = draft.values;
+    setValues(draft.values);
+    setPicked(new Map(draft.titles));
+    setIssues(draft.issues ?? []);
+  }, [draft]);
+  // It is not sent while it is open here.
+  useEffect(
+    () => (draftId === undefined ? undefined : source.drafts?.hold(draftId)),
+    [draftId, source],
+  );
+  /** The key a new record is sent under: the same as long as the same is sent. */
+  const sent = useRef({ key: '', json: '' });
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -372,9 +400,49 @@ export function FormPage({
           const v = apiValue(f.name, f.value);
           if (v !== null && !(Array.isArray(v) && v.length === 0)) input[f.name] = v;
         }
-        const created: DocLike = await source.insert(object, input);
+        const json = JSON.stringify(input);
+        if (sent.current.json !== json) sent.current = { key: draftId ?? newKey(), json };
+        const { key } = sent.current;
+        const { drafts } = source;
+        const keep = async (tried: boolean) => {
+          const shown = editable.flatMap((f) => {
+            const v = f.name in values ? values[f.name] : f.value;
+            return v === undefined || v === null ? [] : [[f.name, v] as const];
+          });
+          const title = def.title_field === undefined ? undefined : input[def.title_field];
+          await drafts!.save({
+            id: key,
+            object,
+            ...(typeof title === 'string' ? { title } : {}),
+            values: Object.fromEntries(shown),
+            titles: [...data.data!.titles, ...picked],
+            input,
+            ...(tried ? { tried } : {}),
+          });
+        };
+        /** The record, or undefined when it waits as a draft. */
+        const make = async (): Promise<DocLike | undefined> => {
+          if (app.drafting) {
+            await keep(false);
+            return undefined;
+          }
+          if (draftId !== undefined && drafts) {
+            await keep(false);
+            return drafts.send(draftId);
+          }
+          try {
+            return await source.insert(object, input, key);
+          } catch (e) {
+            const lost = e instanceof SourceError && e.unreachable;
+            if (!lost || !drafts || !model.app.offline) throw e;
+            await keep(true);
+            return undefined;
+          }
+        };
+        const created = await make();
         dirtyRef.current = false;
         setValues({});
+        if (!created) return void navigate('/_drafts', { replace: true });
         void client.invalidateQueries({ queryKey: ['list', object] });
         void navigate(`/${object}/${created.id}`, { replace: true });
       } else {

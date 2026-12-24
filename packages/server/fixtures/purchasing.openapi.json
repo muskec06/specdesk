@@ -3848,6 +3848,18 @@
           "contact"
         ],
         "summary": "Create a Contact record",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A UUID, becomes the id: the same one again answers with the record it made",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5535,6 +5547,18 @@
           "item"
         ],
         "summary": "Create a Item record",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A UUID, becomes the id: the same one again answers with the record it made",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -7366,6 +7390,18 @@
           "purchase_order"
         ],
         "summary": "Create a Purchase Order record",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A UUID, becomes the id: the same one again answers with the record it made",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -9778,6 +9814,18 @@
           "purchase_request"
         ],
         "summary": "Create a Purchase Request record",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A UUID, becomes the id: the same one again answers with the record it made",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -11668,6 +11716,18 @@
           "supplier"
         ],
         "summary": "Create a Supplier record",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A UUID, becomes the id: the same one again answers with the record it made",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {

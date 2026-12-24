@@ -26,6 +26,10 @@ export const DATA_CODES = {
     title: 'locked record',
     hint: "workflow.locked names this state: run a transition out of it, or correct the record with '_amend'",
   },
+  DA020: {
+    title: 'key used before',
+    hint: 'the record it made was deleted or is not yours; send a new Idempotency-Key',
+  },
   DA011: { title: 'value required', hint: 'give a value for the field' },
   DA012: {
     title: 'linked record not found',

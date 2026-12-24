@@ -90,8 +90,11 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
     restore: (object, id) => wrap(async () => (await records.restore(ctx, object, id)) as DocLike),
     get: (object, id) =>
       wrap(async () => (await records.get(ctx, object, id)) as DocLike | undefined),
-    insert: (object, input) =>
-      wrap(async () => (await records.insert(ctx, object, input)) as DocLike),
+    insert: (object, input, key) =>
+      wrap(
+        async () =>
+          (await records.insert(ctx, object, input, key === undefined ? {} : { key })) as DocLike,
+      ),
     update: (object, id, patch) =>
       wrap(async () => (await records.update(ctx, object, id, patch)) as DocLike),
     remove: (object, id, version) => wrap(() => records.remove(ctx, object, id, version)),

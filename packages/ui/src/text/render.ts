@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { DraftsViewModel } from '../model/drafts.js';
 import { formatSize } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import type { PublicForm } from '../model/source.js';
@@ -569,6 +570,15 @@ export function renderRepeats(vm: RepeatsViewModel): string {
     if (r.problem) lines.push(`    ! ${r.problem}`);
   }
   if (vm.rows.length && vm.canEnd) lines.push('actions: end');
+  return lines.join('\n');
+}
+
+/** Text form of the drafts on the device (faz-24/04). */
+export function renderDrafts(vm: DraftsViewModel): string {
+  const lines = [`[drafts] ${vm.title} · ${vm.rows.length}`, vm.rows.length ? vm.note : vm.empty];
+  for (const r of vm.rows)
+    lines.push(`  ${r.title} · ${r.at}`, ...r.problems.map((x) => `    ! ${x}`));
+  if (vm.rows.length) lines.push('actions: open, send, discard');
   return lines.join('\n');
 }
 

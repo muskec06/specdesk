@@ -1,6 +1,6 @@
-# Reading offline
+# Working offline
 
-Users can read what they opened before when there is no network. An app turns this on; it is
+Users can read what they opened before and write new records when there is no network. An app turns this on; it is
 off by default, because records then stay on the user's device.
 
 ```yaml
@@ -15,16 +15,34 @@ The app needs HTTPS (or localhost) and the web UI, see
 ## What the user sees
 
 Without a connection the app opens as usual with a line at the top: "Offline, as of Dec 22,
-2026, 7:56 PM. Nothing can be saved." The time is that of the oldest answer on the screen. Lists,
+2026, 7:56 PM. New records are kept as drafts; nothing else can be saved." The time is that of the oldest answer on the screen. Lists,
 records, boards, calendars, dashboards and reports show what they showed last. A list with another
 filter or a record that was not opened before is missing; the line and the empty place say so.
 
 On a weak network that neither answers nor fails, a kept answer is shown after about 6 seconds. A
 server that is only slow with one request is waited for.
 
-Buttons that save are not shown. Text typed into a form before the connection was lost stays in the
+Buttons that change a record are not shown. Text typed into a form before the connection was lost stays in the
 open form and can be saved when the server is back. The app looks for it every 10 seconds; a very
 slow answer does not count as back.
+
+## New records without a connection
+
+"New" works offline too. The record is kept on the device as a draft, listed under "Drafts" in the menu,
+and sent when the server answers. This also happens to a new record whose answer gets lost on the way.
+
+- What the server refuses, such as a value that is taken by now, stays a draft with the reason. Open it, put
+  it right and save.
+- A draft becomes one record, however often it is sent: it carries a key
+  (`Idempotency-Key`, a UUID), and the server answers the same key with the record it made. Any program can
+  use the header for `POST /<object>`.
+- The user's rights, the rules of the spec and hooks count at the time of sending; the record is created then.
+- Links can be chosen from what was opened before. Files are added after the record was sent.
+- Drafts stay for `days` and beyond, until they are sent or discarded, also when the session ends or the
+  app is upgraded. Signing out deletes them and asks first. Someone else on the same device does not see them,
+  but they are not encrypted either.
+
+Existing records cannot be changed offline.
 
 ## What is on the device
 
@@ -49,4 +67,3 @@ A device that stays without a connection cannot learn that a user lost access. I
 for `days` at most. When only the rows a role may see changed (`where` or `only: own`), a kept
 record goes when it is opened again with a connection, or after `days`.
 
-Changes cannot be made offline.

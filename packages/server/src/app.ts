@@ -876,7 +876,14 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
 
       api.post<{ Params: { object: string } }>('/:object', async (req, reply) => {
         const def = object(req.params.object);
-        const doc = await records.insert(req.ctx, def.name, bodyObject(req));
+        // The same key again answers with the record it made (D-256).
+        const key = req.headers['idempotency-key'];
+        const doc = await records.insert(
+          req.ctx,
+          def.name,
+          bodyObject(req),
+          typeof key === 'string' ? { key } : {},
+        );
         return sendDoc(reply, doc, 201);
       });
 

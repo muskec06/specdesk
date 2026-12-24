@@ -37,6 +37,7 @@ import { UndoProvider } from './undo.js';
 import { WorkPage } from './work.js';
 
 const StudioPage = lazyPage(() => import('./studio.js').then((m) => m.StudioPage));
+const DraftsPage = lazyPage(() => import('./drafts.js').then((m) => m.DraftsPage));
 const ProposalsPage = lazyPage(() => import('./proposals.js').then((m) => m.ProposalsPage));
 const IntegrationsPage = lazyPage(() =>
   import('./integrations.js').then((m) => m.IntegrationsPage),
@@ -147,6 +148,23 @@ function Root({ source }: { source: AppSource }) {
   const served = status.kind === 'in' ? status.model : undefined;
   const model = useMemo(() => (served && off ? readOnlyModel(served) : served), [served, off]);
 
+  // Drafts (faz-24/04): shown as soon as the user is known, sent as soon as the server answers.
+  const mine = status.kind === 'in' ? status.me : undefined;
+  useEffect(() => {
+    const { drafts } = source;
+    if (!mine || !drafts) return;
+    const send = () =>
+      drafts.sendAll().then((sent) => (sent ? client.invalidateQueries() : undefined));
+    const opened = drafts.open(mine);
+    if (off) return;
+    void opened.then(send);
+    // One whose answer got lost, or that came while the server was busy.
+    const id = setInterval(() => {
+      if (drafts.get().some((d) => !d.issues)) void send();
+    }, 30_000);
+    return () => clearInterval(id);
+  }, [mine, off, source, client]);
+
   // Live updates (faz-15/04b): refetch what a change touches, everything after a gap.
   const bus = useMemo(() => createLiveBus(), []);
   const signedIn = status.kind === 'in';
@@ -221,6 +239,9 @@ function Root({ source }: { source: AppSource }) {
   const state: AppState = {
     model: model ?? status.model,
     ...(offline?.off ? { offline } : {}),
+    ...(offline?.off && source.drafts && status.model.app.offline
+      ? { drafting: status.model }
+      : {}),
     source,
     me: status.me,
     demo: status.demo,
@@ -241,6 +262,7 @@ function Root({ source }: { source: AppSource }) {
     },
     signOut: async () => {
       try {
+        await source.drafts?.clear();
         await source.logout();
       } finally {
         client.clear();
@@ -274,6 +296,7 @@ function ShellRoutes() {
           <Route path="/admin/integrations" element={<IntegrationsPage />} />
           <Route path="/admin/people" element={<PeoplePage />} />
           <Route path="/_work" element={<WorkPage />} />
+          <Route path="/_drafts" element={<DraftsPage />} />
           <Route path="/_proposals" element={<ProposalsPage />} />
           <Route path="/studio/:kind/:name" element={<StudioPage />} />
           <Route path="/:object" element={<ObjectPage mode="list" />} />

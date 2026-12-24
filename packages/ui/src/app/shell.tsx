@@ -8,11 +8,12 @@ import { Button } from '../components/button.js';
 import { Avatar, Badge } from '../components/feedback.js';
 import { Icon, type UiIconName } from '../components/icon.js';
 import { BrandMark } from '../components/logo.js';
+import { Dialog } from '../components/overlays.js';
 import { LANG_NAMES, label, t } from '../i18n.js';
 import { currentHref, navGroups } from '../model/views.js';
 import { useApp } from './context.js';
 import { Bell } from './bell.js';
-import { OfflineBanner } from './offline.js';
+import { OfflineBanner, useDrafts } from './offline.js';
 import { CommandPalette } from './palette.js';
 import { reloadToUpdate, useUpdateReady } from './updates.js';
 
@@ -72,12 +73,14 @@ function Nav({ onPick }: { onPick?: () => void }) {
     (work.data?.approvals?.length ?? 0) +
     (work.data?.assignments.length ?? 0) +
     (work.data?.proposals.length ?? 0);
+  const drafts = useDrafts(source);
   const groups = navGroups(model, { lang, roles: me.roles });
   const path = useLocation().pathname;
   const current = currentHref(path, [
     '/',
     '/_work',
     '/studio',
+    '/_drafts',
     '/_proposals',
     '/admin/integrations',
     '/admin/people',
@@ -110,6 +113,7 @@ function Nav({ onPick }: { onPick?: () => void }) {
             waiting ? `${waiting}${work.data?.more ? '+' : ''}` : undefined,
           )
         : null}
+      {drafts.length ? item('/_drafts', 'inbox', t('drafts.title', lang), drafts.length) : null}
       {groups.map((g, gi) => (
         <div key={gi} className="mt-4 flex flex-col gap-0.5" role="group" aria-label={g.label}>
           {g.label ? (
@@ -139,7 +143,9 @@ const SHORTCUT = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? 
 
 /** Layout of the signed-in app: sidebar, top bar, palette (Ctrl/Cmd+K). */
 export function Shell({ children }: { children: ReactNode }) {
-  const { model, me, lang, langs, setLang, theme, setTheme, signOut } = useApp();
+  const { model, source, me, lang, langs, setLang, theme, setTheme, signOut } = useApp();
+  const drafts = useDrafts(source);
+  const [leaving, setLeaving] = useState(false);
   const nextLang = langs[(langs.indexOf(lang) + 1) % langs.length]!;
   const [palette, setPalette] = useState(false);
   const [drawer, setDrawer] = useState(false);
@@ -198,7 +204,7 @@ export function Shell({ children }: { children: ReactNode }) {
           icon="sign_out"
           aria-label={t('action.signOut', lang)}
           title={t('action.signOut', lang)}
-          onClick={() => void signOut()}
+          onClick={() => (drafts.length ? setLeaving(true) : void signOut())}
         />
       </div>
     </div>
@@ -283,6 +289,20 @@ export function Shell({ children }: { children: ReactNode }) {
         <main className="mx-auto w-full max-w-[100rem] min-w-0 flex-1 p-4 md:p-6">{children}</main>
       </div>
       <CommandPalette open={palette} onOpenChange={setPalette} />
+      <Dialog
+        open={leaving}
+        onOpenChange={setLeaving}
+        title={t('drafts.signOutTitle', lang)}
+        description={t('drafts.signOut', lang, { n: String(drafts.length) })}
+        footer={
+          <>
+            <Button onClick={() => setLeaving(false)}>{t('action.cancel', lang)}</Button>
+            <Button variant="danger" onClick={() => void signOut()}>
+              {t('action.signOut', lang)}
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

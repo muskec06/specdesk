@@ -337,6 +337,9 @@ Phase 24 (deadlines and approvals):
 - **Stand-ins**: whoever is away names a person in My work who approves and moves records on for them on
   those days, with their roles and recorded as "for Ada" (`/_stand_in`, `for` of `_transition`,
   `behalf_of` in the history). My work lists what waits for one's approval. Platform schema 19.
+- **Drafts without a network**: in apps with `offline`, a new record is kept on the device and sent when the
+  server answers; what it refuses waits with the reason. `Idempotency-Key` on `POST /<object>` makes one record
+  however often it is sent (`409 DA020` when the key stands for another).
 
 ## 0.2.0 — release candidate (not tagged yet)
 

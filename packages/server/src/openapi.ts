@@ -217,6 +217,14 @@ const IF_MATCH: Json = {
   schema: { type: 'string' },
 };
 
+const IDEMPOTENCY_KEY: Json = {
+  name: 'Idempotency-Key',
+  in: 'header',
+  required: false,
+  description: 'A UUID, becomes the id: the same one again answers with the record it made',
+  schema: { type: 'string', format: 'uuid' },
+};
+
 function listParams(o: ObjectDef): Json[] {
   const fields = queryableFields(o);
   const params: Json[] = [
@@ -420,6 +428,7 @@ function objectPaths(o: ObjectDef): [string, Json][] {
           operationId: `create_${o.name}`,
           tags: tag,
           summary: `Create a ${label} record`,
+          parameters: [IDEMPOTENCY_KEY],
           requestBody: {
             required: true,
             content: { 'application/json': { schema: ref(`${name}Input`) } },

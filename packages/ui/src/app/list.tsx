@@ -470,7 +470,7 @@ export function ViewTabs({ tabs }: { tabs: ViewTab[] }) {
 
 /** The default list of an object (D-043): filter bar, sortable table, paging; state in the URL. */
 export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string }) {
-  const { model, source, me, lang } = useApp();
+  const { model, source, me, lang, drafting } = useApp();
   const phone = usePhone();
   /** A phone shows the lesser list tools only when asked. */
   const [tools, setTools] = useState(false);
@@ -485,6 +485,9 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   const sorted = withDefaults(query, viewSort ? { sort: viewSort } : {});
   const tabs = listViews(model, object, lang);
   const canCreate = can(def, me.roles, 'create');
+  const full = drafting?.objects.find((x) => x.name === object);
+  /** Also without a network, when it is kept as a draft (faz-24/04). */
+  const canAdd = canCreate || (!!full && can(full, me.roles, 'create'));
   const [importing, setImporting] = useState(false);
   const create = () => void navigate(`/${object}/new`);
 
@@ -535,7 +538,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
 
   // `n` anywhere on the page (outside fields and dialogs) creates a record.
   useLayoutEffect(() => {
-    if (!canCreate) return;
+    if (!canAdd) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.key === 'n' || e.key === 'N') && !typing(e)) {
         e.preventDefault();
@@ -544,7 +547,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canCreate, navigate, object]);
+  }, [canAdd, navigate, object]);
 
   const all = !!vm?.rows.length && vm.rows.every((r) => selection[r.id]);
   const selectAll = (on: boolean) =>
@@ -614,7 +617,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
       <EmptyState
         lang={lang}
         action={
-          canCreate ? (
+          canAdd ? (
             <Button size="sm" variant="primary" onClick={create}>
               {t('form.new', lang, { object: label(def.label, lang) })}
             </Button>
@@ -832,7 +835,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
       <header className="flex items-center gap-2">
         <h1 className="text-xl font-semibold">{label(def.label, lang)}</h1>
         {vm ? <span className="text-sm text-muted">{vm.total}</span> : null}
-        {canCreate ? (
+        {canAdd ? (
           <Button
             className="ml-auto"
             variant="primary"

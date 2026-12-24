@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Drafts } from './drafts.js';
 import type { PatchOp } from './object-editor.js';
 import type { StudioCheck, StudioFileText, StudioPlan, StudioWriteResult } from './studio.js';
 import type { Field, I18nText, RepeatEvery, SpecModel, ThemeDef } from '@specdesk/spec/browser';
@@ -455,7 +456,8 @@ export interface DataSource {
   /** `query` is the list query language (D-031), e.g. `status=draft&sort=-order_date`. */
   list(object: string, query?: string): Promise<ListPage>;
   get(object: string, id: string): Promise<DocLike | undefined>;
-  insert(object: string, input: Record<string, unknown>): Promise<DocLike>;
+  /** `key` (a UUID): the same one again gives the record it made, not a second one (D-256). */
+  insert(object: string, input: Record<string, unknown>, key?: string): Promise<DocLike>;
   update(
     object: string,
     id: string,
@@ -677,6 +679,8 @@ export interface ImportResult {
 
 /** What the app needs beyond data: sign in and out, and the app spec. */
 export interface AppSource extends DataSource {
+  /** New records written without a network (faz-24/04); absent: they are not kept. */
+  drafts?: Drafts;
   /** Saves the user's UI language on the server (PATCH /_auth/me, D-116). */
   setLang?(lang: string): Promise<void>;
   /** Imports CSV text into an object, all or nothing (POST /<object>/_import, D-106). */
@@ -879,8 +883,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
         throw e;
       }
     },
-    async insert(object, input) {
-      return (await call<{ data: DocLike }>('POST', `/${enc(object)}`, input)).data;
+    async insert(object, input, key) {
+      const extra = key === undefined ? {} : { 'idempotency-key': key };
+      return (await call<{ data: DocLike }>('POST', `/${enc(object)}`, input, extra)).data;
     },
     async update(object, id, patch) {
       return (await call<{ data: DocLike }>('PATCH', `/${enc(object)}/${enc(id)}`, patch)).data;

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
 import { Button } from '../components/button.js';
 import { t, type Lang } from '../i18n.js';
+import type { Draft } from '../model/drafts.js';
 import type { OfflineState } from '../model/keeping.js';
 import type { AppSource } from '../model/source.js';
 import { useApp } from './context.js';
@@ -40,9 +41,17 @@ export function useOffline(source: AppSource): OfflineState | undefined {
   return useSyncExternalStore(o?.subscribe ?? never, () => o?.get());
 }
 
+const NONE: Draft[] = [];
+
+/** The user's records that wait for a network (faz-24/04). */
+export function useDrafts(source: AppSource): Draft[] {
+  const d = source.drafts;
+  return useSyncExternalStore(d?.subscribe ?? never, () => d?.get() ?? NONE);
+}
+
 /** While kept answers are shown: how old they are, and that nothing is saved (faz-18/05). */
 export function OfflineBanner() {
-  const { offline, source, lang } = useApp();
+  const { offline, drafting, source, lang } = useApp();
   const zone = useZone();
   const { pathname, search } = useLocation();
   useEffect(() => source.offline?.screen(), [source, pathname, search]);
@@ -57,7 +66,8 @@ export function OfflineBanner() {
         }).format(offline.asOf);
   return (
     <p role="status" className="bg-warning-soft px-3 py-1.5 text-center text-sm text-warning">
-      {at ? t('offline.asOf', lang, { at }) : t('offline.now', lang)} {t('offline.noSave', lang)}
+      {at ? t('offline.asOf', lang, { at }) : t('offline.now', lang)}{' '}
+      {t(drafting ? 'offline.drafts' : 'offline.noSave', lang)}
       {offline.missed ? ` ${t('offline.missed', lang)}` : null}
     </p>
   );

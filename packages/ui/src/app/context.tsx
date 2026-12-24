@@ -27,6 +27,8 @@ export interface AppState {
   demo?: DemoInfo | null;
   /** Set while kept answers are shown (faz-18/05): nothing can be saved. */
   offline?: OfflineState;
+  /** The model with its rights, set while offline when new records can be kept as drafts. */
+  drafting?: SpecModel;
   /** Live changes of records (faz-15/04b); unset when the source has none. */
   live?: LiveBus;
 }

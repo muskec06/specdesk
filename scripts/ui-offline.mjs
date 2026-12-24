@@ -187,6 +187,64 @@ try {
   await page.getByRole('button', { name: 'Sign out' }).waitFor();
   ok(true, 'an offline sign-out ends the session when the network is back');
 
+  // Drafts (faz-24/04): a new record is written offline, survives the page, and is made once.
+  const drafts = page.getByRole('link', { name: /^Drafts/ });
+  const search = async (object, text) => {
+    const r = await ctx.request.get(`${base}/api/v1/${object}?q=${encodeURIComponent(text)}`);
+    return (await r.json()).total;
+  };
+  const visit = async (object) => {
+    await page.goto(`${base}/${object}`);
+    await page.locator('main td a').first().waitFor();
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+  };
+  const write = async (object, field, text) => {
+    await page.goto(`${base}/${object}`);
+    await page.getByText('New records are kept as drafts', { exact: false }).waitFor();
+    await page.keyboard.press('n');
+    await page.getByLabel(field).fill(text);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('heading', { name: 'Drafts' }).waitFor();
+  };
+  await visit('customer');
+  await visit('ticket');
+  await ctx.setOffline(true);
+  await write('customer', /^Name/, 'Cellar Ltd');
+  await page.reload();
+  await page.getByRole('link', { name: /Cellar Ltd/ }).waitFor();
+  ok(true, 'a new record is kept as a draft, also after the page is lost');
+  // The server wants a customer for it, which nobody could know offline.
+  await write('ticket', /^Subject/, 'Written in the cellar');
+  await ctx.setOffline(false);
+  await page.getByText(/choose the customer/).waitFor({ timeout: 25_000 });
+  ok((await search('customer', 'Cellar Ltd')) === 1, 'it is sent when the network is back');
+  ok((await search('ticket', 'Written in the cellar')) === 0, 'what is refused stays a draft');
+  await page.getByRole('link', { name: /Written in the cellar/ }).click();
+  await page.getByText(/choose the customer/).waitFor();
+  await page.getByRole('combobox', { name: /^Customer/ }).click();
+  await page.keyboard.type('Cellar');
+  await page.getByRole('option', { name: /Cellar Ltd/ }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await drafts.waitFor({ state: 'detached' });
+  ok((await search('ticket', 'Written in the cellar')) === 1, 'put right, it is sent');
+
+  // The server makes the record, but its answer gets lost.
+  let lost = 0;
+  await page.route('**/api/v1/customer', async (route) => {
+    if (route.request().method() !== 'POST' || lost++) return route.fallback();
+    await route.fetch();
+    return route.abort();
+  });
+  await page.goto(`${base}/customer/new`);
+  await page.getByLabel(/^Name/).fill('Answer Lost Ltd');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('heading', { name: 'Drafts' }).waitFor();
+  await page.getByRole('button', { name: 'Send' }).click();
+  await drafts.waitFor({ state: 'detached' });
+  await page.unroute('**/api/v1/customer');
+  ok(lost > 1, 'a record whose answer was lost is sent again');
+  ok((await search('customer', 'Answer Lost Ltd')) === 1, 'and made once');
+
   // An upgrade: the open version stays until the user reloads.
   targets = [NEW];
   const text = async (r) => (await r.text()).match(/<title>(.*)<\/title>/)?.[1];

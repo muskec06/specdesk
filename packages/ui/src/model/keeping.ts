@@ -371,6 +371,17 @@ export function keepingSource(
           },
         }
       : {}),
+    // A new record can wait as a draft (D-256), so it does not wait for a network that hangs.
+    async insert(object, input, key) {
+      const answer = inner.insert(object, input, key);
+      if (key === undefined || !store) return answer;
+      try {
+        return await within(SLOW, answer);
+      } catch (e) {
+        if (!(e instanceof Late) || (await answers())) return answer;
+        throw e;
+      }
+    },
     async remove(object, id, version) {
       await inner.remove(object, id, version);
       await forget(object, id);
