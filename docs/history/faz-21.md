@@ -116,3 +116,11 @@
 - Run: `npx vitest run packages/ui/src/app/form-editor.test.tsx`; `node scripts/ui-studio.mjs`
 - Decision: D-236 (UI size: start 280, app 290, studio 80 KB)
 - Open: if the last of the three writes of a new form fails, the role stays (harmless; the next try uses it)
+
+### faz-21/05 — done (966b784)
+
+- Has: `GET /_studio/model` (server studio.ts, cli studio.ts), `useSpecModel` (ui studio-draft.tsx) in every editor; `link-rows.tsx` (`TargetSelect`, `AddLink`, `LinkRows`), picture rows, file types and sample lines; `setPlainLang`, `textMap`, `plainText` (ui object-editor.ts)
+- Next step uses: `TEXT_FORMS` and `PLAIN_INPUTS` in studio-coverage.test.ts (every typed form with its reason); studio 82 actions of 85, without an Apply before the views
+- Run: `node scripts/ui-studio.mjs`
+- Decision: D-237 (a plain text is in the app's first language), D-238 (editors choose from the saved spec)
+- Open: the field table of the object editor is wider than its card at 1280 px; no findings of step 20/06 were left

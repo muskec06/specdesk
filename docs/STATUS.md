@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01b-time-zone-screens
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-studio-look
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-21-faz-sonu.md](reports/2026-12-23-faz-21-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
 
@@ -41,7 +41,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01a-time-zone-server](steps/faz-22/01a-time-zone-server.md) | done | e83cf9c |
-| [01b-time-zone-screens](steps/faz-22/01b-time-zone-screens.md) | pending | |
+| [01b-time-zone-screens](steps/faz-22/01b-time-zone-screens.md) | done | 6fef4ec |
 | [02-studio-look](steps/faz-22/02-studio-look.md) | pending | |
 | [03-real-preview](steps/faz-22/03-real-preview.md) | pending | |
 | [04-tree-view](steps/faz-22/04-tree-view.md) | pending | |
@@ -49,6 +49,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-22-close](steps/faz-22/06-phase-22-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-22/01b — done (6fef4ec)
+
+- Has: `ui/model/clock.ts` (`clockText`, `clockValue`, `zoneCity`), `ui/app/zone.ts` (`useZone`, `ZoneContext` for pages without the app), `inZone(model, o)` (views.ts); widgets hold a time as UTC text and show it on the app's clock; `timezone` in the public form the server sends; calendar, dashboard periods, timeline, assignments, filters in the zone
+- Next step uses: nothing of it; a new time input takes `clockText`/`clockValue`, a new view `model.app.timezone`
+- Run: `node scripts/ui-zone.mjs` (browser in New York, app a day off UTC; nightly), `npx vitest run packages/ui/src/model/timezone.test.ts`
+- Decision: a URL prefill without an offset (`seen=2027-01-02T09:00`) is on the app's clock
+- Open: a date-only value for a datetime filter still means UTC midnight
 
 ### faz-22/01a — done (e83cf9c)
 
@@ -65,14 +73,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
 - Decision: D-239 (Phase 22: time zone, studio look and real preview, tree, Gantt)
 - Open: a new role is refused in whichever file is written first (one lost call per run); the agent guide has 3 of 4096 bytes left; real phone, captcha, penetration test, release answers → user
-
-### faz-21/05 — done (966b784)
-
-- Has: `GET /_studio/model` (server studio.ts, cli studio.ts), `useSpecModel` (ui studio-draft.tsx) in every editor; `link-rows.tsx` (`TargetSelect`, `AddLink`, `LinkRows`), picture rows, file types and sample lines; `setPlainLang`, `textMap`, `plainText` (ui object-editor.ts)
-- Next step uses: `TEXT_FORMS` and `PLAIN_INPUTS` in studio-coverage.test.ts (every typed form with its reason); studio 82 actions of 85, without an Apply before the views
-- Run: `node scripts/ui-studio.mjs`
-- Decision: D-237 (a plain text is in the app's first language), D-238 (editors choose from the saved spec)
-- Open: the field table of the object editor is wider than its card at 1280 px; no findings of step 20/06 were left
 
 ## Tried and dropped
 - (none)
