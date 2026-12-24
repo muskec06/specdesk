@@ -108,3 +108,11 @@
 - Run: `DATABASE_URL=postgres://... node scripts/load.mjs` (empty database, about 5 minutes)
 - Decision: D-234 (index, gap), D-235 (hook updates)
 - Open: the row count of a long list is now its main cost (about 20 ms at 100k); all screens refetch together on the first change after a quiet time (slowest answer 1.3 s at 200 people)
+
+### faz-21/04d — done (753c2c5)
+
+- Has: `app/form-editor.tsx` + `model/form-editor.ts` (`formRows`, `newFormSteps`, ops), `spec/form-fields.ts` (`formRefusal`, `neededFields`, shared by `check` and the studio), `labels` of a form, studio item `app/forms`
+- Next step uses: `useStudioDraft` and `FieldList` (`extra`); fields come from the running model, so a new object needs Apply before it can have a form (05 may lift this)
+- Run: `npx vitest run packages/ui/src/app/form-editor.test.tsx`; `node scripts/ui-studio.mjs`
+- Decision: D-236 (UI size: start 280, app 290, studio 80 KB)
+- Open: if the last of the three writes of a new form fails, the role stays (harmless; the next try uses it)
