@@ -70,3 +70,11 @@
 - Run: `node scripts/ui-gantt.mjs` (moves, a refused move, 500 bars; nightly), `npx vitest run packages/ui/src/app/gantt.test.tsx`
 - Decision: D-244; `specdesk schema views` may be 3080 characters now
 - Open: a tablet's finger scrolls, dates change on the form there; the line does not scroll by itself while a bar is drawn past its edge; app chunk 288 of 290 KB, so the next screen needs room first
+
+### faz-22/06 — done (702b4c2)
+
+- Has: eval task `plan-time`, results after phase 22 (packages/evals/results/README.md); steps of Phase 23
+- Next step uses: scripts/bundle-size.mjs (`BUDGET_KB`), app/gantt.tsx, model/tree.ts, datetime filters in core's query
+- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
+- Decision: D-245 (Phase 23: currencies, recurring records, Excel files, correcting closed records)
+- Open: an example in the schema must look like one (a run took `timezone: Europe/Istanbul` for the app's setting); real phone, captcha, penetration test, release answers → user
