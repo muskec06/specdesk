@@ -25,3 +25,11 @@
 - Run: `node scripts/ui-studio-fit.mjs` (every studio screen at 1280 px in TR and EN; nightly), `npx vitest run packages/ui/src/app/studio-names.test.tsx`
 - Decision: D-241 (names of spec keys; inputs are named by the words shown)
 - Open: a long workflow diagram is scaled to its card, so its text gets small; studio chunk 76 of 80 KB
+
+### faz-22/03a — done (9e2e049)
+
+- Has: `createSandboxes` (cli sandbox.ts: `open(model, as)`, `get(id, url)`, `close`), `sandbox`/`sandboxGet` of `StudioBackend`, `POST /_studio/sandbox` {path, ops, as?} → {id} or {lines}, `GET /_studio/sandbox/<id>/<api path>`; codes ST005 (read-only), ST006 (not kept, start again)
+- Next step uses: `createHttpSource({ baseUrl: '/api/v1/_studio/sandbox/<id>' })` is a whole `AppSource`; `/_live` is ST006 there; the asker of `studioPreview` in studio-draft.tsx shows the pause and the last picture; `UI_CSP` (server app.ts) forbids frames
+- Run: `npx vitest run packages/cli/src/sandbox.test.ts`
+- Decision: D-242; step 03 split in two, the screen in a frame of its own address
+- Open: the first picture takes 1.5–2 s (new database), later view edits reuse it; studio chunk 76 of 80 KB; hooks do not run, so fields a hook fills are empty
