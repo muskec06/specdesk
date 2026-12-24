@@ -17,3 +17,11 @@
 - Run: `node scripts/ui-zone.mjs` (browser in New York, app a day off UTC; nightly), `npx vitest run packages/ui/src/model/timezone.test.ts`
 - Decision: a URL prefill without an offset (`seen=2027-01-02T09:00`) is on the app's clock
 - Open: a date-only value for a datetime filter still means UTC midnight
+
+### faz-22/02 — done (e02d448)
+
+- Has: `studioName(group, key, lang)` (ui model/studio-names.ts); `CARD`, `STACK`, `Setting`, `Fold`, `RowButton`, `FieldNames` (app/studio-parts.tsx); folds and `BlockSetting` in page-editor.tsx; `humanize` in the spec's browser export
+- Next step uses: `StudioPreview` (studio-draft.tsx) is a card of its own below the settings; it gets `path`, the draft and `route`
+- Run: `node scripts/ui-studio-fit.mjs` (every studio screen at 1280 px in TR and EN; nightly), `npx vitest run packages/ui/src/app/studio-names.test.tsx`
+- Decision: D-241 (names of spec keys; inputs are named by the words shown)
+- Open: a long workflow diagram is scaled to its card, so its text gets small; studio chunk 76 of 80 KB
