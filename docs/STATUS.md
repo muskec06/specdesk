@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-22-close
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-24-faz-22-ara.md](reports/2026-12-24-faz-22-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
+**Next step:** 01-room-and-leftovers
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-24-faz-22-faz-sonu.md](reports/2026-12-24-faz-22-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22
 
 ## Phases
 
@@ -34,22 +34,29 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 19 | Studio | done |
 | 20 | People and daily use | done |
 | 21 | Everyday records | done |
-| 22 | Time and structure | active |
+| 22 | Time and structure | done |
+| 23 | Money and routine | active |
 
-## Phase 22 — Time and structure
+## Phase 23 — Money and routine
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01a-time-zone-server](steps/faz-22/01a-time-zone-server.md) | done | e83cf9c |
-| [01b-time-zone-screens](steps/faz-22/01b-time-zone-screens.md) | done | 6fef4ec |
-| [02-studio-look](steps/faz-22/02-studio-look.md) | done | e02d448 |
-| [03a-preview-server](steps/faz-22/03a-preview-server.md) | done | 9e2e049 |
-| [03b-preview-screen](steps/faz-22/03b-preview-screen.md) | done | f76c7a3 |
-| [04-tree-view](steps/faz-22/04-tree-view.md) | done | ecd4d03 |
-| [05-gantt-view](steps/faz-22/05-gantt-view.md) | done | c0c1452 |
-| [06-phase-22-close](steps/faz-22/06-phase-22-close.md) | pending | |
+| [01-room-and-leftovers](steps/faz-23/01-room-and-leftovers.md) | pending | |
+| [02-currencies](steps/faz-23/02-currencies.md) | pending | |
+| [03-recurring-records](steps/faz-23/03-recurring-records.md) | pending | |
+| [04-excel-files](steps/faz-23/04-excel-files.md) | pending | |
+| [05-correct-a-closed-record](steps/faz-23/05-correct-a-closed-record.md) | pending | |
+| [06-phase-23-close](steps/faz-23/06-phase-23-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-22/06 — done (702b4c2)
+
+- Has: eval task `plan-time`, results after phase 22 (packages/evals/results/README.md); steps of Phase 23
+- Next step uses: scripts/bundle-size.mjs (`BUDGET_KB`), app/gantt.tsx, model/tree.ts, datetime filters in core's query
+- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
+- Decision: D-245 (Phase 23: currencies, recurring records, Excel files, correcting closed records)
+- Open: an example in the schema must look like one (a run took `timezone: Europe/Istanbul` for the app's setting); real phone, captcha, penetration test, release answers → user
 
 ### faz-22/05 — done (c0c1452)
 
@@ -66,14 +73,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/tree.test.ts packages/ui/src/app/tree.test.tsx` (the first also nightly on PostgreSQL)
 - Decision: D-243; `specdesk schema views` may be 2990 characters now
 - Open: loops made before the view was added are missing in the tree (the list has them); app chunk 282 of 290 KB, studio 77 of 80 KB
-
-### faz-22/03b — done (f76c7a3)
-
-- Has: page `/_preview` (ui app/preview.tsx: `PreviewFrame`, `previewSource`, `recordRoute`, `ownStorage`), messages in model/preview.ts, `PreviewScreen` in studio-draft.tsx, `studioSandbox` of the source; `Home`, `Page`, `ObjectPage` moved to app/screens.tsx
-- Next step uses: a new view type goes into `ObjectPage` (screens.tsx) and is in the preview by itself; the frame reads `/<object>/@n` too
-- Run: `node scripts/ui-preview.mjs` (edit drawn before Save, roles, refused writes; nightly), `npx vitest run packages/ui/src/app/preview.test.tsx`
-- Decision: the frame draws at 1080 px, scaled to its card; one may walk inside it, a button leads back
-- Open: the preview stands below the settings, so a long page scrolls to it; a tab with an older service worker shows no preview until "Reload"; app chunk budget 280 of 290 KB, studio 77 of 80 KB
 
 ## Tried and dropped
 - (none)

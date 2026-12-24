@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 22 — Zaman ve yapı (uygulamanın saat dilimi, stüdyonun görünümü ve gerçek önizleme, ağaç ve Gantt görünümleri).
+Faz 23 — Para ve rutin (kayıt başına para birimi, tekrarlayan kayıtlar, Excel dosyaları, kapanmış kaydı düzeltme).

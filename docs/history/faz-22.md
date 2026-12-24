@@ -1,5 +1,18 @@
 # Phase 22 — Time and structure (history)
 
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01a-time-zone-server](../steps/faz-22/01a-time-zone-server.md) | done | e83cf9c |
+| [01b-time-zone-screens](../steps/faz-22/01b-time-zone-screens.md) | done | 6fef4ec |
+| [02-studio-look](../steps/faz-22/02-studio-look.md) | done | e02d448 |
+| [03a-preview-server](../steps/faz-22/03a-preview-server.md) | done | 9e2e049 |
+| [03b-preview-screen](../steps/faz-22/03b-preview-screen.md) | done | f76c7a3 |
+| [04-tree-view](../steps/faz-22/04-tree-view.md) | done | ecd4d03 |
+| [05-gantt-view](../steps/faz-22/05-gantt-view.md) | done | c0c1452 |
+| [06-phase-22-close](../steps/faz-22/06-phase-22-close.md) | done | 702b4c2 |
+
 ## Handoff notes
 
 ### faz-22/01a — done (e83cf9c)
@@ -33,3 +46,11 @@
 - Run: `npx vitest run packages/cli/src/sandbox.test.ts`
 - Decision: D-242; step 03 split in two, the screen in a frame of its own address
 - Open: the first picture takes 1.5–2 s (new database), later view edits reuse it; studio chunk 76 of 80 KB; hooks do not run, so fields a hook fills are empty
+
+### faz-22/03b — done (f76c7a3)
+
+- Has: page `/_preview` (ui app/preview.tsx: `PreviewFrame`, `previewSource`, `recordRoute`, `ownStorage`), messages in model/preview.ts, `PreviewScreen` in studio-draft.tsx, `studioSandbox` of the source; `Home`, `Page`, `ObjectPage` moved to app/screens.tsx
+- Next step uses: a new view type goes into `ObjectPage` (screens.tsx) and is in the preview by itself; the frame reads `/<object>/@n` too
+- Run: `node scripts/ui-preview.mjs` (edit drawn before Save, roles, refused writes; nightly), `npx vitest run packages/ui/src/app/preview.test.tsx`
+- Decision: the frame draws at 1080 px, scaled to its card; one may walk inside it, a button leads back
+- Open: the preview stands below the settings, so a long page scrolls to it; a tab with an older service worker shows no preview until "Reload"; app chunk budget 280 of 290 KB, studio 77 of 80 KB
