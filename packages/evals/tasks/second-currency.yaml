@@ -21,7 +21,12 @@ accept:
       op: insert
       object: deal
       values: { deal_name: Dock, amount: '10', currency: USD, deal_date: '2026-10-05' }
-  - data: { op: insert, object: deal, values: { deal_name: Pier, amount: '5' } }
+  - data:
+      {
+        op: insert,
+        object: deal,
+        values: { deal_name: Pier, amount: '5', deal_date: '2026-11-05' },
+      }
     match: 'currency=EUR'
   - render: /deal/views/by_month
     contains: ['€9.00', '€5.00']

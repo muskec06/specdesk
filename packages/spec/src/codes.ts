@@ -140,9 +140,9 @@ export const CODES = {
   },
   SD043: {
     title: 'currency missing',
-    hint: "add 'currency: <ISO 4217 code>' to app.yaml, e.g. currency: EUR",
+    hint: "add 'currency: <ISO 4217 code>' to app.yaml; if records differ, also rates (schema)",
     explain:
-      "Money fields store amounts only; the app has one currency (D-019), set in app.yaml.\nExample: 'currency: TRY'",
+      "Money fields store amounts only; the app has a main currency, set in app.yaml. Records may have their own (object key currency); sums then convert with the app's rates, without a hook.\nExample: 'currency: TRY'",
   },
   SD050: {
     title: 'currency setup is incomplete',

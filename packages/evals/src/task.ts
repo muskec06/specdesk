@@ -11,7 +11,7 @@ const check = z.union([
   z.strictObject({ db_apply: z.literal('ok') }),
   z.strictObject({
     data: z.strictObject({
-      op: z.enum(['list', 'get', 'insert', 'update', 'transition']),
+      op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'amend']),
       object: z.string(),
       /** `$<name>`: the record an earlier check saved (also inside values and query). */
       id: z.string().optional(),

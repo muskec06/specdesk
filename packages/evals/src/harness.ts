@@ -134,7 +134,7 @@ async function dataCheck(
     if (!t) return { text: `no transition ${from} -> ${to}`, error: c.expect === 'ok' };
     args['name'] = t.name;
   }
-  if (c.data.op === 'update') {
+  if (c.data.op === 'update' || c.data.op === 'amend') {
     const now = await admin('data', { op: 'get', object: c.data.object, id: args['id'] });
     args['version'] = Number(/ v(\d+)/.exec(now.text)?.[1] ?? 0);
   }

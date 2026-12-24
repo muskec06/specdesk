@@ -138,8 +138,8 @@ describe('specdesk schema', () => {
     // → 3040 for multiselect and has (faz-20/04).
     // → 3060 for the sidebar of the theme (faz-21/01b).
     // → 3160 for keep_deleted and after_restore (faz-21/02a).
-    // → 3340 for forms (faz-21/04a) → 3370 for their labels (04d) → 3460 for timezone (faz-22/01a) → 3740 for currencies (23/02a).
-    expect(r.stdout.length).toBeLessThan(3740);
+    // → 3340 for forms (faz-21/04a) → 3370 for their labels (04d) → 3460 for timezone (faz-22/01a) → 3740 for currencies (23/02a) → 3920 for repeat, rates and hidden rows (23/06).
+    expect(r.stdout.length).toBeLessThan(3920);
   });
 
   it('describes the view language on request', async () => {
@@ -161,7 +161,7 @@ describe('specdesk schema', () => {
       'ctx.fail',
     ])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(2100);
+    expect(r.stdout.length).toBeLessThan(2220); // +120 what needs no hook (23/06)
   });
 
   it('describes the workflow language on request', async () => {
@@ -169,6 +169,6 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const k of ['transitions*', 'from*', 'to*', 'roles', 'require', 'set', '$user', 'now()'])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(1200);
+    expect(r.stdout.length).toBeLessThan(1400);
   });
 });

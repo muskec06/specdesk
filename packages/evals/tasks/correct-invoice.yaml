@@ -1,0 +1,33 @@
+task: correct-invoice
+brief: |
+  We bill our customers. Add an object `invoice` for the roles sales and accountant (new) with a
+  customer (text, required), a total (money, euros) and a `status`: draft -> sent -> paid. Sales people
+  make invoices and send them, the accountant marks them as paid. An invoice that was sent or paid
+  must not be edited, but when one is wrong a sales person can make a corrected invoice in its
+  place, which starts as a draft; the wrong one stays in the books. Some customers get the same
+  invoice every month, so people must be able to have an invoice made again on a rhythm. Add a
+  report `by_customer` with the sum of the totals per customer. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 16 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: objects/invoice.yaml
+    contains: ['amend:', 'repeat: true']
+  - data:
+      op: insert
+      object: invoice
+      values: { customer: Harbour Ltd, total: '40' }
+    save: wrong
+    match: 'status=draft'
+  - data: { op: transition, object: invoice, id: $wrong, from: draft, to: sent }
+    as: sales
+  - data: { op: amend, object: invoice, id: $wrong, values: { total: '35' } }
+    as: accountant
+    expect: error
+  - data: { op: amend, object: invoice, id: $wrong, values: { total: '35' } }
+    as: sales
+    match: 'status=draft'
+  - render: /invoice/views/by_customer
+    contains: ['Harbour Ltd', '35.00']
+    absent: ['75.00', '40.00']

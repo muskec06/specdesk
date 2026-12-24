@@ -57,7 +57,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Next step uses: eval task for `amend`, `repeat`, `currency`
 - Run: `node scripts/ui-amend.mjs` (nightly), `npx vitest run packages/core/src/data/amend.test.ts packages/ui/src/app/amend.test.tsx`
 - Decision: D-250; platform schema 16; 23/04 waits, see the table: its reader and writer are on `wip/04-excel-files`, not wired or tested
-- Open: lists still show replaced records, marked; links from other records keep pointing at the old one; the wip branch must use DA019 and D-251
+- Open: lists still show replaced records, marked; links from other records keep pointing at the old one; the wip branch must use DA019 and D-252
 
 ### faz-23/03 — done (f98fd0a)
 

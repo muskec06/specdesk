@@ -57,8 +57,9 @@ export function schemaSummary(): string {
     'layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)',
     `app.yaml: ${keys(appSchema)}`,
     'app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC)',
-    'app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)',
+    'app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)',
     'app.yaml keep_deleted: <days until deleted records go; default never>',
+    'object repeat: true: people set a rhythm (days, weeks, months, years) on a record and the platform makes the copies; no job needed',
     'app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks}}; no links, tables, unique',
     'app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)',
     `object file: ${keys(objectSchema)}`,
@@ -72,7 +73,7 @@ export function schemaSummary(): string {
     `text format: ${TEXT_FORMATS.join('|')}; title_field: shown for a record in links and titles; search: [fields] for q=`,
     'label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... (a wrong name lists all); sample: [values] for demo data',
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
-    `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops, only: own, where: <filter>} (own: rows they created); roles from app.yaml if declared; a field's read, write: [roles] limit it further`,
+    `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops, only: own, where: <filter>} (own: rows they created; both also hide the other rows); roles from app.yaml if declared; a field's read, write: [roles] limit it further`,
     'links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save',
     'views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow',
     'hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks',
@@ -113,7 +114,8 @@ export function workflowSummary(): string {
     '  initial: default = field default, else first option; final: default = states with no way out',
     `  transitions: {<name>: {${keys(transitionSchema)}}}`,
     '  from: state | [states]; roles: default = roles with update permission',
-    '  amend: {from: states (default final), roles}: a corrected copy replaces a closed record',
+    '  amend: {from: states (default final), roles}: a corrected copy replaces a closed record, which runs no save hook then and leaves the reports',
+    '  a state locks nothing: refuse changes in a before_save hook (prev, ctx.transition), not with permissions where, which hides the record',
     '  if: boolean expression; require: [fields] (table: a row); set: {field: expression}',
     '  expressions: as computed, plus $user (acting user id) and now()',
     '  notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped',
@@ -127,6 +129,7 @@ export function workflowSummary(): string {
 /** What a hook function can call: `specdesk schema hooks` (faz-17/04c1). */
 export function hooksSummary(): string {
   return [
+    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), computed, fetch; schema workflow: states, corrected copies (amend)',
     'object key hooks: {before_save|after_save|before_delete|after_delete|after_restore: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
     "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",
     '  export function <name>(ctx: HookContext, doc: HookDoc, prev?: HookDoc): void | Promise<void>',

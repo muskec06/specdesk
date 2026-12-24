@@ -470,3 +470,35 @@ the brief asked for, and reads like the file. It now says `<IANA name, e.g. Asia
 in the schema must look like an example. Two runs of `plan-time` made the state a workflow nobody
 had asked for; the brief allows it. Errors in `choices-order`: `multiple: true` on a select, and
 `[has]` without quotes in a one-line map.
+
+## 2026-12-24 — after phase 23 (faz-23/06)
+
+New since the last run: currencies per record with rates, `repeat`, `workflow.amend`. Same prompts,
+limits and token measure. New tasks: `second-currency` (amounts in two currencies, summed in one) and
+`correct-invoice` (a workflow, a corrected copy of a closed record, records that come back). Two
+earlier tasks that read the workflow and hook texts ran again. Cells: calls / tool errors / tokens.
+File: `2026-12-24-haiku-subagent-phase23.jsonl` (rounds 3 and 4 after the first change of the texts,
+5 and 6 after the second).
+
+| Haiku, task | faz-22/06 | faz-23/06 |
+| --- | --- | --- |
+| hook-rule | pass 7 / 1 / 13.1k | pass 8 / 1 / 13.4k |
+| workflow-notify | pass 11 / 3 / 18.4k | pass 11 / 2 / 18.5k |
+| second-currency (new), first texts | | pass 14 / 4 / 22.9k, FAIL 13 / 1 / 25.8k |
+| after the first change | | pass 12 / 0 / 21.7k, FAIL 14 / 4 / 33.7k |
+| after the second | | pass 13 / 2 / 25.4k, pass 11 / 1 / 28.8k |
+| correct-invoice (new), first texts | | FAIL 15 / 6 / 49.0k, FAIL 13 / 3 / 36.4k |
+| after the first change | | pass 15 / 3 / 33.1k, FAIL 10 / 4 / 24.0k |
+| after the second | | pass 14 / 6 / 35.1k, pass 14 / 4 / 35.7k |
+
+Four of the five failed runs built with a hook or a job what the platform does itself. Three had read
+`schema hooks` or `schema workflow` but never the schema without a topic; `repeat` was only a name in a
+list of keys there, which one run said in its answer. Now `repeat` has a line of its own, `schema
+hooks` starts with what needs no hook, and the hint of a missing currency (SD043) names rates. The fifth
+wanted sent invoices closed to changes and wrote `where: status=draft` in the permissions, which hides
+them from the role altogether; the schema now says so. Every run that locked them needed a hook: locked
+states are planned (faz-24/03).
+
+Round 5 of `second-currency` was scored twice: the check inserted a deal without its date, which the
+brief never asked for. The check now gives the date. Two runs made one call to a tool outside the
+bridge, and one wrote its YAML with a shell script; none of it changed an app.

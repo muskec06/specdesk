@@ -1,5 +1,5 @@
 app.yaml:1 SD043 app has money fields (e.g. in 'order') but no currency
-  hint: add 'currency: <ISO 4217 code>' to app.yaml, e.g. currency: EUR
+  hint: add 'currency: <ISO 4217 code>' to app.yaml; if records differ, also rates (schema)
 objects/memo.yaml:2 SD035 unbalanced braces in 'M-{####'
   hint: tokens: {YYYY} {YY} {MM} {DD} {####} or {<field>}, e.g. "PO-{YYYY}-{####}"
 objects/memo.yaml:3 SD041 title field 'subject' not found

@@ -13,10 +13,10 @@ the database, REST API and UI: never hand-write tables, routes or screens.
 - hooks/<object>.ts: exported functions named in the spec; hooks/_jobs.ts, hooks/_shared.ts
 
 ## Loop
-1. scaffold or read: schema, objects
+1. read schema (what needs no hook), objects
 2. edit: spec_patch for small changes, spec_write for whole files (empty yaml deletes one),
    hook_write for hooks. A new app has a sample `note` object: change it, or delete
-   objects/note.yaml first (its view and menu entry go too; it names the first roles)
+   objects/note.yaml first (view and menu entry go too; it names the roles)
 3. every write answers with check; fix `file:line CODE message` lines first
 4. db_plan / db_apply, then data and render to see the result
 5. explain <CODE> if unclear

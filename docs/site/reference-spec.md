@@ -11,8 +11,9 @@ specdesk spec v0 (* = required)
 layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)
 app.yaml: app*, label, description, roles, use, currency, currencies, rates, timezone, languages, company, theme, offline, keep_deleted, jobs, webhooks, forms
 app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC)
-app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
+app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
 app.yaml keep_deleted: <days until deleted records go; default never>
+object repeat: true: people set a rhythm (days, weeks, months, years) on a record and the platform makes the copies; no job needed
 app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks}}; no links, tables, unique
 app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)
 object file: object*, label, description, icon, naming, title_field, renamed_from, currency, fields*, permissions, hooks, workflow, comments, repeat, search
@@ -38,7 +39,7 @@ computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), rou
 text format: email|phone|url; title_field: shown for a record in links and titles; search: [fields] for q=
 label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... (a wrong name lists all); sample: [values] for demo data
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
-permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created); roles from app.yaml if declared; a field's read, write: [roles] limit it further
+permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created; both also hide the other rows); roles from app.yaml if declared; a field's read, write: [roles] limit it further
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save
 views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
 hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks
@@ -84,7 +85,8 @@ object key workflow: field*, initial, final, transitions*, amend
   initial: default = field default, else first option; final: default = states with no way out
   transitions: {<name>: {from*, to*, label, roles, if, require, set, hook, notify}}
   from: state | [states]; roles: default = roles with update permission
-  amend: {from: states (default final), roles}: a corrected copy replaces a closed record
+  amend: {from: states (default final), roles}: a corrected copy replaces a closed record, which runs no save hook then and leaves the reports
+  a state locks nothing: refuse changes in a before_save hook (prev, ctx.transition), not with permissions where, which hides the record
   if: boolean expression; require: [fields] (table: a row); set: {field: expression}
   expressions: as computed, plus $user (acting user id) and now()
   notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped
