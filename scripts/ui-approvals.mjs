@@ -2,12 +2,12 @@
 /**
  * Approval by two people in a real browser (faz-24/03b, nightly): a large purchase order waits for
  * the second approver, a change takes the first approval back, and a stand-in approves for somebody
- * who is away (faz-24/03c). Axe and pictures in light and
+ * who is away (faz-24/03c), and the orders in another calendar (faz-24/05). Axe and pictures in light and
  * dark at desktop and phone width go to approvals-out/. Needs `pnpm -s build` and build:app first.
  * Usage: node scripts/ui-approvals.mjs [port]
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -207,6 +207,22 @@ try {
   await dia.page.getByText(/locked in its state/).waitFor();
   const history = (await bea.api('GET', `${there}/_timeline`)).body;
   must(JSON.stringify(history).includes('"behalf_of"'), 'on whose behalf is not recorded');
+
+  step('an address of the calendar shows the orders to another program until it is taken back');
+  const cal = bea.page;
+  await cal.goto(`${base}/purchase_order/views/schedule`);
+  await cal.getByRole('button', { name: 'Subscribe' }).click();
+  await cal.getByRole('button', { name: 'Make address' }).click();
+  const address = await cal.getByRole('textbox', { name: 'Address' }).inputValue();
+  await cal.getByText('not used yet').waitFor();
+  await look('calendar', cal);
+  // Without the person's cookie, as a calendar program asks.
+  const feed = await (await fetch(address)).text();
+  must(feed.split('BEGIN:VEVENT').length === 3, `two orders in the calendar: ${feed}`);
+  writeFileSync(`${out}/calendar.ics`, feed);
+  await cal.getByRole('button', { name: /^Take back/ }).click();
+  await cal.getByText('Your addresses').waitFor({ state: 'detached' });
+  must((await fetch(address)).status === 404, 'the address still answers');
   must(!problems.length, `errors on the page: ${problems.join('; ')}`);
   step('ok');
 } finally {

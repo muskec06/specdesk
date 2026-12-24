@@ -306,6 +306,19 @@ CREATE TABLE IF NOT EXISTS sd_core.stand_ins (
   PRIMARY KEY (tenant_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS stand_ins_by_idx ON sd_core.stand_ins (tenant_id, stand_in_id);
+CREATE TABLE IF NOT EXISTS sd_core.calendar_feeds (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  view text NOT NULL,
+  query text NOT NULL,
+  key_hash text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_read_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS calendar_feeds_user_idx ON sd_core.calendar_feeds (tenant_id, user_id);
 CREATE TABLE IF NOT EXISTS sd_core.reminders (
   tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
   app text NOT NULL,
@@ -323,10 +336,11 @@ CREATE TABLE IF NOT EXISTS sd_core.reminders (
  * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a); 9: assignments (faz-15/02a); 10: proposals and agent keys (faz-15/05a); 11: list views (faz-16/03a);
  * 12: deactivated members and password links (faz-20/02a);
  * 13: audit of restores (faz-21/02a); 14: report emails (faz-21/03);
- * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c). Raise it with every change to
+ * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c);
+ * 20: calendar addresses (faz-24/05). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 19;
+export const PLATFORM_SCHEMA_VERSION = 20;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

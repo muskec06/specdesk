@@ -39,6 +39,10 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | DELETE | `/api/v1/_views/default` | Back to the spec's list view for an object |
 | GET | `/api/v1/_notifications` | Your notifications, unread first, newest first |
 | GET | `/api/v1/_search` | Search every object you may read (faz-16/02); best title matches first |
+| GET | `/api/v1/_calendars` | Your calendar addresses for other programs, without their keys |
+| POST | `/api/v1/_calendars` | Make an address of a calendar view that a calendar program can subscribe to |
+| DELETE | `/api/v1/_calendars/{id}` | Take a calendar address back |
+| GET | `/api/v1/_calendar.ics` | The calendar of an address as iCalendar (RFC 5545), with the rights its person has now |
 | GET | `/api/v1/_report_mails` | Your reports by email (only with a mail server) |
 | POST | `/api/v1/_report_mails` | Get a report by email; the same report and filter again changes it |
 | DELETE | `/api/v1/_report_mails/{id}` | Stop a report email |

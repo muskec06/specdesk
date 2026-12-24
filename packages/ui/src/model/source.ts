@@ -550,6 +550,15 @@ export interface DataSource {
   reportMails?(): Promise<ReportMailItem[]>;
   saveReportMail?(input: ReportMailInput): Promise<ReportMailItem>;
   removeReportMail?(id: string): Promise<void>;
+  /** The user's calendar addresses for other programs (faz-24/05); absent: not offered. */
+  calendars?(): Promise<CalendarAddress[]>;
+  /** `path` holds the key and is given only this once. */
+  addCalendar?(input: {
+    object: string;
+    view: string;
+    query: string;
+  }): Promise<CalendarAddress & { path: string }>;
+  removeCalendar?(id: string): Promise<void>;
   /** The records of an object that come back (faz-23/03), soonest first. */
   repeats?(object: string): Promise<RepeatItem[]>;
   repeat?(object: string, id: string): Promise<RepeatItem | null>;
@@ -563,6 +572,16 @@ export interface DataSource {
   /** Makes a filter the caller's default list view (faz-16/03a); absent: no defaults. */
   setDefaultFilter?(id: string): Promise<SavedFilter>;
   clearDefaultFilter?(object: string): Promise<void>;
+}
+
+export interface CalendarAddress {
+  id: string;
+  object: string;
+  view: string;
+  query: string;
+  created_at: string;
+  /** To the hour; null: no program asked for it yet. */
+  last_read_at: string | null;
 }
 
 export interface ReportMailInput {
@@ -1108,6 +1127,12 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async setLang(lang) {
       await call('PATCH', '/_auth/me', { lang });
+    },
+    calendars: async () => (await call<{ data: CalendarAddress[] }>('GET', '/_calendars')).data,
+    addCalendar: async (input) =>
+      (await call<{ data: CalendarAddress & { path: string } }>('POST', '/_calendars', input)).data,
+    async removeCalendar(id) {
+      await call('DELETE', `/_calendars/${enc(id)}`);
     },
     reportMails: async () => (await call<{ data: ReportMailItem[] }>('GET', '/_report_mails')).data,
     saveReportMail: async (input) =>

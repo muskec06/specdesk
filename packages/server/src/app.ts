@@ -15,6 +15,7 @@ import {
   createComments,
   createAssignments,
   createProposals,
+  createCalendarFeeds,
   createStandIns,
   myApprovals,
   myWork,
@@ -56,7 +57,15 @@ import { localDate, modelFor, type ObjectDef, type SpecModel } from '@specdesk/s
 import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import { formRoutes, type FormLimits } from './forms.js';
+import {
+  FEED_ENTRIES,
+  calendarFeedRoutes,
+  feedEntries,
+  feedQueries,
+  labelOf,
+  toIcs,
+} from './calendar-feeds.js';
+import { addressKey, formRoutes, type FormLimits } from './forms.js';
 import { LOGIN_LIMIT, LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie, signedIn } from './auth.js';
 import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
 import { RequestMetrics, metricsRoute, type MetricsOptions } from './metrics.js';
@@ -762,6 +771,48 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         if (Array.isArray(r)) throw new QueryError(r);
         return r;
       };
+      // Calendars for other programs (faz-24/05); a demo gives out no lasting keys.
+      if (!opts.demo)
+        calendarFeedRoutes(api, createCalendarFeeds(db, model.app.name), {
+          rates,
+          address: (req) => addressKey(req.ip),
+          empty: () => toIcs(labelOf(model.app.label, 'en'), []),
+          read: async (ctx, f, req) => {
+            const def = seenObject(ctx, f.object);
+            const view = modelFor(model, ctx.roles).views?.find(
+              (v) => v.object === def.name && v.name === f.view,
+            );
+            if (view?.type !== 'calendar')
+              throw new ApiError(
+                `${def.name}.${f.view}`,
+                'AP003',
+                `no calendar '${f.view}' on ${def.name}`,
+              );
+            const rows = new Map<string, Doc>();
+            for (const q of feedQueries(def, view, f.query, model.app.timezone)) {
+              const parsed = parseQuery(def, new URLSearchParams(q), ctx);
+              if (Array.isArray(parsed)) throw new QueryError(parsed);
+              for (let offset = 0; rows.size < FEED_ENTRIES; offset += LIST_LIMIT.max) {
+                const page = await records.list(ctx, def.name, {
+                  ...parsed,
+                  limit: LIST_LIMIT.max,
+                  offset,
+                });
+                for (const d of page.rows) if (rows.size < FEED_ENTRIES) rows.set(d.id, d);
+                if (page.rows.length < LIST_LIMIT.max) break;
+              }
+            }
+            const lang = f.lang ?? 'en';
+            return toIcs(
+              `${labelOf(model.app.label, lang)} · ${labelOf(view.label, lang)}`,
+              feedEntries(def, view, [...rows.values()], {
+                app: model.app.name,
+                zone: model.app.timezone,
+                url: (id) => `${req.protocol}://${req.host}/${def.name}/${id}`,
+              }),
+            );
+          },
+        });
       if (opts.emailOutbox) reportMailRoutes(api, createReportMails(db, model.app), report);
       api.get<{ Params: { object: string; view: string } }>(
         '/_reports/:object/:view',

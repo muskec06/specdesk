@@ -96,6 +96,8 @@ export const PUBLIC_ROUTES = new Set([
   '/_auth/link',
   '/_auth/password',
   '/_forms/:name',
+  // Its key is in the address (faz-24/05).
+  '/_calendar.ics',
 ]);
 
 /** /_auth routes: login, logout, me and API keys (D-039). */

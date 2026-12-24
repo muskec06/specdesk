@@ -18,6 +18,7 @@ import {
 import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
 import { markColor } from './charts.js';
+import { CalendarFeedButton } from './calendar-feed.js';
 import { useApp } from './context.js';
 import { FilterBar, ViewTabs } from './list.js';
 import { usePhone } from './phone.js';
@@ -25,6 +26,13 @@ import { usePhone } from './phone.js';
 const errorText = (e: unknown): string => {
   const i = e instanceof SourceError ? e.issues[0] : undefined;
   return i ? `${i.code} ${i.message}` : e instanceof Error ? e.message : String(e);
+};
+
+/** The filters of the address, without the month shown. */
+const filterOnly = (query: string): string => {
+  const p = new URLSearchParams(query);
+  for (const k of [...p.keys()]) if (k.startsWith('_')) p.delete(k);
+  return p.toString();
 };
 
 /** A record moved with the keyboard: its day before and where it would land. */
@@ -36,7 +44,7 @@ type Lifted = { id: string; from: string; to: string };
  * week, Space drops, Escape cancels), and a create link per day that pre-fills the date.
  */
 export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
-  const { model, source, me, lang } = useApp();
+  const { model, source, me, lang, demo, offline } = useApp();
   const object = def.name;
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -260,7 +268,10 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-semibold">{label(def.label, lang)}</h1>
         <span className="text-sm text-muted">{vm.label}</span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          {source.addCalendar && !demo && !offline ? (
+            <CalendarFeedButton object={object} view={view} query={filterOnly(query)} />
+          ) : null}
           <Button
             size="sm"
             variant="ghost"

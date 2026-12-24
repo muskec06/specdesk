@@ -257,6 +257,22 @@ On those days that person may run workflow transitions for them:
   person they stood in for.
 - Notices of transitions go to the stand-in too, and My work lists what waits for the person away.
 
+## Calendars in other programs
+
+"Subscribe" on a calendar view makes an address that Google Calendar, Outlook or Apple Calendar can follow
+(`POST /_calendars { object, view, query? }`). The filters of the screen go along.
+
+- It shows what its person may read at that moment, from 90 days ago to 400 days ahead, 1000 entries at most.
+  A lost role or a closed account empties it; "Take back" in the same window ends it at once.
+- It is read only: an entry changed in the calendar program changes nothing here.
+- Records keep their entry when they move. Days stay whole days; times are moments, shown in the zone of the
+  calendar program.
+- The address holds a secret key, shown once and kept as a hash. Whoever has the address sees the calendar.
+  specdesk leaves it out of its log; a proxy in front that logs whole addresses should leave out the query
+  of `/api/v1/_calendar.ics`.
+- Programs ask when they like (Google every few hours); an address answers 60 times an hour. It needs a
+  server the program can reach, and a demo gives out none. A person has 20 addresses at most.
+
 ## Hooks
 
 Hooks are TypeScript functions in `hooks/<object>.ts`, bound by event

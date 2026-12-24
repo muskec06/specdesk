@@ -52,9 +52,21 @@ it('takes back a delete from the form', async () => {
   expect(src.writes).toEqual(['remove item i1 1', 'restore item i1']);
   expect((await screen.findByRole('link', { name: 'Open' })).getAttribute('href')).toBe('/item/i1');
   expect(await screen.findAllByText('C-1')).toBeTruthy();
-  // It goes when the user leaves the screen.
+  // While the record is on its way, the page from before the delete does not show: its version is old.
+  const get = src.get.bind(src);
+  let answer = () => {};
+  const waits = new Promise<void>((done) => (answer = done));
+  src.get = (...a) => waits.then(() => get(...a));
   await click('Open', 'link');
+  // The notice goes when the user leaves the screen.
   await waitFor(() => expect(screen.queryByText('Item 1 is back.')).toBeNull());
+  expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  answer();
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  const again = await screen.findByRole('dialog');
+  await userEvent.click(within(again).getByRole('button', { name: 'Delete' }));
+  expect(await screen.findByText('Item 1 was deleted.')).toBeTruthy();
+  expect(src.writes.at(-1)).toBe('remove item i1 2');
 });
 
 it('offers Undo after a delete beside a list, and answers where the user is by then', async () => {

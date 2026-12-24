@@ -2052,6 +2052,191 @@
         }
       }
     },
+    "/_calendars": {
+      "get": {
+        "operationId": "list_calendars",
+        "tags": [
+          "work"
+        ],
+        "summary": "Your calendar addresses for other programs, without their keys",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_calendar",
+        "tags": [
+          "work"
+        ],
+        "summary": "Make an address of a calendar view that a calendar program can subscribe to",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "object",
+                  "view"
+                ],
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "view": {
+                    "type": "string",
+                    "description": "a calendar view"
+                  },
+                  "query": {
+                    "type": "string",
+                    "description": "filters, as in the address of the screen"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made; `path` holds the key and is given only now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "20 at most (PL039)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/_calendars/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "delete": {
+        "operationId": "delete_calendar",
+        "tags": [
+          "work"
+        ],
+        "summary": "Take a calendar address back",
+        "responses": {
+          "204": {
+            "description": "Taken back"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/_calendar.ics": {
+      "get": {
+        "operationId": "read_calendar",
+        "tags": [
+          "work"
+        ],
+        "summary": "The calendar of an address as iCalendar (RFC 5545), with the rights its person has now",
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "iCalendar",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such address, or it was taken back"
+          },
+          "429": {
+            "description": "Asked for too often"
+          }
+        }
+      }
+    },
     "/_report_mails": {
       "get": {
         "operationId": "list_report_mails",

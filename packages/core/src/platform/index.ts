@@ -44,4 +44,11 @@ export {
   type Person,
   type PersonStatus,
 } from './people.js';
+export {
+  CALENDAR_FEEDS_MAX,
+  createCalendarFeeds,
+  type CalendarFeed,
+  type CalendarFeeds,
+  type OpenFeed,
+} from './calendar-feeds.js';
 export { createRateStore, type RateStore } from './limits.js';

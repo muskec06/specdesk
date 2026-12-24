@@ -67,6 +67,8 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       for (const r of items)
         try {
           await source.restore!(object, r.id);
+          // Coming back made a new version: the page kept from before must not be opened again.
+          client.removeQueries({ queryKey: ['form', object, r.id], type: 'inactive' });
           back.push(r);
         } catch (e) {
           const lines = restoreProblems(objectDef(model, object), e, lang);

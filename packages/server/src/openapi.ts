@@ -1401,6 +1401,59 @@ const NOTIFICATION_PATHS: Json = {
       },
     },
   },
+  '/_calendars': {
+    get: {
+      operationId: 'list_calendars',
+      tags: ['work'],
+      summary: 'Your calendar addresses for other programs, without their keys',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+    post: {
+      operationId: 'create_calendar',
+      tags: ['work'],
+      summary: 'Make an address of a calendar view that a calendar program can subscribe to',
+      requestBody: bodyOf(
+        {
+          object: { type: 'string' },
+          view: { type: 'string', description: 'a calendar view' },
+          query: { type: 'string', description: 'filters, as in the address of the screen' },
+        },
+        ['object', 'view'],
+      ),
+      responses: {
+        '201': json({ type: 'object' }, 'Made; `path` holds the key and is given only now'),
+        ...ERRORS,
+        '409': errorResponse('20 at most (PL039)'),
+      },
+    },
+  },
+  '/_calendars/{id}': {
+    parameters: [ID_PARAM],
+    delete: {
+      operationId: 'delete_calendar',
+      tags: ['work'],
+      summary: 'Take a calendar address back',
+      responses: { '204': { description: 'Taken back' }, ...ERRORS },
+    },
+  },
+  '/_calendar.ics': {
+    get: {
+      operationId: 'read_calendar',
+      tags: ['work'],
+      summary:
+        'The calendar of an address as iCalendar (RFC 5545), with the rights its person has now',
+      security: [],
+      parameters: [{ name: 'key', in: 'query', required: true, schema: { type: 'string' } }],
+      responses: {
+        '200': {
+          description: 'iCalendar',
+          content: { 'text/calendar': { schema: { type: 'string' } } },
+        },
+        '404': { description: 'No such address, or it was taken back' },
+        '429': { description: 'Asked for too often' },
+      },
+    },
+  },
   '/_report_mails': {
     get: {
       operationId: 'list_report_mails',

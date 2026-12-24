@@ -151,6 +151,8 @@ export const PLATFORM_CODES = {
     title: 'stand-in refused',
     hint: "name an active member and the days: { user, from, to } as 'YYYY-MM-DD'",
   },
+  PL039: { title: 'too many calendar addresses', hint: 'take one back you no longer use' },
+  PL040: { title: 'calendar address not found', hint: 'list yours (GET /_calendars)' },
   PL037: {
     title: 'cannot repeat like this',
     hint: 'an object allows it with repeat: true; the next day is tomorrow or later',

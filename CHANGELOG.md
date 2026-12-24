@@ -340,6 +340,9 @@ Phase 24 (deadlines and approvals):
 - **Drafts without a network**: in apps with `offline`, a new record is kept on the device and sent when the
   server answers; what it refuses waits with the reason. `Idempotency-Key` on `POST /<object>` makes one record
   however often it is sent (`409 DA020` when the key stands for another).
+- **Calendars in other programs**: "Subscribe" on a calendar view makes an address that Google Calendar,
+  Outlook or Apple Calendar can follow (`/_calendars`, `/_calendar.ics`): what its person may read at that
+  moment, read only, taken back in one step. Platform schema 20.
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -411,6 +414,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 17 | Phase 24 (unreleased) | reminders sent, once per record, rule and date |
 | 18 | Phase 24 (unreleased) | approvals given by several people, and their entries in the audit log |
 | 19 | Phase 24 (unreleased) | stand-ins; on whose behalf something was done |
+| 20 | Phase 24 (unreleased) | addresses of calendars for other programs |
 
 ## 0.1.0 — 2026-12-15
 
