@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+
+// Tests write apps and databases to the temporary folder: one folder per run, gone after it.
+const tmp = mkdtempSync(join(tmpdir(), 'specdesk-tests-'));
+process.env['TMPDIR'] = tmp;
+process.once('exit', () => rmSync(tmp, { recursive: true, force: true }));
 
 export default defineConfig({
   test: {
