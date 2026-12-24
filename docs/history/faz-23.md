@@ -45,3 +45,11 @@
 - Run: `npx vitest run packages/core/src/data/repeats.test.ts packages/ui/src/app/repeat.test.tsx`
 - Decision: D-249 (rhythm set per record by a person, days counted from the first, refusals stay due)
 - Open: PL037 is one code for every bad rhythm; a run makes 60 copies of one record at most
+
+### faz-23/05 — done (f1f5169)
+
+- Has: `workflow.amend: { from, roles }`; fields `amends`, `replaced_by`; `records.amend` in core (DA017, DA018, DV026), `POST /<object>/<id>/_amend`, MCP `data` op `amend` (a proposal on real data); Correct button and links in app/form.tsx, studio setting; `currentOnly` in spec filter.ts leaves replaced records out of reports, tiles, boards, calendars and link pickers; purchase orders of the example can be corrected
+- Next step uses: eval task for `amend`, `repeat`, `currency`
+- Run: `node scripts/ui-amend.mjs` (nightly), `npx vitest run packages/core/src/data/amend.test.ts packages/ui/src/app/amend.test.tsx`
+- Decision: D-250; platform schema 16; 23/04 waits, see the table: its reader and writer are on `wip/04-excel-files`, not wired or tested
+- Open: lists still show replaced records, marked; links from other records keep pointing at the old one; the wip branch must use DA019 and D-252
