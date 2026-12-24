@@ -95,6 +95,8 @@ export type Input = Record<string, unknown>;
 export interface ListResult {
   rows: Doc[];
   total: number;
+  /** Of a level of a tree: how many of the records stand under each row that has some. */
+  children?: Record<string, number>;
 }
 
 export interface RecordService {
@@ -1031,6 +1033,43 @@ export function createRecordService(
   }
 
   /**
+   * No record stands under itself (DV025). Changes of one tree wait for each other, so two people
+   * cannot close a loop together; deleted records count, so bringing one back is always fine. A
+   * new record cannot close one: nothing links to it yet.
+   */
+  async function checkTree(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    id: string,
+    values: Record<string, unknown>,
+    before: Doc | undefined,
+  ): Promise<void> {
+    for (const f of o.def.fields) {
+      const parent = f.tree ? values[f.name] : undefined;
+      if (typeof parent !== 'string' || parent === before?.[f.name]) continue;
+      const lock = `tree ${app} ${o.def.name}.${f.name} ${ctx.tenantId}`;
+      await tx.query(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`);
+      const up = ident(f.name);
+      // UNION, not UNION ALL: loops from before the tree view end the walk.
+      const [loop] = await tx.query(sql`WITH RECURSIVE above(id) AS (
+          SELECT ${parent}::uuid
+          UNION
+          SELECT r.${up} FROM ${ref(o.table)} r JOIN above a ON r.id = a.id
+          WHERE r.${up} IS NOT NULL AND r.tenant_id = ${ctx.tenantId}
+        ) SELECT id FROM above WHERE id = ${id}`);
+      if (loop)
+        throw new ValidationError([
+          {
+            target: `${o.def.name}.${f.name}`,
+            code: 'DV025',
+            message: `'${f.name}' would put the record under itself`,
+          },
+        ]);
+    }
+  }
+
+  /**
    * The write half of an update (and of a transition): fetch, compute, hooks, UPDATE with
    * the version check, child rows, audit, after_save.
    */
@@ -1055,6 +1094,7 @@ export function createRecordService(
         await beforeSave(tx, ctx, o.def, values, before, now, `transition:${transition}`);
       await beforeSave(tx, ctx, o.def, values, before, now);
     }
+    await checkTree(tx, ctx, o, id, values, before);
     const { cols, children } = split(object, o, values);
     const sets = [
       ...cols.map(([k, v]) => sql`${ident(k)} = ${stored(v)}`),
@@ -1394,6 +1434,26 @@ export function createRecordService(
           throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
         where.push(condition(c, o.table.columns.find((x) => x.name === c.field)?.type ?? 'text'));
       }
+      // A copy: a fragment is read when the query runs.
+      const shownWhere = [...where];
+      if (query.tree) {
+        const { field, under } = query.tree;
+        if (!def.fields.some((f) => f.name === field && f.tree))
+          throw new DataError(
+            `${object}.${field}`,
+            'DA005',
+            `'${field}' is not the parent of a tree view`,
+          );
+        if (under !== undefined) checkId(object, under);
+        const up = sql`${ref(o.table)}.${ident(field)}`;
+        // Inside, the plain column names of the conditions are those of the record above.
+        where.push(
+          under === undefined
+            ? sql`NOT EXISTS (SELECT 1 FROM ${ref(o.table)} above
+                WHERE above.id = ${up} AND ${join(shownWhere, ' AND ')})`
+            : sql`${ident(field)} = ${under}`,
+        );
+      }
       const sorts = query.sort
         ? [query.sort].flat()
         : [{ field: query.deleted ? 'updated_at' : 'created_at', dir: 'desc' as const }];
@@ -1435,7 +1495,15 @@ export function createRecordService(
       // A delete is the last write of a deleted record: who changed it last deleted it.
       const when = (r: Row): Row =>
         query.deleted ? { deleted_at: r['deleted_at'], deleted_by: r['updated_by'] } : {};
-      return { rows: rows.map((r) => shown({ ...visible(r), ...when(r) } as Doc)), total };
+      const out = { rows: rows.map((r) => shown({ ...visible(r), ...when(r) } as Doc)), total };
+      if (!query.tree) return out;
+      const up = ident(query.tree.field);
+      const below = await db.query<{ id: string; n: number }>(
+        sql`SELECT ${up} AS id, count(*)::int AS n FROM ${ref(o.table)}
+          WHERE ${join([...shownWhere, sql`${up} = ANY(${rows.map((r) => r['id'])}::uuid[])`], ' AND ')}
+          GROUP BY 1`,
+      );
+      return { ...out, children: Object.fromEntries(below.map((r) => [r.id, r.n])) };
     },
 
     async aggregate(ctx, object, query) {

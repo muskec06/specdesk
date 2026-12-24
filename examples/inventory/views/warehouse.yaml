@@ -1,0 +1,3 @@
+object: warehouse
+views:
+  places: {type: tree, label: Places, parent: part_of, columns: [name, code, address], sort: name}

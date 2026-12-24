@@ -47,6 +47,11 @@ export interface Field {
   to?: string;
   /** Link fields: filter on the target; `{field}` is a value of this record (D-058, D-194). */
   filter?: string;
+  /**
+   * The `parent` of a tree view (faz-22/04, set by the loader): no record may stand under itself,
+   * whoever writes it (DV025).
+   */
+  tree?: true;
   fields?: Field[];
   accept?: string[];
   /** Attachment fields: largest file in bytes (spec `max_size`, e.g. `5MB`). */
@@ -274,6 +279,16 @@ export interface MasterDetailViewDef extends ViewBase {
   filter?: string;
 }
 
+/** Records under each other, by a link of the object to itself (faz-22/04). */
+export interface TreeViewDef extends ViewBase {
+  type: 'tree';
+  /** The link to the record above; see `Field.tree`. */
+  parent: string;
+  columns?: string[];
+  sort?: string;
+  filter?: string;
+}
+
 /** A report group: a field, dates truncated to a unit. */
 export interface ReportGroup {
   field: string;
@@ -320,6 +335,7 @@ export type ViewDef =
   | KanbanViewDef
   | CalendarViewDef
   | MasterDetailViewDef
+  | TreeViewDef
   | ReportViewDef
   | PrintViewDef;
 export type ViewType = ViewDef['type'];

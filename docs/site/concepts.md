@@ -129,9 +129,29 @@ name adds a tab at `/<object>/views/<name>`:
 | `form` | sections and tabs, show/require rules, related lists (records that link here, or with `match` those that share a link) |
 | `kanban` | cards grouped by a select field; `color_by` marks them by another one |
 | `calendar` | records on their dates |
+| `tree` | records under each other, by a link of the object to itself |
 | `master_detail` | a list with the selected record beside it |
 | `report` | groups, measures (counts, sums, averages, shares), totals and a chart |
 | `print` | a print format, also as PDF |
+
+A tree shows records that belong under each other, such as departments, categories or accounts:
+
+```yaml
+fields:
+  part_of: { type: link, to: warehouse }
+---
+views:
+  places: { type: tree, parent: part_of, columns: [name, code], sort: name }
+```
+
+- A level loads when its record is opened. A search shows its hits as one list, each with the record
+  above it.
+- A link that is the `parent` of a tree may not make a loop: whoever writes it (form, import, API,
+  hook, agent), a record under itself or under one of its own is refused with `DV025`. Records that
+  already formed a loop before the view was added are missing in the tree; the list still shows them.
+- A record whose parent the reader may not see, or that the view's `filter` leaves out, stands at the
+  top.
+- `GET /api/v1/<object>/_tree/<parent field>?under=<id>` gives one level; without `under` the top.
 
 Dashboard pages with KPI, chart, list and link blocks are defined in `views/_app.yaml`; the page
 named `home` is the start screen. An object the menu does not name is still listed in it; to leave

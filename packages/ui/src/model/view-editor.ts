@@ -163,6 +163,7 @@ export const VIEW_KINDS = [
   'kanban',
   'calendar',
   'master_detail',
+  'tree',
   'report',
   'print',
 ] as const;
@@ -178,19 +179,29 @@ export function newViewOps(
   type: ViewKind,
   rows: FieldRow[],
   lang: Lang = 'en',
+  /** The object: a tree needs a link to it. */
+  object?: string,
 ): PatchOp[] | string {
   const taken = (x: string) => views.some((v) => v.name === x);
   let n = nameFrom(title);
   if (!title.trim()) for (let i = 1; !n || taken(n); i++) n = i > 1 ? `${type}_${i}` : type;
   if (!NAME_RE.test(n)) return `'${title.trim()}' has to start with a letter`;
   if (taken(n)) return `'${n}' already exists`;
-  const set = newView(type, rows);
+  const set = newView(type, rows, object);
   if (typeof set === 'string') return set;
   const label = labelFor(title, lang);
   return [{ at: `views.${n}`, set: { ...set, ...(label ? { label } : {}) } }];
 }
 
-function newView(type: ViewKind, rows: FieldRow[]): Record<string, unknown> | string {
+/** The links of an object to itself: what can be the parent in a tree (faz-22/04). */
+export const selfLinks = (rows: FieldRow[], object: string | undefined): string[] =>
+  rows.filter((r) => r.type === 'link' && r.settings.to === object).map((r) => r.name);
+
+function newView(
+  type: ViewKind,
+  rows: FieldRow[],
+  object: string | undefined,
+): Record<string, unknown> | string {
   const scalars = rows.filter(SCALAR).map((r) => r.name);
   const first = (...types: string[]) => rows.find((r) => types.includes(r.type))?.name;
   switch (type) {
@@ -198,6 +209,12 @@ function newView(type: ViewKind, rows: FieldRow[]): Record<string, unknown> | st
       return { type, ...(scalars.length ? { columns: scalars.slice(0, 4) } : {}) };
     case 'master_detail':
       return { type, ...(scalars.length ? { columns: scalars.slice(0, 3) } : {}) };
+    case 'tree': {
+      const parent = selfLinks(rows, object)[0];
+      if (!parent) return 'a tree needs a link field to the same object, such as "Part of"';
+      const columns = scalars.filter((x) => x !== parent).slice(0, 4);
+      return { type, parent, ...(columns.length ? { columns } : {}) };
+    }
     case 'form':
       return { type };
     case 'kanban': {
@@ -848,9 +865,15 @@ export function reportOps(
   return ops;
 }
 
+/** The link a tree view goes by. */
+export const treeParent = (source: string, view: string): string =>
+  text(parseDocument(source).getIn(['views', view, 'parent'], true));
+
 /** The open view's settings in the text form. */
 export interface OpenView {
   name: string;
+  /** Of a tree. */
+  parent?: string;
   list?: ListSettings;
   form?: FormSection[];
   rules?: FormRule[];
@@ -865,6 +888,8 @@ export interface OpenView {
 export function openView(source: string, name: string, type: string, lang: Lang = 'en'): OpenView {
   if (type === 'list' || type === 'master_detail')
     return { name, list: listSettings(source, name) };
+  if (type === 'tree')
+    return { name, list: listSettings(source, name), parent: treeParent(source, name) };
   if (type === 'form')
     return {
       name,
@@ -892,6 +917,7 @@ export function renderViews(
     lines.push(`  ${v.name}: ${v.type}${v.label !== v.name ? ` "${v.label}"` : ''}`);
     if (open?.list) {
       const l = open.list;
+      if (open.parent) lines.push(`    parent: ${open.parent}`);
       if (l.columns.length) lines.push(`    columns: ${l.columns.join(', ')}`);
       if (l.sort.length)
         lines.push(

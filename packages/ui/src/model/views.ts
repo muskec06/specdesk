@@ -76,6 +76,7 @@ const VIEW_ICONS: Partial<Record<ViewDef['type'], IconName>> = {
   calendar: 'calendar',
   report: 'chart',
   list: 'list',
+  tree: 'layers',
 };
 
 /** The link that stands for `path` in a menu: the longest one it equals or lies under. */
@@ -539,9 +540,9 @@ function listDef(
   model: SpecModel,
   object: string,
   name: string,
-): Pick<ListViewDef, 'columns' | 'sort' | 'filter' | 'page_size'> | undefined {
+): Partial<Pick<ListViewDef, 'columns' | 'sort' | 'filter' | 'page_size'>> | undefined {
   const v = findView(model, object, name);
-  return v?.type === 'list' || v?.type === 'master_detail' ? v : undefined;
+  return v?.type === 'list' || v?.type === 'master_detail' || v?.type === 'tree' ? v : undefined;
 }
 
 /** List-type views of an object for the view tabs, the default list first. */
@@ -551,6 +552,7 @@ const TAB_TYPES = new Set<ViewDef['type']>([
   'kanban',
   'calendar',
   'master_detail',
+  'tree',
   'report',
 ]);
 
@@ -605,7 +607,11 @@ export function listColumns(
 ): string[] {
   const def = objectDef(model, object);
   const own = applied?.columns?.map((c) => c.field).filter((n) => fieldOf(def, n, 'en').name === n);
-  return own?.length ? own : (listDef(model, object, view)?.columns ?? defaultColumns(def));
+  if (own?.length) return own;
+  const v = findView(model, object, view);
+  // The rows of a tree stand under their parent.
+  const parent = v?.type === 'tree' ? v.parent : undefined;
+  return listDef(model, object, view)?.columns ?? defaultColumns(def).filter((n) => n !== parent);
 }
 
 export function listQuery(model: SpecModel, object: string, query: string, view = 'list'): string {

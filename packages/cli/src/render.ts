@@ -38,6 +38,7 @@ import {
   loadBoardView,
   loadCalendarView,
   loadReportView,
+  loadTree,
   loadPrintView,
   loadDashboard,
   loadInbox,
@@ -50,6 +51,7 @@ import {
   renderBoard,
   renderCalendar,
   renderReport,
+  renderTree,
   renderPrint,
   renderDashboard,
   renderInbox,
@@ -434,6 +436,11 @@ export async function renderCommand(
         if (detail) return usage(`unknown route '${route}'`);
         const vm = await loadReportView(source, model, object, viewName, query, o);
         return { code: 0, stdout: renderReport(vm), stderr: '' };
+      }
+      if (view.type === 'tree') {
+        if (detail) return usage(`unknown route '${route}'`);
+        const { top, nodes } = await loadTree(source, model, object, viewName, query, o);
+        return { code: 0, stdout: renderTree(top, nodes), stderr: '' };
       }
       if (view.type === 'kanban') {
         const vm = await loadBoardView(source, model, object, viewName, query, o);

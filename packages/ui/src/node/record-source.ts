@@ -16,6 +16,7 @@ import {
   type QueryIssue,
   type SearchGroup,
   type Ctx,
+  type ListQuery,
   type Db,
 } from '@specdesk/core';
 import { QueryError, toHttp } from '@specdesk/server';
@@ -58,21 +59,24 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
   }
 
   const inbox = createInbox(db);
-  const page = (object: string, query: string, deleted: boolean) =>
+  const page = (object: string, query: string, more: Pick<ListQuery, 'deleted' | 'tree'> = {}) =>
     wrap(async () => {
       const q = parseQuery(def(object), new URLSearchParams(query.replace(/^\?/, '')), who());
       if (Array.isArray(q)) throw new QueryError(q);
-      const r = await records.list(ctx, object, deleted ? { ...q, deleted } : q);
+      const r = await records.list(ctx, object, { ...q, ...more });
       return {
         rows: r.rows as DocLike[],
         total: r.total,
         limit: q.limit ?? 50,
         offset: q.offset ?? 0,
+        ...(r.children ? { children: r.children } : {}),
       };
     });
   return {
-    list: (object, query = '') => page(object, query, false),
-    deleted: (object, query = '') => page(object, query, true),
+    list: (object, query = '') => page(object, query),
+    deleted: (object, query = '') => page(object, query, { deleted: true }),
+    tree: (object, field, query, under) =>
+      page(object, query, { tree: { field, ...(under ? { under } : {}) } }),
     restore: (object, id) => wrap(async () => (await records.restore(ctx, object, id)) as DocLike),
     get: (object, id) =>
       wrap(async () => (await records.get(ctx, object, id)) as DocLike | undefined),

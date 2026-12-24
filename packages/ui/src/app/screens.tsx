@@ -10,6 +10,7 @@ import { FormPage } from './form.js';
 import { ListPage } from './list.js';
 import { MasterDetailPage } from './master-detail.js';
 import { ReportPage } from './report.js';
+import { TreePage } from './tree.js';
 
 /** Start screen: the app's `home` page when views/_app.yaml has one (D-061), else a greeting. */
 export function Home() {
@@ -45,6 +46,7 @@ export function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
     const v = findView(model, object, view);
     if (v?.type === 'master_detail')
       return <MasterDetailPage key={`${def.name}/${view}`} def={def} view={view} id={id} />;
+    if (v?.type === 'tree') return <TreePage key={`${def.name}/${view}`} def={def} view={view} />;
     if (v?.type === 'calendar')
       return <CalendarPage key={`${def.name}/${view}`} def={def} view={view} />;
     if (v?.type === 'report')

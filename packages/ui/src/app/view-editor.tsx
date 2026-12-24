@@ -28,6 +28,8 @@ import {
   objectViews,
   removeSectionOps,
   removeViewOps,
+  selfLinks,
+  treeParent,
   relatedLists,
   REPORT_GROUPS_MAX,
   reportOps,
@@ -190,7 +192,7 @@ export function ViewEditor({
             aria-label={t('studio.addView', lang)}
             value=""
             onChange={(e) => {
-              const r = newViewOps(views, newView, e.target.value as ViewKind, rows, lang);
+              const r = newViewOps(views, newView, e.target.value as ViewKind, rows, lang, object);
               d.add(r);
               if (typeof r === 'string') return;
               setPicked(r[0]!.at.slice('views.'.length));
@@ -226,7 +228,16 @@ export function ViewEditor({
               {(VIEW_KINDS as readonly string[]).includes(current.type) ? (
                 // Edits wait for the dry run of the last one: settings are read from its text.
                 <fieldset disabled={d.pendingCheck} className="contents">
-                  {current.type === 'list' || current.type === 'master_detail' ? (
+                  {current.type === 'tree' ? (
+                    <FieldSelect
+                      key={`${formKey}/parent`}
+                      label={t('studio.parentField', lang)}
+                      value={treeParent(d.text ?? '', current.name)}
+                      fields={selfLinks(rows, object)}
+                      onChange={(f) => d.add([{ at: `views.${current.name}.parent`, set: f }])}
+                    />
+                  ) : null}
+                  {['list', 'master_detail', 'tree'].includes(current.type) ? (
                     <ListForm
                       key={formKey}
                       view={current.name}

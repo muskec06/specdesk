@@ -230,6 +230,10 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   if (diagnostics.length > 0 || !app) return { diagnostics };
   const model = canonical(app.def, objects);
   if (views.views.length) model.views = views.views;
+  for (const v of views.views)
+    if (v.type === 'tree')
+      for (const f of model.objects.find((o) => o.name === v.object)?.fields ?? [])
+        if (f.name === v.parent) f.tree = true;
   if (views.menu) model.menu = views.menu;
   if (views.hidden) model.hidden = views.hidden;
   if (views.pages) model.pages = views.pages;

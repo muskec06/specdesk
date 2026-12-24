@@ -91,6 +91,10 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       case 'list':
       case 'master_detail':
         return n.noFilter(v.filter) ? undefined : reduce(v.object, v, ['columns']);
+      case 'tree':
+        return n.no(v.parent) || n.noFilter(v.filter)
+          ? undefined
+          : reduce(v.object, v, ['columns']);
       case 'kanban': {
         if (n.no(v.group_by) || n.noFilter(v.filter)) return undefined;
         const out = v.card ? { ...v, card: n.keep(v.card) } : { ...v };

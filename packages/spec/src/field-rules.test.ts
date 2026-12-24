@@ -83,7 +83,7 @@ workflow:
 describe('modelFor', () => {
   const files = [
     ...doc(
-      '  t: text\n  a: { type: int, read: [agent] }\n  s: { type: select, options: [x], write: [agent] }\n  on: { type: date, read: [agent] }\n  due: date\n',
+      '  t: text\n  a: { type: int, read: [agent] }\n  s: { type: select, options: [x], write: [agent] }\n  on: { type: date, read: [agent] }\n  under: { type: link, to: doc, read: [agent] }\n  part: { type: link, to: doc }\n  due: date\n',
     ),
     {
       path: 'views/doc.yaml',
@@ -94,6 +94,8 @@ views:
   form: { type: form, layout: [{ section: One, fields: [t, s] }, { section: Two, fields: [a] }], rules: { t: { show_if: a=1 } } }
   when: { type: calendar, date_field: due, end_field: on }
   days: { type: calendar, date_field: on }
+  gone: { type: tree, parent: under }
+  tree: { type: tree, parent: part, columns: [t, a] }
   sums: { type: report, group_by: s, measures: ['sum:a'] }
   counts: { type: report, group_by: s, measures: ['count where a[gt]=1'] }
   sheet: { type: print, header: [t, a], totals: [a] }
@@ -126,12 +128,14 @@ pages:
     expect(fields.map((f) => [f.name, f.readonly])).toEqual([
       ['t', false],
       ['s', true],
+      ['part', false],
       ['due', false],
     ]);
     const view = Object.fromEntries(m.views!.map((v) => [v.name, v]));
-    expect(Object.keys(view).sort()).toEqual(['form', 'list', 'sheet', 'when']);
+    expect(Object.keys(view).sort()).toEqual(['form', 'list', 'sheet', 'tree', 'when']);
     expect(view['list']).toMatchObject({ columns: ['t'], sort: 't' });
     expect(view['form']).toMatchObject({ layout: [{ fields: ['t', 's'] }], rules: {} });
+    expect(view['tree']).toMatchObject({ parent: 'part', columns: ['t'] });
     expect(view['when']).not.toHaveProperty('end_field');
     expect(view['sheet']).toMatchObject({ header: ['t'], totals: [] });
     expect(m.menu).toMatchObject([{ items: ['doc'] }]);

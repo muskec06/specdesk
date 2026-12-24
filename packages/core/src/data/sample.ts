@@ -345,7 +345,11 @@ export async function sampleData(
     for (let i = 0; i < n; i++) {
       const at = opts.history ? madeAt(now, i, n) : now;
       if (opts.history) clock = at;
-      const doc = await svc.insert(as(may(o, 'create')), o.name, fill(o.fields, i, o.name), {
+      const input = fill(o.fields, i, o.name);
+      // Two at the top of a tree, then two under each.
+      for (const f of o.fields)
+        if (f.tree && !f.filter && i > 1) input[f.name] = docs[Math.floor(i / 2) - 1]!.id;
+      const doc = await svc.insert(as(may(o, 'create')), o.name, input, {
         now: at,
         system: true,
       });

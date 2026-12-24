@@ -123,12 +123,28 @@ try {
     page.on('request', count('add'));
     page.on('requestfinished', count('delete'));
     page.on('requestfailed', count('delete'));
+    /** A replaced frame takes its requests along, sometimes without a word. */
+    const waiting = () => {
+      for (const r of open) {
+        let gone = false;
+        try {
+          gone = r.frame().isDetached();
+        } catch {
+          // The first request of a frame, which is not there yet.
+        }
+        if (gone) open.delete(r);
+      }
+      return open.size > 0;
+    };
     const quiet = async () => {
       const start = Date.now();
       do {
-        assert.ok(Date.now() - start < 30_000, `${page.url()} keeps loading`);
+        assert.ok(
+          Date.now() - start < 30_000,
+          `${page.url()} keeps loading ${[...open].map((r) => r.url()).join(' ')}`,
+        );
         await new Promise((r) => setTimeout(r, 50));
-      } while (open.size || Date.now() - last < 400);
+      } while (waiting() || Date.now() - last < 400);
     };
     const found = new Set();
     const look = async (where) => {

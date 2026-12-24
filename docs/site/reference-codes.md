@@ -140,6 +140,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV022 | value not below the bound | give a value \< lt |
 | DV023 | value taken since the delete | change that record first, then restore this one |
 | DV024 | linked record deleted | restore the linked record first |
+| DV025 | record under itself | pick a parent that is not below this record (a tree view uses the field) |
 
 ## DA — Data
 

@@ -46,6 +46,7 @@ export interface Offline {
 /** Reads kept for a screen, and those that only help it (names, saved filters). */
 const SCREEN = [
   'list',
+  'tree',
   'get',
   'aggregate',
   'report',

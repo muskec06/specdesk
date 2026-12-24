@@ -51,6 +51,7 @@ export const VIEW_TYPES = [
   'kanban',
   'calendar',
   'master_detail',
+  'tree',
   'report',
   'print',
 ] as const;
@@ -130,6 +131,13 @@ export const VIEW_SCHEMAS = {
   }),
   master_detail: z.strictObject({
     ...common,
+    columns: fieldList.optional(),
+    sort: query.optional(),
+    filter: query.optional(),
+  }),
+  tree: z.strictObject({
+    ...common,
+    parent: z.string(),
     columns: fieldList.optional(),
     sort: query.optional(),
     filter: query.optional(),
@@ -720,6 +728,27 @@ function checkView(
         type: v['type'],
         ...copy(['columns', 'sort', 'filter', 'page_size']),
       } as ViewDef;
+    case 'tree': {
+      const parent = fieldRef(src, [...at, 'parent'], v['parent'], fields, {
+        types: ['link'],
+        what: 'a tree needs a link to the same object',
+      });
+      if (parent && parent.to !== object)
+        src.diag(
+          'VW003',
+          [...at, 'parent'],
+          `'${String(v['parent'])}' links to ${parent.to}, not ${object}`,
+          { hint: `a tree needs a link of ${object} to itself` },
+        );
+      fieldRefs(src, [...at, 'columns'], v['columns'] as string[] | undefined, fields);
+      q('sort', 'sort');
+      q('filter', 'filter');
+      return {
+        ...base,
+        type: 'tree',
+        ...copy(['parent', 'columns', 'sort', 'filter']),
+      } as ViewDef;
+    }
     case 'form': {
       const seen = new Set<string>();
       const layout = (v['layout'] as z.infer<typeof section>[] | undefined)?.map(

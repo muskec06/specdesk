@@ -67,6 +67,10 @@ export const VALIDATION_CODES = {
     hint: 'change that record first, then restore this one',
   },
   DV024: { title: 'linked record deleted', hint: 'restore the linked record first' },
+  DV025: {
+    title: 'record under itself',
+    hint: 'pick a parent that is not below this record (a tree view uses the field)',
+  },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;
 

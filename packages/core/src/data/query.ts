@@ -53,6 +53,11 @@ export interface ListQuery {
   assignedToMe?: boolean;
   /** Deleted records instead, last deleted first, for who may delete them (faz-21/02a). */
   deleted?: boolean;
+  /**
+   * One level of a tree (faz-22/04): the records whose link `field` is `under`, or without it
+   * those that stand at the top: no parent, or one that this query does not show.
+   */
+  tree?: { field: string; under?: string };
 }
 
 export const LIST_LIMIT = { default: 50, max: 500 } as const;

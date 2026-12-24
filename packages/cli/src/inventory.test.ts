@@ -22,13 +22,14 @@ const CASES: [string, string][] = [
   ['move-new', '/stock_move/new'],
   ['balance-in', '/stock_move/views/balance_in'],
   ['in-by-item', '/stock_move/views/stock_in_by_item'],
+  ['places', '/warehouse/views/places'],
   ['balance', '/stock_move/views/stock_balance'],
 ];
 
 describe('examples/inventory', () => {
   it('checks clean', async () => {
     const r = await run(['check', APP]);
-    expect(r.stdout).toBe('ok inventory: 4 objects, 23 fields, 4 views, 1 page');
+    expect(r.stdout).toBe('ok inventory: 4 objects, 24 fields, 5 views, 1 page');
   });
 
   it.each(CASES)(

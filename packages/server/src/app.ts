@@ -37,6 +37,7 @@ import {
   EXPORT_FORMATS,
   type ExportFormat,
   LIST_LIMIT,
+  type ListQuery,
   SEARCH_LIMIT,
   searchApp,
   type QueryIssue,
@@ -772,26 +773,51 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         return { data: await records.aggregate(req.ctx, def.name, q) };
       });
 
-      const listed = async (req: FastifyRequest, def: ObjectDef, deleted: boolean) => {
-        const q = parseQuery(def, new URLSearchParams(req.url.split('?')[1] ?? ''), req.ctx);
+      const listed = async (
+        req: FastifyRequest,
+        def: ObjectDef,
+        params: URLSearchParams,
+        more: Pick<ListQuery, 'deleted' | 'tree'> = {},
+      ) => {
+        const q = parseQuery(def, params, req.ctx);
         if (Array.isArray(q)) throw new QueryError(q);
-        const r = await records.list(req.ctx, def.name, deleted ? { ...q, deleted } : q);
+        const r = await records.list(req.ctx, def.name, { ...q, ...more });
         return {
           data: r.rows,
           total: r.total,
           limit: q.limit ?? LIST_LIMIT.default,
           offset: q.offset ?? 0,
+          ...(r.children ? { children: r.children } : {}),
         };
       };
       api.get<{ Params: { object: string } }>('/:object', async (req, reply) => {
         const def = seenObject(req.ctx, req.params.object);
         const qs = new URLSearchParams(req.url.split('?')[1] ?? '');
         if (qs.has('format')) return sendExport(req, reply, def, qs);
-        return listed(req, def, false);
+        return listed(req, def, qs);
       });
       // Deleted records (faz-21/02a), for who may delete them.
       api.get<{ Params: { object: string } }>('/:object/_deleted', async (req) =>
-        listed(req, seenObject(req.ctx, req.params.object), true),
+        listed(
+          req,
+          seenObject(req.ctx, req.params.object),
+          new URLSearchParams(req.url.split('?')[1] ?? ''),
+          { deleted: true },
+        ),
+      );
+
+      // One level of a tree view (faz-22/04): `under` a record, or the top of the tree.
+      api.get<{ Params: { object: string; field: string } }>(
+        '/:object/_tree/:field',
+        async (req) => {
+          const params = new URLSearchParams(req.url.split('?')[1] ?? '');
+          const under = params.get('under');
+          params.delete('under');
+          const def = seenObject(req.ctx, req.params.object);
+          return listed(req, def, params, {
+            tree: { field: req.params.field, ...(under === null ? {} : { under }) },
+          });
+        },
       );
 
       /** `GET /<object>?format=csv|json` (D-105): every matching row, streamed. */

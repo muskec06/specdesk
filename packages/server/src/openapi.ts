@@ -333,6 +333,38 @@ function objectPaths(o: ObjectDef): [string, Json][] {
       },
     },
   ];
+  const trees = o.fields
+    .filter((f) => f.tree)
+    .map((f): [string, Json] => [
+      `/${o.name}/_tree/${f.name}`,
+      {
+        get: {
+          operationId: `tree_${o.name}_${f.name}`,
+          tags: tag,
+          summary: `One level of the ${label} tree by ${f.name}`,
+          description:
+            'The records under `under`, or without it those at the top: no parent, or one the caller may not see. `children` counts the records under each row that has some.',
+          parameters: [
+            { name: 'under', in: 'query', schema: { type: 'string', format: 'uuid' } },
+            ...listParams(o),
+          ],
+          responses: {
+            '200': json({
+              type: 'object',
+              required: ['data', 'total', 'limit', 'offset', 'children'],
+              properties: {
+                data: { type: 'array', items: ref(name) },
+                total: { type: 'integer' },
+                limit: { type: 'integer' },
+                offset: { type: 'integer' },
+                children: { type: 'object', additionalProperties: { type: 'integer' } },
+              },
+            }),
+            ...ERRORS,
+          },
+        },
+      },
+    ]);
   const restore: [string, Json] = [
     `/${o.name}/{id}/_restore`,
     {
@@ -350,6 +382,7 @@ function objectPaths(o: ObjectDef): [string, Json][] {
   return [
     aggregate,
     deleted,
+    ...trees,
     restore,
     [
       `/${o.name}`,

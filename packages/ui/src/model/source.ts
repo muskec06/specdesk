@@ -17,6 +17,8 @@ export interface ListPage {
   total: number;
   limit: number;
   offset: number;
+  /** Of a level of a tree: how many records stand under a row that has some. */
+  children?: Record<string, number>;
 }
 
 /** One error of the API error body (D-032). */
@@ -409,6 +411,8 @@ export interface DataSource {
     patch: Record<string, unknown> & { version: number },
   ): Promise<DocLike>;
   remove(object: string, id: string, version?: number): Promise<void>;
+  /** One level of a tree view (faz-22/04): the records whose link `field` is `under`, or the top. */
+  tree?(object: string, field: string, query: string, under?: string): Promise<ListPage>;
   /** Deleted records (faz-21/02b), with `deleted_at` and `deleted_by`; absent: no undo. */
   deleted?(object: string, query?: string): Promise<ListPage>;
   /** Brings a deleted record back; clashes are DV023 and DV024 issues. */
@@ -752,11 +756,12 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
   }
   const enc = encodeURIComponent;
   async function page(path: string, query = ''): Promise<ListPage> {
-    const r = await call<{ data: DocLike[]; total: number; limit: number; offset: number }>(
+    const r = await call<Omit<ListPage, 'rows'> & { data: DocLike[] }>(
       'GET',
       `${path}${query ? `?${query.replace(/^\?/, '')}` : ''}`,
     );
-    return { rows: r.data, total: r.total, limit: r.limit, offset: r.offset };
+    const { data: rows, ...rest } = r;
+    return { rows, ...rest };
   }
 
   return {
@@ -765,6 +770,11 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       reads = new AbortController();
     },
     list: (object, query) => page(`/${enc(object)}`, query),
+    tree: (object, field, query, under) =>
+      page(
+        `/${enc(object)}/_tree/${enc(field)}`,
+        [query.replace(/^\?/, ''), under ? `under=${enc(under)}` : ''].filter(Boolean).join('&'),
+      ),
     deleted: (object, query) => page(`/${enc(object)}/_deleted`, query),
     async get(object, id) {
       try {

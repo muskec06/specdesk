@@ -729,6 +729,21 @@ export function fakeSource(o: FakeOptions): FakeSource {
         offset,
       });
     },
+    async tree(object, field, query, under) {
+      const p = new URLSearchParams(query);
+      const [limit, offset] = [Number(p.get('limit') ?? 50), Number(p.get('offset') ?? 0)];
+      p.set('limit', '500');
+      p.delete('offset');
+      const all = (await src.list(object, p.toString())).rows;
+      const shown = new Set<unknown>(all.map((r) => r.id));
+      const rows = all.filter((r) => (under ? r[field] === under : !shown.has(r[field])));
+      const page = rows.slice(offset, offset + limit);
+      const children: Record<string, number> = {};
+      for (const r of all)
+        if (page.some((x) => x.id === r[field]))
+          children[String(r[field])] = (children[String(r[field])] ?? 0) + 1;
+      return { rows: page, total: rows.length, limit, offset, children };
+    },
     aggregate(object, query) {
       src.calls.push(`${object}/_aggregate?${query}`);
       const p = new URLSearchParams(query);

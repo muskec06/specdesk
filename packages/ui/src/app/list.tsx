@@ -340,7 +340,7 @@ export function FilterBar({
 /** A list of values has no order (the API refuses it too). */
 const sortable = (c: Column) => c.type !== 'multiselect';
 
-function CellView({
+export function CellView({
   column,
   cell,
   first,

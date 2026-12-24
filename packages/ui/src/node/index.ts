@@ -17,6 +17,7 @@ export {
   type KpiModel,
 } from '../model/dashboard.js';
 export { MAIL_ROWS, reportMail } from '../text/report-mail.js';
+export { loadTree, type TreeLevel, type TreeNode } from '../model/tree.js';
 export { loadReportView, type ReportViewModel } from '../model/report.js';
 export { defaultPrint, loadPrintView, printViews, type PrintViewModel } from '../model/print.js';
 export {
@@ -47,6 +48,7 @@ export {
   renderCalendar,
   renderPrint,
   renderReport,
+  renderTree,
   renderDashboard,
   renderInbox,
   renderIntegrations,

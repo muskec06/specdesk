@@ -130,6 +130,7 @@ const NAMES = {
     table: ['Table', 'Tablo'],
     board: ['Board', 'Kart panosu'],
     calendar: ['Calendar', 'Takvim'],
+    tree: ['Tree', 'Ağaç'],
     clock: ['Clock', 'Saat'],
     list: ['List', 'Liste'],
     file: ['File', 'Dosya'],

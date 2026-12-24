@@ -1,0 +1,8 @@
+[tree warehouse] 2 of 2 at the top · view places · sort name
+| Name                 | Code  | Address        |
+| ▾ Main warehouse (2) | MAIN  |                |
+|   Goods in           | IN    |                |
+|   High rack          | RACK  |                |
+| ▾ North depot (1)    | NORTH |                |
+|   Cold room          | COLD  | 1 Harbour Road |
+actions: new, new under a row

@@ -19,6 +19,7 @@ import {
   type Picture,
 } from '../model/dashboard.js';
 import type { PrintViewModel } from '../model/print.js';
+import type { TreeLevel, TreeNode } from '../model/tree.js';
 import type { ReportViewModel } from '../model/report.js';
 import { markdownLines } from '../model/markdown.js';
 import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
@@ -84,6 +85,33 @@ export function renderList(vm: ListViewModel): string {
   if (vm.bulk.length) bulk.push(`set ${vm.bulk.join('|')}`);
   if (vm.rows.length && bulk.length) lines.push(`selection: ${bulk.join(', ')}`);
   return lines.join('\n');
+}
+
+/** Text form of a tree view (faz-22/04): opened three levels deep, `▸` marks what is closed. */
+export function renderTree(top: TreeLevel, nodes: TreeNode[]): string {
+  const head = [`[tree ${top.object}] ${nodes.length} of ${top.total} at the top`];
+  if (top.view) head.push(`view ${top.view}`);
+  if (top.sort.length) head.push(`sort ${top.sort.join(',')}`);
+  if (top.search) head.push(`search "${top.search}"`);
+  if (top.filters.length) head.push(`filter ${top.filters.join('&')}`);
+  const lines = (list: TreeNode[], depth: number): string[][] =>
+    list.flatMap(({ row, count, open }) => {
+      const [first = '', ...rest] = row.cells.map((c) => c.text);
+      const mark = count ? `${open.length ? '▾' : '▸'} ` : '';
+      const all = [`${'  '.repeat(depth)}${mark}${first}${count ? ` (${count})` : ''}`, ...rest];
+      const left = open.length && open.length < count ? count - open.length : 0;
+      return [
+        all,
+        ...lines(open, depth + 1),
+        ...(left ? [[`${'  '.repeat(depth + 1)}… ${left} more`]] : []),
+      ];
+    });
+  const rows = lines(nodes, 0).map((r) => top.columns.map((_, i) => r[i] ?? ''));
+  return [
+    head.join(' · '),
+    ...(rows.length ? table(top.columns, rows) : ['(no rows)']),
+    ...(top.canCreate ? ['actions: new, new under a row'] : []),
+  ].join('\n');
 }
 
 /** Text form of a form screen (D-044). */
