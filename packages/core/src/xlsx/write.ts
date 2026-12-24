@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Writes one sheet as an Excel file (D-250): typed cells, a title row, widths. No formulas. */
+import { zipFile } from './zip.js';
+
+/** What a column holds; numbers with a fixed count of decimals when `scale` is given. */
+export interface SheetColumn {
+  label: string;
+  /** `percent`: 12.5 is shown as 12.5%. */
+  type: 'text' | 'number' | 'date' | 'datetime' | 'bool' | 'percent';
+  scale?: number;
+}
+
+/**
+ * A value of its column's type: a number or the text of one, a date as YYYY-MM-DD, a time as the
+ * app's clock shows it (YYYY-MM-DDTHH:MM:SS); null is an empty cell. Text in a column of another
+ * type is written as text.
+ */
+export type SheetValue = string | number | boolean | null;
+
+export interface Sheet {
+  name: string;
+  columns: SheetColumn[];
+  rows: Iterable<SheetValue[]> | AsyncIterable<SheetValue[]>;
+  /** A last row in bold, e.g. the totals of a report. */
+  total?: SheetValue[];
+  /** Lines of text above the title row (a report's name); an import expects none. */
+  above?: string[];
+}
+
+/** Rows and characters of a cell in Excel. */
+export const SHEET_ROWS_MAX = 1_048_576;
+export const SHEET_TEXT_MAX = 32_767;
+
+const DAY = 86_400_000;
+/** Day 0 of Excel's calendar for every day from March 1900 on. */
+const EPOCH = Date.UTC(1899, 11, 30);
+const FIRST = Date.UTC(1900, 2, 1);
+
+const xml = (s: string): string =>
+  s
+    // Characters XML cannot hold.
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+    .toWellFormed()
+    // Excel reads _x0041_ in a text as the character of that number.
+    .replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '_x005F_')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    // A plain carriage return would be read back as a line break.
+    .replace(/\r/g, '&#13;');
+
+/** `0` → A, `26` → AA. */
+export function columnName(i: number): string {
+  let s = '';
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26))
+    s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+/** The number a cell can hold exactly, or undefined: Excel keeps 15 digits. */
+function exact(v: string): string | undefined {
+  if (!/^-?\d+(\.\d+)?$/.test(v)) return undefined;
+  const plain = v.includes('.') ? v.replace(/\.?0+$/, '') : v;
+  const digits = plain.replace(/[-.]/g, '').replace(/^0+|0+$/g, '');
+  return digits.length <= 15 ? plain : undefined;
+}
+
+/** Days since Excel's day 0, or undefined for what is no such day. */
+function serial(v: string): number | undefined {
+  const t = Date.parse(v.length === 10 ? `${v}T00:00:00Z` : `${v}Z`);
+  // Its calendar begins in 1900 and has a day in February that never was.
+  if (Number.isNaN(t) || t < FIRST) return undefined;
+  return (t - EPOCH) / DAY;
+}
+
+const textCell = (at: string, style: string, v: string): string => {
+  const cut = v.length > SHEET_TEXT_MAX ? `${v.slice(0, SHEET_TEXT_MAX - 1)}…` : v;
+  return `<c r="${at}"${style} t="inlineStr"><is><t xml:space="preserve">${xml(cut)}</t></is></c>`;
+};
+
+function cell(at: string, style: number, c: SheetColumn, v: SheetValue): string {
+  if (v === null || v === '') return '';
+  const s = style ? ` s="${style}"` : '';
+  if (c.type === 'bool' && typeof v === 'boolean') return `<c r="${at}"${s} t="b"><v>${+v}</v></c>`;
+  if (c.type === 'percent' && typeof v === 'number')
+    return `<c r="${at}"${s}><v>${Number((v / 100).toPrecision(12))}</v></c>`;
+  if (c.type === 'number') {
+    const n = exact(String(v));
+    if (n !== undefined) return `<c r="${at}"${s}><v>${n}</v></c>`;
+  }
+  if ((c.type === 'date' || c.type === 'datetime') && typeof v === 'string') {
+    const d = serial(v);
+    if (d !== undefined) return `<c r="${at}"${s}><v>${d}</v></c>`;
+  }
+  return textCell(at, '', String(v));
+}
+
+const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const PACKAGE = 'http://schemas.openxmlformats.org/package/2006';
+const OFFICE = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
+
+/** Styles: 0 plain, 1 bold, then two for each column: its format, and that in bold. */
+function styles(columns: readonly SheetColumn[]): string {
+  const formats: string[] = [];
+  const idOf = (c: SheetColumn): number => {
+    // The two dates Excel shows in the order of the reader's country.
+    if (c.type === 'date') return 14;
+    if (c.type === 'datetime') return 22;
+    if (c.type !== 'number' && c.type !== 'percent') return 0;
+    if (c.type === 'number' && c.scale === undefined) return 0;
+    const zeros = c.scale ? `.${'0'.repeat(c.scale)}` : '';
+    const f = c.type === 'percent' ? `0${zeros}%` : `#,##0${zeros}`;
+    if (!formats.includes(f)) formats.push(f);
+    return 164 + formats.indexOf(f);
+  };
+  const xf = (format: number, font: number) =>
+    `<xf numFmtId="${format}" fontId="${font}" fillId="0" borderId="0" xfId="0"${format ? ' applyNumberFormat="1"' : ''}${font ? ' applyFont="1"' : ''}/>`;
+  const cells = [
+    xf(0, 0),
+    xf(0, 1),
+    ...columns.flatMap((c) => [xf(idOf(c), 0), xf(idOf(c), 1)]),
+  ];
+  const font = (b: string) => `<font>${b}<sz val="11"/><name val="Calibri"/><family val="2"/></font>`;
+  return `${HEAD}<styleSheet xmlns="${MAIN}">${
+    formats.length
+      ? `<numFmts count="${formats.length}">${formats.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${xml(f)}"/>`).join('')}</numFmts>`
+      : ''
+  }<fonts count="2">${font('')}${font('<b/>')}</fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${cells.length}">${cells.join('')}</cellXfs></styleSheet>`;
+}
+
+/** Characters a value takes on screen, about. */
+function width(c: SheetColumn, v: SheetValue): number {
+  if (v === null) return 0;
+  if (c.type === 'date') return 11;
+  if (c.type === 'datetime') return 17;
+  const n = Math.max(...String(v).split('\n', 5).map((l) => l.length));
+  return c.type === 'number' ? n + Math.floor(n / 4) + 1 : n;
+}
+
+/** Rows read before the first is written, to choose the widths. */
+const LOOK = 200;
+
+async function* sheetXml(s: Sheet): AsyncGenerator<string> {
+  const rows = (async function* () {
+    yield* s.rows;
+  })();
+  const first: SheetValue[][] = [];
+  let ended = false;
+  while (first.length < LOOK && !ended) {
+    const r = await rows.next();
+    if (r.done) ended = true;
+    else first.push(r.value);
+  }
+  const above = s.above ?? [];
+  const top = above.length + 1;
+  const last = columnName(Math.max(0, s.columns.length - 1));
+  const widths = s.columns.map((c, i) =>
+    Math.min(
+      60,
+      Math.max(
+        8,
+        c.label.length + 3,
+        ...[...first, ...(s.total ? [s.total] : [])].map((r) => width(c, r[i] ?? null) + 2),
+      ),
+    ),
+  );
+  yield `${HEAD}<worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="${top}" topLeftCell="A${top + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${widths
+    .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`)
+    .join('')}</cols><sheetData>`;
+  let n = 0;
+  for (const text of above) {
+    n++;
+    yield `<row r="${n}">${textCell(`A${n}`, ' s="1"', text)}</row>`;
+  }
+  const line = (cells: string[]) => `<row r="${++n}">${cells.join('')}</row>`;
+  yield line(s.columns.map((c, i) => textCell(`${columnName(i)}${n + 1}`, ' s="1"', c.label)));
+  const names = s.columns.map((_, i) => columnName(i));
+  const data = (r: SheetValue[], bold: number) =>
+    line(
+      s.columns.map((c, i) => cell(`${names[i]!}${n + 1}`, 2 + 2 * i + bold, c, r[i] ?? null)),
+    );
+  let out = '';
+  for (const r of first) out += data(r, 0);
+  yield out;
+  out = '';
+  if (!ended)
+    for await (const r of rows) {
+      out += data(r, 0);
+      if (out.length > 65_536) {
+        yield out;
+        out = '';
+      }
+    }
+  const end = n;
+  if (s.total) out += data(s.total, 1);
+  yield `${out}</sheetData><autoFilter ref="A${top}:${last}${end}"/></worksheet>`;
+}
+
+/** Excel's rules for the name of a sheet. */
+const sheetName = (s: string) =>
+  s
+    .replace(/[[\]:*?/\\]/g, ' ')
+    .replace(/^'+|'+$/g, '')
+    .slice(0, 31)
+    .trim() || 'Sheet1';
+
+/** The sheet as an .xlsx file, chunk by chunk. */
+export function xlsxFile(s: Sheet): AsyncGenerator<Buffer> {
+  const rels = (items: [string, string][]) =>
+    `${HEAD}<Relationships xmlns="${PACKAGE}/relationships">${items
+      .map(([type, to], i) => `<Relationship Id="rId${i + 1}" Type="${REL}/${type}" Target="${to}"/>`)
+      .join('')}</Relationships>`;
+  return zipFile([
+    {
+      name: '[Content_Types].xml',
+      data: `${HEAD}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${OFFICE}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${OFFICE}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${OFFICE}.styles+xml"/></Types>`,
+    },
+    { name: '_rels/.rels', data: rels([['officeDocument', 'xl/workbook.xml']]) },
+    {
+      name: 'xl/workbook.xml',
+      data: `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="${xml(sheetName(s.name))}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      data: rels([
+        ['worksheet', 'worksheets/sheet1.xml'],
+        ['styles', 'styles.xml'],
+      ]),
+    },
+    { name: 'xl/styles.xml', data: styles(s.columns) },
+    { name: 'xl/worksheets/sheet1.xml', data: sheetXml(s) },
+  ]);
+}
+
+/** The whole file at once, for a small sheet (a report by email). */
+export async function xlsxBuffer(s: Sheet): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const c of xlsxFile(s)) chunks.push(c);
+  return Buffer.concat(chunks);
+}

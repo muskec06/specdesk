@@ -2,20 +2,23 @@
 import {
   isFileRef,
   modelFor,
+  wallClock,
   zonedIso,
   type Field,
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec';
+import { SHEET_ROWS_MAX, xlsxFile, type SheetColumn, type SheetValue } from '../xlsx/write.js';
 import { DataError } from './errors.js';
 import { LIST_LIMIT, type ListQuery } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 
-export const EXPORT_FORMATS = ['csv', 'json'] as const;
+export const EXPORT_FORMATS = ['csv', 'json', 'xlsx'] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 export interface ExportOptions {
-  format: ExportFormat;
+  /** `xlsx` is written by `exportXlsx`. */
+  format?: Exclude<ExportFormat, 'xlsx'>;
   /** Field names to write, in order; default every exportable field. */
   columns?: string[];
   /** CSV header row: field labels in `lang` (default) or field names. */
@@ -39,6 +42,32 @@ function csvCell(v: string, text: boolean): string {
 
 const TEXT_TYPES = new Set(['text', 'longtext', 'link', 'attachment', 'select', 'multiselect']);
 
+/** The object as the caller's roles see it, and the fields to write. */
+function chosen(
+  model: SpecModel,
+  ctx: Ctx,
+  object: string,
+  columns: string[] | undefined,
+): { def: ObjectDef; fields: Field[] } {
+  const def = modelFor(model, ctx.roles).objects.find((o) => o.name === object);
+  if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
+  const all = exportFields(def);
+  const fields = columns
+    ? columns.map((c) => {
+        const f = all.find((x) => x.name === c);
+        if (!f)
+          throw new DataError(`${object}.${c}`, 'DA002', `'${c}' cannot be exported`, {
+            hint: `fields: ${all.map((x) => x.name).join(', ')}`,
+          });
+        return f;
+      })
+    : all;
+  return { def, fields };
+}
+
+const heading = (f: Field, o: Pick<ExportOptions, 'headers' | 'lang'>): string =>
+  o.headers === 'names' ? f.name : (f.label[o.lang ?? 'en'] ?? f.label['en'] ?? f.name);
+
 /**
  * Writes all rows of a list query (D-105) as CSV or JSON, page by page, so a large export never
  * sits in memory. Permissions and row rules are those of `records.list`. CSV is for people: link
@@ -54,29 +83,14 @@ export async function* exportRows(
   query: Omit<ListQuery, 'limit' | 'offset'>,
   opts: ExportOptions,
 ): AsyncGenerator<string> {
-  const def = modelFor(model, ctx.roles).objects.find((o) => o.name === object);
-  if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
-  const all = exportFields(def);
-  const fields = opts.columns
-    ? opts.columns.map((c) => {
-        const f = all.find((x) => x.name === c);
-        if (!f)
-          throw new DataError(`${object}.${c}`, 'DA002', `'${c}' cannot be exported`, {
-            hint: `fields: ${all.map((x) => x.name).join(', ')}`,
-          });
-        return f;
-      })
-    : all;
+  const { def, fields } = chosen(model, ctx, object, opts.columns);
   const batch = Math.min(Math.max(1, opts.batch ?? LIST_LIMIT.max), LIST_LIMIT.max);
-  const lang = opts.lang ?? 'en';
-  const csv = opts.format === 'csv';
+  const csv = opts.format !== 'json';
 
   if (csv) {
     const head = [
       'record_name',
-      ...fields.map((f) =>
-        opts.headers === 'names' ? f.name : (f.label[lang] ?? f.label['en'] ?? f.name),
-      ),
+      ...fields.map((f) => heading(f, opts)),
     ];
     yield '\ufeff' + head.map((h) => csvCell(h, true)).join(',') + '\r\n';
   } else yield '[';
@@ -169,4 +183,81 @@ async function linkTitles(
     }
   }
   return titles;
+}
+
+/** The file type of a column for Excel, and its decimals. */
+const sheetColumn = (f: Field, label: string): SheetColumn => ({
+  label,
+  type:
+    f.type === 'int' || f.type === 'decimal' || f.type === 'money'
+      ? 'number'
+      : f.type === 'date' || f.type === 'datetime' || f.type === 'bool'
+        ? f.type
+        : 'text',
+  ...(f.type === 'money'
+    ? { scale: f.scale ?? 2 }
+    : f.type === 'decimal' && f.scale !== undefined
+      ? { scale: f.scale }
+      : {}),
+});
+
+/**
+ * All rows of a list query as an Excel file (D-250), with the rights and limits of `exportRows`:
+ * numbers, dates and yes/no as such, times on the app's clock, choices by their label.
+ */
+export async function exportXlsx(
+  records: RecordService,
+  model: SpecModel,
+  ctx: Ctx,
+  object: string,
+  query: Omit<ListQuery, 'limit' | 'offset'>,
+  opts: Omit<ExportOptions, 'format'> = {},
+): Promise<AsyncGenerator<Buffer>> {
+  const { def, fields } = chosen(model, ctx, object, opts.columns);
+  const batch = Math.min(Math.max(1, opts.batch ?? LIST_LIMIT.max), LIST_LIMIT.max);
+  // Read before the file begins, so that a refusal is an answer and not half a file.
+  const first = await records.list(ctx, object, { ...query, limit: batch, offset: 0 });
+  if (first.total >= SHEET_ROWS_MAX)
+    throw new DataError(object, 'DA017', `${first.total} rows are more than Excel can hold`);
+  const lang = opts.lang ?? 'en';
+  const options = new Map(
+    fields.map((f) => [
+      f.name,
+      new Map((f.options ?? []).map((o) => [o.value, o.label[lang] ?? o.label['en'] ?? o.value])),
+    ]),
+  );
+  // An import reads the labels back, unless they hold the comma that parts them.
+  const byLabel = (f: Field) => ![...options.get(f.name)!.values()].some((l) => l.includes(','));
+
+  const rows = async function* (): AsyncGenerator<SheetValue[]> {
+    let page = first.rows;
+    for (let offset = batch; page.length; offset += batch) {
+      const titles = await linkTitles(records, model, ctx, fields, page);
+      for (const r of page)
+        yield [
+          r.record_name,
+          ...fields.map((f): SheetValue => {
+            const v = r[f.name];
+            if (v === null || v === undefined) return null;
+            if (f.type === 'bool') return v as boolean;
+            if (f.type === 'datetime')
+              return wallClock(new Date(v as string), def.timezone).toISOString().slice(0, 19);
+            if (f.type === 'select') return options.get(f.name)!.get(v as string) ?? String(v);
+            if (f.type === 'multiselect' && Array.isArray(v) && byLabel(f))
+              return v.map((x) => options.get(f.name)!.get(x as string) ?? String(x)).join(', ');
+            return csvText(f, v, titles, def.timezone);
+          }),
+        ];
+      if (page.length < batch) break;
+      page = (await records.list(ctx, object, { ...query, limit: batch, offset })).rows;
+    }
+  };
+  return xlsxFile({
+    name: def.label[lang] ?? def.label['en'] ?? def.name,
+    columns: [
+      { label: 'record_name', type: 'text' },
+      ...fields.map((f) => sheetColumn(f, heading(f, opts))),
+    ],
+    rows: rows(),
+  });
 }

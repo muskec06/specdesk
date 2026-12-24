@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { modelFor, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { fromWallClock, modelFor, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import type { Db } from '../db/index.js';
 import { HookError, HookFailure } from '../hooks/types.js';
+import { readXlsx } from '../xlsx/read.js';
+import { SHEET_TEXT_MAX } from '../xlsx/write.js';
 import { DATA_CODES, DataError } from './errors.js';
 import { LIST_LIMIT } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
@@ -65,6 +67,8 @@ export interface ImportOptions {
   dryRun?: boolean;
   /** File name in messages (default `import.csv`). */
   file?: string;
+  /** The rows come from an Excel file: a quote before a text is part of it. */
+  exact?: boolean;
 }
 
 export interface ImportIssue {
@@ -223,7 +227,7 @@ export async function importRows(
           const f = cols[c];
           const raw = row.cells[c]!;
           if (!f || f === 'record_name' || raw.trim() === '') continue;
-          const v = await convert(svc, ctx, model, f, raw, links);
+          const v = await convert(svc, ctx, model, f, raw, links, opts.exact ?? false, def.timezone);
           if (v instanceof DataError) {
             issue(row.line, f.name, v.code, v.detail);
             bad = true;
@@ -266,6 +270,46 @@ export async function importRows(
   return result;
 }
 
+/**
+ * Imports a file as it was sent: an Excel file (its first sheet, D-250) or CSV text. What an Excel
+ * file holds that is not a plain value is listed like any other problem, and nothing is written.
+ */
+export async function importFile(
+  db: Db,
+  model: SpecModel,
+  service: (tx: Db) => RecordService,
+  ctx: Ctx,
+  object: string,
+  file: string | Buffer,
+  opts: ImportOptions = {},
+): Promise<ImportResult> {
+  if (typeof file === 'string' || file.subarray(0, 2).toString('latin1') !== 'PK') {
+    const table = parseCsv(file.toString('utf8'));
+    if (table instanceof DataError) throw table;
+    return importRows(db, model, service, ctx, object, table, opts);
+  }
+  // Who may not import learns nothing about the file.
+  const def = modelFor(model, ctx.roles).objects.find((o) => o.name === object);
+  if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
+  const { rows, problems } = readXlsx(file);
+  if (!problems.length)
+    return importRows(db, model, service, ctx, object, rows, { ...opts, exact: true });
+  return {
+    ok: false,
+    dryRun: opts.dryRun ?? false,
+    rows: Math.max(0, rows.length - 1),
+    inserted: 0,
+    updated: 0,
+    columns: [],
+    issues: problems.map((p) => ({
+      line: p.line,
+      target: p.at,
+      code: 'IM008',
+      message: p.message,
+    })),
+  };
+}
+
 /** Problems of one row's write, at field names. */
 function rowIssues(
   e: unknown,
@@ -288,9 +332,13 @@ async function convert(
   f: Field,
   raw: string,
   links: Map<string, Map<string, string[]>>,
+  exact: boolean,
+  zone: string | undefined,
 ): Promise<unknown> {
   // Export guards text that starts like a formula with a quote: take it off again.
-  const v = /^'[=+\-@]/.test(raw) ? raw.slice(1) : raw;
+  const v = !exact && /^'[=+\-@]/.test(raw) ? raw.slice(1) : raw;
+  if (exact && v.length === SHEET_TEXT_MAX && v.endsWith('…'))
+    return new DataError(f.name, 'IM003', 'the text was cut when the file was written');
   const bad = (what: string) => new DataError(f.name, 'IM003', `'${v}' is not ${what}`);
   switch (f.type) {
     case 'bool': {
@@ -320,6 +368,12 @@ async function convert(
         .filter((x) => x.trim())
         .map(one);
       return all.find((x) => x instanceof DataError) ?? all;
+    }
+    case 'datetime': {
+      // Without an offset it is the time on the app's clock.
+      const wall = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d)?))?$/.exec(v.trim());
+      const at = wall && new Date(`${wall[1]!}T${wall[2] ?? '00:00'}Z`);
+      return at && !Number.isNaN(at.getTime()) ? fromWallClock(at, zone).toISOString() : v;
     }
     case 'link':
       return resolveLink(svc, ctx, model, f, v.trim(), links);

@@ -44,6 +44,10 @@ export const DATA_CODES = {
     title: 'bad CSV',
     hint: 'one header row, then one row per record; quote cells with , or "',
   },
+  IM008: {
+    title: 'Excel file not taken',
+    hint: 'plain values on the first sheet of an .xlsx file: no formulas, macros or links to files',
+  },
   IM007: {
     title: 'bad upsert key',
     hint: 'upsert by record_name or a unique field, with a value in every row',

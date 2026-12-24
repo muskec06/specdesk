@@ -87,12 +87,14 @@ export {
   EXPORT_FORMATS,
   exportFields,
   exportRows,
+  exportXlsx,
   type ExportFormat,
   type ExportOptions,
 } from './export.js';
 export {
   IMPORT_MAX_ISSUES,
   formatImport,
+  importFile,
   importRows,
   parseCsv,
   type CsvRow,
