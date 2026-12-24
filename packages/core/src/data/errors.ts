@@ -25,6 +25,10 @@ export const DATA_CODES = {
   },
   DA014: { title: 'value not unique', hint: 'another record already has this value' },
   DA015: { title: 'invalid value', hint: 'give a value of the field type' },
+  DA016: {
+    title: 'no exchange rate',
+    hint: 'add the rate of that currency for that day or an earlier one',
+  },
   IM001: { title: 'unknown column', hint: 'name a field (or its label) in the header row' },
   IM002: {
     title: 'column cannot be imported',

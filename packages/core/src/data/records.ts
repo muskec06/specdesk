@@ -1034,6 +1034,29 @@ export function createRecordService(
     if (hasComputed(def)) withComputed(def, values, before, now);
   }
 
+  /**
+   * The rate of a record of `o` as SQL (D-248): that of its day or the last one before it, in units
+   * of the app's currency; null when there is none. Of two for one day the later typed counts.
+   */
+  function rateOf(ctx: Ctx, o: ObjectInfo, col: (f: string) => Sql) {
+    const { field, date } = o.def.currency!;
+    const zone = o.def.timezone ?? 'UTC';
+    const local = (f: string) => sql`(${col(f)} AT TIME ZONE ${zone})::date`;
+    const made = local('created_at');
+    const timed = date && o.def.fields.find((f) => f.name === date)?.type === 'datetime';
+    const day = date ? sql`coalesce(${timed ? local(date) : col(date)}, ${made})` : made;
+    const currency = col(field);
+    return {
+      currency,
+      day,
+      foreign: sql`${currency} <> ${model.app.currency ?? ''}`,
+      rate: sql`(SELECT sd_r.rate FROM ${ref(info(model.app.rates!).table)} sd_r
+        WHERE sd_r.tenant_id = ${ctx.tenantId} AND sd_r.deleted_at IS NULL
+          AND sd_r.currency = ${currency} AND sd_r.date <= ${day} AND sd_r.rate > 0
+        ORDER BY sd_r.date DESC, sd_r.id DESC LIMIT 1)`,
+    };
+  }
+
   /** Trees (object, field, tenant) seen without a loop: no write can make one since. */
   const sound = new Set<string>();
 
@@ -1607,7 +1630,15 @@ export function createRecordService(
       const childFields = childDef
         ? queryableFields({ ...o.def, fields: childDef.fields ?? [] })
         : undefined;
-      const P = childTable ? 'sd_p' : undefined;
+      const fieldDef = (f: string) =>
+        f.includes('.')
+          ? childDef?.fields?.find((x) => x.name === f.split('.')[1])
+          : o.def.fields.find((x) => x.name === f);
+      const convert = query.measures.some(
+        (m) => m.fn !== 'count' && m.fn !== 'share' && fieldDef(m.field)?.currency_field,
+      );
+      // The lookup of a rate has columns of the same names: the record's need theirs in front.
+      const P = childTable || convert ? 'sd_p' : undefined;
       /** Column of a field: `lines.x` in the child row, others in the parent. */
       const col = (f: string): Sql =>
         f.includes('.')
@@ -1615,10 +1646,6 @@ export function createRecordService(
           : sql`${P ? ident(P, f) : ident(f)}`;
       const known = (f: string) =>
         f.includes('.') ? (childFields?.has(f.split('.')[1]!) ?? false) : queryable.has(f);
-      const fieldDef = (f: string) =>
-        f.includes('.')
-          ? childDef?.fields?.find((x) => x.name === f.split('.')[1])
-          : o.def.fields.find((x) => x.name === f);
       const colType = (f: string) => {
         const t = f.includes('.') ? childTable! : o.table;
         const name = f.includes('.') ? f.split('.')[1] : f;
@@ -1637,6 +1664,12 @@ export function createRecordService(
           throw new DataError(`${object}.${c.field}`, 'DA005', `cannot filter on '${c.field}'`);
         where.push(condition(c, colType(c.field), col(c.field)));
       }
+      const rate = convert ? rateOf(ctx, o, col) : undefined;
+      /** An amount in the app's currency (D-248), rounded to cents as a person would. */
+      const amount = (f: string): Sql =>
+        rate && fieldDef(f)?.currency_field
+          ? sql`CASE WHEN ${rate.foreign} THEN round(${col(f)} * ${rate.rate}, 2) ELSE ${col(f)} END`
+          : col(f);
       const conds = (list: readonly Condition[]): Sql =>
         join(
           list.map((c) => {
@@ -1679,8 +1712,8 @@ export function createRecordService(
         const scale = fieldDef(m.field)?.scale;
         const expr =
           m.fn === 'avg' && scale !== undefined
-            ? sql`round(avg(${col(m.field)})${filter}, ${scale})`
-            : sql`${fn}(${signed(col(m.field))})${filter}`;
+            ? sql`round(avg(${amount(m.field)})${filter}, ${scale})`
+            : sql`${fn}(${signed(amount(m.field))})${filter}`;
         return sql`(${expr})::text AS ${ident(`v${i}`)}`;
       });
       const keys = groups.map((g) => {
@@ -1702,7 +1735,9 @@ export function createRecordService(
       });
       const base = childTable
         ? sql`${ref(childTable)} sd_c JOIN ${ref(o.table)} sd_p ON sd_c.parent_id = sd_p.id`
-        : ref(o.table);
+        : P
+          ? sql`${ref(o.table)} sd_p`
+          : ref(o.table);
       // A group over sides: each row once per side with a value (faz-10/02).
       const from = sided?.sides
         ? sql`${base} CROSS JOIN LATERAL (VALUES ${join(
@@ -1721,6 +1756,34 @@ export function createRecordService(
           return f?.type === 'select' ? sql`${optionRank(f, key)} NULLS LAST, ${place}` : place;
         }),
       );
+      if (rate) {
+        const used = query.measures.flatMap((m) =>
+          m.fn === 'count' || m.fn === 'share' || !fieldDef(m.field)?.currency_field
+            ? []
+            : [
+                m.where?.length
+                  ? sql`(${col(m.field)} <> 0 AND ${conds(m.where)})`
+                  : sql`${col(m.field)} <> 0`,
+              ],
+        );
+        const [none] = await guard(o.table, object, () =>
+          db.query<{ name: string; currency: string; day: string }>(
+            sql`SELECT ${col('record_name')} AS name, ${rate.currency} AS currency, (${rate.day})::text AS day
+              FROM ${from}
+              WHERE ${join([...where, rate.foreign, sql`(${join(used, ' OR ')})`, sql`${rate.rate} IS NULL`], ' AND ')}
+              ORDER BY 3, 1 LIMIT 1`,
+          ),
+        );
+        if (none)
+          throw new DataError(
+            `${object}.${o.def.currency!.field}`,
+            'DA016',
+            `no rate for ${none.currency} on ${none.day} (${none.name})`,
+            {
+              hint: `add a ${model.app.rates} record: ${none.currency}, dated ${none.day} or earlier`,
+            },
+          );
+      }
       const rows = await guard(o.table, object, () =>
         db.query(sql`SELECT ${keyCols}, ${join(values)} FROM ${from}
           WHERE ${join(where, ' AND ')}

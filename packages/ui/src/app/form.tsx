@@ -194,7 +194,7 @@ function RelatedLists({
   );
 }
 
-function History({ def, id }: { def: ObjectDef; id: string }) {
+function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) {
   const { source, model, lang } = useApp();
   const [open, setOpen] = useState(false);
   const entries = useQuery({
@@ -216,7 +216,7 @@ function History({ def, id }: { def: ObjectDef; id: string }) {
     formatValue({ name: 'at', type: 'datetime', label: {}, required: false } as Field, iso, fmt);
   const show = (name: string, v: unknown) => {
     const f = def.fields.find((x) => x.name === name);
-    return f ? formatValue(f, v, fmt) || '—' : String(v ?? '—');
+    return f ? formatValue(f, v, fmt, doc) || '—' : String(v ?? '—');
   };
   const nameOf = (name: string) => {
     const f = def.fields.find((x) => x.name === name);
@@ -819,7 +819,13 @@ export function FormPage({
               {vm.id && source.timeline ? (
                 <Activity object={object} id={vm.id} version={vm.version} />
               ) : null}
-              {vm.id && !source.timeline ? <History def={def} id={vm.id} /> : null}
+              {vm.id && !source.timeline ? (
+                <History
+                  def={def}
+                  id={vm.id}
+                  doc={Object.fromEntries(vm.fields.map((f) => [f.name, f.value]))}
+                />
+              ) : null}
             </div>
           ) : null}
         </div>

@@ -288,6 +288,11 @@ Phase 22 (time and structure):
 
 Phase 23 (money and routine):
 
+- **Amounts in more than one currency**: `currencies` and `rates` in app.yaml, and `currency:
+  { field, date }` on an object. Each amount shows the currency of its record; reports, tiles and
+  charts convert to the app's currency at the rate of the record's day and say so. Rates are records
+  people type or import; a missing one is an error with the record's name (`DA016`), never a guess.
+  Apps without `currencies` are unchanged.
 - **Changed: a day in a filter on a date-time is the whole day** in the app's time zone, typed or
   `$today`: `seen=2026-12-24` finds everything of that day, `[lte]` counts until its end and `[gt]`
   begins after it. Until now it meant the midnight it starts with. Filters in lists, rules and

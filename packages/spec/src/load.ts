@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { CODES } from './codes.js';
+import { RATE_FIELDS } from './currency.js';
 import { accentHex, accentProblem, THEME_ACCENTS, type ThemeDef } from './theme.js';
 import {
   checkExpr,
@@ -217,7 +218,10 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   if (app) checkWebhooks(app, objects);
   if (app) checkForms(app, objects);
   if (app) checkTheme(app);
-  if (app) checkDbNames(app, objects);
+  if (app) {
+    checkDbNames(app, objects);
+    checkCurrencies(app, objects);
+  }
   const views = parseViews(
     viewFiles,
     appViewFiles,
@@ -1046,6 +1050,109 @@ function checkDbNames(app: { src: SourceFile; def: AppInput }, objects: ParsedOb
   }
 }
 
+/** Other currencies, their rates and the objects that use them (SD050, D-248). */
+function checkCurrencies(app: { src: SourceFile; def: AppInput }, objects: ParsedObject[]): void {
+  const { currency: own, currencies: others, rates } = app.def;
+  const bad = (src: SourceFile, path: PathSeg[], msg: string, hint?: string) =>
+    src.diag('SD050', path, msg, { hint });
+  const typeOf = (o: ParsedObject, n: string) => o.fields.find((f) => f.name === n)?.def;
+  const optionsOf = (d: FieldInput | undefined) =>
+    d?.type === 'select' ? d.options.map((x) => (typeof x === 'string' ? x : x.value)) : [];
+  const all = [...new Set([...(own ? [own] : []), ...(others ?? [])])];
+
+  if (others && !own)
+    bad(app.src, ['currencies'], "the app's own currency is not set", 'add currency: <code>');
+  if (others && rates === undefined)
+    bad(app.src, ['currencies'], 'no object holds the rates', 'add rates: <object>');
+  if (rates !== undefined) {
+    const o = objects.find((x) => x.def.object === rates);
+    if (!others) bad(app.src, ['rates'], 'rates without currencies', 'add currencies: [EUR, USD]');
+    if (!o)
+      bad(
+        app.src,
+        ['rates'],
+        `no object '${rates}'`,
+        didYouMean(
+          rates,
+          objects.map((x) => x.def.object),
+        ) ?? `add objects/${rates}.yaml with currency, date and rate`,
+      );
+    else {
+      for (const [n, type] of Object.entries(RATE_FIELDS))
+        if (typeOf(o, n)?.type !== type)
+          bad(
+            app.src,
+            ['rates'],
+            `${rates} needs a ${type} field '${n}'`,
+            `add ${n}: { type: ${type}, required: true${type === 'select' ? `, options: [${(others ?? []).join(', ')}]` : ''} }`,
+          );
+      const known = optionsOf(typeOf(o, 'currency'));
+      const missing = known.length ? all.filter((c) => c !== own && !known.includes(c)) : [];
+      if (missing.length)
+        bad(app.src, ['rates'], `${rates}.currency has no option ${missing.join(', ')}`);
+    }
+  }
+
+  for (const o of objects) {
+    const cur = o.def.currency;
+    if (!cur) continue;
+    if (!others)
+      bad(o.src, ['currency'], 'the app has one currency', 'add currencies and rates to app.yaml');
+    const f = typeOf(o, cur.field);
+    if (f?.type !== 'select')
+      bad(
+        o.src,
+        ['currency', 'field'],
+        f ? `'${cur.field}' is ${f.type}, not a select` : `no field '${cur.field}'`,
+        `add ${cur.field}: { type: select, options: [${all.join(', ')}] }`,
+      );
+    else if (others) {
+      const strange = optionsOf(f).filter((x) => !all.includes(x));
+      if (strange.length)
+        bad(
+          o.src,
+          ['fields', cur.field],
+          `${strange.join(', ')} is not a currency of the app`,
+          `currencies: ${all.join(', ')}`,
+        );
+    }
+    if (cur.date !== undefined && !['date', 'datetime'].includes(typeOf(o, cur.date)?.type ?? ''))
+      bad(o.src, ['currency', 'date'], `'${cur.date}' is not a date field`);
+  }
+
+  // A copied amount keeps its number, so both ends must be in one currency.
+  const holds = (o: ParsedObject, f: ParsedField | undefined) =>
+    f?.def.type === 'money' && f.def.currency !== 'app' ? o.def.currency?.field : undefined;
+  for (const o of objects)
+    for (const f of o.fields.flatMap((x) => [x, ...x.children])) {
+      const spec = f.def.type === 'money' ? f.def.fetch : undefined;
+      if (spec === undefined) continue;
+      const [link = '', name = ''] = spec.split('.');
+      const own = o.fields.includes(f)
+        ? o.fields
+        : o.fields.find((x) => x.children.includes(f))!.children;
+      const to = own.find((x) => x.name === link)?.def;
+      const target = to?.type === 'link' ? objects.find((x) => x.def.object === to.to) : undefined;
+      if (!target) continue;
+      const theirs = holds(
+        target,
+        target.fields.find((x) => x.name === name),
+      );
+      const ours = holds(o, f);
+      if (theirs === ours && ours === undefined) continue;
+      const code = ours === undefined ? undefined : typeOf(o, ours);
+      if (ours && theirs && code?.type === 'select' && code.fetch === `${link}.${theirs}`) continue;
+      bad(
+        f.src ?? o.src,
+        [...f.path, 'fetch'],
+        `${target.def.object}.${name} may be in another currency than '${f.name}'`,
+        ours && theirs && own === o.fields
+          ? `give '${ours}' fetch: ${link}.${theirs}, or let people type the amount`
+          : 'let people type the amount, or keep both in one currency (currency: app)',
+      );
+    }
+}
+
 function checkNaming(o: ParsedObject): void {
   const pattern = o.def.naming ?? '';
   const scalarFields = new Set(
@@ -1101,7 +1208,7 @@ const FIELD_KEYS = [
   'sample',
 ] as const;
 
-function canonicalField(f: ParsedField): Field {
+function canonicalField(f: ParsedField, currency?: string): Field {
   const d = f.def as Record<string, unknown> & FieldInput;
   const out: Field = {
     name: f.name,
@@ -1115,6 +1222,8 @@ function canonicalField(f: ParsedField): Field {
   };
   const target = out as unknown as Record<string, unknown>;
   for (const k of FIELD_KEYS) if (d[k] !== undefined) target[k] = d[k];
+  if (d.type === 'money' && currency !== undefined && d.currency !== 'app')
+    out.currency_field = currency;
   if (d.type === 'select' || d.type === 'multiselect') {
     out.options = d.options.map((o) =>
       typeof o === 'string'
@@ -1135,7 +1244,7 @@ function canonicalField(f: ParsedField): Field {
     if (max !== undefined) out.max_size = max;
     out.multiple = d.multiple ?? false;
   }
-  if (d.type === 'table') out.fields = f.children.map(canonicalField);
+  if (d.type === 'table') out.fields = f.children.map((x) => canonicalField(x, currency));
   return out;
 }
 
@@ -1154,7 +1263,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
         name: o.def.object,
         ...(o.pkg !== undefined ? { package: o.pkg } : {}),
         label: i18n(o.def.label, o.def.object),
-        fields: o.fields.map(canonicalField),
+        fields: o.fields.map((f) => canonicalField(f, o.def.currency?.field)),
         permissions,
       };
       if (o.def.description !== undefined) def.description = o.def.description;
@@ -1172,6 +1281,10 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       if (o.def.naming !== undefined) def.naming = o.def.naming;
       if (app.timezone !== undefined && app.timezone !== 'UTC') def.timezone = app.timezone;
       if (o.def.title_field !== undefined) def.title_field = o.def.title_field;
+      if (o.def.currency) {
+        const { field, date } = o.def.currency;
+        def.currency = { field, ...(date !== undefined ? { date } : {}) };
+      }
       if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;
       if (o.def.comments === false) def.comments = false;
       if (o.def.search !== undefined) def.search = [...o.def.search];
@@ -1182,6 +1295,9 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
   if (app.description !== undefined) appDef.description = app.description;
   if (app.use !== undefined) appDef.use = [...app.use];
   if (app.currency !== undefined) appDef.currency = app.currency;
+  const others = app.currencies?.filter((c) => c !== app.currency);
+  if (others?.length) appDef.currencies = [...new Set(others)];
+  if (app.rates !== undefined) appDef.rates = app.rates;
   if (app.timezone !== undefined && app.timezone !== 'UTC') appDef.timezone = app.timezone;
   if (app.languages !== undefined) appDef.languages = [...app.languages];
   if (app.company) {

@@ -26,7 +26,7 @@ import {
 } from './components.js';
 import { activityModels, type ActivityModel } from './activity.js';
 import { tonesOf, type StateTone } from './workflow.js';
-import { formatValue, recordTitle } from './format.js';
+import { formatValue, measured, recordTitle } from './format.js';
 import {
   SourceError,
   type AggregateRow,
@@ -62,6 +62,8 @@ export interface KpiModel {
   span: number;
   spanMd: number;
   card?: false;
+  /** What its amounts are in, when they were converted (D-248). */
+  note?: string;
   label: string;
   /** Formatted like the measured field. */
   value: string;
@@ -93,6 +95,8 @@ export interface ChartModel {
   span: number;
   spanMd: number;
   card?: false;
+  /** What its amounts are in, when they were converted (D-248). */
+  note?: string;
   label: string;
   chart: 'bar' | 'line' | 'donut';
   groupLabel: string;
@@ -245,6 +249,8 @@ export interface Cell {
   card?: false;
   /** No span written in the spec: see `shareRows`. */
   grow?: true;
+  /** What its amounts are in, when they were converted (D-248). */
+  note?: string;
 }
 
 export interface SectionModel extends Cell {
@@ -398,14 +404,15 @@ async function kpi(
 ): Promise<KpiModel> {
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);
-  const field = m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD;
   const fmt = fmtOf(model, o, new Map());
+  const { field, ...note } = measured(m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD, fmt);
   const text = (v: number | string | null | undefined) =>
     v === null || v === undefined ? '—' : formatValue(field, v, fmt) || '0';
   const base = [b.filter, m.param].filter(Boolean).join('&');
   const out: KpiModel = {
     kind: 'kpi',
     ...cell(b),
+    ...note,
     label: b.label
       ? label(b.label, o.lang)
       : `${label(def.label, o.lang)} · ${m.field ? measureText(m.fn, label(field.label, o.lang), o.lang) : t('dash.count', o.lang)}`,
@@ -455,7 +462,10 @@ async function chart(
 ): Promise<ChartModel> {
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);
-  const field = m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD;
+  const { field, ...note } = measured(
+    m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD,
+    fmtOf(model, o, new Map()),
+  );
   const group = fieldOf(def, b.group, o.lang);
   const q = [b.filter, `group=${b.group}`, b.by ? `by=${b.by}` : '', m.param]
     .filter(Boolean)
@@ -483,6 +493,7 @@ async function chart(
   return {
     kind: 'chart',
     ...cell(b),
+    ...note,
     label: b.label
       ? label(b.label, o.lang)
       : `${label(def.label, o.lang)} · ${label(group.label, o.lang)}`,
@@ -562,7 +573,7 @@ async function timeline(
     last.items.push({
       title: recordTitle(def, r),
       href: `/${b.object}/${r.id}`,
-      details: shown.map((f) => formatValue(f, r[f.name], fmt)).filter(Boolean),
+      details: shown.map((f) => formatValue(f, r[f.name], fmt, r)).filter(Boolean),
     });
   }
   return {
@@ -607,8 +618,8 @@ async function progress(
 ): Promise<ProgressModel> {
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);
-  const field = m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD;
   const fmt = fmtOf(model, o, new Map());
+  const { field, ...note } = measured(m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD, fmt);
   const one = async (measure: string, filter?: string) =>
     (
       await source.aggregate(b.object, [filter, measureOf(measure).param].filter(Boolean).join('&'))
@@ -619,10 +630,15 @@ async function progress(
   return {
     kind: 'progress',
     ...cell(b),
+    ...note,
     label: title,
     value: formatValue(field, value, fmt) || '0',
     goal:
-      formatValue(typeof b.goal === 'number' ? field : goalField(def, b.goal, o), goal, fmt) || '0',
+      formatValue(
+        typeof b.goal === 'number' ? field : measured(goalField(def, b.goal, o), fmt).field,
+        goal,
+        fmt,
+      ) || '0',
     percent,
     tone: percent >= 100 ? 'success' : percent >= 50 ? 'accent' : 'warning',
     href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
@@ -643,7 +659,10 @@ async function compare(
 ): Promise<CompareModel> {
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);
-  const field = m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD;
+  const { field, ...note } = measured(
+    m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD,
+    fmtOf(model, o, new Map()),
+  );
   const zone = inZone(model, o).timeZone;
   const start = periodStart(wallClock(o.now ?? new Date(), zone), b.period);
   const q = (from: Date) =>
@@ -680,6 +699,7 @@ async function compare(
   return {
     kind: 'compare',
     ...cell(b),
+    ...note,
     label: title,
     period: t(`dash.period.${b.period}` as MessageKey, o.lang),
     measureLabel,
@@ -824,7 +844,7 @@ async function recordBlock(
     title: recordTitle(def, doc),
     href: `/${b.object}/${doc.id}`,
     fields: shown.map((f) => {
-      const c = valueCell(f, doc[f.name], fmt);
+      const c = valueCell(f, doc[f.name], fmt, doc);
       return {
         name: f.name,
         label: label(f.label, o.lang),
@@ -836,7 +856,7 @@ async function recordBlock(
   if (b.history) {
     const show = (name: string, v: unknown) =>
       def.fields.some((f) => f.name === name)
-        ? formatValue(fieldOf(def, name, o.lang), v, fmt) || '—'
+        ? formatValue(fieldOf(def, name, o.lang), v, fmt, doc) || '—'
         : String(v ?? '—');
     const entries = (await source.history(b.object, doc.id)).slice(-b.history).reverse();
     out.history = entries.map((e) => {

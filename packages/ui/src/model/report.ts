@@ -12,7 +12,7 @@ import {
   dayStart,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
-import { formatValue, percentText } from './format.js';
+import { formatValue, measured, percentText } from './format.js';
 import { addPeriods, COUNT_FIELD, periodLabel, type ChartModel } from './dashboard.js';
 import type { DataSource } from './source.js';
 import {
@@ -41,6 +41,8 @@ export interface ReportViewModel {
   totals?: string[];
   /** The chart of the first measure over the first-level groups (`chart:` set). */
   chartModel?: ChartModel;
+  /** What its amounts are in, when they were converted (D-248). */
+  note?: string;
   /** Label of the total row. */
   totalLabel: string;
   truncated: boolean;
@@ -177,7 +179,7 @@ export async function loadReportView(
       ? measureText(x.fn, label(field.label, o.lang), o.lang)
       : t(share ? 'report.share' : 'dash.count', o.lang);
     return {
-      field,
+      ...measured(field, fmtOf(model, o, new Map())),
       label: m.label ? label(m.label, o.lang) : cond ? `${base} (${cond})` : base,
     };
   });
@@ -247,6 +249,8 @@ export async function loadReportView(
     truncated: data.truncated,
     totalLabel: t('report.total', o.lang),
   };
+  const note = measures.find((m) => m.note)?.note;
+  if (note) vm.note = note;
   if (data.totals) vm.totals = data.totals.map((x, i) => valueText(i, x));
   if (groups.length > 1) {
     const by = new Map<string | null, number[]>();

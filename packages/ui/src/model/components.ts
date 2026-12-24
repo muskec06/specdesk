@@ -24,8 +24,11 @@ export interface ComponentContext {
   object?: ObjectDef;
   /** Text of a spec label in the user's language. */
   label(text: I18nText | undefined): string;
-  /** A field value of `object` as the UI shows it (select labels, money, dates). */
-  format(field: string, value: unknown): string;
+  /**
+   * A field value of `object` as the UI shows it (select labels, money, dates). An amount in the
+   * currency of its record needs the `record`, or it has no sign.
+   */
+  format(field: string, value: unknown, record?: object): string;
   /** Meaning of a select value's color; none when the options are plain categories. */
   tone(field: string, value: unknown): StateTone | undefined;
 }
@@ -57,15 +60,19 @@ export function clearComponents(): void {
 }
 
 /** Context helpers for components reading `def` (none for a component without data). */
-export function contextOf(def: ObjectDef | undefined, fmt: FormatOptions): ComponentContext {
+export function contextOf(
+  def: ObjectDef | undefined,
+  fmt: FormatOptions,
+  own?: object,
+): ComponentContext {
   return {
     lang: fmt.lang,
     ...(def ? { object: def } : {}),
     tone: (field, value) => (def ? tonesOf(def, field)?.[String(value)] : undefined),
     label: (text) => (text ? label(text, fmt.lang) : ''),
-    format: (field, value) => {
+    format: (field, value, record = own) => {
       const f = def?.fields.find((x) => x.name === field);
-      if (f) return formatValue(f, value, fmt);
+      if (f) return formatValue(f, value, fmt, record);
       return value === null || value === undefined ? '' : String(value);
     },
   };
@@ -94,5 +101,5 @@ export function widgetText(
   const mod = f.widget ? modules.get(f.widget) : undefined;
   if (!mod) return undefined;
   const props: WidgetProps = { value, field: f.name, record };
-  return mod.text(props, NO_DATA, contextOf(def, fmt));
+  return mod.text(props, NO_DATA, contextOf(def, fmt, record));
 }

@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { formatSize, isFileRef, type Field, type ObjectDef } from '@specdesk/spec/browser';
+import {
+  currencyOf,
+  formatSize,
+  inAppCurrency,
+  isFileRef,
+  type Field,
+  type ObjectDef,
+} from '@specdesk/spec/browser';
 import { LOCALES, label, t, type Lang } from '../i18n.js';
 import type { DocLike } from './source.js';
 
@@ -21,6 +28,21 @@ function number(value: unknown, lang: Lang, o: Intl.NumberFormatOptions): string
   return nf(lang, o).format(v as unknown as number);
 }
 
+const amount = (value: unknown, lang: Lang, currency: string | undefined): string =>
+  currency
+    ? number(value, lang, { style: 'currency', currency })
+    : number(value, lang, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+/**
+ * A measured field: sums over records in several currencies come in the app's (D-248), and
+ * `note` says so.
+ */
+export function measured(field: Field, o: FormatOptions): { field: Field; note?: string } {
+  return field.currency_field && o.currency
+    ? { field: inAppCurrency(field), note: t('money.converted', o.lang, { currency: o.currency }) }
+    : { field };
+}
+
 /** `66.7` → `66.7%`, in Turkish `%66,7`. */
 export const percentText = (value: number | string, lang: Lang): string =>
   nf(lang, { style: 'percent', maximumFractionDigits: 1 })
@@ -34,11 +56,19 @@ export function recordTitle(def: ObjectDef | undefined, doc: DocLike): string {
   return v === undefined || v === null || v === '' ? doc.record_name : String(v);
 }
 
-/** Display text of a field value; empty string for no value. */
-export function formatValue(field: Field, value: unknown, o: FormatOptions): string {
+/**
+ * Display text of a field value; empty string for no value. `record` is the record of the value
+ * (for a child row its parent): an amount in the record's currency has no sign without it.
+ */
+export function formatValue(
+  field: Field,
+  value: unknown,
+  o: FormatOptions,
+  record?: object,
+): string {
   if (value === null || value === undefined || value === '') return '';
   // ICU uses no-break spaces that differ between versions; plain spaces keep output stable.
-  return formatRaw(field, value, o).replace(/[\u00a0\u202f]/g, ' ');
+  return formatRaw(field, value, o, record).replace(/[\u00a0\u202f]/g, ' ');
 }
 
 /** The labels of a multiselect's values. */
@@ -48,7 +78,7 @@ export const optionLabels = (field: Field, value: unknown, lang: Lang): string[]
     return opt ? label(opt.label, lang) : String(v);
   });
 
-function formatRaw(field: Field, value: unknown, o: FormatOptions): string {
+function formatRaw(field: Field, value: unknown, o: FormatOptions, record?: object): string {
   const { lang } = o;
   switch (field.type) {
     case 'text':
@@ -59,9 +89,7 @@ function formatRaw(field: Field, value: unknown, o: FormatOptions): string {
     case 'decimal':
       return number(value, lang, { maximumFractionDigits: field.scale ?? 6 });
     case 'money':
-      return o.currency
-        ? number(value, lang, { style: 'currency', currency: o.currency })
-        : number(value, lang, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+      return amount(value, lang, currencyOf(field, record, o.currency));
     case 'bool':
       return t(value ? 'value.yes' : 'value.no', lang);
     case 'date':

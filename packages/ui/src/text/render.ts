@@ -324,7 +324,10 @@ export function renderDashboard(vm: DashboardModel): string {
 function dashboardGrid(lines: string[], blocks: BlockModel[], columns: number): void {
   for (const row of gridRows(blocks, columns)) {
     lines.push(`row: ${row.map((b) => `[${b.span}] ${cellName(b)}`).join(' · ')}`);
-    for (const b of row) dashboardBlock(lines, b);
+    for (const b of row) {
+      dashboardBlock(lines, b);
+      if ('note' in b && b.note) lines.push(`(${b.note})`);
+    }
   }
 }
 
@@ -639,6 +642,7 @@ export function renderReport(vm: ReportViewModel): string {
   if (!rows.length) lines.push('(no rows)');
   else lines.push(...table(vm.columns, rows));
   if (vm.truncated) lines.push(`(only the first ${vm.rows.length} groups are shown)`);
+  if (vm.note) lines.push(`(${vm.note})`);
   return lines.join('\n');
 }
 

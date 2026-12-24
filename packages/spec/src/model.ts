@@ -44,6 +44,8 @@ export interface Field {
   precision?: number;
   scale?: number;
   options?: SelectOption[];
+  /** Money: the record's field that holds its currency (D-248); the app's currency when absent. */
+  currency_field?: string;
   to?: string;
   /** Link fields: filter on the target; `{field}` is a value of this record (D-058, D-194). */
   filter?: string;
@@ -75,6 +77,8 @@ export interface ObjectDef {
   timezone?: string;
   title_field?: string;
   renamed_from?: string;
+  /** The select that holds the currency of its amounts, and the date whose rate counts (D-248). */
+  currency?: { field: string; date?: string };
   fields: Field[];
   permissions: Record<string, Permission>;
   /** Hook names per event (D-064), resolved to TypeScript exports by the server. */
@@ -135,6 +139,10 @@ export interface AppDef {
   /** app.yaml `use` entries as written (D-125). */
   use?: string[];
   currency?: string;
+  /** Other currencies records may use, without the app's own (D-248). */
+  currencies?: string[];
+  /** The object with the rates: fields currency, date and rate. */
+  rates?: string;
   /** Whose days, months and hours the app uses; unset = UTC (D-240). */
   timezone?: string;
   /** Declared languages, first = default (D-115). */

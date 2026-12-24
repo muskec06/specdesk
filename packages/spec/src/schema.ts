@@ -145,6 +145,8 @@ export const FIELD_SCHEMAS = {
     ...base,
     default: z.number().optional(),
     ...numRange,
+    /** Of an object with `currency`: this amount is in the app's currency all the same. */
+    currency: z.literal('app').optional(),
     sample: sampleNumber,
   }),
   bool: z.strictObject({ type: z.literal('bool'), ...base, default: z.boolean().optional() }),
@@ -286,6 +288,11 @@ export const objectSchema = z.strictObject({
   naming: z.string().min(1).optional(),
   title_field: z.string().optional(),
   renamed_from: name.optional(),
+  /**
+   * Its amounts are in the currency a select `field` holds (D-248); reports convert them at the
+   * rate of the day in `date` (default: the day the record was made).
+   */
+  currency: z.strictObject({ field: name, date: name.optional() }).optional(),
   fields: z.record(z.string(), z.unknown()),
   /** role → `all` | [ops] | { ops, only }; checked per role in load (keeps positions). */
   permissions: z.record(z.string(), z.unknown()).optional(),
@@ -327,6 +334,12 @@ export const appSchema = z.strictObject({
     .string()
     .regex(/^[A-Z]{3}$/)
     .optional(),
+  /** Other currencies records may use (D-248), and the object that holds their rates. */
+  currencies: z
+    .array(z.string().regex(/^[A-Z]{3}$/))
+    .min(1)
+    .optional(),
+  rates: name.optional(),
   /** IANA name (D-240): `today`, days, months and hours are those of its clock. */
   timezone: z
     .string()

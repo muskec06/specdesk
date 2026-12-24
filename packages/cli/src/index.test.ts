@@ -138,8 +138,8 @@ describe('specdesk schema', () => {
     // → 3040 for multiselect and has (faz-20/04).
     // → 3060 for the sidebar of the theme (faz-21/01b).
     // → 3160 for keep_deleted and after_restore (faz-21/02a).
-    // → 3340 for forms (faz-21/04a) → 3370 for their labels (04d) → 3460 for timezone (faz-22/01a).
-    expect(r.stdout.length).toBeLessThan(3460);
+    // → 3340 for forms (faz-21/04a) → 3370 for their labels (04d) → 3460 for timezone (faz-22/01a) → 3740 for currencies (23/02a).
+    expect(r.stdout.length).toBeLessThan(3740);
   });
 
   it('describes the view language on request', async () => {

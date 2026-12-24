@@ -278,7 +278,16 @@ function objectTables(o: ObjectDef): Table[] {
 /** Derives the physical schema of an app. Deterministic: same spec → same result. */
 export function toPhysical(model: SpecModel): PhysicalSchema {
   const schema = `app_${model.app.name}`;
-  return { schema, tables: model.objects.flatMap((o) => objectTables(o)) };
+  const tables = model.objects.flatMap((o) => objectTables(o));
+  // Each converted amount looks its rate up by currency and day (D-248).
+  const rates = tables.find((t) => t.name === model.app.rates && !t.parent);
+  rates?.indexes.push({
+    name: pgName(rates.name, 'rate', 'idx'),
+    columns: ['tenant_id', 'currency', 'date'],
+    unique: false,
+    where: LIVE,
+  });
+  return { schema, tables };
 }
 
 /** Quoted, schema-qualified name of a table. */

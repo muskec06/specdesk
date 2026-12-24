@@ -258,6 +258,11 @@ function Figure({
   );
 }
 
+/** What the amounts of a block are in, when they were converted. */
+function Note({ text }: { text: string | undefined }) {
+  return text ? <span className="mt-1 block text-xs text-muted">{text}</span> : null;
+}
+
 function BlockView({ b }: { b: BlockModel }) {
   const { lang } = useApp();
   const phone = usePhone();
@@ -289,6 +294,7 @@ function BlockView({ b }: { b: BlockModel }) {
               {t('dash.previous', lang, { period: b.period ?? '', value: b.previous })}
             </span>
           ) : null}
+          <Note text={b.note} />
         </Link>
       );
     case 'chart':
@@ -296,6 +302,7 @@ function BlockView({ b }: { b: BlockModel }) {
         <section className={card} aria-label={b.label}>
           <h2 className="mb-2 text-sm font-semibold">{b.label}</h2>
           <Chart c={b} lang={lang} />
+          <Note text={b.note} />
         </section>
       );
     case 'list':
@@ -435,8 +442,8 @@ function BlockView({ b }: { b: BlockModel }) {
       return (
         <Link to={b.href} className={cn(card, 'flex flex-col gap-2 hover:border-accent')}>
           <span className="text-sm text-muted">{b.label}</span>
-          <span className="flex items-baseline gap-2">
-            <span className="text-2xl font-semibold tabular-nums">{b.value}</span>
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-2xl font-semibold whitespace-nowrap tabular-nums">{b.value}</span>
             <span className="text-sm text-muted">
               {t('dash.ofGoal', lang, { goal: b.goal, percent: b.percent })}
             </span>
@@ -461,6 +468,7 @@ function BlockView({ b }: { b: BlockModel }) {
               style={{ width: `${Math.min(b.percent, 100)}%` }}
             />
           </span>
+          <Note text={b.note} />
         </Link>
       );
     case 'compare':
@@ -505,6 +513,7 @@ function BlockView({ b }: { b: BlockModel }) {
               ))}
             </tbody>
           </table>
+          <Note text={b.note} />
         </section>
       );
     case 'image':

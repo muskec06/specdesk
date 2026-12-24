@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   can,
+  currencyOf,
   transitionsFrom,
   type Field,
   type KanbanViewDef,
@@ -130,7 +131,7 @@ export function boardView(
         field: f.name,
         label: label(f.label, o.lang),
         type: f.type,
-        text: cell(f, d[f.name], fmt).text,
+        text: cell(f, d[f.name], fmt, d).text,
         ...(f.type === 'link' && f.to === 'user' ? { user: true as const } : {}),
         ...(f.type === 'multiselect' && d[f.name]
           ? { cell: objectCell(def, f, d[f.name], fmt) }
@@ -163,6 +164,9 @@ export function boardView(
   const byValue = new Map(columns.map((c) => [c.value, c]));
   const money = cardFields.find((f) => f.type === 'money');
   const sums = new Map<BoardColumn, number>();
+  // Amounts in two currencies do not add up: such a column has no sum.
+  const codes = new Map<BoardColumn, string>();
+  const mixed = new Set<BoardColumn>();
   for (const d of page.rows) {
     const value = typeof d[group.name] === 'string' ? (d[group.name] as string) : '';
     let col = byValue.get(value);
@@ -173,10 +177,22 @@ export function boardView(
       columns.push(col);
     }
     col.cards.push(card(d));
-    if (money) sums.set(col, (sums.get(col) ?? 0) + Number(d[money.name] ?? 0));
+    if (money) {
+      sums.set(col, (sums.get(col) ?? 0) + Number(d[money.name] ?? 0));
+      const code = currencyOf(money, d, model.app.currency) ?? '';
+      if ((codes.get(col) ?? code) !== code) mixed.add(col);
+      codes.set(col, code);
+    }
   }
   if (money && page.total <= page.rows.length)
-    for (const [col, n] of sums) col.sum = formatValue(money, n.toFixed(4), fmt);
+    for (const [col, n] of sums)
+      if (!mixed.has(col))
+        col.sum = formatValue(
+          money,
+          n.toFixed(4),
+          fmt,
+          col.cards.length ? page.rows.find((d) => d.id === col.cards[0]!.id) : undefined,
+        );
   const filters: string[] = [];
   for (const [k, val] of new URLSearchParams(query.replace(/^\?/, '')))
     if (!['sort', 'limit', 'offset'].includes(k)) filters.push(`${k}=${val}`);

@@ -55,6 +55,7 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
           </div>
         ) : null}
         <ReportTable vm={vm} />
+        {vm.note ? <p className="text-sm text-muted">{vm.note}</p> : null}
         {vm.truncated ? (
           <p role="status" className="text-sm text-warning">
             {t('report.truncated', lang, { n: vm.rows.length })}

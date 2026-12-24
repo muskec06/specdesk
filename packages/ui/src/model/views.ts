@@ -682,7 +682,7 @@ export function objectCell(
   fmt: FormatOptions,
   record?: DocLike,
 ): Cell {
-  const c = cell(f, v, fmt);
+  const c = cell(f, v, fmt, record);
   const w = widgetText(def, f, v, record, fmt);
   if (w !== undefined) {
     c.text = w;
@@ -700,8 +700,8 @@ export function objectCell(
   return c;
 }
 
-export function cell(f: Field, v: unknown, fmt: FormatOptions): Cell {
-  const c: Cell = { text: formatValue(f, v, fmt), value: v };
+export function cell(f: Field, v: unknown, fmt: FormatOptions, record?: object): Cell {
+  const c: Cell = { text: formatValue(f, v, fmt, record), value: v };
   if (f.type === 'link' && typeof v === 'string' && f.to && f.to !== 'user') {
     c.href = `/${f.to}/${v}`;
   }
@@ -871,6 +871,10 @@ export function formView(
     Object.assign(live, computeTop(def, { ...doc, ...live }, now));
   }
 
+  // What its amounts are in: the currency as chosen now.
+  const cur = def.fields.find((f) => f.name === def.currency?.field);
+  const priced = cur && { [cur.name]: live ? live[cur.name] : (valueOf(cur) ?? null) };
+
   const fields: FormField[] = def.fields
     .filter((f) => !f.hidden)
     .map((f) => {
@@ -882,7 +886,7 @@ export function formView(
         required: f.required,
         readonly: !canWrite || reading || f.readonly || f.computed !== undefined,
         value,
-        text: widgetText(def, f, value, doc, fmt) ?? formatValue(f, value, fmt),
+        text: widgetText(def, f, value, doc, fmt) ?? formatValue(f, value, fmt, priced),
       };
       if (f.widget) ff.widget = f.widget;
       const { badges, tone } = objectCell(def, f, value, fmt);
@@ -914,7 +918,7 @@ export function formView(
               if (e) issues[c.name] = e;
             }
             return {
-              cells: cols.map((c) => cell(c, r[c.name], fmt)),
+              cells: cols.map((c) => cell(c, r[c.name], fmt, priced)),
               errors: Object.entries(issues).map(([k, e]) => `${k}: ${e}`),
               issues,
             };
@@ -1179,7 +1183,7 @@ export async function loadRelated(
         id: d.id,
         version: d.version,
         href: `/${r.object}/${d.id}`,
-        cells: fields.map((f) => objectCell(def, f, d[f.name], fmt)),
+        cells: fields.map((f) => objectCell(def, f, d[f.name], fmt, d)),
       })),
       total: page.total,
       href: `/${r.object}?${by}`,

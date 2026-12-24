@@ -110,7 +110,11 @@ export async function loadPrintView(
   const fmt = fmtOf(model, o, await loadTitles(source, model, linkTargets(def, [doc])));
   const item = (name: string): PrintItem => {
     const f = fieldOf(def, name, o.lang);
-    return { field: name, label: label(f.label, o.lang), text: formatValue(f, doc[name], fmt) };
+    return {
+      field: name,
+      label: label(f.label, o.lang),
+      text: formatValue(f, doc[name], fmt, doc),
+    };
   };
   const recordName = String(doc.record_name ?? doc.id);
   const title = recordTitle(def, doc);
@@ -138,7 +142,7 @@ export async function loadPrintView(
           type: c.type,
           align: NUMERIC.has(c.type) ? 'right' : 'left',
         })),
-        rows: rows.map((r) => cols.map((c) => formatValue(c, r[c.name], fmt))),
+        rows: rows.map((r) => cols.map((c) => formatValue(c, r[c.name], fmt, doc))),
       };
     }),
     totals: spec.totals.map(item),

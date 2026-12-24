@@ -234,6 +234,51 @@ The database, the API and webhooks keep times in UTC, so the zone can change lat
 touching data; dates already written stay as they are. Scheduled backups (`BACKUP_SCHEDULE`) are
 in UTC, as they belong to the server.
 
+## Currencies
+
+An app has one `currency`. When records come in others, list them and name the object that holds
+their rates:
+
+```yaml
+# app.yaml
+currency: TRY
+currencies: [EUR, USD]
+rates: exchange_rate
+```
+
+```yaml
+# objects/exchange_rate.yaml
+object: exchange_rate
+fields:
+  currency: { type: select, required: true, options: [EUR, USD] }
+  date: { type: date, required: true }
+  rate: { type: decimal, required: true, gt: 0 } # 1 EUR is this many TRY
+permissions: { accountant: all }
+```
+
+```yaml
+# objects/offer.yaml
+object: offer
+currency: { field: currency, date: offer_date }
+fields:
+  offer_date: { type: date, default: today }
+  currency: { type: select, options: [TRY, EUR, USD], default: TRY }
+  total: money
+  credit_limit: { type: money, currency: app } # stays in TRY
+```
+
+- Forms, lists, prints and the text form show each amount in the currency of its record, child rows
+  in that of their parent. A record without a currency is in the app's. For who may not read the
+  currency field the number has no sign.
+- Reports, tiles, charts and `_aggregate` convert to the app's currency and say so. The rate is that
+  of the day in `date` (without it, the day the record was made) or the last one before; each amount
+  is rounded to cents first, as by hand. Of two rates for one day the later typed one counts.
+- A missing rate stops the sum with `DA016`: which currency, which day, which record.
+- People type the rates or import them as CSV; nothing is fetched from outside.
+- Filters and sorting compare the numbers as they stand. A `fetch` between amounts that may be in
+  different currencies is refused by `check` (`SD050`), unless the currency is fetched from the same
+  record. A board column that mixes currencies shows no sum.
+
 ## Deleted records
 
 A deleted record leaves every list, report and search but stays in the database with its files.

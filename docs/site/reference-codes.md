@@ -37,6 +37,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD047 | invalid row rule | write field=value or field[op]=value joined by &, on fields of the object |
 | SD048 | invalid field permission | read and write list the roles that may see and set the field |
 | SD049 | multiselect option with a comma | write the option without commas and outer spaces; the label may have them |
+| SD050 | currency setup is incomplete | app.yaml: currencies + rates; the object: currency: { field: \<select\>, date: \<date\> } |
 
 ## EX — Expressions
 
@@ -158,6 +159,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DA013 | value breaks a rule | check length, range or allowed options in the spec |
 | DA014 | value not unique | another record already has this value |
 | DA015 | invalid value | give a value of the field type |
+| DA016 | no exchange rate | add the rate of that currency for that day or an earlier one |
 
 ## IM — Import
 

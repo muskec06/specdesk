@@ -144,6 +144,12 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has one currency (D-019), set in app.yaml.\nExample: 'currency: TRY'",
   },
+  SD050: {
+    title: 'currency setup is incomplete',
+    hint: 'app.yaml: currencies + rates; the object: currency: { field: <select>, date: <date> }',
+    explain:
+      "Records may have amounts in other currencies (D-248). app.yaml lists them (`currencies: [EUR, USD]`, the app's own stays in `currency`) and names the object with the rates: fields `currency` (select), `date` (date) and `rate` (decimal; 1 EUR in the app's currency). An object says which select holds its currency and whose date counts; one money field stays in the app's currency with `currency: app`.\nExample: currency: { field: currency, date: order_date }",
+  },
   SD044: {
     title: 'invalid link filter',
     hint: 'write field=value or field[op]=value with fields of the target object',
