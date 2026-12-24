@@ -11,6 +11,7 @@ export { KeyRateLimiter, integrationRoutes } from './integrations.js';
 export {
   StudioError,
   type PatchOp,
+  type SandboxAnswer,
   type StudioBackend,
   type StudioDiagnostic,
   type StudioFile,

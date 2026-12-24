@@ -285,6 +285,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | ST002 | file changed since it was read | read the file again (its tag changed) and redo the edit |
 | ST003 | studio role required | sign in as a user with the studio role |
 | ST004 | no such spec file | GET /api/v1/_studio/files lists them |
+| ST005 | preview is read-only | save the file and use the app itself |
+| ST006 | no such preview | start it again: POST /api/v1/_studio/sandbox |
 
 ## UI — Browser
 

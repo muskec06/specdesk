@@ -18,6 +18,7 @@ import {
 } from '@specdesk/core';
 import {
   StudioError,
+  type PatchOp,
   type StudioBackend,
   type StudioDiagnostic,
   type StudioPlan,
@@ -28,6 +29,7 @@ import { countLine, planLines } from './db.js';
 import { checkDir } from './index.js';
 import { appFile, dropObjectRefs, patchYaml, SPEC_PATH } from './mcp-write.js';
 import { renderCommand } from './render.js';
+import { createSandboxes } from './sandbox.js';
 import { appRoles, scaffoldObject } from './scaffold.js';
 
 /** The one file an app can lack and still be edited: menu and pages start in it (faz-19/04). */
@@ -127,10 +129,22 @@ export function createStudioBackend(
     };
   };
 
+  const sandboxes = createSandboxes();
+
   const fileOf = (path: string): string => {
     const f = appFile(dir, path, SPEC_PATH, 'app.yaml, objects/<name>.yaml or views/<name>.yaml');
     if (typeof f !== 'string') throw new StudioError('ST001', path, `'${path}' is not a spec file`);
     return f;
+  };
+
+  /** A file with edits nobody saved. */
+  const unsaved = async (path: string, ops: PatchOp[]) => {
+    const file = fileOf(path);
+    const text = existsSync(file) ? await readFile(file, 'utf8') : '';
+    const next = ops.length ? patchYaml(text, ops) : text;
+    if (typeof next !== 'string')
+      throw new StudioError('ST001', path, next.stderr.replace(/^mcp /, '').split('\n')[0]!);
+    return { file, next };
   };
 
   const current = async (path: string, file: string, base: string | undefined) => {
@@ -210,14 +224,25 @@ export function createStudioBackend(
     async model() {
       return (await loadSpecDir(dir)).model;
     },
+    async sandbox(path, ops, as) {
+      const { file, next } = await unsaved(path, ops);
+      const { model, diagnostics } = await loadSpecDir(dir, { [file]: next });
+      if (!model) return { lines: diagnostics.map((x) => rel(formatDiagnostic(x))) };
+      if (as !== undefined && !model.app.roles.includes(as))
+        return { lines: [`unknown role '${as}'; roles: ${model.app.roles.join(', ')}`] };
+      try {
+        return { id: await sandboxes.open(model, as) };
+      } catch (e) {
+        // Sample records an object cannot take, e.g. a formula that divides by zero.
+        return { lines: [`no preview with sample data: ${(e as Error).message.split('\n')[0]!}`] };
+      }
+    },
+    sandboxGet: (id, url) => sandboxes.get(id, url),
+    close: () => sandboxes.close(),
     async preview(path, ops, route, as) {
-      const file = fileOf(path);
       if (!route.startsWith('/') || route.startsWith('/studio'))
         throw new StudioError('ST001', route, 'preview a screen route like /<object>');
-      const text = existsSync(file) ? await readFile(file, 'utf8') : '';
-      const next = ops.length ? patchYaml(text, ops) : text;
-      if (typeof next !== 'string')
-        throw new StudioError('ST001', path, next.stderr.replace(/^mcp /, '').split('\n')[0]!);
+      const { file, next } = await unsaved(path, ops);
       const r = await renderCommand(
         ['--text', dir, route, ...(as === undefined ? [] : [`--as=${as}`])],
         {},

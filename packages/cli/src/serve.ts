@@ -356,6 +356,7 @@ export async function serveCommand(
     // Graceful shutdown (D-119): drain requests and the running job, then close the pool.
     close: async (graceMs?: number) => {
       await Promise.all([runner.stop(), host.close(graceMs), mailer?.stop(), hookLoop?.stop()]);
+      await backend.close?.();
       await tracer?.close();
       sender?.close();
       await db.close();

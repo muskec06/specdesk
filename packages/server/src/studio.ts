@@ -95,6 +95,19 @@ export interface StudioBackend {
     route: string,
     as?: string,
   ): Promise<{ code: number; text: string }>;
+  /**
+   * Starts the app of the spec with `ops` applied to one file (nothing written) on sample
+   * records, for a preview of real screens (faz-22/03a); `lines` say why it cannot start.
+   */
+  sandbox?(
+    path: string,
+    ops: PatchOp[],
+    as?: string,
+  ): Promise<{ id: string } | { lines: string[] }>;
+  /** What that app answers to `GET /api/v1<url>`; undefined when it is not kept any more. */
+  sandboxGet?(id: string, url: string): Promise<SandboxAnswer | undefined>;
+  /** Gives back what previews hold. */
+  close?(): Promise<void>;
   /** New object from the compact field form of `scaffold object` (`a:text!,b:link>x`). */
   /** `access`: who may change and who may read; without it every role may do everything. */
   createObject(
@@ -108,6 +121,13 @@ export interface StudioBackend {
   plan?(): Promise<StudioPlan>;
   /** Applies the plan; destructive steps only with `allowDestructive` (D-097). */
   apply?(opts: { allowDestructive: boolean }): Promise<StudioPlan>;
+}
+
+/** An answer of a preview's app, passed on as it is. */
+export interface SandboxAnswer {
+  status: number;
+  headers: Record<string, string>;
+  body: Buffer;
 }
 
 /** A migration plan (or its result) as the `db plan` / `db apply` lines. */
@@ -167,6 +187,7 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
     if (r.written && r.ok) await opts.onWritten?.();
     return r;
   };
+  const noSandbox = () => new ApiError('preview', 'ST006', 'this preview is not kept any more');
   api.register(async (s) => {
     s.addHook('onRequest', async (req) => {
       if (!req.ctx.roles?.includes(role))
@@ -221,6 +242,32 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
       return {
         data: await b.preview(str(bd, 'path'), ops as PatchOp[], str(bd, 'route'), as).catch(asApi),
       };
+    });
+    s.post('/_studio/sandbox', async (req) => {
+      if (!b.sandbox) throw noSandbox();
+      const bd = body(req);
+      const ops = bd['ops'] ?? [];
+      if (!Array.isArray(ops)) throw new ApiError('ops', 'AP001', "'ops' must be a list");
+      const as = bd['as'] === undefined ? undefined : str(bd, 'as');
+      return { data: await b.sandbox(str(bd, 'path'), ops as PatchOp[], as).catch(asApi) };
+    });
+    s.route<{ Params: { id: string; '*': string } }>({
+      method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      url: '/_studio/sandbox/:id/*',
+      // A write is refused whatever its body is.
+      onRequest: async (req) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD')
+          throw new ApiError('preview', 'ST005', 'the preview changes nothing');
+      },
+      handler: async (req, reply) => {
+        // The address as sent: decoding a part and coding it again could change it.
+        const url = req.url.slice(req.url.indexOf(`/sandbox/${req.params.id}/`));
+        const rest = url.slice(`/sandbox/${req.params.id}`.length);
+        // An open stream never ends; nothing changes in a preview anyway.
+        const r = /^\/_live\b/.test(rest) ? undefined : await b.sandboxGet?.(req.params.id, rest);
+        if (!r) throw noSandbox();
+        return reply.code(r.status).headers(r.headers).send(r.body);
+      },
     });
     const noDb = () => new ApiError('database', 'ST004', 'the studio has no database to migrate');
     s.get('/_studio/plan', async () => {

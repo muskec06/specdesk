@@ -112,6 +112,16 @@ export const API_CODES = {
     hint: 'sign in as a user with the studio role',
   },
   ST004: { status: 404, title: 'no such spec file', hint: 'GET /api/v1/_studio/files lists them' },
+  ST005: {
+    status: 403,
+    title: 'preview is read-only',
+    hint: 'save the file and use the app itself',
+  },
+  ST006: {
+    status: 404,
+    title: 'no such preview',
+    hint: 'start it again: POST /api/v1/_studio/sandbox',
+  },
   AP500: { status: 500, title: 'internal error', hint: 'the server log has details' },
   AP501: {
     status: 500,
