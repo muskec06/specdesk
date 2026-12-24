@@ -4,7 +4,8 @@ import { studioName } from '../model/studio-names.js';
 import { useSpecModel } from './studio-draft.js';
 import { useQuery } from '@tanstack/react-query';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { label, t } from '../i18n.js';
+import { label } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import { FIELD_TYPES, NO_FIELD, nameFrom, type NewField } from '../model/object-editor.js';
 import { useApp } from './context.js';
 

@@ -8,7 +8,8 @@ import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { label, t, type Lang } from '../i18n.js';
+import { label, type Lang } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import {
   askable,
   fieldsOps,

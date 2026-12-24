@@ -286,6 +286,21 @@ Phase 22 (time and structure):
   under one of its own is refused with `DV025`, also when two people write at once.
   `GET /api/v1/<object>/_tree/<field>?under=<id>` gives one level.
 
+Phase 23 (money and routine):
+
+- **Changed: a day in a filter on a date-time is the whole day** in the app's time zone, typed or
+  `$today`: `seen=2026-12-24` finds everything of that day, `[lte]` counts until its end and `[gt]`
+  begins after it. Until now it meant the midnight it starts with. Filters in lists, rules and
+  conditions of the form agree; "is" on a date-time asks for a day.
+- **Changed: `@specdesk/ui` no longer gives component views the functions of calendars, boards,
+  reports, prints, people and integrations** (the types stay). The app starts with 24 KB less;
+  boards, calendars, reports, trees, prints and the import load when they are first opened, and the
+  studio brings its own texts.
+- Time line: the line follows a bar that is moved past its edge, and on a tablet a bar or one of its
+  ends moves after a long press.
+- Tree: records that stood under themselves before the view was added are shown at the top, marked,
+  so that they can be repaired.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

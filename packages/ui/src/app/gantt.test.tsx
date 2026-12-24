@@ -125,6 +125,29 @@ describe('time line', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /^PO-1, / })).toBeNull());
   });
 
+  it('takes a bar with a finger that stays, not with one that moves', async () => {
+    const source = setup();
+    const el = await bar('PO-1');
+    const touch = { button: 0, pointerType: 'touch', clientX: 100, clientY: 5 };
+    const changed = () => source.calls.some((c) => c.startsWith('update'));
+    fireEvent.pointerDown(el, touch);
+    fireEvent.pointerMove(el, { ...touch, clientX: 130 });
+    await new Promise((r) => setTimeout(r, 450));
+    fireEvent.pointerMove(el, { ...touch, clientX: 160 });
+    fireEvent.pointerUp(el, touch);
+    expect(changed()).toBe(false);
+    fireEvent.pointerDown(el, touch);
+    await waitFor(() => expect(el.className).toContain('cursor-grabbing'));
+    fireEvent.pointerMove(el, { ...touch, clientX: 120 });
+    fireEvent.pointerUp(el, touch);
+    await waitFor(() =>
+      expect(source.records['purchase_order']!.find((d) => d.id === 'p1')).toMatchObject({
+        order_date: '2027-01-16',
+        delivery_date: '2027-01-22',
+      }),
+    );
+  });
+
   it('moves with the keyboard, and Escape gives up', async () => {
     const source = setup();
     const el = await bar('PO-2');

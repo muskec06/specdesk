@@ -8,7 +8,8 @@ import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Input, NativeSelect } from '../components/fields.js';
-import { label as labelText, t, type Lang } from '../i18n.js';
+import { label as labelText, type Lang } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import { blockObject, condFields } from '../model/conditions.js';
 import { modelRows, type PatchOp } from '../model/object-editor.js';
 import {

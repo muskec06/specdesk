@@ -4,7 +4,7 @@ import { CARD, STACK } from './studio-parts.js';
 import { zoneNames } from '@specdesk/spec/browser';
 import { Spinner } from '../components/feedback.js';
 import { Input } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import {
   APP_SETTINGS,
   APP_TEXT_FORMS,

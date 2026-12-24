@@ -736,13 +736,24 @@ export function fakeSource(o: FakeOptions): FakeSource {
       p.delete('offset');
       const all = (await src.list(object, p.toString())).rows;
       const shown = new Set<unknown>(all.map((r) => r.id));
-      const rows = all.filter((r) => (under ? r[field] === under : !shown.has(r[field])));
+      const above = new Map(all.map((r) => [r.id, r[field] as string | undefined]));
+      const loops = all
+        .map((r) => r.id)
+        .filter((id) => {
+          let at = above.get(id);
+          for (let i = 0; at && at !== id && i < all.length; i++) at = above.get(at);
+          return at === id;
+        });
+      const inLoop = new Set(loops);
+      const rows = all.filter((r) =>
+        under ? r[field] === under && !inLoop.has(r.id) : !shown.has(r[field]) || inLoop.has(r.id),
+      );
       const page = rows.slice(offset, offset + limit);
       const children: Record<string, number> = {};
       for (const r of all)
-        if (page.some((x) => x.id === r[field]))
+        if (!inLoop.has(r.id) && page.some((x) => x.id === r[field]))
           children[String(r[field])] = (children[String(r[field])] ?? 0) + 1;
-      return { rows: page, total: rows.length, limit, offset, children };
+      return { rows: page, total: rows.length, limit, offset, children, loops };
     },
     aggregate(object, query) {
       src.calls.push(`${object}/_aggregate?${query}`);

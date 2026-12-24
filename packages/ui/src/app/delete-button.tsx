@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/button.js';
 import { Dialog } from '../components/overlays.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
 

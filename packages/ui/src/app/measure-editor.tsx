@@ -5,7 +5,7 @@ import { studioName } from '../model/studio-names.js';
 import { useState } from 'react';
 import { MEASURE_FNS, parseMeasure } from '@specdesk/spec/browser';
 import { Button } from '../components/button.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import type { CondField } from '../model/conditions.js';
 import { measureText, type Measure } from '../model/view-editor.js';
 import { Choice } from './choice.js';

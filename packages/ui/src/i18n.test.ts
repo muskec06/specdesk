@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { LANGS, MESSAGES, label, t } from './i18n.js';
+import { STUDIO_MESSAGES, t as studioText } from './i18n-studio.js';
 
 describe('i18n', () => {
   it('has every message in every language', () => {
-    const keys = Object.keys(MESSAGES.en).sort();
-    for (const lang of LANGS) {
-      expect(Object.keys(MESSAGES[lang]).sort()).toEqual(keys);
-      for (const k of keys) expect(MESSAGES[lang][k as keyof typeof MESSAGES.en]).not.toBe('');
+    for (const all of [MESSAGES, STUDIO_MESSAGES] as Record<string, Record<string, string>>[]) {
+      const keys = Object.keys(all['en']!).sort();
+      for (const lang of LANGS) {
+        expect(Object.keys(all[lang]!).sort()).toEqual(keys);
+        for (const k of keys) expect(all[lang]![k]).not.toBe('');
+      }
     }
+    // The app does not carry the studio's texts; the studio knows both.
+    expect(Object.keys(MESSAGES.en).filter((k) => k.startsWith('studio.'))).toEqual([]);
+    expect(studioText('studio.errors', 'en', { n: 2 })).toBe('2 problems');
+    expect(studioText('action.save', 'tr')).toBe('Kaydet');
   });
 
   it('fills placeholders and picks spec labels by language', () => {

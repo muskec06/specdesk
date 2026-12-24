@@ -16,7 +16,7 @@ import {
 import type { CSSProperties } from 'react';
 import { Spinner } from '../components/feedback.js';
 import { Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { themeOf, themeOps, type ThemeKey } from '../model/theme-editor.js';
 import { CheckList } from './check-list.js';

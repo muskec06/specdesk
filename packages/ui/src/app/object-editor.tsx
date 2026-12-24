@@ -9,7 +9,8 @@ import { Badge, Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { humanize, SEARCH_TYPES, TONES, type OptionTone } from '@specdesk/spec/browser';
 import { Picks } from '../components/picks.js';
-import { label, t, type MessageKey } from '../i18n.js';
+import { label } from '../i18n.js';
+import { t, type MessageKey } from '../i18n-studio.js';
 import {
   acceptText,
   FIELD_TEXT_FORMS,

@@ -21,6 +21,8 @@ export const TREE_PAGE = 100;
 export interface TreeLevel extends ListViewModel {
   /** How many records stand under a row; absent without any. */
   children: Record<string, number>;
+  /** Rows that stand under themselves; they need another record above them. */
+  loops: string[];
 }
 
 export function treeDef(model: SpecModel, object: string, view: string): TreeViewDef {
@@ -63,7 +65,7 @@ export async function loadTreeLevel(
   );
   const draft = { columns: columns.map((field) => ({ field })) };
   const vm = listView(model, object, query, page, o, titles, view, [], draft);
-  return { ...vm, children: page.children ?? {} };
+  return { ...vm, children: page.children ?? {}, loops: page.loops ?? [] };
 }
 
 export interface TreeNode {

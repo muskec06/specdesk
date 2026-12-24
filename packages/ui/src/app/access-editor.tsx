@@ -5,7 +5,7 @@ import { CARD, HEAD, NAME, RowButton, STACK } from './studio-parts.js';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import {
   OPS,
   addTransitionOps,

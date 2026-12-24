@@ -53,7 +53,7 @@ import {
 } from '../model/views.js';
 import { WidgetView } from './component-view.js';
 import { useApp } from './context.js';
-import { ImportDialog } from './import-dialog.js';
+import { lazyPage } from './lazy-page.js';
 import { FileThumb } from './file-field.js';
 import { Picks } from '../components/picks.js';
 import { usePhone } from './phone.js';
@@ -63,7 +63,12 @@ import { ColumnChooser, ResizeHandle } from './columns.js';
 import { typing } from './keys.js';
 import { BulkBar, SavedFilters } from './list-tools.js';
 
+const ImportDialog = lazyPage(() => import('./import-dialog.js').then((m) => m.ImportDialog));
+
 type Row = ListViewModel['rows'][number];
+
+/** A day without a time: on a datetime it means the whole day (D-246). */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 function valueText(field: Field | undefined, f: Filter, lang: Lang, timeZone = 'UTC'): string {
   if (f.op === 'null') return '';
@@ -80,9 +85,11 @@ function valueText(field: Field | undefined, f: Filter, lang: Lang, timeZone = '
   return f.value
     .split(',')
     .map((v) =>
-      field?.type === 'datetime' && !Number.isNaN(Date.parse(v))
+      field?.type === 'datetime' && !DAY.test(v) && !Number.isNaN(Date.parse(v))
         ? formatValue(field, v, { lang, timeZone })
-        : dynamicText(v, lang),
+        : field?.type === 'datetime' && DAY.test(v)
+          ? formatValue({ ...field, type: 'date' }, v, { lang })
+          : dynamicText(v, lang),
     )
     .join(', ');
 }
@@ -172,6 +179,8 @@ export function FilterBar({
   const [value, setValue] = useState('');
   const [many, setMany] = useState<string[]>([]);
   const several = op === 'in' || op === 'has';
+  /** `is` and `is not` on a time ask for a day: nobody looks for a minute. */
+  const wholeDay = def0?.type === 'datetime' && (op === 'eq' || op === 'ne');
 
   const pickField = (name: string) => {
     setField(name);
@@ -187,7 +196,7 @@ export function FilterBar({
   };
   const raw = (): string => {
     if (several) return many.join(',');
-    if (def0?.type === 'datetime') return clockValue(value, zone);
+    if (def0?.type === 'datetime' && !wholeDay) return clockValue(value, zone);
     return value.trim();
   };
   const submit = (e: FormEvent) => {
@@ -238,7 +247,7 @@ export function FilterBar({
     );
   } else {
     const type =
-      def0?.type === 'date'
+      def0?.type === 'date' || wholeDay
         ? 'date'
         : def0?.type === 'datetime'
           ? 'datetime-local'
@@ -927,7 +936,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               <Button size="sm" variant="ghost" icon="upload" onClick={() => setImporting(true)}>
                 {t('import.open', lang)}
               </Button>
-              <ImportDialog def={def} open={importing} onOpenChange={setImporting} />
+              {importing ? <ImportDialog def={def} open onOpenChange={setImporting} /> : null}
             </>
           ) : null}
         </div>

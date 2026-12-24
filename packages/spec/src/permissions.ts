@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { filterField, filterTerms, filterValue, type FilterContext } from './filter.js';
+import {
+  daySpans,
+  filterField,
+  filterTerms,
+  filterValue,
+  meetsSpans,
+  type FilterContext,
+} from './filter.js';
 import type { ObjectDef } from './model.js';
 import type { Operation } from './schema.js';
 
@@ -77,6 +84,13 @@ function meets(
           t.op === 'has' &&
           Array.isArray(raw) &&
           t.value.split(',').some((x) => (raw as unknown[]).includes(x))
+        );
+      const values = t.op === 'in' ? t.value.split(',') : [t.value];
+      const spans = daySpans(f, values, at);
+      if (spans)
+        return (
+          values.every((v) => filterValue(f, v, at) !== undefined) &&
+          meetsSpans(empty ? undefined : String(raw), t.op, spans)
         );
       const same = (x: string) => {
         const want = filterValue(f, x, at);

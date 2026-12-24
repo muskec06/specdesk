@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import type { PatchOp } from '../model/object-editor.js';
 import { PREVIEW_PATH, heard, type PreviewAsk, type PreviewSays } from '../model/preview.js';
 import { SourceError } from '../model/source.js';

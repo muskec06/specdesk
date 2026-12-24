@@ -21,6 +21,7 @@ export { loadSpec, toCanonicalJson, type LoadResult, type SpecSource } from './l
 export type * from './model.js';
 export { SEARCH_TYPES, searchFields } from './search.js';
 export {
+  daySpans,
   expectedValue,
   fillFilter,
   FILTER_OPS,
@@ -29,12 +30,14 @@ export {
   filterRefs,
   filterTerms,
   filterValue,
+  meetsSpans,
   resolveFilter,
   SYSTEM_FILTER_FIELDS,
   timeParts,
   type FilterContext,
   type FilterField,
   type FilterOp,
+  type Span,
 } from './filter.js';
 export {
   appSchema,

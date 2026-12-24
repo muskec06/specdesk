@@ -5,7 +5,8 @@
  *
  * Besides literals a value can be dynamic (D-194): `$user` (the acting user) on links to user,
  * `$now` on datetimes and `$today` on dates and datetimes, both with an offset in hours, days
- * or weeks (`$now-4h`, `$today+7d`; days of the app's time zone). A link field's own filter also takes `{field}`: the
+ * or weeks (`$now-4h`, `$today+7d`; days of the app's time zone). A day on a datetime
+ * (`2026-01-31`, `$today`) is that whole day of the app's clock (D-246). A link field's own filter also takes `{field}`: the
  * value of that field in the record being edited.
  */
 import { dayStart, localDate, shiftDate } from './zone.js';
@@ -72,7 +73,7 @@ export function timeParts(
   return { base, sign: m[2] === '-' ? '-' : '+', n: Number(m[3]), unit: m[4] as 'h' | 'd' | 'w' };
 }
 
-/** A dynamic value as a literal; other text comes back unchanged, undefined when it does not fit. */
+/** A dynamic value as a literal (`$today` is a day, on datetimes too); other text comes back unchanged, undefined when it does not fit. */
 export function resolveValue(
   f: FilterField,
   raw: string,
@@ -92,7 +93,64 @@ export function resolveValue(
   if (p.unit === 'h') return iso(dayStart(today, ctx.timezone), off);
   // Days of the calendar: one with a clock change is not 24 hours long.
   const day = shiftDate(today, off / UNIT_MS.d);
-  return f.type === 'date' ? day : iso(dayStart(day, ctx.timezone), 0);
+  return day;
+}
+
+const isDay = (text: string) => DATE.test(text) && !Number.isNaN(Date.parse(`${text}T00:00:00Z`));
+
+/** From a time up to another one, without it; without `to` that one moment. */
+export interface Span {
+  from: string;
+  to?: string;
+}
+
+/**
+ * The spans a filter on a datetime names when one of its values is a day (D-246): that day on
+ * the app's clock, 23 or 25 hours long when it changes. Undefined when no value is a day.
+ */
+export function daySpans(
+  f: FilterField,
+  values: readonly string[],
+  ctx: FilterContext = {},
+): Span[] | undefined {
+  if (f.type !== 'datetime') return undefined;
+  const raw = values.map((v) => resolveValue(f, v, ctx) ?? '');
+  if (!raw.some(isDay)) return undefined;
+  const start = (day: string) => dayStart(day, ctx.timezone).toISOString();
+  return raw.map((v) =>
+    isDay(v)
+      ? { from: start(v), to: start(shiftDate(v, 1)) }
+      : { from: Number.isNaN(Date.parse(v)) ? v : new Date(v).toISOString() },
+  );
+}
+
+/** Whether a time (undefined: empty) meets `op` with such spans, as the database decides. */
+export function meetsSpans(at: string | undefined, op: string, spans: readonly Span[]): boolean {
+  const time = at === undefined ? NaN : Date.parse(at);
+  const from = Date.parse(spans[0]!.from);
+  const to = Date.parse(spans[0]!.to ?? spans[0]!.from);
+  const within = () =>
+    spans.some((s) => {
+      const start = Date.parse(s.from);
+      return s.to ? time >= start && time < Date.parse(s.to) : time === start;
+    });
+  switch (op) {
+    case 'eq':
+    case 'in':
+      return within();
+    case 'ne':
+      return !within();
+    case 'gt':
+      return time >= to;
+    case 'gte':
+      return time >= from;
+    case 'lt':
+      return time < from;
+    case 'lte':
+      return time < to;
+    default:
+      return false;
+  }
 }
 
 /** Converts query text to the field's value type; undefined when invalid. */
@@ -112,8 +170,9 @@ export function filterValue(
     case 'bool':
       return raw === 'true' ? true : raw === 'false' ? false : undefined;
     case 'date':
-      return DATE.test(raw) && !Number.isNaN(Date.parse(`${raw}T00:00:00Z`)) ? raw : undefined;
+      return isDay(raw) ? raw : undefined;
     case 'datetime': {
+      if (isDay(raw)) return dayStart(raw, ctx.timezone).toISOString();
       const t = Date.parse(raw);
       return /^\d{4}-\d{2}-\d{2}/.test(raw) && !Number.isNaN(t)
         ? new Date(t).toISOString()
@@ -143,7 +202,7 @@ export function expectedValue(f: FilterField): string {
     case 'date':
       return 'expected a date YYYY-MM-DD, or $today, $today-7d, $today+2w';
     case 'datetime':
-      return 'expected a UTC time like 2026-01-31T09:00:00Z, or $now, $now-4h, $today+7d';
+      return 'expected a day like 2026-01-31, a UTC time like 2026-01-31T09:00:00Z, or $now, $now-4h, $today+7d';
     case 'link':
       return f.to === 'user' ? 'expected an id (UUID) or $user' : 'expected an id (UUID)';
     default:

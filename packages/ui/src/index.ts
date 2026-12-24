@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// Component views run on this module (main.tsx), so every value here is loaded at the start: the
+// models of screens that load later give only their types (D-247).
 export { cn } from './cn.js';
 export { LANGS, LOCALES, MESSAGES, label, t, type Lang, type MessageKey } from './i18n.js';
 export {
@@ -110,32 +112,15 @@ export {
   type DashboardModel,
   type KpiModel,
 } from './model/dashboard.js';
-export {
-  CALENDAR_LIMIT,
-  addDays,
-  calendarQueries,
-  calendarRange,
-  calendarState,
-  calendarView,
-  loadCalendarView,
-  reschedule,
-  type CalendarDay,
-  type CalendarEvent,
-  type CalendarMode,
-  type CalendarViewModel,
+export type {
+  CalendarDay,
+  CalendarEvent,
+  CalendarMode,
+  CalendarViewModel,
 } from './model/calendar.js';
-export { loadReportView, type ReportViewModel } from './model/report.js';
-export { defaultPrint, loadPrintView, printViews, type PrintViewModel } from './model/print.js';
-export {
-  BOARD_LIMIT,
-  boardQuery,
-  boardView,
-  loadBoardView,
-  moveCard,
-  type BoardCard,
-  type BoardColumn,
-  type BoardViewModel,
-} from './model/board.js';
+export type { ReportViewModel } from './model/report.js';
+export type { PrintViewModel } from './model/print.js';
+export type { BoardCard, BoardColumn, BoardViewModel } from './model/board.js';
 export { App, type AppProps } from './app/app.js';
 export { useApp, type AppState, type Theme } from './app/context.js';
 export {
@@ -162,12 +147,8 @@ export {
   type InboxItem,
   type InboxViewModel,
 } from './model/inbox.js';
-export {
-  integrationsView,
-  type IntegrationRow,
-  type IntegrationsViewModel,
-} from './model/integrations.js';
-export { peopleView, type PeopleViewModel, type PersonRow } from './model/people.js';
+export type { IntegrationRow, IntegrationsViewModel } from './model/integrations.js';
+export type { PeopleViewModel, PersonRow } from './model/people.js';
 export {
   loadSearch,
   searchGroups,

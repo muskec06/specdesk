@@ -230,6 +230,21 @@ describe('list view', () => {
     ).not.toContain('supplier');
   });
 
+  it('asks for a day on a time, and shows it as one', async () => {
+    const source = setup('/purchase_order');
+    await waitFor(() => expect(dataRows()).toHaveLength(50));
+    await userEvent.click(screen.getByRole('button', { name: 'Add filter' }));
+    const form = screen.getByRole('form', { name: 'Add filter' });
+    await userEvent.selectOptions(within(form).getByLabelText('Field'), 'approved_at');
+    await userEvent.selectOptions(within(form).getByLabelText('Operator'), 'eq');
+    const value = within(form).getByLabelText('Value');
+    expect(value.getAttribute('type')).toBe('date');
+    await userEvent.type(value, '2026-12-24');
+    await userEvent.click(within(form).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastCall(source)).toBe('purchase_order?approved_at=2026-12-24'));
+    expect(screen.getByText(/Dec 24, 2026$/)).toBeTruthy();
+  });
+
   it('pages with the total, keeping the state in the URL', async () => {
     const source = setup('/purchase_order?sort=-order_date');
     await waitFor(() => expect(range()).toBe('1–50 of 60'));

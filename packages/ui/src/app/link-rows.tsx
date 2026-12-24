@@ -2,7 +2,7 @@
 /** Links of a page as rows: a label and a screen of the app to pick (faz-21/05). */
 import { useMemo, useState } from 'react';
 import { Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import type { PatchOp } from '../model/object-editor.js';
 import { linkOps, linkTargets, type LinkRow, type NewLink } from '../model/page-editor.js';
 import { useApp } from './context.js';

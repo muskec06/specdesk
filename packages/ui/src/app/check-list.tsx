@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';
 

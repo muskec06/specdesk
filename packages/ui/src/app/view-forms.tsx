@@ -3,7 +3,7 @@
 import { RowButton, STACK, useFieldName } from './studio-parts.js';
 import { Button } from '../components/button.js';
 import { Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import { condFields } from '../model/conditions.js';
 import type { FieldRow, PatchOp } from '../model/object-editor.js';
 import {

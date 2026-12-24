@@ -2,7 +2,7 @@
 import { cn } from '../cn.js';
 import { HEAD, NAME, RowButton, useFieldName } from './studio-parts.js';
 import { Checkbox, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import type { SortKey } from '../model/view-editor.js';
 import { useApp } from './context.js';
 

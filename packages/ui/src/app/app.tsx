@@ -30,7 +30,6 @@ import { useAppTheme } from './theme.js';
 import { AppContext, loadPrefs, savePrefs, type AppState, type Theme } from './context.js';
 import { LoginPage } from './login.js';
 import { OfflinePage, useOffline } from './offline.js';
-import { PrintPage } from './print.js';
 import { Home, ObjectPage, Page } from './screens.js';
 import { Shell } from './shell.js';
 import { lazyPage } from './lazy-page.js';
@@ -46,6 +45,7 @@ const PeoplePage = lazyPage(() => import('./people.js').then((m) => m.PeoplePage
 const TrashPage = lazyPage(() => import('./trash.js').then((m) => m.TrashPage));
 const SetPasswordPage = lazyPage(() => import('./set-password.js').then((m) => m.SetPasswordPage));
 
+const PrintPage = lazyPage(() => import('./print.js').then((m) => m.PrintPage));
 const PublicFormPage = lazyPage(() => import('./public-form.js').then((m) => m.PublicFormPage));
 
 export interface AppProps {

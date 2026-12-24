@@ -96,6 +96,9 @@ A page uses it like any block:
   tokens (`bg-accent`, `border-border`, `text-muted`, `rounded-sd`).
 - `react`, `react-dom` and `@specdesk/ui` come from the served UI, so the view shares its
   React; other imports are bundled with the view.
+- `@specdesk/ui` gives the models of lists, forms and pages, the components and the formats as
+  values. Of calendars, boards, reports, prints, people and integrations it gives the types only:
+  their code loads with their screen.
 - When the bundle does not build or load, the UI shows the text form and `serve` prints a
   warning. The studio does not rebuild the bundle: restart `serve` after editing a view.
 - Codes: CM001 unknown component, CM002 broken component file, CM003 wrong props, CM004 not

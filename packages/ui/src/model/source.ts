@@ -19,6 +19,8 @@ export interface ListPage {
   offset: number;
   /** Of a level of a tree: how many records stand under a row that has some. */
   children?: Record<string, number>;
+  /** Rows of a tree that stand under themselves. */
+  loops?: string[];
 }
 
 /** One error of the API error body (D-032). */

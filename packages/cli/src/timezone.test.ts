@@ -18,7 +18,8 @@ import {
   type Db,
   type ListQuery,
 } from '@specdesk/core';
-import { loadSpec, type SpecModel } from '@specdesk/spec';
+import { allows, loadSpec, type SpecModel } from '@specdesk/spec';
+import { matches } from '@specdesk/ui';
 import { createRecordSource, loadReportView } from '@specdesk/ui/node';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { reportBuilder } from './report-mails.js';
@@ -103,6 +104,47 @@ it('filters by the day of the app, in rules too', async () => {
   expect(await list('day=$today')).toEqual(['V-20261224-01']);
   expect(await list('seen[gte]=$today')).toEqual(['V-20261224-01']);
   expect(await list('', { ...boss, roles: ['today_only'] })).toEqual(['V-20261224-01']);
+});
+
+it('reads a day on a time as that whole day of the app (D-246), in lists and rules', async () => {
+  // Seen at 01:30 on the 24th and 23:30 on the 23rd; one was not seen at all.
+  await records.update(boss, 'visit', (await records.insert(boss, 'visit', {})).id, {
+    version: 1,
+    seen: null,
+  });
+  const all = (await records.list(boss, 'visit', {})).rows;
+  const def = model.objects[0]!;
+  const same = async (query: string) => {
+    const names = (await list(query)).sort();
+    const rule = [{ where: query }];
+    expect(
+      all
+        .filter((d) => allows(def, rule, d))
+        .map((d) => d.record_name)
+        .sort(),
+      `the rule '${query}' decides as the list does`,
+    ).toEqual(names);
+    expect(
+      all
+        .filter((d) => matches(query, d, def))
+        .map((d) => d.record_name)
+        .sort(),
+      `the form rule '${query}' too`,
+    ).toEqual(names);
+    return names.map((n) => String(n).slice(-2)).join(' ');
+  };
+  expect(await same('seen=2026-12-24')).toBe('01');
+  expect(await same('seen=2026-12-23')).toBe('02');
+  expect(await same('seen=$today')).toBe('01');
+  expect(await same('seen[ne]=2026-12-23')).toBe('01 03');
+  expect(await same('seen[in]=2026-12-23,2026-12-24')).toBe('01 02');
+  expect(await same('seen[in]=2026-12-20,2026-12-23T22:30:00Z')).toBe('01');
+  expect(await same('seen[lte]=2026-12-23')).toBe('02');
+  expect(await same('seen[lt]=2026-12-24')).toBe('02');
+  expect(await same('seen[gt]=2026-12-23')).toBe('01');
+  expect(await same('seen[gt]=$today')).toBe('');
+  expect(await same('seen[gte]=2026-12-23')).toBe('01 02');
+  await records.remove(boss, 'visit', all.find((d) => d['seen'] === null)!.id);
 });
 
 it('groups a report by its days; a group opens the same records', async () => {

@@ -343,7 +343,7 @@ function objectPaths(o: ObjectDef): [string, Json][] {
           tags: tag,
           summary: `One level of the ${label} tree by ${f.name}`,
           description:
-            'The records under `under`, or without it those at the top: no parent, or one the caller may not see. `children` counts the records under each row that has some.',
+            'The records under `under`, or without it those at the top: no parent, or one the caller may not see. `children` counts the records under each row that has some; `loops` names rows that stand under themselves, from data older than the tree view.',
           parameters: [
             { name: 'under', in: 'query', schema: { type: 'string', format: 'uuid' } },
             ...listParams(o),
@@ -358,6 +358,7 @@ function objectPaths(o: ObjectDef): [string, Json][] {
                 limit: { type: 'integer' },
                 offset: { type: 'integer' },
                 children: { type: 'object', additionalProperties: { type: 'integer' } },
+                loops: { type: 'array', items: { type: 'string', format: 'uuid' } },
               },
             }),
             ...ERRORS,

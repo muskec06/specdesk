@@ -70,6 +70,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
         limit: q.limit ?? 50,
         offset: q.offset ?? 0,
         ...(r.children ? { children: r.children } : {}),
+        ...(r.loops?.length ? { loops: r.loops } : {}),
       };
     });
   return {

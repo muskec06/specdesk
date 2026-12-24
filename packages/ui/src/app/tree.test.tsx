@@ -65,6 +65,21 @@ describe('tree view', () => {
     expect(rows()).toEqual(['1 Gate', '1 Main', '1 North']);
   });
 
+  it('marks records of an old loop at the top, on the screen and in the text', async () => {
+    const records = { warehouse: [...places(), place('x', 'Xeno', 'y'), place('y', 'Yard', 'x')] };
+    const source = fakeSource({ model, roles: ['manager'], signedIn: true, records });
+    render(<App source={source} initialPath="/warehouse/views/places" />);
+    await screen.findByRole('treegrid');
+    expect(rows()).toEqual(['1 Gate', '1 Main', '1 North', '1 Xeno', '1 Yard']);
+    expect(screen.getAllByText('In a loop')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Open Xeno' })).toBeNull();
+    const { top, nodes } = await loadTree(source, model, 'warehouse', 'places', '', {
+      lang: 'en',
+      roles: ['manager'],
+    });
+    expect(renderTree(top, nodes)).toContain('Xeno (in a loop)');
+  });
+
   it('opens and closes with the arrow keys', async () => {
     setup(['storekeeper']);
     await screen.findByRole('treegrid');

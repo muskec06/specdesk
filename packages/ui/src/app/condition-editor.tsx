@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Input, NativeSelect } from '../components/fields.js';
 import { Picks } from '../components/picks.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import {
   condOps,
   conditionsText,
@@ -434,8 +434,11 @@ function Fixed({
         ))}
       </NativeSelect>
     );
-  const time = f?.type === 'datetime' && op !== 'in' && !Number.isNaN(Date.parse(value || '2000'));
-  const day = f?.type === 'date' && op !== 'in' && /^(\d{4}-\d{2}-\d{2})?$/.test(value);
+  // A day on a time is the whole day (D-246).
+  const whole = f?.type === 'datetime' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const time =
+    f?.type === 'datetime' && !whole && op !== 'in' && !Number.isNaN(Date.parse(value || '2000'));
+  const day = (f?.type === 'date' || whole) && op !== 'in' && /^(\d{4}-\d{2}-\d{2})?$/.test(value);
   const number = ['int', 'decimal', 'money'].includes(f?.type ?? '') && op !== 'in';
   const shown = time && value ? clockText(value, zone) : value;
   return (

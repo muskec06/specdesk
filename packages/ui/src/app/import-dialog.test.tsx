@@ -34,7 +34,8 @@ const csv = (text: string, name = 'items.csv') => new File([text], name, { type:
 
 async function open() {
   await userEvent.click(await screen.findByRole('button', { name: 'Import CSV' }));
-  return screen.getByRole('dialog', { name: 'Import into Item' });
+  // Its script loads with the first click.
+  return screen.findByRole('dialog', { name: 'Import into Item' });
 }
 
 describe('import dialog', () => {

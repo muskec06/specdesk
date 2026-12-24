@@ -6,9 +6,11 @@ import {
   didYouMean,
   filterField,
   filterProblem,
+  daySpans,
   filterValue,
   searchFields,
   type FieldType,
+  type Span,
   type FilterContext,
   type FilterOp,
   type ObjectDef,
@@ -26,6 +28,8 @@ export type Condition =
   | { field: string; op: 'has'; value: string[] }
   /** Case-insensitive; `*` is the wildcard, no `*` means "contains". */
   | { field: string; op: 'like'; value: string }
+  /** Datetimes on days (D-246): in one of them, or with `not` in none. */
+  | { field: string; op: 'days'; value: Span[]; not?: boolean }
   /** true: IS NULL, false: IS NOT NULL. */
   | { field: string; op: 'null'; value: boolean }
   /** `q=` (faz-16/01): every word is in one of `fields` (case-insensitive contains). */
@@ -196,6 +200,22 @@ export function parseQuery(
       continue;
     }
     const value = (text: string): Scalar => filterValue(field, text, at)!;
+    const spans =
+      op === 'null' ? undefined : daySpans(field, op === 'in' ? raw.split(',') : [raw], at);
+    if (spans) {
+      const { from, to } = spans[0]!;
+      if (op === 'gte' || op === 'lt') where.push({ field: name, op, value: from });
+      else if (op === 'gt') where.push({ field: name, op: 'gte', value: to! });
+      else if (op === 'lte') where.push({ field: name, op: 'lt', value: to! });
+      else
+        where.push({
+          field: name,
+          op: 'days',
+          value: spans,
+          ...(op === 'ne' ? { not: true } : {}),
+        });
+      continue;
+    }
     switch (op as FilterOp) {
       case 'null':
         where.push({ field: name, op: 'null', value: raw === 'true' });

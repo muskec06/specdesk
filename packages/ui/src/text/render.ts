@@ -100,7 +100,11 @@ export function renderTree(top: TreeLevel, nodes: TreeNode[]): string {
     list.flatMap(({ row, count, open }) => {
       const [first = '', ...rest] = row.cells.map((c) => c.text);
       const mark = count ? `${open.length ? '▾' : '▸'} ` : '';
-      const all = [`${'  '.repeat(depth)}${mark}${first}${count ? ` (${count})` : ''}`, ...rest];
+      const loop = top.loops.includes(row.id) ? ' (in a loop)' : '';
+      const all = [
+        `${'  '.repeat(depth)}${mark}${first}${count ? ` (${count})` : ''}${loop}`,
+        ...rest,
+      ];
       const left = open.length && open.length < count ? count - open.length : 0;
       return [
         all,

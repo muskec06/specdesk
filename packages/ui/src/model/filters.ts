@@ -6,6 +6,9 @@
 import {
   FILTER_OPS,
   filterRefs,
+  daySpans,
+  filterField,
+  meetsSpans,
   resolveFilter,
   timeParts,
   type Field,
@@ -193,11 +196,15 @@ export function matches(
   def?: ObjectDef,
   ctx: FilterContext = {},
 ): boolean {
+  const at = { timezone: def?.timezone, ...ctx };
   const literal = def ? resolveFilter(def, params(filter), ctx).toString() : filter;
   return parseFilters(literal).every((f) => {
     const v = values[f.field];
     const empty = v === undefined || v === null || String(v) === '';
     const s = empty ? '' : String(v);
+    const type = def && filterField(def, f.field);
+    const spans = type && daySpans(type, f.value.split(','), at);
+    if (spans) return meetsSpans(empty ? undefined : s, f.op, spans);
     switch (f.op) {
       case 'null':
         return empty === (f.value === 'true');

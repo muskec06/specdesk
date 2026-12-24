@@ -5,7 +5,7 @@ import { createContext, useContext, useRef, useState, type KeyboardEvent } from 
 import { Link, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
-import { EmptyState, ErrorState, Spinner } from '../components/feedback.js';
+import { Badge, EmptyState, ErrorState, Spinner } from '../components/feedback.js';
 import { Icon } from '../components/icon.js';
 import { label, t } from '../i18n.js';
 import { searchOf, setSearch } from '../model/filters.js';
@@ -224,6 +224,11 @@ function TreeRow({
                 title={t('tree.count', lang, { n: count })}
               >
                 {count}
+              </span>
+            ) : null}
+            {level.loops.includes(row.id) ? (
+              <span title={t('tree.loopHint', lang)}>
+                <Badge tone="warning">{t('tree.loop', lang)}</Badge>
               </span>
             ) : null}
           </span>

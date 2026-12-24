@@ -2,17 +2,20 @@
 import { Navigate, useParams } from 'react-router';
 import { t } from '../i18n.js';
 import { findView } from '../model/views.js';
-import { BoardPage } from './board.js';
-import { CalendarPage } from './calendar.js';
 import { useApp } from './context.js';
 import { DashboardPage } from './dashboard.js';
 import { FormPage } from './form.js';
 import { lazyPage } from './lazy-page.js';
 import { ListPage } from './list.js';
-import { MasterDetailPage } from './master-detail.js';
-import { ReportPage } from './report.js';
-import { TreePage } from './tree.js';
 
+// Loaded when first opened (D-247); the start, a list, a form and a page of blocks are not.
+const BoardPage = lazyPage(() => import('./board.js').then((m) => m.BoardPage));
+const CalendarPage = lazyPage(() => import('./calendar.js').then((m) => m.CalendarPage));
+const MasterDetailPage = lazyPage(() =>
+  import('./master-detail.js').then((m) => m.MasterDetailPage),
+);
+const ReportPage = lazyPage(() => import('./report.js').then((m) => m.ReportPage));
+const TreePage = lazyPage(() => import('./tree.js').then((m) => m.TreePage));
 const GanttPage = lazyPage(() => import('./gantt.js').then((m) => m.GanttPage));
 
 /** Start screen: the app's `home` page when views/_app.yaml has one (D-061), else a greeting. */

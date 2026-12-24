@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { RowButton } from './studio-parts.js';
-import { t, type Lang } from '../i18n.js';
+import { type Lang } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 
 /** Up, down and remove buttons named after their item. */
 export function ItemButtons({

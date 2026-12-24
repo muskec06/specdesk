@@ -37,6 +37,17 @@ export function condition(
       const escaped = escapeLike(c.value).replace(/\*/g, '%');
       return sql`${col} ILIKE ${c.value.includes('*') ? escaped : `%${escaped}%`}`;
     }
+    case 'days': {
+      const any = join(
+        c.value.map((s) =>
+          s.to
+            ? sql`(${col} >= ${s.from} AND ${col} < ${s.to})`
+            : sql`${col} = ${s.from}::timestamptz`,
+        ),
+        ' OR ',
+      );
+      return c.not ? sql`(${any}) IS NOT TRUE` : sql`(${any})`;
+    }
     case 'ne':
       return sql`${col} IS DISTINCT FROM ${c.value}`;
     default:

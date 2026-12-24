@@ -150,6 +150,44 @@ describe('trees', () => {
     ).rejects.toMatchObject({ code: 'DA005' });
   });
 
+  it('lists the records of an old loop side by side, until one of them is moved', async () => {
+    tenantId = uuidv7();
+    const [a, b, c] = [await add('a'), await add('b'), await add('c')];
+    const e = await add('e', a);
+    await add('f', e);
+    const hidden = await add('h', undefined, { secret: true });
+    const seen = await add('s', hidden);
+    const physical = toPhysical(model);
+    const table = ident(physical.schema, physical.tables[0]!.name);
+    for (const [x, under] of [
+      [a, b],
+      [b, c],
+      [c, a],
+      [hidden, seen],
+    ] as const)
+      await db.query(sql`UPDATE ${table} SET part_of = ${under.id} WHERE id = ${x.id}`);
+    const top = async (role: string, s = svc()) => {
+      const r = await s.list(as(role), 'unit', {
+        tree: { field: 'part_of' },
+        sort: { field: 'name', dir: 'asc' },
+      });
+      const names = new Map(r.rows.map((d) => [d.id, String(d['name'])]));
+      return { rows: [...names.values()].join(' '), loops: r.loops?.map((x) => names.get(x)) };
+    };
+    // One service for both: what it learned about a tree must not go stale.
+    const s = svc();
+    expect(await top('boss', s)).toEqual({ rows: 'a b c h s', loops: expect.anything() });
+    expect((await top('boss')).loops!.sort()).toEqual(['a', 'b', 'c', 'h', 's']);
+    expect(await level('boss')).toBe('a1 b c h s');
+    expect(await level('boss', a)).toBe('e1');
+    // The reader who does not see `h` learns nothing of its loop.
+    expect((await top('clerk')).loops!.sort()).toEqual(['a', 'b', 'c']);
+    await put((await svc().get(as('boss'), 'unit', a.id))!, null);
+    await put((await svc().get(as('boss'), 'unit', seen.id))!, null);
+    expect(await top('boss', s)).toEqual({ rows: 'a s', loops: undefined });
+    expect(await level('boss', c)).toBe('b');
+  });
+
   it('gives sample data a shape', async () => {
     tenantId = uuidv7();
     await sampleData(svc(), model, as('boss'), { perObject: 6 });

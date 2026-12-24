@@ -788,6 +788,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           limit: q.limit ?? LIST_LIMIT.default,
           offset: q.offset ?? 0,
           ...(r.children ? { children: r.children } : {}),
+          ...(r.loops?.length ? { loops: r.loops } : {}),
         };
       };
       api.get<{ Params: { object: string } }>('/:object', async (req, reply) => {

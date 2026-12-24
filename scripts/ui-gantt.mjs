@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A time line in a real browser (faz-22/05, nightly CI): a bar moves and stretches with the
- * mouse and the keyboard and the record has the new dates, a refused move goes back, and 500
- * bars scroll without a stall. Pictures go to smoke-out/. Needs `pnpm -s build` and the UI
+ * mouse, the keyboard and a finger and the record has the new dates, the line follows a bar past
+ * its edge, a refused move goes back, and 500 bars scroll without a stall. Pictures go to smoke-out/. Needs `pnpm -s build` and the UI
  * build (build:app) first.
  * Usage: node scripts/ui-gantt.mjs [port]
  */
@@ -165,6 +165,68 @@ try {
   await page.getByRole('alert').getByText('DA004').waitFor();
   await until([day(2), day(22)]);
   assert.equal(await bar.getAttribute('aria-label'), was);
+  await page.unroute(`**/purchase_order/${one.id}`);
+
+  // The end drawn to the edge pulls the line along, past what was on the screen.
+  const box = page.locator('[data-gantt]');
+  const scrolled = () => box.evaluate((e) => e.scrollLeft);
+  await page.waitForTimeout(400);
+  const edge = await box.boundingBox();
+  const b = await bar.boundingBox();
+  const before = await scrolled();
+  await page.mouse.move(b.x + b.width - 3, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width - 10, b.y + b.height / 2, { steps: 5 });
+  await page.waitForTimeout(500);
+  await page.mouse.move(edge.x + edge.width - 100, b.y + b.height / 2);
+  const went = (await scrolled()) - before;
+  assert.ok(went > 50, `the line went only ${went} px`);
+  const days = Math.round((edge.x + edge.width - 100 - (b.x + b.width - 3) + went) / 10);
+  await page.mouse.up();
+  await until([day(2), day(22 + days)]);
+
+  // A tablet: a finger that stays takes the bar, one that moves scrolls the line.
+  const tablet = await browser.newContext({
+    viewport: { width: 1024, height: 768 },
+    hasTouch: true,
+    isMobile: true,
+    storageState: await context.storageState(),
+  });
+  const pad = await tablet.newPage();
+  pad.on('pageerror', (e) => errors.push(e.message));
+  await pad.goto(`${base}/purchase_order/views/deliveries`);
+  const touched = pad.locator(`[data-bar="${one.id}"]`);
+  await touched.waitFor();
+  await pad.screenshot({ path: `${out}/gantt-tablet.png` });
+  const cdp = await tablet.newCDPSession(pad);
+  const swipe = async (dx, wait) => {
+    const t = await touched.boundingBox();
+    const [x, y] = [t.x + 60, t.y + t.height / 2];
+    const send = (type, at) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: at === undefined ? [] : [{ x: at, y }],
+      });
+    await send('touchStart', x);
+    await pad.waitForTimeout(wait);
+    for (let i = 1; i <= 6; i++) {
+      await send('touchMove', x + (dx * i) / 6);
+      await pad.waitForTimeout(30);
+    }
+    await send('touchEnd');
+  };
+  const line = () => pad.locator('[data-gantt]').evaluate((e) => e.scrollLeft);
+  const lay = await line();
+  await swipe(50, 600);
+  await until([day(7), day(27 + days)]);
+  assert.equal(await line(), lay, 'the line scrolled under the bar');
+  assert.equal(new URL(pad.url()).pathname, '/purchase_order/views/deliveries');
+  await pad.waitForTimeout(500);
+  await swipe(-120, 0);
+  await pad.waitForTimeout(500);
+  assert.ok((await line()) > lay, 'a quick finger does not scroll');
+  assert.deepEqual(await dates(), [day(7), day(27 + days)]);
+  await tablet.close();
 
   // 500 bars.
   const rows = Array.from({ length: 491 }, (_, i) => i);

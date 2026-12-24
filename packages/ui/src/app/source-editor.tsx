@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import { SourceError } from '../model/source.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { useApp } from './context.js';

@@ -3,6 +3,7 @@ import type { ObjectDef } from '@specdesk/spec/browser';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   memo,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -37,6 +38,12 @@ import { usePhone } from './phone.js';
 
 /** Width of the column with the names. */
 const NAMES = 208;
+/** This near to an edge a bar pulls the line along. */
+const EDGE = 48;
+/** A finger that stays this long on a bar takes it; one that moves before scrolls. */
+const HOLD = 400;
+/** Room for a finger at the end of a bar. */
+const FINGER = 24;
 
 const errorText = (e: unknown): string => {
   const i = e instanceof SourceError ? e.issues[0] : undefined;
@@ -78,37 +85,109 @@ const Row = memo(function Row({
   act: Actions;
 }) {
   const px = DAY_PX[vm.scale];
-  /** Days a part is away from where it was; `x` where the pointer went down. */
-  const [drag, setDrag] = useState<{ part: GanttPart; x: number; days: number }>();
+  /** Days a part is away from where it was. */
+  const [drag, setDrag] = useState<{ part: GanttPart; days: number }>();
+  /** The pointer while it holds the bar: where it began and is, and the line under it. */
+  const grab = useRef<{ box: HTMLElement; x: number; now: number; scroll: number; frame: number }>(
+    undefined,
+  );
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number }>(undefined);
+  const el = useRef<HTMLDivElement>(null);
   const [lifted, setLifted] = useState<Days>();
   /** A click follows the end of a drag; it does not open the record. */
   const dragged = useRef(false);
   const at: Days = drag?.days ? movedBar(bar, drag.part, drag.days) : (lifted ?? saving ?? bar);
   const movable = vm.moves.bar || vm.moves.end;
 
+  /** The days between where the pointer began and where it is, on the line as it lies now. */
+  const follow = () => {
+    const g = grab.current;
+    if (!g) return;
+    const days = Math.round((g.now - g.x + g.box.scrollLeft - g.scroll) / px);
+    if (days) dragged.current = true;
+    setDrag((d) => (d && d.days !== days ? { ...d, days } : d));
+  };
+  const pull = () => {
+    const g = grab.current;
+    if (!g) return;
+    const { left, right, width } = g.box.getBoundingClientRect();
+    const past = Math.max(0, g.now - (right - EDGE)) - Math.max(0, left + NAMES + EDGE - g.now);
+    if (width && past) {
+      g.box.scrollLeft += Math.sign(past) * Math.min(16, Math.ceil(Math.abs(past) / 4));
+      follow();
+    }
+    g.frame = requestAnimationFrame(pull);
+  };
+  const take = (part: GanttPart, x: number, pointer: number) => {
+    const box = el.current?.closest<HTMLElement>('[data-gantt]');
+    if (!box) return;
+    el.current!.setPointerCapture?.(pointer);
+    grab.current = { box, x, now: x, scroll: box.scrollLeft, frame: requestAnimationFrame(pull) };
+    setDrag({ part, days: 0 });
+  };
+  const release = () => {
+    clearTimeout(hold.current?.timer);
+    hold.current = undefined;
+    if (grab.current) cancelAnimationFrame(grab.current.frame);
+    grab.current = undefined;
+    setDrag(undefined);
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(hold.current?.timer);
+      if (grab.current) cancelAnimationFrame(grab.current.frame);
+      grab.current = undefined;
+    },
+    [],
+  );
+  // The browser scrolls with a finger unless the touch itself is stopped.
+  useLayoutEffect(() => {
+    const node = el.current;
+    const stay = (e: TouchEvent) => {
+      if (grab.current) e.preventDefault();
+    };
+    node?.addEventListener('touchmove', stay, { passive: false });
+    return () => node?.removeEventListener('touchmove', stay);
+  });
+
   const down = (e: PointerEvent<HTMLElement>) => {
     dragged.current = false;
-    // A finger scrolls; a record is moved by touch on its form.
-    if (e.button !== 0 || e.pointerType === 'touch' || lifted || saving) return;
+    if (e.button !== 0 || lifted || saving) return;
+    const { clientX: x, clientY: y, pointerId } = e;
+    if (e.pointerType === 'touch') {
+      const { left, right } = e.currentTarget.getBoundingClientRect();
+      const wide = right - left >= 3 * FINGER;
+      const end = wide && right - x < FINGER && vm.moves.end && bar.end < vm.to;
+      const start = wide && x - left < FINGER && vm.moves.start && bar.start >= vm.from;
+      const part = end ? 'end' : start ? 'start' : 'bar';
+      if (!vm.moves[part]) return;
+      const timer = setTimeout(() => {
+        hold.current = undefined;
+        // The finger goes up at the end; that is no tap on the record.
+        dragged.current = true;
+        navigator.vibrate?.(15);
+        take(part, x, pointerId);
+      }, HOLD);
+      hold.current = { timer, x, y };
+      return;
+    }
     const part = ((e.target as HTMLElement).dataset['part'] ?? 'bar') as GanttPart;
-    if (!vm.moves[part]) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    setDrag({ part, x: e.clientX, days: 0 });
+    if (vm.moves[part]) take(part, x, pointerId);
   };
   const move = (e: PointerEvent) => {
-    if (!drag) return;
-    const days = Math.round((e.clientX - drag.x) / px);
-    if (days) dragged.current = true;
-    if (days !== drag.days) setDrag({ ...drag, days });
+    const h = hold.current;
+    if (h && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 8) release();
+    if (!grab.current) return;
+    grab.current.now = e.clientX;
+    follow();
   };
   const up = () => {
-    if (!drag) return;
-    setDrag(undefined);
-    if (drag.days) act.save(bar, movedBar(bar, drag.part, drag.days));
+    release();
+    if (drag?.days) act.save(bar, movedBar(bar, drag.part, drag.days));
   };
   const key = (e: KeyboardEvent<HTMLElement>) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (drag && e.key === 'Escape') setDrag(undefined);
+    if (drag && e.key === 'Escape') release();
     else if (lifted && step) {
       const part = e.shiftKey ? 'end' : 'bar';
       if (vm.moves[part]) {
@@ -158,6 +237,7 @@ const Row = memo(function Row({
       <div className="relative flex-1">
         {to > from ? (
           <div
+            ref={el}
             data-bar={bar.id}
             role="button"
             tabIndex={tabbable ? 0 : -1}
@@ -166,7 +246,7 @@ const Row = memo(function Row({
             aria-pressed={movable ? !!lifted : undefined}
             title={[bar.title, days, bar.colorLabel].filter(Boolean).join('\n')}
             className={cn(
-              'absolute inset-y-1.5 flex items-center overflow-clip rounded-sd-sm border text-xs whitespace-nowrap select-none focus-visible:outline-2 focus-visible:outline-focus',
+              'absolute inset-y-1.5 flex items-center overflow-clip rounded-sd-sm border text-xs whitespace-nowrap select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-focus',
               vm.moves.bar ? 'cursor-grab' : 'cursor-pointer',
               drag && 'cursor-grabbing',
               (!!drag?.days || !!lifted) && 'z-10 ring-2 ring-accent',
@@ -186,7 +266,11 @@ const Row = memo(function Row({
             onPointerDown={down}
             onPointerMove={move}
             onPointerUp={up}
-            onPointerCancel={() => setDrag(undefined)}
+            onPointerCancel={release}
+            // A long touch is the start of a move, not a menu.
+            onContextMenu={(e) => {
+              if (hold.current || grab.current) e.preventDefault();
+            }}
             onKeyDown={key}
             onClick={() => {
               if (!dragged.current) act.open(bar.href);
@@ -355,7 +439,7 @@ function Starts({ vm, lang }: { vm: GanttViewModel; lang: Lang }) {
 
 /**
  * A time line (faz-22/05): bars move by whole days with the mouse, and their ends with the
- * handles, or with the keyboard (Space lifts, arrows, Shift for the end). A move is a normal
+ * handles, by touch after a long press, or with the keyboard (Space lifts, arrows, Shift for the end). A move is a normal
  * save: the server checks it, and a refused bar goes back.
  */
 export function GanttPage({ def, view }: { def: ObjectDef; view: string }) {
@@ -470,9 +554,14 @@ export function GanttPage({ def, view }: { def: ObjectDef; view: string }) {
       <ViewTabs tabs={listViews(model, object, lang)} />
       <FilterBar def={def} query={query} onChange={(next) => void navigate({ search: next })} />
       {vm.moves.bar || vm.moves.end ? (
-        <p id="gantt-help" className="sr-only">
-          {t('gantt.help', lang)}
-        </p>
+        <>
+          <p id="gantt-help" className="sr-only">
+            {t('gantt.help', lang)}
+          </p>
+          {phone ? null : (
+            <p className="hidden text-sm text-muted touch:block">{t('gantt.touch', lang)}</p>
+          )}
+        </>
       ) : (
         <p className="text-sm text-muted">{t('cal.readonly', lang)}</p>
       )}

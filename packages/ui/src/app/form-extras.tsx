@@ -6,7 +6,8 @@ import { HEAD, RowButton, useFieldName } from './studio-parts.js';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { NativeSelect } from '../components/fields.js';
-import { label, t } from '../i18n.js';
+import { label } from '../i18n.js';
+import { t } from '../i18n-studio.js';
 import type { CondField } from '../model/conditions.js';
 import type { FieldRow, PatchOp } from '../model/object-editor.js';
 import {

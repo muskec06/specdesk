@@ -97,6 +97,8 @@ export interface ListResult {
   total: number;
   /** Of a level of a tree: how many of the records stand under each row that has some. */
   children?: Record<string, number>;
+  /** Of the top of a tree: the rows that stand under themselves (data from before the tree). */
+  loops?: string[];
 }
 
 export interface RecordService {
@@ -1032,6 +1034,39 @@ export function createRecordService(
     if (hasComputed(def)) withComputed(def, values, before, now);
   }
 
+  /** Trees (object, field, tenant) seen without a loop: no write can make one since. */
+  const sound = new Set<string>();
+
+  /**
+   * The records of a tree that stand under themselves, from before `checkTree` watched it: they
+   * have no top to be found from. Deleted ones count, so a restore cannot bring a loop back.
+   */
+  async function loopsOf(ctx: Ctx, o: ObjectInfo, field: string): Promise<string[]> {
+    const key = `${o.def.name}.${field} ${ctx.tenantId}`;
+    if (sound.has(key)) return [];
+    const up = ident(field);
+    const links = await db.query<{ id: string; up: string }>(
+      sql`SELECT id, ${up} AS up FROM ${ref(o.table)}
+        WHERE tenant_id = ${ctx.tenantId} AND ${up} IS NOT NULL`,
+    );
+    const above = new Map(links.map((r) => [r.id, r.up]));
+    const seen = new Set<string>();
+    const loops: string[] = [];
+    for (const id of above.keys()) {
+      const path: string[] = [];
+      let at: string | undefined = id;
+      while (at !== undefined && !seen.has(at)) {
+        seen.add(at);
+        path.push(at);
+        at = above.get(at);
+      }
+      const start = at === undefined ? -1 : path.indexOf(at);
+      if (start >= 0) loops.push(...path.slice(start));
+    }
+    if (!loops.length) sound.add(key);
+    return loops;
+  }
+
   /**
    * No record stands under itself (DV025). Changes of one tree wait for each other, so two people
    * cannot close a loop together; deleted records count, so bringing one back is always fine. A
@@ -1436,6 +1471,10 @@ export function createRecordService(
       }
       // A copy: a fragment is read when the query runs.
       const shownWhere = [...where];
+      let loops: string[] = [];
+      const inLoop = () => sql`id = ANY(${loops}::uuid[])`;
+      /** The record above is one of those shown. */
+      let underShown = sql`false`;
       if (query.tree) {
         const { field, under } = query.tree;
         if (!def.fields.some((f) => f.name === field && f.tree))
@@ -1447,12 +1486,18 @@ export function createRecordService(
         if (under !== undefined) checkId(object, under);
         const up = sql`${ref(o.table)}.${ident(field)}`;
         // Inside, the plain column names of the conditions are those of the record above.
-        where.push(
-          under === undefined
-            ? sql`NOT EXISTS (SELECT 1 FROM ${ref(o.table)} above
-                WHERE above.id = ${up} AND ${join(shownWhere, ' AND ')})`
-            : sql`${ident(field)} = ${under}`,
-        );
+        underShown = sql`EXISTS (SELECT 1 FROM ${ref(o.table)} above
+          WHERE above.id = ${up} AND ${join(shownWhere, ' AND ')})`;
+        loops = await loopsOf(ctx, o, field);
+        // Records in a loop stand side by side at the top, and under none.
+        if (under === undefined)
+          where.push(
+            loops.length ? sql`(NOT ${underShown} OR ${inLoop()})` : sql`NOT ${underShown}`,
+          );
+        else {
+          where.push(sql`${ident(field)} = ${under}`);
+          if (loops.length) where.push(sql`NOT ${inLoop()}`);
+        }
       }
       const sorts = query.sort
         ? [query.sort].flat()
@@ -1500,10 +1545,24 @@ export function createRecordService(
       const up = ident(query.tree.field);
       const below = await db.query<{ id: string; n: number }>(
         sql`SELECT ${up} AS id, count(*)::int AS n FROM ${ref(o.table)}
-          WHERE ${join([...shownWhere, sql`${up} = ANY(${rows.map((r) => r['id'])}::uuid[])`], ' AND ')}
+          WHERE ${join(
+            [
+              ...shownWhere,
+              sql`${up} = ANY(${rows.map((r) => r['id'])}::uuid[])`,
+              ...(loops.length ? [sql`NOT ${inLoop()}`] : []),
+            ],
+            ' AND ',
+          )}
           GROUP BY 1`,
       );
-      return { ...out, children: Object.fromEntries(below.map((r) => [r.id, r.n])) };
+      const children = Object.fromEntries(below.map((r) => [r.id, r.n]));
+      if (!loops.length || query.tree.under !== undefined) return { ...out, children };
+      // Only where the reader sees the record above too: no word about hidden ones.
+      const marked = await db.query<{ id: string }>(
+        sql`SELECT id FROM ${ref(o.table)}
+          WHERE ${join([...shownWhere, underShown, inLoop(), sql`id = ANY(${rows.map((r) => r['id'])}::uuid[])`], ' AND ')}`,
+      );
+      return { ...out, children, loops: marked.map((r) => r.id) };
     },
 
     async aggregate(ctx, object, query) {

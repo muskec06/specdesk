@@ -47,8 +47,10 @@ opened last.
 Filter values can depend on who asks and when, in views, page blocks, saved filters and API
 calls alike: `$user` on links to `user` (and `created_by`, `updated_by`), `$now` on
 date-times, `$today` on dates and date-times. The times take an offset in hours, days or
-weeks; `$today` starts at midnight in the app's [time zone](#time-zone): `assigned_to=$user`, `due_at[lt]=$now`, `due_date[lte]=$today+7d`,
-`created_at[gte]=$now-4h`. `specdesk check` checks every filter value in the spec against
+weeks: `assigned_to=$user`, `due_at[lt]=$now`, `due_date[lte]=$today+7d`,
+`created_at[gte]=$now-4h`. On a date-time `$today`, or a day such as `2026-12-24`, means that whole
+day in the app's [time zone](#time-zone): `=` is during it, `[lte]` until its end, `[gt]` after it.
+`specdesk check` checks every filter value in the spec against
 the field's type.
 
 A link field's own filter can also use the record being edited:
@@ -144,7 +146,8 @@ views:
 ```
 
 - The scale is days, weeks or months. Bars move with the mouse, and so do their ends; with the
-  keyboard Space lifts a bar, the arrows move it by a day, with Shift its end, Space saves.
+  keyboard Space lifts a bar, the arrows move it by a day, with Shift its end, Space saves. On a
+  tablet hold a bar, or one of its ends, then move it. The line follows a bar past its edge.
 - A move is a normal save: rights, rules and hooks hold, and a refused bar goes back. A field that is
   readonly or computed does not move.
 - A record without an end takes one day with a dashed edge; one without a start is not shown. At most
@@ -166,7 +169,8 @@ views:
   above it.
 - A link that is the `parent` of a tree may not make a loop: whoever writes it (form, import, API,
   hook, agent), a record under itself or under one of its own is refused with `DV025`. Records that
-  already formed a loop before the view was added are missing in the tree; the list still shows them.
+  already formed a loop before the view was added stand side by side at the top, marked "In a loop":
+  open one and choose another record above it. The API names them in `loops`.
 - A record whose parent the reader may not see, or that the view's `filter` leaves out, stands at the
   top.
 - `GET /api/v1/<object>/_tree/<parent field>?under=<id>` gives one level; without `under` the top.
