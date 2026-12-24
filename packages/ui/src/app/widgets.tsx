@@ -56,26 +56,45 @@ export const tidyNumber = (v: string, money: boolean): string =>
 function NumberInput({
   value,
   money,
+  sign,
   onChange,
   ...rest
 }: Omit<InputProps, 'value' | 'onChange'> & {
   value: string;
   money: boolean;
+  sign?: string | undefined;
   onChange: (v: string) => void;
 }) {
   const [typed, setTyped] = useState<string>();
-  return (
+  const signId = `${rest.id}-sign`;
+  const input = (
     <Input
       {...rest}
+      {...(sign
+        ? { 'aria-describedby': [signId, rest['aria-describedby']].filter(Boolean).join(' ') }
+        : {})}
       type="text"
       inputMode="decimal"
-      className="text-right tabular-nums"
+      className={cn('text-right tabular-nums', sign && 'pl-11')}
       value={typed === value ? value : tidyNumber(value, money)}
       onChange={(e) => {
         setTyped(e.target.value);
         onChange(e.target.value);
       }}
     />
+  );
+  return sign ? (
+    <div className="relative">
+      <span
+        id={signId}
+        className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-xs text-muted"
+      >
+        {sign}
+      </span>
+      {input}
+    </div>
+  ) : (
+    input
   );
 }
 
@@ -104,6 +123,8 @@ export interface WidgetProps {
   valueOf?: ((name: string) => unknown) | undefined;
   /** A picked link's title, to show it before the record is saved. */
   onTitle?: (key: string, title: string) => void;
+  /** The currency an amount is typed in, shown where records may differ (D-248). */
+  sign?: string | undefined;
   lang: Lang;
 }
 
@@ -120,6 +141,7 @@ export function Widget({
   onChange,
   valueOf,
   onTitle,
+  sign,
   lang,
 }: WidgetProps) {
   const zone = useZone();
@@ -197,6 +219,7 @@ export function Widget({
         <NumberInput
           {...common}
           money={f.type === 'money'}
+          sign={sign}
           value={toEditor(f.type, value)}
           onChange={onChange}
         />

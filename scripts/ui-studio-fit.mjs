@@ -155,7 +155,10 @@ try {
     await nav.first().waitFor();
     const paths = await nav.evaluateAll((all) => all.map((a) => a.getAttribute('href')));
     for (const path of paths) {
+      // Leaving a page cuts its requests, those not sent yet without a word.
+      const left = [...open];
       await page.goto(`${base}${path}`);
+      for (const r of left) open.delete(r);
       await page.locator('main .sd-card').first().waitFor();
       await quiet();
       const more = page.locator('main td button[aria-expanded=false]');

@@ -25,7 +25,7 @@ export const TYPE_SETTINGS: Record<string, readonly string[]> = {
   longtext: ['sample'],
   int: ['min', 'max', 'gt', 'lt', 'sample'],
   decimal: ['min', 'max', 'gt', 'lt', 'precision', 'scale', 'sample'],
-  money: ['min', 'max', 'gt', 'lt', 'sample'],
+  money: ['min', 'max', 'gt', 'lt', 'currency', 'sample'],
   select: ['options'],
   multiselect: ['options'],
   link: ['to', 'filter'],
@@ -237,7 +237,8 @@ function fieldRows(
     const name = String(key.toJSON());
     const path = `${table ? `${table.path}.` : ''}fields.${name}`;
     const ref = table ? `${table.ref}.${name}` : name;
-    const type = scalarText(get('type'));
+    // `qty: int` is short for `qty: { type: int }`.
+    const type = scalarText(isMap(value) ? get('type') : value);
     const opts = get('options');
     const optionItems = isSeq(opts) ? (opts.toJSON() as unknown[]) : [];
     const settings: Record<string, string> = {};
@@ -548,13 +549,21 @@ export type ObjectSetting = (typeof OBJECT_SETTINGS)[number];
 export interface ObjectHead extends LabelText {
   titleField: string;
   settings: Record<ObjectSetting, string>;
+  /** The fields that say the currency of a record's amounts and the day of its rate (D-248). */
+  currency: Record<CurrencySetting, string>;
 }
+export const CURRENCY_SETTINGS = ['field', 'date'] as const;
+export type CurrencySetting = (typeof CURRENCY_SETTINGS)[number];
 
 /** The object's label, title field and settings. */
 export function objectHead(text: string, lang: Lang = 'en'): ObjectHead {
   const doc = parseDocument(text);
+  const currency = doc.get('currency', true);
   return {
     ...labelText(doc.get('label', true), lang),
+    currency: Object.fromEntries(
+      CURRENCY_SETTINGS.map((k) => [k, isMap(currency) ? scalarText(currency.get(k, true)) : '']),
+    ) as Record<CurrencySetting, string>,
     titleField: scalarText(doc.get('title_field', true)),
     settings: Object.fromEntries(
       OBJECT_SETTINGS.map((k) => {
@@ -563,6 +572,23 @@ export function objectHead(text: string, lang: Lang = 'en'): ObjectHead {
       }),
     ) as Record<ObjectSetting, string>,
   };
+}
+
+/** Ops for the currency of records; without its field there is none. */
+export function currencyOps(head: ObjectHead, key: CurrencySetting, value: string): PatchOp[] {
+  if (value === head.currency[key]) return [];
+  if (!value) return [{ at: key === 'field' ? 'currency' : 'currency.date', remove: true }];
+  return head.currency.field
+    ? [{ at: `currency.${key}`, set: value }]
+    : [{ at: 'currency', set: { field: value } }];
+}
+
+/** Ops for a new field `currency` that holds the currency of a record. */
+export function currencyFieldOps(own: string, others: readonly string[]): PatchOp[] {
+  return [
+    { at: 'fields.currency', set: { type: 'select', options: [own, ...others], default: own } },
+    { at: 'currency', set: { field: 'currency' } },
+  ];
 }
 
 /** Ops for one object setting; comments are on unless the spec says false. */
@@ -585,19 +611,28 @@ export function objectSettingOps(head: ObjectHead, key: ObjectSetting, value: st
   return [{ at: key, set: v }];
 }
 
-/** Field ops, with `title_field` following when they rename or remove the title field. */
+/** Field ops, with the object's settings that name the field following a rename or a removal. */
 export function withTitle(head: ObjectHead, ops: PatchOp[] | string): PatchOp[] | string {
-  if (typeof ops === 'string' || !head.titleField) return ops;
-  const at = `fields.${head.titleField}`;
-  return ops.flatMap((op) =>
-    op.at !== at
-      ? [op]
-      : op.remove
-        ? [op, { at: 'title_field', remove: true }]
-        : op.rename
-          ? [op, { at: 'title_field', set: op.rename }]
-          : [op],
-  );
+  if (typeof ops === 'string') return ops;
+  const named: [field: string, at: string, gone: string][] = [
+    [head.titleField, 'title_field', 'title_field'],
+    [head.currency.field, 'currency.field', 'currency'],
+    ...(head.currency.field
+      ? [[head.currency.date, 'currency.date', 'currency.date'] as [string, string, string]]
+      : []),
+  ];
+  return ops.flatMap((op) => [
+    op,
+    ...named.flatMap(([field, at, gone]): PatchOp[] =>
+      !field || op.at !== `fields.${field}`
+        ? []
+        : op.remove
+          ? [{ at: gone, remove: true }]
+          : op.rename
+            ? [{ at, set: op.rename }]
+            : [],
+    ),
+  ]);
 }
 
 export function headOps(

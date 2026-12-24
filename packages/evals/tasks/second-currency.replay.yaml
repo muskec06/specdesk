@@ -1,0 +1,26 @@
+- tool: scaffold
+  args:
+    { kind: object, object: exchange_rate, fields: 'currency:select=USD!,date:date!,rate:decimal!' }
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: currency, set: EUR }
+      - { at: currencies, set: [USD] }
+      - { at: rates, set: exchange_rate }
+- tool: spec_patch
+  args:
+    path: objects/deal.yaml
+    ops:
+      - { at: fields.amount, set: money }
+      - { at: fields.currency, set: { type: select, options: [EUR, USD], default: EUR } }
+      - { at: fields.deal_date, set: { type: date, default: today } }
+      - { at: currency, set: { field: currency, date: deal_date } }
+- tool: spec_write
+  args:
+    path: views/deal.yaml
+    yaml: |
+      object: deal
+      views:
+        by_month: { type: report, group_by: [deal_date:month], measures: ['sum:amount'] }
+- tool: db_apply

@@ -305,10 +305,9 @@ function Donut({ c, size, onTip }: { c: ChartModel; size: number; onTip: OnTip }
           y={mid}
           textAnchor="middle"
           dominantBaseline="central"
-          className={cn(
-            'fill-text font-semibold tabular-nums',
-            c.total.length > 5 ? 'text-xs' : 'text-xl',
-          )}
+          className="fill-text font-semibold tabular-nums"
+          // As large as the hole takes: a digit is some 0.6 of the size wide.
+          fontSize={Math.min(c.total.length > 5 ? 12 : 20, (0.55 * size) / (0.6 * c.total.length))}
         >
           {c.total}
         </text>

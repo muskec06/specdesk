@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { Icon, type UiIconName } from './icon.js';
 import { cn } from '../cn.js';
 import { NOT_KEPT } from '../model/source.js';
-import { t, type Lang } from '../i18n.js';
+import { LOCALES, t, type Lang } from '../i18n.js';
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 
@@ -108,6 +109,36 @@ export function ErrorState({ title, lines = [], onRetry, lang = 'en' }: ErrorSta
         <p>{t('offline.notKept', lang)}</p>
       </div>
     );
+  const rate = /^\S+ DA016 no rate for (\w+) on (\S+) \((.+)\); rates are in (\w+)$/.exec(
+    lines[0] ?? '',
+  );
+  if (rate) {
+    const [, currency = '', day = '', record = '', object = ''] = rate;
+    return (
+      <div
+        role="alert"
+        className="flex flex-col gap-1 rounded-sd border border-border p-pad text-sm"
+      >
+        {title ? <p className="font-medium text-text">{title}</p> : null}
+        <p>
+          {t('money.noRate', lang, {
+            currency,
+            day: new Date(day).toLocaleDateString(LOCALES[lang], {
+              dateStyle: 'medium',
+              timeZone: 'UTC',
+            }),
+            record,
+          })}
+        </p>
+        <Link
+          to={`/${object}/new?currency=${currency}&date=${day}`}
+          className="self-start text-accent hover:underline"
+        >
+          {t('money.addRate', lang)}
+        </Link>
+      </div>
+    );
+  }
   return (
     <div
       role="alert"

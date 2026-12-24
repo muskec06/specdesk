@@ -168,7 +168,7 @@ it('never guesses a rate that is missing', async () => {
     records.aggregate(boss, 'offer', { measures: [{ fn: 'sum', field: 'total' }] }),
   ).rejects.toMatchObject({
     code: 'DA016',
-    message: `offer.currency DA016 no rate for USD on 2026-11-30 (${early.record_name})`,
+    message: `offer.currency DA016 no rate for USD on 2026-11-30 (${early.record_name}); rates are in fx`,
     hint: 'add a fx record: USD, dated 2026-11-30 or earlier',
   });
   // Counting needs no rate, nor do amounts that are not asked for.
@@ -220,9 +220,12 @@ it('shows each amount in the currency of its record', async () => {
   expect(seen).not.toMatch(/€|TRY 100/);
 });
 
-it('leaves the sum of a board column out when it mixes currencies', async () => {
+it('adds up a board column that mixes currencies in the currency of the app', async () => {
   const sums = async () =>
     (await loadBoardView(source(), app, 'offer', 'board', '', o)).columns.map((c) => c.sum);
+  // Without a rate for one of its records a mixed column has no sum.
+  expect(await sums()).toEqual(['TRY 7,589.65', 'TRY 1,416.00']);
+  await offer('USD', '2026-11-30', '5');
   expect(await sums()).toEqual([undefined, undefined]);
   boss = { ...boss, tenantId: uuidv7() };
   await offer('EUR', null, '3');

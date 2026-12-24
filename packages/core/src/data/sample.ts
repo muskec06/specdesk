@@ -308,6 +308,45 @@ async function advance(
   return cur;
 }
 
+/** US dollars for one of the currency, roughly: sample rates only. */
+const IN_DOLLARS: Record<string, number> = {
+  USD: 1,
+  EUR: 1.1,
+  GBP: 1.3,
+  CHF: 1.15,
+  TRY: 0.025,
+  JPY: 0.0067,
+  CNY: 0.14,
+  CAD: 0.73,
+  AUD: 0.66,
+  SEK: 0.095,
+  NOK: 0.094,
+  DKK: 0.15,
+  PLN: 0.26,
+  INR: 0.012,
+  BRL: 0.18,
+  AED: 0.27,
+  SAR: 0.27,
+};
+/** Months of sample rates: longer than sample and seeded records go back. */
+const RATE_MONTHS = 26;
+
+/** One rate per currency for the first of each month until `now`, so sums over records work. */
+export function sampleRates(model: SpecModel, now: Date): Record<string, unknown>[] {
+  const { currency = 'USD', currencies = [] } = model.app;
+  const dollars = (c: string) => IN_DOLLARS[c] ?? 1;
+  return Array.from({ length: RATE_MONTHS }, (_, m) =>
+    currencies.map((c, i) => ({
+      currency: c,
+      date: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - RATE_MONTHS + 1 + m, 1))
+        .toISOString()
+        .slice(0, 10),
+      // Drifts by 3 % at most, never the same two months in a row.
+      rate: ((dollars(c) / dollars(currency)) * (1 + 0.03 * Math.sin(m * 0.9 + i))).toFixed(4),
+    })),
+  ).flat();
+}
+
 /**
  * Fills a tenant with plausible records for any spec, through the record service
  * (validation, naming and audit apply). For screens, demos and agents (D-046).
@@ -342,6 +381,19 @@ export async function sampleData(
       continue;
     }
     const docs: Doc[] = [];
+    if (o.name === model.app.rates) {
+      for (const [i, rate] of sampleRates(model, now).entries())
+        docs.push(
+          await svc.insert(
+            as(may(o, 'create')),
+            o.name,
+            { ...fill(o.fields, i, o.name), ...rate },
+            { now, system: true },
+          ),
+        );
+      made.set(o.name, docs);
+      continue;
+    }
     for (let i = 0; i < n; i++) {
       const at = opts.history ? madeAt(now, i, n) : now;
       if (opts.history) clock = at;

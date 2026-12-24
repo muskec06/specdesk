@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field, ObjectDef } from '@specdesk/spec/browser';
+import { currencyOf, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { clearedLinks } from '../model/filters.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -18,6 +18,7 @@ import { Avatar, Badge, ErrorState } from '../components/feedback.js';
 import { Icon } from '../components/icon.js';
 import { Dialog, DropdownMenu } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
+import { currencyTrail } from '../model/activity.js';
 import { formatValue } from '../model/format.js';
 import { printViews } from '../model/print.js';
 import { rememberRecord } from '../model/recent.js';
@@ -214,9 +215,15 @@ function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) 
   const fmt = fmtOf(model, { lang }, new Map());
   const at = (iso: string) =>
     formatValue({ name: 'at', type: 'datetime', label: {}, required: false } as Field, iso, fmt);
-  const show = (name: string, v: unknown) => {
+  const newest = [...(entries.data ?? [])].reverse();
+  const trail = currencyTrail(
+    def.currency?.field,
+    doc,
+    newest.map((e) => e.changes),
+  );
+  const show = (name: string, v: unknown, record: object | undefined) => {
     const f = def.fields.find((x) => x.name === name);
-    return f ? formatValue(f, v, fmt, doc) || '—' : String(v ?? '—');
+    return f ? formatValue(f, v, fmt, record) || '—' : String(v ?? '—');
   };
   const nameOf = (name: string) => {
     const f = def.fields.find((x) => x.name === name);
@@ -233,7 +240,7 @@ function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) 
         <p className="mt-2 text-sm text-muted">{t('form.historyEmpty', lang)}</p>
       ) : null}
       <ol className="mt-2 flex flex-col gap-2 text-sm">
-        {[...(entries.data ?? [])].reverse().map((e) => (
+        {newest.map((e, i) => (
           <li key={e.id}>
             <p>
               <span className="text-muted">{at(e.at)}</span> · {who(e.user_id)}{' '}
@@ -244,7 +251,7 @@ function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) 
               <ul className="ml-4 list-disc text-xs">
                 {Object.entries(e.changes).map(([k, [a, b]]) => (
                   <li key={k}>
-                    {nameOf(k)}: {show(k, a)} → {show(k, b)}
+                    {nameOf(k)}: {show(k, a, trail[i]?.[0])} → {show(k, b, trail[i]?.[1])}
                   </li>
                 ))}
               </ul>
@@ -547,6 +554,11 @@ export function FormPage({
 
   const current = (n: string) =>
     n in values ? values[n] : (vm?.fields.find((x) => x.name === n)?.value ?? data.data?.doc?.[n]);
+  /** The currency an amount is typed in, where records may differ (D-248). */
+  const signOf = (f: Field): string | undefined =>
+    f.type === 'money' && f.currency_field
+      ? currencyOf(f, { [f.currency_field]: current(f.currency_field) }, model.app.currency)
+      : undefined;
   const change = (name: string) => (v: unknown) => {
     setSaved(false);
     const fd = defOf(name);
@@ -631,6 +643,7 @@ export function FormPage({
             onChange={change(f.name)}
             onTitle={onTitle}
             valueOf={current}
+            signOf={signOf}
             lang={lang}
           />
         ) : editable ? (
@@ -645,6 +658,7 @@ export function FormPage({
             onChange={change(f.name)}
             onTitle={onTitle}
             valueOf={current}
+            sign={signOf(fdef)}
             lang={lang}
           />
         ) : (

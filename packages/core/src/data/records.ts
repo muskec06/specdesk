@@ -1778,7 +1778,7 @@ export function createRecordService(
           throw new DataError(
             `${object}.${o.def.currency!.field}`,
             'DA016',
-            `no rate for ${none.currency} on ${none.day} (${none.name})`,
+            `no rate for ${none.currency} on ${none.day} (${none.name}); rates are in ${model.app.rates}`,
             {
               hint: `add a ${model.app.rates} record: ${none.currency}, dated ${none.day} or earlier`,
             },

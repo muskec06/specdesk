@@ -1,0 +1,3 @@
+object: exchange_rate
+views:
+  list: { type: list, columns: [currency, date, rate], sort: "-date,currency" }

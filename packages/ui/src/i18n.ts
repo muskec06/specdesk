@@ -234,6 +234,9 @@ const en = {
   'import.empty': 'The file has no rows',
   'import.recordName': 'Record number',
   'money.converted': 'Amounts in {currency}, at the rate of the day of each record',
+  'money.noRate':
+    'There is no exchange rate for {currency} on {day} or before it, but {record} needs one.',
+  'money.addRate': 'Add the rate',
   'report.total': 'Total',
   'report.share': 'Share',
   'report.collapse': 'Collapse {group}',
@@ -790,6 +793,9 @@ const tr: Record<MessageKey, string> = {
   'import.empty': 'Dosyada satır yok',
   'import.recordName': 'Kayıt numarası',
   'money.converted': 'Tutarlar {currency} olarak, her kaydın kendi gününün kuruyla',
+  'money.noRate':
+    '{currency} için {day} günü ya da öncesinden kur yok; {record} kaydı için gerekli.',
+  'money.addRate': 'Kuru ekle',
   'report.total': 'Toplam',
   'report.share': 'Oran',
   'report.collapse': '{group} daralt',

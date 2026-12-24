@@ -71,6 +71,7 @@ describe('object editor model', () => {
     ]);
     expect(row('unit').endLine).toBeGreaterThan(row('unit').line);
     expect(objectFields('fields: [', 'en').error).toBeTruthy();
+    expect(objectFields('fields: { n: int }', 'en').rows[0]!.type).toBe('int');
   });
 
   it('turns edits into minimal patch ops', () => {

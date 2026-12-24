@@ -43,12 +43,13 @@ export async function valueText(
   const fmt = fmtOf(model, o, titles);
   return {
     fmt,
-    value(name: string, v: unknown): string {
+    /** `record` says the currency of its amounts. */
+    value(name: string, v: unknown, record?: object): string {
       const f = def.fields.find((x) => x.name === name);
       if (v === null || v === undefined || v === '') return '—';
       if (f?.type === 'table')
         return t('activity.rows', o.lang, { n: String(Array.isArray(v) ? v.length : v) });
-      return (f ? formatValue(f, v, fmt) : String(v)) || '—';
+      return (f ? formatValue(f, v, fmt, record) : String(v)) || '—';
     },
     nameOf(name: string): string {
       const f = def.fields.find((x) => x.name === name);
@@ -77,11 +78,55 @@ export function proposalWhat(
 export function proposedLines(
   text: Awaited<ReturnType<typeof valueText>>,
   p: { operation: string; values: Record<string, unknown> },
+  record?: object,
 ): string[] {
   if (p.operation === 'comment') return [];
   return Object.entries(p.values)
     .filter(([, v]) => v !== null && v !== undefined && v !== '')
-    .map(([k, v]) => `${text.nameOf(k)}: ${text.value(k, v)}`);
+    .map(([k, v]) => `${text.nameOf(k)}: ${text.value(k, v, record)}`);
+}
+
+/**
+ * What a record's currency field held before and after each of its changes (newest first), from
+ * what it holds now: an old amount keeps the sign it had (D-248).
+ */
+export function currencyTrail(
+  field: string | undefined,
+  now: object | undefined,
+  changes: readonly (Record<string, readonly [unknown, unknown]> | undefined)[],
+): [before: object | undefined, after: object | undefined][] {
+  if (!field) return changes.map(() => [undefined, undefined]);
+  let doc = now;
+  return changes.map((c) => {
+    const own = c?.[field];
+    const after = own ? { [field]: own[1] } : doc;
+    doc = own ? { [field]: own[0] } : doc;
+    return [doc, after];
+  });
+}
+
+/** The records whose currency field tells the sign of amounts, by id. */
+export async function currencyDocs(
+  source: DataSource,
+  def: ReturnType<typeof objectDef>,
+  ids: Iterable<string>,
+): Promise<Map<string, DocLike>> {
+  if (!def.currency) return new Map();
+  const docs = await source.lookup(def.name, [...new Set(ids)]);
+  return new Map(docs.map((d) => [d.id, d]));
+}
+
+/** The record a proposal is about, with its values: what its amounts are in. */
+export function proposedRecord(
+  def: ReturnType<typeof objectDef>,
+  p: { operation: string; values: Record<string, unknown> },
+  record: object | undefined,
+): object | undefined {
+  const field = def.currency?.field;
+  if (!field) return undefined;
+  if (field in p.values) return p.values;
+  if (p.operation !== 'insert') return record;
+  return { [field]: def.fields.find((f) => f.name === field)?.default ?? null };
 }
 
 /** Events as screens show them; link values in changes show their record titles. */
@@ -101,6 +146,21 @@ export async function activityModels(
   const text = await valueText(source, model, object, docs, o);
   const { fmt, value, nameOf } = text;
   const def = objectDef(model, object);
+  const records = await currencyDocs(
+    source,
+    def,
+    events.map((e) => e.record_id),
+  );
+  const trails = new Map<string, ReturnType<typeof currencyTrail>[number]>();
+  for (const id of new Set(events.map((e) => e.record_id))) {
+    const own = events.filter((e) => e.record_id === id);
+    const trail = currencyTrail(
+      def.currency?.field,
+      records.get(id),
+      own.map((e) => e.changes),
+    );
+    own.forEach((e, i) => trails.set(e.id, trail[i]!));
+  }
   const person = (u: TimelineEvent['user']): string =>
     u ? (u.name ?? u.email) : t('activity.someone', o.lang);
   const due = (e: TimelineEvent): string =>
@@ -140,7 +200,11 @@ export async function activityModels(
     changes:
       e.kind === 'proposed'
         ? [
-            ...proposedLines(text, e.proposal!),
+            ...proposedLines(
+              text,
+              e.proposal!,
+              proposedRecord(def, e.proposal!, trails.get(e.id)?.[1]),
+            ),
             t('proposal.reason', o.lang, { text: e.proposal!.reason }),
           ]
         : e.kind === 'proposal_rejected' && e.proposal?.note
@@ -148,7 +212,8 @@ export async function activityModels(
           : e.kind === 'create'
             ? []
             : Object.entries(e.changes ?? {}).map(
-                ([k, [a, b]]) => `${nameOf(k)}: ${value(k, a)} → ${value(k, b)}`,
+                ([k, [a, b]]) =>
+                  `${nameOf(k)}: ${value(k, a, trails.get(e.id)?.[0])} → ${value(k, b, trails.get(e.id)?.[1])}`,
               ),
     ...(e.body !== undefined ? { body: e.body } : {}),
     ...(e.kind === 'proposed' && e.proposal?.operation === 'comment'

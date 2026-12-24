@@ -1,0 +1,31 @@
+[page home] Overview
+grid: 3 columns
+row: [1] Open quotes · [1] Won against the goal · [1] Waiting for an answer
+# Open quotes: €8,223.58
+(Amounts in EUR, at the rate of the day of each record)
+# Won against the goal: €0.00 of €20,000.00 (0%, warning)
+(Amounts in EUR, at the rate of the day of each record)
+# Waiting for an answer: 0
+row: [1] Value by currency · [2] Value by month
+## Value by currency (donut, Sum of Total)
+| Currency | Sum of Total |
+| EUR      |    €2,480.00 |
+| USD      |    €3,904.75 |
+| GBP      |    €1,838.83 |
+(Amounts in EUR, at the rate of the day of each record)
+## Value by month (bar, Sum of Total)
+| Quote date | Sum of Total |
+| Dec 2026   |    €1,701.08 |
+| Jan 2027   |    €6,522.50 |
+(Amounts in EUR, at the rate of the day of each record)
+row: [3] Latest quotes
+## Latest quotes
+[list quote] 5 of 5 · sort -quote_date
+| Number      | Customer           | Quote date   | Currency |     Total | Status |
+| Q-2027-0004 | Harbour Hotels     | Jan 15, 2027 | EUR      | €1,500.00 | Draft  |
+| Q-2027-0003 | Cedar & Sons       | Jan 15, 2027 | GBP      | £1,604.00 | Draft  |
+| Q-2027-0001 | Cedar & Sons       | Jan 15, 2027 | EUR      |   €980.00 | Draft  |
+| Q-2027-0002 | Atlas Freight      | Jan 10, 2027 | USD      | $2,460.00 | Draft  |
+| Q-2027-0005 | Brightwell Clinics | Dec 16, 2026 | USD      | $1,850.00 | Draft  |
+actions: new
+selection: delete, set customer|quote_date|valid_until|currency

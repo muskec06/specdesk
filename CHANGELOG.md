@@ -292,7 +292,10 @@ Phase 23 (money and routine):
   { field, date }` on an object. Each amount shows the currency of its record; reports, tiles and
   charts convert to the app's currency at the rate of the record's day and say so. Rates are records
   people type or import; a missing one is an error with the record's name (`DA016`), never a guess.
-  Apps without `currencies` are unchanged.
+  Apps without `currencies` are unchanged. The studio sets it up (app settings, object settings), forms
+  show the currency an amount is typed in, history keeps the one it had, boards add up mixed columns
+  in the app's currency, and sample data has rates. Example: `examples/quotes`.
+- Studio and MCP: a field in its short form (`qty: int`) shows its type and takes settings.
 - **Changed: a day in a filter on a date-time is the whole day** in the app's time zone, typed or
   `$today`: `seen=2026-12-24` finds everything of that day, `[lte]` counts until its end and `[gt]`
   begins after it. Until now it meant the midnight it starts with. Filters in lists, rules and

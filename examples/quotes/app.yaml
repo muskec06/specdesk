@@ -1,0 +1,10 @@
+app: quotes
+label: { en: Quotes, tr: Teklifler }
+description: Reference app - quotes to customers in three currencies, summed in one.
+roles: [sales, manager]
+languages: [en, tr]
+# Quotes are in euros, dollars or pounds; sums over them are in euros (docs/site/concepts.md).
+currency: EUR
+currencies: [USD, GBP]
+rates: exchange_rate
+theme: { accent: indigo, neutral: slate }

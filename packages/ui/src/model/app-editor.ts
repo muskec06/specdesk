@@ -13,6 +13,8 @@ export const APP_SETTINGS = [
   'roles',
   'languages',
   'currency',
+  'currencies',
+  'rates',
   'timezone',
   'offline',
   'keep_deleted',
@@ -22,6 +24,7 @@ export const APP_TEXT_FORMS: Record<string, string> = {
   roles: 'names',
   languages: 'languages',
   currency: 'currency',
+  currencies: 'currency',
   logo: 'asset',
 };
 export const COMPANY_SETTINGS = ['name', 'address', 'logo'] as const;
@@ -53,6 +56,8 @@ export function appSettings(source: string, lang: Lang = 'en'): AppSettings {
       roles: list(get('roles')),
       languages: list(get('languages')),
       currency: text(get('currency')),
+      currencies: list(get('currencies')),
+      rates: text(get('rates')),
       timezone: text(get('timezone')),
       offline: isMap(off)
         ? text(off.get('days', true))
@@ -81,6 +86,23 @@ export function appOps(
     if (items.join(', ') === cur.settings[key]) return [];
     return [items.length ? { at: key, set: items } : { at: key, remove: true }];
   }
+  if (key === 'currencies') {
+    const items = [
+      ...new Set(
+        v
+          .toUpperCase()
+          .split(/[\s,|]+/)
+          .filter(Boolean),
+      ),
+    ].filter((c) => c !== cur.settings.currency);
+    if (items.join(', ') === cur.settings.currencies) return [];
+    if (items.length) return [{ at: key, set: items }];
+    // Rates are for other currencies only.
+    return [
+      { at: key, remove: true },
+      ...(cur.settings.rates ? [{ at: 'rates', remove: true }] : []),
+    ];
+  }
   if (v === cur.settings[key]) return [];
   if (!v) return [{ at: key, remove: true }];
   if (key === 'offline' || key === 'keep_deleted') {
@@ -90,6 +112,10 @@ export function appOps(
   }
   return [{ at: key, set: key === 'currency' ? v.toUpperCase() : v }];
 }
+
+/** The object `rates` names, in the short form of a new object (D-248). */
+export const rateFields = (currencies: string): string =>
+  `currency:select=${currencies.split(', ').join('|')}!,date:date!,rate:decimal!`;
 
 /** Ops for one company line; the company needs a name while it has anything else. */
 export function companyOps(

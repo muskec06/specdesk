@@ -21,6 +21,8 @@ export interface TableEditorProps {
   onTitle: (key: string, title: string) => void;
   /** The parent record's values, for link filters of the rows. */
   valueOf?: (name: string) => unknown;
+  /** The currency amounts of a column are typed in, where records may differ. */
+  signOf?: (field: Field) => string | undefined;
   lang: Lang;
 }
 
@@ -42,6 +44,7 @@ export function TableEditor({
   onChange,
   onTitle,
   valueOf,
+  signOf,
   lang,
 }: TableEditorProps) {
   const phone = usePhone();
@@ -89,6 +92,7 @@ export function TableEditor({
             valueOf={(name) =>
               def.fields?.some((x) => x.name === name) ? r[name] : valueOf?.(name)
             }
+            sign={signOf?.(c)}
             lang={lang}
           />
         ) : (

@@ -5,7 +5,13 @@
  */
 import type { SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
-import { proposalWhat, proposedLines, valueText } from './activity.js';
+import {
+  currencyDocs,
+  proposalWhat,
+  proposedLines,
+  proposedRecord,
+  valueText,
+} from './activity.js';
 import { formatValue } from './format.js';
 import type { DataSource, ProposalItem } from './source.js';
 import { fmtOf, loadTitles, objectDef, type ViewOptions } from './views.js';
@@ -69,6 +75,21 @@ export async function proposalModels(
       ),
     ),
   );
+  const records = new Map(
+    await Promise.all(
+      objects.map(
+        async (object) =>
+          [
+            object,
+            await currencyDocs(
+              source,
+              objectDef(model, object),
+              known.flatMap((p) => (p.object === object && p.record_id ? [p.record_id] : [])),
+            ),
+          ] as const,
+      ),
+    ),
+  );
   const targets = new Map<string, Set<string>>();
   for (const p of known) {
     const id = p.record_id ?? p.result_id;
@@ -92,7 +113,11 @@ export async function proposalModels(
       who: person(p.proposed_by),
       at: formatValue(AT, p.created_at, fmt),
       what: proposalWhat(model, p.object, p, o.lang),
-      lines: proposedLines(texts.get(p.object)!, p),
+      lines: proposedLines(
+        texts.get(p.object)!,
+        p,
+        proposedRecord(def, p, records.get(p.object)?.get(p.record_id ?? '')),
+      ),
       reason: p.reason,
       status: p.status,
     };

@@ -1,0 +1,19 @@
+object: quote
+views:
+  list: { type: list, columns: [record_name, customer, quote_date, currency, total, status], sort: -quote_date }
+  form:
+    type: form
+    layout:
+      - section: { en: Quote, tr: Teklif }
+        fields: [customer, currency, quote_date, valid_until, status]
+      - section: { en: Lines, tr: Kalemler }
+        columns: 1
+        fields: [lines, total]
+  board: { type: kanban, label: { en: Board, tr: Pano }, group_by: status, card: [customer, total] }
+  by_month:
+    type: report
+    label: { en: Quotes by month, tr: Aylara göre teklifler }
+    group_by: [quote_date:month, currency]
+    measures: [count, "sum:total"]
+    totals: true
+    chart: bar

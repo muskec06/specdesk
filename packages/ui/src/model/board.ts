@@ -10,7 +10,7 @@ import {
 import { label } from '../i18n.js';
 import { withDefaults } from './filters.js';
 import { tonesOf, type StateTone } from './workflow.js';
-import { formatValue, recordTitle } from './format.js';
+import { formatValue, measured, recordTitle } from './format.js';
 import type { DataSource, DocLike, ListPage } from './source.js';
 import {
   cell,
@@ -62,6 +62,8 @@ export interface BoardColumn {
   limit?: number;
   /** The first money field of the cards, added up; none when not all cards are loaded. */
   sum?: string;
+  /** The cards are in several currencies: the source has to add them up. */
+  mixed?: true;
   cards: BoardCard[];
 }
 
@@ -186,7 +188,8 @@ export function boardView(
   }
   if (money && page.total <= page.rows.length)
     for (const [col, n] of sums)
-      if (!mixed.has(col))
+      if (mixed.has(col)) col.mixed = true;
+      else
         col.sum = formatValue(
           money,
           n.toFixed(4),
@@ -236,7 +239,24 @@ export async function loadBoardView(
       def.fields.filter((f) => shown.has(f.name)),
     ),
   );
-  return boardView(model, object, view, query, page, o, titles);
+  const vm = boardView(model, object, view, query, page, o, titles);
+  const money = (v.card ?? [])
+    .map((n) => def.fields.find((f) => f.name === n))
+    .find((f) => f?.type === 'money');
+  if (money && vm.columns.some((c) => c.mixed)) {
+    const fmt = fmtOf(model, o, titles);
+    const p = new URLSearchParams(boardQuery(model, object, query, view));
+    for (const k of ['sort', 'limit']) p.delete(k);
+    // Without a rate for one of them such columns stay without a sum.
+    const rows = await source
+      .aggregate(object, `${p.toString()}&sum=${money.name}&group=${v.group_by}`)
+      .catch(() => []);
+    for (const r of rows) {
+      const col = vm.columns.find((c) => c.mixed && c.value === (r.key ?? ''));
+      if (col) col.sum = formatValue(measured(money, fmt).field, r.values[0], fmt);
+    }
+  }
+  return vm;
 }
 
 /**

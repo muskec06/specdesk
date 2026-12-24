@@ -21,6 +21,8 @@ import {
   FLAG_SETTINGS,
   newFieldsOps,
   type NewField,
+  currencyFieldOps,
+  currencyOps,
   editOps,
   hasColumn,
   headOps,
@@ -198,6 +200,44 @@ export function ObjectEditor({
                   />
                 </label>
               ))}
+              {model.app.currencies || head.currency.field ? (
+                <>
+                  <label className={STACK}>
+                    {t('studio.object.currency', lang)}
+                    <Choice
+                      name={t('studio.object.currency', lang)}
+                      value={head.currency.field}
+                      options={[
+                        ...rows.filter((r) => r.type === 'select').map((r) => r.name),
+                        ...(rows.some((r) => r.name === 'currency') ? [] : [NEW_CURRENCY]),
+                      ]}
+                      empty={t('studio.object.oneCurrency', lang)}
+                      show={(x) => (x === NEW_CURRENCY ? t('studio.object.newCurrency', lang) : x)}
+                      onChange={(v) =>
+                        add(
+                          v === NEW_CURRENCY
+                            ? currencyFieldOps(model.app.currency ?? '', model.app.currencies ?? [])
+                            : currencyOps(head, 'field', v),
+                        )
+                      }
+                    />
+                  </label>
+                  {head.currency.field ? (
+                    <label className={STACK}>
+                      {t('studio.object.rateDay', lang)}
+                      <Choice
+                        name={t('studio.object.rateDay', lang)}
+                        value={head.currency.date}
+                        options={rows
+                          .filter((r) => r.type === 'date' || r.type === 'datetime')
+                          .map((r) => r.name)}
+                        empty={t('studio.object.dayMade', lang)}
+                        onChange={(v) => add(currencyOps(head, 'date', v))}
+                      />
+                    </label>
+                  ) : null}
+                </>
+              ) : null}
               <div className="text-sm">
                 <FieldList
                   label={t('studio.object.search', lang)}
@@ -380,6 +420,8 @@ function FieldsTable({
   );
 }
 
+/** Choice of a field that does not exist yet; no field name has a `+`. */
+const NEW_CURRENCY = '+currency';
 const HEAD_PLACEHOLDERS = { naming: 'PO-{YYYY}-{#####}', description: '' };
 
 /**
@@ -686,6 +728,7 @@ function FieldLine({
   const shownSettings = settingsOf(row.type, row.ref !== row.name).filter(
     (k) =>
       !['options', 'read', 'write', 'accept', 'sample'].includes(k) &&
+      (k !== 'currency' || model.app.currencies || row.settings[k]) &&
       (k !== 'filter' || !(target.length || (to === 'user' && !row.settings['filter']))),
   );
   const types: string[] = FIELD_TYPES.includes(row.type as (typeof FIELD_TYPES)[number])
@@ -804,6 +847,15 @@ function FieldLine({
                       <option value="true">{t('value.yes', lang)}</option>
                       <option value="false">{t('value.no', lang)}</option>
                     </NativeSelect>
+                  ) : k === 'currency' ? (
+                    <Choice
+                      name={setting(k)}
+                      value={row.settings[k] ?? ''}
+                      options={['app']}
+                      empty={t('studio.set.ofRecord', lang)}
+                      show={() => t('studio.set.ofApp', lang)}
+                      onChange={(v) => onOps(settingOps(row, k, v))}
+                    />
                   ) : k === 'fetch' || k === 'widget' ? (
                     <Choice
                       name={setting(k)}

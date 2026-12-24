@@ -1,0 +1,41 @@
+object: quote
+label: { en: Quote, tr: Teklif }
+icon: file
+naming: "Q-{YYYY}-{####}"
+currency: { field: currency, date: quote_date }
+fields:
+  customer: { type: link, to: customer, label: { en: Customer, tr: Müşteri }, required: true }
+  quote_date: { type: date, label: { en: Quote date, tr: Teklif tarihi }, default: today, required: true, index: true }
+  valid_until: { type: date, label: { en: Valid until, tr: Geçerlilik sonu } }
+  currency: { type: select, label: { en: Currency, tr: Para birimi }, required: true, default: EUR, options: [EUR, USD, GBP] }
+  status:
+    type: select
+    label: { en: Status, tr: Durum }
+    default: draft
+    readonly: true
+    index: true
+    options:
+      - { value: draft, label: { en: Draft, tr: Taslak } }
+      - { value: sent, label: { en: Sent, tr: Gönderildi } }
+      - { value: won, label: { en: Won, tr: Kazanıldı }, tone: success }
+      - { value: lost, label: { en: Lost, tr: Kaybedildi }, tone: danger }
+  lines:
+    type: table
+    label: { en: Lines, tr: Kalemler }
+    required: true
+    fields:
+      what: { type: text, label: { en: What, tr: Ne }, required: true, sample: [Lounge chair, Reading lamp, Oak table, Wool rug, Assembly on site] }
+      qty: { type: decimal, label: { en: Quantity, tr: Miktar }, required: true, min: 0, scale: 2, sample: [4, 12, 1, 3, 8] }
+      price: { type: money, label: { en: Price, tr: Fiyat }, required: true, min: 0, sample: [245, 59.5, 890, 320, 65] }
+      amount: { type: money, label: { en: Amount, tr: Tutar }, computed: qty * price, readonly: true }
+  total: { type: money, label: { en: Total, tr: Toplam }, computed: sum(lines.amount), readonly: true }
+permissions:
+  sales: [read, create, update]
+  manager: all
+workflow:
+  field: status
+  final: [won, lost]
+  transitions:
+    send: { from: draft, to: sent, roles: [sales], label: { en: Send, tr: Gönder }, if: total > 0 }
+    win: { from: sent, to: won, roles: [sales], label: { en: Won, tr: Kazanıldı } }
+    lose: { from: sent, to: lost, roles: [sales], label: { en: Lost, tr: Kaybedildi } }

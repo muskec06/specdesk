@@ -1,0 +1,16 @@
+menu:
+  - items: [quote, quote/board, quote/by_month, customer]
+  - { group: { en: Setup, tr: Ayarlar }, items: [exchange_rate] }
+pages:
+  home:
+    type: dashboard
+    label: { en: Overview, tr: Genel bakış }
+    icon: dashboard
+    columns: 3
+    blocks:
+      - kpi: { object: quote, measure: "sum:total", filter: "status[in]=draft,sent", label: { en: Open quotes, tr: Açık teklifler } }
+      - progress: { object: quote, measure: "sum:total", filter: status=won, goal: 20000, label: { en: Won against the goal, tr: Hedefe göre kazanılan } }
+      - kpi: { object: quote, measure: count, filter: status=sent, label: { en: Waiting for an answer, tr: Yanıt bekleyen } }
+      - chart: { object: quote, group: currency, measure: "sum:total", chart: donut, span: 1, label: { en: Value by currency, tr: Para birimine göre tutar } }
+      - chart: { object: quote, group: quote_date, by: month, measure: "sum:total", chart: bar, span: 2, label: { en: Value by month, tr: Aylara göre tutar } }
+      - list: { object: quote, limit: 5, span: 3, label: { en: Latest quotes, tr: Son teklifler } }

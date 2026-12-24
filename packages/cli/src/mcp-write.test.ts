@@ -185,6 +185,13 @@ describe('specdesk mcp (write tools)', () => {
     expect(patchYaml('a: [1\n', [{ at: 'a', set: 1 }])).toMatchObject({ code: 1 });
     expect(patchYaml('a: { b: 1 }\n', [{ at: 'a.b.c', set: 1 }])).toMatchObject({ code: 1 });
     expect(patchYaml('a: [x, y]\n', [{ at: 'a.1', set: 'z' }])).toBe('a: [x, z]\n');
+    // A field in its short form gets settings all the same.
+    expect(patchYaml('fields:\n  n: int\n', [{ at: 'fields.n.min', set: 1 }])).toBe(
+      'fields:\n  n: { type: int, min: 1 }\n',
+    );
+    expect(patchYaml('fields:\n  n: int\n', [{ at: 'fields.n.type', set: 'money' }])).toBe(
+      'fields:\n  n: { type: money }\n',
+    );
     const log: string[] = [];
     expect(
       patchYaml(

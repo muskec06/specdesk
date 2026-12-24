@@ -23,6 +23,7 @@ import {
   FIELD_TEXT_FORMS,
   FIELD_TYPES,
   hasColumn,
+  CURRENCY_SETTINGS,
   OBJECT_SETTINGS,
   settingsOf,
 } from '../model/object-editor.js';
@@ -74,7 +75,8 @@ const EDITED = new Set([
   ...under('menu', ['menu', 'menu.group', 'menu.items', 'menu.roles', 'hidden', 'pages']),
   // The name is given when the object or page is made.
   ...under('object', ['object', 'label', 'title_field', ...OBJECT_SETTINGS]),
-  ...under('object', ['fields', 'permissions', 'workflow']),
+  ...under('object', ['currency', 'fields', 'permissions', 'workflow']),
+  ...under('object.currency', CURRENCY_SETTINGS),
   ...under('object.workflow', ['field', 'initial', 'final', 'transitions']),
   ...under('object.workflow.transitions', [
     'from',
@@ -148,12 +150,7 @@ const YAML_ONLY: Record<string, string> = {
 };
 
 /** Gets an editor in the step named here. */
-const PLANNED: Record<string, string> = {
-  'app.currencies': 'faz-23/02b',
-  'app.rates': 'faz-23/02b',
-  'object.currency': 'faz-23/02b',
-  'field.money.currency': 'faz-23/02b',
-};
+const PLANNED: Record<string, string> = {};
 
 const covers = (list: Record<string, string>, key: string) =>
   Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));
@@ -257,6 +254,7 @@ describe('text forms in the studio (faz-21/05)', () => {
       typed([...APP_SETTINGS, ...COMPANY_SETTINGS], APP_TEXT_FORMS, [
         'description',
         'timezone', // a list
+        'rates', // the objects that can hold them
         'offline',
         'keep_deleted',
         'name',
@@ -284,6 +282,7 @@ describe('text forms in the studio (faz-21/05)', () => {
       'hidden',
       'read',
       'write',
+      'currency',
       'options',
       'to',
       'accept',

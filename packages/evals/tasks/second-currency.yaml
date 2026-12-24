@@ -1,0 +1,27 @@
+task: second-currency
+brief: |
+  Our deals are in euros, but some customers pay in dollars. The amount of a deal is money, in
+  the currency of that deal, euro if nothing is said, and each deal has a date, `deal_date`. Sales
+  people keep the dollar's exchange rates by hand, as records of `exchange_rate`. Add a report `by_month` that adds up
+  the amounts per month of the deal's date in euros. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 16 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: app.yaml
+    contains: ['currency: EUR', 'currencies:', 'USD', 'rates:']
+  - file: objects/deal.yaml
+    contains: ['money', 'date: deal_date']
+  - data:
+      op: insert
+      object: exchange_rate
+      values: { currency: USD, date: '2026-10-01', rate: '0.9' }
+  - data:
+      op: insert
+      object: deal
+      values: { deal_name: Dock, amount: '10', currency: USD, deal_date: '2026-10-05' }
+  - data: { op: insert, object: deal, values: { deal_name: Pier, amount: '5' } }
+    match: 'currency=EUR'
+  - render: /deal/views/by_month
+    contains: ['€9.00', '€5.00']

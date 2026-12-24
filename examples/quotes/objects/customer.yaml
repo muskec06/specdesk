@@ -1,0 +1,12 @@
+object: customer
+label: { en: Customer, tr: Müşteri }
+icon: users
+title_field: name
+fields:
+  name: { type: text, label: { en: Name, tr: Ad }, required: true, unique: true, max_length: 140,
+      sample: [Harbour Hotels, Brightwell Clinics, Nordlicht Studio, Cedar & Sons, Atlas Freight, Willow Schools, Kestrel Foods, Orchard Homes] }
+  email: { type: text, label: { en: Email, tr: E-posta }, format: email }
+  country: { type: text, label: { en: Country, tr: Ülke }, max_length: 60, sample: [Netherlands, United Kingdom, Germany, United States] }
+permissions:
+  sales: [read, create, update]
+  manager: all

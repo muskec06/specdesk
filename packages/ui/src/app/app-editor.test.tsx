@@ -7,11 +7,13 @@ import { userEvent } from '@testing-library/user-event';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { appOps, appSettings, companyOps } from '../model/app-editor.js';
 import {
+  currencyOps,
   objectFields,
   objectHead,
   objectSettingOps,
   optionOps,
   optionRows,
+  withTitle,
   settingOps,
 } from '../model/object-editor.js';
 import { fakeSource } from '../testing/fake-source.js';
@@ -33,6 +35,8 @@ describe('app settings model (faz-19/02)', () => {
       roles: 'a, b',
       languages: '',
       currency: '',
+      currencies: '',
+      rates: '',
       offline: '',
       keep_deleted: '',
       timezone: '',
@@ -174,5 +178,35 @@ describe('app settings and option colors on screen (faz-19/02)', () => {
     expect(objectHead(files['objects/item.yaml']).settings.icon).toBe('truck');
     const unit = objectFields(files['objects/item.yaml']).rows.find((r) => r.name === 'unit')!;
     expect(optionRows(unit).find((o) => o.value === 'kg')!.tone).toBe('warning');
+  });
+});
+
+describe('currencies in the studio (faz-23/02b)', () => {
+  const app = appSettings('app: x\ncurrency: EUR\n');
+  it('lists other currencies and drops the rates with the last one', () => {
+    expect(appOps(app, 'currencies', 'usd, eur gbp')).toEqual([
+      { at: 'currencies', set: ['USD', 'GBP'] },
+    ]);
+    const two = appSettings('currency: EUR\ncurrencies: [USD]\nrates: fx\n');
+    expect(appOps(two, 'currencies', '')).toEqual([
+      { at: 'currencies', remove: true },
+      { at: 'rates', remove: true },
+    ]);
+  });
+
+  it('names the fields of a record and follows their renames', () => {
+    const none = objectHead('object: t\n');
+    expect(currencyOps(none, 'field', 'cur')).toEqual([{ at: 'currency', set: { field: 'cur' } }]);
+    const head = objectHead('object: t\ncurrency: { field: cur, date: day }\n');
+    expect(currencyOps(head, 'date', '')).toEqual([{ at: 'currency.date', remove: true }]);
+    expect(currencyOps(head, 'field', '')).toEqual([{ at: 'currency', remove: true }]);
+    expect(withTitle(head, [{ at: 'fields.day', rename: 'on' }])).toEqual([
+      { at: 'fields.day', rename: 'on' },
+      { at: 'currency.date', set: 'on' },
+    ]);
+    expect(withTitle(head, [{ at: 'fields.cur', remove: true }])).toEqual([
+      { at: 'fields.cur', remove: true },
+      { at: 'currency', remove: true },
+    ]);
   });
 });

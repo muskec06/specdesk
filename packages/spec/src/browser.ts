@@ -31,7 +31,7 @@ export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-acc
 export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
 export { defaultValue } from './defaults.js';
 export * from './zone.js';
-export { currencyOf, inAppCurrency } from './currency.js';
+export { RATE_FIELDS, currencyOf, inAppCurrency } from './currency.js';
 export {
   checkExpr,
   decText,

@@ -277,7 +277,11 @@ fields:
 - People type the rates or import them as CSV; nothing is fetched from outside.
 - Filters and sorting compare the numbers as they stand. A `fetch` between amounts that may be in
   different currencies is refused by `check` (`SD050`), unless the currency is fetched from the same
-  record. A board column that mixes currencies shows no sum.
+  record. A board column that mixes currencies shows its sum in the app's.
+- Sample data (`render`, `serve --demo`, the studio preview) makes a rate for every month of the last
+  two years. `examples/quotes` is a small app with quotes in three currencies.
+- In the studio: the app settings list the currencies and make the object of the rates; the settings
+  of an object say which field holds the currency of a record.
 
 ## Deleted records
 

@@ -24,6 +24,7 @@ apps quickly, cheaply and correctly.
 | `packages/ui` | App shell and view interpreter (list, form, kanban, master-detail, dashboard) |
 | `packages/cli` | `specdesk check`, `explain`, `render --text`, `scaffold`, `dev` |
 | `examples/purchasing` | Reference app |
+| `examples/quotes` | Small app: records in several currencies |
 
 ## License
 

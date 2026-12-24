@@ -230,7 +230,14 @@ export function patchYaml(
       .map((p) => (/^\d+$/.test(p) ? Number(p) : p));
     if (path.some((p) => p === ''))
       return fail(`bad path '${op.at}'`, 'write it like fields.qty.min');
-    const parent = path.length > 1 ? doc.getIn(path.slice(0, -1), true) : doc.contents;
+    // `qty: int` is short for `qty: { type: int }`: a setting of the field needs the long form.
+    const field = path.slice(0, -1);
+    if (op.set !== undefined && field.at(-2) === 'fields') {
+      const short = doc.getIn(field, true);
+      if (isScalar(short) && typeof short.value === 'string')
+        doc.setIn(field, doc.createNode({ type: short.value }, { flow: true }));
+    }
+    const parent = path.length > 1 ? doc.getIn(field, true) : doc.contents;
     // `list.-` appends to a list (JSON Pointer style), since agents reach for it first.
     if (path.at(-1) === '-') {
       if (!isSeq(parent) || op.remove) {
