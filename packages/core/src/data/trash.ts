@@ -57,6 +57,7 @@ export async function purgeDeleted(
       await tx.query(sql`DELETE FROM sd_core.assignments WHERE ${of}`);
       await tx.query(sql`DELETE FROM sd_core.repeats WHERE ${of}`);
       await tx.query(sql`DELETE FROM sd_core.reminders WHERE ${of}`);
+      await tx.query(sql`DELETE FROM sd_core.approvals WHERE ${of}`);
       await tx.query(sql`DELETE FROM sd_core.notifications WHERE ${of}`);
       await tx.query(sql`DELETE FROM sd_core.proposals WHERE app = ${app} AND object = ${object}
         AND (record_id = ANY(${ids}::uuid[]) OR result_id = ANY(${ids}::uuid[]))`);

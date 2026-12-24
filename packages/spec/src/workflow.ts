@@ -180,6 +180,19 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
       });
     if (t.if !== undefined) expr(t.if, [...tp, 'if'], 'bool', "'if'");
     checkNotify(o, t.notify, [...tp, 'notify']);
+    if (t.approvals !== undefined) {
+      const a = typeof t.approvals === 'object' ? t.approvals : { need: t.approvals };
+      if (a.if !== undefined) expr(a.if, [...tp, 'approvals', 'if'], 'bool', "'if'");
+      if (a.need === 'each' && new Set(t.roles ?? updaters(o)).size < 2)
+        o.src.diag(
+          'WF011',
+          [...tp, 'approvals'],
+          `'${tn}' has one role, so 'each' asks nobody else`,
+          {
+            hint: 'list the roles that must agree under roles: [..], or give a number of people',
+          },
+        );
+    }
     t.require?.forEach((n, i) => field(n, [...tp, 'require', i], false));
     for (const [n, text] of Object.entries(t.set ?? {})) {
       const f = field(n, [...tp, 'set', n], true);
@@ -285,6 +298,10 @@ export function canonicalWorkflow(o: ParsedObject): Workflow | undefined {
     if (t.set) out.set = t.set;
     if (t.hook !== undefined) out.hook = t.hook;
     if (t.notify) out.notify = t.notify.map((n) => ({ to: n.to, title: n.title }));
+    if (typeof t.approvals === 'object') {
+      const { need, if: when } = t.approvals;
+      out.approvals = when === undefined ? { need } : { need, if: when };
+    } else if (t.approvals !== undefined) out.approvals = { need: t.approvals };
     return out;
   });
   const initial = initialOf(o, states);

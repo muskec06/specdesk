@@ -23,7 +23,7 @@ import {
   type IconName,
   localDate,
 } from '@specdesk/spec/browser';
-import { label, t, type Lang } from '../i18n.js';
+import { label, t, t as tr, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
 import { stateBadge, tonesOf, type StateBadge, type StateTone } from './workflow.js';
 import { alignOf, formatValue, optionLabels, recordTitle, type FormatOptions } from './format.js';
@@ -34,6 +34,7 @@ import {
   type CommentItem,
   type AssignmentItem,
   type DataSource,
+  type ApprovalState,
   type DocLike,
   type ListPage,
   type SavedFilter,
@@ -382,6 +383,8 @@ export interface TransitionModel {
   reason?: string;
   /** Fields the transition sets (the form asks before running it). */
   sets: string[];
+  /** It needs the approval of several people (D-254). */
+  approvals?: { have: number; need: number; text: string };
 }
 
 /** A list of the records of another object that link to the form's record. */
@@ -850,6 +853,8 @@ export function formView(
     copyOf?: CopyOrigin;
     /** Fields to type in also when the workflow is over. */
     edit?: boolean;
+    /** Approvals given so far, by transition (D-254). */
+    approvals?: Map<string, GivenApprovals>;
   } = {},
 ): FormViewModel {
   const def = objectDef(model, object);
@@ -1052,11 +1057,40 @@ export function formView(
           ),
         };
         if (blockers.length) m.reason = blockers.map((b) => b.message).join('; ');
+        const state = extra.approvals?.get(t.name);
+        if (state) {
+          m.approvals = {
+            have: state.have,
+            need: state.need,
+            text: approvalText(state, o, fmt),
+          };
+          // It only runs, and writes its fields, with the last approval.
+          if (state.need - state.have > 1) m.sets = [];
+          if (m.allowed && state.blocked) {
+            m.allowed = false;
+            m.reason = state.mine
+              ? tr('approval.mine', o.lang)
+              : tr('approval.waits', o.lang, { roles: state.missing.join(', ') });
+          }
+        }
         return m;
       });
     }
   } else if (extra.copyOf) vm.copyOf = extra.copyOf;
   return vm;
+}
+
+/** `blocked`: the user cannot help it on, having approved or standing for no role still needed. */
+type GivenApprovals = ApprovalState & { blocked: boolean };
+
+/** Who approved, and who is still needed: "1 of 2 · Ada (24 Dec) · waits for: director". */
+function approvalText(s: ApprovalState, o: ViewOptions, fmt: ReturnType<typeof fmtOf>): string {
+  const at: Field = { name: 'at', type: 'datetime', label: {}, required: false } as Field;
+  return [
+    tr('approval.count', o.lang, { have: String(s.have), need: String(s.need) }),
+    ...s.given.map((g) => `${g.user.name ?? g.user.email} (${formatValue(at, g.at, fmt)})`),
+    ...(s.missing.length ? [tr('approval.waits', o.lang, { roles: s.missing.join(', ') })] : []),
+  ].join(' · ');
 }
 
 /** Loads a list page and the titles of its links, then builds the view model. */
@@ -1210,6 +1244,14 @@ export interface FormData {
   titles: Map<string, string>;
   prefill?: Record<string, unknown>;
   copyOf?: CopyOrigin;
+  approvals?: Map<string, GivenApprovals>;
+}
+
+/** Whether a transition from the record's state may need several people (D-254). */
+export function hasApprovals(def: ObjectDef, doc: DocLike): boolean {
+  const wf = def.workflow;
+  const state = wf && doc[wf.field];
+  return !!wf?.transitions.some((t) => t.approvals && t.from.includes(String(state)));
 }
 
 /** A record (none for create) and the titles of its links; undefined when not found. */
@@ -1249,5 +1291,28 @@ export async function loadFormData(
   if (pair.length)
     for (const d of await source.lookup(object, pair))
       titles.set(`record:${d.id}`, def.naming ? d.record_name : recordTitle(def, d));
-  return { doc, titles, ...(doc ? {} : { prefill }), ...(copyOf ? { copyOf } : {}) };
+  // An extra: the record still shows when they cannot be read (offline).
+  const steps =
+    doc && source.transitions && hasApprovals(def, doc)
+      ? await source.transitions(object, doc.id).catch(() => [])
+      : [];
+  const approvals = new Map(
+    steps.flatMap((x) =>
+      x.approvals
+        ? [
+            [
+              x.name,
+              { ...x.approvals, blocked: x.blockers.some((b) => b.code === 'DV027') },
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+  return {
+    doc,
+    titles,
+    ...(doc ? {} : { prefill }),
+    ...(copyOf ? { copyOf } : {}),
+    ...(approvals.size ? { approvals } : {}),
+  };
 }

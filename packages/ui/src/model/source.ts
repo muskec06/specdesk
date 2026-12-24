@@ -177,10 +177,29 @@ export interface AuditEntry {
   id: string;
   at: string;
   user_id: string | null;
-  action: 'insert' | 'update' | 'delete' | 'restore' | 'transition' | 'amend';
+  action: 'insert' | 'update' | 'delete' | 'restore' | 'transition' | 'amend' | 'approval';
   /** Workflow transition name (action 'transition'). */
   transition?: string;
   changes: Record<string, [unknown, unknown]>;
+}
+
+/** Who approved a transition that needs several people (D-254). */
+export interface ApprovalState {
+  need: number;
+  have: number;
+  /** Roles still needed, when somebody of each one approves. */
+  missing: string[];
+  given: { user: { id: string; email: string; name: string | null }; at: string }[];
+  /** The user has approved. */
+  mine: boolean;
+}
+
+/** A transition from the record's state (GET /<object>/<id>/_transitions). */
+export interface TransitionItem {
+  name: string;
+  allowed: boolean;
+  blockers: { code: string; message: string }[];
+  approvals?: ApprovalState;
 }
 
 /** A comment on a record (GET /<object>/<id>/_comments, faz-15/01a). */
@@ -221,6 +240,7 @@ export interface TimelineEvent {
     | 'restore'
     | 'transition'
     | 'amend'
+    | 'approval'
     | 'comment'
     | 'assigned'
     | 'assignment_done'
@@ -420,7 +440,12 @@ export interface DataSource {
   deleted?(object: string, query?: string): Promise<ListPage>;
   /** Brings a deleted record back; clashes are DV023 and DV024 issues. */
   restore?(object: string, id: string): Promise<DocLike>;
-  /** Runs a workflow transition (D-073); returns the saved record. */
+  /** Transitions from the record's state with the approvals given (D-254). */
+  transitions?(object: string, id: string): Promise<TransitionItem[]>;
+  /**
+   * Runs a workflow transition (D-073); returns the saved record. One that needs more people
+   * (D-254) leaves the record as it is and notes the approval.
+   */
   transition(object: string, id: string, name: string, version: number): Promise<DocLike>;
   /** Replaces a closed record with a corrected one (D-250); returns the new record. */
   amend?(object: string, id: string, version: number): Promise<DocLike>;
@@ -908,6 +933,10 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async restore(object, id) {
       return (await call<{ data: DocLike }>('POST', `/${enc(object)}/${enc(id)}/_restore`)).data;
+    },
+    async transitions(object, id) {
+      const url = `/${enc(object)}/${enc(id)}/_transitions`;
+      return (await call<{ data: TransitionItem[] }>('GET', url)).data;
     },
     async transition(object, id, name, version) {
       const url = `/${enc(object)}/${enc(id)}/_transition/${enc(name)}`;

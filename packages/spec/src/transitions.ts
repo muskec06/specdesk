@@ -6,11 +6,11 @@
  */
 import { store, SYSTEM_EXPR, typed } from './compute.js';
 import { checkExpr, evaluate, parseExpr, type Expr, type ExprScope, type Value } from './expr.js';
-import type { ObjectDef, Transition } from './model.js';
+import type { Approvals, ObjectDef, Transition } from './model.js';
 
 /** Why a transition cannot run: wrong state, role, false condition, missing field. */
 export interface Blocker {
-  kind: 'state' | 'role' | 'if' | 'require';
+  kind: 'state' | 'role' | 'if' | 'require' | 'approval';
   /** The field it is about (state: the workflow field). */
   field?: string;
   message: string;
@@ -22,7 +22,7 @@ export interface Actor {
   roles?: string[] | undefined;
 }
 
-const parsed = new WeakMap<Transition, { if?: Expr; set: [string, Expr][] }>();
+const parsed = new WeakMap<Transition, { if?: Expr; approvals?: Expr; set: [string, Expr][] }>();
 
 function exprsOf(def: ObjectDef, t: Transition) {
   let p = parsed.get(t);
@@ -41,6 +41,7 @@ function exprsOf(def: ObjectDef, t: Transition) {
   };
   p = { set: Object.entries(t.set ?? {}).map(([k, v]) => [k, parse(v)] as [string, Expr]) };
   if (t.if !== undefined) p.if = parse(t.if);
+  if (t.approvals?.if !== undefined) p.approvals = parse(t.approvals.if);
   parsed.set(t, p);
   return p;
 }
@@ -124,6 +125,19 @@ export function transitionBlockers(
   if (e.if && run(def, e.if, doc, actor, now) !== true)
     out.push({ kind: 'if', message: `'${t.name}' needs ${t.if}` });
   return out;
+}
+
+/** The approvals `t` needs on `doc` (D-254); undefined: whoever runs it is enough. */
+export function approvalsNeeded(
+  def: ObjectDef,
+  t: Transition,
+  doc: Record<string, unknown>,
+  actor: Actor,
+  now: Date,
+): Approvals['need'] | undefined {
+  if (!t.approvals) return undefined;
+  const e = exprsOf(def, t).approvals;
+  return !e || run(def, e, doc, actor, now) === true ? t.approvals.need : undefined;
 }
 
 /** The transitions that start from the record's current state, each with its blockers. */

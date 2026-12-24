@@ -12414,7 +12414,7 @@
           },
           "blockers": {
             "type": "array",
-            "description": "why it cannot run now: DV015 state, PE001 role, DV016 condition, DV017 field",
+            "description": "why it cannot run now: DV015 state, PE001 role, DV016 condition, DV017 field, DV027 others",
             "items": {
               "type": "object",
               "properties": {
@@ -12426,6 +12426,44 @@
                 },
                 "message": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "approvals": {
+            "type": "object",
+            "description": "when it needs approvals: who gave theirs since the last change",
+            "properties": {
+              "need": {
+                "type": "integer"
+              },
+              "have": {
+                "type": "integer"
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "roles still needed"
+              },
+              "mine": {
+                "type": "boolean",
+                "description": "the caller has approved"
+              },
+              "given": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "$ref": "#/components/schemas/TimelineUser"
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
                 }
               }
             }
@@ -12450,6 +12488,7 @@
               "restore",
               "transition",
               "amend",
+              "approval",
               "comment",
               "assigned",
               "assignment_done",
@@ -12831,7 +12870,8 @@
               "delete",
               "restore",
               "transition",
-              "amend"
+              "amend",
+              "approval"
             ]
           },
           "transition": {

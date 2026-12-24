@@ -928,6 +928,9 @@ function checkWebhooks(app: { src: SourceFile; def: AppInput }, objects: ParsedO
           'delete',
           'restore',
           ...(o.def.workflow?.amend ? ['amend'] : []),
+          ...(Object.values(o.def.workflow?.transitions ?? {}).some((t) => t.approvals)
+            ? ['approval']
+            : []),
           ...Object.keys(o.def.workflow?.transitions ?? {}),
         ]),
       ];

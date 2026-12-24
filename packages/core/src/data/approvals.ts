@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Approvals of a transition that several people must run (D-254). An approval counts for the
+ * version of the record it was given on: whatever changes the record takes it back.
+ */
+import type { Approvals, Blocker, Transition } from '@specdesk/spec';
+import { countApprovals, helps, type ApprovalCount } from '@specdesk/spec';
+import { sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
+import type { Ctx } from './records.js';
+
+export interface Approver {
+  user: { id: string; email: string; name: string | null };
+  at: string;
+}
+
+/** Where a transition stands: `missing` are the roles still needed when each one approves. */
+export interface ApprovalState extends ApprovalCount {
+  given: Approver[];
+  /** The caller has approved. */
+  mine: boolean;
+}
+
+export interface GivenApproval extends Approver {
+  transition: string;
+  roles: string[];
+}
+
+interface At {
+  tenantId: string;
+  app: string;
+  object: string;
+  recordId: string;
+}
+
+/** The approvals that count on this version of the record, oldest first. */
+export async function readApprovals(
+  db: Db,
+  at: At,
+  version: number,
+  transition?: string,
+): Promise<GivenApproval[]> {
+  const rows = await db.query<{
+    transition: string;
+    roles: string[] | string;
+    at: string | Date;
+    id: string;
+    email: string;
+    full_name: string | null;
+  }>(sql`SELECT a.transition, a.roles, a.at, u.id, u.email, u.full_name
+    FROM sd_core.approvals a JOIN sd_core.users u ON u.id = a.user_id
+    WHERE a.tenant_id = ${at.tenantId} AND a.app = ${at.app} AND a.object = ${at.object}
+      AND a.record_id = ${at.recordId} AND a.version = ${version}
+      ${transition === undefined ? sql`` : sql`AND a.transition = ${transition}`}
+    ORDER BY a.at, u.id`);
+  return rows.map((r) => ({
+    transition: r.transition,
+    roles: typeof r.roles === 'string' ? (JSON.parse(r.roles) as string[]) : r.roles,
+    at: new Date(r.at).toISOString(),
+    user: { id: r.id, email: r.email, name: r.full_name },
+  }));
+}
+
+/** The roles somebody approves `t` with. */
+const standing = (t: Transition, ctx: Ctx): string[] =>
+  t.roles.filter((r) => ctx.roles?.includes(r));
+
+/** Where `t` stands for the caller: what stops them, and whether they are the last one needed. */
+export function tally(
+  t: Transition,
+  need: Approvals['need'],
+  given: GivenApproval[],
+  ctx: Ctx,
+): { state: ApprovalState; last: boolean; blocker?: Blocker } {
+  const roles = given.map((g) => g.roles);
+  const count = countApprovals(need, t.roles, roles);
+  const mine = given.some((g) => g.user.id === ctx.userId);
+  const state: ApprovalState = {
+    ...count,
+    given: given.map(({ user, at }) => ({ user, at })),
+    mine,
+  };
+  const wanted = count.missing.length
+    ? `role ${count.missing.join(' and ')}`
+    : `${count.need - count.have} more`;
+  const own = standing(t, ctx);
+  const why =
+    ctx.userId === undefined
+      ? `'${t.name}' needs the approval of a person`
+      : mine
+        ? `you approved '${t.name}'; it waits for ${wanted}`
+        : !helps(need, t.roles, roles, own)
+          ? `'${t.name}' waits for ${wanted}`
+          : undefined;
+  if (why !== undefined) return { state, last: false, blocker: { kind: 'approval', message: why } };
+  const after = countApprovals(need, t.roles, [...roles, own]);
+  return { state, last: after.have >= after.need };
+}
+
+export async function giveApproval(
+  tx: Db,
+  at: At,
+  version: number,
+  t: Transition,
+  ctx: Ctx,
+): Promise<void> {
+  await tx.query(sql`INSERT INTO sd_core.approvals
+      (tenant_id, app, object, record_id, transition, user_id, roles, version)
+    VALUES (${at.tenantId}, ${at.app}, ${at.object}, ${at.recordId}, ${t.name}, ${ctx.userId!},
+      ${JSON.stringify(standing(t, ctx))}::jsonb, ${version})
+    ON CONFLICT (tenant_id, app, object, record_id, transition, user_id)
+      DO UPDATE SET roles = excluded.roles, version = excluded.version, at = now()`);
+}
+
+/** The record moved on: what was given before counts for nothing. */
+export async function forgetApprovals(tx: Db, at: At): Promise<void> {
+  await tx.query(sql`DELETE FROM sd_core.approvals WHERE tenant_id = ${at.tenantId}
+    AND app = ${at.app} AND object = ${at.object} AND record_id = ${at.recordId}`);
+}

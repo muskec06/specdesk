@@ -260,6 +260,9 @@ export const reminderSchema = z.strictObject({
 });
 export type ReminderInput = z.infer<typeof reminderSchema>;
 
+/** How many people, or one of each role of the transition. */
+const approvalNeed = z.union([z.number().int().min(1).max(10), z.literal('each')]);
+
 export const transitionSchema = z.strictObject({
   from: states,
   to: name,
@@ -275,6 +278,10 @@ export const transitionSchema = z.strictObject({
   hook: hookName.optional(),
   /** Who hears about it (D-076): a role, a link-to-user field or $creator. */
   notify: z.array(notifySchema).optional(),
+  /** It runs once so many people agreed (D-254); with `if`, only for some records. */
+  approvals: z
+    .union([approvalNeed, z.strictObject({ need: approvalNeed, if: z.string().optional() })])
+    .optional(),
 });
 export type TransitionInput = z.infer<typeof transitionSchema>;
 

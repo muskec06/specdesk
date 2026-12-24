@@ -19,6 +19,7 @@ export default tseslint.config(
       'load-out/**',
       'form-out/**',
       'amend-out/**',
+      'approvals-out/**',
       'docs-dist/**',
     ],
   },

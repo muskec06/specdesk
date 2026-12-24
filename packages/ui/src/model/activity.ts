@@ -175,6 +175,12 @@ export async function activityModels(
           name: tr ? label(tr.label, o.lang) : (e.transition ?? ''),
         });
       }
+      case 'approval': {
+        const step = def.workflow?.transitions.find((x) => x.name === e.transition);
+        return t('activity.approval', o.lang, {
+          name: step ? label(step.label, o.lang) : (e.transition ?? ''),
+        });
+      }
       case 'amend':
         return t(e.changes?.['replaced_by']?.[1] ? 'activity.amend' : 'activity.unamend', o.lang);
       case 'assigned':

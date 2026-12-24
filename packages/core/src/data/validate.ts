@@ -75,6 +75,7 @@ export const VALIDATION_CODES = {
     title: 'another correction since',
     hint: 'delete the corrected record that took its place first',
   },
+  DV027: { title: 'waits for others', hint: 'somebody else has to approve it, see _transitions' },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;
 

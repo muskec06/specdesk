@@ -84,11 +84,12 @@ query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | 
 object key workflow: field*, initial, final, locked, transitions*, amend
   field: a readonly select; its options are the states
   initial: default = field default, else first option; final: default = states with no way out
-  transitions: {<name>: {from*, to*, label, roles, if, require, set, hook, notify}}
+  transitions: {<name>: {from*, to*, label, roles, if, require, set, hook, notify, approvals}}
   from: state | [states]; roles: default = roles with update permission
   amend: {from: states (default final), roles}: a corrected copy replaces a closed record, which runs no save hook then and leaves the reports
   locked: [states]: nobody changes or deletes a record there (no hook needed); transitions, corrections and comments go on
   if: boolean expression; require: [fields] (table: a row); set: {field: expression}
+  approvals: 2 | each (one of every role) | {need: 2, if: total > 50000}: runs once so many people ran it, no hook or counter field; a change to the record takes their approvals back
   expressions: as computed, plus $user (acting user id) and now()
   notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped
   hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition

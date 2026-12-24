@@ -270,6 +270,12 @@ export const CODES = {
     explain:
       "workflow.amend lets people replace a closed record with a corrected one. A record in the initial state is still open, so it is changed instead; and the platform keeps the two records' links in amends and replaced_by, so no field may have those names.\nExample: 'amend: { from: [draft, sent] }' -> 'amend: { from: [sent] }'",
   },
+  WF011: {
+    title: 'approval by each role needs roles',
+    hint: 'name two or more roles on the transition, or a number: approvals: 2',
+    explain:
+      "approvals: each lets a transition run once somebody of every role under roles has agreed; one person stands for one role. With a single role that is one person, as without approvals.\nExample: 'approve: { from: pending, to: approved, roles: [finance, director], approvals: { need: each, if: total > 50000 } }'",
+  },
   JB001: {
     title: 'invalid cron schedule',
     hint: "use 5 fields: minute hour day month weekday, e.g. '0 6 * * *'",

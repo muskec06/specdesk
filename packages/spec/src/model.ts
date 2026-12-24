@@ -120,6 +120,14 @@ export interface Transition {
   hook?: string;
   /** Notifications sent when it runs (D-076). */
   notify?: NotifyRule[];
+  approvals?: Approvals;
+}
+
+/** How many people must agree before a transition runs, or one of each of its roles (D-254). */
+export interface Approvals {
+  need: number | 'each';
+  /** Expression: only records where it is true; the others need nobody else. */
+  if?: string;
 }
 
 /** Tells `notify` so many days before or after the day in `date` (D-252); one of the two is set. */

@@ -88,6 +88,8 @@ export interface Transition {
   if: string;
   /** Fields that must have a value. */
   require: string[];
+  /** How many people must agree: '', a number or `each` role; `when` limits it (D-254). */
+  approvals: { need: string; when: string };
   /** Fields it writes, with their expressions. */
   set: { field: string; value: string }[];
   line: number;
@@ -131,6 +133,7 @@ export function workflowOf(
       const lbl = v.get('label', true);
       const notify = v.get('notify', true);
       const sets = v.get('set', true);
+      const many = v.get('approvals', true);
       const start = (p.key as Node).range?.[0] ?? 0;
       const end = (v as Node).range?.[1] ?? start;
       const line = lc.linePos(start).line;
@@ -153,6 +156,9 @@ export function workflowOf(
           : [],
         if: text(v.get('if', true)),
         require: list(v.get('require', true)),
+        approvals: isMap(many)
+          ? { need: text(many.get('need', true)), when: text(many.get('if', true)) }
+          : { need: text(many), when: '' },
         set: isMap(sets)
           ? sets.items.map((x) => ({ field: text(x.key), value: text(x.value) }))
           : [],
@@ -187,6 +193,7 @@ export interface TransitionEdit {
   notify?: { to: string; title: string }[];
   if?: string;
   require?: string[];
+  approvals?: { need: string; when: string };
   /** One field to write; '' stops writing it. */
   set?: { field: string; value: string };
 }
@@ -236,6 +243,19 @@ export function transitionOps(
         ? { at: tat(n, 'require'), set: next.require }
         : { at: tat(n, 'require'), remove: true },
     );
+  if (next.approvals) {
+    const { need, when } = next.approvals;
+    const value = need === 'each' ? need : Number(need);
+    if (need !== cur.approvals.need || when.trim() !== cur.approvals.when)
+      ops.push(
+        need
+          ? {
+              at: tat(n, 'approvals'),
+              set: when.trim() ? { need: value, if: when.trim() } : value,
+            }
+          : { at: tat(n, 'approvals'), remove: true },
+      );
+  }
   if (next.set) {
     const { field } = next.set;
     const value = next.set.value.trim();

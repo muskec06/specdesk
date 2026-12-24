@@ -586,6 +586,31 @@ function Conditions({
         placeholder="total > 0"
         onChange={(text) => onEdit({ if: text })}
       />
+      <div className="flex flex-col items-start gap-2">
+        <label className={STACK} title={t('studio.approvals.hint', lang)}>
+          {t('studio.approvals', lang)}
+          <Choice
+            name={`${tr.name} ${t('studio.approvals', lang)}`}
+            value={tr.approvals.need}
+            options={['1', '2', '3', '4', '5', 'each']}
+            empty={t('studio.approvals.none', lang)}
+            show={(x) => (x === 'each' ? t('studio.approvals.each', lang) : x)}
+            onChange={(need) => onEdit({ approvals: { ...tr.approvals, need } })}
+          />
+        </label>
+        {tr.approvals.need ? (
+          <ConditionEditor
+            label={t('studio.approvals.when', lang)}
+            name={`${tr.name} ${t('studio.approvals.when', lang)}`}
+            value={tr.approvals.when}
+            fields={conditionFields}
+            refs={conditionFields}
+            syntax="expr"
+            placeholder="total > 50000"
+            onChange={(when) => onEdit({ approvals: { ...tr.approvals, when } })}
+          />
+        ) : null}
+      </div>
       <FieldList
         label={t('studio.require', lang)}
         name={`${tr.name} ${t('studio.require', lang)}`}

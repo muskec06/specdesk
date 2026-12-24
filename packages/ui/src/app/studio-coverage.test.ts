@@ -88,10 +88,12 @@ const EDITED = new Set([
     'label',
     'roles',
     'notify',
+    'approvals',
     'if',
     'require',
     'set',
   ]),
+  ...under('object.workflow.transitions.approvals', ['need', 'if']),
   ...under('object.workflow.transitions.notify', ['to', 'title']),
   ...under('permission', ['ops', 'only', 'where']),
   ...FIELD_TYPES.flatMap((x) =>

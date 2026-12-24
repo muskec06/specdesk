@@ -19,6 +19,7 @@ export {
   type ReportResult,
   type ReportRow,
 } from './report.js';
+export type { ApprovalState, Approver } from './approvals.js';
 export {
   createRecordService,
   type Ctx,

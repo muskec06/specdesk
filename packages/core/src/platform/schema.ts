@@ -63,10 +63,11 @@ ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS agent boolean NOT NULL DEFAU
 ALTER TABLE sd_core.audit ADD COLUMN IF NOT EXISTS proposal_id uuid;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'audit_action_check'
-      AND pg_get_constraintdef(oid) LIKE '%amend%') THEN
+      AND pg_get_constraintdef(oid) LIKE '%approval%') THEN
     ALTER TABLE sd_core.audit DROP CONSTRAINT IF EXISTS audit_action_check;
     ALTER TABLE sd_core.audit ADD CONSTRAINT audit_action_check
-      CHECK (action IN ('insert', 'update', 'delete', 'restore', 'transition', 'amend'));
+      CHECK (action IN
+        ('insert', 'update', 'delete', 'restore', 'transition', 'amend', 'approval'));
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS audit_record_idx ON sd_core.audit (tenant_id, app, object, record_id, at);
@@ -280,6 +281,18 @@ CREATE TABLE IF NOT EXISTS sd_core.repeats (
   UNIQUE (tenant_id, app, object, record_id)
 );
 CREATE INDEX IF NOT EXISTS repeats_due_idx ON sd_core.repeats (app, next_on);
+CREATE TABLE IF NOT EXISTS sd_core.approvals (
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  record_id uuid NOT NULL,
+  transition text NOT NULL,
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  roles jsonb NOT NULL,
+  version integer NOT NULL,
+  at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, app, object, record_id, transition, user_id)
+);
 CREATE TABLE IF NOT EXISTS sd_core.reminders (
   tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
   app text NOT NULL,
@@ -297,10 +310,10 @@ CREATE TABLE IF NOT EXISTS sd_core.reminders (
  * (faz-11/03b); 7: shared rate limits (faz-13/04a); 8: comments (faz-15/01a); 9: assignments (faz-15/02a); 10: proposals and agent keys (faz-15/05a); 11: list views (faz-16/03a);
  * 12: deactivated members and password links (faz-20/02a);
  * 13: audit of restores (faz-21/02a); 14: report emails (faz-21/03);
- * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02). Raise it with every change to
+ * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 17;
+export const PLATFORM_SCHEMA_VERSION = 18;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

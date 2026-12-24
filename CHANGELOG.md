@@ -329,6 +329,11 @@ Phase 24 (deadlines and approvals):
 - **Locked states**: `locked: [approved, sent]` under a workflow lets nobody change or delete a record
   in those states (`409 DA019`); transitions, corrections, comments and code of the app go on. The form
   says so, and the studio sets it. Example: purchase orders from their approval on.
+- **Approval by several people**: `approvals: 2` on a transition, `each` for somebody of every role, or
+  `{ need: 2, if: grand_total > 50000 }`. The transition runs with the last approval; until then the form
+  and the timeline show who gave theirs. A person counts once, and a change to the record takes the
+  approvals back. `_transitions` answers `approvals`, webhook event `<object>.approval`. Example: large
+  purchase orders. Platform schema 18.
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -398,6 +403,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 15 | Phase 23 (unreleased) | records that come back |
 | 16 | Phase 23 (unreleased) | corrected records in the audit log and proposals |
 | 17 | Phase 24 (unreleased) | reminders sent, once per record, rule and date |
+| 18 | Phase 24 (unreleased) | approvals given by several people, and their entries in the audit log |
 
 ## 0.1.0 — 2026-12-15
 

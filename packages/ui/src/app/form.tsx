@@ -25,6 +25,7 @@ import { rememberRecord } from '../model/recent.js';
 import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
 import {
   formView,
+  hasApprovals,
   loadFormData,
   loadRelated,
   formStart,
@@ -35,6 +36,7 @@ import {
   fmtOf,
 } from '../model/views.js';
 import { Activity } from './activity.js';
+import { Approvals } from './approvals.js';
 import { lazyPage } from './lazy-page.js';
 import { Assignees } from './assignments.js';
 import { Comments } from './comments.js';
@@ -438,10 +440,14 @@ export function FormPage({
     try {
       const updated = await source.transition(object, vm.id, tr.name, vm.version!);
       setConfirmTr(undefined);
-      client.setQueryData(['form', object, id ?? ''], {
-        doc: updated,
-        titles: data.data!.titles,
-      });
+      // More people have to approve (D-254): the record is the same, its approvals are not.
+      if (updated['_approvals'] !== undefined || hasApprovals(def, updated))
+        await client.invalidateQueries({ queryKey: ['form', object, id ?? ''] });
+      else
+        client.setQueryData(['form', object, id ?? ''], {
+          doc: updated,
+          titles: data.data!.titles,
+        });
       void client.invalidateQueries({ queryKey: ['list', object] });
       void client.invalidateQueries({ queryKey: ['history', object, vm.id] });
       setIssues([]);
@@ -703,7 +709,10 @@ export function FormPage({
     );
   };
 
-  const next = vm.transitions?.find((x) => x.allowed);
+  // Who has approved is not led on to "Send back" (D-254).
+  const next = vm.transitions?.some((x) => x.approvals && !x.allowed)
+    ? undefined
+    : vm.transitions?.find((x) => x.allowed);
   /** Saved records have a side column: who works on it, what was said, what happened. */
   const side = Boolean(vm.id);
   return (
@@ -856,6 +865,7 @@ export function FormPage({
                   . {t('amend.replacedText', lang)}
                 </p>
               ) : null}
+              <Approvals steps={vm.transitions ?? []} />
               {vm.locked ? (
                 <p
                   role="status"

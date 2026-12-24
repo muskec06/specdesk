@@ -215,6 +215,33 @@ Transitions go on (one that asks for a field with `require` may bring its value)
 (`amend`) and comments. The API answers `409 DA019`. Hooks and other code of the app still write, for
 example the open amount of an invoice.
 
+### Approval by several people
+
+A transition with `approvals` runs once so many people have run it:
+
+```yaml
+transitions:
+  approve:
+    from: pending
+    to: approved
+    roles: [finance, director]
+    approvals: { need: 2, if: grand_total > 50000 }
+```
+
+- `approvals: 2` is any two people with one of the `roles`; `approvals: each` is one person of every role.
+  With `if`, only records where it is true need more than one.
+- A person counts once, and stands for one role, whatever roles they have. `approvals: 1` changes nothing
+  about who may run it.
+- Every approval meets the same `if` and `require` as the transition; `set`, `hook` and `notify` run with
+  the last one, and `$user` is that person.
+- An approval counts for the record as it was: any change to it, or another transition, takes the approvals
+  back.
+- `GET /<object>/<id>/_transitions` tells for each transition who approved and which roles are missing. Until
+  the last approval, `POST .../_transition/<name>` leaves the record as it is and answers with
+  `_approvals: { need, have, missing, given, mine }`; approving twice is `422 DV027`.
+- An agent never approves: what it proposes counts as the approval of the person who accepts it. Code of the
+  app (a hook, a job) runs the transition without waiting.
+
 ## Hooks
 
 Hooks are TypeScript functions in `hooks/<object>.ts`, bound by event

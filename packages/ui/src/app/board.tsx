@@ -110,8 +110,14 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
     setMoved((m) => ({ ...m, [id]: to }));
     setFailure(undefined);
     try {
-      await moveCard(source, vm!, x.c, to);
-      setNotice(t('board.moved', lang, { card: x.c.title, column: colLabel(to) }));
+      const now = await moveCard(source, vm!, x.c, to);
+      // One approval of several (D-254): the card goes back to its column.
+      const waits = vm!.workflow && now['_approvals'] !== undefined;
+      setNotice(
+        waits
+          ? t('approval.noted', lang, { card: x.c.title })
+          : t('board.moved', lang, { card: x.c.title, column: colLabel(to) }),
+      );
       await client.invalidateQueries({ queryKey: ['board', object] });
       await client.invalidateQueries({ queryKey: ['list', object] });
     } catch (e) {

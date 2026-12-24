@@ -1785,13 +1785,37 @@ export function toOpenApi(model: SpecModel): Json {
         blockers: {
           type: 'array',
           description:
-            'why it cannot run now: DV015 state, PE001 role, DV016 condition, DV017 field',
+            'why it cannot run now: DV015 state, PE001 role, DV016 condition, DV017 field, DV027 others',
           items: {
             type: 'object',
             properties: {
               code: { type: 'string' },
               target: { type: 'string' },
               message: { type: 'string' },
+            },
+          },
+        },
+        approvals: {
+          type: 'object',
+          description: 'when it needs approvals: who gave theirs since the last change',
+          properties: {
+            need: { type: 'integer' },
+            have: { type: 'integer' },
+            missing: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'roles still needed',
+            },
+            mine: { type: 'boolean', description: 'the caller has approved' },
+            given: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  user: ref('TimelineUser'),
+                  at: { type: 'string', format: 'date-time' },
+                },
+              },
             },
           },
         },
@@ -1810,6 +1834,7 @@ export function toOpenApi(model: SpecModel): Json {
             'restore',
             'transition',
             'amend',
+            'approval',
             'comment',
             'assigned',
             'assignment_done',
@@ -1942,7 +1967,7 @@ export function toOpenApi(model: SpecModel): Json {
         user_id: { type: ['string', 'null'], format: 'uuid' },
         action: {
           type: 'string',
-          enum: ['insert', 'update', 'delete', 'restore', 'transition', 'amend'],
+          enum: ['insert', 'update', 'delete', 'restore', 'transition', 'amend', 'approval'],
         },
         transition: { type: 'string', description: "workflow transition (action 'transition')" },
         changes: {

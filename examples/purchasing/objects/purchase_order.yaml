@@ -69,6 +69,8 @@ workflow:
       roles: [approver]
       label: { en: Approve, tr: Onayla }
       if: grand_total > 0
+      # Two approvers for a large order.
+      approvals: { need: 2, if: grand_total > 50000 }
       set: { approved_by: $user, approved_at: now() }
       notify: [{ to: $creator, title: "{record_name} was approved" }]
     send_back:

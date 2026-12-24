@@ -2,6 +2,7 @@
 import {
   amendBlocker,
   amendValues,
+  approvalsNeeded,
   isLocked,
   isReplaced,
   transitionBlockers,
@@ -70,6 +71,13 @@ import {
   withinLimits,
   type Access,
 } from './permissions.js';
+import {
+  forgetApprovals,
+  giveApproval,
+  readApprovals,
+  tally,
+  type ApprovalState,
+} from './approvals.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { computeRows, computeTop, hasComputed } from './compute.js';
 import {
@@ -178,11 +186,23 @@ export interface TransitionOption {
   label: Record<string, string>;
   to: string;
   allowed: boolean;
-  /** Codes: DV015 state, PE001 role, DV016 condition, DV017 required field. */
-  blockers: { code: 'DV015' | 'DV016' | 'DV017' | 'PE001'; target: string; message: string }[];
+  /** Codes: DV015 state, PE001 role, DV016 condition, DV017 required field, DV027 others. */
+  blockers: {
+    code: 'DV015' | 'DV016' | 'DV017' | 'DV027' | 'PE001';
+    target: string;
+    message: string;
+  }[];
+  /** Set when it needs approvals (D-254): who gave theirs since the last change. */
+  approvals?: ApprovalState;
 }
 
-const BLOCKER_CODES = { state: 'DV015', if: 'DV016', require: 'DV017', role: 'PE001' } as const;
+const BLOCKER_CODES = {
+  state: 'DV015',
+  if: 'DV016',
+  require: 'DV017',
+  role: 'PE001',
+  approval: 'DV027',
+} as const;
 
 function blockerOut(object: string, b: Blocker): TransitionOption['blockers'][number] {
   return {
@@ -275,13 +295,15 @@ export function createRecordService(
       ...(ctx.proposal ? { proposalId: ctx.proposal } : {}),
       changes: diffRecords(info(object).def, before, after),
     });
+    // An approval is not the transition it is for.
+    const event = action === 'approval' ? action : (transition ?? action);
     await publishLive(tx, {
       tenant: ctx.tenantId,
       app,
       object,
       id: recordId,
       kind: 'record',
-      action: transition ?? action,
+      action: event,
       by: ctx.userId ?? null,
       ...rowOf(info(object).def, [after, before, gone]),
     });
@@ -290,7 +312,7 @@ export function createRecordService(
       await queueWebhooks(tx, model, {
         tenantId: ctx.tenantId,
         object,
-        event: transition ?? action,
+        event,
         id: recordId,
         ...(after ? { record: after } : {}),
       });
@@ -1443,6 +1465,10 @@ export function createRecordService(
           return inner.transition(ctx, object, id, name, saved.version, { now });
         });
       return db.transaction(async (tx) => {
+        // Two people who approve at once: the second one sees the first one's.
+        if (t.approvals && ctx.roles)
+          await tx.query(sql`SELECT id FROM ${ref(o.table)}
+            WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`);
         const before = await read(tx, ctx, object, id, scope);
         if (!before) throw new DataError(object, 'DA003', `record ${id} not found`);
         if (version !== undefined && before.version !== version)
@@ -1464,6 +1490,26 @@ export function createRecordService(
               message: b.message,
             })),
           );
+        const need = ctx.roles && approvalsNeeded(o.def, t, before, ctx, now);
+        if (need) {
+          const at = { tenantId: ctx.tenantId, app, object, recordId: id };
+          const given = await readApprovals(tx, at, before.version, t.name);
+          const standsAt = tally(t, need, given, ctx);
+          if (standsAt.blocker)
+            throw new ValidationError([
+              { target: object, code: 'DV027', message: standsAt.blocker.message },
+            ]);
+          if (!standsAt.last) {
+            await giveApproval(tx, at, before.version, t, ctx);
+            await audit(tx, ctx, object, id, 'approval', undefined, undefined, t.name);
+            const after = await readApprovals(tx, at, before.version, t.name);
+            return {
+              ...shownTo(ctx, o.def)(before),
+              _approvals: tally(t, need, after, ctx).state,
+            };
+          }
+          await forgetApprovals(tx, at);
+        }
         const values = transitionValues(o.def, t, before, ctx, now);
         const checked = validateRecord(o.def, values, 'update', {
           system: true,
@@ -1552,13 +1598,39 @@ export function createRecordService(
       checkId(object, id);
       const doc = await read(db, ctx, object, id, scope);
       if (!doc) throw new DataError(object, 'DA003', `record ${id} not found`);
-      return transitionsFrom(o.def, doc, ctx, new Date()).map(({ transition: t, blockers }) => ({
-        name: t.name,
-        label: t.label,
-        to: t.to,
-        allowed: blockers.length === 0,
-        blockers: blockers.map((b) => blockerOut(object, b)),
-      }));
+      const now = new Date();
+      const list = transitionsFrom(o.def, doc, ctx, now);
+      const given = list.some((x) => x.transition.approvals)
+        ? await readApprovals(
+            db,
+            { tenantId: ctx.tenantId, app, object, recordId: id },
+            doc.version,
+          )
+        : [];
+      return list.map(({ transition: t, blockers }) => {
+        const need = approvalsNeeded(o.def, t, doc, ctx, now);
+        const count =
+          need &&
+          tally(
+            t,
+            need,
+            given.filter((g) => g.transition === t.name),
+            ctx,
+          );
+        // Who may not run it anyway is not told to wait for others.
+        const all =
+          count && count.blocker && !blockers.some((b) => b.kind === 'role')
+            ? [...blockers, count.blocker]
+            : blockers;
+        return {
+          name: t.name,
+          label: t.label,
+          to: t.to,
+          allowed: all.length === 0,
+          blockers: all.map((b) => blockerOut(object, b)),
+          ...(count ? { approvals: count.state } : {}),
+        };
+      });
     },
 
     async remove(ctx, object, id, version) {

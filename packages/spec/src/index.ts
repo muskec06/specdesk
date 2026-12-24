@@ -82,6 +82,7 @@ export {
 } from './summary.js';
 export { didYouMean } from './util.js';
 export { checkTranslations, textEntries, type TextEntry } from './i18n.js';
+export * from './approvals.js';
 export * from './transitions.js';
 export * from './cron.js';
 export * from './files.js';

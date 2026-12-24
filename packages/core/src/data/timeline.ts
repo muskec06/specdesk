@@ -20,6 +20,7 @@ export type TimelineKind =
   | 'restore'
   | 'transition'
   | 'amend'
+  | 'approval'
   | 'comment'
   | 'assigned'
   | 'assignment_done'
@@ -83,6 +84,7 @@ const KIND: Record<string, TimelineKind> = {
   restore: 'restore',
   transition: 'transition',
   amend: 'amend',
+  approval: 'approval',
 };
 
 type Row = {

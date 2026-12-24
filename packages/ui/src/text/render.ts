@@ -166,6 +166,8 @@ export function renderForm(vm: FormViewModel): string {
   if (vm.canRepeat) actions.push('repeat');
   if (vm.canAmend) actions.push('correct');
   lines.push(`actions: ${actions.join(', ')}`);
+  for (const x of vm.transitions ?? [])
+    if (x.approvals) lines.push(`approvals ${x.name}: ${x.approvals.text}`);
   if (vm.transitions?.length)
     lines.push(
       `transitions: ${vm.transitions.map((t) => `${t.name} -> ${t.to}${t.allowed ? '' : ` (blocked: ${t.reason})`}`).join(', ')}`,

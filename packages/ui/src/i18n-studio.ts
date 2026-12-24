@@ -230,6 +230,12 @@ const en = {
   'studio.reminders.before': 'days before',
   'studio.reminders.after': 'days after',
   'studio.reminders.where': 'Only records where',
+  'studio.approvals': 'Approvals',
+  'studio.approvals.hint':
+    'How many people must run it before it takes effect. A change to the record takes their approvals back.',
+  'studio.approvals.none': 'One person is enough',
+  'studio.approvals.each': 'One of each role',
+  'studio.approvals.when': 'Only when',
   'studio.locked': 'Locked in',
   'studio.locked.hint':
     'Nobody changes or deletes a record in these states; it can still move on, be corrected and be commented on.',
@@ -634,6 +640,12 @@ const tr: Record<StudioKey, string> = {
   'studio.reminders.before': 'gün önce',
   'studio.reminders.after': 'gün sonra',
   'studio.reminders.where': 'Yalnız şu kayıtlar',
+  'studio.approvals': 'Onay sayısı',
+  'studio.approvals.hint':
+    'Geçişin gerçekleşmesi için kaç kişinin onaylaması gerektiği. Kayıt değişirse onaylar geri alınır.',
+  'studio.approvals.none': 'Bir kişi yeter',
+  'studio.approvals.each': 'Her rolden biri',
+  'studio.approvals.when': 'Yalnız şu durumda',
   'studio.locked': 'Kilitli durumlar',
   'studio.locked.hint':
     'Bu durumdaki kaydı kimse değiştiremez veya silemez; ilerletmek, düzeltmek ve yorum yazmak sürer.',

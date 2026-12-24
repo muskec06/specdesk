@@ -87,6 +87,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | WF008 | unknown notification target | use a role, a link-to-user field or $creator |
 | WF009 | unknown placeholder in notification title | use {field} with a field of this object or {record_name} |
 | WF010 | amend cannot work | list states a record is closed in, and keep amends and replaced_by free |
+| WF011 | approval by each role needs roles | name two or more roles on the transition, or a number: approvals: 2 |
 
 ## HK — Hooks
 
@@ -145,6 +146,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV024 | linked record deleted | restore the linked record first |
 | DV025 | record under itself | pick a parent that is not below this record (a tree view uses the field) |
 | DV026 | another correction since | delete the corrected record that took its place first |
+| DV027 | waits for others | somebody else has to approve it, see _transitions |
 
 ## DA — Data
 

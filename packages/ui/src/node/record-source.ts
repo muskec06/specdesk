@@ -92,6 +92,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
     update: (object, id, patch) =>
       wrap(async () => (await records.update(ctx, object, id, patch)) as DocLike),
     remove: (object, id, version) => wrap(() => records.remove(ctx, object, id, version)),
+    transitions: (object, id) => wrap(() => records.transitions(ctx, object, id)),
     transition: (object, id, name, version) =>
       wrap(async () => (await records.transition(ctx, object, id, name, version)) as DocLike),
     amend: (object, id, version) =>
