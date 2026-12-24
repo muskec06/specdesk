@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–23 done, Phase 24 in docs/steps/faz-24)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–24 done, Phase 25 in docs/steps/faz-25)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -130,9 +130,12 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Phase 23 — Money and routine (D-245):** amounts in more than one currency, records that come
   back by themselves, correcting a closed record. Result: all three built, on every screen and in
   the studio; the Excel files moved to Phase 24.
-- **Phase 24 — Deadlines and approvals (D-251):** Excel files, reminders from dates, approval by more
-  than one person with stand-ins, drafts without a network, a calendar feed. Still a candidate:
-  release 0.3 (once docs/RELEASE.md decisions are made).
+- **Phase 24 — Deadlines and approvals (D-251):** reminders from dates, approval by more than one person
+  with stand-ins, drafts without a network, a calendar feed. Result: all four built, and locked
+  states; a small model builds an app with them at the first try. The Excel files moved to Phase 25.
+- **Phase 25 — Moving in (D-258):** what an organisation needs to start with its own data and paper: Excel
+  files, imports from other programs that can be taken back, an app from a sheet, its own letterhead,
+  sending an order to a supplier. Still a candidate: release 0.3 (once docs/RELEASE.md decisions are made).
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

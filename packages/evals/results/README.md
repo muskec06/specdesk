@@ -502,3 +502,21 @@ states are planned (faz-24/03).
 Round 5 of `second-currency` was scored twice: the check inserted a deal without its date, which the
 brief never asked for. The check now gives the date. Two runs made one call to a tool outside the
 bridge, and one wrote its YAML with a shell script; none of it changed an app.
+
+## 2026-12-24 — after phase 24 (faz-24/06)
+
+New since the last run: `reminders`, `workflow.locked`, `approvals`. Same prompts, limits and token
+measure. New task: `contract-deadline` (two roles approve, a locked state, a reminder before a date).
+Two earlier tasks ran again. Cells: calls / tool errors / tokens. File:
+`2026-12-24-haiku-subagent-phase24.jsonl`.
+
+| Haiku, task | faz-23/06 | faz-24/06 |
+| --- | --- | --- |
+| hook-rule | pass 8 / 1 / 13.4k | pass 8 / 2 / 11.2k |
+| workflow-notify | pass 11 / 2 / 18.5k | pass 7 / 1 / 16.8k |
+| contract-deadline (new) | | pass 14 / 4 / 25.3k, pass 11 / 2 / 19.7k |
+
+Neither run of the new task wrote a hook, a job or a counter field: the lines of the schema that say
+what needs none (faz-23/06, 24/02, 24/03) are enough. Both put `currency: EUR` on the money field after
+the app had none; the hint of that error now says that the currency of app.yaml is used. Four runs are
+few: they show that the texts can be followed, not how often.

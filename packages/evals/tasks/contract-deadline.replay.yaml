@@ -1,0 +1,33 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops: [{ at: roles, set: [sales, legal, director] }, { at: currency, set: EUR }]
+- tool: spec_write
+  args:
+    path: objects/contract.yaml
+    yaml: |
+      object: contract
+      title_field: name
+      fields:
+        name: { type: text, required: true }
+        customer: text
+        value: money
+        ends_on: date
+        status: { type: select, options: [draft, review, signed], default: draft, readonly: true }
+      permissions:
+        sales: [read, create, update, delete]
+        legal: [read, update]
+        director: [read, update]
+      workflow:
+        field: status
+        locked: [signed]
+        transitions:
+          submit: { from: draft, to: review, roles: [sales] }
+          sign: { from: review, to: signed, roles: [legal, director], approvals: each }
+      reminders:
+        ends_soon:
+          date: ends_on
+          before: 30
+          where: status=signed
+          notify: [{ to: $creator, title: '{name} ends on {ends_on}' }]
+- tool: db_apply

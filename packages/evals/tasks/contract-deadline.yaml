@@ -1,0 +1,39 @@
+task: contract-deadline
+brief: |
+  We sign contracts with our customers. Add an object `contract` with a name (text, required), a
+  customer (text), a yearly value (money, euros), an end date `ends_on` and a `status`: draft ->
+  review -> signed. The roles legal and director are new. Sales people make contracts and send them
+  to review. To be signed, a contract needs both somebody from legal and a director to approve it.
+  Once signed nobody may change or delete it. Whoever made a signed contract must be told 30 days
+  before it ends. Everybody can read contracts. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 16 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: objects/contract.yaml
+    contains: ['locked:', 'approvals:', 'reminders:', 'before: 30']
+  - data:
+      op: insert
+      object: contract
+      values: { name: Harbour service, customer: Harbour Ltd, ends_on: '2030-05-01' }
+    save: deal
+    match: 'status=draft'
+    as: sales
+  - data: { op: transition, object: contract, id: $deal, from: draft, to: review }
+    as: sales
+  - data: { op: transition, object: contract, id: $deal, from: review, to: signed }
+    as: sales
+    expect: error
+  - data: { op: transition, object: contract, id: $deal, from: review, to: signed }
+    as: legal
+    match: 'status=review'
+  - data: { op: transition, object: contract, id: $deal, from: review, to: signed }
+    as: director
+    match: 'status=signed'
+  - data: { op: update, object: contract, id: $deal, values: { customer: Someone else } }
+    as: sales
+    expect: error
+  - data: { op: update, object: contract, id: $deal, values: { customer: Someone else } }
+    as: director
+    expect: error

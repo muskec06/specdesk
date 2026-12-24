@@ -131,7 +131,12 @@ function report(
           'SD013',
           path,
           `'${String(input)}' not allowed in '${key}'; expected ${allowed.join('|')}`,
-          { hint: didYouMean(String(input), allowed) },
+          {
+            hint:
+              key === 'currency'
+                ? 'leave it out: money is in the currency of app.yaml; several currencies: schema'
+                : didYouMean(String(input), allowed),
+          },
         );
         break;
       }
