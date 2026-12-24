@@ -91,3 +91,35 @@ it('is in the text form', async () => {
   // The last one runs it, so the fields it writes are asked about.
   expect(vm!.transitions!.find((x) => x.name === 'approve')!.sets).not.toEqual([]);
 });
+
+it('runs for somebody the user stands in for, once more asked', async () => {
+  const src = waiting([
+    {
+      user: { id: 'u9', email: 'ada@x.test', name: 'Ada' },
+      for: { id: 'u7', email: 'zoe@x.test', name: 'Zoe' },
+      at: '2026-01-06T09:00:00Z',
+    },
+  ]);
+  const cem = { id: 'u8', email: 'cem@x.test', name: 'Cem' };
+  const blockers = [{ code: 'PE001', message: 'needs role approver' }];
+  const state = (await src.transitions!('purchase_order', 'o1'))[0]!.approvals!;
+  src.transitions = () =>
+    Promise.resolve([{ name: 'approve', allowed: false, blockers, approvals: state, for: [cem] }]);
+  const ran: unknown[] = [];
+  src.transition = (...args) => {
+    ran.push(args);
+    return Promise.resolve({ ...order, status: 'approved', version: 5 });
+  };
+  const vm = await loadFormView(src, model, 'purchase_order', 'o1', {
+    lang: 'en',
+    roles: ['approver'],
+  });
+  expect(renderForm(vm!)).toContain('Ada for Zoe');
+  expect(renderForm(vm!)).toContain('approve (Approve for Cem) -> approved');
+  render(<App source={src} initialPath="/purchase_order/o1" />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Approve for Cem' }));
+  await userEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: /Approve/ }),
+  );
+  await waitFor(() => expect(ran).toEqual([['purchase_order', 'o1', 'approve', 4, 'u8']]));
+});

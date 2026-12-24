@@ -20,6 +20,7 @@ export {
   type ReportRow,
 } from './report.js';
 export type { ApprovalState, Approver } from './approvals.js';
+export { createStandIns, type StandIn, type StandIns, type StandInService } from './stand-ins.js';
 export {
   createRecordService,
   type Ctx,
@@ -145,7 +146,7 @@ export {
   type Proposals,
 } from './proposals.js';
 export { PURGE_JOB, purgeDeleted, purgeJob } from './trash.js';
-export { WORK_LIMIT, myWork, type Work } from './work.js';
+export { WORK_LIMIT, myApprovals, myWork, type MyApproval, type Work } from './work.js';
 export { SEARCH_LIMIT, searchApp, type SearchGroup, type SearchHit } from './search.js';
 export {
   REPEATS_JOB,

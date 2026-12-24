@@ -8,9 +8,12 @@ import { countApprovals, helps, type ApprovalCount } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { Ctx } from './records.js';
+import type { Named } from './stand-ins.js';
 
 export interface Approver {
-  user: { id: string; email: string; name: string | null };
+  user: Named;
+  /** Who the user stood in for (faz-24/03c). */
+  for?: Named;
   at: string;
 }
 
@@ -47,8 +50,13 @@ export async function readApprovals(
     id: string;
     email: string;
     full_name: string | null;
-  }>(sql`SELECT a.transition, a.roles, a.at, u.id, u.email, u.full_name
+    b_id: string | null;
+    b_email: string | null;
+    b_name: string | null;
+  }>(sql`SELECT a.transition, a.roles, a.at, u.id, u.email, u.full_name,
+      b.id AS b_id, b.email AS b_email, b.full_name AS b_name
     FROM sd_core.approvals a JOIN sd_core.users u ON u.id = a.user_id
+    LEFT JOIN sd_core.users b ON b.id = a.behalf_of
     WHERE a.tenant_id = ${at.tenantId} AND a.app = ${at.app} AND a.object = ${at.object}
       AND a.record_id = ${at.recordId} AND a.version = ${version}
       ${transition === undefined ? sql`` : sql`AND a.transition = ${transition}`}
@@ -58,6 +66,7 @@ export async function readApprovals(
     roles: typeof r.roles === 'string' ? (JSON.parse(r.roles) as string[]) : r.roles,
     at: new Date(r.at).toISOString(),
     user: { id: r.id, email: r.email, name: r.full_name },
+    ...(r.b_id && r.b_email ? { for: { id: r.b_id, email: r.b_email, name: r.b_name } } : {}),
   }));
 }
 
@@ -74,10 +83,13 @@ export function tally(
 ): { state: ApprovalState; last: boolean; blocker?: Blocker } {
   const roles = given.map((g) => g.roles);
   const count = countApprovals(need, t.roles, roles);
-  const mine = given.some((g) => g.user.id === ctx.userId);
+  // One person counts once: neither twice themselves, nor beside whoever stands in for them.
+  const taken = new Set(given.flatMap((g) => [g.user.id, ...(g.for ? [g.for.id] : [])]));
+  const mine = ctx.userId !== undefined && taken.has(ctx.userId);
+  const theirs = ctx.behalf !== undefined && taken.has(ctx.behalf);
   const state: ApprovalState = {
     ...count,
-    given: given.map(({ user, at }) => ({ user, at })),
+    given: given.map((g) => ({ user: g.user, at: g.at, ...(g.for ? { for: g.for } : {}) })),
     mine,
   };
   const wanted = count.missing.length
@@ -87,11 +99,13 @@ export function tally(
   const why =
     ctx.userId === undefined
       ? `'${t.name}' needs the approval of a person`
-      : mine
-        ? `you approved '${t.name}'; it waits for ${wanted}`
-        : !helps(need, t.roles, roles, own)
-          ? `'${t.name}' waits for ${wanted}`
-          : undefined;
+      : theirs && !mine
+        ? `'${t.name}' has that person's approval; it waits for ${wanted}`
+        : mine
+          ? `you approved '${t.name}'; it waits for ${wanted}`
+          : !helps(need, t.roles, roles, own)
+            ? `'${t.name}' waits for ${wanted}`
+            : undefined;
   if (why !== undefined) return { state, last: false, blocker: { kind: 'approval', message: why } };
   const after = countApprovals(need, t.roles, [...roles, own]);
   return { state, last: after.have >= after.need };
@@ -105,11 +119,12 @@ export async function giveApproval(
   ctx: Ctx,
 ): Promise<void> {
   await tx.query(sql`INSERT INTO sd_core.approvals
-      (tenant_id, app, object, record_id, transition, user_id, roles, version)
+      (tenant_id, app, object, record_id, transition, user_id, roles, version, behalf_of)
     VALUES (${at.tenantId}, ${at.app}, ${at.object}, ${at.recordId}, ${t.name}, ${ctx.userId!},
-      ${JSON.stringify(standing(t, ctx))}::jsonb, ${version})
+      ${JSON.stringify(standing(t, ctx))}::jsonb, ${version}, ${ctx.behalf ?? null})
     ON CONFLICT (tenant_id, app, object, record_id, transition, user_id)
-      DO UPDATE SET roles = excluded.roles, version = excluded.version, at = now()`);
+      DO UPDATE SET roles = excluded.roles, version = excluded.version,
+        behalf_of = excluded.behalf_of, at = now()`);
 }
 
 /** The record moved on: what was given before counts for nothing. */

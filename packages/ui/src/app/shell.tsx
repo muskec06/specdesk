@@ -68,7 +68,10 @@ function Nav({ onPick }: { onPick?: () => void }) {
     queryFn: () => source.work!(),
     enabled: Boolean(source.work),
   });
-  const waiting = (work.data?.assignments.length ?? 0) + (work.data?.proposals.length ?? 0);
+  const waiting =
+    (work.data?.approvals?.length ?? 0) +
+    (work.data?.assignments.length ?? 0) +
+    (work.data?.proposals.length ?? 0);
   const groups = navGroups(model, { lang, roles: me.roles });
   const path = useLocation().pathname;
   const current = currentHref(path, [

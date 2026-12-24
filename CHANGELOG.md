@@ -334,6 +334,9 @@ Phase 24 (deadlines and approvals):
   and the timeline show who gave theirs. A person counts once, and a change to the record takes the
   approvals back. `_transitions` answers `approvals`, webhook event `<object>.approval`. Example: large
   purchase orders. Platform schema 18.
+- **Stand-ins**: whoever is away names a person in My work who approves and moves records on for them on
+  those days, with their roles and recorded as "for Ada" (`/_stand_in`, `for` of `_transition`,
+  `behalf_of` in the history). My work lists what waits for one's approval. Platform schema 19.
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -404,6 +407,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 16 | Phase 23 (unreleased) | corrected records in the audit log and proposals |
 | 17 | Phase 24 (unreleased) | reminders sent, once per record, rule and date |
 | 18 | Phase 24 (unreleased) | approvals given by several people, and their entries in the audit log |
+| 19 | Phase 24 (unreleased) | stand-ins; on whose behalf something was done |
 
 ## 0.1.0 — 2026-12-15
 

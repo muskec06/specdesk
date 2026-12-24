@@ -15,6 +15,8 @@ import {
   createComments,
   createAssignments,
   createProposals,
+  createStandIns,
+  myApprovals,
   myWork,
   createTimeline,
   createFileService,
@@ -55,7 +57,7 @@ import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { formRoutes, type FormLimits } from './forms.js';
-import { LOGIN_LIMIT, LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie } from './auth.js';
+import { LOGIN_LIMIT, LoginLimiter, PUBLIC_ROUTES, authRoutes, cookie, signedIn } from './auth.js';
 import { OidcClient, oidcRoutes, type OidcOptions } from './oidc.js';
 import { RequestMetrics, metricsRoute, type MetricsOptions } from './metrics.js';
 import { parseTraceparent, type Span, type Tracer } from './tracing.js';
@@ -1044,13 +1046,18 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
               'AP002',
               'values is an object of field values',
             );
+          if (body['for'] !== undefined)
+            signedIn(req, `${def.name}.for`, 'something on behalf of a person');
           const doc = await records.transition(
             req.ctx,
             def.name,
             req.params.id,
             req.params.name,
             version,
-            values === undefined ? {} : { values: values as Record<string, unknown> },
+            {
+              ...(values === undefined ? {} : { values: values as Record<string, unknown> }),
+              ...(body['for'] === undefined ? {} : { for: String(body['for']) }),
+            },
           );
           return sendDoc(reply, doc);
         },
@@ -1123,8 +1130,25 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       // Assignments of a record (faz-15/02a).
       // What waits for the caller (faz-17/03): open assignments, proposals to decide.
       api.get('/_work', async (req) => ({
-        data: await myWork(req.ctx, { assignments, proposals }),
+        data: await myWork(req.ctx, {
+          assignments,
+          proposals,
+          approvals: (ctx) => myApprovals(db, model, records, ctx),
+        }),
       }));
+
+      // Who runs transitions for the caller while they are away (faz-24/03c). Naming somebody
+      // hands over rights, so a key does not do it.
+      const standIns = createStandIns(db, model);
+      api.get('/_stand_in', async (req) => ({ data: await standIns.get(req.ctx) }));
+      api.put('/_stand_in', async (req) => {
+        signedIn(req, 'stand_in', 'who stands in for a person');
+        return { data: await standIns.set(req.ctx, bodyObject(req)) };
+      });
+      api.delete('/_stand_in', async (req) => {
+        signedIn(req, 'stand_in', 'who stands in for a person');
+        return { data: await standIns.end(req.ctx) };
+      });
 
       type AssignmentParams = { object: string; id: string; assignment: string };
       api.get<{ Params: { object: string; id: string } }>(

@@ -19,6 +19,7 @@ import {
   type ListViewDef,
   type ObjectDef,
   type SpecModel,
+  type Transition,
   type ViewDef,
   type IconName,
   localDate,
@@ -36,6 +37,7 @@ import {
   type DataSource,
   type ApprovalState,
   type DocLike,
+  type NamedUser,
   type ListPage,
   type SavedFilter,
   type ViewColumn,
@@ -296,6 +298,8 @@ export interface FormViewModel {
   copyOf?: CopyOrigin;
   /** Workflow transitions from the record's current state (edit mode, D-073). */
   transitions?: TransitionModel[];
+  /** Transitions that need several people, whoever may run them (D-254). */
+  approvals?: ApprovalModel[];
   /** The record's workflow state as a badge (edit mode, D-074). */
   state?: StateBadge;
   /** Records linking to this one (form view `related`, edit mode; filled by loadFormView). */
@@ -383,8 +387,17 @@ export interface TransitionModel {
   reason?: string;
   /** Fields the transition sets (the form asks before running it). */
   sets: string[];
-  /** It needs the approval of several people (D-254). */
-  approvals?: { have: number; need: number; text: string };
+  /** Run for somebody the user stands in for (faz-24/03c): their id. */
+  behalf?: string;
+}
+
+/** A transition that needs several people, and who approved so far (D-254). */
+export interface ApprovalModel {
+  name: string;
+  label: string;
+  have: number;
+  need: number;
+  text: string;
 }
 
 /** A list of the records of another object that link to the form's record. */
@@ -855,6 +868,8 @@ export function formView(
     edit?: boolean;
     /** Approvals given so far, by transition (D-254). */
     approvals?: Map<string, GivenApprovals>;
+    /** People the user may run a transition for, by its name (faz-24/03c). */
+    behalf?: Map<string, NamedUser[]>;
   } = {},
 ): FormViewModel {
   const def = objectDef(model, object);
@@ -1046,35 +1061,56 @@ export function formView(
       const own = transitionsFrom(def, doc, actor, now).filter(
         (x) => !x.blockers.some((b) => b.kind === 'role'),
       );
+      // It only runs, and writes its fields, with the last approval.
+      const sets = (t: Transition) => {
+        const state = extra.approvals?.get(t.name);
+        if (state && state.need - state.have > 1) return [];
+        return Object.keys(t.set ?? {}).map((n) =>
+          label(def.fields.find((f) => f.name === n)?.label ?? { en: n }, o.lang),
+        );
+      };
       vm.transitions = own.map(({ transition: t, blockers }) => {
         const m: TransitionModel = {
           name: t.name,
           label: label(t.label, o.lang),
           to: t.to,
           allowed: blockers.length === 0,
-          sets: Object.keys(t.set ?? {}).map((n) =>
-            label(def.fields.find((f) => f.name === n)?.label ?? { en: n }, o.lang),
-          ),
+          sets: sets(t),
         };
         if (blockers.length) m.reason = blockers.map((b) => b.message).join('; ');
         const state = extra.approvals?.get(t.name);
-        if (state) {
-          m.approvals = {
-            have: state.have,
-            need: state.need,
-            text: approvalText(state, o, fmt),
-          };
-          // It only runs, and writes its fields, with the last approval.
-          if (state.need - state.have > 1) m.sets = [];
-          if (m.allowed && state.blocked) {
-            m.allowed = false;
-            m.reason = state.mine
-              ? tr('approval.mine', o.lang)
-              : tr('approval.waits', o.lang, { roles: state.missing.join(', ') });
-          }
+        if (state && m.allowed && state.blocked) {
+          m.allowed = false;
+          m.reason = state.mine
+            ? tr('approval.mine', o.lang)
+            : tr('approval.waits', o.lang, { roles: state.missing.join(', ') });
         }
         return m;
       });
+      const from = transitionsFrom(def, doc, {}, now).map((x) => x.transition);
+      for (const t of from) {
+        const state = extra.approvals?.get(t.name);
+        if (state)
+          (vm.approvals ??= []).push({
+            name: t.name,
+            label: label(t.label, o.lang),
+            have: state.have,
+            need: state.need,
+            text: approvalText(state, o, fmt),
+          });
+        for (const p of extra.behalf?.get(t.name) ?? [])
+          vm.transitions.push({
+            name: t.name,
+            label: tr('approval.forButton', o.lang, {
+              name: label(t.label, o.lang),
+              person: p.name ?? p.email,
+            }),
+            to: t.to,
+            allowed: true,
+            sets: sets(t),
+            behalf: p.id,
+          });
+      }
     }
   } else if (extra.copyOf) vm.copyOf = extra.copyOf;
   return vm;
@@ -1088,7 +1124,10 @@ function approvalText(s: ApprovalState, o: ViewOptions, fmt: ReturnType<typeof f
   const at: Field = { name: 'at', type: 'datetime', label: {}, required: false } as Field;
   return [
     tr('approval.count', o.lang, { have: String(s.have), need: String(s.need) }),
-    ...s.given.map((g) => `${g.user.name ?? g.user.email} (${formatValue(at, g.at, fmt)})`),
+    ...s.given.map(
+      (g) =>
+        `${g.user.name ?? g.user.email}${g.for ? ` ${tr('approval.for', o.lang, { person: g.for.name ?? g.for.email })}` : ''} (${formatValue(at, g.at, fmt)})`,
+    ),
     ...(s.missing.length ? [tr('approval.waits', o.lang, { roles: s.missing.join(', ') })] : []),
   ].join(' · ');
 }
@@ -1245,14 +1284,15 @@ export interface FormData {
   prefill?: Record<string, unknown>;
   copyOf?: CopyOrigin;
   approvals?: Map<string, GivenApprovals>;
+  behalf?: Map<string, NamedUser[]>;
 }
 
-/** Whether a transition from the record's state may need several people (D-254). */
-export function hasApprovals(def: ObjectDef, doc: DocLike): boolean {
+/** Whether the workflow goes on from the record's state. */
+const goesOn = (def: ObjectDef, doc: DocLike): boolean => {
   const wf = def.workflow;
-  const state = wf && doc[wf.field];
-  return !!wf?.transitions.some((t) => t.approvals && t.from.includes(String(state)));
-}
+  const state = String(wf && doc[wf.field]);
+  return !!wf?.transitions.some((t) => t.from.includes(state));
+};
 
 /** A record (none for create) and the titles of its links; undefined when not found. */
 export async function loadFormData(
@@ -1293,7 +1333,7 @@ export async function loadFormData(
       titles.set(`record:${d.id}`, def.naming ? d.record_name : recordTitle(def, d));
   // An extra: the record still shows when they cannot be read (offline).
   const steps =
-    doc && source.transitions && hasApprovals(def, doc)
+    doc && source.transitions && goesOn(def, doc)
       ? await source.transitions(object, doc.id).catch(() => [])
       : [];
   const approvals = new Map(
@@ -1308,11 +1348,13 @@ export async function loadFormData(
         : [],
     ),
   );
+  const behalf = new Map(steps.flatMap((x) => (x.for ? [[x.name, x.for] as const] : [])));
   return {
     doc,
     titles,
     ...(doc ? {} : { prefill }),
     ...(copyOf ? { copyOf } : {}),
     ...(approvals.size ? { approvals } : {}),
+    ...(behalf.size ? { behalf } : {}),
   };
 }

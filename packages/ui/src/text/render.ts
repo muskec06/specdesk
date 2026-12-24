@@ -166,11 +166,10 @@ export function renderForm(vm: FormViewModel): string {
   if (vm.canRepeat) actions.push('repeat');
   if (vm.canAmend) actions.push('correct');
   lines.push(`actions: ${actions.join(', ')}`);
-  for (const x of vm.transitions ?? [])
-    if (x.approvals) lines.push(`approvals ${x.name}: ${x.approvals.text}`);
+  for (const x of vm.approvals ?? []) lines.push(`approvals ${x.name}: ${x.text}`);
   if (vm.transitions?.length)
     lines.push(
-      `transitions: ${vm.transitions.map((t) => `${t.name} -> ${t.to}${t.allowed ? '' : ` (blocked: ${t.reason})`}`).join(', ')}`,
+      `transitions: ${vm.transitions.map((t) => `${t.name}${t.behalf ? ` (${t.label})` : ''} -> ${t.to}${t.allowed ? '' : ` (blocked: ${t.reason})`}`).join(', ')}`,
     );
   for (const r of vm.related ?? []) {
     lines.push(`>> ${r.title} (${r.total}) · by ${r.linkField}${r.newHref ? ' · new' : ''}`);
@@ -576,12 +575,16 @@ export function renderRepeats(vm: RepeatsViewModel): string {
 /** Text form of the my-work screen (faz-17/03). */
 export function renderWork(vm: WorkViewModel): string {
   const lines = [
-    `[work] ${vm.title} · assignments ${vm.assignments.length}${vm.overdue ? ` (${vm.overdue} overdue)` : ''} · proposals ${vm.proposals.length}${vm.more ? ' · more' : ''}`,
+    `[work] ${vm.title} · assignments ${vm.assignments.length}${vm.overdue ? ` (${vm.overdue} overdue)` : ''}${vm.approvals.length ? ` · approvals ${vm.approvals.length}` : ''} · proposals ${vm.proposals.length}${vm.more ? ' · more' : ''}`,
   ];
-  if (!vm.assignments.length && !vm.proposals.length) lines.push(`  (${vm.empty})`);
+  if (!vm.assignments.length && !vm.proposals.length && !vm.approvals.length)
+    lines.push(`  (${vm.empty})`);
   for (const a of vm.assignments)
     lines.push(`  ${a.title}${a.due ? ` · due ${a.due}` : ''}${a.overdue ? ' · overdue' : ''}`);
+  for (const a of vm.approvals) lines.push(`  approval: ${a.title} · ${a.what}`);
   for (const p of vm.proposals) lines.push(...proposalLines(p));
+  if (vm.away) lines.push(`  away: ${vm.away}`);
+  for (const x of vm.standing) lines.push(`  ${x}`);
   const actions = [
     ...(vm.assignments.length ? ['mark done'] : []),
     ...(vm.proposals.length ? ['approve, reject (note)'] : []),

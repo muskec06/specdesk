@@ -855,6 +855,11 @@ function workflowPaths(o: ObjectDef, name: string, label: string, tag: string[])
                       type: 'object',
                       description: 'Field values to save with the transition',
                     },
+                    for: {
+                      type: 'string',
+                      format: 'uuid',
+                      description: 'on behalf of somebody you stand in for today',
+                    },
                   },
                 },
               },
@@ -1317,6 +1322,28 @@ const NOTIFICATION: Json = {
   },
 };
 
+const STAND_IN: Json = {
+  type: 'object',
+  properties: {
+    user: ref('TimelineUser'),
+    from: { type: 'string', format: 'date' },
+    to: { type: 'string', format: 'date' },
+  },
+};
+/** Who stands in for the caller, and for whom they do (faz-24/03c). */
+const STAND_INS: Json = {
+  type: 'object',
+  properties: {
+    data: {
+      type: 'object',
+      properties: {
+        mine: { oneOf: [STAND_IN, { type: 'null' }] },
+        for: { type: 'array', items: STAND_IN },
+      },
+    },
+  },
+};
+
 /** The caller's notifications (D-076). */
 const NOTIFICATION_PATHS: Json = {
   '/_notifications': {
@@ -1402,6 +1429,42 @@ const NOTIFICATION_PATHS: Json = {
       responses: { '204': { description: 'Stopped' }, ...ERRORS },
     },
   },
+  '/_stand_in': {
+    get: {
+      operationId: 'get_stand_in',
+      tags: ['work'],
+      summary: 'Who stands in for you, and whom you stand in for',
+      responses: { '200': json(STAND_INS), ...ERRORS },
+    },
+    put: {
+      operationId: 'set_stand_in',
+      tags: ['work'],
+      summary: 'Names who runs transitions for you on some days; one person at a time',
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              required: ['user', 'from', 'to'],
+              properties: {
+                user: { type: 'string', description: 'id or email of a member' },
+                from: { type: 'string', format: 'date' },
+                to: { type: 'string', format: 'date', description: 'the last day' },
+              },
+            },
+          },
+        },
+      },
+      responses: { '200': json(STAND_INS), ...ERRORS },
+    },
+    delete: {
+      operationId: 'end_stand_in',
+      tags: ['work'],
+      summary: 'You are back: nobody stands in for you',
+      responses: { '200': json(STAND_INS), ...ERRORS },
+    },
+  },
   '/_work': {
     get: {
       operationId: 'my_work',
@@ -1429,6 +1492,24 @@ const NOTIFICATION_PATHS: Json = {
                   },
                 },
                 proposals: { type: 'array', items: ref('Proposal') },
+                approvals: {
+                  type: 'array',
+                  description: 'transitions with approvals that wait for you',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      object: { type: 'string' },
+                      record_id: { type: 'string', format: 'uuid' },
+                      title: { type: 'string' },
+                      transition: { type: 'string' },
+                      for: {
+                        type: 'array',
+                        items: ref('TimelineUser'),
+                        description: 'people you may approve for; absent: for yourself',
+                      },
+                    },
+                  },
+                },
                 more: { type: 'boolean', description: 'there are more than the 200 of a kind' },
               },
             },
@@ -1795,6 +1876,11 @@ export function toOpenApi(model: SpecModel): Json {
             },
           },
         },
+        for: {
+          type: 'array',
+          items: ref('TimelineUser'),
+          description: 'people you stand in for who could run it when you cannot',
+        },
         approvals: {
           type: 'object',
           description: 'when it needs approvals: who gave theirs since the last change',
@@ -1847,6 +1933,7 @@ export function toOpenApi(model: SpecModel): Json {
         record_id: { type: 'string', format: 'uuid' },
         user: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
         transition: { type: 'string' },
+        behalf_of: { allOf: [ref('TimelineUser')], description: 'who the user stood in for' },
         changes: {
           type: 'object',
           description: 'field → [old, new]; hidden fields left out',

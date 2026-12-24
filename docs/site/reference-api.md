@@ -42,6 +42,9 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/_report_mails` | Your reports by email (only with a mail server) |
 | POST | `/api/v1/_report_mails` | Get a report by email; the same report and filter again changes it |
 | DELETE | `/api/v1/_report_mails/{id}` | Stop a report email |
+| GET | `/api/v1/_stand_in` | Who stands in for you, and whom you stand in for |
+| PUT | `/api/v1/_stand_in` | Names who runs transitions for you on some days; one person at a time |
+| DELETE | `/api/v1/_stand_in` | You are back: nobody stands in for you |
 | GET | `/api/v1/_work` | What waits for you: open assignments by due date, proposals you may decide |
 | GET | `/api/v1/_proposals` | Proposals on records you may read, newest first (faz-15/05a) |
 | POST | `/api/v1/_proposals` | Propose a change; nothing is written until a person approves it |

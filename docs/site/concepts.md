@@ -230,8 +230,9 @@ transitions:
 
 - `approvals: 2` is any two people with one of the `roles`; `approvals: each` is one person of every role.
   With `if`, only records where it is true need more than one.
-- A person counts once, and stands for one role, whatever roles they have. `approvals: 1` changes nothing
-  about who may run it.
+- A person counts once, and stands for one role, whatever roles they have. `approvals: 1` asks for
+  nobody else.
+- My work lists what waits for one's approval, also with `approvals: 1`.
 - Every approval meets the same `if` and `require` as the transition; `set`, `hook` and `notify` run with
   the last one, and `$user` is that person.
 - An approval counts for the record as it was: any change to it, or another transition, takes the approvals
@@ -241,6 +242,20 @@ transitions:
   `_approvals: { need, have, missing, given, mine }`; approving twice is `422 DV027`.
 - An agent never approves: what it proposes counts as the approval of the person who accepts it. Code of the
   app (a hook, a job) runs the transition without waiting.
+
+### Stand-ins
+
+Whoever is away names one person in My work (or `PUT /_stand_in { user, from, to }`), for a year at most.
+On those days that person may run workflow transitions for them:
+
+- They use the roles of the person away, on records that both may read. Nothing else changes hands: the
+  stand-in edits, creates and deletes only with their own roles.
+- The form offers "Approve for Ada" where they could not do it themselves; the API takes `for: <user id>` in
+  the body of `_transition`, and `_transitions` answers `for`. An API key can do neither.
+- The history says who did it and on whose behalf (`behalf_of`). `$user` is whoever did it.
+- For `approvals`, one person counts once: not for themselves and for somebody else, and not beside the
+  person they stood in for.
+- Notices of transitions go to the stand-in too, and My work lists what waits for the person away.
 
 ## Hooks
 

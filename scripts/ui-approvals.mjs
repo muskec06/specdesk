@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Approval by two people in a real browser (faz-24/03b, nightly): a large purchase order waits for
- * the second approver, and a change takes the first approval back. Axe and pictures in light and
+ * the second approver, a change takes the first approval back, and a stand-in approves for somebody
+ * who is away (faz-24/03c). Axe and pictures in light and
  * dark at desktop and phone width go to approvals-out/. Needs `pnpm -s build` and build:app first.
  * Usage: node scripts/ui-approvals.mjs [port]
  */
@@ -37,6 +38,7 @@ for (const [name, full, role] of [
   ['bea', 'Bea Buyer', 'buyer'],
   ['ada', 'Ada Approver', 'approver'],
   ['cem', 'Cem Chief', 'approver'],
+  ['dia', 'Dia Deputy', 'buyer'],
 ]) {
   cli('admin', 'create-user', `${name}@example.com`, '--name', full);
   cli('admin', 'add-member', tenant, `${name}@example.com`, role);
@@ -82,8 +84,9 @@ try {
   const bea = await person('bea');
   const ada = await person('ada');
   const cem = await person('cem');
+  const dia = await person('dia');
   const { page } = ada;
-  const look = async (name) => {
+  const look = async (name, page = ada.page) => {
     for (const theme of ['light', 'dark'])
       for (const [size, width] of [
         ['desktop', 1280],
@@ -167,6 +170,43 @@ try {
     .first()
     .waitFor();
   await look('approved');
+
+  step('somebody away names a stand-in, who finds the approval in My work and gives it');
+  await cem.page.goto(`${base}/_work`);
+  const today = new Date().toISOString().slice(0, 10);
+  const later = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  await cem.page.getByLabel('Stand-in').selectOption({ label: 'Dia Deputy' });
+  await cem.page.getByLabel('From').fill(today);
+  await cem.page.getByLabel('To', { exact: true }).fill(later);
+  await look('away', cem.page);
+  await cem.page.getByRole('button', { name: 'Name stand-in' }).click();
+  await cem.page.getByText(/Dia Deputy stands in for you/).waitFor();
+  const second = await make('purchase_order', {
+    supplier: supplier.id,
+    lines: [{ item: item.id, qty: '80', price: '900' }],
+  });
+  const there = `/purchase_order/${second.id}`;
+  const go = async (who, name) => {
+    const { version } = (await bea.api('GET', there)).body.data;
+    const r = await who.api('POST', `${there}/_transition/${name}`, { version });
+    must(r.status === 200, `${name}: ${JSON.stringify(r.body)}`);
+  };
+  await go(bea, 'submit');
+  await go(ada, 'approve');
+  await dia.page.goto(`${base}/_work`);
+  await dia.page.getByText(/You stand in for Cem Chief/).waitFor();
+  await dia.page.getByText('Approve for Cem Chief').waitFor();
+  await look('work', dia.page);
+  await dia.page.locator('section[aria-labelledby=work-approvals] a').click();
+  const forCem = dia.page.getByRole('button', { name: 'Approve for Cem Chief' });
+  await forCem.waitFor();
+  await look('for-somebody', dia.page);
+  await forCem.click();
+  const sure = dia.page.getByRole('dialog').getByRole('button', { name: /Approve/ });
+  await sure.click();
+  await dia.page.getByText(/locked in its state/).waitFor();
+  const history = (await bea.api('GET', `${there}/_timeline`)).body;
+  must(JSON.stringify(history).includes('"behalf_of"'), 'on whose behalf is not recorded');
   must(!problems.length, `errors on the page: ${problems.join('; ')}`);
   step('ok');
 } finally {

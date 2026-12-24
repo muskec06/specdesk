@@ -8,6 +8,7 @@ import { Badge, ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n.js';
 import { SourceError } from '../model/source.js';
 import { loadWork, type WorkItem } from '../model/work.js';
+import { Away } from './away.js';
 import { useApp } from './context.js';
 import { ProposalActions, ProposalCard } from './proposals.js';
 
@@ -48,8 +49,25 @@ export function WorkPage() {
       {q.isPending ? <Spinner label={t('state.loading', lang)} /> : null}
       {q.isError ? <ErrorState lang={lang} lines={errorLines(q.error)} /> : null}
       {error ? <ErrorState lang={lang} lines={error} /> : null}
-      {vm && !vm.assignments.length && !vm.proposals.length ? (
+      {vm && !vm.assignments.length && !vm.proposals.length && !vm.approvals.length ? (
         <p className="text-sm text-muted">{vm.empty}</p>
+      ) : null}
+      {vm?.approvals.length ? (
+        <section aria-labelledby="work-approvals" className="flex flex-col gap-2">
+          <h2 id="work-approvals" className="text-base font-semibold">
+            {t('work.approvals', lang)}
+          </h2>
+          <ul className="divide-y divide-border sd-card">
+            {vm.approvals.map((a) => (
+              <li key={a.key} className="flex flex-wrap items-center gap-x-3 p-pad text-sm">
+                <Link to={a.href} className="min-w-0 flex-1 break-words">
+                  {a.title}
+                </Link>
+                <span className="text-xs text-muted">{a.what}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       {vm?.assignments.length ? (
         <section aria-labelledby="work-assignments" className="flex flex-col gap-2">
@@ -102,6 +120,7 @@ export function WorkPage() {
           </ol>
         </section>
       ) : null}
+      {vm && source.standIn ? <Away away={vm.away} standing={vm.standing} /> : null}
       {vm?.more ? <p className="text-xs text-muted">{t('work.more', lang)}</p> : null}
     </section>
   );

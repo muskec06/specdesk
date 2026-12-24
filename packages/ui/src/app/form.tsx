@@ -25,7 +25,6 @@ import { rememberRecord } from '../model/recent.js';
 import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
 import {
   formView,
-  hasApprovals,
   loadFormData,
   loadRelated,
   formStart,
@@ -438,16 +437,21 @@ export function FormPage({
     setBusy(true);
     setSaved(false);
     try {
-      const updated = await source.transition(object, vm.id, tr.name, vm.version!);
+      const updated = await source.transition(
+        object,
+        vm.id,
+        tr.name,
+        vm.version!,
+        ...(tr.behalf ? [tr.behalf] : []),
+      );
       setConfirmTr(undefined);
       // More people have to approve (D-254): the record is the same, its approvals are not.
-      if (updated['_approvals'] !== undefined || hasApprovals(def, updated))
-        await client.invalidateQueries({ queryKey: ['form', object, id ?? ''] });
-      else
+      if (updated['_approvals'] === undefined)
         client.setQueryData(['form', object, id ?? ''], {
           doc: updated,
           titles: data.data!.titles,
         });
+      await client.invalidateQueries({ queryKey: ['form', object, id ?? ''] });
       void client.invalidateQueries({ queryKey: ['list', object] });
       void client.invalidateQueries({ queryKey: ['history', object, vm.id] });
       setIssues([]);
@@ -709,10 +713,13 @@ export function FormPage({
     );
   };
 
-  // Who has approved is not led on to "Send back" (D-254).
-  const next = vm.transitions?.some((x) => x.approvals && !x.allowed)
-    ? undefined
-    : vm.transitions?.find((x) => x.allowed);
+  // The approval a stand-in can give leads on (D-255); who has approved is not led to "Send back".
+  const needed = (x: { name: string }) => vm.approvals?.some((a) => a.name === x.name);
+  const next =
+    vm.transitions?.find((x) => x.behalf && needed(x)) ??
+    (vm.transitions?.some((x) => !x.allowed && needed(x))
+      ? undefined
+      : vm.transitions?.find((x) => x.allowed));
   /** Saved records have a side column: who works on it, what was said, what happened. */
   const side = Boolean(vm.id);
   return (
@@ -772,12 +779,12 @@ export function FormPage({
               {(vm.transitions ?? []).map((tr) => {
                 const why = dirty ? t('form.saveFirst', lang) : tr.reason;
                 return (
-                  <span key={tr.name} title={why} className="inline-flex">
+                  <span key={`${tr.name}/${tr.behalf ?? ''}`} title={why} className="inline-flex">
                     <Button
                       variant={tr === next && !dirty ? 'primary' : 'secondary'}
                       disabled={!tr.allowed || dirty || busy}
                       aria-description={why}
-                      data-transition={tr.name}
+                      data-transition={tr.behalf ? `${tr.name}/${tr.behalf}` : tr.name}
                       onClick={() => startTransition(tr)}
                     >
                       {tr.label}
@@ -865,7 +872,7 @@ export function FormPage({
                   . {t('amend.replacedText', lang)}
                 </p>
               ) : null}
-              <Approvals steps={vm.transitions ?? []} />
+              <Approvals steps={vm.approvals ?? []} />
               {vm.locked ? (
                 <p
                   role="status"

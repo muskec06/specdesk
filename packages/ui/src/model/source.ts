@@ -183,13 +183,30 @@ export interface AuditEntry {
   changes: Record<string, [unknown, unknown]>;
 }
 
+export interface NamedUser {
+  id: string;
+  email: string;
+  name: string | null;
+}
+
+/** Somebody who runs transitions for another person on some days (faz-24/03c). */
+export interface StandInItem {
+  user: NamedUser;
+  from: string;
+  to: string;
+}
+export interface StandInItems {
+  mine: StandInItem | null;
+  for: StandInItem[];
+}
+
 /** Who approved a transition that needs several people (D-254). */
 export interface ApprovalState {
   need: number;
   have: number;
   /** Roles still needed, when somebody of each one approves. */
   missing: string[];
-  given: { user: { id: string; email: string; name: string | null }; at: string }[];
+  given: { user: NamedUser; at: string; for?: NamedUser }[];
   /** The user has approved. */
   mine: boolean;
 }
@@ -199,6 +216,8 @@ export interface TransitionItem {
   name: string;
   allowed: boolean;
   blockers: { code: string; message: string }[];
+  /** People the user stands in for who could run it. */
+  for?: NamedUser[];
   approvals?: ApprovalState;
 }
 
@@ -251,6 +270,8 @@ export interface TimelineEvent {
   record_id: string;
   user: { id: string; email: string; name: string | null } | null;
   transition?: string;
+  /** Who the user stood in for. */
+  behalf_of?: NamedUser;
   /** Field → [old, new] (fields hidden in the spec are left out). */
   changes?: Record<string, [unknown, unknown]>;
   body?: string;
@@ -269,6 +290,13 @@ export interface TimelineEvent {
 
 /** What waits for the user (GET /_work, faz-17/03). */
 export interface WorkItems {
+  approvals?: {
+    object: string;
+    record_id: string;
+    title: string;
+    transition: string;
+    for?: NamedUser[];
+  }[];
   assignments: (AssignmentItem & { object: string; record_id: string; title: string })[];
   proposals: ProposalItem[];
   more: boolean;
@@ -446,7 +474,17 @@ export interface DataSource {
    * Runs a workflow transition (D-073); returns the saved record. One that needs more people
    * (D-254) leaves the record as it is and notes the approval.
    */
-  transition(object: string, id: string, name: string, version: number): Promise<DocLike>;
+  transition(
+    object: string,
+    id: string,
+    name: string,
+    version: number,
+    behalf?: string,
+  ): Promise<DocLike>;
+  /** Who stands in for the user and for whom they do; absent: no such setting. */
+  standIn?(): Promise<StandInItems>;
+  setStandIn?(input: { user: string; from: string; to: string }): Promise<StandInItems>;
+  endStandIn?(): Promise<StandInItems>;
   /** Replaces a closed record with a corrected one (D-250); returns the new record. */
   amend?(object: string, id: string, version: number): Promise<DocLike>;
   history(object: string, id: string): Promise<AuditEntry[]>;
@@ -938,9 +976,19 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       const url = `/${enc(object)}/${enc(id)}/_transitions`;
       return (await call<{ data: TransitionItem[] }>('GET', url)).data;
     },
-    async transition(object, id, name, version) {
+    async standIn() {
+      return (await call<{ data: StandInItems }>('GET', '/_stand_in')).data;
+    },
+    async setStandIn(input) {
+      return (await call<{ data: StandInItems }>('PUT', '/_stand_in', input)).data;
+    },
+    async endStandIn() {
+      return (await call<{ data: StandInItems }>('DELETE', '/_stand_in')).data;
+    },
+    async transition(object, id, name, version, behalf) {
       const url = `/${enc(object)}/${enc(id)}/_transition/${enc(name)}`;
-      return (await call<{ data: DocLike }>('POST', url, { version })).data;
+      const body = { version, ...(behalf ? { for: behalf } : {}) };
+      return (await call<{ data: DocLike }>('POST', url, body)).data;
     },
     async amend(object, id, version) {
       const url = `/${enc(object)}/${enc(id)}/_amend`;

@@ -14,6 +14,7 @@ import {
   type ObjectDef,
   type Operation,
   type SpecModel,
+  type Transition,
   fillFilter,
   filterRefs,
   hiddenFields,
@@ -78,6 +79,7 @@ import {
   tally,
   type ApprovalState,
 } from './approvals.js';
+import { representedBy, withStandIns, type Named, type Represented } from './stand-ins.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { computeRows, computeTop, hasComputed } from './compute.js';
 import {
@@ -102,6 +104,8 @@ export interface Ctx {
   limits?: { read?: string[]; write?: string[] };
   /** An agent key (faz-15/05a): reads, and its writes become proposals (D-176). */
   agent?: boolean;
+  /** Who the user stands in for while they run a transition (faz-24/03c); `roles` are theirs. */
+  behalf?: string;
   /** Set while a proposal is applied: the audit entry names it (faz-15/05a). */
   proposal?: string;
 }
@@ -159,7 +163,8 @@ export interface RecordService {
     name: string,
     /** The version read; undefined runs on the latest version (no conflict check). */
     version: number | undefined,
-    opts?: { now?: Date; values?: Input },
+    /** `for`: on behalf of somebody the caller stands in for today (D-255). */
+    opts?: { now?: Date; values?: Input; for?: string },
   ): Promise<Doc>;
   /**
    * Replaces a record that went on with a corrected one (D-250): a copy in the initial state,
@@ -192,6 +197,8 @@ export interface TransitionOption {
     target: string;
     message: string;
   }[];
+  /** People the caller stands in for today who could run it when the caller cannot (D-255). */
+  for?: Named[];
   /** Set when it needs approvals (D-254): who gave theirs since the last change. */
   approvals?: ApprovalState;
 }
@@ -293,6 +300,7 @@ export function createRecordService(
       action,
       ...(transition === undefined ? {} : { transition }),
       ...(ctx.proposal ? { proposalId: ctx.proposal } : {}),
+      ...(ctx.behalf ? { behalfOf: ctx.behalf } : {}),
       changes: diffRecords(info(object).def, before, after),
     });
     // An approval is not the transition it is for.
@@ -1182,6 +1190,19 @@ export function createRecordService(
   /** Records of the object may be replaced by corrected ones: it has the columns of D-250. */
   const amends = (o: ObjectInfo): boolean => o.def.workflow?.amend !== undefined;
 
+  /** Whether somebody who is stood in for may read the record: nobody does more than they may. */
+  async function sees(
+    tx: Db,
+    ctx: Ctx,
+    o: ObjectInfo,
+    id: string,
+    p: Represented,
+  ): Promise<boolean> {
+    const as: Ctx = { tenantId: ctx.tenantId, userId: p.id, roles: p.roles };
+    const a = access(o.def, p.roles, 'read');
+    return a !== 'none' && (await read(tx, as, o.def.name, id, rowScope(as, o, a))) !== undefined;
+  }
+
   /** DA019: the state of the record locks it (D-253). Trusted code, such as a hook, still writes. */
   function refuseLocked(ctx: Ctx, o: ObjectInfo, doc: Record<string, unknown>): void {
     if (ctx.roles && isLocked(o.def, doc))
@@ -1433,7 +1454,8 @@ export function createRecordService(
       });
     },
 
-    async transition(ctx, object, id, name, version, topts = {}) {
+    async transition(caller, object, id, name, version, topts = {}) {
+      let ctx = caller;
       const o = info(object);
       const t = o.def.workflow?.transitions.find((x) => x.name === name);
       if (!t)
@@ -1462,7 +1484,10 @@ export function createRecordService(
             { ...input, version: version ?? before.version },
             { now, unlock: true },
           );
-          return inner.transition(ctx, object, id, name, saved.version, { now });
+          return inner.transition(ctx, object, id, name, saved.version, {
+            now,
+            ...(topts.for === undefined ? {} : { for: topts.for }),
+          });
         });
       return db.transaction(async (tx) => {
         // Two people who approve at once: the second one sees the first one's.
@@ -1471,6 +1496,13 @@ export function createRecordService(
             WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`);
         const before = await read(tx, ctx, object, id, scope);
         if (!before) throw new DataError(object, 'DA003', `record ${id} not found`);
+        if (topts.for !== undefined) {
+          const day = localDate(now, model.app.timezone);
+          const [p] = await representedBy(tx, ctx.tenantId, ctx.userId, day, topts.for);
+          if (!p || !(await sees(tx, ctx, o, id, p)))
+            throw new DataError(object, 'PE001', 'you do not stand in for that person here today');
+          ctx = { ...ctx, roles: p.roles, behalf: p.id };
+        }
         if (version !== undefined && before.version !== version)
           throw new DataError(
             object,
@@ -1504,7 +1536,7 @@ export function createRecordService(
             await audit(tx, ctx, object, id, 'approval', undefined, undefined, t.name);
             const after = await readApprovals(tx, at, before.version, t.name);
             return {
-              ...shownTo(ctx, o.def)(before),
+              ...shownTo(caller, o.def)(before),
               _approvals: tally(t, need, after, ctx).state,
             };
           }
@@ -1531,7 +1563,12 @@ export function createRecordService(
           t.name,
         );
         for (const rule of t.notify ?? []) {
-          const userIds = await noticeUsers(tx, ctx.tenantId, o.def, doc, rule.to);
+          const userIds = await withStandIns(
+            tx,
+            ctx.tenantId,
+            await noticeUsers(tx, ctx.tenantId, o.def, doc, rule.to),
+            localDate(now, model.app.timezone),
+          );
           await notifier.notify(
             tx,
             {
@@ -1546,7 +1583,7 @@ export function createRecordService(
             ctx.userId,
           );
         }
-        return shownTo(ctx, o.def)(doc);
+        return shownTo(caller, o.def)(doc);
       });
     },
 
@@ -1607,28 +1644,45 @@ export function createRecordService(
             doc.version,
           )
         : [];
-      return list.map(({ transition: t, blockers }) => {
-        const need = approvalsNeeded(o.def, t, doc, ctx, now);
-        const count =
-          need &&
-          tally(
-            t,
-            need,
-            given.filter((g) => g.transition === t.name),
-            ctx,
-          );
+      /** What stops `who`, and the approvals so far. */
+      const stand = (t: Transition, blockers: Blocker[], who: Ctx) => {
+        const need = approvalsNeeded(o.def, t, doc, who, now);
+        const own = given.filter((g) => g.transition === t.name);
+        const count = need && tally(t, need, own, who);
         // Who may not run it anyway is not told to wait for others.
         const all =
           count && count.blocker && !blockers.some((b) => b.kind === 'role')
             ? [...blockers, count.blocker]
             : blockers;
+        return { all, ...(count ? { approvals: count.state } : {}) };
+      };
+      const people: Represented[] = [];
+      if (ctx.roles && !ctx.agent)
+        for (const p of await representedBy(
+          db,
+          ctx.tenantId,
+          ctx.userId,
+          localDate(now, model.app.timezone),
+        ))
+          if (await sees(db, ctx, o, id, p)) people.push(p);
+      return list.map(({ transition: t, blockers }) => {
+        const { all, approvals } = stand(t, blockers, ctx);
+        const others = all.length
+          ? people.filter((p) => {
+              const who: Ctx = { ...ctx, roles: p.roles, behalf: p.id };
+              return !stand(t, transitionBlockers(o.def, t, doc, who, now), who).all.length;
+            })
+          : [];
         return {
           name: t.name,
           label: t.label,
           to: t.to,
           allowed: all.length === 0,
           blockers: all.map((b) => blockerOut(object, b)),
-          ...(count ? { approvals: count.state } : {}),
+          ...(others.length
+            ? { for: others.map((p) => ({ id: p.id, email: p.email, name: p.name })) }
+            : {}),
+          ...(approvals ? { approvals } : {}),
         };
       });
     },

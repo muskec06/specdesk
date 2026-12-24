@@ -148,6 +148,7 @@ describe('proposals API (faz-15/05a)', () => {
     expect(bob.assignments).toMatchObject([{ object: 'supplier', record_id: supplier }]);
     expect(bob.proposals[0].values).toEqual({ supplier_name: 'Waiting Co' });
     expect((await call('ada', 'GET', '/_work')).json().data).toEqual({
+      approvals: [],
       assignments: [],
       proposals: [],
       more: false,

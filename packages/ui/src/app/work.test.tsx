@@ -98,3 +98,58 @@ describe('my work (faz-17/03)', () => {
     expect(within(nav).getByRole('link', { name: 'My work' })).toBeTruthy();
   });
 });
+
+describe('stand-ins and approvals', () => {
+  it('lists approvals, names a stand-in and ends it', async () => {
+    const src = await setup(false);
+    const zoe = { id: 'u7', email: 'zoe@x.test', name: 'Zoe' };
+    const plain = src.work!.bind(src);
+    src.work = async () => ({
+      ...(await plain()),
+      approvals: [
+        { object: 'purchase_order', record_id: 'o1', title: 'PO-1', transition: 'approve' },
+        {
+          object: 'purchase_order',
+          record_id: 'o2',
+          title: 'PO-2',
+          transition: 'approve',
+          for: [zoe],
+        },
+      ],
+    });
+    let mine: { user: typeof zoe; from: string; to: string } | null = null;
+    const answer = () =>
+      Promise.resolve({ mine, for: [{ user: zoe, from: '2026-01-05', to: '2026-01-09' }] });
+    src.standIn = answer;
+    src.members = () => Promise.resolve([{ id: 'u7', email: 'zoe@x.test', full_name: 'Zoe' }]);
+    src.setStandIn = (x) => {
+      mine = { user: zoe, from: x.from, to: x.to };
+      expect(x.user).toBe('u7');
+      return answer();
+    };
+    src.endStandIn = () => {
+      mine = null;
+      return answer();
+    };
+    render(<App source={src} initialPath="/_work" />);
+    const list = await screen.findByRole('region', { name: 'Waiting for your approval' });
+    expect(
+      within(list)
+        .getAllByRole('link')
+        .map((a) => a.getAttribute('href')),
+    ).toEqual(['/purchase_order/o1', '/purchase_order/o2']);
+    expect(within(list).getByText('Approve for Zoe')).toBeTruthy();
+    expect(screen.getByText(/^You stand in for Zoe from/)).toBeTruthy();
+    await screen.findByRole('option', { name: 'Zoe' });
+    await userEvent.selectOptions(screen.getByLabelText('Stand-in'), 'u7');
+    await userEvent.type(screen.getByLabelText('From'), '2026-02-01');
+    await userEvent.type(screen.getByLabelText('To'), '2026-02-05');
+    await userEvent.click(screen.getByRole('button', { name: 'Name stand-in' }));
+    expect(await screen.findByText(/^Zoe stands in for you/)).toBeTruthy();
+    const text = renderWork(await loadWork(src, model, { lang: 'en', roles: ['buyer'] }));
+    expect(text).toMatch(/approval: .*PO-2 · Approve for Zoe/);
+    expect(text).toContain('away: Zoe stands in for you');
+    await userEvent.click(screen.getByRole('button', { name: 'End' }));
+    expect(await screen.findByLabelText('Stand-in')).toBeTruthy();
+  });
+});

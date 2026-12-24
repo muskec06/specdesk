@@ -9,6 +9,8 @@ import {
   createAssignments,
   createTimeline,
   createProposals,
+  createStandIns,
+  myApprovals,
   myWork,
   parseAggregate,
   parseQuery,
@@ -61,6 +63,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
   }
 
   const inbox = createInbox(db);
+  const away = createStandIns(db, model);
   const page = (object: string, query: string, more: Pick<ListQuery, 'deleted' | 'tree'> = {}) =>
     wrap(async () => {
       const q = parseQuery(def(object), new URLSearchParams(query.replace(/^\?/, '')), who());
@@ -93,8 +96,16 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
       wrap(async () => (await records.update(ctx, object, id, patch)) as DocLike),
     remove: (object, id, version) => wrap(() => records.remove(ctx, object, id, version)),
     transitions: (object, id) => wrap(() => records.transitions(ctx, object, id)),
-    transition: (object, id, name, version) =>
-      wrap(async () => (await records.transition(ctx, object, id, name, version)) as DocLike),
+    transition: (object, id, name, version, behalf) =>
+      wrap(
+        async () =>
+          (await records.transition(ctx, object, id, name, version, {
+            ...(behalf ? { for: behalf } : {}),
+          })) as DocLike,
+      ),
+    standIn: () => wrap(() => away.get(ctx)),
+    setStandIn: (input) => wrap(() => away.set(ctx, input)),
+    endStandIn: () => wrap(() => away.end(ctx)),
     amend: (object, id, version) =>
       wrap(async () => (await records.amend(ctx, object, id, version)) as DocLike),
     history: (object, id) => wrap(() => records.history(ctx, object, id)),
@@ -115,7 +126,14 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
         if (r.length && 'code' in r[0]!) throw new SourceError(422, r as QueryIssue[]);
         return r as SearchGroup[];
       }),
-    work: () => wrap(() => myWork(ctx, { assignments: tasks, proposals: ideas })),
+    work: () =>
+      wrap(() =>
+        myWork(ctx, {
+          assignments: tasks,
+          proposals: ideas,
+          approvals: (c) => myApprovals(db, model, records, c),
+        }),
+      ),
     proposals: (q = {}) =>
       wrap(() =>
         ideas.list(ctx, {
