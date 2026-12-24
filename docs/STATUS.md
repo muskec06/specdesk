@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-excel-files
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-phase-23-close
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-24-faz-23-ara.md](reports/2026-12-24-faz-23-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22
 
@@ -45,11 +45,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-currencies](steps/faz-23/02a-currencies.md) | done | c1ef48e |
 | [02b-currencies-in-use](steps/faz-23/02b-currencies-in-use.md) | done | a0a369f |
 | [03-recurring-records](steps/faz-23/03-recurring-records.md) | done | f98fd0a |
-| [04-excel-files](steps/faz-23/04-excel-files.md) | pending | |
-| [05-correct-a-closed-record](steps/faz-23/05-correct-a-closed-record.md) | pending | |
+| [04-excel-files](steps/faz-23/04-excel-files.md) | partial, code on `wip/04-excel-files` | |
+| [05-correct-a-closed-record](steps/faz-23/05-correct-a-closed-record.md) | done | f1f5169 |
 | [06-phase-23-close](steps/faz-23/06-phase-23-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-23/05 — done (f1f5169)
+
+- Has: `workflow.amend: { from, roles }`; fields `amends`, `replaced_by`; `records.amend` in core (DA017, DA018, DV026), `POST /<object>/<id>/_amend`, MCP `data` op `amend` (a proposal on real data); Correct button and links in app/form.tsx, studio setting; `currentOnly` in spec filter.ts leaves replaced records out of reports, tiles, boards, calendars and link pickers; purchase orders of the example can be corrected
+- Next step uses: eval task for `amend`, `repeat`, `currency`
+- Run: `node scripts/ui-amend.mjs` (nightly), `npx vitest run packages/core/src/data/amend.test.ts packages/ui/src/app/amend.test.tsx`
+- Decision: D-250; platform schema 16; 23/04 waits, see the table: its reader and writer are on `wip/04-excel-files`, not wired or tested
+- Open: lists still show replaced records, marked; links from other records keep pointing at the old one; the wip branch must use DA019 and D-251
 
 ### faz-23/03 — done (f98fd0a)
 
@@ -66,14 +74,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/quotes.test.ts packages/ui/src/app/app-editor.test.tsx`
 - Decision: a rates object gets monthly sample rates for 26 months; the amount editor shows the code only where records may differ
 - Open: fixed on the way: fields in short form (`qty: int`) had no type in the studio; ui-studio-fit waited for requests a navigation had cut
-
-### faz-23/02a — done (c1ef48e)
-
-- Has: app.yaml `currencies` + `rates`, object `currency: { field, date }`, money `currency: app` (SD050); `Field.currency_field`, `currencyOf` and `inAppCurrency` in spec currency.ts; `rateOf` in core records.ts (`aggregate` converts, DA016 names the record without a rate); `formatValue(field, value, fmt, record)` and `measured` in ui format.ts, `note` on reports and tiles
-- Next step uses: PLANNED in studio-coverage.test.ts (four keys), board.ts (`mixed`), sample.ts (needs rates), activity.ts `valueText` (no record there: amounts without a sign)
-- Run: `npx vitest run packages/cli/src/currencies.test.ts packages/spec/src/currency.test.ts`
-- Decision: D-248 (currency set per object, rates are ordinary records); step split into 02a/02b; `specdesk schema` may be 3740 characters
-- Open: 50k records over 3.6k rates take 0.8 s to sum; a missing rate shows as a code line on the screen (02b); no example uses it yet
 
 ## Tried and dropped
 - (none)
