@@ -1,0 +1,34 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops: [{ at: timezone, set: Europe/Istanbul }]
+- tool: spec_write
+  args:
+    path: objects/job.yaml
+    yaml: |
+      object: job
+      title_field: job_name
+      fields:
+        job_name: { type: text, required: true }
+        deal: { type: link, to: deal }
+        part_of: { type: link, to: job }
+        starts: { type: date, default: today }
+        due: date
+        state: { type: select, options: [planned, busy, done], default: planned }
+      permissions:
+        sales: all
+- tool: spec_write
+  args:
+    path: views/job.yaml
+    yaml: |
+      object: job
+      views:
+        parts: { type: tree, parent: part_of, columns: [job_name, state, due] }
+        plan:
+          type: gantt
+          start: starts
+          end: due
+          group_by: deal
+          color_by: state
+          filter: 'state[ne]=done'
+- tool: db_apply

@@ -1,0 +1,27 @@
+task: plan-time
+brief: |
+  We work in Istanbul, so the days and times of the app must follow the clock there. After a deal is
+  won we plan the work. Add an object `job` with a name (required), the deal it is for, the job it
+  is part of (a job may have smaller jobs below it), a start date that is today for a new job, a
+  due date, and a state: planned, busy or done, starting at planned. Sales people may do everything
+  with jobs. Add a view named `parts` that shows the jobs below the job they are part of, with the
+  name, the state and the due date, and a view named `plan` that shows each job as a bar on a time
+  line from its start to its due date, together per deal and coloured by state, without the jobs
+  that are done. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: app.yaml
+    contains: ['Europe/Istanbul']
+  - file: views/job.yaml
+    contains: ['type: tree', 'type: gantt', 'group_by: deal', 'color_by:']
+  - data:
+      op: insert
+      object: deal
+      values: { deal_name: New roof }
+  - render: /job/views/parts
+    contains: ['[tree job']
+  - render: /job/views/plan
+    contains: ['[gantt job plan]', 'group deal']

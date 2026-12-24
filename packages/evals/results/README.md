@@ -447,3 +447,26 @@ to write in both files. After that both runs made a role of their own at once, b
 fall: a role is declared in app.yaml and gets its rights in the object file, and whichever is written
 first is refused until the other is there. Both also looked for the form at a wrong route; the guide
 now lists `/f/<form>` (not measured again).
+
+## 2026-12-24 — after phase 22 (faz-22/06)
+
+New since the last run: `timezone` in app.yaml, view types `tree` and `gantt`. Same prompts, limits
+and token measure. New task: `plan-time` (the clock of an app, an object with a link to itself, a
+tree and a time line). Four earlier tasks ran again. Cells: calls / tool errors / tokens. File:
+`2026-12-24-haiku-subagent-phase22.jsonl` (`plan-time` rounds 3 and 4 are after the fix).
+
+| Haiku, task | faz-21/06 | faz-22/06 |
+| --- | --- | --- |
+| choices-order | pass 12 / 0 / 24.5k | pass 12 / 4 / 23.6k |
+| hook-rule | pass 9 / 3 / 14.4k | pass 7 / 1 / 13.1k |
+| workflow-notify | pass 10 / 1 / 16.7k | pass 11 / 3 / 18.4k |
+| public-form | pass 9 / 2 / 19.8k | pass 8 / 1 / 18.9k |
+| plan-time (new), before the fix | | FAIL 10 / 0 / 19.4k, pass 10 / 0 / 19.3k |
+| plan-time, after it | | pass 10 / 0 / 19.5k, pass 10 / 0 / 20.6k |
+
+All four runs wrote both views without an error. The failed run left the time zone out and said the
+app had it already: the schema's line was `app.yaml timezone: Europe/Istanbul (…)`, the very value
+the brief asked for, and reads like the file. It now says `<IANA name, e.g. Asia/Tokyo>`. An example
+in the schema must look like an example. Two runs of `plan-time` made the state a workflow nobody
+had asked for; the brief allows it. Errors in `choices-order`: `multiple: true` on a select, and
+`[has]` without quotes in a one-line map.
