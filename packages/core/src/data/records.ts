@@ -15,6 +15,7 @@ import {
   mayReadField,
   mayWriteField,
   modelFor,
+  localDate,
 } from '@specdesk/spec';
 import {
   HookError,
@@ -856,9 +857,11 @@ export function createRecordService(
     // A call the hook does not await still belongs to the write (D-201).
     const calls = createHookCalls();
     const records = hookRecords(inner, sys, calls);
+    const at = new Date();
     const hctx: HookContext = {
       tenantId: ctx.tenantId,
-      now: new Date(),
+      now: at,
+      today: localDate(at, model.app.timezone),
       object,
       event: transition === undefined ? (event as HookEvent) : 'transition',
       records,
@@ -1565,7 +1568,7 @@ export function createRecordService(
         return g.by
           ? sql`to_char(date_trunc(${g.by}, ${
               colType(g.field).startsWith('timestamp')
-                ? sql`${col(g.field)} AT TIME ZONE 'UTC'`
+                ? sql`${col(g.field)} AT TIME ZONE ${o.def.timezone ?? 'UTC'}`
                 : sql`${col(g.field)}::timestamp`
             }), 'YYYY-MM-DD')`
           : sql`${col(g.field)}::text`;

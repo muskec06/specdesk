@@ -137,17 +137,18 @@ function checkExpr(f: Field): string | undefined {
   return parts.length ? parts.join(' AND ') : undefined;
 }
 
-function fillValue(f: Field): string | undefined {
+function fillValue(f: Field, zone: string | undefined): string | undefined {
   const d = f.default;
   if (d === undefined) return undefined;
-  if (f.type === 'date' && d === 'today') return 'CURRENT_DATE';
+  if (f.type === 'date' && d === 'today')
+    return zone ? `(now() AT TIME ZONE ${literal(zone)})::date` : 'CURRENT_DATE';
   if (f.type === 'datetime' && d === 'now') return 'now()';
   if (typeof d === 'string') return literal(d);
   if (Array.isArray(d)) return `${literal(JSON.stringify(d))}::jsonb`;
   return String(d);
 }
 
-function fieldColumn(table: string, f: Field): Column {
+function fieldColumn(table: string, f: Field, zone: string | undefined): Column {
   const col: Column = {
     name: f.name,
     type: sqlType(f),
@@ -157,7 +158,7 @@ function fieldColumn(table: string, f: Field): Column {
   if (f.type === 'multiselect') col.list = (f.options ?? []).map((o) => o.value);
   if (f.renamed_from !== undefined) col.renamedFrom = f.renamed_from;
   if (f.computed !== undefined) col.computed = f.computed;
-  const fill = fillValue(f);
+  const fill = fillValue(f, zone);
   if (fill !== undefined && !col.nullable) col.fill = fill;
   const expr = checkExpr(f);
   if (expr) col.check = { name: pgName(table, f.name, 'chk'), expr };
@@ -231,7 +232,7 @@ function objectTables(o: ObjectDef): Table[] {
   const children: Table[] = [];
   for (const f of o.fields) {
     if (f.type !== 'table') {
-      parent.columns.push(fieldColumn(name, f));
+      parent.columns.push(fieldColumn(name, f, o.timezone));
       parent.indexes.push(...fieldIndexes(name, f, true));
       continue;
     }
@@ -266,7 +267,7 @@ function objectTables(o: ObjectDef): Table[] {
       ],
     };
     for (const cf of f.fields ?? []) {
-      child.columns.push(fieldColumn(childName, cf));
+      child.columns.push(fieldColumn(childName, cf, o.timezone));
       child.indexes.push(...fieldIndexes(childName, cf, false));
     }
     children.push(child);

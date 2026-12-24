@@ -9,6 +9,7 @@ import {
   type ObjectDef,
   type ReportViewDef,
   type SpecModel,
+  dayStart,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue, percentText } from './format.js';
@@ -69,13 +70,16 @@ export function groupFilter(
   field: { name: string; type: string },
   by: DateUnit | undefined,
   key: string | null,
+  zone?: string,
 ): string {
   if (key === null) return `${field.name}[null]=true`;
   if (!by) return `${field.name}=${encodeURIComponent(key)}`;
   const start = new Date(`${key}T00:00:00Z`);
   const end = addPeriods(start, by, 1);
-  const iso = (d: Date) =>
-    field.type === 'datetime' ? d.toISOString() : d.toISOString().slice(0, 10);
+  const iso = (d: Date) => {
+    const day = d.toISOString().slice(0, 10);
+    return field.type === 'datetime' ? dayStart(day, zone).toISOString() : day;
+  };
   return `${field.name}[gte]=${iso(start)}&${field.name}[lt]=${iso(end)}`;
 }
 
@@ -206,7 +210,10 @@ export async function loadReportView(
   const base = data.filter;
   const hrefOf = (keys: (string | null)[]) =>
     `/${object}?${parentOnly(
-      [base, ...keys.map((k, i) => groupFilter(groups[i]!.field, groups[i]!.by, k))]
+      [
+        base,
+        ...keys.map((k, i) => groupFilter(groups[i]!.field, groups[i]!.by, k, model.app.timezone)),
+      ]
         .filter(Boolean)
         .join('&'),
     )}`;

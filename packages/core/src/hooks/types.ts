@@ -30,6 +30,8 @@ export interface HookContext {
   userId?: string;
   roles?: string[];
   now: Date;
+  /** The date at `now` in the app's time zone (YYYY-MM-DD). */
+  today: string;
   object: string;
   /** 'transition' for a workflow transition hook (then `transition` names it). */
   event: HookEvent | 'transition';

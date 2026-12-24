@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { zoneProblem } from './zone.js';
 import { ICON_NAMES } from './icons.js';
 import { TONES } from './tone.js';
 import {
@@ -325,6 +326,14 @@ export const appSchema = z.strictObject({
   currency: z
     .string()
     .regex(/^[A-Z]{3}$/)
+    .optional(),
+  /** IANA name (D-240): `today`, days, months and hours are those of its clock. */
+  timezone: z
+    .string()
+    .superRefine((v, ctx) => {
+      const message = zoneProblem(v);
+      if (message) ctx.addIssue({ code: 'custom', message });
+    })
     .optional(),
   /** The app's languages, first = default (D-115); texts missing one get IN001 warnings. */
   languages: z

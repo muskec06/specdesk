@@ -97,7 +97,7 @@ const call = (
     ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
     ...(payload ? { payload } : {}),
   });
-const mails = () => createReportMails(db, 'crm', () => NOW);
+const mails = () => createReportMails(db, model.app, () => NOW);
 const daily = {
   object: 'deal',
   view: 'by_region',
@@ -108,7 +108,7 @@ const daily = {
 const queue = (now: Date, m = model) =>
   queueReportMails(
     db,
-    'crm',
+    m.app,
     reportBuilder(db, () => m),
     now,
   );
@@ -206,7 +206,7 @@ it('tries one again that failed, without holding up the others', async () => {
   const now = at('2026-12-24');
   const broken = queueReportMails(
     db,
-    'crm',
+    model.app,
     (ctx, ...rest) =>
       ctx.userId === boss.userId ? Promise.reject(new Error('timeout')) : build(ctx, ...rest),
     now,

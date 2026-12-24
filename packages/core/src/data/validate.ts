@@ -268,6 +268,7 @@ function checkFields(
   opts: WriteOptions,
   out: Validated,
   values: Record<string, unknown>,
+  zone: string | undefined,
 ): void {
   const now = opts.now ?? new Date();
   for (const f of fields) {
@@ -292,7 +293,7 @@ function checkFields(
     }
     if (!given) {
       if (mode === 'update') continue;
-      v = defaultValue(f, now);
+      v = defaultValue(f, now, zone);
       if (v === undefined) {
         // Fetched fields are checked after the fetch (records service).
         if (f.required && f.computed === undefined && f.fetch === undefined) {
@@ -327,7 +328,16 @@ function checkFields(
         for (const k of Object.keys(r))
           if (k !== 'id' && k !== 'idx' && !f.fields?.some((c) => c.name === k))
             rowValues[k] = r[k];
-        checkFields(f.fields ?? [], r, `${prefix}.${f.name}[${i}]`, 'insert', opts, out, rowValues);
+        checkFields(
+          f.fields ?? [],
+          r,
+          `${prefix}.${f.name}[${i}]`,
+          'insert',
+          opts,
+          out,
+          rowValues,
+          zone,
+        );
         return rowValues;
       });
       continue;
@@ -370,7 +380,7 @@ export function validateRecord(
   }
   const known = new Set(object.fields.map((f) => f.name));
   for (const k of Object.keys(input)) if (!known.has(k)) out.values[k] = input[k];
-  checkFields(object.fields, input, object.name, mode, opts, out, out.values);
+  checkFields(object.fields, input, object.name, mode, opts, out, out.values, object.timezone);
   return out;
 }
 

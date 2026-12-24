@@ -29,7 +29,7 @@ Removing hides an assignment; the database keeps it.
 ## Notifications and reminders
 
 The assignee gets a notification (and an email when the outbox sends email):
-`Bob assigned PO-0042 to you (due 2027-01-04)`. Every day at 06:00 UTC the system job
+`Bob assigned PO-0042 to you (due 2027-01-04)`. Every day at 06:00 (the app's time zone) the system job
 `sd:assignment-reminders` notifies each assignee whose open assignment is past its due date,
 once: `Overdue: PO-0042 (due 2027-01-04)`. Changing the due date allows one more reminder.
 `specdesk serve` always runs this job.

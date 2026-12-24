@@ -48,7 +48,7 @@ import {
   maySee,
   type LiveHub,
 } from '@specdesk/core';
-import { modelFor, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { localDate, modelFor, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { Readable } from 'node:stream';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -742,7 +742,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         if (Array.isArray(r)) throw new QueryError(r);
         return r;
       };
-      if (opts.emailOutbox) reportMailRoutes(api, createReportMails(db, model.app.name), report);
+      if (opts.emailOutbox) reportMailRoutes(api, createReportMails(db, model.app), report);
       api.get<{ Params: { object: string; view: string } }>(
         '/_reports/:object/:view',
         async (req) => {
@@ -815,7 +815,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             yield* rows;
           })(),
         );
-        const stamp = new Date().toISOString().slice(0, 10);
+        const stamp = localDate(new Date(), def.timezone);
         return reply
           .header(
             'content-type',

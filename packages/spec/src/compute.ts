@@ -130,7 +130,7 @@ export function computeRows(
     for (const s of steps)
       row[s.field.name] = store(
         s.field,
-        evaluate(s.expr, { get: (n) => row[n], rows: () => [], now }),
+        evaluate(s.expr, { get: (n) => row[n], rows: () => [], now, timezone: def.timezone }),
       );
   return rows;
 }
@@ -153,6 +153,7 @@ export function computeTop(
         get,
         rows: (t) => (Array.isArray(doc[t]) ? (doc[t] as Record<string, unknown>[]) : []),
         now,
+        timezone: def.timezone,
       }),
     );
   return out;

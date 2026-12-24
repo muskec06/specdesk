@@ -91,7 +91,7 @@ export async function seedBulk(
       // Spread over the period, newest last, so date filters and sorts see real ranges.
       const at = new Date(now.getTime() - Math.floor(((opts.count - i) / opts.count) * days) * DAY);
       const doc = fill(def.fields, before + i, object);
-      withDefaults(def.fields, doc, at);
+      withDefaults(def.fields, doc, at, def.timezone);
       shiftDates(def, doc, at, now);
       for (const t of tables) computeRows(def, t, (doc[t] as Record<string, unknown>[]) ?? [], at);
       Object.assign(doc, computeTop(def, doc, at));
@@ -134,12 +134,18 @@ export async function seedBulk(
 }
 
 /** Spec defaults for fields the filler left out, as the record service would set them. */
-function withDefaults(fields: Field[], row: Record<string, unknown>, at: Date): void {
+function withDefaults(
+  fields: Field[],
+  row: Record<string, unknown>,
+  at: Date,
+  zone?: string,
+): void {
   for (const f of fields) {
     if (f.type === 'table' && Array.isArray(row[f.name]))
-      for (const r of row[f.name] as Record<string, unknown>[]) withDefaults(f.fields ?? [], r, at);
+      for (const r of row[f.name] as Record<string, unknown>[])
+        withDefaults(f.fields ?? [], r, at, zone);
     else if (row[f.name] === undefined && f.default !== undefined)
-      row[f.name] = defaultValue(f, at);
+      row[f.name] = defaultValue(f, at, zone);
   }
 }
 

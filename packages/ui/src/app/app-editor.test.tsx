@@ -35,6 +35,7 @@ describe('app settings model (faz-19/02)', () => {
       currency: '',
       offline: '',
       keep_deleted: '',
+      timezone: '',
     });
     expect(appOps(plain, 'keep_deleted', '90')).toEqual([{ at: 'keep_deleted', set: 90 }]);
     expect(appOps(plain, 'keep_deleted', 'x')).toMatch(/whole number/);

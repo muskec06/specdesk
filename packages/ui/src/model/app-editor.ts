@@ -13,6 +13,7 @@ export const APP_SETTINGS = [
   'roles',
   'languages',
   'currency',
+  'timezone',
   'offline',
   'keep_deleted',
 ] as const;
@@ -52,6 +53,7 @@ export function appSettings(source: string, lang: Lang = 'en'): AppSettings {
       roles: list(get('roles')),
       languages: list(get('languages')),
       currency: text(get('currency')),
+      timezone: text(get('timezone')),
       offline: isMap(off)
         ? text(off.get('days', true))
         : text(off) === 'true'

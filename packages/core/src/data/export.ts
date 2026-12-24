@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { isFileRef, modelFor, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  isFileRef,
+  modelFor,
+  zonedIso,
+  type Field,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { DataError } from './errors.js';
 import { LIST_LIMIT, type ListQuery } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
@@ -35,7 +42,8 @@ const TEXT_TYPES = new Set(['text', 'longtext', 'link', 'attachment', 'select', 
 /**
  * Writes all rows of a list query (D-105) as CSV or JSON, page by page, so a large export never
  * sits in memory. Permissions and row rules are those of `records.list`. CSV is for people: link
- * titles, select values, numbers and dates as stored (ISO), file names; JSON keeps the stored
+ * titles, select values, numbers and dates as stored (ISO), times on the app's clock
+ * with their offset, file names; JSON keeps the stored
  * values (link ids, file objects) with `id` and `record_name`.
  */
 export async function* exportRows(
@@ -83,7 +91,7 @@ export async function* exportRows(
       for (const r of rows) {
         const cells = [csvCell(r.record_name, true)];
         for (const f of fields)
-          cells.push(csvCell(csvText(f, r[f.name], titles), TEXT_TYPES.has(f.type)));
+          cells.push(csvCell(csvText(f, r[f.name], titles, def.timezone), TEXT_TYPES.has(f.type)));
         out += cells.join(',') + '\r\n';
       }
       yield out;
@@ -102,8 +110,14 @@ export async function* exportRows(
   if (!csv) yield first ? ']\n' : '\n]\n';
 }
 
-function csvText(f: Field, v: unknown, titles: Map<string, string>): string {
+function csvText(
+  f: Field,
+  v: unknown,
+  titles: Map<string, string>,
+  zone: string | undefined,
+): string {
   if (v === null || v === undefined) return '';
+  if (f.type === 'datetime') return zonedIso(new Date(v as string), zone);
   if (f.type === 'link') return titles.get(`${f.to}:${String(v)}`) ?? String(v);
   if (f.type === 'attachment')
     return (Array.isArray(v) ? v : [v])

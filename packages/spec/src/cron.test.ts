@@ -17,6 +17,63 @@ describe('cron', () => {
     expect(next('5,35 7 * * 7', '2026-03-08T07:06:00Z')).toBe('2026-03-08T07:35:00.000Z');
   });
 
+  describe('on the clock of a time zone', () => {
+    const all = (cron: string, after: string, zone: string, n: number) => {
+      const out: string[] = [];
+      let t = new Date(after);
+      for (let i = 0; i < n; i++) out.push((t = nextRun(parseCron(cron), t, zone)).toISOString());
+      return out.map((x) => x.slice(5, 16));
+    };
+
+    it('runs at its hour there', () => {
+      expect(all('0 5 * * 1', '2026-12-20T12:00:00Z', 'Europe/Istanbul', 2)).toEqual([
+        '12-21T02:00',
+        '12-28T02:00',
+      ]);
+      // The first of the month there is still the last day before in UTC.
+      expect(all('0 1 1 * *', '2026-12-05T00:00:00Z', 'Europe/Istanbul', 1)).toEqual([
+        '12-31T22:00',
+      ]);
+    });
+
+    it('runs once on days when the clock changes', () => {
+      // Berlin: 02:00 → 03:00 on March 29, 03:00 → 02:00 on October 25.
+      expect(all('30 2 * * *', '2026-03-27T12:00:00Z', 'Europe/Berlin', 3)).toEqual([
+        '03-28T01:30',
+        '03-29T01:30', // 03:30 there: 02:30 does not exist
+        '03-30T00:30',
+      ]);
+      expect(all('30 2 * * *', '2026-10-24T12:00:00Z', 'Europe/Berlin', 2)).toEqual([
+        '10-25T00:30',
+        '10-26T01:30',
+      ]);
+      // Asked between the two 02:30 of that night: the run of the night was the first one.
+      expect(all('30 2 * * *', '2026-10-25T00:45:00Z', 'Europe/Berlin', 1)).toEqual([
+        '10-26T01:30',
+      ]);
+    });
+
+    it('goes on every hour through a change', () => {
+      expect(all('0 * * * *', '2026-10-24T23:30:00Z', 'Europe/Berlin', 4)).toEqual([
+        '10-25T00:00',
+        '10-25T01:00',
+        '10-25T02:00',
+        '10-25T03:00',
+      ]);
+      expect(all('0 * * * *', '2026-03-28T23:30:00Z', 'Europe/Berlin', 3)).toEqual([
+        '03-29T00:00',
+        '03-29T01:00',
+        '03-29T02:00',
+      ]);
+      // A change of half an hour.
+      expect(all('0 * * * *', '2026-04-04T13:30:00Z', 'Australia/Lord_Howe', 3)).toEqual([
+        '04-04T14:00',
+        '04-04T15:30',
+        '04-04T16:30',
+      ]);
+    });
+  });
+
   it('explains bad fields', () => {
     expect(() => parseCron('0 6 * *')).toThrow(
       'cron needs 5 fields (minute hour day month weekday), got 4',

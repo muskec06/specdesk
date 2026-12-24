@@ -45,11 +45,18 @@ function exprsOf(def: ObjectDef, t: Transition) {
   return p;
 }
 
-function run(e: Expr, doc: Record<string, unknown>, actor: Actor, now: Date): Value {
+function run(
+  def: ObjectDef,
+  e: Expr,
+  doc: Record<string, unknown>,
+  actor: Actor,
+  now: Date,
+): Value {
   return evaluate(e, {
     get: (n) => (n === '$user' ? (actor.userId ?? null) : doc[n]),
     rows: (t) => (Array.isArray(doc[t]) ? (doc[t] as Record<string, unknown>[]) : []),
     now,
+    timezone: def.timezone,
   });
 }
 
@@ -79,7 +86,7 @@ export function transitionBlockers(
     if (empty(doc[f]))
       out.push({ kind: 'require', field: f, message: `'${f}' is required for '${t.name}'` });
   const e = exprsOf(def, t);
-  if (e.if && run(e.if, doc, actor, now) !== true)
+  if (e.if && run(def, e.if, doc, actor, now) !== true)
     out.push({ kind: 'if', message: `'${t.name}' needs ${t.if}` });
   return out;
 }
@@ -110,7 +117,7 @@ export function transitionValues(
   const out: Record<string, unknown> = { [def.workflow!.field]: t.to };
   for (const [name, e] of exprsOf(def, t).set) {
     const f = def.fields.find((x) => x.name === name)!;
-    out[name] = store(f, run(e, doc, actor, now));
+    out[name] = store(f, run(def, e, doc, actor, now));
   }
   return out;
 }

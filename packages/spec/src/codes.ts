@@ -256,7 +256,7 @@ export const CODES = {
     title: 'invalid cron schedule',
     hint: "use 5 fields: minute hour day month weekday, e.g. '0 6 * * *'",
     explain:
-      "A job's cron has five fields in UTC: minute (0-59), hour (0-23), day of month (1-31), month (1-12), day of week (0-6, 0 = Sunday). Each is *, a number, a range a-b, a list a,b or a step */n.\nExample: 'cron: daily' -> 'cron: \"0 6 * * *\"' (06:00 UTC every day)",
+      "A job's cron has five fields, on the clock of app.yaml `timezone` (else UTC): minute (0-59), hour (0-23), day of month (1-31), month (1-12), day of week (0-6, 0 = Sunday). Each is *, a number, a range a-b, a list a,b or a step */n.\nExample: 'cron: daily' -> 'cron: \"0 6 * * *\"' (06:00 every day)",
   },
   JB002: {
     title: 'job hook not found',

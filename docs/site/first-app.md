@@ -87,8 +87,7 @@ It adds `hooks: { before_save: check_due }` to `objects/loan.yaml` and creates
 import type { HookContext, HookDoc } from '@specdesk/core';
 
 export function check_due(ctx: HookContext, doc: HookDoc): void {
-  const today = new Date().toISOString().slice(0, 10);
-  if (typeof doc['due'] === 'string' && doc['due'] < today)
+  if (typeof doc['due'] === 'string' && doc['due'] < ctx.today)
     ctx.fail('due', 'LN001', 'the due date is in the past');
 }
 ```

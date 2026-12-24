@@ -47,7 +47,7 @@ opened last.
 Filter values can depend on who asks and when, in views, page blocks, saved filters and API
 calls alike: `$user` on links to `user` (and `created_by`, `updated_by`), `$now` on
 date-times, `$today` on dates and date-times. The times take an offset in hours, days or
-weeks and are in UTC: `assigned_to=$user`, `due_at[lt]=$now`, `due_date[lte]=$today+7d`,
+weeks; `$today` starts at midnight in the app's [time zone](#time-zone): `assigned_to=$user`, `due_at[lt]=$now`, `due_date[lte]=$today+7d`,
 `created_at[gte]=$now-4h`. `specdesk check` checks every filter value in the spec against
 the field's type.
 
@@ -169,6 +169,27 @@ input; await the calls of `ctx.records` (one
 you forget still belongs to the write, and fails it if it fails). The server imports the file as is: plain
 TypeScript with erasable syntax only, no build step.
 
+## Time zone
+
+```yaml
+# app.yaml
+timezone: Europe/Istanbul
+```
+
+Without it an app lives in UTC, where a day in Istanbul starts at 03:00. With it, these follow
+the clock of that place, summer time included:
+
+- `default: today`, `today()`, `hours_between` on dates, `$today` in filters and rules, dates in
+  record names (`{YYYY}`), `ctx.today` in hooks and jobs;
+- days, weeks and months of reports and dashboards, and which day an assignment is overdue;
+- the `cron` of jobs, reminders and report emails. On the night the clock goes back a job runs
+  once; when its hour is left out, it runs after the jump; an hourly job runs every hour;
+- hours in lists, prints and CSV exports (`2026-12-24T01:30:00+03:00`, which an import reads).
+
+The database, the API and webhooks keep times in UTC, so the zone can change later without
+touching data; dates already written stay as they are. Scheduled backups (`BACKUP_SCHEDULE`) are
+in UTC, as they belong to the server.
+
 ## Deleted records
 
 A deleted record leaves every list, report and search but stays in the database with its files.
@@ -183,7 +204,7 @@ list opens `/<object>/_deleted`: what was deleted, by whom and when, with "Resto
 shown in words. `render --text /<object>/_deleted` prints it.
 
 By default deleted records stay for ever. `keep_deleted: 90` in app.yaml removes them for good
-after 90 days, once a day at 02:40 UTC: the record, its files, comments, assignments and
+after 90 days, once a day at 02:40: the record, its files, comments, assignments and
 proposals. The audit log keeps who did what and when, without the values. A deleted record that
 another record still links to stays until that link is gone.
 

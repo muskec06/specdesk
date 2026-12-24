@@ -32,7 +32,7 @@ the first of the month, with the filter as it is set at that moment, and if you 
 report is empty. The same window lists your own report emails, with when the next one comes and
 why the last one was not sent; stop one there.
 
-- They are made at 05:00 UTC. After a server was down, one email comes, not one per missed day.
+- They are made at 05:00 in the app's [time zone](concepts.md#time-zone). After a server was down, one email comes, not one per missed day.
 - The report is built when it is sent, with the rights its reader has then: two people get only
   their own rows. Somebody deactivated gets none; somebody who may no longer read the report sees
   that in the window.

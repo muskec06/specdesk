@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { fromWallClock, wallClock, zoneOffset } from './zone.js';
+
 /**
- * Five-field cron (minute hour day-of-month month day-of-week), always UTC (D-078):
+ * Five-field cron (minute hour day-of-month month day-of-week), on the clock of the
+ * app's time zone, else UTC (D-078, D-240):
  * `*`, numbers, ranges `a-b`, lists `a,b` and steps `*\/n` or `a-b/n`; day-of-week 0-6
  * (0 = Sunday, 7 also Sunday). When both day fields are restricted, either may match.
  */
@@ -64,8 +67,44 @@ function dayMatches(c: Cron, d: Date): boolean {
   return dom || dow;
 }
 
-/** The first matching minute strictly after `after` (UTC); throws when none in 5 years. */
-export function nextRun(c: Cron, after: Date): Date {
+/**
+ * The first matching minute strictly after `after` on the clock of `zone`; throws when none in
+ * 5 years. When that clock changes, a schedule with set hours still runs once: at the first of
+ * two equal times, and after the jump when its time is left out. A schedule for every hour goes
+ * on with real time.
+ */
+export function nextRun(c: Cron, after: Date, zone?: string): Date {
+  if (!zone) return nextMatch(c, after);
+  if (c.hour.size === 24) return nextOfEveryHour(c, after, zone);
+  let wall = wallClock(after, zone);
+  for (;;) {
+    wall = nextMatch(c, wall);
+    const at = fromWallClock(wall, zone);
+    // Not after: the first of two equal times has passed.
+    if (at.getTime() > after.getTime()) return at;
+  }
+}
+
+function nextOfEveryHour(c: Cron, after: Date, zone: string): Date {
+  let from = after.getTime();
+  let off = zoneOffset(after, zone);
+  for (;;) {
+    const at = nextMatch(c, new Date(from + off)).getTime() - off;
+    if (zoneOffset(new Date(at), zone) === off) return new Date(at);
+    // The clock changes before that: go on from the change, a minute before to count it too.
+    let [same, other] = [from, at];
+    while (other - same > 1000) {
+      const mid = Math.floor((same + other) / 2);
+      if (zoneOffset(new Date(mid), zone) === off) same = mid;
+      else other = mid;
+    }
+    from = Math.floor(other / 60_000) * 60_000 - 60_000;
+    off = zoneOffset(new Date(other), zone);
+  }
+}
+
+/** The first matching minute strictly after `after`, both read by their UTC parts. */
+function nextMatch(c: Cron, after: Date): Date {
   const d = new Date(after.getTime());
   d.setUTCSeconds(0, 0);
   d.setUTCMinutes(d.getUTCMinutes() + 1);

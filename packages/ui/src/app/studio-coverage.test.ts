@@ -249,6 +249,7 @@ describe('text forms in the studio (faz-21/05)', () => {
     expect(
       typed([...APP_SETTINGS, ...COMPANY_SETTINGS], APP_TEXT_FORMS, [
         'description',
+        'timezone', // a list
         'offline',
         'keep_deleted',
         'name',

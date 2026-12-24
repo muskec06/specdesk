@@ -56,6 +56,7 @@ export function schemaSummary(): string {
     'specdesk spec v0 (* = required)',
     'layout: <app>/app.yaml, <app>/objects/<object>.yaml (file name = object name)',
     `app.yaml: ${keys(appSchema)}`,
+    'app.yaml timezone: Europe/Istanbul (clock of days, hours, cron; default UTC)',
     'app.yaml keep_deleted: <days until deleted records go; default never>',
     'app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks}}; no links, tables, unique',
     'app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)',
@@ -116,7 +117,7 @@ export function workflowSummary(): string {
     '  notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped',
     '  hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition',
     'run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers',
-    'app.yaml jobs: {<name>: {cron: "m h dom mon dow" (UTC), hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant',
+    'app.yaml jobs: {<name>: {cron: "m h dom mon dow", hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant',
     'example: approve: {from: pending, to: approved, roles: [approver], if: total > 0, set: {approved_by: $user, approved_at: now()}}',
   ].join('\n');
 }

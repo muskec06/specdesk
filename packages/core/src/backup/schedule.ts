@@ -73,6 +73,7 @@ export function scheduledBackup(db: Db, model: SpecModel, o: ScheduledBackupOpti
   return {
     name: BACKUP_JOB,
     cron: o.cron,
+    utc: true,
     async run(now) {
       const r = await writeBackup(db, model, o, now);
       o.onDone?.(r.file, r.summary, r.removed);

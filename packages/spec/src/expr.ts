@@ -4,6 +4,7 @@
  * tokenizer → parser (AST) → static checker → evaluator. Browser-safe, never `eval`.
  * Numbers are exact decimals (scaled BigInt); dates are ISO text.
  */
+import { dayStart, localDate } from './zone.js';
 
 // ---- AST ----
 
@@ -566,6 +567,8 @@ export interface ExprEnv {
   get(name: string): unknown;
   rows(table: string): Record<string, unknown>[];
   now: Date;
+  /** Time zone of `today()` and of a date's midnight; default UTC. */
+  timezone?: string | undefined;
   /** The child row an aggregate is reading (`table.field` refs). */
   row?: Record<string, unknown>;
 }
@@ -687,11 +690,15 @@ function call(e: Extract<Expr, { k: 'call' }>, env: ExprEnv): Value {
     case 'if':
       return truthy(evaluate(a!, env)) ? evaluate(b!, env) : evaluate(c!, env);
     case 'today':
-      return env.now.toISOString().slice(0, 10);
+      return localDate(env.now, env.timezone);
     case 'hours_between': {
-      // From a to b, negative when b is earlier; a date counts from midnight UTC (D-200).
+      // From a to b, negative when b is earlier; a date counts from its midnight in the app (D-200, D-240).
       const [from, to] = [evaluate(a!, env), evaluate(b!, env)].map((v) =>
-        typeof v === 'string' ? Date.parse(v) : NaN,
+        typeof v !== 'string'
+          ? NaN
+          : /^\d{4}-\d{2}-\d{2}$/.test(v)
+            ? dayStart(v, env.timezone).getTime()
+            : Date.parse(v),
       );
       if (Number.isNaN(from!) || Number.isNaN(to!)) return null;
       return arith('/', { n: BigInt(to! - from!), s: 0 }, { n: 3_600_000n, s: 0 });

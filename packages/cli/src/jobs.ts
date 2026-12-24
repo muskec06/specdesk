@@ -10,7 +10,7 @@ import {
   sql,
   type Db,
 } from '@specdesk/core';
-import { formatDiagnostic, loadSpecDir, nextRun, parseCron } from '@specdesk/spec';
+import { formatDiagnostic, loadSpecDir, nextRun, parseCron, zonedIso } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 
 export const JOBS_USAGE = [
@@ -58,6 +58,7 @@ export async function jobsCommand(
     return { code: 1, stdout: lines.join('\n'), stderr: '' };
   }
   const jobs = model.app.jobs ?? [];
+  const zone = model.app.timezone;
   const db: Db | undefined = !hasDb
     ? undefined
     : parsed.values.pglite !== undefined
@@ -69,7 +70,7 @@ export async function jobsCommand(
       if (!jobs.length) return { code: 0, stdout: `${model.app.name}: no jobs`, stderr: '' };
       const lines: string[] = [];
       for (const j of jobs) {
-        let line = `${j.name}  ${j.cron}  ${j.hook}  next ${nextRun(parseCron(j.cron), now()).toISOString()}`;
+        let line = `${j.name}  ${j.cron}  ${j.hook}  next ${zonedIso(nextRun(parseCron(j.cron), now(), zone), zone)}`;
         if (db) {
           const [last] = await db.query<{ started_at: string; status: string; n: number }>(sql`
             SELECT max(started_at)::text AS started_at,

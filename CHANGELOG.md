@@ -261,6 +261,13 @@ Phase 21 (everyday records):
 - Agents: the hint for a form whose role may do more than create (FM004) names the lines to write;
   the guide lists the route of public forms.
 
+Phase 22 (time and structure):
+
+- **`timezone: Europe/Istanbul` in app.yaml**: `today`, `$today`, periods of reports, dates in record
+  names, reminders, report emails and the `cron` of jobs follow that clock, summer time included;
+  CSV exports show its hours with the offset. Without it nothing changes; the API and the
+  database stay UTC. Hooks and jobs have `ctx.today`, the date in the app.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

@@ -5,9 +5,10 @@
  *
  * Besides literals a value can be dynamic (D-194): `$user` (the acting user) on links to user,
  * `$now` on datetimes and `$today` on dates and datetimes, both with an offset in hours, days
- * or weeks (`$now-4h`, `$today+7d`; UTC). A link field's own filter also takes `{field}`: the
+ * or weeks (`$now-4h`, `$today+7d`; days of the app's time zone). A link field's own filter also takes `{field}`: the
  * value of that field in the record being edited.
  */
+import { dayStart, localDate, shiftDate } from './zone.js';
 import type { ObjectDef } from './model.js';
 import type { FieldType } from './schema.js';
 
@@ -29,6 +30,8 @@ export type FilterOp = (typeof FILTER_OPS)[number];
 export interface FilterContext {
   userId?: string | undefined;
   now?: Date | undefined;
+  /** Time zone of `$today`; default UTC. */
+  timezone?: string | undefined;
 }
 
 /** What a filter needs to know about a field (`to` for links). */
@@ -81,11 +84,15 @@ export function resolveValue(
   if (f.type !== 'date' && f.type !== 'datetime') return raw;
   const p = timeParts(raw);
   if (!p || (f.type === 'date' && (p.base === 'now' || p.unit === 'h'))) return undefined;
-  const now = (ctx.now ?? new Date()).getTime();
-  const start = p.base === 'now' ? now : Math.floor(now / UNIT_MS.d) * UNIT_MS.d;
+  const now = ctx.now ?? new Date();
   const off = p.unit ? (p.sign === '-' ? -1 : 1) * p.n! * UNIT_MS[p.unit] : 0;
-  const iso = new Date(start + off).toISOString();
-  return f.type === 'date' ? iso.slice(0, 10) : iso;
+  const iso = (start: Date, ms: number) => new Date(start.getTime() + ms).toISOString();
+  if (p.base === 'now') return iso(now, off);
+  const today = localDate(now, ctx.timezone);
+  if (p.unit === 'h') return iso(dayStart(today, ctx.timezone), off);
+  // Days of the calendar: one with a clock change is not 24 hours long.
+  const day = shiftDate(today, off / UNIT_MS.d);
+  return f.type === 'date' ? day : iso(dayStart(day, ctx.timezone), 0);
 }
 
 /** Converts query text to the field's value type; undefined when invalid. */
@@ -234,6 +241,7 @@ export function resolveFilter(
   ctx: FilterContext,
 ): URLSearchParams {
   const out = new URLSearchParams();
+  const at = { timezone: def.timezone, ...ctx };
   for (const [k, v] of params) {
     const name = TERM.exec(k)?.[1];
     const f = name ? filterField(def, name) : undefined;
@@ -242,7 +250,7 @@ export function resolveFilter(
       f && v.includes('$')
         ? v
             .split(',')
-            .map((x) => resolveValue(f, x, ctx) ?? x)
+            .map((x) => resolveValue(f, x, at) ?? x)
             .join(',')
         : v,
     );

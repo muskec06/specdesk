@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { ObjectDef, SpecModel } from '@specdesk/spec';
+import { localDate, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { SystemJob } from '../jobs/runner.js';
@@ -278,7 +278,7 @@ export type Assignments = ReturnType<typeof createAssignments>;
 export const REMINDER_JOB = 'sd:assignment-reminders';
 
 /**
- * Notifies each open assignment past its due date once (due date before `now`'s UTC day);
+ * Notifies each open assignment past its due date once (due date before today in the app);
  * returns how many were reminded. Records that are gone, or that the assignee may not read any
  * more, are skipped.
  */
@@ -289,7 +289,7 @@ export async function remindOverdue(
   notifier: Notifier = createNotifier(),
 ): Promise<number> {
   const app = model.app.name;
-  const today = now.toISOString().slice(0, 10);
+  const today = localDate(now, model.app.timezone);
   const due = await db.query<{
     id: string;
     tenant_id: string;
@@ -332,7 +332,7 @@ export async function remindOverdue(
   return n;
 }
 
-/** The daily system job that sends overdue reminders (06:00 UTC by default). */
+/** The daily system job that sends overdue reminders (06:00 by default). */
 export function assignmentReminders(
   db: Db,
   model: SpecModel,

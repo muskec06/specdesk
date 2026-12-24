@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-time-zone
+**Next step:** 01a-time-zone-server
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-23-faz-21-faz-sonu.md](reports/2026-12-23-faz-21-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
@@ -40,7 +40,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-time-zone](steps/faz-22/01-time-zone.md) | pending | |
+| [01a-time-zone-server](steps/faz-22/01a-time-zone-server.md) | pending | |
+| [01b-time-zone-screens](steps/faz-22/01b-time-zone-screens.md) | pending | |
 | [02-studio-look](steps/faz-22/02-studio-look.md) | pending | |
 | [03-real-preview](steps/faz-22/03-real-preview.md) | pending | |
 | [04-tree-view](steps/faz-22/04-tree-view.md) | pending | |

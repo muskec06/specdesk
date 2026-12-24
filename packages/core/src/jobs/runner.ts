@@ -5,7 +5,7 @@
  * calls the hook once per tenant, each in its own transaction, retried once on failure, and
  * logs one sd_core.job_runs row per tenant.
  */
-import { nextRun, parseCron, type JobDef, type SpecModel } from '@specdesk/spec';
+import { localDate, nextRun, parseCron, type JobDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { Trace } from '../db/trace.js';
@@ -18,8 +18,10 @@ import { createNotifier, membersWithRole, type Notifier } from '../notify/notify
 
 export interface JobContext {
   tenantId: string;
-  /** The scheduled time of this run (UTC). */
+  /** When this run started. */
   now: Date;
+  /** The date then in the app's time zone (YYYY-MM-DD). */
+  today: string;
   job: string;
   /** Full access, in the run's transaction. */
   records: HookRecords;
@@ -61,6 +63,8 @@ export interface SystemJob {
   /** Row name in sd_core.jobs; prefixed `sd:` so it never meets an app job. */
   name: string;
   cron: string;
+  /** `cron` is in UTC, not on the app's clock. */
+  utc?: boolean;
   run(now: Date): Promise<void>;
 }
 
@@ -89,6 +93,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
   const owner = o.owner ?? uuidv7();
   const leaseMs = o.leaseMs ?? 10 * 60_000;
   const app = o.model.app.name;
+  const zone = o.model.app.timezone;
   const notifier = o.notifier ?? createNotifier();
   const trace: Trace = o.trace ?? ((_name, _attributes, run) => run());
   const defs = new Map((o.model.app.jobs ?? []).map((j) => [j.name, j]));
@@ -109,6 +114,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
       const jobCtx: JobContext = {
         tenantId,
         now,
+        today: localDate(now, zone),
         job: def.name,
         records,
         notify: (to, title, record) =>
@@ -213,15 +219,22 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
     return [run];
   }
 
-  const scheduled: { name: string; cron: string; exec: (now: Date) => Promise<JobRun[]> }[] = [
+  const scheduled: {
+    name: string;
+    cron: string;
+    zone?: string | undefined;
+    exec: (now: Date) => Promise<JobRun[]>;
+  }[] = [
     ...[...defs.values()].map((def) => ({
       name: def.name,
       cron: def.cron,
+      zone,
       exec: (now: Date) => runFor(def, now),
     })),
     ...(o.system ?? []).map((job) => ({
       name: job.name,
       cron: job.cron,
+      zone: job.utc ? undefined : zone,
       exec: (now: Date) => runSystem(job, now),
     })),
   ];
@@ -231,9 +244,12 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
     const out: JobRun[] = [];
     for (const def of scheduled) {
       const cron = parseCron(def.cron);
+      const next = nextRun(cron, now, def.zone).toISOString();
+      // Another zone is another schedule.
+      const schedule = def.zone ? `${def.cron} ${def.zone}` : def.cron;
       // A new or rescheduled job starts from its next run after now.
       await o.db.query(sql`INSERT INTO sd_core.jobs (app, name, cron, next_run_at)
-        VALUES (${app}, ${def.name}, ${def.cron}, ${nextRun(cron, now).toISOString()})
+        VALUES (${app}, ${def.name}, ${schedule}, ${next})
         ON CONFLICT (app, name) DO UPDATE SET cron = excluded.cron,
           next_run_at = CASE WHEN sd_core.jobs.cron = excluded.cron
             THEN sd_core.jobs.next_run_at ELSE excluded.next_run_at END`);
@@ -247,8 +263,7 @@ export function createJobRunner(o: JobRunnerOptions): JobRunner {
       try {
         out.push(...(await def.exec(now)));
       } finally {
-        await o.db
-          .query(sql`UPDATE sd_core.jobs SET next_run_at = ${nextRun(cron, now).toISOString()},
+        await o.db.query(sql`UPDATE sd_core.jobs SET next_run_at = ${next},
             last_run_at = ${now.toISOString()}, lease_owner = NULL, lease_until = NULL
           WHERE app = ${app} AND name = ${def.name} AND lease_owner = ${owner}`);
       }

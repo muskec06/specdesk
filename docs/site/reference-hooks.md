@@ -23,6 +23,8 @@ export interface HookContext {
   userId?: string;
   roles?: string[];
   now: Date;
+  /** The date at `now` in the app's time zone (YYYY-MM-DD). */
+  today: string;
   object: string;
   /** 'transition' for a workflow transition hook (then `transition` names it). */
   event: HookEvent | 'transition';
@@ -81,8 +83,10 @@ export interface AttachPdfOptions {
 ```ts
 export interface JobContext {
   tenantId: string;
-  /** The scheduled time of this run (UTC). */
+  /** When this run started. */
   now: Date;
+  /** The date then in the app's time zone (YYYY-MM-DD). */
+  today: string;
   job: string;
   /** Full access, in the run's transaction. */
   records: HookRecords;

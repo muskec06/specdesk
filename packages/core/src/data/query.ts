@@ -118,6 +118,7 @@ export function parseQuery(
   const issues: QueryIssue[] = [];
   const where: Condition[] = [];
   const query: ListQuery = {};
+  const at = { timezone: object.timezone, ...ctx };
   const issue = (target: string, code: QueryCode, message: string, hint?: string): void => {
     issues.push({ target, code, message, hint: hint ?? QUERY_CODES[code].hint });
   };
@@ -189,7 +190,7 @@ export function parseQuery(
       issue(key, problem.kind === 'op' ? 'QL003' : 'QL004', problem.message, problem.hint);
       continue;
     }
-    const value = (text: string): Scalar => filterValue(field, text, ctx)!;
+    const value = (text: string): Scalar => filterValue(field, text, at)!;
     switch (op as FilterOp) {
       case 'null':
         where.push({ field: name, op: 'null', value: raw === 'true' });

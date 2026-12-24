@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { ObjectDef } from '@specdesk/spec';
+import { wallClock, type ObjectDef } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { ValidationError } from './validate.js';
@@ -28,7 +28,7 @@ function datePart(token: string, now: Date): string | undefined {
 
 /**
  * Renders a naming pattern such as "PO-{YYYY}-{#####}".
- * Dates are UTC; `{field}` takes the field value; the counter key is the pattern with
+ * Dates are those of the app's time zone (else UTC); `{field}` takes the field value; the counter key is the pattern with
  * every other token filled in, so "{YYYY}" restarts the counter each year.
  */
 export async function renderName(
@@ -38,12 +38,13 @@ export async function renderName(
   now: Date,
   next: NextValue,
 ): Promise<string> {
+  const day = wallClock(now, object.timezone);
   const missing: string[] = [];
   const fill = (withCounter: string | undefined): string =>
     pattern.replace(TOKEN, (_m, token: string) => {
       if (COUNTER.test(token))
         return withCounter === undefined ? `{${token}}` : withCounter.padStart(token.length, '0');
-      const d = datePart(token, now);
+      const d = datePart(token, day);
       if (d !== undefined) return d;
       const v = values[token];
       if (v === undefined || v === null || v === '') {

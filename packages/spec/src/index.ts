@@ -55,6 +55,7 @@ export {
 export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';
 export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
 export { defaultValue } from './defaults.js';
+export * from './zone.js';
 export * from './expr.js';
 export * from './compute.js';
 export {

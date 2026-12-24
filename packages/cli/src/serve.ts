@@ -26,6 +26,7 @@ import {
   drainWebhooks,
   assignmentReminders,
   purgeJob,
+  alignReportMails,
   reportMailsJob,
   createNotifier,
   emailOutboxChannel,
@@ -278,7 +279,7 @@ export async function serveCommand(
         ? [
             reportMailsJob(
               workDb,
-              model.app.name,
+              model.app,
               reportBuilder(workDb, () => served),
             ),
           ]
@@ -298,6 +299,7 @@ export async function serveCommand(
         : []),
     ],
   });
+  if (config.mail) await alignReportMails(db, model.app);
   runner.start();
   // Notification emails (faz-11/01): queued in the outbox, sent by every serve process.
   const sender = config.mail ? smtpSender(config.mail) : undefined;

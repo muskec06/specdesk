@@ -1166,6 +1166,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       const wf = canonicalWorkflow(o);
       if (wf) def.workflow = wf;
       if (o.def.naming !== undefined) def.naming = o.def.naming;
+      if (app.timezone !== undefined && app.timezone !== 'UTC') def.timezone = app.timezone;
       if (o.def.title_field !== undefined) def.title_field = o.def.title_field;
       if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;
       if (o.def.comments === false) def.comments = false;
@@ -1177,6 +1178,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
   if (app.description !== undefined) appDef.description = app.description;
   if (app.use !== undefined) appDef.use = [...app.use];
   if (app.currency !== undefined) appDef.currency = app.currency;
+  if (app.timezone !== undefined && app.timezone !== 'UTC') appDef.timezone = app.timezone;
   if (app.languages !== undefined) appDef.languages = [...app.languages];
   if (app.company) {
     const { name: company, address, logo } = app.company;

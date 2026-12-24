@@ -62,6 +62,7 @@ function meets(
   ctx: FilterContext,
 ): boolean {
   const terms = filterTerms(where);
+  const at = { timezone: object.timezone, ...ctx };
   return (
     terms.length > 0 &&
     terms.every((t) => {
@@ -78,7 +79,7 @@ function meets(
           t.value.split(',').some((x) => (raw as unknown[]).includes(x))
         );
       const same = (x: string) => {
-        const want = filterValue(f, x, ctx);
+        const want = filterValue(f, x, at);
         if (want === undefined) return undefined;
         return empty ? NaN : order(f.type, raw, want);
       };

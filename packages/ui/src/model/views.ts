@@ -705,11 +705,12 @@ export function fmtOf(
   o: ViewOptions,
   titles: Map<string, string>,
 ): FormatOptions {
+  const zone = o.timeZone ?? model.app.timezone;
   return {
     lang: o.lang,
     titles,
     ...(model.app.currency ? { currency: model.app.currency } : {}),
-    ...(o.timeZone ? { timeZone: o.timeZone } : {}),
+    ...(zone ? { timeZone: zone } : {}),
   };
 }
 

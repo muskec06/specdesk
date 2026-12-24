@@ -66,6 +66,8 @@ export interface ObjectDef {
   description?: string;
   icon?: IconName;
   naming?: string;
+  /** The app's time zone, here too so that a rule or a formula of a record needs only its object. */
+  timezone?: string;
   title_field?: string;
   renamed_from?: string;
   fields: Field[];
@@ -128,6 +130,8 @@ export interface AppDef {
   /** app.yaml `use` entries as written (D-125). */
   use?: string[];
   currency?: string;
+  /** Whose days, months and hours the app uses; unset = UTC (D-240). */
+  timezone?: string;
   /** Declared languages, first = default (D-115). */
   languages?: string[];
   /** Company shown on print formats (D-111). */

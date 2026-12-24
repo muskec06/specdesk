@@ -4,7 +4,7 @@
  * Every morning a system job builds the due ones with the rights the person has then and
  * queues them in the outbox. What a report looks like as an email is given in (`build`).
  */
-import { nextRun, parseCron } from '@specdesk/spec';
+import { nextRun, parseCron, type AppDef } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { Ctx } from '../data/records.js';
@@ -16,8 +16,10 @@ export const REPORT_MAILS_JOB = 'sd:report-mails';
 /** Report emails one person can have. */
 export const REPORT_MAILS_MAX = 20;
 
-/** When each kind goes out (UTC): every day, on Mondays, on the first of the month. */
+/** When each kind goes out, on the app's clock: every day, on Mondays, on the first of the month. */
 const CRON = { day: '0 5 * * *', week: '0 5 * * 1', month: '0 5 1 * *' } as const;
+/** What it needs of an app. */
+type AppRef = Pick<AppDef, 'name' | 'timezone'>;
 export type ReportEvery = keyof typeof CRON;
 export const REPORT_EVERY = Object.keys(CRON) as ReportEvery[];
 
@@ -39,12 +41,16 @@ export type ReportMail = ReportMailInput & {
   problem: string | null;
 };
 
-const following = (every: ReportEvery, now: Date) =>
-  nextRun(parseCron(CRON[every]), now).toISOString();
+const following = (every: ReportEvery, now: Date, zone?: string) =>
+  nextRun(parseCron(CRON[every]), now, zone).toISOString();
 const COLS = sql`id, object, view, query, every, skip_empty, next_run_at, last_sent_at, problem`;
 
 /** A person's own report emails. The caller checks that the report can be read. */
-export function createReportMails(db: Db, app: string, clock: () => Date = () => new Date()) {
+export function createReportMails(
+  db: Db,
+  { name: app, timezone }: AppRef,
+  clock: () => Date = () => new Date(),
+) {
   const mine = (ctx: Ctx) => sql`tenant_id = ${ctx.tenantId} AND user_id = ${ctx.userId ?? null}
     AND app = ${app}`;
   return {
@@ -59,7 +65,7 @@ export function createReportMails(db: Db, app: string, clock: () => Date = () =>
         // One at a time per person, so the limit holds.
         await tx.query(sql`SELECT 1 FROM sd_core.memberships
           WHERE tenant_id = ${ctx.tenantId} AND user_id = ${ctx.userId!} FOR UPDATE`);
-        const next = following(i.every, clock());
+        const next = following(i.every, clock(), timezone);
         const [changed] = await tx.query<ReportMail>(sql`UPDATE sd_core.report_mails
           SET every = ${i.every}, skip_empty = ${i.skip_empty}, next_run_at = ${next}, problem = NULL
           WHERE ${mine(ctx)} AND object = ${i.object} AND view = ${i.view} AND query = ${i.query}
@@ -99,6 +105,23 @@ export type BuildReport = (
   now: Date,
 ) => Promise<BuiltReport>;
 
+/**
+ * Moves report emails that wait to the clock of the app's time zone, for when it changed
+ * (at the start of a server). Those already due stay due.
+ */
+export async function alignReportMails(
+  db: Db,
+  { name, timezone }: AppRef,
+  now: Date = new Date(),
+): Promise<void> {
+  for (const every of REPORT_EVERY) {
+    const next = following(every, now, timezone);
+    await db.query(sql`UPDATE sd_core.report_mails SET next_run_at = ${next}
+      WHERE app = ${name} AND every = ${every} AND next_run_at > ${now.toISOString()}
+        AND next_run_at <> ${next}`);
+  }
+}
+
 type Due = ReportMail & {
   tenant_id: string;
   user_id: string;
@@ -116,7 +139,7 @@ type Due = ReportMail & {
  */
 export async function queueReportMails(
   db: Db,
-  app: string,
+  { name: app, timezone }: AppRef,
   build: BuildReport,
   now: Date,
 ): Promise<number> {
@@ -135,7 +158,7 @@ export async function queueReportMails(
       const mail = built && !('problem' in built) && !(built.empty && r.skip_empty) ? built : null;
       await db.transaction(async (tx) => {
         const [mine] = await tx.query(sql`UPDATE sd_core.report_mails
-          SET next_run_at = ${following(r.every, now)}, problem = ${problem},
+          SET next_run_at = ${following(r.every, now, timezone)}, problem = ${problem},
             last_sent_at = ${mail ? now.toISOString() : r.last_sent_at}
           WHERE id = ${r.id} AND next_run_at <= ${now.toISOString()} RETURNING id`);
         if (!mine || !mail) return;
@@ -155,8 +178,8 @@ export async function queueReportMails(
   return queued;
 }
 
-/** The daily job (05:00 UTC); only with a mail server. */
-export function reportMailsJob(db: Db, app: string, build: BuildReport): SystemJob {
+/** The daily job (05:00); only with a mail server. */
+export function reportMailsJob(db: Db, app: AppRef, build: BuildReport): SystemJob {
   return {
     name: REPORT_MAILS_JOB,
     cron: CRON.day,
