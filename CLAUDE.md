@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 24 — Süreler ve onaylar (Excel dosyaları, tarihten hatırlatma, birden çok kişinin onayı ve vekil, çevrimdışı taslak, takvim akışı).
+Faz 25 — Taşınma (Excel dosyaları, sütun eşlemeli ve geri alınabilir içe aktarma, tablodan uygulama, kurumun kendi bilgileri, kaydı dışarı gönderme).
