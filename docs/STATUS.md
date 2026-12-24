@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-currencies
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02b-currencies-in-use
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-24-faz-22-faz-sonu.md](reports/2026-12-24-faz-22-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22
 
@@ -42,13 +42,22 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-room-and-leftovers](steps/faz-23/01-room-and-leftovers.md) | done | 1901db5 |
-| [02-currencies](steps/faz-23/02-currencies.md) | pending | |
+| [02a-currencies](steps/faz-23/02a-currencies.md) | done | c1ef48e |
+| [02b-currencies-in-use](steps/faz-23/02b-currencies-in-use.md) | pending | |
 | [03-recurring-records](steps/faz-23/03-recurring-records.md) | pending | |
 | [04-excel-files](steps/faz-23/04-excel-files.md) | pending | |
 | [05-correct-a-closed-record](steps/faz-23/05-correct-a-closed-record.md) | pending | |
 | [06-phase-23-close](steps/faz-23/06-phase-23-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-23/02a — done (c1ef48e)
+
+- Has: app.yaml `currencies` + `rates`, object `currency: { field, date }`, money `currency: app` (SD050); `Field.currency_field`, `currencyOf` and `inAppCurrency` in spec currency.ts; `rateOf` in core records.ts (`aggregate` converts, DA016 names the record without a rate); `formatValue(field, value, fmt, record)` and `measured` in ui format.ts, `note` on reports and tiles
+- Next step uses: PLANNED in studio-coverage.test.ts (four keys), board.ts (`mixed`), sample.ts (needs rates), activity.ts `valueText` (no record there: amounts without a sign)
+- Run: `npx vitest run packages/cli/src/currencies.test.ts packages/spec/src/currency.test.ts`
+- Decision: D-248 (currency set per object, rates are ordinary records); step split into 02a/02b; `specdesk schema` may be 3740 characters
+- Open: 50k records over 3.6k rates take 0.8 s to sum; a missing rate shows as a code line on the screen (02b); no example uses it yet
 
 ### faz-23/01 — done (1901db5)
 
@@ -65,14 +74,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
 - Decision: D-245 (Phase 23: currencies, recurring records, Excel files, correcting closed records)
 - Open: an example in the schema must look like one (a run took `timezone: Europe/Istanbul` for the app's setting); real phone, captcha, penetration test, release answers → user
-
-### faz-22/05 — done (c0c1452)
-
-- Has: view type `gantt` (`GanttViewDef`), ui model/gantt.ts (`loadGanttView`, `movedBar`, `saveBar`, `ganttColumns`), app/gantt.tsx (a lazy chunk), `renderGantt`; `rangeQueries`, `toEvent`, `shiftDays` shared with the calendar; example `purchase_order/deliveries`
-- Next step uses: nothing of it; vitest.config.ts gives each run one temporary folder and removes it
-- Run: `node scripts/ui-gantt.mjs` (moves, a refused move, 500 bars; nightly), `npx vitest run packages/ui/src/app/gantt.test.tsx`
-- Decision: D-244; `specdesk schema views` may be 3080 characters now
-- Open: a tablet's finger scrolls, dates change on the form there; the line does not scroll by itself while a bar is drawn past its edge; app chunk 288 of 290 KB, so the next screen needs room first
 
 ## Tried and dropped
 - (none)

@@ -62,3 +62,11 @@
 - Run: `npx vitest run packages/core/src/data/tree.test.ts packages/ui/src/app/tree.test.tsx` (the first also nightly on PostgreSQL)
 - Decision: D-243; `specdesk schema views` may be 2990 characters now
 - Open: loops made before the view was added are missing in the tree (the list has them); app chunk 282 of 290 KB, studio 77 of 80 KB
+
+### faz-22/05 — done (c0c1452)
+
+- Has: view type `gantt` (`GanttViewDef`), ui model/gantt.ts (`loadGanttView`, `movedBar`, `saveBar`, `ganttColumns`), app/gantt.tsx (a lazy chunk), `renderGantt`; `rangeQueries`, `toEvent`, `shiftDays` shared with the calendar; example `purchase_order/deliveries`
+- Next step uses: nothing of it; vitest.config.ts gives each run one temporary folder and removes it
+- Run: `node scripts/ui-gantt.mjs` (moves, a refused move, 500 bars; nightly), `npx vitest run packages/ui/src/app/gantt.test.tsx`
+- Decision: D-244; `specdesk schema views` may be 3080 characters now
+- Open: a tablet's finger scrolls, dates change on the form there; the line does not scroll by itself while a bar is drawn past its edge; app chunk 288 of 290 KB, so the next screen needs room first
