@@ -56,6 +56,7 @@ export {
 export { computePlan, computeRows, computeTop, hasComputed, placesOf } from './compute.js';
 export {
   amendBlocker,
+  isLocked,
   isReplaced,
   transitionBlockers,
   transitionsFrom,

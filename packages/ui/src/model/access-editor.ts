@@ -98,6 +98,8 @@ export interface Workflow {
   field: string;
   initial: string;
   final: string[];
+  /** States whose records nobody changes (D-253). */
+  locked: string[];
   /** Closed records may be corrected; empty lists: not written (D-250). */
   amend?: { from: string[]; roles: string[] };
   transitions: Transition[];
@@ -168,6 +170,7 @@ export function workflowOf(
     field,
     initial: text(wf.get('initial', true)),
     final: list(wf.get('final', true)),
+    locked: list(wf.get('locked', true)),
     transitions,
     states,
   };
@@ -289,6 +292,13 @@ export function newWorkflowOps(
     // Only transitions change it (WF006).
     { at: `fields.${field}.readonly`, set: true },
   ];
+}
+
+export function lockedOps(wf: Workflow, locked: string[]): PatchOp[] {
+  const sorted = wf.states.filter((s) => locked.includes(s));
+  return sorted.length
+    ? [{ at: 'workflow.locked', set: sorted }]
+    : [{ at: 'workflow.locked', remove: true }];
 }
 
 export function finalOps(wf: Workflow, final: string[]): PatchOp[] {

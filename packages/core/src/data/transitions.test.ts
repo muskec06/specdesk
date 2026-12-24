@@ -177,7 +177,9 @@ describe('workflow transitions', () => {
       .catch((e: unknown) => e);
     expect(String(err)).toContain('purchase_order.notes PO002 not today');
     expect((await svc.get(buyer, 'purchase_order', po.id))!['status']).toBe('sent');
-    const fixed = await svc.update(buyer, 'purchase_order', po.id, { version: 4, notes: '' });
+    // Sent orders are locked for people (D-253), not for code of the app.
+    const code = { tenantId: buyer.tenantId };
+    const fixed = await svc.update(code, 'purchase_order', po.id, { version: 4, notes: '' });
     const done = await svc.transition(buyer, 'purchase_order', po.id, 'receive', fixed.version);
     expect(done).toMatchObject({ status: 'received', notes: 'received in full' });
     expect(seen.at(-1)).toBe('transition:receive:sent->received');

@@ -99,6 +99,8 @@ export interface Workflow {
   field: string;
   initial: string;
   final: string[];
+  /** States whose records nobody changes or deletes (D-253). */
+  locked?: string[];
   /** In spec order (the order of the buttons). */
   transitions: Transition[];
   amend?: AmendRule;

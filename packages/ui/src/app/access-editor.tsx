@@ -13,6 +13,7 @@ import {
   finalOps,
   finalStates,
   initialOps,
+  lockedOps,
   newWorkflowOps,
   permissionOps,
   permissionRows,
@@ -199,6 +200,16 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
                   ))}
                 </div>
               </div>
+            </div>
+            <div className="flex flex-col items-start gap-1" title={t('studio.locked.hint', lang)}>
+              <span className={HEAD}>{t('studio.locked', lang)}</span>
+              <Picks
+                name={t('studio.locked', lang)}
+                prefix={`${t('studio.locked', lang)} `}
+                options={wf.states.map((s) => ({ value: s, label: s }))}
+                value={wf.locked}
+                onChange={(x) => d.add(lockedOps(wf, x))}
+              />
             </div>
             <div
               role="group"

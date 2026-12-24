@@ -66,6 +66,13 @@ const empty = (v: unknown) =>
 /** A corrected record took this one's place (D-250). */
 export const isReplaced = (doc: Record<string, unknown>): boolean => !empty(doc['replaced_by']);
 
+/** Its state lets nobody change or delete it (D-253). */
+export function isLocked(def: ObjectDef, doc: Record<string, unknown>): boolean {
+  const wf = def.workflow;
+  const state = wf && doc[wf.field];
+  return typeof state === 'string' && !!wf?.locked?.includes(state);
+}
+
 const REPLACED: Blocker = { kind: 'state', message: 'a corrected record replaced this one' };
 
 /** What stops `actor` from replacing `doc` with a corrected record (D-250); undefined = nothing. */

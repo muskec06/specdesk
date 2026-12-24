@@ -112,6 +112,7 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
   const initial = initialOf(o, states);
   unknown(initial, [...WF, wf.initial === undefined ? 'field' : 'initial']);
   wf.final?.forEach((s, i) => unknown(s, [...WF, 'final', i]));
+  wf.locked?.forEach((s, i) => unknown(s, [...WF, 'locked', i]));
   const final = new Set(finalOf(o, states));
   const byName = new Map(o.fields.map((f) => [f.name, f]));
   const wfScope: ExprScope = {
@@ -289,6 +290,7 @@ export function canonicalWorkflow(o: ParsedObject): Workflow | undefined {
   const initial = initialOf(o, states);
   const final = finalOf(o, states);
   const out: Workflow = { field: wf.field, initial, final, transitions };
+  if (wf.locked) out.locked = wf.locked;
   if (wf.amend)
     out.amend = {
       from:

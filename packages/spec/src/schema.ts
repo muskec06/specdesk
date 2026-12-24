@@ -285,6 +285,8 @@ export const workflowSchema = z.strictObject({
   initial: name.optional(),
   /** States with no way out; omitted = states without outgoing transitions. */
   final: z.array(name).optional(),
+  /** States whose records nobody changes or deletes (D-253); transitions and corrections go on. */
+  locked: z.array(name).min(1).optional(),
   transitions: z.record(name, transitionSchema),
   /**
    * A record that went on may be replaced by a corrected one (D-250): from which states

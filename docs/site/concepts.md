@@ -201,6 +201,20 @@ workflow:
 
 Transitions appear as buttons on the form, as API calls and as agent tools.
 
+### Locked states
+
+`locked` names the states whose records nobody changes or deletes, whatever their role:
+
+```yaml
+workflow:
+  field: status
+  locked: [approved, sent, received]
+```
+
+Transitions go on (one that asks for a field with `require` may bring its value), and so do corrections
+(`amend`) and comments. The API answers `409 DA019`. Hooks and other code of the app still write, for
+example the open amount of an invoice.
+
 ## Hooks
 
 Hooks are TypeScript functions in `hooks/<object>.ts`, bound by event

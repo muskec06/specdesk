@@ -230,6 +230,9 @@ const en = {
   'studio.reminders.before': 'days before',
   'studio.reminders.after': 'days after',
   'studio.reminders.where': 'Only records where',
+  'studio.locked': 'Locked in',
+  'studio.locked.hint':
+    'Nobody changes or deletes a record in these states; it can still move on, be corrected and be commented on.',
   'studio.amend': 'Closed records can be corrected',
   'studio.amend.hint': 'A corrected copy takes the place of the record and starts over',
   'studio.amend.from': 'Correct from',
@@ -631,6 +634,9 @@ const tr: Record<StudioKey, string> = {
   'studio.reminders.before': 'gün önce',
   'studio.reminders.after': 'gün sonra',
   'studio.reminders.where': 'Yalnız şu kayıtlar',
+  'studio.locked': 'Kilitli durumlar',
+  'studio.locked.hint':
+    'Bu durumdaki kaydı kimse değiştiremez veya silemez; ilerletmek, düzeltmek ve yorum yazmak sürer.',
   'studio.amend': 'Kapanmış kayıtlar düzeltilebilir',
   'studio.amend.hint': 'Düzeltilmiş bir kopya kaydın yerini alır ve baştan başlar',
   'studio.amend.from': 'Düzeltilebilir durum',

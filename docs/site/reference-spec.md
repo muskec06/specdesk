@@ -81,13 +81,13 @@ query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | 
 ## Workflows
 
 ```text
-object key workflow: field*, initial, final, transitions*, amend
+object key workflow: field*, initial, final, locked, transitions*, amend
   field: a readonly select; its options are the states
   initial: default = field default, else first option; final: default = states with no way out
   transitions: {<name>: {from*, to*, label, roles, if, require, set, hook, notify}}
   from: state | [states]; roles: default = roles with update permission
   amend: {from: states (default final), roles}: a corrected copy replaces a closed record, which runs no save hook then and leaves the reports
-  a state locks nothing: refuse changes in a before_save hook (prev, ctx.transition), not with permissions where, which hides the record
+  locked: [states]: nobody changes or deletes a record there (no hook needed); transitions, corrections and comments go on
   if: boolean expression; require: [fields] (table: a row); set: {field: expression}
   expressions: as computed, plus $user (acting user id) and now()
   notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped

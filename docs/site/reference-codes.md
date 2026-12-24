@@ -165,6 +165,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DA016 | no exchange rate | add the rate of that currency for that day or an earlier one |
 | DA017 | cannot be corrected | the object's workflow.amend says from which states and by whom |
 | DA018 | replaced record | work on the corrected record that took its place |
+| DA019 | locked record | workflow.locked names this state: run a transition out of it, or correct the record with '_amend' |
 
 ## IM — Import
 

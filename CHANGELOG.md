@@ -326,6 +326,9 @@ Phase 24 (deadlines and approvals):
   (`before: 30`, `where: status=active`), once per record and again when the date moves. Sent every
   morning, made up for a week after the server was down, only to people who may read the record, and
   with a section in the studio. Example: orders that did not arrive. Platform schema 17.
+- **Locked states**: `locked: [approved, sent]` under a workflow lets nobody change or delete a record
+  in those states (`409 DA019`); transitions, corrections, comments and code of the app go on. The form
+  says so, and the studio sets it. Example: purchase orders from their approval on.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

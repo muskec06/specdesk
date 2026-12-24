@@ -555,6 +555,8 @@ const en = {
   'amend.replaced': 'Replaced',
   'amend.without': 'Without replaced ones',
   'amend.only': 'Replaced ones only',
+  'form.locked':
+    'This record is locked in its state. It can move on or be corrected, but not edited.',
   'amend.replacedBy': 'Replaced by',
   'amend.replacedText': 'It can no longer be changed.',
   'amend.corrects': 'Corrects',
@@ -1163,6 +1165,8 @@ const tr: Record<MessageKey, string> = {
   'amend.replaced': 'Yerine yenisi geçti',
   'amend.without': 'Yerine yenisi geçenler hariç',
   'amend.only': 'Yalnız yerine yenisi geçenler',
+  'form.locked':
+    'Kayıt bu durumda kilitli: ilerletilebilir veya düzeltilebilir, ama değiştirilemez.',
   'amend.replacedBy': 'Yerine geçen kayıt:',
   'amend.replacedText': 'Artık değiştirilemez.',
   'amend.corrects': 'Düzelttiği kayıt:',

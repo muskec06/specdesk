@@ -127,6 +127,8 @@ export interface WriteOptions {
   now?: Date;
   /** Set by the workflow runtime: the only writer of the workflow field (D-073). */
   transition?: boolean;
+  /** Update of a locked record (D-253), by the transition that needs these values. */
+  unlock?: boolean;
   /** Set by the file service: the only writer of attachment fields besides `system` (D-103). */
   files?: boolean;
 }

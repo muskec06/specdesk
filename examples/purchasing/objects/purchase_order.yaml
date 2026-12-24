@@ -55,6 +55,8 @@ reminders:
 workflow:
   field: status
   final: [received, cancelled]
+  # What was approved is what is ordered.
+  locked: [approved, sent, received]
   # Something was wrong after it was approved: PO-2027-00012 is replaced by PO-2027-00012-1.
   amend: { from: [approved, sent, received], roles: [buyer] }
   transitions:

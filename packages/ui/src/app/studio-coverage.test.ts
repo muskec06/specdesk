@@ -80,7 +80,7 @@ const EDITED = new Set([
   ...under('object.reminders', REMINDER_SETTINGS),
   ...under('object.reminders.notify', ['to', 'title']),
   ...under('object.currency', CURRENCY_SETTINGS),
-  ...under('object.workflow', ['field', 'initial', 'final', 'transitions', 'amend']),
+  ...under('object.workflow', ['field', 'initial', 'final', 'locked', 'transitions', 'amend']),
   ...under('object.workflow.amend', ['from', 'roles']),
   ...under('object.workflow.transitions', [
     'from',

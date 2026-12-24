@@ -856,6 +856,14 @@ export function FormPage({
                   . {t('amend.replacedText', lang)}
                 </p>
               ) : null}
+              {vm.locked ? (
+                <p
+                  role="status"
+                  className="rounded-sd border border-border bg-surface-2 px-3 py-2 text-sm"
+                >
+                  {t('form.locked', lang)}
+                </p>
+              ) : null}
               {vm.corrects ? (
                 <p className="text-sm text-muted">
                   {t('amend.corrects', lang)}{' '}

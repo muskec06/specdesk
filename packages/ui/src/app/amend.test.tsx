@@ -57,6 +57,21 @@ it('makes the corrected record after asking, and each shows the way to the other
     expect(screen.queryByRole('button', { name })).toBeNull();
 });
 
+it('shows a record that is locked in its state, and still moves it on (D-253)', async () => {
+  const src = source(['buyer'], order());
+  render(<App source={src} initialPath="/purchase_order/o1" />);
+  expect(await screen.findByText(/locked in its state/)).toBeTruthy();
+  for (const name of ['Save', 'Edit', 'Delete'])
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Send to supplier' })).toBeTruthy();
+  const vm = await loadFormView(src, model, 'purchase_order', 'o1', {
+    lang: 'en',
+    roles: ['buyer'],
+  });
+  expect(vm!.fields.filter((f) => !f.readonly)).toEqual([]);
+  expect(renderForm(vm!)).toContain('locked: only transitions and corrections');
+});
+
 it('is offered to the roles and in the states of the spec only', async () => {
   const at = async (roles: string[], doc: DocLike) =>
     renderForm(
@@ -67,8 +82,8 @@ it('is offered to the roles and in the states of the spec only', async () => {
     )
       .split('\n')
       .find((l) => l.startsWith('actions:'));
-  expect(await at(['buyer'], order())).toBe('actions: save, delete, copy, correct');
-  expect(await at(['approver'], order())).toBe('actions: save');
+  expect(await at(['buyer'], order())).toBe('actions: (read only), copy, correct');
+  expect(await at(['approver'], order())).toBe('actions: (read only)');
   expect(await at(['buyer'], order({ status: 'draft' }))).not.toContain('correct');
   expect(await at(['buyer'], order({ status: 'cancelled' }))).not.toContain('correct');
 });

@@ -2,6 +2,7 @@
 import {
   amendBlocker,
   amendValues,
+  isLocked,
   isReplaced,
   transitionBlockers,
   transitionsFrom,
@@ -1159,6 +1160,16 @@ export function createRecordService(
   /** Records of the object may be replaced by corrected ones: it has the columns of D-250. */
   const amends = (o: ObjectInfo): boolean => o.def.workflow?.amend !== undefined;
 
+  /** DA019: the state of the record locks it (D-253). Trusted code, such as a hook, still writes. */
+  function refuseLocked(ctx: Ctx, o: ObjectInfo, doc: Record<string, unknown>): void {
+    if (ctx.roles && isLocked(o.def, doc))
+      throw new DataError(
+        o.def.name,
+        'DA019',
+        `locked in state '${String(doc[o.def.workflow!.field])}'`,
+      );
+  }
+
   /** DA018: the record can no longer be changed; names the one that took its place. */
   async function replacedError(tx: Db, ctx: Ctx, o: ObjectInfo, by: unknown): Promise<DataError> {
     const [r] = await tx.query<{ name: string }>(
@@ -1382,6 +1393,7 @@ export function createRecordService(
         const before = await read(tx, ctx, object, id, scope);
         if (before && isReplaced(before))
           throw await replacedError(tx, ctx, o, before['replaced_by']);
+        if (before && !opts.unlock) refuseLocked(ctx, o, before);
         await checkLinks(tx, ctx, o.def, checked, before, opts.now);
         const doc = await save(
           tx,
@@ -1416,9 +1428,18 @@ export function createRecordService(
       if (input && Object.keys(input).length)
         return db.transaction(async (tx) => {
           const inner = createRecordService(tx, model, opts);
-          const v = version ?? (await inner.get(ctx, object, id))?.version;
-          if (v === undefined) throw new DataError(object, 'DA003', `record ${id} not found`);
-          const saved = await inner.update(ctx, object, id, { ...input, version: v }, { now });
+          const before = await read(tx, ctx, object, id, scope);
+          if (!before) throw new DataError(object, 'DA003', `record ${id} not found`);
+          // Out of a locked state only with what this transition asks for.
+          if (!Object.keys(input).every((k) => t.require?.includes(k)))
+            refuseLocked(ctx, o, before);
+          const saved = await inner.update(
+            ctx,
+            object,
+            id,
+            { ...input, version: version ?? before.version },
+            { now, unlock: true },
+          );
           return inner.transition(ctx, object, id, name, saved.version, { now });
         });
       return db.transaction(async (tx) => {
@@ -1559,6 +1580,7 @@ export function createRecordService(
         if (done.length === 0)
           await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
         if (isReplaced(done[0]!)) throw await replacedError(tx, ctx, o, done[0]!['replaced_by']);
+        refuseLocked(ctx, o, done[0]!);
         await audit(tx, ctx, object, id, 'delete', undefined, undefined, undefined, done[0]);
         // The record this one corrected counts again.
         if (amends(o) && typeof done[0]!['amends'] === 'string')

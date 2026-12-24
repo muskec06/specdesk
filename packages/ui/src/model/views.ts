@@ -2,6 +2,7 @@
 import { clockValue } from './clock.js';
 import {
   amendBlocker,
+  isLocked,
   isReplaced,
   copyValues,
   access,
@@ -288,6 +289,8 @@ export interface FormViewModel {
   /** The record this one corrects, and the one that took its place. */
   corrects?: { name: string; href: string };
   replacedBy?: { name: string; href: string };
+  /** Its state lets nobody change it (D-253). */
+  locked?: boolean;
   /** Create mode: the record the values come from, and the fields it does not hand on. */
   copyOf?: CopyOrigin;
   /** Workflow transitions from the record's current state (edit mode, D-073). */
@@ -854,8 +857,9 @@ export function formView(
   const mine = (a: Access): boolean =>
     !!doc && allows(def, a, doc, { userId: o.userId, now: o.now });
   const replaced = !!doc && isReplaced(doc);
+  const locked = !!doc && !replaced && isLocked(def, doc);
   const canWrite = doc
-    ? !replaced && mine(access(def, o.roles, 'update'))
+    ? !replaced && !locked && mine(access(def, o.roles, 'update'))
     : can(def, o.roles, 'create');
   const issues = extra.issues ?? [];
   const used = new Set<ApiIssue>();
@@ -1006,7 +1010,7 @@ export function formView(
     fields: ordered,
     errors: issues.filter((i) => !used.has(i)).map((i) => `${i.target} ${i.code} ${i.message}`),
     canSave: canWrite,
-    canDelete: !replaced && mine(access(def, o.roles, 'delete')),
+    canDelete: !replaced && !locked && mine(access(def, o.roles, 'delete')),
   };
   if (doc) {
     vm.id = doc.id;
@@ -1024,6 +1028,7 @@ export function formView(
     const [corrects, replacedBy] = [other('amends'), other('replaced_by')];
     if (corrects) vm.corrects = corrects;
     if (replacedBy) vm.replacedBy = replacedBy;
+    if (locked) vm.locked = true;
     if (can(def, o.roles, 'create') && !amendBlocker(def, doc, { roles: o.roles }))
       vm.canAmend = true;
     if (def.workflow) {

@@ -116,7 +116,7 @@ export function workflowSummary(): string {
     `  transitions: {<name>: {${keys(transitionSchema)}}}`,
     '  from: state | [states]; roles: default = roles with update permission',
     '  amend: {from: states (default final), roles}: a corrected copy replaces a closed record, which runs no save hook then and leaves the reports',
-    '  a state locks nothing: refuse changes in a before_save hook (prev, ctx.transition), not with permissions where, which hides the record',
+    '  locked: [states]: nobody changes or deletes a record there (no hook needed); transitions, corrections and comments go on',
     '  if: boolean expression; require: [fields] (table: a row); set: {field: expression}',
     '  expressions: as computed, plus $user (acting user id) and now()',
     '  notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped',
@@ -130,7 +130,7 @@ export function workflowSummary(): string {
 /** What a hook function can call: `specdesk schema hooks` (faz-17/04c1). */
 export function hooksSummary(): string {
   return [
-    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), computed, fetch; schema workflow: states, corrected copies (amend)',
+    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), computed, fetch; schema workflow: states, records locked in a state (locked), corrected copies (amend)',
     'object key hooks: {before_save|after_save|before_delete|after_delete|after_restore: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
     "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",
     '  export function <name>(ctx: HookContext, doc: HookDoc, prev?: HookDoc): void | Promise<void>',

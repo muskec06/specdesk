@@ -134,6 +134,7 @@ export function renderForm(vm: FormViewModel): string {
     );
   if (vm.corrects) lines.push(`corrects ${vm.corrects.name}`);
   if (vm.replacedBy) lines.push(`replaced by ${vm.replacedBy.name}`);
+  if (vm.locked) lines.push('locked: only transitions and corrections');
   if (vm.assignments?.length)
     lines.push(
       `assigned: ${vm.assignments

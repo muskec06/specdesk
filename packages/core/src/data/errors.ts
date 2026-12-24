@@ -22,6 +22,10 @@ export const DATA_CODES = {
     title: 'replaced record',
     hint: 'work on the corrected record that took its place',
   },
+  DA019: {
+    title: 'locked record',
+    hint: "workflow.locked names this state: run a transition out of it, or correct the record with '_amend'",
+  },
   DA011: { title: 'value required', hint: 'give a value for the field' },
   DA012: {
     title: 'linked record not found',

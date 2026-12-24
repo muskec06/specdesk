@@ -74,6 +74,7 @@ function objectDetail(model: SpecModel, o: ObjectDef): string {
     lines.push(
       `reminder ${r.name}: ${r.before ?? r.after} days ${r.after === undefined ? 'before' : 'after'} ${r.date}${r.where ? ` where ${r.where}` : ''} -> ${r.notify.map((n) => n.to).join(', ')}`,
     );
+  if (o.workflow?.locked) lines.push(`locked in ${o.workflow.locked.join('|')}`);
   const amend = o.workflow?.amend;
   if (amend) lines.push(`amend from ${amend.from.join('|')} (${amend.roles.join(', ')})`);
   for (const v of (model.views ?? []).filter((x) => x.object === o.name))
