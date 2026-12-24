@@ -54,3 +54,11 @@
 - Run: `node scripts/ui-preview.mjs` (edit drawn before Save, roles, refused writes; nightly), `npx vitest run packages/ui/src/app/preview.test.tsx`
 - Decision: the frame draws at 1080 px, scaled to its card; one may walk inside it, a button leads back
 - Open: the preview stands below the settings, so a long page scrolls to it; a tab with an older service worker shows no preview until "Reload"; app chunk budget 280 of 290 KB, studio 77 of 80 KB
+
+### faz-22/04 — done (ecd4d03)
+
+- Has: view type `tree` (`TreeViewDef`; `Field.tree` set in load.ts), `checkTree` in records.ts (DV025), `ListQuery.tree` + `children`, `GET /<object>/_tree/<field>?under=`, ui model/tree.ts + app/tree.tsx, `renderTree`, example `warehouse/places`
+- Next step uses: places a view type is named in: spec views.ts, model.ts, field-access.ts, codes.ts, summary.ts; ui views.ts, view-editor.ts, studio-names.ts, i18n `studio.viewType.*`, screens.tsx; cli render.ts; studio-coverage.test.ts
+- Run: `npx vitest run packages/core/src/data/tree.test.ts packages/ui/src/app/tree.test.tsx` (the first also nightly on PostgreSQL)
+- Decision: D-243; `specdesk schema views` may be 2990 characters now
+- Open: loops made before the view was added are missing in the tree (the list has them); app chunk 282 of 290 KB, studio 77 of 80 KB
