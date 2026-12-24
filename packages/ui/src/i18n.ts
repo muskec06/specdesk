@@ -241,7 +241,6 @@ const en = {
   'file.uploaded': '{name} uploaded.',
   'file.removed': '{name} removed.',
   'file.preview': 'Preview of {name}',
-  'form.utc': 'UTC',
   'live.changed': '{name} changed this record. Reload to see it; your unsaved edits will be lost.',
   'live.deleted': '{name} deleted this record.',
   'live.updated': 'Updated by {name}.',
@@ -1131,7 +1130,6 @@ const tr: Record<MessageKey, string> = {
   'file.uploaded': '{name} yüklendi.',
   'file.removed': '{name} kaldırıldı.',
   'file.preview': '{name} önizlemesi',
-  'form.utc': 'UTC',
   'live.changed':
     '{name} bu kaydı değiştirdi. Görmek için yeniden yükleyin; kaydedilmemiş değişiklikleriniz kaybolur.',
   'live.deleted': '{name} bu kaydı sildi.',

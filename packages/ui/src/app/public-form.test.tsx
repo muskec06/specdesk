@@ -206,3 +206,24 @@ it('goes over the wire as JSON, or in parts with files', async () => {
   // Without a boundary of the browser the server could not read the parts.
   expect(calls[1]![1].headers).not.toHaveProperty('content-type');
 });
+
+it('speaks the clock of the app, not of the browser', async () => {
+  const zoned: PublicForm = {
+    ...form,
+    timezone: 'Europe/Istanbul',
+    fields: [field('at', { type: 'datetime', required: true })],
+  };
+  const sent = vi.fn();
+  render(
+    <App
+      source={fakeSource({ model, roles: ['agent'], form: zoned, sent })}
+      initialPath="/f/contact"
+    />,
+  );
+  const input = await screen.findByLabelText(/^at/);
+  screen.getByText('Istanbul');
+  await userEvent.type(input, '2027-01-01T01:30');
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  await waitFor(() => expect(sent).toHaveBeenCalled());
+  expect(JSON.stringify(sent.mock.calls[0])).toContain('2026-12-31T22:30:00.000Z');
+});

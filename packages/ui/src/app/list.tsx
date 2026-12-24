@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { formatValue } from '../model/format.js';
+import { clockValue } from '../model/clock.js';
+import { useZone } from './zone.js';
 import { can, searchFields, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
@@ -62,7 +65,7 @@ import { BulkBar, SavedFilters } from './list-tools.js';
 
 type Row = ListViewModel['rows'][number];
 
-function valueText(field: Field | undefined, f: Filter, lang: Lang): string {
+function valueText(field: Field | undefined, f: Filter, lang: Lang, timeZone = 'UTC'): string {
   if (f.op === 'null') return '';
   if (field?.type === 'bool') return t(f.value === 'true' ? 'value.yes' : 'value.no', lang);
   if (field?.options) {
@@ -76,7 +79,11 @@ function valueText(field: Field | undefined, f: Filter, lang: Lang): string {
   }
   return f.value
     .split(',')
-    .map((v) => dynamicText(v, lang))
+    .map((v) =>
+      field?.type === 'datetime' && !Number.isNaN(Date.parse(v))
+        ? formatValue(field, v, { lang, timeZone })
+        : dynamicText(v, lang),
+    )
     .join(', ');
 }
 
@@ -154,6 +161,7 @@ export function FilterBar({
   onChange: (query: string) => void;
 }) {
   const { lang } = useApp();
+  const zone = useZone();
   const fields = filterableFields(def);
   const filters = parseFilters(query);
   const [adding, setAdding] = useState(false);
@@ -179,10 +187,7 @@ export function FilterBar({
   };
   const raw = (): string => {
     if (several) return many.join(',');
-    if (def0?.type === 'datetime' && value) {
-      const d = new Date(value);
-      return Number.isNaN(d.getTime()) ? value : d.toISOString();
-    }
+    if (def0?.type === 'datetime') return clockValue(value, zone);
     return value.trim();
   };
   const submit = (e: FormEvent) => {
@@ -264,7 +269,7 @@ export function FilterBar({
         const chip =
           f.op === 'null'
             ? `${name} ${t(f.value === 'false' ? 'op.notnull' : 'op.null', lang)}`
-            : `${name} ${t(`op.${f.op}`, lang)} ${valueText(fd, f, lang)}`;
+            : `${name} ${t(`op.${f.op}`, lang)} ${valueText(fd, f, lang, zone)}`;
         return (
           <span
             key={`${i}-${f.field}`}

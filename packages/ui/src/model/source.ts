@@ -146,6 +146,8 @@ export interface PublicForm {
   /** Name of the field people do not see: only programs fill it in. */
   trap: string;
   languages?: string[];
+  /** Whose clock its dates and times are on; unset = UTC. */
+  timezone?: string;
   /** For all files together, and for the number of files in one field. */
   limits?: { bytes: number; files: number };
 }

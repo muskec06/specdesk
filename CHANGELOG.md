@@ -266,7 +266,10 @@ Phase 22 (time and structure):
 - **`timezone: Europe/Istanbul` in app.yaml**: `today`, `$today`, periods of reports, dates in record
   names, reminders, report emails and the `cron` of jobs follow that clock, summer time included;
   CSV exports show its hours with the offset. Without it nothing changes; the API and the
-  database stay UTC. Hooks and jobs have `ctx.today`, the date in the app.
+  database stay UTC. Hooks and jobs have `ctx.today`, the date in the app. Inputs, filters,
+  calendars and public forms use it too, wherever the browser is; the city stands beside an input.
+- Fixed: filters on a time typed in a list or the studio were read in the browser's zone while the
+  list showed UTC; a date assignment could look overdue by the browser's day.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

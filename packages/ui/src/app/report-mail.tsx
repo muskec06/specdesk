@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Field, SpecModel } from '@specdesk/spec/browser';
+import { localDate, type Field, type SpecModel } from '@specdesk/spec/browser';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -44,7 +44,8 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
     onSuccess: done,
   });
   const error = save.error ?? remove.error ?? q.error;
-  const day = (iso: string) => formatValue(DAY, iso.slice(0, 10), { lang });
+  const day = (iso: string) =>
+    formatValue(DAY, localDate(new Date(iso), model.app.timezone), { lang });
 
   return (
     <>

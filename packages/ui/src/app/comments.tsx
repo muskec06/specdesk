@@ -14,7 +14,7 @@ import { Avatar, ErrorState, Spinner } from '../components/feedback.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n.js';
 import { SourceError, type Member } from '../model/source.js';
-import { commentModels } from '../model/views.js';
+import { commentModels, inZone } from '../model/views.js';
 import { useApp } from './context.js';
 
 const errorLines = (e: unknown) =>
@@ -174,13 +174,16 @@ export function Comments({
   id: string;
   canDelete: boolean;
 }) {
-  const { source, lang, offline } = useApp();
+  const { model, source, lang, offline } = useApp();
   const client = useQueryClient();
   const key = ['comments', object, id];
   const list = useQuery({ queryKey: key, queryFn: () => source.comments!(object, id) });
   const people = useQuery({ queryKey: ['members'], queryFn: () => source.members() });
   const members = people.data ?? [];
-  const items = useMemo(() => commentModels(list.data ?? [], { lang }), [list.data, lang]);
+  const items = useMemo(
+    () => commentModels(list.data ?? [], inZone(model, { lang })),
+    [list.data, lang, model],
+  );
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);

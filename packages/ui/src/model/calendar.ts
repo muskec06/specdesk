@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { can, type CalendarViewDef, type SpecModel } from '@specdesk/spec/browser';
+import {
+  can,
+  type CalendarViewDef,
+  type SpecModel,
+  dayStart,
+  fromWallClock,
+  localDate,
+  wallClock,
+} from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
 import { recordTitle } from './format.js';
 import type { DataSource, DocLike } from './source.js';
@@ -16,10 +24,10 @@ export interface CalendarEvent {
   version: number;
   href: string;
   title: string;
-  /** First and last day shown (YYYY-MM-DD, UTC). */
+  /** First and last day shown (YYYY-MM-DD, on the app's calendar). */
   start: string;
   end: string;
-  /** HH:MM (UTC) for datetime fields. */
+  /** HH:MM on the app's clock for datetime fields. */
   time?: string;
   /** Stored values of the date (and end) field, for moves. */
   value: string;
@@ -44,6 +52,8 @@ export interface CalendarViewModel {
   object: string;
   view: string;
   title: string;
+  /** Time zone of its days (D-240); unset = UTC. */
+  timezone?: string;
   /** e.g. "January 2027" or "Week of Jan 11, 2027". */
   label: string;
   mode: CalendarMode;
@@ -122,7 +132,8 @@ export function calendarQueries(
   const v = calendarDef(model, object, view);
   const def = objectDef(model, object);
   const typeOf = (n: string) => def.fields.find((f) => f.name === n)?.type;
-  const bound = (n: string, d: string) => (typeOf(n) === 'datetime' ? `${d}T00:00:00.000Z` : d);
+  const bound = (n: string, d: string) =>
+    typeOf(n) === 'datetime' ? dayStart(d, def.timezone).toISOString() : d;
   const f = v.date_field;
   const common = [v.filter, userFilters(query)].filter(Boolean);
   const tail = [`sort=${f}`, `limit=${CALENDAR_LIMIT}`];
@@ -157,7 +168,7 @@ export async function loadCalendarView(
   query: string,
   o: ViewOptions,
 ): Promise<CalendarViewModel> {
-  const today = iso(o.now ?? new Date());
+  const today = localDate(o.now ?? new Date(), model.app.timezone);
   const { mode, anchor } = calendarState(query, today);
   const range = calendarRange(mode, anchor);
   const pages = await Promise.all(
@@ -181,8 +192,15 @@ export function calendarView(
   const def = objectDef(model, object);
   const field = def.fields.find((f) => f.name === v.date_field)!;
   const colorField = v.color_by ? def.fields.find((f) => f.name === v.color_by) : undefined;
-  const day = (x: unknown) =>
-    typeof x === 'string' && x.length >= 10 ? x.slice(0, 10) : undefined;
+  const zone = model.app.timezone;
+  /** A stored value as its day and hour here; dates have no hour. */
+  const local = (x: unknown): string | undefined =>
+    typeof x !== 'string' || x.length < 10
+      ? undefined
+      : x.length === 10
+        ? x
+        : wallClock(new Date(x), zone).toISOString();
+  const day = (x: unknown) => local(x)?.slice(0, 10);
   const events: CalendarEvent[] = [];
   for (const d of docs) {
     const start = day(d[v.date_field]);
@@ -198,7 +216,7 @@ export function calendarView(
       value: String(d[v.date_field]),
     };
     if (v.end_field && typeof d[v.end_field] === 'string') ev.endValue = d[v.end_field] as string;
-    if (field.type === 'datetime') ev.time = String(d[v.date_field]).slice(11, 16);
+    if (field.type === 'datetime') ev.time = local(d[v.date_field])!.slice(11, 16);
     const cv = colorField ? d[colorField.name] : undefined;
     const ci = colorField?.options?.findIndex((x) => x.value === cv) ?? -1;
     if (colorField && ci >= 0) {
@@ -248,6 +266,7 @@ export function calendarView(
     days,
     total: events.length,
   };
+  if (zone) vm.timezone = zone;
   if (v.end_field) vm.endField = v.end_field;
   if (can(def, o.roles, 'create'))
     vm.newHref = (date) =>
@@ -266,7 +285,11 @@ export async function reschedule(
   to: string,
 ): Promise<DocLike> {
   const delta = Math.round((at(to).getTime() - at(ev.start).getTime()) / DAY);
-  const shift = (v: string) => `${addDays(v.slice(0, 10), delta)}${v.slice(10)}`;
+  const shift = (v: string) => {
+    if (v.length === 10) return addDays(v, delta);
+    const wall = wallClock(new Date(v), vm.timezone).getTime() + delta * DAY;
+    return fromWallClock(new Date(wall), vm.timezone).toISOString();
+  };
   const patch: Record<string, unknown> & { version: number } = {
     version: ev.version,
     [vm.field]: shift(ev.value),

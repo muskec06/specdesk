@@ -6,7 +6,7 @@ import { loadSpec } from '@specdesk/spec';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createServer } from './app.js';
-import { addressKey, FORM_TRAP, FORM_VALUES } from './forms.js';
+import { addressKey, FORM_TRAP, FORM_VALUES, formInfo } from './forms.js';
 
 const loaded = loadSpec([
   {
@@ -426,4 +426,11 @@ describe('a server with several tenants', () => {
     expect((await send(good, {}, `${URL}?tenant=${tenant}`)).statusCode).toBe(201);
     expect(await list()).toHaveLength(n + 1);
   });
+});
+
+it('a form says whose clock its dates are on', () => {
+  const def = model.objects.find((x) => x.name === 'ticket')!;
+  const zoned = { ...model, app: { ...model.app, timezone: 'Europe/Istanbul' } };
+  expect(formInfo(zoned, model.app.forms![0]!, def)).toMatchObject({ timezone: 'Europe/Istanbul' });
+  expect(formInfo(model, model.app.forms![0]!, def)).not.toHaveProperty('timezone');
 });

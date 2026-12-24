@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { useZone } from './zone.js';
 import { defaultValue, type Field } from '@specdesk/spec/browser';
 import { clearedLinks } from '../model/filters.js';
 import { cn } from '../cn.js';
@@ -24,10 +25,10 @@ export interface TableEditorProps {
 }
 
 /** A new row with the child fields' defaults. */
-export function newRow(def: Field, now = new Date()): Row {
+export function newRow(def: Field, zone?: string, now = new Date()): Row {
   const row: Row = {};
   for (const c of def.fields ?? []) {
-    const v = defaultValue(c, now);
+    const v = defaultValue(c, now, zone);
     if (v !== undefined) row[c.name] = v;
   }
   return row;
@@ -44,6 +45,7 @@ export function TableEditor({
   lang,
 }: TableEditorProps) {
   const phone = usePhone();
+  const zone = useZone();
   const cols = (def.fields ?? []).filter((c) => !c.hidden);
   const vmRows = field.table?.rows ?? [];
   const set = (i: number, name: string, v: unknown) =>
@@ -151,7 +153,7 @@ export function TableEditor({
       size="sm"
       icon="plus"
       className="self-start"
-      onClick={() => onChange([...rows, newRow(def)])}
+      onClick={() => onChange([...rows, newRow(def, zone)])}
     >
       {t('table.add', lang)}
     </Button>

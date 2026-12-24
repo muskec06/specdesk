@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { clockText, clockValue, zoneCity } from '../model/clock.js';
+import { useZone } from './zone.js';
 import { fillFilter, type Field } from '@specdesk/spec/browser';
 import { useState } from 'react';
 import { cn } from '../cn.js';
@@ -16,7 +18,6 @@ export function toApi(type: Field['type'], v: unknown): unknown {
   const s = v.trim();
   if (s === '') return null;
   if (type === 'int') return /^-?\d+$/.test(s) ? Number(s) : s;
-  if (type === 'datetime') return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s) ? `${s}:00.000Z` : s;
   return type === 'text' || type === 'longtext' ? v : s;
 }
 
@@ -40,10 +41,10 @@ export function rowsToApi(table: Field, rows: unknown): Record<string, unknown>[
   });
 }
 
-/** API value → editor value (datetimes edit in UTC, like they display). */
-function toEditor(type: Field['type'], v: unknown): string {
+/** API value → editor value; times on the clock of the app, like they display. */
+function toEditor(type: Field['type'], v: unknown, zone?: string): string {
   if (v === null || v === undefined) return '';
-  if (type === 'datetime' && typeof v === 'string') return v.slice(0, 16);
+  if (type === 'datetime' && typeof v === 'string') return clockText(v, zone);
   return String(v);
 }
 
@@ -121,6 +122,7 @@ export function Widget({
   onTitle,
   lang,
 }: WidgetProps) {
+  const zone = useZone();
   const common = {
     id,
     'aria-label': ariaLabel,
@@ -206,11 +208,15 @@ export function Widget({
           <Input
             {...common}
             type={type}
-            value={toEditor(f.type, value)}
-            onChange={(e) => onChange(e.target.value)}
+            value={toEditor(f.type, value, zone)}
+            onChange={(e) =>
+              onChange(f.type === 'datetime' ? clockValue(e.target.value, zone) : e.target.value)
+            }
           />
           {f.type === 'datetime' ? (
-            <span className="text-xs text-muted">{t('form.utc', lang)}</span>
+            <span className="text-xs text-muted" title={zone}>
+              {zoneCity(zone)}
+            </span>
           ) : null}
         </div>
       );

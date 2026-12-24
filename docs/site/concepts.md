@@ -184,6 +184,8 @@ the clock of that place, summer time included:
 - days, weeks and months of reports and dashboards, and which day an assignment is overdue;
 - the `cron` of jobs, reminders and report emails. On the night the clock goes back a job runs
   once; when its hour is left out, it runs after the jump; an hourly job runs every hour;
+- date and time inputs, filters, calendars, boards and public forms: a person in New York types and
+  reads the hours of Istanbul too, and the city stands beside the input;
 - hours in lists, prints and CSV exports (`2026-12-24T01:30:00+03:00`, which an import reads).
 
 The database, the API and webhooks keep times in UTC, so the zone can change later without

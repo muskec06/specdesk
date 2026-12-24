@@ -13,6 +13,9 @@ import {
   type I18nText,
   type PageDef,
   type SpecModel,
+  dayStart,
+  localDate,
+  wallClock,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
 import {
@@ -45,6 +48,7 @@ import {
   objectDef,
   type ListViewModel,
   type ViewOptions,
+  inZone,
 } from './views.js';
 
 export type News = 'better' | 'worse';
@@ -306,7 +310,7 @@ export function shareRows(blocks: BlockModel[], columns: number): BlockModel[] {
   });
 }
 
-/** First day of the period that holds `d` (UTC; weeks start on Monday). */
+/** First day of the period that holds `d`, both by their UTC parts; weeks start on Monday. */
 export function periodStart(d: Date, unit: DateUnit): Date {
   const y = d.getUTCFullYear();
   const m = d.getUTCMonth();
@@ -409,17 +413,14 @@ async function kpi(
     href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
   };
   if (b.date && b.period) {
-    const dateField = def.fields.find((f) => f.name === b.date);
-    const iso = (d: Date) =>
-      dateField?.type === 'datetime' ? d.toISOString() : d.toISOString().slice(0, 10);
-    const start = periodStart(o.now ?? new Date(), b.period);
-    const range = (from: Date) =>
-      `${b.date}[gte]=${iso(from)}&${b.date}[lt]=${iso(addPeriods(from, b.period!, 1))}`;
+    const zone = inZone(model, o).timeZone;
+    const start = periodStart(wallClock(o.now ?? new Date(), zone), b.period);
+    const range = (from: Date, n = 1) => periodRange(def, b.date!, b.period!, from, zone, n);
     const prevStart = addPeriods(start, b.period, -1);
     const from = Array.from({ length: TREND }, (_, i) =>
       addPeriods(start, b.period!, i + 1 - TREND),
     );
-    const all = `${b.date}[gte]=${iso(from[0]!)}&${b.date}[lt]=${iso(addPeriods(start, b.period, 1))}`;
+    const all = range(from[0]!, from.length);
     const [cur, prev, past] = await Promise.all([
       source.aggregate(b.object, `${base}&${range(start)}`),
       source.aggregate(b.object, `${base}&${range(prevStart)}`),
@@ -513,12 +514,21 @@ async function chart(
   };
 }
 
-/** Query params of the period that starts at `from` on a date field. */
-function periodRange(def: ObjectDef, date: string, unit: DateUnit, from: Date): string {
+/** Query params of `n` periods from the day `from` (UTC parts) on, of the zone's calendar. */
+function periodRange(
+  def: ObjectDef,
+  date: string,
+  unit: DateUnit,
+  from: Date,
+  zone: string | undefined,
+  n = 1,
+): string {
   const f = def.fields.find((x) => x.name === date);
-  const iso = (d: Date) =>
-    f?.type === 'datetime' ? d.toISOString() : d.toISOString().slice(0, 10);
-  return `${date}[gte]=${iso(from)}&${date}[lt]=${iso(addPeriods(from, unit, 1))}`;
+  const iso = (d: Date) => {
+    const day = d.toISOString().slice(0, 10);
+    return f?.type === 'datetime' ? dayStart(day, zone).toISOString() : day;
+  };
+  return `${date}[gte]=${iso(from)}&${date}[lt]=${iso(addPeriods(from, unit, n))}`;
 }
 
 async function timeline(
@@ -538,7 +548,12 @@ async function timeline(
   const days: TimelineModel['days'] = [];
   for (const r of rows) {
     const v = r[b.date];
-    const key = typeof v === 'string' ? v.slice(0, 10) : '';
+    const key =
+      typeof v !== 'string'
+        ? ''
+        : dateField.type === 'datetime'
+          ? localDate(new Date(v), fmt.timeZone)
+          : v.slice(0, 10);
     const day = key
       ? formatValue({ ...dateField, type: 'date' }, key, fmt)
       : t('dash.none', o.lang);
@@ -629,9 +644,15 @@ async function compare(
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);
   const field = m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD;
-  const start = periodStart(o.now ?? new Date(), b.period);
+  const zone = inZone(model, o).timeZone;
+  const start = periodStart(wallClock(o.now ?? new Date(), zone), b.period);
   const q = (from: Date) =>
-    [b.filter, periodRange(def, b.date, b.period, from), b.group ? `group=${b.group}` : '', m.param]
+    [
+      b.filter,
+      periodRange(def, b.date, b.period, from, zone),
+      b.group ? `group=${b.group}` : '',
+      m.param,
+    ]
       .filter(Boolean)
       .join('&');
   const [cur, prev] = await Promise.all([

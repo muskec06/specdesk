@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { clockValue } from './clock.js';
 import {
   access,
   allows,
@@ -16,6 +17,7 @@ import {
   type SpecModel,
   type ViewDef,
   type IconName,
+  localDate,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
@@ -306,15 +308,14 @@ export interface AssignmentModel {
   mine: boolean;
 }
 
-/** Today's date (YYYY-MM-DD) in the time zone, by the view's clock. */
-export function todayIn(o: ViewOptions): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    ...(o.timeZone ? { timeZone: o.timeZone } : {}),
-  }).format(o.now ?? new Date());
+/** The options of a view in the app's time zone (D-240), unless they name another. */
+export function inZone(model: SpecModel, o: ViewOptions): ViewOptions {
+  const zone = o.timeZone ?? model.app.timezone;
+  return zone ? { ...o, timeZone: zone } : o;
 }
+
+/** Today's date (YYYY-MM-DD) in the time zone, by the view's clock. */
+export const todayIn = (o: ViewOptions): string => localDate(o.now ?? new Date(), o.timeZone);
 
 /** Assignments as screens show them: name, local due date, overdue when open and past due. */
 export function assignmentModels(items: AssignmentItem[], o: ViewOptions): AssignmentModel[] {
@@ -835,7 +836,7 @@ export function formView(
           ? extra.prefill[f.name]
           : def.workflow?.field === f.name
             ? def.workflow.initial // what the server stores on insert (faz-9/08b)
-            : defaultValue(f, now);
+            : defaultValue(f, now, def.timezone);
 
   // Live computed values (D-066) while creating or editing: the server stores the same.
   const editing = !doc || (extra.values !== undefined && Object.keys(extra.values).length > 0);
@@ -1049,9 +1050,12 @@ export async function loadFormView(
   const vm = formView(model, object, data.doc, o, data);
   if (data.doc) vm.related = await loadRelated(source, model, object, data.doc.id, o);
   if (data.doc && source.comments && objectDef(model, object).comments !== false)
-    vm.comments = commentModels(await source.comments(object, data.doc.id), o);
+    vm.comments = commentModels(await source.comments(object, data.doc.id), inZone(model, o));
   if (data.doc && source.assignments)
-    vm.assignments = assignmentModels(await source.assignments(object, data.doc.id), o);
+    vm.assignments = assignmentModels(
+      await source.assignments(object, data.doc.id),
+      inZone(model, o),
+    );
   if (data.doc && source.timeline) {
     const page = await source.timeline(object, data.doc.id, { limit: ACTIVITY_PAGE });
     vm.activity = await activityModels(source, model, object, page.data, o);
@@ -1065,7 +1069,8 @@ export function prefillOf(def: ObjectDef, search: string): Record<string, unknow
   const out: Record<string, unknown> = {};
   for (const [k, v] of new URLSearchParams(search.replace(/^\?/, ''))) {
     const f = def.fields.find((x) => x.name === k);
-    if (f && !f.hidden && !f.readonly && f.computed === undefined && f.type !== 'table') out[k] = v;
+    if (f && !f.hidden && !f.readonly && f.computed === undefined && f.type !== 'table')
+      out[k] = f.type === 'datetime' ? clockValue(v, def.timezone) : v;
   }
   return out;
 }

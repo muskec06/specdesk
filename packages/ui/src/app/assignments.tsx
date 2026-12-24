@@ -7,7 +7,7 @@ import { Input, NativeSelect } from '../components/fields.js';
 import { Dialog, DropdownMenu, type MenuItem } from '../components/overlays.js';
 import { t } from '../i18n.js';
 import { SourceError } from '../model/source.js';
-import { assignmentModels, type AssignmentModel } from '../model/views.js';
+import { assignmentModels, inZone, type AssignmentModel } from '../model/views.js';
 import { useApp } from './context.js';
 
 const errorLines = (e: unknown) =>
@@ -32,7 +32,7 @@ export function Assignees({
   id: string;
   canAssign: boolean;
 }) {
-  const { source, lang, offline } = useApp();
+  const { model, source, lang, offline } = useApp();
   const canAssign = may && !offline;
   const client = useQueryClient();
   const key = ['assignments', object, id];
@@ -42,7 +42,10 @@ export function Assignees({
     queryFn: () => source.members(),
     enabled: canAssign,
   });
-  const items = useMemo(() => assignmentModels(list.data ?? [], { lang }), [list.data, lang]);
+  const items = useMemo(
+    () => assignmentModels(list.data ?? [], inZone(model, { lang })),
+    [list.data, lang, model],
+  );
   const [editing, setEditing] = useState<Editing | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[] | null>(null);

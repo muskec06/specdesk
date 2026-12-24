@@ -3,6 +3,7 @@
  * `/f/<name>`: a form for people without an account (faz-21/04b, D-232). It stands apart from
  * the app: no session is needed or used, and the server says what to ask.
  */
+import { ZoneContext } from './zone.js';
 import { defaultValue, formatSize, type Field } from '@specdesk/spec/browser';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useParams, useSearchParams } from 'react-router';
@@ -29,7 +30,7 @@ function langOf(form: PublicForm | undefined): Lang {
 const first = (form: PublicForm): Values =>
   Object.fromEntries(
     form.fields.flatMap((f) => {
-      const v = defaultValue(f, new Date());
+      const v = defaultValue(f, new Date(), form.timezone);
       return v === undefined || v === null ? [] : [[f.name, v]];
     }),
   );
@@ -123,13 +124,15 @@ export function PublicFormPage({ source }: { source: AppSource }) {
       </AuthPage>
     );
   return (
-    <Ask
-      key={form.name}
-      form={form}
-      page={page}
-      send={(values, files) => source.sendForm!(name, values, files, tenant)}
-      onSent={() => setSent(true)}
-    />
+    <ZoneContext value={form.timezone}>
+      <Ask
+        key={form.name}
+        form={form}
+        page={page}
+        send={(values, files) => source.sendForm!(name, values, files, tenant)}
+        onSent={() => setSent(true)}
+      />
+    </ZoneContext>
   );
 }
 

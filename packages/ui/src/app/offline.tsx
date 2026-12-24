@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { useZone } from './zone.js';
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
 import { Button } from '../components/button.js';
@@ -42,15 +43,18 @@ export function useOffline(source: AppSource): OfflineState | undefined {
 /** While kept answers are shown: how old they are, and that nothing is saved (faz-18/05). */
 export function OfflineBanner() {
   const { offline, source, lang } = useApp();
+  const zone = useZone();
   const { pathname, search } = useLocation();
   useEffect(() => source.offline?.screen(), [source, pathname, search]);
   if (!offline) return null;
   const at =
     offline.asOf === undefined
       ? undefined
-      : new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(
-          offline.asOf,
-        );
+      : new Intl.DateTimeFormat(lang, {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          ...(zone ? { timeZone: zone } : {}),
+        }).format(offline.asOf);
   return (
     <p role="status" className="bg-warning-soft px-3 py-1.5 text-center text-sm text-warning">
       {at ? t('offline.asOf', lang, { at }) : t('offline.now', lang)} {t('offline.noSave', lang)}

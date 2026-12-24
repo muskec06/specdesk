@@ -31,6 +31,7 @@ import {
   type FormSectionModel,
   type FormViewModel,
   type TransitionModel,
+  fmtOf,
 } from '../model/views.js';
 import { Activity } from './activity.js';
 import { Assignees } from './assignments.js';
@@ -210,7 +211,7 @@ function History({ def, id }: { def: ObjectDef; id: string }) {
     const m = members.data?.find((x) => x.id === uid);
     return m ? (m.full_name ?? m.email) : (uid ?? '—');
   };
-  const fmt = { lang, ...(model.app.currency ? { currency: model.app.currency } : {}) };
+  const fmt = fmtOf(model, { lang }, new Map());
   const at = (iso: string) =>
     formatValue({ name: 'at', type: 'datetime', label: {}, required: false } as Field, iso, fmt);
   const show = (name: string, v: unknown) => {

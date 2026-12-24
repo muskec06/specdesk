@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** A filter or condition as lines of field, comparison and value (faz-19/03c). */
+import { clockText, clockValue } from '../model/clock.js';
+import { useZone } from './zone.js';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Input, NativeSelect } from '../components/fields.js';
@@ -402,12 +404,6 @@ function Offset({
   );
 }
 
-/** UTC text → the value of a `datetime-local` input, and back. */
-const toLocal = (iso: string) => {
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-};
-
 function Fixed({
   name,
   value,
@@ -422,6 +418,7 @@ function Fixed({
   onChange: (value: string) => void;
 }) {
   const { lang } = useApp();
+  const zone = useZone();
   if (f?.options && op !== 'like')
     return (
       <NativeSelect
@@ -444,7 +441,7 @@ function Fixed({
   const time = f?.type === 'datetime' && op !== 'in' && !Number.isNaN(Date.parse(value || '2000'));
   const day = f?.type === 'date' && op !== 'in' && /^(\d{4}-\d{2}-\d{2})?$/.test(value);
   const number = ['int', 'decimal', 'money'].includes(f?.type ?? '') && op !== 'in';
-  const shown = time && value ? toLocal(value) : value;
+  const shown = time && value ? clockText(value, zone) : value;
   return (
     <Input
       type={time ? 'datetime-local' : day ? 'date' : number ? 'number' : 'text'}
@@ -453,7 +450,7 @@ function Fixed({
       defaultValue={shown}
       onBlur={(e) => {
         const v = e.target.value.trim();
-        if (v !== shown) onChange(time && v ? new Date(v).toISOString() : v);
+        if (v !== shown) onChange(time ? clockValue(v, zone) : v);
       }}
       className={time ? 'w-52' : 'w-40'}
     />

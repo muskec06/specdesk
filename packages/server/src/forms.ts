@@ -109,6 +109,7 @@ export function formInfo(
     fields,
     trap: FORM_TRAP,
     ...(model.app.languages ? { languages: model.app.languages } : {}),
+    ...(model.app.timezone ? { timezone: model.app.timezone } : {}),
     ...(model.app.currency ? { currency: model.app.currency } : {}),
     ...(fields.some((f) => f.type === 'attachment') ? { limits: { bytes, files } } : {}),
   };

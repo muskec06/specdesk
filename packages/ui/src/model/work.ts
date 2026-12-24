@@ -4,7 +4,13 @@ import type { SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
 import { proposalModels, type ProposalModel } from './proposals.js';
 import type { DataSource } from './source.js';
-import { assignmentModels, objectDef, type AssignmentModel, type ViewOptions } from './views.js';
+import {
+  assignmentModels,
+  inZone,
+  objectDef,
+  type AssignmentModel,
+  type ViewOptions,
+} from './views.js';
 
 export interface WorkItem extends AssignmentModel {
   object: string;
@@ -32,7 +38,7 @@ export async function loadWork(
 ): Promise<WorkViewModel> {
   const work = source.work ? await source.work() : { assignments: [], proposals: [], more: false };
   const known = work.assignments.filter((a) => model.objects.some((x) => x.name === a.object));
-  const shown = assignmentModels(known, o);
+  const shown = assignmentModels(known, inZone(model, o));
   const assignments = known.map((a, i) => ({
     ...shown[i]!,
     object: a.object,
