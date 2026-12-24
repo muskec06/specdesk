@@ -46,3 +46,11 @@
 - Run: `npx vitest run packages/core/src/data/stand-ins.test.ts`
 - Decision: D-255. A stand-in runs transitions only; one person counts once, whoever acts for them.
 - Open: My work looks at the 100 longest waiting records per object.
+
+### faz-24/04 — done (daaf4e4)
+
+- What exists: ui model/drafts.ts (`createDrafts`, `draftsView`; own IndexedDB store), app/drafts.tsx (`/_drafts`), `useDrafts` in offline.tsx, `?_draft=` of the new form; core `insert(..., { key })` with `madeBefore`, header `Idempotency-Key`, DA020.
+- For the next step: nothing needed by 24/05.
+- Run: `node scripts/ui-offline.mjs` (after build and build:app)
+- Decision: D-256. Without a network only new records are written, never changes to records.
+- Open: attachments cannot be added to a draft; a real phone is not tried.
