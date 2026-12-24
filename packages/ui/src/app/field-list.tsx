@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { Button } from '../components/button.js';
+import { cn } from '../cn.js';
+import { HEAD, NAME, RowButton, useFieldName } from './studio-parts.js';
 import { NativeSelect } from '../components/fields.js';
 import { t } from '../i18n.js';
 import { useApp } from './context.js';
@@ -15,6 +16,7 @@ const moved = (items: string[], i: number, by: number) => {
 export function FieldList({
   label,
   addLabel,
+  addText = addLabel,
   items,
   fields,
   onChange,
@@ -22,9 +24,13 @@ export function FieldList({
   name = label,
   itemPrefix = '',
   ordered = true,
+  show,
 }: {
   label: string;
+  /** Accessible name of the "add" select. */
   addLabel: string;
+  /** What the select says, when its name is longer. */
+  addText?: string;
   items: string[];
   fields: string[];
   onChange: (items: string[]) => void;
@@ -36,43 +42,39 @@ export function FieldList({
   itemPrefix?: string;
   /** The order matters: show up and down. */
   ordered?: boolean;
+  /** What people read for a field; its name shows on hover. */
+  show?: ((field: string) => string) | undefined;
 }) {
   const { lang } = useApp();
+  const text = useFieldName(show);
   return (
     <div role="group" aria-label={name} className="flex flex-col gap-1">
-      <p className="font-medium">{label}</p>
+      <p className={HEAD}>{label}</p>
       <ol className="flex flex-col gap-1">
         {items.map((c, i) => (
           <li key={c} className="flex items-center gap-1">
-            <span className="w-40 font-mono">{c}</span>
+            <span title={c} className={cn('w-44', text(c) === c ? NAME : 'text-sm')}>
+              {text(c)}
+            </span>
             {ordered ? (
               <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`${itemPrefix}${c} ${t('studio.up', lang)}`}
+                <RowButton
+                  does="up"
+                  label={`${itemPrefix}${text(c)} ${t('studio.up', lang)}`}
                   onClick={() => onChange(moved(items, i, -1))}
-                >
-                  ↑
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`${itemPrefix}${c} ${t('studio.down', lang)}`}
+                />
+                <RowButton
+                  does="down"
+                  label={`${itemPrefix}${text(c)} ${t('studio.down', lang)}`}
                   onClick={() => onChange(moved(items, i, 1))}
-                >
-                  ↓
-                </Button>
+                />
               </>
             ) : null}
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${itemPrefix}${c} ${t('studio.remove', lang)}`}
+            <RowButton
+              does="remove"
+              label={`${itemPrefix}${text(c)} ${t('studio.remove', lang)}`}
               onClick={() => onChange(items.filter((x) => x !== c))}
-            >
-              ×
-            </Button>
+            />
             {extra?.(c)}
           </li>
         ))}
@@ -81,14 +83,14 @@ export function FieldList({
         aria-label={addLabel}
         value=""
         onChange={(e) => e.target.value && onChange([...items, e.target.value])}
-        className="w-56"
+        className="w-auto min-w-56 self-start"
       >
-        <option value="">{addLabel}</option>
+        <option value="">{addText}</option>
         {fields
           .filter((f) => !items.includes(f))
           .map((f) => (
             <option key={f} value={f}>
-              {f}
+              {text(f)}
             </option>
           ))}
       </NativeSelect>

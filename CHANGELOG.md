@@ -268,6 +268,11 @@ Phase 22 (time and structure):
   CSV exports show its hours with the offset. Without it nothing changes; the API and the
   database stay UTC. Hooks and jobs have `ctx.today`, the date in the app. Inputs, filters,
   calendars and public forms use it too, wherever the browser is; the city stands beside an input.
+- **The studio in words**: settings, block kinds, field types, functions and choices have names in
+  English and Turkish instead of the keys of the YAML (the key shows on hover); fields, objects and
+  views show their labels in pickers. Block settings are grouped: what it shows, more settings and
+  the look, folded with a line of what is set. Screens are cards like the rest of the app, the
+  Save bar stays in sight, and nothing runs over its card at 1280 px.
 - Fixed: filters on a time typed in a list or the studio were read in the browser's zone while the
   list showed UTC; a date assignment could look overdue by the browser's day.
 

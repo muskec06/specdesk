@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { studioName } from '../model/studio-names.js';
+import { CARD, HEAD, NAME, RowButton, STACK } from './studio-parts.js';
 import { useState } from 'react';
-import { Button } from '../components/button.js';
+import { cn } from '../cn.js';
+import { Button, IconButton } from '../components/button.js';
+import { Icon } from '../components/icon.js';
 import { Badge, Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { SEARCH_TYPES, TONES, type OptionTone } from '@specdesk/spec/browser';
+import { humanize, SEARCH_TYPES, TONES, type OptionTone } from '@specdesk/spec/browser';
 import { Picks } from '../components/picks.js';
 import { label, t, type MessageKey } from '../i18n.js';
 import {
@@ -49,7 +53,7 @@ import { FieldList } from './field-list.js';
 import { ConditionEditor } from './condition-editor.js';
 import { DeleteButton } from './delete-button.js';
 import { useApp } from './context.js';
-import { NewFields, TEXT_FORMATS, useTargets } from './new-fields.js';
+import { NewFields, TEXT_FORMATS, useObjectNames, useTargets } from './new-fields.js';
 import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
@@ -78,11 +82,14 @@ export function PackageFields({ object, skip = [] }: { object: string; skip?: st
   if (!def) return null;
   const fields = def.fields.filter((f) => !skip.includes(f.name));
   return (
-    <section aria-label={t('studio.packageFields', lang)} className="flex flex-col gap-2">
-      <h3 className="font-semibold">{t('studio.packageFields', lang)}</h3>
+    <section
+      aria-label={t('studio.packageFields', lang)}
+      className={cn(CARD, 'flex flex-col gap-2')}
+    >
+      <h3 className="text-sm font-semibold">{t('studio.packageFields', lang)}</h3>
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-muted">
+          <tr className="text-left text-xs text-muted">
             <th className="py-1 pr-2">{t('studio.name', lang)}</th>
             <th className="py-1 pr-2">{t('studio.type', lang)}</th>
             <th className="py-1 pr-2">{t('studio.label', lang)}</th>
@@ -92,7 +99,7 @@ export function PackageFields({ object, skip = [] }: { object: string; skip?: st
           {fields.map((f) => (
             <tr key={f.name} className="border-t border-border">
               <td className="py-1 pr-2 font-mono">{f.name}</td>
-              <td className="py-1 pr-2">{f.type}</td>
+              <td className="py-1 pr-2">{studioName('type', f.type, lang)}</td>
               <td className="py-1 pr-2">{label(f.label, lang)}</td>
             </tr>
           ))}
@@ -137,17 +144,16 @@ export function ObjectEditor({
   return (
     <div className="flex flex-col gap-6">
       <section aria-label={t('studio.fields', lang)} className="flex flex-col gap-3">
-        <h3 className="font-semibold">{t('studio.fields', lang)}</h3>
         {d.bar}
         {error ? <p className="text-sm text-danger">{error}</p> : null}
-        <div className="flex flex-wrap items-end gap-3" key={`head/${d.version}`}>
+        <div className={cn(CARD, 'flex flex-wrap items-start gap-3')} key={`head/${d.version}`}>
           {extend ? null : (
             <>
-              <label className="flex flex-col gap-1 text-sm">
+              <label className={STACK}>
                 {t('studio.objectLabel', lang)}
                 <Input
                   defaultValue={head.label}
-                  placeholder={head.labelFallback}
+                  placeholder={head.labelFallback || humanize(objectName)}
                   onBlur={(e) => add(headOps(head, { label: e.target.value }, lang))}
                   className="w-56"
                   {...(head.labelMissing
@@ -156,12 +162,12 @@ export function ObjectEditor({
                 />
                 <MissingLang show={head.labelMissing} />
               </label>
-              <label className="flex flex-col gap-1 text-sm">
+              <label className={STACK}>
                 {t('studio.titleField', lang)}
                 <NativeSelect
                   value={head.titleField}
                   onChange={(e) => add(headOps(head, { titleField: e.target.value }, lang))}
-                  className="w-48"
+                  className="w-auto min-w-48"
                 >
                   <option value="">—</option>
                   {rows.map((r) => (
@@ -171,7 +177,7 @@ export function ObjectEditor({
                   ))}
                 </NativeSelect>
               </label>
-              <label className="flex flex-col gap-1 text-sm">
+              <label className={STACK}>
                 {t('studio.icon', lang)}
                 <IconSelect
                   label={t('studio.icon', lang)}
@@ -180,7 +186,7 @@ export function ObjectEditor({
                 />
               </label>
               {(['naming', 'description'] as const).map((k) => (
-                <label key={k} className="flex flex-col gap-1 text-sm">
+                <label key={k} className={STACK}>
                   {t(`studio.object.${k}`, lang)}
                   <Input
                     data-text={FIELD_TEXT_FORMS[k]}
@@ -206,7 +212,7 @@ export function ObjectEditor({
                   onChange={(v) => add(objectSettingOps(head, 'search', v.join('|')))}
                 />
               </div>
-              <label className="flex items-center gap-2 py-2 text-sm">
+              <label className="flex items-center gap-2 self-end py-2 text-sm">
                 <Checkbox
                   checked={head.settings.comments !== 'false'}
                   onCheckedChange={(v) =>
@@ -217,17 +223,22 @@ export function ObjectEditor({
               </label>
             </>
           )}
-          <MenuButton item={objectName} />
+          <span className="self-end">
+            <MenuButton item={objectName} />
+          </span>
         </div>
-        <FieldsTable
-          rows={rows}
-          version={d.version}
-          saved={saved}
-          targets={targets}
-          toggled={toggled}
-          onToggle={(ref, o) => setToggled((x) => ({ ...x, [ref]: o }))}
-          onOps={(ops) => add(withTitle(head, ops))}
-        />
+        <div className={cn(CARD, 'flex flex-col gap-3')}>
+          <h3 className="text-sm font-semibold">{t('studio.fields', lang)}</h3>
+          <FieldsTable
+            rows={rows}
+            version={d.version}
+            saved={saved}
+            targets={targets}
+            toggled={toggled}
+            onToggle={(ref, o) => setToggled((x) => ({ ...x, [ref]: o }))}
+            onOps={(ops) => add(withTitle(head, ops))}
+          />
+        </div>
       </section>
       {extend ? <PackageFields object={extend} skip={rows.map((r) => r.name)} /> : null}
       <PermissionsEditor d={d} fields={every} />
@@ -293,15 +304,13 @@ function FieldsTable({
   };
   return (
     <>
-      {table ? (
-        <p className="font-medium">{t('studio.tableFields', lang, { name: table.name })}</p>
-      ) : null}
+      {table ? <p className={HEAD}>{t('studio.tableFields', lang, { name: table.name })}</p> : null}
       <table
         className="w-full text-sm"
         {...(table ? { 'aria-label': t('studio.tableFields', lang, { name: table.name }) } : {})}
       >
         <thead>
-          <tr className="text-left text-muted">
+          <tr className="text-left text-xs text-muted">
             <th className="py-1 pr-2">{t('studio.name', lang)}</th>
             <th className="py-1 pr-2">{t('studio.type', lang)}</th>
             <th className="py-1 pr-2">{t('studio.label', lang)}</th>
@@ -399,22 +408,15 @@ function OptionsTable({
     next.splice(Math.max(0, i + by), 0, items[i]);
     onOps(optionListOps(row, next));
   };
-  const button = (o: string, k: 'up' | 'down' | 'remove', sign: string, onClick: () => void) => (
-    <Button
-      variant="ghost"
-      size="sm"
-      aria-label={`${row.ref} ${o} ${t(`studio.${k}`, lang)}`}
-      onClick={onClick}
-    >
-      {sign}
-    </Button>
+  const button = (o: string, k: 'up' | 'down' | 'remove', onClick: () => void) => (
+    <RowButton does={k} label={`${row.ref} ${o} ${t(`studio.${k}`, lang)}`} onClick={onClick} />
   );
   return (
     <div className="flex w-full flex-col items-start gap-2">
       {rows.length ? (
         <table className="text-sm" aria-label={`${row.ref} ${t('studio.set.options', lang)}`}>
           <thead>
-            <tr className="text-left text-muted">
+            <tr className="text-left text-xs text-muted">
               <th className="py-1 pr-2 font-medium">{t('studio.optionValue', lang)}</th>
               <th className="py-1 pr-2 font-medium">{t('studio.label', lang)}</th>
               <th className="py-1 pr-2 font-medium">{t('studio.tone', lang)}</th>
@@ -440,7 +442,7 @@ function OptionsTable({
                   <Input
                     aria-label={`${row.ref} ${o.value} ${t('studio.label', lang)}`}
                     defaultValue={o.label}
-                    placeholder={o.labelFallback}
+                    placeholder={o.labelFallback === o.value ? humanize(o.value) : o.labelFallback}
                     onBlur={(e) => onOps(optionOps(row, i, { label: e.target.value }, lang))}
                     className="w-48"
                   />
@@ -451,7 +453,7 @@ function OptionsTable({
                       aria-label={`${row.ref} ${o.value} ${t('studio.tone', lang)}`}
                       value={o.tone}
                       onChange={(e) => onOps(optionOps(row, i, { tone: e.target.value }, lang))}
-                      className="w-36"
+                      className="w-auto min-w-36"
                     >
                       <option value="">{t('studio.toneAuto', lang)}</option>
                       {TONES.map((x) => (
@@ -466,9 +468,9 @@ function OptionsTable({
                   </span>
                 </td>
                 <td className="whitespace-nowrap">
-                  {button(o.value, 'up', '↑', () => move(i, -1))}
-                  {button(o.value, 'down', '↓', () => move(i, 1))}
-                  {button(o.value, 'remove', '×', () =>
+                  {button(o.value, 'up', () => move(i, -1))}
+                  {button(o.value, 'down', () => move(i, 1))}
+                  {button(o.value, 'remove', () =>
                     onOps(
                       optionListOps(
                         row,
@@ -608,9 +610,14 @@ function DefaultValue({
         name={name}
         value={row.default}
         options={row.type === 'bool' ? ['true', 'false'] : options.map((o) => o.value)}
+        show={(v) =>
+          row.type === 'bool'
+            ? studioName('value', v, lang)
+            : options.find((o) => o.value === v)?.label || humanize(v)
+        }
         empty="—"
         onChange={onChange}
-        className="w-28 min-w-24"
+        className="w-36"
       />
     );
   return (
@@ -619,7 +626,7 @@ function DefaultValue({
       data-text="default"
       defaultValue={row.default}
       onBlur={(e) => onChange(e.target.value)}
-      className="w-28 min-w-24"
+      className="w-24"
     />
   );
 }
@@ -655,6 +662,7 @@ function FieldLine({
   const { lang } = useApp();
   const model = useSpecModel();
   const roles = useSpecRoles();
+  const objectName = useObjectNames();
   const name = (
     k:
       | 'type'
@@ -669,7 +677,7 @@ function FieldLine({
       | 'rename',
   ) => `${row.ref} ${t(`studio.${k}`, lang)}`;
   const problems = open ? ownProblems(row) : row.problems;
-  const setting = (k: string) => `${row.ref} ${k}`;
+  const setting = (k: string) => `${row.ref} ${t(`studio.set.${k}` as MessageKey, lang)}`;
   const to = row.settings['to'];
   const linked = model.objects.find((o) => o.name === to);
   const target = linked ? condFields(modelRows(linked, lang), lang) : [];
@@ -685,17 +693,17 @@ function FieldLine({
   return (
     <>
       <tr className="border-t border-border align-top">
-        <td className="py-1 pr-2 font-mono">{row.name}</td>
+        <td className={cn('py-2.5 pr-2', NAME, 'min-w-24 text-xs')}>{row.name}</td>
         <td className="py-1 pr-2">
           <NativeSelect
             aria-label={name('type')}
-            className="min-w-24"
+            className="w-max max-w-none"
             value={row.type}
             onChange={(e) => onEdit(row, { type: e.target.value })}
           >
             {types.map((x) => (
               <option key={x} value={x}>
-                {x}
+                {studioName('type', x, lang)}
               </option>
             ))}
           </NativeSelect>
@@ -703,22 +711,22 @@ function FieldLine({
         <td className="py-1 pr-2">
           <Input
             aria-label={name('label')}
-            className="min-w-28"
+            className="min-w-24"
             defaultValue={row.label}
-            placeholder={row.labelFallback}
+            placeholder={row.labelFallback || humanize(row.name)}
             onBlur={(e) => onEdit(row, { label: e.target.value })}
             {...(row.labelMissing ? { 'aria-description': t('studio.missingLang', lang) } : {})}
           />
           <MissingLang show={row.labelMissing} />
         </td>
-        <td className="py-1 pr-2">
+        <td className="py-2 pr-2">
           <Checkbox
             aria-label={name('required')}
             checked={row.required}
             onCheckedChange={(v) => onEdit(row, { required: v === true })}
           />
         </td>
-        <td className="py-1 pr-2">
+        <td className="py-2 pr-2">
           {row.unique || hasColumn(row.type, 'unique') ? (
             <Checkbox
               aria-label={name('unique')}
@@ -736,47 +744,33 @@ function FieldLine({
             />
           ) : null}
         </td>
-        <td className="flex gap-1 py-1">
-          <Button
-            variant="ghost"
+        <td className="w-px py-1 text-right whitespace-nowrap">
+          <IconButton
             size="sm"
+            className={cn(
+              'w-7',
+              open ? 'bg-accent-soft text-accent' : 'text-muted hover:text-text',
+            )}
+            icon={<Icon name="settings" />}
+            title={t('studio.settings', lang)}
             aria-label={name('settings')}
             aria-expanded={open}
             onClick={() => onOpen(!open)}
-          >
-            {t('studio.settings', lang)}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={name('up')}
-            onClick={() => onOps(moveOps(row, -1))}
-          >
-            ↑
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={name('down')}
-            onClick={() => onOps(moveOps(row, 1))}
-          >
-            ↓
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={name('remove')}
+          />
+          <RowButton does="up" label={name('up')} onClick={() => onOps(moveOps(row, -1))} />
+          <RowButton does="down" label={name('down')} onClick={() => onOps(moveOps(row, 1))} />
+          <RowButton
+            does="remove"
+            label={name('remove')}
             onClick={() => onOps(removeFieldOps(row))}
-          >
-            ×
-          </Button>
+          />
         </td>
       </tr>
       {open ? (
         <tr>
           <td colSpan={7} className="pb-2">
-            <div className="flex flex-wrap items-end gap-3 rounded-sd-sm bg-surface-2 p-2 text-sm">
-              <label className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-start gap-3 rounded-sd-sm bg-surface-2 p-3 text-sm">
+              <label className={STACK}>
                 {t('studio.rename', lang)}
                 <Input
                   aria-label={name('rename')}
@@ -797,7 +791,7 @@ function FieldLine({
                 />
               ) : null}
               {shownSettings.map((k) => (
-                <label key={k} className="flex flex-col gap-1">
+                <label key={k} className={STACK}>
                   {t(`studio.set.${k}` as MessageKey, lang)}
                   {FLAG_SETTINGS.has(k) ? (
                     <NativeSelect
@@ -837,7 +831,7 @@ function FieldLine({
                         .filter(Boolean)
                         .map((x) => (
                           <option key={x} value={x}>
-                            {x}
+                            {k === 'to' ? objectName(x) : studioName('type', x, lang)}
                           </option>
                         ))}
                     </NativeSelect>
@@ -864,6 +858,7 @@ function FieldLine({
                   <RolePicks
                     key={k}
                     legend={t(`studio.set.${k}`, lang)}
+                    className="w-full"
                     name={setting(k)}
                     hint={t('studio.everyone', lang)}
                     roles={[...new Set([...roles, ...on])]}

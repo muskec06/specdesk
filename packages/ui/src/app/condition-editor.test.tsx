@@ -71,12 +71,12 @@ describe('condition editor', () => {
     show(files, '/studio/view/purchase_order');
     let n = 0;
     for (const tab of ['list', 'board', 'plan', 'browse', 'spend']) {
-      await userEvent.click(await screen.findByRole('tab', { name: new RegExp(`^${tab}`) }));
+      await userEvent.click(await screen.findByRole('tab', { name: new RegExp(`^${tab}`, 'i') }));
       await add('Filter', 'Status');
       await pick('Filter 1 Value', 'Approved');
       await settled(++n);
     }
-    await userEvent.click(screen.getByRole('tab', { name: /^form/ }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Form/ }));
     await add('Condition', 'Status');
     await pick('Condition 1 Operator', 'is not');
     await pick('Condition 1 Value', 'Draft');
@@ -106,12 +106,12 @@ describe('condition editor', () => {
     await pick('approve Only if 2 Value: compare with', 'Order date of this record');
     await settled(2);
     await userEvent.click(screen.getByRole('button', { name: 'supplier Settings' }));
-    const filter = screen.getByRole('group', { name: 'supplier filter' });
+    const filter = screen.getByRole('group', { name: 'supplier Only records where' });
     await userEvent.selectOptions(
       within(filter).getByRole('combobox', { name: /Add condition/ }),
       'Tax ID',
     );
-    await pick('supplier filter 2 Operator', 'is not empty');
+    await pick('supplier Only records where 2 Operator', 'is not empty');
     await settled(3);
     await save();
     const o = parse(files['objects/purchase_order.yaml']!) as {
@@ -132,12 +132,12 @@ describe('condition editor', () => {
         'pages:\n  p:\n    type: page\n    blocks:\n      - list: { object: purchase_order }\n',
     };
     show(files, '/studio/page/p');
-    const name = 'Block 1 (list) sort';
+    const name = 'Block 1 (List) Sort';
     const box = await screen.findByRole('combobox', { name: `${name}: Sort by…` });
     await waitFor(() => expect(box.closest('fieldset')).toHaveProperty('disabled', false));
     await userEvent.selectOptions(box, 'status');
     await settled(1);
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'status Descending' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Status Descending' }));
     await settled(2);
     await save();
     expect(files['views/_app.yaml']).toMatch(/sort: ["']?-status/);
@@ -149,7 +149,7 @@ describe('condition editor', () => {
         'pages:\n  p:\n    type: page\n    blocks:\n      - kpi: { object: purchase_order, measure: count }\n',
     };
     show(files, '/studio/page/p');
-    const name = 'Block 1 (kpi) filter';
+    const name = 'Block 1 (Figure) Filter';
     await add(name, 'Status');
     await pick(`${name} 1 Operator`, 'is one of');
     expect(screen.getByText('Choose a value: saved only then.')).toBeTruthy();

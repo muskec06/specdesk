@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { studioName } from '../model/studio-names.js';
+import { cn } from '../cn.js';
+import { CARD, HEAD, NAME, RowButton, STACK } from './studio-parts.js';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
@@ -35,26 +38,26 @@ export function PermissionsEditor({ d, fields }: { d: StudioDraft; fields: Field
   const rowFields = condFields(fields, lang);
   const rows = permissionRows(d.text ?? '', roles, d.diagnostics);
   return (
-    <section aria-label={t('studio.permissions', lang)} className="flex flex-col gap-2">
-      <h3 className="font-semibold">{t('studio.permissions', lang)}</h3>
+    <section aria-label={t('studio.permissions', lang)} className={cn(CARD, 'flex flex-col gap-3')}>
+      <h3 className="text-sm font-semibold">{t('studio.permissions', lang)}</h3>
       <fieldset disabled={d.pendingCheck} className="contents">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-muted">
-              <th className="py-1 pr-2">{t('studio.role', lang)}</th>
+            <tr className="text-left text-xs text-muted">
+              <th className="py-1 pr-1.5">{t('studio.role', lang)}</th>
               {OPS.map((o) => (
-                <th key={o} className="py-1 pr-2">
-                  {o}
+                <th key={o} className="py-1 pr-1.5">
+                  {studioName('op', o, lang)}
                 </th>
               ))}
-              <th className="py-1 pr-2">{t('studio.rowRule', lang)}</th>
-              <th className="py-1 pr-2">{t('studio.rowFilter', lang)}</th>
+              <th className="py-1 pr-1.5">{t('studio.rowRule', lang)}</th>
+              <th className="py-1 pr-1.5">{t('studio.rowFilter', lang)}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={`${r.role}/${d.version}`} className="border-t border-border align-top">
-                <td className="py-1 pr-2 font-mono">
+                <td className="py-1 pr-1.5 font-mono">
                   {r.role}
                   {r.problems.map((p, i) => (
                     <p key={i} className="font-sans text-xs text-danger">
@@ -63,9 +66,9 @@ export function PermissionsEditor({ d, fields }: { d: StudioDraft; fields: Field
                   ))}
                 </td>
                 {OPS.map((o) => (
-                  <td key={o} className="py-1 pr-2">
+                  <td key={o} className="py-1 pr-1.5">
                     <Checkbox
-                      aria-label={`${r.role} ${o}`}
+                      aria-label={`${r.role} ${studioName('op', o, lang)}`}
                       checked={r.ops.includes(o)}
                       onCheckedChange={(v) =>
                         d.add(
@@ -79,19 +82,19 @@ export function PermissionsEditor({ d, fields }: { d: StudioDraft; fields: Field
                     />
                   </td>
                 ))}
-                <td className="py-1 pr-2">
+                <td className="py-1 pr-1.5">
                   <NativeSelect
                     aria-label={`${r.role} ${t('studio.rowRule', lang)}`}
                     value={r.only}
                     disabled={!r.ops.length}
                     onChange={(e) => d.add(permissionOps(r, r.ops, e.target.value))}
-                    className="w-40"
+                    className="w-auto min-w-40"
                   >
                     <option value="">{t('studio.allRows', lang)}</option>
                     <option value="own">{t('studio.ownRows', lang)}</option>
                   </NativeSelect>
                 </td>
-                <td className="py-1 pr-2">
+                <td className="py-1 pr-1.5">
                   <fieldset disabled={!r.ops.length} className="contents">
                     <ConditionEditor
                       label={t('studio.rowFilter', lang)}
@@ -132,8 +135,8 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
   ];
   const optionsOf = (f: FieldRow) => (f.settings['options'] ?? '').split('|').filter(Boolean);
   return (
-    <section aria-label={t('studio.workflow', lang)} className="flex flex-col gap-2">
-      <h3 className="font-semibold">{t('studio.workflow', lang)}</h3>
+    <section aria-label={t('studio.workflow', lang)} className={cn(CARD, 'flex flex-col gap-3')}>
+      <h3 className="text-sm font-semibold">{t('studio.workflow', lang)}</h3>
       <fieldset disabled={d.pendingCheck} className="contents">
         {!wf ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -155,12 +158,12 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
               <span>
                 {t('studio.workflowField', lang)}: <code>{wf.field}</code>
               </span>
-              <label className="flex flex-col gap-1">
+              <label className={STACK}>
                 {t('studio.initial', lang)}
                 <NativeSelect
                   value={wf.initial}
                   onChange={(e) => d.add(initialOps(wf, e.target.value))}
-                  className="w-40"
+                  className="w-auto min-w-40"
                 >
                   <option value="">{t('studio.byDefault', lang)}</option>
                   {wf.states.map((s) => (
@@ -175,7 +178,7 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
                 aria-label={t('studio.final', lang)}
                 className="flex flex-col gap-1"
               >
-                <span>
+                <span className={HEAD}>
                   {t('studio.final', lang)}
                   {wf.final.length ? '' : ` (${t('studio.byDefault', lang)})`}
                 </span>
@@ -204,12 +207,11 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
             />
             <table className="w-full">
               <thead>
-                <tr className="text-left text-muted">
+                <tr className="text-left text-xs text-muted">
                   <th className="py-1 pr-2">{t('studio.transition', lang)}</th>
                   <th className="py-1 pr-2">{t('studio.from', lang)}</th>
                   <th className="py-1 pr-2">{t('studio.to', lang)}</th>
                   <th className="py-1 pr-2">{t('studio.roles', lang)}</th>
-                  <th className="py-1 pr-2">{t('studio.notify', lang)}</th>
                   <th />
                 </tr>
               </thead>
@@ -289,7 +291,7 @@ function StateSelect({
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="w-36"
+      className="w-auto min-w-36"
     >
       <option value="">{label}</option>
       {states.map((s) => (
@@ -319,24 +321,20 @@ function Notify({
   return (
     <div className="flex flex-col gap-1">
       {tr.notify.map((x, i) => (
-        <div key={i} role="group" aria-label={`${name} ${i + 1}`} className="flex flex-col gap-1">
-          <span className="flex items-center gap-1">
-            <Choice
-              name={`${name} ${i + 1} ${t('studio.notifyWho', lang)}`}
-              value={x.to}
-              options={people}
-              onChange={(to) => set(i, { to })}
-              className="w-40"
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${name} ${i + 1} ${t('studio.remove', lang)}`}
-              onClick={() => onChange(tr.notify.filter((_, j) => j !== i))}
-            >
-              ×
-            </Button>
-          </span>
+        <div
+          key={i}
+          role="group"
+          aria-label={`${name} ${i + 1}`}
+          className="flex flex-wrap items-center gap-1"
+        >
+          <Choice
+            name={`${name} ${i + 1} ${t('studio.notifyWho', lang)}`}
+            value={x.to}
+            options={people}
+            show={(x) => studioName('who', x, lang)}
+            onChange={(to) => set(i, { to })}
+            className="w-auto min-w-40"
+          />
           <Input
             aria-label={`${name} ${i + 1} ${t('studio.notifyText', lang)}`}
             defaultValue={x.title}
@@ -344,7 +342,12 @@ function Notify({
               const title = e.target.value.trim();
               if (title && title !== x.title) set(i, { title });
             }}
-            className="w-56"
+            className="w-64"
+          />
+          <RowButton
+            does="remove"
+            label={`${name} ${i + 1} ${t('studio.remove', lang)}`}
+            onClick={() => onChange(tr.notify.filter((_, j) => j !== i))}
           />
         </div>
       ))}
@@ -352,9 +355,10 @@ function Notify({
         name={`${name}: ${t('studio.addNotify', lang)}`}
         value=""
         options={people}
+        show={(x) => studioName('who', x, lang)}
         empty={t('studio.addNotify', lang)}
         onChange={(to) => onChange([...tr.notify, { to, title: `{record_name}: ${tr.label}` }])}
-        className="w-40"
+        className="w-auto min-w-40 self-start"
       />
     </div>
   );
@@ -377,7 +381,6 @@ function TransitionLine({
   fields: string[];
   /** What its condition can name. */
   conditionFields: CondField[];
-  /** Whether the conditions below the line show. */
   /** Who can be notified. */
   people: string[];
   open: boolean;
@@ -391,7 +394,7 @@ function TransitionLine({
     <>
       <tr className="border-t border-border align-top">
         <td className="py-1 pr-2">
-          <p className="font-mono">{tr.name}</p>
+          <p className={NAME}>{tr.name}</p>
           <Input
             aria-label={`${tr.name} ${t('studio.label', lang)}`}
             defaultValue={tr.label}
@@ -419,7 +422,7 @@ function TransitionLine({
             {wf.states.map((s) => (
               <label key={s} className="flex items-center gap-1">
                 <Checkbox
-                  aria-label={`${tr.name} from ${s}`}
+                  aria-label={`${tr.name} ${t('studio.from', lang)} ${s}`}
                   checked={tr.from.includes(s)}
                   onCheckedChange={(v) =>
                     edit({
@@ -437,7 +440,7 @@ function TransitionLine({
             aria-label={`${tr.name} ${t('studio.to', lang)}`}
             value={tr.to}
             onChange={(e) => edit({ to: e.target.value })}
-            className="w-32"
+            className="w-auto min-w-32"
           >
             {wf.states.map((s) => (
               <option key={s} value={s}>
@@ -451,7 +454,7 @@ function TransitionLine({
             {roles.map((r) => (
               <label key={r} className="flex items-center gap-1">
                 <Checkbox
-                  aria-label={`${tr.name} role ${r}`}
+                  aria-label={`${tr.name} ${t('studio.roles', lang)} ${r}`}
                   checked={tr.roles.includes(r)}
                   onCheckedChange={(v) =>
                     edit({
@@ -467,18 +470,20 @@ function TransitionLine({
             )}
           </div>
         </td>
-        <td className="py-1 pr-2">
-          <Notify tr={tr} people={people} onChange={(notify) => edit({ notify })} />
-        </td>
         <td className="py-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={`${tr.name} ${t('studio.remove', lang)}`}
+          <RowButton
+            does="remove"
+            label={`${tr.name} ${t('studio.remove', lang)}`}
             onClick={() => onOps(removeTransitionOps(wf, tr.name))}
-          >
-            ×
-          </Button>
+          />
+        </td>
+      </tr>
+      <tr className="align-top">
+        <td className="pr-2 pb-2">
+          <span className={HEAD}>{t('studio.notify', lang)}</span>
+        </td>
+        <td colSpan={4} className="pb-2">
+          <Notify tr={tr} people={people} onChange={(notify) => edit({ notify })} />
         </td>
       </tr>
       {open ? (
@@ -533,10 +538,10 @@ function Conditions({
         aria-label={`${tr.name} ${t('studio.sets', lang)}`}
         className="flex flex-col gap-1"
       >
-        <p className="font-medium">{t('studio.sets', lang)}</p>
+        <p className={HEAD}>{t('studio.sets', lang)}</p>
         {tr.set.map((x) => (
           <div key={x.field} className="flex items-center gap-2">
-            <span className="w-40 font-mono">{x.field}</span>
+            <span className={cn('w-44', NAME)}>{x.field}</span>
             <Input
               data-text="value"
               aria-label={`${x.field} ${t('studio.setValue', lang)}`}
@@ -544,14 +549,11 @@ function Conditions({
               onBlur={(e) => onEdit({ set: { field: x.field, value: e.target.value } })}
               className="w-56"
             />
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${x.field} ${t('studio.remove', lang)}`}
+            <RowButton
+              does="remove"
+              label={`${x.field} ${t('studio.remove', lang)}`}
               onClick={() => onEdit({ set: { field: x.field, value: '' } })}
-            >
-              ×
-            </Button>
+            />
           </div>
         ))}
         <div className="flex items-center gap-2">
@@ -559,7 +561,7 @@ function Conditions({
             aria-label={t('studio.setField', lang)}
             value={field}
             onChange={(e) => setField(e.target.value)}
-            className="w-40"
+            className="w-auto min-w-40"
           >
             <option value="">{t('studio.setField', lang)}</option>
             {fields
@@ -605,13 +607,14 @@ function Diagram({ wf, defaultState }: { wf: Workflow; defaultState: string }) {
   const cx = (x: number) => x * W + 12 + BOX.w / 2;
   const cy = (y: number) => y * H + 12 + BOX.h / 2;
   return (
-    <div className="overflow-x-auto">
+    <div>
       <svg
         role="img"
         aria-label={t('studio.diagram', lang)}
         width={g.width * W + 24}
         height={g.height * H + 24}
-        className="rounded-sd-sm border border-border bg-surface-2 text-xs"
+        viewBox={`0 0 ${g.width * W + 24} ${g.height * H + 24}`}
+        className="h-auto max-w-full rounded-sd-sm border border-border bg-surface-2 text-xs"
       >
         <defs>
           <marker

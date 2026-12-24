@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { cn } from '../cn.js';
+import { CARD, HEAD, RowButton } from './studio-parts.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { label as pageText, t } from '../i18n.js';
 import {
   addGroupOps,
   groupOps,
@@ -41,6 +43,18 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
     pageNames(d.text ?? ''),
     model.views,
   );
+  /** What people read on the menu for an item of the file. */
+  const text = (item: string): string => {
+    const page = /^page:(.*)/.exec(item)?.[1];
+    if (page)
+      return pageText(model.pages?.find((p) => p.name === page)?.label ?? { en: page }, lang);
+    const [object = '', view] = item.split('/');
+    const def = model.objects.find((o) => o.name === object);
+    const name = def ? pageText(def.label, lang) : object;
+    if (!view) return name;
+    const v = model.views?.find((x) => x.object === object && x.name === view);
+    return `${name}: ${v ? pageText(v.label, lang) : view}`;
+  };
   const hidden = hiddenOf(d.text ?? '');
   const objects = model.objects.map((o) => o.name);
   const placed = new Set(menu?.flatMap((g) => g.items) ?? []);
@@ -48,7 +62,6 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
 
   return (
     <section aria-label={t('studio.menu', lang)} className="flex flex-col gap-3">
-      <h3 className="font-semibold">{t('studio.menu', lang)}</h3>
       {d.bar}
       <fieldset disabled={d.pendingCheck} className="contents">
         {!menu ? <p className="text-sm text-muted">{t('studio.menuDefault', lang)}</p> : null}
@@ -68,7 +81,7 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
                 key={g.index}
                 role="group"
                 aria-label={name}
-                className="flex flex-col gap-2 rounded-sd-sm border border-border p-2"
+                className="flex flex-col gap-2 sd-card p-4"
               >
                 <div className="flex flex-wrap items-center gap-1">
                   <Input
@@ -78,22 +91,16 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
                     onBlur={(e) => edit({ label: e.target.value })}
                     className="w-48"
                   />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`${name} ${t('studio.up', lang)}`}
+                  <RowButton
+                    does="up"
+                    label={`${name} ${t('studio.up', lang)}`}
                     onClick={() => d.add(moveGroupOps(g.index, -1))}
-                  >
-                    ↑
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`${name} ${t('studio.down', lang)}`}
+                  />
+                  <RowButton
+                    does="down"
+                    label={`${name} ${t('studio.down', lang)}`}
                     onClick={() => d.add(moveGroupOps(g.index, 1))}
-                  >
-                    ↓
-                  </Button>
+                  />
                   <Button
                     variant="ghost"
                     size="sm"
@@ -119,31 +126,24 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
                 <ul className="flex flex-col gap-1">
                   {g.items.map((item, i) => (
                     <li key={item} className="flex items-center gap-1">
-                      <span className="w-44 font-mono">{item}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`${item} ${t('studio.up', lang)}`}
+                      <span title={item} className="w-44 text-sm">
+                        {text(item)}
+                      </span>
+                      <RowButton
+                        does="up"
+                        label={`${item} ${t('studio.up', lang)}`}
                         onClick={() => moveItem(i, -1)}
-                      >
-                        ↑
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`${item} ${t('studio.down', lang)}`}
+                      />
+                      <RowButton
+                        does="down"
+                        label={`${item} ${t('studio.down', lang)}`}
                         onClick={() => moveItem(i, 1)}
-                      >
-                        ↓
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`${item} ${t('studio.remove', lang)}`}
+                      />
+                      <RowButton
+                        does="remove"
+                        label={`${item} ${t('studio.remove', lang)}`}
                         onClick={() => edit({ items: g.items.filter((x) => x !== item) })}
-                      >
-                        ×
-                      </Button>
+                      />
                       {menu.length > 1 ? (
                         <NativeSelect
                           aria-label={`${item} ${t('studio.moveTo', lang)}`}
@@ -152,7 +152,7 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
                             e.target.value &&
                             d.add(moveItemOps(menu, item, g.index, Number(e.target.value)))
                           }
-                          className="w-40"
+                          className="w-auto min-w-40"
                         >
                           <option value="">{t('studio.moveTo', lang)}</option>
                           {menu.map((o) =>
@@ -171,14 +171,14 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
                   aria-label={`${name} ${t('studio.addItem', lang)}`}
                   value=""
                   onChange={(e) => e.target.value && edit({ items: [...g.items, e.target.value] })}
-                  className="w-56"
+                  className="w-auto min-w-56 self-start"
                 >
                   <option value="">{t('studio.addItem', lang)}</option>
                   {choices
                     .filter((c) => !placed.has(c) && !hidden.includes(c))
                     .map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {text(c)}
                       </option>
                     ))}
                 </NativeSelect>
@@ -206,14 +206,14 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
               d.add(r);
               if (typeof r !== 'string') setLabel('');
             }}
-            className="w-48"
+            className="w-auto min-w-48"
           >
             <option value="">{t('studio.newGroupItem', lang)}</option>
             {choices
               .filter((c) => !hidden.includes(c))
               .map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {text(c)}
                 </option>
               ))}
           </NativeSelect>
@@ -222,9 +222,9 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
           <div
             role="group"
             aria-label={t('studio.hiddenObjects', lang)}
-            className="flex flex-col gap-1 text-sm"
+            className={cn(CARD, 'flex flex-col gap-2 text-sm')}
           >
-            <p className="font-medium">{t('studio.hiddenObjects', lang)}</p>
+            <p className={HEAD}>{t('studio.hiddenObjects', lang)}</p>
             <p className="text-muted">{t('studio.hiddenHint', lang)}</p>
             <div className="flex flex-wrap gap-3">
               {off.map((o) => (
@@ -234,7 +234,7 @@ export function MenuEditor({ checked }: { checked: StudioDiagnostic[] }) {
                     checked={hidden.includes(o)}
                     onCheckedChange={(v) => d.add(hiddenOps(hidden, o, v === true))}
                   />
-                  <span className="font-mono">{o}</span>
+                  <span title={o}>{text(o)}</span>
                 </label>
               ))}
             </div>

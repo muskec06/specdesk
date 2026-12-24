@@ -61,7 +61,7 @@ export function TargetSelect({
           setOther(e.target.value === OTHER);
           if (e.target.value !== OTHER) onChange(e.target.value);
         }}
-        className="w-44"
+        className="w-auto min-w-44"
       >
         {empty === undefined && value ? null : <option value="">{empty ?? ''}</option>}
         <TargetOptions targets={targets} />
@@ -93,7 +93,7 @@ export function AddLink({ name, onAdd }: { name: string; onAdd: (link: NewLink) 
         const x = targets.find((o) => o.to === e.target.value);
         if (x) onAdd(x.link);
       }}
-      className="w-48"
+      className="w-auto min-w-48"
     >
       <option value="">{t('studio.link.add', lang)}</option>
       <TargetOptions targets={targets} />

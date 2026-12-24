@@ -121,6 +121,8 @@ export const ICON_PATHS = {
     'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM9 3v18M15 3v18',
   trash:
     'M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+  arrow_up: 'M12 19V5M5 12l7-7 7 7',
+  arrow_down: 'M12 5v14M19 12l-7 7-7-7',
   chevron_down: 'M6 9l6 6 6-6',
   chevron_left: 'M15 18l-6-6 6-6',
   chevron_right: 'M9 18l6-6-6-6',

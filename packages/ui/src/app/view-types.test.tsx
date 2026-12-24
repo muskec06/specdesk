@@ -223,7 +223,7 @@ describe('view types on screen', () => {
     await waitFor(() => expect(start).toHaveProperty('disabled', false));
     await userEvent.click(start);
     await add('plan', 'Calendar');
-    await screen.findByRole('tab', { name: /^plan/ });
+    await screen.findByRole('tab', { name: /^Plan/ });
     await userEvent.selectOptions(
       await enabled(() => screen.getByRole('combobox', { name: 'End date' })),
       'delivery_date',
@@ -241,12 +241,14 @@ describe('view types on screen', () => {
     const files = { 'objects/purchase_order.yaml': poYaml, 'views/purchase_order.yaml': poViews };
     show(files, '/studio/view/purchase_order');
     await add('slip', 'Print');
-    await screen.findByRole('tab', { name: /^slip/ });
-    const cols = await enabled(() => screen.getByRole('group', { name: 'Columns of lines' }));
-    await userEvent.click(within(cols).getByRole('button', { name: 'price Remove' }));
+    await screen.findByRole('tab', { name: /^Slip/ });
+    const cols = await enabled(() => screen.getByRole('group', { name: 'Columns of Items' }));
+    await userEvent.click(within(cols).getByRole('button', { name: 'Unit price Remove' }));
     await screen.findByText('2 unsaved changes');
-    await userEvent.click(screen.getByRole('tab', { name: /^board/ }));
-    const limit = await enabled(() => screen.getByRole('textbox', { name: 'sent limit' }));
+    await userEvent.click(screen.getByRole('tab', { name: /^Board/ }));
+    const limit = await enabled(() =>
+      screen.getByRole('textbox', { name: 'Sent to supplier limit' }),
+    );
     await userEvent.type(limit, '4');
     await userEvent.tab();
     await screen.findByText('3 unsaved changes');
@@ -274,7 +276,7 @@ describe('view types on screen', () => {
     render(<App source={source} initialPath="/studio/view/purchase_order" />);
     await screen.findByRole('textbox', { name: 'New view name, optional' });
     await waitFor(() => expect(routes).toHaveLength(1));
-    for (const tab of [/^schedule/, /^spend/, /^board/])
+    for (const tab of [/^Calendar/, /^Spend/, /^Board/])
       await userEvent.click(screen.getByRole('tab', { name: tab }));
     await waitFor(() =>
       expect(screen.getByLabelText('Preview').textContent).toMatch(/views\/board/),

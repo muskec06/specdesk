@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { humanize, parseMeasure } from '@specdesk/spec/browser';
+import { cn } from '../cn.js';
+import { studioName } from '../model/studio-names.js';
+import { CARD, FieldNames, HEAD, RowButton, STACK, useFieldName } from './studio-parts.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { t, type MessageKey } from '../i18n.js';
+import { t } from '../i18n.js';
 import { allRows, modelRows, objectFields } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import {
@@ -101,8 +105,11 @@ export function FirstViews({ path, object }: { path: string; object: string }) {
     }
   };
   return (
-    <section aria-label={t('studio.views', lang)} className="flex flex-col items-start gap-3">
-      <h3 className="font-semibold">{t('studio.views', lang)}</h3>
+    <section
+      aria-label={t('studio.views', lang)}
+      className={cn(CARD, 'flex flex-col items-start gap-3')}
+    >
+      <h3 className="text-sm font-semibold">{t('studio.views', lang)}</h3>
       <p className="text-sm text-muted">{t('studio.noViews', lang)}</p>
       <Button variant="secondary" disabled={!rows.length} onClick={() => void start()}>
         {t('studio.startViews', lang)}
@@ -139,160 +146,177 @@ export function ViewEditor({
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
   const fields = rows.map((r) => r.name);
   const shown = ['record_name', ...fields, 'created_at'];
+  const texts = new Map(
+    allRows(rows).map((r) => [r.ref, r.label || r.labelFallback || humanize(r.name)]),
+  );
+  const names = (f: string) => texts.get(f) ?? studioName('field', f, lang);
   const selects = rows.filter((r) => r.type === 'select');
   const formKey = current ? `${current.name}/${d.version}` : '';
 
   return (
-    <section aria-label={t('studio.views', lang)} className="flex flex-col gap-3">
-      <h3 className="font-semibold">{t('studio.views', lang)}</h3>
-      {d.bar}
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
-      <div className="flex flex-wrap items-center gap-2" role="tablist">
-        {views.map((v) => (
-          <Button
-            key={v.name}
-            role="tab"
-            aria-selected={v.name === current?.name}
-            variant={v.name === current?.name ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => setPicked(v.name)}
-          >
-            {v.name} <span className="text-muted">({v.type})</span>
-            {v.problems.length ? <span className="text-danger"> !</span> : null}
-          </Button>
-        ))}
-        <Input
-          aria-label={t('studio.newView', lang)}
-          placeholder={t('studio.newView', lang)}
-          value={newView}
-          onChange={(e) => setNewView(e.target.value)}
-          className="w-52"
-        />
-        <NativeSelect
-          aria-label={t('studio.addView', lang)}
-          value=""
-          onChange={(e) => {
-            const r = newViewOps(views, newView, e.target.value as ViewKind, rows, lang);
-            d.add(r);
-            if (typeof r === 'string') return;
-            setPicked(r[0]!.at.slice('views.'.length));
-            setNewView('');
-          }}
-          className="w-44"
-        >
-          <option value="">{t('studio.addView', lang)}</option>
-          {VIEW_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {t(`studio.viewType.${k}`, lang)}
-            </option>
-          ))}
-        </NativeSelect>
-      </div>
-      {current ? (
-        <div className="flex flex-col gap-3">
-          {current.problems.map((p, i) => (
-            <p key={i} className="text-sm text-danger">
-              <span className="font-mono">{p.code}</span> {p.message}{' '}
-              <span className="text-muted">{p.hint}</span>
-            </p>
-          ))}
-          <label className="flex w-64 flex-col gap-1 text-sm" key={`label/${formKey}`}>
-            {t('studio.viewLabel', lang)}
-            <Input
-              defaultValue={current.text.label}
-              placeholder={current.text.labelFallback || current.name}
-              onBlur={(e) => d.add(viewLabelOps(current, e.target.value, lang))}
-            />
-          </label>
-          {(VIEW_KINDS as readonly string[]).includes(current.type) ? (
-            // Edits wait for the dry run of the last one: settings are read from its text.
-            <fieldset disabled={d.pendingCheck} className="contents">
-              {current.type === 'list' || current.type === 'master_detail' ? (
-                <ListForm
-                  key={formKey}
-                  view={current.name}
-                  settings={listSettings(d.text ?? '', current.name)}
-                  columns={shown}
-                  paged={current.type === 'list'}
-                  filterFields={condFields(rows, lang)}
-                  onOps={d.add}
-                />
-              ) : current.type === 'form' ? (
-                <div key={formKey} className="flex flex-col gap-4 text-sm">
-                  <LayoutForm
-                    view={current.name}
-                    layout={formLayout(d.text ?? '', current.name, lang)}
-                    fields={fields}
-                    onOps={d.add}
-                  />
-                  <FormRules
-                    view={current.name}
-                    rules={formRules(d.text ?? '', current.name)}
-                    fields={fields}
-                    conditionFields={condFields(rows, lang, false)}
-                    onOps={d.add}
-                  />
-                  <RelatedLists
-                    view={current.name}
-                    lists={relatedLists(d.text ?? '', current.name)}
-                    object={object}
-                    rows={rows}
-                    onOps={d.add}
-                  />
-                </div>
-              ) : current.type === 'calendar' ? (
-                <CalendarForm
-                  key={formKey}
-                  view={current.name}
-                  settings={calendarSettings(d.text ?? '', current.name)}
-                  rows={rows}
-                  onOps={d.add}
-                />
-              ) : current.type === 'print' ? (
-                <PrintForm
-                  key={formKey}
-                  view={current.name}
-                  settings={printSettings(d.text ?? '', current.name, lang)}
-                  rows={rows}
-                  onOps={d.add}
-                />
-              ) : current.type === 'report' ? (
-                <ReportForm
-                  key={formKey}
-                  view={current.name}
-                  settings={reportSettings(d.text ?? '', current.name)}
-                  rows={rows}
-                  onOps={d.add}
-                />
-              ) : (
-                <KanbanForm
-                  key={formKey}
-                  view={current.name}
-                  settings={kanbanSettings(d.text ?? '', current.name)}
-                  fields={shown}
-                  selects={selects}
-                  filterFields={condFields(rows, lang)}
-                  onOps={d.add}
-                />
-              )}
-            </fieldset>
-          ) : null}
-          <div>
+    <FieldNames value={names}>
+      <section aria-label={t('studio.views', lang)} className="flex flex-col gap-3">
+        {d.bar}
+        {error ? <p className="text-sm text-danger">{error}</p> : null}
+        <div className="flex flex-wrap items-center gap-2" role="tablist">
+          {views.map((v) => (
             <Button
-              variant="ghost"
+              key={v.name}
+              role="tab"
+              aria-selected={v.name === current?.name}
+              variant={v.name === current?.name ? 'secondary' : 'ghost'}
               size="sm"
-              onClick={() => {
-                d.add(removeViewOps(current.name));
-                setPicked(undefined);
-              }}
+              onClick={() => setPicked(v.name)}
             >
-              {t('studio.removeView', lang, { name: current.name })}
+              {v.text.label || v.text.labelFallback || humanize(v.name)}{' '}
+              <span className="text-muted">
+                (
+                {(VIEW_KINDS as readonly string[]).includes(v.type)
+                  ? t(`studio.viewType.${v.type as ViewKind}`, lang)
+                  : v.type}
+                )
+              </span>
+              {v.problems.length ? <span className="text-danger"> !</span> : null}
             </Button>
-          </div>
-          <StudioPreview path={path} d={d} route={route} />
+          ))}
+          <Input
+            aria-label={t('studio.newView', lang)}
+            placeholder={t('studio.newView', lang)}
+            value={newView}
+            onChange={(e) => setNewView(e.target.value)}
+            className="w-64"
+          />
+          <NativeSelect
+            aria-label={t('studio.addView', lang)}
+            value=""
+            onChange={(e) => {
+              const r = newViewOps(views, newView, e.target.value as ViewKind, rows, lang);
+              d.add(r);
+              if (typeof r === 'string') return;
+              setPicked(r[0]!.at.slice('views.'.length));
+              setNewView('');
+            }}
+            className="w-auto min-w-44"
+          >
+            <option value="">{t('studio.addView', lang)}</option>
+            {VIEW_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t(`studio.viewType.${k}`, lang)}
+              </option>
+            ))}
+          </NativeSelect>
         </div>
-      ) : null}
-    </section>
+        {current ? (
+          <>
+            <div className={cn(CARD, 'flex flex-col gap-4')}>
+              {current.problems.map((p, i) => (
+                <p key={i} className="text-sm text-danger">
+                  <span className="font-mono">{p.code}</span> {p.message}{' '}
+                  <span className="text-muted">{p.hint}</span>
+                </p>
+              ))}
+              <label className={cn(STACK, 'w-64')} key={`label/${formKey}`}>
+                {t('studio.viewLabel', lang)}
+                <Input
+                  defaultValue={current.text.label}
+                  placeholder={current.text.labelFallback || humanize(current.name)}
+                  onBlur={(e) => d.add(viewLabelOps(current, e.target.value, lang))}
+                />
+              </label>
+              {(VIEW_KINDS as readonly string[]).includes(current.type) ? (
+                // Edits wait for the dry run of the last one: settings are read from its text.
+                <fieldset disabled={d.pendingCheck} className="contents">
+                  {current.type === 'list' || current.type === 'master_detail' ? (
+                    <ListForm
+                      key={formKey}
+                      view={current.name}
+                      settings={listSettings(d.text ?? '', current.name)}
+                      columns={shown}
+                      paged={current.type === 'list'}
+                      filterFields={condFields(rows, lang)}
+                      onOps={d.add}
+                    />
+                  ) : current.type === 'form' ? (
+                    <div key={formKey} className="flex flex-col gap-4 text-sm">
+                      <LayoutForm
+                        view={current.name}
+                        layout={formLayout(d.text ?? '', current.name, lang)}
+                        fields={fields}
+                        onOps={d.add}
+                      />
+                      <FormRules
+                        view={current.name}
+                        rules={formRules(d.text ?? '', current.name)}
+                        fields={fields}
+                        conditionFields={condFields(rows, lang, false)}
+                        onOps={d.add}
+                      />
+                      <RelatedLists
+                        view={current.name}
+                        lists={relatedLists(d.text ?? '', current.name)}
+                        object={object}
+                        rows={rows}
+                        onOps={d.add}
+                      />
+                    </div>
+                  ) : current.type === 'calendar' ? (
+                    <CalendarForm
+                      key={formKey}
+                      view={current.name}
+                      settings={calendarSettings(d.text ?? '', current.name)}
+                      rows={rows}
+                      onOps={d.add}
+                    />
+                  ) : current.type === 'print' ? (
+                    <PrintForm
+                      key={formKey}
+                      view={current.name}
+                      settings={printSettings(d.text ?? '', current.name, lang)}
+                      rows={rows}
+                      onOps={d.add}
+                    />
+                  ) : current.type === 'report' ? (
+                    <ReportForm
+                      key={formKey}
+                      view={current.name}
+                      settings={reportSettings(d.text ?? '', current.name)}
+                      rows={rows}
+                      onOps={d.add}
+                    />
+                  ) : (
+                    <KanbanForm
+                      key={formKey}
+                      view={current.name}
+                      settings={kanbanSettings(d.text ?? '', current.name)}
+                      fields={shown}
+                      selects={selects}
+                      filterFields={condFields(rows, lang)}
+                      onOps={d.add}
+                    />
+                  )}
+                </fieldset>
+              ) : null}
+              <div>
+                <Button
+                  variant="danger-quiet"
+                  size="sm"
+                  onClick={() => {
+                    d.add(removeViewOps(current.name));
+                    setPicked(undefined);
+                  }}
+                >
+                  {t('studio.removeView', lang, {
+                    name:
+                      current.text.label || current.text.labelFallback || humanize(current.name),
+                  })}
+                </Button>
+              </div>
+            </div>
+            <StudioPreview path={path} d={d} route={route} />
+          </>
+        ) : null}
+      </section>
+    </FieldNames>
   );
 }
 
@@ -337,7 +361,7 @@ function ListForm({
           onChange={(filter) => onOps(listOps(view, settings, { filter }))}
         />
         {paged ? (
-          <label className="flex flex-col gap-1">
+          <label className={STACK}>
             {t('studio.pageSize', lang)}
             <Input
               defaultValue={settings.pageSize}
@@ -364,6 +388,7 @@ function LayoutForm({
   onOps: (ops: PatchOp[] | string) => void;
 }) {
   const { lang } = useApp();
+  const text = useFieldName();
   const [kind, setKind] = useState<'section' | 'tab'>('section');
   const [label, setLabel] = useState('');
   const [field, setField] = useState('');
@@ -387,14 +412,14 @@ function LayoutForm({
             key={i}
             role="group"
             aria-label={name}
-            className="flex flex-col gap-2 rounded-sd-sm border border-border p-2"
+            className="flex flex-col gap-2 rounded-sd-sm border border-border p-3"
           >
             <div className="flex flex-wrap items-center gap-2">
               <NativeSelect
                 aria-label={`${name} ${t('studio.kind', lang)}`}
                 value={s.kind}
                 onChange={(e) => edit({ kind: e.target.value as FormSection['kind'] })}
-                className="w-28"
+                className="w-auto min-w-28"
               >
                 <option value="section">{t('studio.kindSection', lang)}</option>
                 <option value="tab">{t('studio.kindTab', lang)}</option>
@@ -410,29 +435,23 @@ function LayoutForm({
                 aria-label={`${name} ${t('studio.sectionColumns', lang)}`}
                 value={s.columns}
                 onChange={(e) => edit({ columns: e.target.value })}
-                className="w-32"
+                className="w-auto min-w-32"
               >
                 <option value="">{t('studio.columnsDefault', lang)}</option>
                 <option value="1">1</option>
                 <option value="2">2</option>
                 <option value="3">3</option>
               </NativeSelect>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`${name} ${t('studio.up', lang)}`}
+              <RowButton
+                does="up"
+                label={`${name} ${t('studio.up', lang)}`}
                 onClick={() => onOps(moveSectionOps(view, i, -1))}
-              >
-                ↑
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`${name} ${t('studio.down', lang)}`}
+              />
+              <RowButton
+                does="down"
+                label={`${name} ${t('studio.down', lang)}`}
                 onClick={() => onOps(moveSectionOps(view, i, 1))}
-              >
-                ↓
-              </Button>
+              />
               <Button
                 variant="ghost"
                 size="sm"
@@ -444,19 +463,20 @@ function LayoutForm({
             <FieldList
               label={`${name} ${t('studio.fieldsOf', lang)}`}
               addLabel={`${name} ${t('studio.addFieldTo', lang)}`}
+              addText={t('studio.addFieldTo', lang)}
               items={s.fields}
               fields={fields.filter((f) => !placed.includes(f))}
               onChange={(next) => edit({ fields: next })}
               extra={(f) =>
                 layout.length > 1 ? (
                   <NativeSelect
-                    aria-label={`${f} ${t('studio.moveTo', lang)}`}
+                    aria-label={`${text(f)} ${t('studio.moveTo', lang)}`}
                     value=""
                     onChange={(e) =>
                       e.target.value &&
                       onOps(moveFieldOps(view, layout, f, i, Number(e.target.value)))
                     }
-                    className="w-40"
+                    className="w-auto min-w-40"
                   >
                     <option value="">{t('studio.moveTo', lang)}</option>
                     {layout.map((o, j) =>
@@ -482,7 +502,7 @@ function LayoutForm({
           aria-label={t('studio.newSectionKind', lang)}
           value={kind}
           onChange={(e) => setKind(e.target.value as 'section' | 'tab')}
-          className="w-28"
+          className="w-auto min-w-28"
         >
           <option value="section">{t('studio.kindSection', lang)}</option>
           <option value="tab">{t('studio.kindTab', lang)}</option>
@@ -498,12 +518,12 @@ function LayoutForm({
           aria-label={t('studio.newSectionField', lang)}
           value={field}
           onChange={(e) => setField(e.target.value)}
-          className="w-48"
+          className="w-auto min-w-48"
         >
           <option value="">{t('studio.newSectionField', lang)}</option>
           {fields.map((f) => (
             <option key={f} value={f}>
-              {f}
+              {text(f)}
             </option>
           ))}
         </NativeSelect>
@@ -538,9 +558,11 @@ function KanbanForm({
 }) {
   const { lang } = useApp();
   const names = selects.map((r) => r.name);
-  const options = (selects.find((r) => r.name === settings.groupBy)?.settings['options'] ?? '')
-    .split('|')
-    .filter(Boolean);
+  const group = selects.find((r) => r.name === settings.groupBy);
+  const options = (group?.settings['options'] ?? '').split('|').filter(Boolean);
+  const optionText = (o: string) =>
+    filterFields.find((f) => f.name === settings.groupBy)?.options?.find((x) => x.value === o)
+      ?.label ?? o;
   return (
     <div className="flex flex-col gap-3 text-sm">
       <div className="flex flex-wrap gap-3">
@@ -560,13 +582,13 @@ function KanbanForm({
       </div>
       {options.length ? (
         <div role="group" aria-label={t('studio.limits', lang)} className="flex flex-col gap-1">
-          <p className="font-medium">{t('studio.limits', lang)}</p>
+          <p className={HEAD}>{t('studio.limits', lang)}</p>
           <div className="flex flex-wrap gap-3">
             {options.map((o) => (
               <label key={o} className="flex items-center gap-2">
-                <span className="font-mono">{o}</span>
+                <span title={o}>{optionText(o)}</span>
                 <Input
-                  aria-label={`${o} ${t('studio.limit', lang)}`}
+                  aria-label={`${optionText(o)} ${t('studio.limit', lang)}`}
                   inputMode="numeric"
                   defaultValue={settings.limits[o] ?? ''}
                   onBlur={(e) =>
@@ -610,6 +632,17 @@ function ReportForm({
   onOps: (ops: PatchOp[]) => void;
 }) {
   const { lang } = useApp();
+  const text = useFieldName();
+  /** A group or measure in words: `Sum: Price`, `Due: Month`. */
+  const keyText = (key: string): string => {
+    const own = m.find((x) => x.measure === key);
+    if (own && labelText(own)) return labelText(own);
+    const f = parseMeasure(key);
+    if (!f || (f.where ?? f.of ?? f.minus)) return own ? key : text(key);
+    return f.field
+      ? `${studioName('fn', f.fn, lang)}: ${text(f.field)}`
+      : studioName('fn', f.fn, lang);
+  };
   // Columns of a child table count its rows (`lines.quantity`).
   const every = allRows(rows);
   const typeOf = (f: string) => every.find((r) => r.ref === f)?.type ?? '';
@@ -629,7 +662,7 @@ function ReportForm({
   return (
     <div className="flex flex-col gap-3 text-sm">
       <fieldset className="flex flex-col gap-1">
-        <legend className="font-medium">{t('studio.groupBy', lang)}</legend>
+        <legend className={HEAD}>{t('studio.groupBy', lang)}</legend>
         {g.map((x, i) => {
           const n = i + 1;
           const date = ['date', 'datetime'].includes(typeOf(x.field));
@@ -637,7 +670,7 @@ function ReportForm({
             <div key={i} className="flex flex-wrap items-center gap-2">
               <NativeSelect
                 aria-label={t('studio.groupField', lang, { n })}
-                className="w-44"
+                className="w-auto min-w-44"
                 value={x.field}
                 onChange={(e) =>
                   groups(g.map((y, j) => (j === i ? { field: e.target.value, by: '' } : y)))
@@ -645,14 +678,14 @@ function ReportForm({
               >
                 {withCur(groupable, x.field).map((f) => (
                   <option key={f} value={f}>
-                    {f}
+                    {text(f)}
                   </option>
                 ))}
               </NativeSelect>
               {date ? (
                 <NativeSelect
                   aria-label={t('studio.groupUnit', lang, { n })}
-                  className="w-44"
+                  className="w-auto min-w-44"
                   value={x.by}
                   onChange={(e) =>
                     groups(g.map((y, j) => (j === i ? { ...y, by: e.target.value } : y)))
@@ -661,19 +694,16 @@ function ReportForm({
                   <option value="">{t('studio.noUnit', lang)}</option>
                   {UNITS.map((u) => (
                     <option key={u} value={u}>
-                      {t(`dash.period.${u}` as MessageKey, lang)}
+                      {studioName('value', u, lang)}
                     </option>
                   ))}
                 </NativeSelect>
               ) : null}
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={t('studio.removeReportGroup', lang, { n })}
+              <RowButton
+                does="remove"
+                label={t('studio.removeReportGroup', lang, { n })}
                 onClick={() => groups(g.filter((_, j) => j !== i))}
-              >
-                ×
-              </Button>
+              />
             </div>
           );
         })}
@@ -695,7 +725,7 @@ function ReportForm({
         </div>
       </fieldset>
       <fieldset className="flex flex-col gap-1">
-        <legend className="font-medium">{t('studio.measures', lang)}</legend>
+        <legend className={HEAD}>{t('studio.measures', lang)}</legend>
         {m.map((x, i) => {
           const n = i + 1;
           const set = (measure: string) =>
@@ -713,22 +743,19 @@ function ReportForm({
               <Input
                 aria-label={t('studio.measureLabel', lang, { n })}
                 defaultValue={labelText(x)}
-                placeholder={x.measure}
+                placeholder={keyText(x.measure)}
                 className="w-40"
                 onBlur={(e) =>
                   e.target.value.trim() !== labelText(x) &&
                   measures(m.map((y, j) => (j === i ? measureLabel(y, e.target.value, lang) : y)))
                 }
               />
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={t('studio.removeMeasure', lang, { n })}
+              <RowButton
+                does="remove"
+                label={t('studio.removeMeasure', lang, { n })}
                 disabled={m.length < 2}
                 onClick={() => measures(m.filter((_, j) => j !== i))}
-              >
-                ×
-              </Button>
+              />
             </div>
           );
         })}
@@ -751,6 +778,7 @@ function ReportForm({
           (x) => !x.includes(','),
         )}
         system={false}
+        show={keyText}
         onChange={(v) => onOps(reportOps(view, settings, { sort: sortText(v) }))}
       />
       <ConditionEditor
@@ -766,17 +794,17 @@ function ReportForm({
         />
         {t('studio.totals', lang)}
       </label>
-      <label className="flex flex-col gap-1">
+      <label className={STACK}>
         {t('studio.chart', lang)}
         <NativeSelect
           value={settings.chart}
           onChange={(e) => onOps(reportOps(view, settings, { chart: e.target.value }))}
-          className="w-40"
+          className="w-auto min-w-40 self-start"
         >
           <option value="">{t('studio.noChart', lang)}</option>
           {['bar', 'line', 'donut'].map((c) => (
             <option key={c} value={c}>
-              {c}
+              {studioName('value', c, lang)}
             </option>
           ))}
         </NativeSelect>

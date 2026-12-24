@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** A filter or condition as lines of field, comparison and value (faz-19/03c). */
+import { HEAD, RowButton } from './studio-parts.js';
 import { clockText, clockValue } from '../model/clock.js';
 import { useZone } from './zone.js';
 import { useState } from 'react';
@@ -73,7 +74,7 @@ function Editor({
   };
   return (
     <div role="group" aria-label={name} className="flex flex-col items-start gap-1">
-      {heading ? <span>{label}</span> : null}
+      {heading ? <span className={HEAD}>{label}</span> : null}
       {words && !asText ? (
         <>
           {list.map((c, i) => (
@@ -97,7 +98,8 @@ function Editor({
               onChange={(e) =>
                 change([...list, start(fields.find((f) => f.name === e.target.value)!)])
               }
-              className="w-40"
+              // It always says "add": as wide as that, not as the longest field.
+              className="w-38"
             >
               <option value="">{t('cond.add', lang)}</option>
               {fields.map((f) => (
@@ -109,6 +111,7 @@ function Editor({
             <Button
               variant="ghost"
               size="sm"
+              className="shrink-0 whitespace-nowrap"
               aria-label={`${name}: ${t('cond.asText', lang)}`}
               onClick={() => setAsText(true)}
             >
@@ -196,7 +199,7 @@ function Line({
           const next = fields.find((x) => x.name === e.target.value);
           if (next) onField(next);
         }}
-        className="w-40"
+        className="w-auto min-w-40"
       >
         {c.field && !f ? <option value={c.field}>{c.field}</option> : null}
         {fields.map((x) => (
@@ -211,7 +214,7 @@ function Line({
             aria-label={`${name} ${t('list.operator', lang)}`}
             value={c.op === 'null' && c.value === 'false' ? 'notnull' : c.op}
             onChange={(e) => setOp(e.target.value)}
-            className="w-36"
+            className="w-auto min-w-36"
           >
             {ops.map((o) => (
               <option key={o} value={o}>
@@ -231,14 +234,7 @@ function Line({
           )}
         </>
       ) : null}
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={`${name} ${t('studio.remove', lang)}`}
-        onClick={onRemove}
-      >
-        ×
-      </Button>
+      <RowButton does="remove" label={`${name} ${t('studio.remove', lang)}`} onClick={onRemove} />
       {c.field && !isComplete(c) ? (
         <span className="text-xs text-muted">{t('cond.incomplete', lang)}</span>
       ) : null}
@@ -273,7 +269,7 @@ function Value({
         aria-label={name}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-28"
+        className="w-auto min-w-28"
       >
         <option value="true">{t('value.yes', lang)}</option>
         <option value="false">{t('value.no', lang)}</option>
@@ -300,7 +296,7 @@ function Value({
           aria-label={`${name}: ${t('cond.source', lang)}`}
           value={source}
           onChange={(e) => onChange(e.target.value)}
-          className="w-40"
+          className="w-auto min-w-40"
         >
           <option value="">
             {fixed
@@ -392,7 +388,7 @@ function Offset({
           setPicked(e.target.value);
           if (n) onChange(withOffset(base, n, e.target.value));
         }}
-        className="w-24"
+        className="w-auto min-w-24"
       >
         {(hours ? (['h', 'd', 'w'] as const) : (['d', 'w'] as const)).map((u) => (
           <option key={u} value={u}>
@@ -425,7 +421,7 @@ function Fixed({
         aria-label={name}
         value={value}
         onChange={(e) => e.target.value && onChange(e.target.value)}
-        className="w-40"
+        className="w-auto min-w-40"
       >
         {value ? null : <option value="">{t('select.placeholder', lang)}</option>}
         {value && !f.options.some((o) => o.value === value) ? (

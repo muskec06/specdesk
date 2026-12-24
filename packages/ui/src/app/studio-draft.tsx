@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { cn } from '../cn.js';
+import { CARD } from './studio-parts.js';
 import type { SpecModel } from '@specdesk/spec/browser';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -143,16 +145,29 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
   };
 
   const bar = (
-    <>
+    <div className="sticky top-2 z-10 flex flex-col gap-2 sd-card px-4 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        {ops.length ? (
-          <span className="text-sm text-muted">{t('studio.pending', lang, { n: ops.length })}</span>
+        {ops.length || !notice ? (
+          <span className="text-sm text-muted">
+            {ops.length
+              ? t('studio.pending', lang, { n: ops.length })
+              : t('studio.nothingPending', lang)}
+          </span>
+        ) : null}
+        {notice ? (
+          <p
+            role="status"
+            className={notice.tone === 'ok' ? 'text-sm text-success' : 'text-sm text-danger'}
+          >
+            {notice.text}
+          </p>
         ) : null}
         <span className="flex-1" />
         <Button variant="ghost" disabled={!ops.length || saving} onClick={() => setOps([])}>
           {t('studio.discard', lang)}
         </Button>
         <Button
+          variant={ops.length ? 'primary' : 'secondary'}
           disabled={!ops.length || outdated || stale || preview.isFetching}
           loading={saving}
           onClick={() => void save()}
@@ -175,15 +190,7 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
           {previewError}
         </p>
       ) : null}
-      {notice ? (
-        <p
-          role="status"
-          className={notice.tone === 'ok' ? 'text-sm text-success' : 'text-sm text-danger'}
-        >
-          {notice.text}
-        </p>
-      ) : null}
-    </>
+    </div>
   );
 
   return {
@@ -252,14 +259,14 @@ export function StudioPreview({
   if (!route || !source.studioPreview) return null;
   const shown = asked?.route === route && asked.as === as ? preview : undefined;
   return (
-    <figure className="flex flex-col gap-1">
+    <figure className={cn(CARD, 'flex flex-col gap-3')}>
       <figcaption className="flex flex-wrap items-center gap-2 text-sm font-medium">
         {t('studio.preview', lang)} <code className="text-muted">{route}</code>
         <NativeSelect
           aria-label={t('studio.viewAs', lang)}
           value={as}
           onChange={(e) => setAs(e.target.value)}
-          className="w-48 font-normal"
+          className="w-auto min-w-48 font-normal"
         >
           <option value="">{t('studio.viewAsAll', lang)}</option>
           {roles.map((r) => (

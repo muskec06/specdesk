@@ -117,8 +117,11 @@ try {
     await press('Apply');
     await page.getByText(/^Applied:/).waitFor();
   };
-  const shot = (name) => page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
-
+  const shot = async (name) => {
+    // Else the bar that stays in sight is drawn over the middle of the page.
+    await page.evaluate(() => globalThis.scrollTo(0, 0));
+    await page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
+  };
   step('sample object away');
   await start();
   await open('Objects', 'Note');
@@ -171,17 +174,17 @@ try {
   await fill('Record number', 'L-{YYYY}-{####}');
 
   step('who may do what');
-  await tick('staff update', false);
-  await tick('staff delete', false);
+  await tick('staff Change', false);
+  await tick('staff Delete', false);
   await choose('staff Rows', 'Own rows only');
 
   step('workflow');
   // Lending and taking back: one transition for each option after the first.
   await press('Add workflow on status');
   await fill('to_lent Label', 'Lend');
-  await tick('to_lent role manager');
+  await tick('to_lent Roles manager');
   await fill('to_returned Label', 'Take back');
-  await tick('to_returned role manager');
+  await tick('to_returned Roles manager');
   await save();
   await shot('1-loan');
 
@@ -193,7 +196,7 @@ try {
   await open('Views', 'Loan');
   await press('Start with a list view');
   await page.getByLabel('New view name, optional', { exact: true }).waitFor();
-  await view('Board', /^kanban/);
+  await view('Board', /^Board|^Kanban/);
   await fill('New view name, optional', 'Loans by equipment');
   await view('Report', /^Loans by equipment|^loans_by_equipment/);
   await choose('Group 1', 'equipment');
@@ -204,12 +207,12 @@ try {
   await start();
   await fill('Page name', 'home');
   await press('Create page');
-  await page.getByLabel('Block 1 (text) text', { exact: true }).waitFor();
-  await fill('Block 1 (text) text', '# Equipment loans');
+  await page.getByLabel('Block 1 (Text) Text', { exact: true }).waitFor();
+  await fill('Block 1 (Text) Text', '# Equipment loans');
   await choose('Add block for…', 'loan');
-  await fill('Block 2 (kpi) label', 'Out now');
-  await choose('Block 2 (kpi) filter: Add condition', 'Status');
-  await choose('Block 2 (kpi) filter 1 Value', 'lent');
+  await fill('Block 2 (Figure) Title', 'Out now');
+  await choose('Block 2 (Figure) Filter: Add condition', 'Status');
+  await choose('Block 2 (Figure) Filter 1 Value', 'lent');
   await choose('Block kind', 'list');
   await choose('Add block for…', 'loan');
   await save();
@@ -322,7 +325,7 @@ try {
   await fill('Form title', 'Sign up to borrow');
   await choose('Makes a record of', 'person');
   await press('Create form');
-  await page.getByRole('tab', { name: 'sign_up_to_borrow', selected: true }).waitFor();
+  await page.getByRole('tab', { name: 'Sign up to borrow', selected: true }).waitFor();
   await choose('Add field to ask…', 'e_mail');
   await tick('e_mail Needed');
   await fill('name Name on the form', 'Your name');

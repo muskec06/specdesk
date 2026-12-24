@@ -67,3 +67,4 @@ export * from './theme.js';
 export { ICON_NAMES, type IconName } from './icons.js';
 export { optionTones, TONES, type OptionTone } from './tone.js';
 export { checkProps, PROP_TYPES } from './components.js';
+export { humanize } from './util.js';

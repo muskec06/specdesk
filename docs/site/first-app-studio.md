@@ -35,9 +35,9 @@ stay ticked. For the loan staff may change it too; press **Create object** to op
 
 | Object    | Fields                                                                                                                                |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Equipment | Name, Category (select: `tool, machine, vehicle`), Available (bool, default Yes)                                                      |
-| Person    | Name, E-mail (email)                                                                                                                  |
-| Loan      | Equipment (link → equipment), Borrower (link → person), Back by (date), all required; Status (select: `asked, lent, returned`)         |
+| Equipment | Name, Category (Choice: `tool, machine, vehicle`), Available (Yes or no, default Yes)                                                      |
+| Person    | Name, E-mail (E-mail)                                                                                                                  |
+| Loan      | Equipment (Link → Equipment), Borrower (Link → Person), Back by (Date), all required; Status (Choice: `asked, lent, returned`)         |
 
 A loan has no name of its own: write `Equipment` over `Name` in the first line, and give the
 loan a record number such as `L-{YYYY}-{####}` when it opens.
@@ -45,7 +45,7 @@ loan a record number such as `L-{YYYY}-{####}` when it opens.
 ## 4. Say who may do what
 
 You chose who changes and who reads each object when you made it. **Permissions** has the
-details: in the loan, take update and delete from staff and set their rows to **Own rows only**.
+details: in the loan, untick Change and Delete for staff and set their rows to **Own rows only**.
 
 Below it press **Add workflow on status**. The studio writes a transition from each option to
 the next: label `to_lent` as `Lend` and `to_returned` as `Take back`, and tick the role manager
@@ -56,14 +56,15 @@ for both. Now staff ask and the manager lends. Press **Save**.
 The objects have no tables yet, but views and pages can already be made of them:
 
 - **Views → Loan**: press **Start with a list view**, then pick Board in
-  **Add view…**. Write `Loans by equipment` as the name and pick Report; group it by `equipment`.
+  **Add view…**. Write `Loans by equipment` as the name and pick Report; group it by Equipment.
 - **Studio → New page**: a page named `home` replaces the start screen. Pick `loan` in
-  **Add block for…** for a `kpi` and give it the condition _Status is Lent_; then choose the kind
-  `list` and pick `loan` again.
+  **Add block for…** for a **Figure** and give it the condition _Status is Lent_; then choose the kind
+  **List** and pick `loan` again.
 - **App → Menu**: without a menu the app lists every object. Add a group to put loans first.
 
 A menu group and a page can be **Shown to** some roles only. **View as** above the preview shows
-the screen as one role sees it.
+the screen as one role sees it. Settings go by plain names; hold the mouse over one to see its key
+in the YAML.
 
 ## 6. Apply
 

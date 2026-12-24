@@ -352,14 +352,14 @@ describe('page editor screen', () => {
       await waitFor(() => expect(box.closest('fieldset')?.disabled ?? false).toBe(false));
       await userEvent.selectOptions(within(blocks).getByRole('combobox', { name }), option);
     };
-    await pick('Block 2 (links) links: Add link to…', 'New Crate');
-    await pick('Block 2 (links) links 4 Opens', '/p/overview');
+    await pick('Block 2 (Links) Links: Add link to…', 'New Crate');
+    await pick('Block 2 (Links) Links 4 Opens', '/p/overview');
     // An address the pickers do not know is typed.
-    const address = within(blocks).getByLabelText('Block 2 (links) links 2 Opens address');
+    const address = within(blocks).getByLabelText('Block 2 (Links) Links 2 Opens address');
     expect((address as HTMLInputElement).value).toBe('/purchase_request/new?reason=Urgent');
     await pick('Block kind', 'chart');
     await pick('Add block for…', 'item');
-    await pick('Block 6 (chart) group', 'shelf');
+    await pick('Block 6 (Chart) One for each', 'shelf');
     await waitFor(() =>
       expect(within(blocks).getByLabelText('Preview').textContent).toContain('group=shelf'),
     );
@@ -380,14 +380,14 @@ describe('page editor screen', () => {
       within(blocks).getByRole('combobox', { name: 'Add block for…' }),
       'item',
     );
-    const kpi = await within(blocks).findByRole('group', { name: 'Block 6 (kpi)' });
+    const kpi = await within(blocks).findByRole('group', { name: 'Block 6 (Figure)' });
     await waitFor(() =>
-      expect(within(kpi).getByRole('textbox', { name: 'Block 6 (kpi) label' })).toHaveProperty(
+      expect(within(kpi).getByRole('textbox', { name: 'Block 6 (Figure) Title' })).toHaveProperty(
         'disabled',
         false,
       ),
     );
-    const label = within(kpi).getByRole('textbox', { name: 'Block 6 (kpi) label' });
+    const label = within(kpi).getByRole('textbox', { name: 'Block 6 (Figure) Title' });
     await userEvent.clear(label);
     await userEvent.type(label, 'Items');
     await userEvent.tab();
@@ -404,9 +404,7 @@ describe('page editor screen', () => {
     await waitFor(() =>
       expect(within(blocks).getByLabelText('Preview').textContent).toContain('as buyer: page'),
     );
-    await userEvent.click(
-      within(blocks).getByRole('checkbox', { name: 'Page layout Shown to buyer' }),
-    );
+    await userEvent.click(within(blocks).getByRole('checkbox', { name: 'Page Shown to buyer' }));
     expect(files['views/_app.yaml']).toBe(appYaml);
     await waitFor(() =>
       expect(within(blocks).getByRole('button', { name: 'Save' })).toHaveProperty(
@@ -429,20 +427,20 @@ describe('page editor screen', () => {
       'pages:\n  start:\n    type: dashboard\n    blocks:\n      - progress: { object: purchase_order, measure: count, goal: 10 }\n      - timeline: { object: purchase_order, date: created_at }\n';
     const files = { 'views/_app.yaml': start };
     setup(files, '/studio/page/start');
-    const one = 'Block 1 (progress)';
+    const one = 'Block 1 (Progress)';
     const box = async (name: string, value: string) => {
       const find = () => screen.getByRole('combobox', { name });
       await waitFor(() => expect(find().closest('fieldset')).toHaveProperty('disabled', false));
       await userEvent.selectOptions(find(), value);
     };
     await screen.findByRole('group', { name: one });
-    await box(`${one} measure`, 'sum');
+    await box(`${one} Figure`, 'sum');
     await waitFor(() => expect(screen.getByText('1 unsaved change')).toBeTruthy());
-    await box(`${one} measure Field`, 'grand_total');
-    await box(`${one} goal kind`, 'measure');
-    await waitFor(() => expect(screen.getByRole('combobox', { name: `${one} goal` })).toBeTruthy());
-    await box('Block 2 (timeline) date', 'order_date');
-    await box('Block 2 (timeline) fields: Add column…', 'supplier');
+    await box(`${one} Figure Field`, 'grand_total');
+    await box(`${one} Goal kind`, 'measure');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: `${one} Goal` })).toBeTruthy());
+    await box('Block 2 (Timeline) By date', 'order_date');
+    await box('Block 2 (Timeline) Fields: Add column…', 'supplier');
     const save = () => screen.getAllByRole('button', { name: 'Save' })[0]!;
     await waitFor(() => expect(save()).toHaveProperty('disabled', false));
     await userEvent.click(save());
@@ -477,7 +475,7 @@ describe('page editor screen', () => {
     await userEvent.type(within(form).getByRole('textbox', { name: 'Page name' }), 'stock');
     await userEvent.click(within(form).getByRole('button', { name: 'Create page' }));
     const blocks = await screen.findByRole('region', { name: 'Blocks' });
-    expect(within(blocks).getByRole('group', { name: 'Block 1 (text)' })).toBeTruthy();
+    expect(within(blocks).getByRole('group', { name: 'Block 1 (Text)' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'stock' })).toBeTruthy();
     expect(pageNames(files['views/_app.yaml'])).toEqual([
       'catalog',
@@ -500,7 +498,7 @@ describe('page editor screen', () => {
         ).toHaveProperty('disabled', false),
       );
     await userEvent.selectOptions(
-      within(blocks).getByRole('combobox', { name: 'Page layout columns' }),
+      within(blocks).getByRole('combobox', { name: 'Page Columns' }),
       '3',
     );
     await ready();
@@ -509,27 +507,27 @@ describe('page editor screen', () => {
       'section',
     );
     await userEvent.click(within(blocks).getByRole('button', { name: 'Add block' }));
-    const section = await within(blocks).findByRole('group', { name: 'Block 2 (section)' });
-    expect(within(section).getByRole('group', { name: 'Block 2.1 (text)' })).toBeTruthy();
+    const section = await within(blocks).findByRole('group', { name: 'Block 2 (Section)' });
+    expect(within(section).getByRole('group', { name: 'Block 2.1 (Text)' })).toBeTruthy();
     await ready();
     await userEvent.selectOptions(
-      within(section).getByRole('combobox', { name: 'Block 2 (section) Block kind' }),
+      within(section).getByRole('combobox', { name: 'Block 2 (Section) Block kind' }),
       'kpi',
     );
     await userEvent.selectOptions(
-      within(section).getByRole('combobox', { name: 'Block 2 (section) Add block for…' }),
+      within(section).getByRole('combobox', { name: 'Block 2 (Section) Add block for…' }),
       'item',
     );
-    expect(await within(blocks).findByRole('group', { name: 'Block 2.2 (kpi)' })).toBeTruthy();
+    expect(await within(blocks).findByRole('group', { name: 'Block 2.2 (Figure)' })).toBeTruthy();
     await ready();
     await userEvent.selectOptions(
       within(blocks).getByRole('combobox', { name: 'Block kind' }),
       'tabs',
     );
     await userEvent.click(within(blocks).getByRole('button', { name: 'Add block' }));
-    const tabs = await within(blocks).findByRole('group', { name: 'Block 3 (tabs)' });
+    const tabs = await within(blocks).findByRole('group', { name: 'Block 3 (Tabs)' });
     await ready();
-    await userEvent.click(within(tabs).getByRole('button', { name: 'Block 3 (tabs) Add tab' }));
+    await userEvent.click(within(tabs).getByRole('button', { name: 'Block 3 (Tabs) Add tab' }));
     const tab2 = await within(blocks).findByRole('group', { name: 'Block 3 tab 2' });
     await ready();
     const label = within(tab2).getByRole('textbox', { name: 'Block 3 tab 2 label' });

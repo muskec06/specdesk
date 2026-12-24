@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { cn } from '../cn.js';
+import { studioName } from '../model/studio-names.js';
+import { CARD, STACK } from './studio-parts.js';
 import {
   THEME_ACCENTS,
   THEME_DENSITIES,
@@ -42,14 +45,13 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
 
   return (
     <section aria-label={t('studio.theme', lang)} className="flex flex-col gap-3">
-      <h3 className="font-semibold">{t('studio.theme', lang)}</h3>
       {d.bar}
       <fieldset
         disabled={d.pendingCheck}
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        className={cn(CARD, 'grid grid-cols-1 gap-3 sm:grid-cols-2')}
         key={d.version}
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label className={STACK}>
           {t('studio.themeAccent', lang)}
           <span className="flex gap-1">
             <NativeSelect
@@ -60,7 +62,7 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
               <option value="">{theme.accent && !preset ? theme.accent : def}</option>
               {Object.keys(THEME_ACCENTS).map((a) => (
                 <option key={a} value={a}>
-                  {a}
+                  {studioName('theme', a, lang)}
                 </option>
               ))}
             </NativeSelect>
@@ -75,19 +77,19 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
           </span>
         </label>
         {(['neutral', 'radius', 'density', 'font', 'sidebar'] as const).map((k) => (
-          <label key={k} className="flex flex-col gap-1 text-sm">
+          <label key={k} className={STACK}>
             {t(`studio.theme.${k}`, lang)}
             <NativeSelect value={theme[k] ?? ''} onChange={(e) => set(k, e.target.value)}>
               <option value="">{def}</option>
               {CHOICES[k]!.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {studioName('theme', c, lang)}
                 </option>
               ))}
             </NativeSelect>
           </label>
         ))}
-        <label className="flex flex-col gap-1 text-sm">
+        <label className={STACK}>
           {t('studio.theme.logo', lang)}
           <Input
             data-text="asset"
@@ -96,7 +98,7 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
             onBlur={(e) => set('logo', e.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className={STACK}>
           {t('studio.theme.logo_dark', lang)}
           <Input
             data-text="asset"
@@ -105,7 +107,7 @@ export function ThemeEditor({ checked }: { checked: StudioDiagnostic[] }) {
             onBlur={(e) => set('logo_dark', e.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className={STACK}>
           {t('studio.theme.icon', lang)}
           <Input
             data-text="asset"

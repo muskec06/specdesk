@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { studioName } from '../model/studio-names.js';
+import { CARD, STACK } from './studio-parts.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router';
@@ -76,10 +78,28 @@ export function StudioPage() {
     pageNames(app.data?.text ?? ''),
   );
 
+  const tabs =
+    vm.selected && vm.selected.source !== 'read-only' && source.studioWrite ? (
+      <div role="tablist" className="flex gap-1">
+        {(['editor', 'source'] as const).map((m) => (
+          <Button
+            key={m}
+            role="tab"
+            size="sm"
+            aria-selected={mode === m}
+            variant={mode === m ? 'secondary' : 'ghost'}
+            onClick={() => setMode(m)}
+          >
+            {t(`studio.${m}`, lang)}
+          </Button>
+        ))}
+      </div>
+    ) : null;
+
   return (
-    <div className="flex flex-col gap-4 md:flex-row">
+    <div className="flex flex-col gap-4 md:flex-row md:gap-6">
       <aside
-        className="flex w-full flex-col gap-3 md:w-60 md:shrink-0"
+        className="flex w-full flex-col gap-4 md:w-44 md:shrink-0"
         aria-label={t('studio.title', lang)}
       >
         <h1 className="text-xl font-semibold">{t('studio.title', lang)}</h1>
@@ -97,8 +117,8 @@ export function StudioPage() {
                   to={i.route}
                   className={({ isActive }) =>
                     cn(
-                      'flex justify-between rounded-sd-sm px-2 py-1 text-sm',
-                      isActive ? 'bg-accent-soft text-accent' : 'hover:bg-surface-2',
+                      'flex justify-between rounded-sd-sm px-2 py-1.5 text-sm',
+                      isActive ? 'bg-accent-soft font-medium text-accent' : 'hover:bg-surface-2',
                     )
                   }
                 >
@@ -119,15 +139,20 @@ export function StudioPage() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {source.studioPlan ? <Migration /> : null}
-        <section className="rounded-sd-md border border-border p-4">
+        <section className="flex flex-col gap-3">
           {vm.selected ? (
             <>
-              <h2 className="text-lg font-semibold">{vm.selected.label}</h2>
-              {vm.selected.source === 'read-only' ? null : (
-                <p className="text-sm text-muted">
-                  {t('studio.file', lang)}: <code>{vm.selected.file}</code>
-                </p>
-              )}
+              <header className="flex flex-wrap items-end gap-x-3 gap-y-2">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-xl font-semibold">{vm.selected.label}</h2>
+                  {vm.selected.source === 'read-only' ? null : (
+                    <p className="text-xs text-muted">
+                      {t('studio.file', lang)}: <code>{vm.selected.file}</code>
+                    </p>
+                  )}
+                </div>
+                {tabs}
+              </header>
               {vm.selected.package ? (
                 <p className="text-sm text-muted">
                   {t(vm.selected.source === 'extend' ? 'studio.extends' : 'studio.readOnly', lang, {
@@ -138,21 +163,6 @@ export function StudioPage() {
               ) : null}
               {vm.selected.source === 'read-only' ? (
                 <PackageFields object={vm.selected.name} />
-              ) : source.studioWrite ? (
-                <div role="tablist" className="my-2 flex gap-1">
-                  {(['editor', 'source'] as const).map((m) => (
-                    <Button
-                      key={m}
-                      role="tab"
-                      size="sm"
-                      aria-selected={mode === m}
-                      variant={mode === m ? 'secondary' : 'ghost'}
-                      onClick={() => setMode(m)}
-                    >
-                      {t(`studio.${m}`, lang)}
-                    </Button>
-                  ))}
-                </div>
               ) : null}
               {vm.selected.source === 'read-only' ? null : mode === 'source' &&
                 source.studioWrite ? (
@@ -229,8 +239,8 @@ export function StudioPage() {
             </>
           )}
         </section>
-        <section aria-label={t('studio.check', lang)} className="flex flex-col gap-2">
-          <h2 className="font-semibold">
+        <section aria-label={t('studio.check', lang)} className={cn(CARD, 'flex flex-col gap-2')}>
+          <h2 className="text-sm font-semibold">
             {t('studio.check', lang)}:{' '}
             <span className={vm.ok && !vm.groups.length ? 'text-success' : 'text-danger'}>
               {vm.groups.length
@@ -329,13 +339,13 @@ function NewObject() {
   return (
     <form
       aria-label={t('studio.newObject', lang)}
-      className="mt-4 flex flex-col items-start gap-3"
+      className={cn(CARD, 'flex flex-col items-start gap-3')}
       onSubmit={(e) => {
         e.preventDefault();
         if (ready) void create(false);
       }}
     >
-      <label className="flex flex-col gap-1 text-sm">
+      <label className={STACK}>
         {t('studio.objectName', lang)}
         <Input value={title} onChange={(e) => setTitle(e.target.value)} className="w-48" />
       </label>
@@ -409,10 +419,7 @@ function Migration() {
   return (
     <section
       aria-label={t('studio.database', lang)}
-      className={cn(
-        'flex flex-col gap-2 rounded-sd-md border p-3 text-sm',
-        show ? 'border-warning' : 'border-border',
-      )}
+      className={cn(CARD, 'flex flex-col gap-2 text-sm', show && 'border-l-4 border-l-warning')}
     >
       {show && p ? (
         <>
@@ -485,25 +492,28 @@ function NewPage({ text, tag }: { text: string; tag: string }) {
   return (
     <form
       aria-label={t('studio.newPage', lang)}
-      className="mt-4 flex flex-wrap items-end gap-2"
+      className={cn(CARD, 'flex flex-wrap items-end gap-3')}
       onSubmit={(e) => {
         e.preventDefault();
         void create();
       }}
     >
-      <label className="flex flex-col gap-1 text-sm">
+      <label className={STACK}>
         {t('studio.pageName', lang)}
         <Input value={name} onChange={(e) => setName(e.target.value)} className="w-40" />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className={STACK}>
         {t('studio.pageType', lang)}
         <NativeSelect
           value={type}
           onChange={(e) => setType(e.target.value as 'dashboard' | 'page')}
-          className="w-36"
+          className="w-auto min-w-36"
         >
-          <option value="dashboard">dashboard</option>
-          <option value="page">page</option>
+          {(['dashboard', 'page'] as const).map((k) => (
+            <option key={k} value={k}>
+              {studioName('block', k, lang)}
+            </option>
+          ))}
         </NativeSelect>
       </label>
       <Button type="submit" variant="secondary" disabled={!name.trim()}>

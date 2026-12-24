@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { cn } from '../cn.js';
 import { Picks } from '../components/picks.js';
 
 /** A row of role checkboxes; `value` keeps the order of `roles`. */
@@ -10,8 +11,10 @@ export function RolePicks({
   value,
   fixed,
   onChange,
+  className,
 }: {
-  legend: string;
+  /** Said before the roles; left out where a heading says it. */
+  legend?: string;
   /** Prefix of each checkbox's name. */
   name: string;
   /** Shown while nothing is ticked. */
@@ -21,10 +24,11 @@ export function RolePicks({
   /** Ticked and not to be changed here. */
   fixed?: readonly string[];
   onChange: (roles: string[]) => void;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-wrap gap-x-3 text-sm">
-      <span>{legend}</span>
+    <div className={cn('flex flex-wrap gap-x-3 text-sm', className)}>
+      {legend ? <span>{legend}</span> : null}
       <Picks
         name={name}
         prefix={`${name} `}

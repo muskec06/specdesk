@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Settings of calendar and print views in the studio (faz-19/03b). */
+import { RowButton, STACK, useFieldName } from './studio-parts.js';
 import { Button } from '../components/button.js';
 import { Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n.js';
@@ -36,15 +37,20 @@ export function FieldSelect({
   optional?: boolean;
   onChange: (field: string) => void;
 }) {
+  const text = useFieldName();
   const all = fields.includes(value) || !value ? fields : [value, ...fields];
   return (
-    <label className="flex flex-col gap-1">
+    <label className={STACK}>
       {label}
-      <NativeSelect value={value} onChange={(e) => onChange(e.target.value)} className="w-56">
+      <NativeSelect
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-auto min-w-56"
+      >
         {optional || !value ? <option value="">—</option> : null}
         {all.map((f) => (
           <option key={f} value={f}>
-            {f}
+            {text(f)}
           </option>
         ))}
       </NativeSelect>
@@ -112,14 +118,15 @@ export function PrintForm({
 }) {
   const { lang } = useApp();
   const fields = rows.filter((r) => r.type !== 'table').map((r) => r.name);
+  const text = useFieldName();
   const tables = rows.filter((r) => r.type === 'table');
   const numbers = rows
     .filter((r) => ['int', 'decimal', 'money'].includes(r.type))
     .map((r) => r.name);
   const placed = settings.sections.flatMap((s) => s.fields);
   const free = fields.filter((f) => !placed.includes(f));
-  const text = (k: 'title' | 'footer') => (
-    <label className="flex flex-col gap-1">
+  const line = (k: 'title' | 'footer') => (
+    <label className={STACK}>
       {t(k === 'title' ? 'studio.printTitle' : 'studio.printFooter', lang)}
       <Input
         defaultValue={settings[k].label}
@@ -131,7 +138,7 @@ export function PrintForm({
   );
   return (
     <div className="flex flex-col gap-4 text-sm">
-      {text('title')}
+      {line('title')}
       <FieldList
         label={t('studio.printHeader', lang)}
         addLabel={t('studio.addPrintHeader', lang)}
@@ -146,7 +153,7 @@ export function PrintForm({
             key={i}
             role="group"
             aria-label={name}
-            className="flex flex-col gap-2 rounded-sd-sm border border-border p-2"
+            className="flex flex-col gap-2 rounded-sd-sm border border-border p-3"
           >
             <div className="flex flex-wrap items-center gap-2">
               <Input
@@ -156,22 +163,16 @@ export function PrintForm({
                 onBlur={(e) => onOps(printSectionOps(view, i, s, { label: e.target.value }, lang))}
                 className="w-48"
               />
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`${name} ${t('studio.up', lang)}`}
+              <RowButton
+                does="up"
+                label={`${name} ${t('studio.up', lang)}`}
                 onClick={() => onOps(movePrintSectionOps(view, i, -1))}
-              >
-                ↑
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`${name} ${t('studio.down', lang)}`}
+              />
+              <RowButton
+                does="down"
+                label={`${name} ${t('studio.down', lang)}`}
                 onClick={() => onOps(movePrintSectionOps(view, i, 1))}
-              >
-                ↓
-              </Button>
+              />
               <Button
                 variant="ghost"
                 size="sm"
@@ -183,6 +184,7 @@ export function PrintForm({
             <FieldList
               label={`${name} ${t('studio.fieldsOf', lang)}`}
               addLabel={`${name} ${t('studio.addFieldTo', lang)}`}
+              addText={t('studio.addFieldTo', lang)}
               items={s.fields}
               fields={free}
               onChange={(next) => onOps(printSectionOps(view, i, s, { fields: next }))}
@@ -197,7 +199,7 @@ export function PrintForm({
           onChange={(e) =>
             e.target.value && onOps(addPrintSectionOps(view, settings, e.target.value))
           }
-          className="w-64"
+          className="w-auto min-w-64 self-start"
         >
           <option value="">{t('studio.newPrintSection', lang)}</option>
           {free.map((f) => (
@@ -210,10 +212,12 @@ export function PrintForm({
       {tables.map((x) => (
         <FieldList
           key={x.name}
-          label={t('studio.tableFields', lang, { name: x.name })}
-          addLabel={`${x.name} ${t('studio.addColumn', lang)}`}
+          label={t('studio.tableFields', lang, { name: text(x.name) })}
+          addLabel={`${text(x.name)} ${t('studio.addColumn', lang)}`}
+          addText={t('studio.addColumn', lang)}
           items={settings.tables[x.name] ?? []}
           fields={x.children.map((c) => c.name)}
+          show={(f) => text(`${x.name}.${f}`)}
           onChange={(cols) => onOps(printTableOps(view, settings, x.name, cols))}
         />
       ))}
@@ -224,7 +228,7 @@ export function PrintForm({
         fields={numbers}
         onChange={(totals) => onOps(printOps(view, settings, { totals }))}
       />
-      {text('footer')}
+      {line('footer')}
     </div>
   );
 }

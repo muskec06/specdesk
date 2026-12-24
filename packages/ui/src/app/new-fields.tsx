@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Several new fields in one go: a line each, the last one always empty (faz-20/05a). */
+import { studioName } from '../model/studio-names.js';
+import { useSpecModel } from './studio-draft.js';
 import { useQuery } from '@tanstack/react-query';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { label, t } from '../i18n.js';
 import { FIELD_TYPES, NO_FIELD, nameFrom, type NewField } from '../model/object-editor.js';
 import { useApp } from './context.js';
 
@@ -20,6 +22,16 @@ export function useTargets(): string[] {
     (f) => /^objects\/([a-z][a-z0-9_]*)\.yaml$/.exec(f.path)?.[1] ?? [],
   );
   return [...new Set([...model.objects.map((o) => o.name), ...written, 'user'])];
+}
+
+/** What people read for an object: its label where the model has it. */
+export function useObjectNames(): (name: string) => string {
+  const { lang } = useApp();
+  const model = useSpecModel();
+  return (name) => {
+    const def = model.objects.find((o) => o.name === name);
+    return def ? label(def.label, lang) : studioName('object', name, lang);
+  };
 }
 
 export function NewFields({
@@ -40,6 +52,7 @@ export function NewFields({
 }) {
   const { lang } = useApp();
   const targets = useTargets();
+  const objectName = useObjectNames();
   const lines = [...fields, NO_FIELD];
   const set = (i: number, next: Partial<NewField>) =>
     onChange(
@@ -71,20 +84,22 @@ export function NewFields({
               aria-label={`${name} ${t('studio.type', lang)}`}
               value={f.type}
               onChange={(e) => set(i, { type: e.target.value, options: '' })}
-              className="w-40"
+              className="w-auto min-w-40"
             >
               {FIELD_TYPES.filter((x) => x !== 'link' && (tables || x !== 'table')).map((x) => (
-                <option key={x}>{x}</option>
+                <option key={x} value={x}>
+                  {studioName('type', x, lang)}
+                </option>
               ))}
               {TEXT_FORMATS.map((x) => (
                 <option key={x} value={`text:${x}`}>
-                  {x}
+                  {studioName('type', x, lang)}
                 </option>
               ))}
-              <optgroup label="link">
+              <optgroup label={studioName('type', 'link', lang)}>
                 {targets.map((x) => (
                   <option key={x} value={`link:${x}`}>
-                    → {x}
+                    → {objectName(x)}
                   </option>
                 ))}
               </optgroup>
@@ -104,7 +119,7 @@ export function NewFields({
                 aria-label={`${name} ${t('studio.default', lang)}`}
                 value={f.options}
                 onChange={(e) => set(i, { options: e.target.value })}
-                className="w-40"
+                className="w-auto min-w-40"
               >
                 <option value="">{t('studio.default', lang)}</option>
                 <option value="true">{t('value.yes', lang)}</option>

@@ -586,9 +586,11 @@ describe('object editor screen', () => {
     await waitFor(() => expect(get('combobox', 'unit Default')).toHaveProperty('value', ''));
     await userEvent.selectOptions(get('combobox', 'unit Default'), 'pallet');
     await waitFor(() => expect(get('combobox', 'unit Default')).toHaveProperty('value', 'pallet'));
-    await userEvent.click(get('checkbox', 'unit write buyer'));
+    await userEvent.click(get('checkbox', 'unit Roles that change it buyer'));
     await waitFor(() =>
-      expect(get('checkbox', 'unit write buyer').getAttribute('aria-checked')).toBe('true'),
+      expect(get('checkbox', 'unit Roles that change it buyer').getAttribute('aria-checked')).toBe(
+        'true',
+      ),
     );
     await userEvent.selectOptions(get('combobox', 'Search in…'), 'item_code');
     await waitFor(() => expect(get('button', 'Searched fields item_code Remove')).toBeTruthy());
@@ -607,17 +609,17 @@ describe('object editor screen', () => {
     const fields = await screen.findByRole('region', { name: 'Fields' });
     const get = (role: string, name: string) => within(fields).getByRole(role, { name });
     await userEvent.click(get('button', 'image Settings'));
-    await userEvent.click(get('checkbox', 'image accept PDF'));
+    await userEvent.click(get('checkbox', 'image File types PDF'));
     await waitFor(() =>
-      expect(get('checkbox', 'image accept PDF').getAttribute('aria-checked')).toBe('true'),
+      expect(get('checkbox', 'image File types PDF').getAttribute('aria-checked')).toBe('true'),
     );
     await userEvent.click(get('button', 'description Settings'));
-    await userEvent.type(get('textbox', 'description sample 1'), 'BOLT-8');
+    await userEvent.type(get('textbox', 'description Sample values 1'), 'BOLT-8');
     await userEvent.tab();
-    await waitFor(() => expect(get('textbox', 'description sample 2')).toBeTruthy());
-    await userEvent.type(get('textbox', 'description sample 2'), 'NUT-8');
+    await waitFor(() => expect(get('textbox', 'description Sample values 2')).toBeTruthy());
+    await userEvent.type(get('textbox', 'description Sample values 2'), 'NUT-8');
     await userEvent.tab();
-    await waitFor(() => expect(get('textbox', 'description sample 3')).toBeTruthy());
+    await waitFor(() => expect(get('textbox', 'description Sample values 3')).toBeTruthy());
     await waitFor(() => expect(get('button', 'Save')).toHaveProperty('disabled', false));
     await userEvent.click(get('button', 'Save'));
     expect(await within(fields).findByText('Saved.')).toBeTruthy();

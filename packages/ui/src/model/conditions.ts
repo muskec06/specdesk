@@ -10,6 +10,7 @@ import {
   FILTER_OPS,
   filterRef,
   filterTerms,
+  humanize,
   parseExpr,
   timeParts,
   type Expr,
@@ -46,15 +47,19 @@ const DATES = ['date', 'datetime'];
 /** Fields of an object a condition can name; tables and attachments cannot be compared. */
 export function condFields(rows: FieldRow[], lang: Lang, system = true): CondField[] {
   const optionOf = (o: unknown) => {
-    if (typeof o !== 'object' || o === null) return { value: String(o), label: String(o) };
+    if (typeof o !== 'object' || o === null)
+      return { value: String(o), label: humanize(String(o)) };
     const x = o as { value: unknown; label?: Parameters<typeof i18nLabel>[0] | undefined };
-    return { value: String(x.value), label: x.label ? i18nLabel(x.label, lang) : String(x.value) };
+    return {
+      value: String(x.value),
+      label: x.label ? i18nLabel(x.label, lang) : humanize(String(x.value)),
+    };
   };
   const own = rows
     .filter((r) => r.type && r.type !== 'table' && r.type !== 'attachment')
     .map((r) => ({
       name: r.name,
-      label: r.label || r.labelFallback || r.name,
+      label: r.label || r.labelFallback || humanize(r.name),
       type: r.type,
       ...(OPTIONS.includes(r.type) ? { options: r.optionItems.map(optionOf) } : {}),
       ...(r.settings['to'] ? { to: r.settings['to'] } : {}),

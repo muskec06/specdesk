@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { studioName } from '../model/studio-names.js';
+import { cn } from '../cn.js';
+import { CARD, HEAD, NAME, RowButton, STACK } from './studio-parts.js';
 import type { Field, ObjectDef } from '@specdesk/spec/browser';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
-import { label, t } from '../i18n.js';
+import { label, t, type Lang } from '../i18n.js';
 import {
   askable,
   fieldsOps,
@@ -66,7 +69,7 @@ export function FormEditor({
               variant={name === (form?.name ?? '') ? 'secondary' : 'ghost'}
               onClick={() => setOpen(name)}
             >
-              {name || t('studio.form.new', lang)}
+              {name ? titleOf(forms.find((f) => f.name === name)!) : t('studio.form.new', lang)}
             </Button>
           ))}
         </div>
@@ -83,6 +86,10 @@ export function FormEditor({
   );
 }
 
+const titleOf = (f: FormRow) => f.texts.label.label || f.texts.label.labelFallback || f.name;
+const optionLabel = (field: Field, value: string, lang: Lang) =>
+  label(field.options?.find((o) => o.value === value)?.label ?? { en: value }, lang);
+
 function FormSettings({ d, form, forms }: { d: StudioDraft; form: FormRow; forms: FormRow[] }) {
   const { lang } = useApp();
   const model = useSpecModel();
@@ -92,38 +99,40 @@ function FormSettings({ d, form, forms }: { d: StudioDraft; form: FormRow; forms
       <p className="text-sm text-muted">
         {t('studio.form.info', lang, { object: form.object, role: form.role })}
       </p>
-      <Address name={form.name} />
-      <CheckList diagnostics={form.problems} />
-      <fieldset disabled={d.pendingCheck} key={d.version} className="flex flex-col gap-4 text-sm">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {FORM_TEXTS.map((k) => (
-            <label key={k} className="flex flex-col gap-1">
-              {t(`studio.form.${k}`, lang)}
-              <Input
-                defaultValue={form.texts[k].label}
-                placeholder={form.texts[k].labelFallback}
-                onBlur={(e) => d.add(formTextOps(form, k, e.target.value, lang))}
-              />
-            </label>
-          ))}
-        </div>
-        {def ? (
-          <>
-            <Asked d={d} form={form} def={def} />
-            <FixedValues d={d} form={form} def={def} />
-          </>
-        ) : (
-          <p className="text-muted">{t('studio.form.noObject', lang)}</p>
-        )}
-      </fieldset>
-      <Button
-        className="self-start"
-        variant="danger-quiet"
-        size="sm"
-        onClick={() => d.add(removeFormOps(forms, form.name))}
-      >
-        {t('studio.form.remove', lang, { name: form.name })}
-      </Button>
+      <div className={cn(CARD, 'flex flex-col gap-4')}>
+        <Address name={form.name} />
+        <CheckList diagnostics={form.problems} />
+        <fieldset disabled={d.pendingCheck} key={d.version} className="flex flex-col gap-4 text-sm">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {FORM_TEXTS.map((k) => (
+              <label key={k} className={STACK}>
+                {t(`studio.form.${k}`, lang)}
+                <Input
+                  defaultValue={form.texts[k].label}
+                  placeholder={form.texts[k].labelFallback}
+                  onBlur={(e) => d.add(formTextOps(form, k, e.target.value, lang))}
+                />
+              </label>
+            ))}
+          </div>
+          {def ? (
+            <>
+              <Asked d={d} form={form} def={def} />
+              <FixedValues d={d} form={form} def={def} />
+            </>
+          ) : (
+            <p className="text-muted">{t('studio.form.noObject', lang)}</p>
+          )}
+        </fieldset>
+        <Button
+          className="self-start"
+          variant="danger-quiet"
+          size="sm"
+          onClick={() => d.add(removeFormOps(forms, form.name))}
+        >
+          {t('studio.form.remove', lang, { name: form.name })}
+        </Button>
+      </div>
       <StudioPreview path="app.yaml" d={d} route={`/f/${form.name}`} />
     </div>
   );
@@ -137,7 +146,7 @@ function Address({ name }: { name: string }) {
   const url = `${globalThis.location.origin}/f/${name}?tenant=${me.tenant_id}`;
   return (
     <div className="flex flex-wrap items-end gap-2 text-sm">
-      <label className="flex min-w-0 flex-1 flex-col gap-1">
+      <label className={cn(STACK, 'min-w-0 flex-1')}>
         {t('studio.form.address', lang)}
         <Input readOnly value={url} onFocus={(e) => e.target.select()} />
       </label>
@@ -229,12 +238,12 @@ function FixedValues({ d, form, def }: { d: StudioDraft; form: FormRow; def: Obj
   const title = t('studio.form.set', lang);
   return (
     <div role="group" aria-label={title} className="flex flex-col gap-1">
-      <p className="font-medium">{title}</p>
+      <p className={HEAD}>{title}</p>
       {shown.map((name) => {
         const f = def.fields.find((x) => x.name === name);
         return (
           <div key={name} className="flex items-center gap-1">
-            <span className="w-40 font-mono">{name}</span>
+            <span className={cn('w-44', NAME)}>{name}</span>
             {f ? (
               <SetValueInput
                 field={f}
@@ -242,17 +251,14 @@ function FixedValues({ d, form, def }: { d: StudioDraft; form: FormRow; def: Obj
                 onChange={(v) => d.add(setOps(form, f, v))}
               />
             ) : null}
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${title}: ${name} ${t('studio.remove', lang)}`}
+            <RowButton
+              does="remove"
+              label={`${title}: ${name} ${t('studio.remove', lang)}`}
               onClick={() => {
                 setAdded('');
                 if (f) d.add(setOps(form, f, ''));
               }}
-            >
-              ×
-            </Button>
+            />
           </div>
         );
       })}
@@ -260,7 +266,7 @@ function FixedValues({ d, form, def }: { d: StudioDraft; form: FormRow; def: Obj
         aria-label={t('studio.form.addSet', lang)}
         value=""
         onChange={(e) => setAdded(e.target.value)}
-        className="w-56"
+        className="w-auto min-w-56"
       >
         <option value="">{t('studio.form.addSet', lang)}</option>
         {can
@@ -302,13 +308,15 @@ function SetValueInput({
   return (
     <NativeSelect
       aria-label={name}
-      className="w-48"
+      className="w-auto min-w-48"
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >
       <option value="" />
       {options.map((o) => (
-        <option key={o}>{o}</option>
+        <option key={o} value={o}>
+          {field.type === 'bool' ? studioName('value', o, lang) : optionLabel(field, o, lang)}
+        </option>
       ))}
     </NativeSelect>
   );
@@ -384,17 +392,17 @@ function NewForm({
   return (
     <form
       aria-label={t('studio.form.new', lang)}
-      className="flex flex-col items-start gap-3 text-sm"
+      className={cn(CARD, 'flex flex-col items-start gap-3 text-sm')}
       onSubmit={(e) => {
         e.preventDefault();
         void create();
       }}
     >
-      <label className="flex flex-col gap-1">
+      <label className={STACK}>
         {t('studio.form.title', lang)}
         <Input value={title} onChange={(e) => setTitle(e.target.value)} className="w-64" />
       </label>
-      <label className="flex flex-col gap-1">
+      <label className={STACK}>
         {t('studio.form.object', lang)}
         <NativeSelect
           value={object}
@@ -402,7 +410,7 @@ function NewForm({
             setObject(e.target.value);
             setError('');
           }}
-          className="w-64"
+          className="w-auto min-w-64"
         >
           <option value="" />
           {objects.map((o) => (

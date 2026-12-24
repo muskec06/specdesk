@@ -11,7 +11,8 @@ export function Choice({
   options,
   empty,
   onChange,
-  className = 'w-44',
+  show = (x) => x,
+  className = 'w-auto min-w-44',
 }: {
   name: string;
   value: string;
@@ -19,6 +20,8 @@ export function Choice({
   /** Text of the choice of nothing; without it one has to be picked. */
   empty?: string;
   onChange: (value: string) => void;
+  /** What people read for a value. */
+  show?: (value: string) => string;
   className?: string;
 }) {
   return (
@@ -33,7 +36,7 @@ export function Choice({
         .sort((a, b) => options.indexOf(a) - options.indexOf(b))
         .map((x) => (
           <option key={x} value={x}>
-            {x}
+            {show(x)}
           </option>
         ))}
     </NativeSelect>

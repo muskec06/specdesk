@@ -206,7 +206,7 @@ const PLAIN_INPUTS: Record<string, number> = {
   'menu-editor.tsx': 2,
   'new-fields.tsx': 1,
   'object-editor.tsx': 6,
-  'page-editor.tsx': 4,
+  'page-editor.tsx': 5,
   'studio.tsx': 2,
   'view-editor.tsx': 7,
   'view-forms.tsx': 2,

@@ -256,10 +256,10 @@ describe('rules and tables on screen', () => {
       'views/supplier.yaml': 'object: supplier\nviews:\n  form: { type: form }\n',
     };
     show(files, '/studio/view/supplier');
-    await userEvent.click(await screen.findByRole('tab', { name: /^form/ }));
+    await userEvent.click(await screen.findByRole('tab', { name: /^Form/ }));
     const rules = () => screen.getByRole('group', { name: 'Rules' });
     await waitFor(() =>
-      expect(within(rules()).getByRole('option', { name: 'supplier_name' })).toBeTruthy(),
+      expect(within(rules()).getAllByRole('option', { name: 'Name' })).toBeTruthy(),
     );
     await userEvent.selectOptions(
       within(rules()).getByRole('combobox', { name: 'Field' }),
@@ -273,7 +273,7 @@ describe('rules and tables on screen', () => {
     await settled(1);
     const add = () => screen.getByRole('combobox', { name: 'Add related list' });
     await waitFor(() => expect(add().closest('fieldset')).toHaveProperty('disabled', false));
-    await userEvent.selectOptions(add(), 'Purchase Order (by supplier)');
+    await userEvent.selectOptions(add(), 'Purchase Order (by Supplier)');
     await settled(2);
     await save();
     expect(formRules(files['views/supplier.yaml'], 'form')).toEqual([

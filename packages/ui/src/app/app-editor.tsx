@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { cn } from '../cn.js';
+import { CARD, STACK } from './studio-parts.js';
 import { zoneNames } from '@specdesk/spec/browser';
 import { Spinner } from '../components/feedback.js';
 import { Input } from '../components/fields.js';
@@ -38,14 +40,13 @@ export function AppEditor({ checked }: { checked: StudioDiagnostic[] }) {
 
   return (
     <section aria-label={t('studio.appSettings', lang)} className="flex flex-col gap-3">
-      <h3 className="font-semibold">{t('studio.appSettings', lang)}</h3>
       {d.bar}
       <fieldset
         disabled={d.pendingCheck}
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        className={cn(CARD, 'grid grid-cols-1 gap-3 sm:grid-cols-2')}
         key={d.version}
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label className={STACK}>
           {t('studio.appLabel', lang)}
           <Input
             defaultValue={app.label}
@@ -54,7 +55,7 @@ export function AppEditor({ checked }: { checked: StudioDiagnostic[] }) {
           />
         </label>
         {APP_SETTINGS.map((k) => (
-          <label key={k} className="flex flex-col gap-1 text-sm">
+          <label key={k} className={STACK}>
             {t(`studio.app.${k}`, lang)}
             {k === 'timezone' ? (
               <Choice
@@ -78,7 +79,7 @@ export function AppEditor({ checked }: { checked: StudioDiagnostic[] }) {
         <fieldset className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-3">
           <legend className="mb-1 text-sm font-medium">{t('studio.company', lang)}</legend>
           {COMPANY_SETTINGS.map((k) => (
-            <label key={k} className="flex flex-col gap-1 text-sm">
+            <label key={k} className={STACK}>
               {t(`studio.company.${k}`, lang)}
               <Input
                 data-text={APP_TEXT_FORMS[k]}

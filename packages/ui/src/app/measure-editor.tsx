@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** A measure (`sum:grand_total where status=open`) as function, field and conditions (faz-20/05b). */
+import { useFieldName } from './studio-parts.js';
+import { studioName } from '../model/studio-names.js';
 import { useState } from 'react';
 import { MEASURE_FNS, parseMeasure } from '@specdesk/spec/browser';
 import { Button } from '../components/button.js';
@@ -21,6 +23,8 @@ export function MeasureEditor(p: {
   conditions?: CondField[];
   /** Text of leaving it out. */
   empty?: string;
+  /** What people read for a field. */
+  show?: (field: string) => string;
   onChange: (text: string) => void;
 }) {
   // Starts over when the text changes in the file.
@@ -34,9 +38,11 @@ function Editor({
   numbers,
   conditions,
   empty,
+  show,
   onChange,
 }: Parameters<typeof MeasureEditor>[0]) {
   const { lang } = useApp();
+  const fieldText = useFieldName(show);
   const known = parseMeasure(value);
   const [m, setM] = useState<Measure>(known ?? { fn: value });
   const [open, setOpen] = useState(Boolean(m.where ?? m.of ?? m.minus));
@@ -62,15 +68,17 @@ function Editor({
           name={name}
           value={m.fn}
           options={fns}
+          show={(fn) => studioName('fn', fn, lang)}
           {...(empty === undefined ? {} : { empty })}
           onChange={(fn) => change({ ...m, fn, field: m.field ?? numbers[0] })}
-          className="w-32"
+          className="w-auto min-w-32"
         />
         {plain || (!known && m.fn === value) ? null : (
           <Choice
             name={fieldName}
             value={m.field ?? ''}
             options={numbers}
+            show={fieldText}
             onChange={(field) => change({ ...m, field })}
           />
         )}

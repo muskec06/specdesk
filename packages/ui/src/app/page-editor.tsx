@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from 'react';
+import { humanize } from '@specdesk/spec/browser';
+import { useObjectNames } from './new-fields.js';
+import { studioName } from '../model/studio-names.js';
+import { CARD, Fold, HEAD, Setting } from './studio-parts.js';
+import { useState, type ReactNode } from 'react';
+import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Input, NativeSelect } from '../components/fields.js';
-import { t, type Lang } from '../i18n.js';
+import { label as labelText, t, type Lang } from '../i18n.js';
 import { blockObject, condFields } from '../model/conditions.js';
 import { modelRows, type PatchOp } from '../model/object-editor.js';
 import {
@@ -77,6 +82,8 @@ interface Editing {
   objects: string[];
   roles: string[];
   add: (ops: PatchOp[] | string) => void;
+  /** Whether a fold of the page is open: a block starts over with every change. */
+  fold: (key: string) => { open: boolean; onOpen: (open: boolean) => void };
 }
 
 /** Blocks of one dashboard or page (Phase 7/07a), with a text preview of `/p/<page>`. */
@@ -93,6 +100,7 @@ export function PageEditor({
   const model = useSpecModel();
   const roles = useSpecRoles();
   const d = useStudioDraft(path, checked);
+  const [folds, setFolds] = useState<Record<string, boolean>>({});
   const route = `/p/${page}`;
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
@@ -104,15 +112,18 @@ export function PageEditor({
     objects: model.objects.map((o) => o.name),
     roles,
     add: d.add,
+    fold: (key) => ({
+      open: folds[key] ?? false,
+      onOpen: (open) => setFolds((x) => (x[key] === open ? x : { ...x, [key]: open })),
+    }),
   };
 
   return (
     <section aria-label={t('studio.blocks', lang)} className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <h3 className="flex-1 font-semibold">{t('studio.blocks', lang)}</h3>
+      {d.bar}
+      <div className="self-end empty:hidden">
         <MenuButton item={`page:${page}`} draft={d} />
       </div>
-      {d.bar}
       {!info ? (
         <p className="text-sm text-danger">{t('studio.noPage', lang, { name: page })}</p>
       ) : (
@@ -140,82 +151,110 @@ export function PageEditor({
   );
 }
 
-/** Columns and header of the page (faz-12/02b). */
+/** Settings of a block that say how it looks; they are folded under "Look". */
+const LOOK = new Set([
+  ...['span', 'span_md', 'card', 'fit', 'height', 'columns', 'collapsible', 'collapsed'],
+]);
+/** What few blocks need, folded under "More". */
+const MORE: Partial<Record<BlockKind, readonly string[]>> = {
+  kpi: ['date', 'period', 'better'],
+  compare: ['better'],
+  progress: ['goal_filter'],
+  record: ['mine', 'form', 'history'],
+};
+const PAGE_LOOK = ['columns', 'band', 'cover'] as const;
+
+/** What is set among some settings, in words. */
+const summary = (settings: Record<string, string>, keys: readonly string[], lang: Lang) =>
+  keys
+    .filter((k) => settings[k])
+    .map((k) => `${studioName('set', k, lang)}: ${studioName('value', settings[k]!, lang)}`)
+    .join(' · ');
+
+/** Label, header and layout of the page (faz-12/02b). */
 function PageSettings({ info, ed }: { info: PageInfo; ed: Editing }) {
   const { lang } = ed;
   const set = (key: string, value: string) => ed.add(pageOps(info, key, value, lang));
   const name = t('studio.pageLayout', lang);
+  const own = (key: string) => `${name} ${studioName('set', key, lang)}`;
   return (
     <div
       role="group"
       aria-label={name}
-      className="flex flex-wrap gap-3 rounded-sd-sm border border-border p-2 text-sm"
+      className={cn(CARD, 'flex flex-wrap items-start gap-3 text-sm')}
     >
-      <label className="flex flex-col gap-1">
-        {t('studio.label', lang)}
+      <Setting name="label" lang={lang}>
         <Input
-          aria-label={`${name} ${t('studio.label', lang)}`}
+          aria-label={own('label')}
           defaultValue={info.text.label}
-          placeholder={info.text.labelFallback || info.name}
+          placeholder={info.text.labelFallback || humanize(info.name)}
           onBlur={(e) => set('label', e.target.value)}
-          className="w-48"
+          className="w-56"
         />
-      </label>
-      <label className="flex flex-col gap-1">
-        {t('studio.icon', lang)}
+      </Setting>
+      <Setting name="subtitle" lang={lang}>
+        <Input
+          aria-label={own('subtitle')}
+          defaultValue={info.settings['subtitle'] ?? ''}
+          onBlur={(e) => set('subtitle', e.target.value)}
+          className="w-64"
+        />
+      </Setting>
+      <Setting name="icon" lang={lang}>
         <IconSelect
-          label={`${name} ${t('studio.icon', lang)}`}
+          label={own('icon')}
           value={info.settings['icon'] ?? ''}
           onChange={(v) => set('icon', v)}
         />
-      </label>
-      {(['columns', 'band'] as const).map((key) => (
-        <label key={key} className="flex flex-col gap-1">
-          {key}
-          <NativeSelect
-            aria-label={`${name} ${key}`}
-            value={info.settings[key] ?? ''}
-            onChange={(e) => set(key, e.target.value)}
-            className="w-24"
-          >
-            {CHOICES[key]!.map((c) => (
-              <option key={c} value={c}>
-                {c || '—'}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-      ))}
-      {(['subtitle', 'cover'] as const).map((key) => (
-        <label key={key} className="flex flex-col gap-1">
-          {key}
-          <Input
-            aria-label={`${name} ${key}`}
-            data-text={BLOCK_TEXT_FORMS[key]}
-            defaultValue={info.settings[key] ?? ''}
-            placeholder={key === 'cover' ? 'assets/cover.jpg' : ''}
-            onBlur={(e) => set(key, e.target.value)}
-            className="w-56"
-          />
-        </label>
-      ))}
-      <RolePicks
-        legend={t('studio.shownTo', lang)}
-        name={`${name} ${t('studio.shownTo', lang)}`}
-        hint={t('studio.everyone', lang)}
-        roles={ed.roles}
-        value={(info.settings['roles'] ?? '').split(', ').filter(Boolean)}
-        onChange={(roles) => set('roles', roles.join(', '))}
-      />
-      <div className="flex w-full flex-col gap-1">
-        actions
+      </Setting>
+      <Setting name="roles" lang={lang} as="div" className="w-full">
+        <RolePicks
+          name={own('roles')}
+          hint={t('studio.everyone', lang)}
+          roles={ed.roles}
+          value={(info.settings['roles'] ?? '').split(', ').filter(Boolean)}
+          onChange={(roles) => set('roles', roles.join(', '))}
+        />
+      </Setting>
+      <Setting name="actions" lang={lang} as="div" className="w-full">
         <LinkRows
-          name={`${name} actions`}
+          name={own('actions')}
           rows={info.actions}
           onOps={ed.add}
           onAdd={(link) => ed.add(addActionOps(info, link))}
           onRemove={(i) => ed.add(removeActionOps(info, i))}
         />
+      </Setting>
+      <div className="w-full">
+        <Fold
+          title={t('studio.look', lang)}
+          summary={summary(info.settings, PAGE_LOOK, lang)}
+          {...ed.fold('page')}
+        >
+          {(['columns', 'band'] as const).map((key) => (
+            <Setting key={key} name={key} lang={lang}>
+              <Choice
+                name={own(key)}
+                value={info.settings[key] ?? ''}
+                options={CHOICES[key]!.filter(Boolean)}
+                empty="—"
+                show={(v) => studioName('value', v, lang)}
+                onChange={(v) => set(key, v)}
+                className="w-auto min-w-24"
+              />
+            </Setting>
+          ))}
+          <Setting name="cover" lang={lang}>
+            <Input
+              aria-label={own('cover')}
+              data-text="asset"
+              defaultValue={info.settings['cover'] ?? ''}
+              placeholder="assets/cover.jpg"
+              onBlur={(e) => set('cover', e.target.value)}
+              className="w-56"
+            />
+          </Setting>
+        </Fold>
       </div>
     </div>
   );
@@ -262,6 +301,7 @@ function AddBlock({
 }) {
   const { lang } = ed;
   const model = useSpecModel();
+  const objectName = useObjectNames();
   const kinds: readonly BlockKind[] = owner ? INNER_KINDS : BLOCK_KINDS;
   const [kind, setKind] = useState<BlockKind>('kpi');
   const add = (object: string, link?: NewLink) => {
@@ -282,11 +322,11 @@ function AddBlock({
         aria-label={named(t('studio.blockKind', lang))}
         value={kind}
         onChange={(e) => setKind(e.target.value as BlockKind)}
-        className="w-32"
+        className="w-auto min-w-32"
       >
         {kinds.map((k) => (
           <option key={k} value={k}>
-            {k}
+            {studioName('block', k, lang)}
           </option>
         ))}
       </NativeSelect>
@@ -306,13 +346,13 @@ function AddBlock({
           aria-label={named(t('studio.blockObject', lang))}
           value=""
           onChange={(e) => add(e.target.value)}
-          className="w-48"
+          className="w-auto min-w-48"
         >
           <option value="">{t('studio.blockObject', lang)}</option>
           {(kind === 'component' ? (model.components ?? []).map((c) => c.name) : ed.objects).map(
             (o) => (
               <option key={o} value={o}>
-                {o}
+                {kind === 'component' ? o : objectName(o)}
               </option>
             ),
           )}
@@ -323,22 +363,22 @@ function AddBlock({
 }
 
 function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number: string }) {
-  const { lang, objects } = ed;
-  const model = useSpecModel();
-  const components = (model.components ?? []).map((c) => c.name);
-  const about = blockObject(block.settings, model.objects);
-  const filterFields = about ? condFields(modelRows(about, lang), lang) : [];
-  const numbers = filterFields.filter((f) => NUMBER_TYPES.includes(f.type)).map((f) => f.name);
-  const name = t('studio.blockN', lang, { n: number, kind: block.kind || '?' });
-  const onSet = (key: string, value: string) => ed.add(blockOps(ed.page, block, key, value, lang));
+  const { lang } = ed;
+  const kind = block.kind;
+  const name = t('studio.blockN', lang, {
+    n: number,
+    kind: kind ? studioName('block', kind, lang) : '?',
+  });
+  const keys = kind ? BLOCK_SETTINGS[kind] : [];
+  const more = keys.filter((k) => kind && MORE[kind]?.includes(k));
+  const look = keys.filter((k) => LOOK.has(k));
+  const what = keys.filter((k) => !more.includes(k) && !look.includes(k));
+  const show = (list: readonly string[]) =>
+    list.map((key) => <BlockSetting key={key} name={key} owner={name} block={block} ed={ed} />);
   return (
-    <li
-      role="group"
-      aria-label={name}
-      className="flex flex-col gap-2 rounded-sd-sm border border-border p-2 text-sm"
-    >
+    <li role="group" aria-label={name} className={cn(CARD, 'flex flex-col gap-3 text-sm')}>
       <div className="flex items-center gap-1">
-        <span className="flex-1 font-medium">{name}</span>
+        <span className="flex-1 font-semibold">{name}</span>
         <ItemButtons
           name={name}
           lang={lang}
@@ -352,201 +392,24 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
           <span className="text-muted">{p.hint}</span>
         </p>
       ))}
-      {block.kind && block.kind !== 'tabs' ? (
-        <div className="flex flex-wrap gap-3">
-          {BLOCK_SETTINGS[block.kind].map((key) => {
-            const label = `${name} ${key}`;
-            const value = block.settings[key] ?? '';
-            if (key === 'links')
-              return (
-                <LinkRows
-                  key={key}
-                  name={label}
-                  rows={block.links ?? []}
-                  onOps={ed.add}
-                  onAdd={(link) => ed.add(addLinkOps(block, link))}
-                  onRemove={(i) =>
-                    ed.add(
-                      block.links!.length > 1
-                        ? [{ at: block.links![i]!.path, remove: true }]
-                        : t('studio.link.last', lang),
-                    )
-                  }
-                />
-              );
-            if (key === 'images') return <Pictures key={key} block={block} ed={ed} name={name} />;
-            if (key === 'to')
-              return (
-                <div key={key} className="flex flex-col gap-1">
-                  {key}
-                  <TargetSelect
-                    name={label}
-                    value={value}
-                    empty="—"
-                    onChange={(v) => onSet(key, v)}
-                  />
-                </div>
-              );
-            if (key === 'text')
-              return (
-                <label key={key} className="flex w-full flex-col gap-1">
-                  {key}
-                  <textarea
-                    aria-label={label}
-                    data-text={BLOCK_TEXT_FORMS[key]}
-                    defaultValue={value}
-                    rows={Math.min(8, Math.max(2, value.split('\n').length))}
-                    onBlur={(e) => onSet(key, e.target.value)}
-                    className="rounded-sd-sm border border-border bg-surface p-2 font-mono text-xs"
-                  />
-                </label>
-              );
-            if (key === 'filter' || key === 'goal_filter')
-              return (
-                <ConditionEditor
-                  key={key}
-                  label={key}
-                  name={label}
-                  value={value}
-                  fields={filterFields}
-                  onChange={(v) => onSet(key, v)}
-                />
-              );
-            if (key === 'sort')
-              return (
-                <SortEditor
-                  key={key}
-                  name={label}
-                  sort={sortKeys(value)}
-                  fields={filterFields.filter((f) => f.type !== 'multiselect').map((f) => f.name)}
-                  onChange={(v) => onSet(key, sortText(v))}
-                />
-              );
-            if (key === 'measure')
-              return (
-                <div key={key} className="flex flex-col gap-1">
-                  {key}
-                  <MeasureEditor
-                    name={label}
-                    fieldName={`${label} ${t('list.field', lang)}`}
-                    value={value}
-                    numbers={numbers}
-                    empty="—"
-                    onChange={(v) => onSet(key, v)}
-                  />
-                </div>
-              );
-            if (key === 'goal') {
-              const typed = !value || !Number.isNaN(Number(value));
-              return (
-                <div key={key} className="flex flex-col gap-1">
-                  {key}
-                  <span className="flex flex-wrap gap-2">
-                    <NativeSelect
-                      aria-label={`${label} ${t('studio.goalKind', lang)}`}
-                      value={typed ? '' : 'measure'}
-                      onChange={(e) => onSet(key, e.target.value ? 'count' : '10')}
-                      className="w-32"
-                    >
-                      <option value="">{t('studio.goalNumber', lang)}</option>
-                      <option value="measure">{t('studio.goalMeasure', lang)}</option>
-                    </NativeSelect>
-                    {typed ? (
-                      <Input
-                        aria-label={label}
-                        defaultValue={value}
-                        onBlur={(e) => onSet(key, e.target.value)}
-                        className="w-28"
-                      />
-                    ) : (
-                      <MeasureEditor
-                        name={label}
-                        fieldName={`${label} ${t('list.field', lang)}`}
-                        value={value}
-                        numbers={numbers}
-                        onChange={(v) => onSet(key, v)}
-                      />
-                    )}
-                  </span>
-                </div>
-              );
-            }
-            if (key === 'fields')
-              return (
-                <FieldList
-                  key={key}
-                  label={key}
-                  name={label}
-                  addLabel={`${label}: ${t('studio.addColumn', lang)}`}
-                  itemPrefix={`${label} `}
-                  items={value.split(', ').filter(Boolean)}
-                  fields={(about?.fields ?? [])
-                    .filter((f) => f.type !== 'table')
-                    .map((f) => f.name)}
-                  onChange={(v) => onSet(key, v.join(', '))}
-                />
-              );
-            const fieldTypes = FIELD_KEYS[key];
-            const picked =
-              key === 'view'
-                ? (model.views ?? [])
-                    .filter((v) => v.object === about?.name && v.type === 'list')
-                    .map((v) => v.name)
-                : key === 'field'
-                  ? (about?.fields ?? []).filter((f) => f.type === 'attachment').map((f) => f.name)
-                  : fieldTypes
-                    ? filterFields.filter((f) => fieldTypes.includes(f.type)).map((f) => f.name)
-                    : undefined;
-            if (picked)
-              return (
-                <label key={key} className="flex flex-col gap-1">
-                  {key}
-                  <Choice
-                    name={label}
-                    value={value}
-                    options={picked}
-                    empty="—"
-                    onChange={(v) => onSet(key, v)}
-                    className="w-36"
-                  />
-                </label>
-              );
-            const choices =
-              key === 'object'
-                ? objects
-                : key === 'name' && block.kind === 'component'
-                  ? components
-                  : CHOICES[key];
-            return (
-              <label key={key} className="flex flex-col gap-1">
-                {key}
-                {choices ? (
-                  <NativeSelect
-                    aria-label={label}
-                    value={value}
-                    onChange={(e) => onSet(key, e.target.value)}
-                    className="w-36"
-                  >
-                    {!choices.includes(value) ? <option value={value}>{value}</option> : null}
-                    {choices.map((c) => (
-                      <option key={c} value={c}>
-                        {c || '—'}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                ) : (
-                  <Input
-                    aria-label={label}
-                    data-text={BLOCK_TEXT_FORMS[key]}
-                    defaultValue={value}
-                    onBlur={(e) => onSet(key, e.target.value)}
-                    className={key === 'label' || key === 'description' ? 'w-56' : 'w-36'}
-                  />
-                )}
-              </label>
-            );
-          })}
-        </div>
+      {what.length ? <div className="flex flex-wrap items-start gap-3">{show(what)}</div> : null}
+      {more.length ? (
+        <Fold
+          title={t('studio.more', lang)}
+          summary={summary(block.settings, more, lang)}
+          {...ed.fold(`${block.path}/more`)}
+        >
+          {show(more)}
+        </Fold>
+      ) : null}
+      {look.length ? (
+        <Fold
+          title={t('studio.look', lang)}
+          summary={summary(block.settings, look, lang)}
+          {...ed.fold(`${block.path}/look`)}
+        >
+          {show(look)}
+        </Fold>
       ) : null}
       {block.children ? (
         <div className="flex flex-col gap-2 border-l-2 border-border pl-3">
@@ -563,6 +426,216 @@ function BlockCard({ block, ed, number }: { block: BlockRow; ed: Editing; number
   );
 }
 
+/** The input for one setting of a block, by what it takes. */
+function BlockSetting({
+  name: key,
+  owner,
+  block,
+  ed,
+}: {
+  name: string;
+  /** Name of the block, put before the setting's. */
+  owner: string;
+  block: BlockRow;
+  ed: Editing;
+}) {
+  const { lang, objects } = ed;
+  const model = useSpecModel();
+  const objectName = useObjectNames();
+  const about = blockObject(block.settings, model.objects);
+  const filterFields = about ? condFields(modelRows(about, lang), lang) : [];
+  const numbers = filterFields.filter((f) => NUMBER_TYPES.includes(f.type)).map((f) => f.name);
+  const label = `${owner} ${studioName('set', key, lang)}`;
+  const value = block.settings[key] ?? '';
+  const onSet = (v: string) => ed.add(blockOps(ed.page, block, key, v, lang));
+  const fieldName = (f: string) => {
+    const own = about?.fields.find((x) => x.name === f);
+    return own ? labelText(own.label, lang) : studioName('field', f, lang);
+  };
+  const setting = (children: ReactNode, as?: 'div', className?: string) => (
+    <Setting name={key} lang={lang} {...(as ? { as } : {})} {...(className ? { className } : {})}>
+      {children}
+    </Setting>
+  );
+  switch (key) {
+    case 'links':
+      return (
+        <LinkRows
+          name={label}
+          rows={block.links ?? []}
+          onOps={ed.add}
+          onAdd={(link) => ed.add(addLinkOps(block, link))}
+          onRemove={(i) =>
+            ed.add(
+              block.links!.length > 1
+                ? [{ at: block.links![i]!.path, remove: true }]
+                : t('studio.link.last', lang),
+            )
+          }
+        />
+      );
+    case 'images':
+      return <Pictures block={block} ed={ed} name={owner} />;
+    case 'to':
+      return setting(<TargetSelect name={label} value={value} empty="—" onChange={onSet} />, 'div');
+    case 'text':
+      return setting(
+        <textarea
+          aria-label={label}
+          data-text={BLOCK_TEXT_FORMS[key]}
+          defaultValue={value}
+          rows={Math.min(8, Math.max(2, value.split('\n').length))}
+          onBlur={(e) => onSet(e.target.value)}
+          className="rounded-sd-sm border border-border bg-surface p-2 font-mono text-xs text-text"
+        />,
+        undefined,
+        'w-full',
+      );
+    case 'filter':
+    case 'goal_filter':
+      return (
+        <ConditionEditor
+          label={studioName('set', key, lang)}
+          name={label}
+          value={value}
+          fields={filterFields}
+          onChange={onSet}
+        />
+      );
+    case 'sort':
+      return (
+        <SortEditor
+          name={label}
+          sort={sortKeys(value)}
+          fields={filterFields.filter((f) => f.type !== 'multiselect').map((f) => f.name)}
+          show={fieldName}
+          onChange={(v) => onSet(sortText(v))}
+        />
+      );
+    case 'measure':
+      return setting(
+        <MeasureEditor
+          name={label}
+          fieldName={`${label} ${t('list.field', lang)}`}
+          value={value}
+          numbers={numbers}
+          show={fieldName}
+          empty="—"
+          onChange={onSet}
+        />,
+        'div',
+      );
+    case 'goal': {
+      const typed = !value || !Number.isNaN(Number(value));
+      return setting(
+        <span className="flex flex-wrap gap-2">
+          <NativeSelect
+            aria-label={`${label} ${t('studio.goalKind', lang)}`}
+            value={typed ? '' : 'measure'}
+            onChange={(e) => onSet(e.target.value ? 'count' : '10')}
+            className="w-auto min-w-28"
+          >
+            <option value="">{t('studio.goalNumber', lang)}</option>
+            <option value="measure">{t('studio.goalMeasure', lang)}</option>
+          </NativeSelect>
+          {typed ? (
+            <Input
+              aria-label={label}
+              defaultValue={value}
+              onBlur={(e) => onSet(e.target.value)}
+              className="w-28"
+            />
+          ) : (
+            <MeasureEditor
+              name={label}
+              fieldName={`${label} ${t('list.field', lang)}`}
+              value={value}
+              numbers={numbers}
+              show={fieldName}
+              onChange={onSet}
+            />
+          )}
+        </span>,
+        'div',
+      );
+    }
+    case 'fields':
+      return (
+        <FieldList
+          label={studioName('set', key, lang)}
+          name={label}
+          addLabel={`${label}: ${t('studio.addColumn', lang)}`}
+          addText={t('studio.addColumn', lang)}
+          itemPrefix={`${label} `}
+          items={value.split(', ').filter(Boolean)}
+          fields={(about?.fields ?? []).filter((f) => f.type !== 'table').map((f) => f.name)}
+          show={fieldName}
+          onChange={(v) => onSet(v.join(', '))}
+        />
+      );
+  }
+  const views = (model.views ?? []).filter((v) => v.object === about?.name && v.type === 'list');
+  const fieldTypes = FIELD_KEYS[key];
+  /** Values to choose from and what they are called; undefined for a typed setting. */
+  const pick: { options: string[]; show: (v: string) => string; fixed?: true } | undefined =
+    key === 'object'
+      ? { options: objects, show: objectName, fixed: true }
+      : key === 'view'
+        ? {
+            options: views.map((v) => v.name),
+            show: (n) => {
+              const v = views.find((x) => x.name === n);
+              return v ? labelText(v.label, lang) : n;
+            },
+          }
+        : key === 'field'
+          ? {
+              options: (about?.fields ?? [])
+                .filter((f) => f.type === 'attachment')
+                .map((f) => f.name),
+              show: fieldName,
+            }
+          : fieldTypes
+            ? {
+                options: filterFields.filter((f) => fieldTypes.includes(f.type)).map((f) => f.name),
+                show: fieldName,
+              }
+            : key === 'name' && block.kind === 'component'
+              ? {
+                  options: (model.components ?? []).map((c) => c.name),
+                  show: (n) => n,
+                  fixed: true,
+                }
+              : CHOICES[key]
+                ? {
+                    options: CHOICES[key].filter(Boolean),
+                    show: (v) => studioName('value', v, lang),
+                    ...(CHOICES[key].includes('') ? {} : { fixed: true as const }),
+                  }
+                : undefined;
+  return setting(
+    pick ? (
+      <Choice
+        name={label}
+        value={value}
+        options={pick.options}
+        show={pick.show}
+        {...(pick.fixed ? {} : { empty: '—' })}
+        onChange={onSet}
+        className="w-auto min-w-28"
+      />
+    ) : (
+      <Input
+        aria-label={label}
+        data-text={BLOCK_TEXT_FORMS[key]}
+        defaultValue={value}
+        onBlur={(e) => onSet(e.target.value)}
+        className={key === 'label' || key === 'description' ? 'w-56' : 'w-32'}
+      />
+    ),
+  );
+}
+
 /** The pictures of a gallery: file, text and link of each (faz-19/03b). */
 function Pictures({ block, ed, name }: { block: BlockRow; ed: Editing; name: string }) {
   const { lang } = ed;
@@ -571,11 +644,13 @@ function Pictures({ block, ed, name }: { block: BlockRow; ed: Editing; name: str
   const add = () => ed.add(pictureListOps(block, { add: fresh }));
   return (
     <div className="flex w-full flex-col items-start gap-2">
-      images
+      <span className={HEAD} title="images">
+        {studioName('set', 'images', lang)}
+      </span>
       {rows.length ? (
         <table aria-label={`${name} ${t('studio.pictures', lang)}`}>
           <thead>
-            <tr className="text-left text-muted">
+            <tr className="text-left text-xs text-muted">
               <th className="py-1 pr-2 font-medium">{t('studio.picture', lang)}</th>
               <th className="py-1 pr-2 font-medium">{t('studio.pictureAlt', lang)}</th>
               <th className="py-1 pr-2 font-medium">{t('studio.pictureTo', lang)}</th>

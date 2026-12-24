@@ -344,7 +344,7 @@ describe('view editor screen', () => {
     const preview = await within(views).findByLabelText('Preview');
     await waitFor(() => expect(preview.textContent).toMatch(/^\/item \| item_name, item_code/));
     const cols = within(views).getByRole('group', { name: 'Columns' });
-    await userEvent.click(within(cols).getByRole('button', { name: 'item_name Remove' }));
+    await userEvent.click(within(cols).getByRole('button', { name: 'Name Remove' }));
     await waitFor(() =>
       expect(within(views).getByLabelText('Preview').textContent).toMatch(/\| item_code/),
     );
@@ -388,14 +388,14 @@ describe('view editor screen', () => {
       within(views).getByRole('combobox', { name: 'Add view…' }),
       'List',
     );
-    expect(await within(views).findByRole('tab', { name: /cheap/ })).toBeTruthy();
+    expect(await within(views).findByRole('tab', { name: /^Cheap/ })).toBeTruthy();
     await ready(views);
     await userEvent.selectOptions(
       within(views).getByRole('combobox', { name: 'Sort by…' }),
       'last_price',
     );
     await ready(views);
-    await userEvent.click(within(views).getByRole('checkbox', { name: 'last_price Descending' }));
+    await userEvent.click(within(views).getByRole('checkbox', { name: 'Last price Descending' }));
     await waitFor(() =>
       expect(within(views).getByLabelText('Preview').textContent).toMatch(/^\/item\/views\/cheap/),
     );
@@ -411,10 +411,10 @@ describe('view editor screen', () => {
     const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
     setup(files);
     const views = await screen.findByRole('region', { name: 'Views' });
-    await userEvent.click(within(views).getByRole('tab', { name: /^form/ }));
+    await userEvent.click(within(views).getByRole('tab', { name: /^Form/ }));
     const s1 = await within(views).findByRole('group', { name: 'Section 1' });
     await userEvent.selectOptions(
-      within(s1).getByRole('combobox', { name: 'active Move to…' }),
+      within(s1).getByRole('combobox', { name: 'Active Move to…' }),
       'Buying',
     );
     expect(await within(views).findByText('2 unsaved changes')).toBeTruthy();
@@ -447,13 +447,13 @@ describe('view editor screen', () => {
     const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
     setup(files);
     const views = await screen.findByRole('region', { name: 'Views' });
-    await userEvent.click(within(views).getByRole('tab', { name: /^by_unit/ }));
+    await userEvent.click(within(views).getByRole('tab', { name: /^By unit/ }));
     const card = await within(views).findByRole('group', { name: 'Card fields' });
     expect(within(views).getByRole('combobox', { name: 'Group by' })).toHaveProperty(
       'value',
       'unit',
     );
-    await userEvent.click(within(card).getByRole('button', { name: 'default_supplier Remove' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Default supplier Remove' }));
     await waitFor(() =>
       expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
     );
@@ -476,7 +476,7 @@ describe('view editor screen', () => {
     };
     setup(files);
     const views = await screen.findByRole('region', { name: 'Views' });
-    await userEvent.click(await within(views).findByRole('tab', { name: /^live/ }));
+    await userEvent.click(await within(views).findByRole('tab', { name: /^Live/ }));
     const box = (name: string) => within(views).getByRole('combobox', { name });
     await waitFor(() => expect(box('Measure 1')).toHaveProperty('value', 'share'));
     await userEvent.selectOptions(box('Measure 1: Out of rows where: Add condition'), 'Active');
@@ -524,7 +524,7 @@ describe('view editor screen', () => {
       within(views).getByRole('combobox', { name: 'Add view…' }),
       'Report',
     );
-    expect(await within(views).findByRole('tab', { name: /prices \(report\)/ })).toBeTruthy();
+    expect(await within(views).findByRole('tab', { name: /Prices \(Report\)/ })).toBeTruthy();
     await ready(views, 'Chart');
     expect(within(views).getByRole('combobox', { name: 'Group 1' })).toHaveProperty(
       'value',

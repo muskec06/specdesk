@@ -40,6 +40,8 @@ jobs:
       - run: node scripts/ui-smoke.mjs
       - run: node scripts/ui-studio.mjs
         if: always()
+      - run: node scripts/ui-studio-fit.mjs
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:
