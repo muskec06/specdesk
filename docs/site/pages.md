@@ -169,8 +169,8 @@ The studio page editor (**Pages → <page>**) edits the layout too:
 - A section card shows its settings and the blocks inside it, with its own **Add block**.
 - A tabs card lists its tabs. Each tab can be renamed, moved, removed and given blocks, and
   **Add tab** appends a new one.
-- Check messages appear on the card they concern, and the preview shows the page's text
-  form.
+- Check messages appear on the card they concern, and the preview draws the page
+  from the unsaved edits, or shows its text form.
 
 ## Text form
 

@@ -13,6 +13,8 @@ import { API_PREFIX, APP_ASSETS, APP_COMPONENTS, PACKAGE_ASSETS } from './consta
 /** Version of the files behind an answer: the worker keeps only a set of one version. */
 export const SHELL_HEADER = 'x-specdesk-shell';
 export const MANIFEST_PATH = '/manifest.webmanifest';
+/** The page of the studio's preview frame: its headers differ from the app's page. */
+export const PREVIEW_PAGE = '/_preview';
 export const WORKER_PATH = '/sw.js';
 export const ICON_PATH = '/_app-icon.svg';
 
@@ -142,7 +144,7 @@ const WORKER = `const PREFIX = 'sd-shell-';
 const NAME = PREFIX + VERSION;
 const VERSIONED = ['/', '${APP_COMPONENTS}/'];
 // Not pages of the app: the browser asks the server.
-const SERVER = ['/api/', '${APP_ASSETS}/', '${PACKAGE_ASSETS}/', '${APP_COMPONENTS}/', '/assets/', '/metrics'];
+const SERVER = ['/api/', '${APP_ASSETS}/', '${PACKAGE_ASSETS}/', '${APP_COMPONENTS}/', '/assets/', '/metrics', '${PREVIEW_PAGE}'];
 
 async function keep() {
   const cache = await caches.open(NAME);

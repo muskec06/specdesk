@@ -62,8 +62,9 @@ The objects have no tables yet, but views and pages can already be made of them:
   **List** and pick `loan` again.
 - **App → Menu**: without a menu the app lists every object. Add a group to put loans first.
 
-A menu group and a page can be **Shown to** some roles only. **View as** above the preview shows
-the screen as one role sees it. Settings go by plain names; hold the mouse over one to see its key
+A menu group and a page can be **Shown to** some roles only. The preview draws the
+real screen from your unsaved edits and sample records; nothing in it is saved. **View as** shows
+it as one role sees it, **Text** gives its text form. Settings go by plain names; hold the mouse over one to see its key
 in the YAML.
 
 ## 6. Apply

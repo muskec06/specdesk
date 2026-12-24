@@ -127,6 +127,8 @@ describe('studio flow over HTTP', () => {
     await userEvent.clear(label);
     await userEvent.type(label, 'Books');
     await userEvent.tab();
+    // The frame of the real screen needs a browser (scripts/ui-preview.mjs); here its text.
+    await userEvent.click(within(blocks).getByRole('button', { name: 'Text' }));
     await waitFor(() =>
       expect(within(blocks).getByLabelText('Preview').textContent).toMatch(/^# Books: \d+$/m),
     );

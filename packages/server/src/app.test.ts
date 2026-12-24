@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { StudioBackend } from './studio.js';
 import { fileURLToPath } from 'node:url';
 import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@specdesk/core';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
@@ -285,11 +286,42 @@ describe('serving the UI', () => {
         expect(r.headers['referrer-policy']).toBe('same-origin');
       }
       expect(js.headers['content-security-policy']).toBeUndefined();
+      // Without the studio there is no page that may be framed.
+      const plain = await ui.inject({ method: 'GET', url: '/_preview' });
+      expect(plain.headers['x-frame-options']).toBe('DENY');
       expect(api.headers['content-security-policy']).toBeUndefined();
     } finally {
       await ui.close();
     }
   });
+});
+
+it('lets its own studio frame the preview page only (faz-22/03b)', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'specdesk-preview-'));
+  writeFileSync(join(dir, 'index.html'), '<!doctype html><div id="root"></div>');
+  const ui = await createServer({
+    db,
+    model,
+    uiDir: dir,
+    studio: { backend: {} as StudioBackend },
+  });
+  try {
+    const preview = await ui.inject({ method: 'GET', url: '/_preview' });
+    expect(preview.headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(preview.headers['content-security-policy']).toBe(
+      UI_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+    );
+    const studio = await ui.inject({ method: 'GET', url: '/studio' });
+    expect(studio.headers['x-frame-options']).toBe('DENY');
+    // The kept page has the app's headers: the worker leaves this one to the server.
+    const worker = await ui.inject({ method: 'GET', url: '/sw.js' });
+    expect(worker.body).toMatch(/const SERVER = \[.*'\/_preview'\]/);
+  } finally {
+    await ui.close();
+  }
 });
 
 describe('the installable app (faz-18/04)', () => {

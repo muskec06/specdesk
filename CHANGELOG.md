@@ -273,6 +273,9 @@ Phase 22 (time and structure):
   views show their labels in pickers. Block settings are grouped: what it shows, more settings and
   the look, folded with a line of what is set. Screens are cards like the rest of the app, the
   Save bar stays in sight, and nothing runs over its card at 1280 px.
+- **The studio shows the real screen**: the preview of a page, view or public form is drawn by the
+  app's own pages from the unsaved edits and sample records, also as one role; its text is one
+  click away. It saves nothing and leads nowhere outside.
 - Fixed: filters on a time typed in a list or the studio were read in the browser's zone while the
   list showed UTC; a date assignment could look overdue by the browser's day.
 

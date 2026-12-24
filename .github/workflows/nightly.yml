@@ -42,6 +42,8 @@ jobs:
         if: always()
       - run: node scripts/ui-studio-fit.mjs
         if: always()
+      - run: node scripts/ui-preview.mjs
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -673,6 +673,12 @@ export interface AppSource extends DataSource {
     /** A role whose eyes to see the screen with. */
     as?: string,
   ): Promise<{ code: number; text: string }>;
+  /** Starts the read-only app of the patched spec (POST /_studio/sandbox); `lines` say why not. */
+  studioSandbox?(
+    path: string,
+    ops: PatchOp[],
+    as?: string,
+  ): Promise<{ id: string } | { lines: string[] }>;
   /** A spec file's text and tag (GET /_studio/file). */
   studioFile?(path: string): Promise<StudioFileText>;
   /** Replace a spec file's text (PUT /_studio/file); 409 when `base` is stale. */
@@ -1139,6 +1145,12 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
           route,
           as,
         })
+      ).data;
+    },
+    async studioSandbox(path, ops, as) {
+      const body = { path, ops, as };
+      return (
+        await call<{ data: { id: string } | { lines: string[] } }>('POST', '/_studio/sandbox', body)
       ).data;
     },
     async studioFile(path) {

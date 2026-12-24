@@ -19,7 +19,6 @@ import {
   createMemoryRouter,
   useLocation,
   useNavigate,
-  useParams,
 } from 'react-router';
 import { Spinner } from '../components/feedback.js';
 import { LANGS, appLangs, label, t, type Lang } from '../i18n.js';
@@ -27,19 +26,12 @@ import { loadComponentBundle } from './component-bundle.js';
 import { SourceError, type AppSource, type DemoInfo, type Me } from '../model/source.js';
 import { readOnlyModel } from '../model/keeping.js';
 import { LIVE_GAP, batcher, createLiveBus, liveKeys } from '../model/live.js';
-import { findView } from '../model/views.js';
-import { BoardPage } from './board.js';
-import { CalendarPage } from './calendar.js';
-import { DashboardPage } from './dashboard.js';
 import { useAppTheme } from './theme.js';
-import { AppContext, loadPrefs, savePrefs, useApp, type AppState, type Theme } from './context.js';
-import { FormPage } from './form.js';
-import { ListPage } from './list.js';
+import { AppContext, loadPrefs, savePrefs, type AppState, type Theme } from './context.js';
 import { LoginPage } from './login.js';
-import { MasterDetailPage } from './master-detail.js';
 import { OfflinePage, useOffline } from './offline.js';
 import { PrintPage } from './print.js';
-import { ReportPage } from './report.js';
+import { Home, ObjectPage, Page } from './screens.js';
 import { Shell } from './shell.js';
 import { lazyPage } from './lazy-page.js';
 import { UndoProvider } from './undo.js';
@@ -60,52 +52,6 @@ export interface AppProps {
   source: AppSource;
   /** Tests: start at this path in memory instead of the browser URL. */
   initialPath?: string;
-}
-
-/** Start screen: the app's `home` page when views/_app.yaml has one (D-061), else a greeting. */
-function Home() {
-  const { me, lang, model } = useApp();
-  const home = model.pages?.find((p) => p.name === 'home');
-  if (home) return <DashboardPage key={home.name} page={home} />;
-  return (
-    <section className="flex flex-col gap-2">
-      <h1 className="text-xl font-semibold">
-        {t('home.title', lang, { name: me.user.full_name ?? me.user.email })}
-      </h1>
-      <p className="text-sm text-muted">{t('home.hint', lang, { keys: 'Ctrl/⌘ K' })}</p>
-    </section>
-  );
-}
-
-/** An app page from views/_app.yaml (`/p/<name>`). */
-function Page() {
-  const { model } = useApp();
-  const { page = '' } = useParams();
-  const def = model.pages?.find((p) => p.name === page);
-  if (!def) return <Navigate to="/" replace />;
-  return <DashboardPage key={def.name} page={def} />;
-}
-
-/** Object screens: list, or form for one record (`new` = create). */
-function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
-  const { model } = useApp();
-  const { object = '', id, view = 'list' } = useParams();
-  const def = model.objects.find((o) => o.name === object);
-  if (!def) return <Navigate to="/" replace />;
-  if (mode === 'list') {
-    const v = findView(model, object, view);
-    if (v?.type === 'master_detail')
-      return <MasterDetailPage key={`${def.name}/${view}`} def={def} view={view} id={id} />;
-    if (v?.type === 'calendar')
-      return <CalendarPage key={`${def.name}/${view}`} def={def} view={view} />;
-    if (v?.type === 'report')
-      return <ReportPage key={`${def.name}/${view}`} def={def} view={view} />;
-    if (v?.type === 'kanban')
-      return <BoardPage key={`${def.name}/${view}`} def={def} view={view} />;
-    if (view !== 'list' && v?.type !== 'list') return <Navigate to={`/${object}`} replace />;
-    return <ListPage key={`${def.name}/${view}`} def={def} view={view} />;
-  }
-  return <FormPage key={`${def.name}/${id ?? ''}`} def={def} id={id} />;
 }
 
 type Status =

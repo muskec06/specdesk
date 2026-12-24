@@ -3,11 +3,13 @@ import { cn } from '../cn.js';
 import { CARD } from './studio-parts.js';
 import type { SpecModel } from '@specdesk/spec/browser';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/button.js';
+import { Spinner } from '../components/feedback.js';
 import { NativeSelect } from '../components/fields.js';
 import { t } from '../i18n.js';
 import type { PatchOp } from '../model/object-editor.js';
+import { PREVIEW_PATH, heard, type PreviewAsk, type PreviewSays } from '../model/preview.js';
 import { SourceError } from '../model/source.js';
 import type { StudioDiagnostic, StudioFileText, StudioWriteResult } from '../model/studio.js';
 import { useApp } from './context.js';
@@ -211,9 +213,17 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
 /** How long the studio waits after an edit before it asks for a new preview. */
 export const previewDelay = { ms: 250 };
 
+interface Wanted {
+  tag: string;
+  ops: PatchOp[];
+  route: string;
+  as: string;
+}
+
 /**
- * Text preview of `route` with the draft's edits. A preview renders the whole screen on the
- * server, so only one runs at a time and edits made meanwhile share the next one (faz-19/03b).
+ * Preview of `route` with the draft's edits: the real screen, or its text. The server makes a
+ * whole app or screen for it, so only one runs at a time and edits made meanwhile share the next
+ * one (faz-19/03b, faz-22/03b).
  */
 export function StudioPreview({
   path,
@@ -227,37 +237,39 @@ export function StudioPreview({
   const { source, lang } = useApp();
   const roles = useSpecRoles();
   const [as, setAs] = useState('');
+  const [text, setText] = useState(!source.studioSandbox);
   const tag = d.file.data?.tag;
-  const want = tag && route ? { tag, ops: d.ops, route, as } : undefined;
+  const want: Wanted | undefined = tag && route ? { tag, ops: d.ops, route, as } : undefined;
   const [asked, setAsked] = useState(want);
+  const about = [path, asked?.tag, JSON.stringify(asked?.ops), asked?.route, asked?.as];
   const preview = useQuery({
-    queryKey: [
-      'studio',
-      'preview',
-      path,
-      asked?.tag,
-      JSON.stringify(asked?.ops),
-      asked?.route,
-      asked?.as,
-    ],
+    queryKey: ['studio', 'preview', ...about],
     queryFn: () => source.studioPreview!(path, asked!.ops, asked!.route, asked!.as || undefined),
-    enabled: Boolean(asked && source.studioPreview),
+    enabled: Boolean(text && asked && source.studioPreview),
     // The text before the edit stays while its successor renders; another screen's does not.
     placeholderData: (prev, was) =>
       was?.queryKey[5] === asked?.route && was?.queryKey[6] === asked?.as ? prev : undefined,
   });
+  const app = useQuery({
+    queryKey: ['studio', 'sandbox', ...about.toSpliced(3, 1)],
+    queryFn: () => source.studioSandbox!(path, asked!.ops, asked!.as || undefined),
+    enabled: Boolean(!text && asked),
+    staleTime: Infinity,
+  });
   const key = JSON.stringify(want);
-  const due = key !== JSON.stringify(asked) && !d.pendingCheck && !preview.isFetching;
+  const busy = text ? preview.isFetching : app.isFetching;
+  const due = key !== JSON.stringify(asked) && !d.pendingCheck && !busy;
   useEffect(() => {
     if (!due) return;
     const timer = setTimeout(
-      () => setAsked(key ? (JSON.parse(key) as typeof want) : undefined),
+      () => setAsked(key ? (JSON.parse(key) as Wanted) : undefined),
       previewDelay.ms,
     );
     return () => clearTimeout(timer);
   }, [due, key]);
   if (!route || !source.studioPreview) return null;
-  const shown = asked?.route === route && asked.as === as ? preview : undefined;
+  const now = asked?.route === route && asked.as === as;
+  const shown = now ? preview : undefined;
   return (
     <figure className={cn(CARD, 'flex flex-col gap-3')}>
       <figcaption className="flex flex-wrap items-center gap-2 text-sm font-medium">
@@ -275,13 +287,150 @@ export function StudioPreview({
             </option>
           ))}
         </NativeSelect>
+        {source.studioSandbox ? (
+          <span
+            role="group"
+            aria-label={t('studio.previewAs', lang)}
+            className="ml-auto flex gap-1"
+          >
+            {[false, true].map((x) => (
+              <Button
+                key={String(x)}
+                size="sm"
+                variant={x === text ? 'secondary' : 'ghost'}
+                aria-pressed={x === text}
+                onClick={() => setText(x)}
+              >
+                {t(x ? 'studio.previewText' : 'studio.previewScreen', lang)}
+              </Button>
+            ))}
+          </span>
+        ) : null}
       </figcaption>
-      <pre
-        aria-label={t('studio.preview', lang)}
-        className="overflow-auto rounded-sd-sm bg-surface-2 p-2 text-xs"
-      >
-        {shown?.data?.text ?? (shown?.isError ? String(shown.error) : '…')}
-      </pre>
+      {text ? (
+        <pre
+          aria-label={t('studio.preview', lang)}
+          className="overflow-auto rounded-sd-sm bg-surface-2 p-2 text-xs"
+        >
+          {shown?.data?.text ?? (shown?.isError ? String(shown.error) : '…')}
+        </pre>
+      ) : (
+        <PreviewScreen
+          key={`${route} ${as}`}
+          route={route}
+          answer={now ? app.data : undefined}
+          start={app.dataUpdatedAt}
+          problem={now && app.isError ? String(app.error) : undefined}
+          onGone={() => void app.refetch({ cancelRefetch: false })}
+        />
+      )}
     </figure>
+  );
+}
+
+/** Width at which the preview draws: a screen beside the app's menu on a laptop. */
+const DRAWN = 1080;
+/** Its height on the studio's page. */
+const TALL = 560;
+/** An app that keeps going away is not started more often than this (ms). */
+const RESTART = 5000;
+
+/** The frame with the real screen; the last picture stays while there is no newer one. */
+function PreviewScreen({
+  route,
+  answer,
+  start,
+  problem,
+  onGone,
+}: {
+  route: string;
+  answer: { id: string } | { lines: string[] } | undefined;
+  start: number;
+  problem: string | undefined;
+  onGone: () => void;
+}) {
+  const { lang, theme } = useApp();
+  const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [ready, setReady] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+  const [width, setWidth] = useState(DRAWN);
+  const id = answer && 'id' in answer ? answer.id : undefined;
+  const lines = answer && 'lines' in answer ? answer.lines : problem ? [problem] : undefined;
+  // The same app asked for twice (an edit and its undo) is one picture; one started again is not.
+  const starts = useRef(new Map<string, number>());
+  const lost = useRef<{ id: string; at: number }>(undefined);
+
+  useLayoutEffect(() => {
+    const hear = (e: MessageEvent) => {
+      const m = heard<PreviewSays>(e, frame.current?.contentWindow);
+      if (m?.type === 'specdesk:ready') setReady(true);
+      if (m?.type === 'specdesk:drawn') setDrawn(true);
+      if (
+        m?.type === 'specdesk:gone' &&
+        m.id === id &&
+        !(Date.now() - (lost.current?.at ?? 0) < RESTART)
+      ) {
+        lost.current = { id: m.id, at: Date.now() };
+        starts.current.delete(m.id);
+        onGone();
+      }
+    };
+    globalThis.addEventListener('message', hear);
+    return () => globalThis.removeEventListener('message', hear);
+  });
+  useEffect(() => {
+    if (!ready || !id) return;
+    if (!starts.current.has(id)) starts.current.set(id, start);
+    const ask: PreviewAsk = {
+      type: 'specdesk:draw',
+      id,
+      start: starts.current.get(id)!,
+      route,
+      lang,
+      theme,
+    };
+    frame.current?.contentWindow?.postMessage(ask, globalThis.location.origin);
+  }, [ready, id, start, route, lang, theme]);
+  useEffect(() => {
+    if (!box.current || !globalThis.ResizeObserver) return;
+    const seen = new ResizeObserver(([x]) => setWidth(x!.contentRect.width));
+    seen.observe(box.current);
+    return () => seen.disconnect();
+  }, []);
+
+  const scale = Math.min(1, width / DRAWN);
+  return (
+    <>
+      {lines ? (
+        <pre role="alert" className="overflow-auto text-xs whitespace-pre-wrap text-danger">
+          {lines.join('\n')}
+        </pre>
+      ) : null}
+      <div
+        ref={box}
+        className="relative overflow-hidden rounded-sd-sm border border-border"
+        style={{ height: TALL }}
+      >
+        <iframe
+          ref={frame}
+          src={PREVIEW_PATH}
+          title={t('studio.preview', lang)}
+          // No new tabs, downloads, printing or leaving the frame.
+          sandbox="allow-scripts allow-same-origin allow-forms"
+          className="absolute top-0 left-0 origin-top-left border-0"
+          style={{
+            width: scale < 1 ? DRAWN : '100%',
+            height: TALL / scale,
+            transform: `scale(${scale})`,
+          }}
+        />
+        {drawn || lines ? null : (
+          <div className="absolute inset-0 flex items-center justify-center bg-surface">
+            <Spinner label={t('state.loading', lang)} />
+          </div>
+        )}
+      </div>
+    </>
   );
 }

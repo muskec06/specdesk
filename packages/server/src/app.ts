@@ -69,6 +69,7 @@ import {
   ICON_PATH,
   MANIFEST_PATH,
   NOT_PAGES,
+  PREVIEW_PAGE,
   SHELL_HEADER,
   WORKER_PATH,
   buildShell,
@@ -199,6 +200,9 @@ export const UI_CSP = [
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join('; ');
+
+/** That page may be framed by this server's own pages, and by nobody else. */
+const PREVIEW_CSP = UI_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
 
 /** Version from the body or an `If-Match: "<n>"` header. */
 function versionOf(req: FastifyRequest, body: Record<string, unknown>): number | undefined {
@@ -395,6 +399,16 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       },
     });
     app.get('/', (_req, reply) => page(reply, shell));
+    // The studio draws an unsaved app's screens in a frame of its own page (faz-22/03b).
+    if (opts.studio)
+      app.get(PREVIEW_PAGE, (_req, reply) =>
+        page(
+          reply
+            .header('content-security-policy', PREVIEW_CSP)
+            .header('x-frame-options', 'SAMEORIGIN'),
+          shell,
+        ),
+      );
     const own: [string, string, string][] = [
       [MANIFEST_PATH, 'application/manifest+json', shell.manifest],
       [WORKER_PATH, 'text/javascript; charset=utf-8', shell.worker],

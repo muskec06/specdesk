@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { Navigate, useParams } from 'react-router';
+import { t } from '../i18n.js';
+import { findView } from '../model/views.js';
+import { BoardPage } from './board.js';
+import { CalendarPage } from './calendar.js';
+import { useApp } from './context.js';
+import { DashboardPage } from './dashboard.js';
+import { FormPage } from './form.js';
+import { ListPage } from './list.js';
+import { MasterDetailPage } from './master-detail.js';
+import { ReportPage } from './report.js';
+
+/** Start screen: the app's `home` page when views/_app.yaml has one (D-061), else a greeting. */
+export function Home() {
+  const { me, lang, model } = useApp();
+  const home = model.pages?.find((p) => p.name === 'home');
+  if (home) return <DashboardPage key={home.name} page={home} />;
+  return (
+    <section className="flex flex-col gap-2">
+      <h1 className="text-xl font-semibold">
+        {t('home.title', lang, { name: me.user.full_name ?? me.user.email })}
+      </h1>
+      <p className="text-sm text-muted">{t('home.hint', lang, { keys: 'Ctrl/⌘ K' })}</p>
+    </section>
+  );
+}
+
+/** An app page from views/_app.yaml (`/p/<name>`). */
+export function Page() {
+  const { model } = useApp();
+  const { page = '' } = useParams();
+  const def = model.pages?.find((p) => p.name === page);
+  if (!def) return <Navigate to="/" replace />;
+  return <DashboardPage key={def.name} page={def} />;
+}
+
+/** Object screens: list, or form for one record (`new` = create). */
+export function ObjectPage({ mode }: { mode: 'list' | 'form' }) {
+  const { model } = useApp();
+  const { object = '', id, view = 'list' } = useParams();
+  const def = model.objects.find((o) => o.name === object);
+  if (!def) return <Navigate to="/" replace />;
+  if (mode === 'list') {
+    const v = findView(model, object, view);
+    if (v?.type === 'master_detail')
+      return <MasterDetailPage key={`${def.name}/${view}`} def={def} view={view} id={id} />;
+    if (v?.type === 'calendar')
+      return <CalendarPage key={`${def.name}/${view}`} def={def} view={view} />;
+    if (v?.type === 'report')
+      return <ReportPage key={`${def.name}/${view}`} def={def} view={view} />;
+    if (v?.type === 'kanban')
+      return <BoardPage key={`${def.name}/${view}`} def={def} view={view} />;
+    if (view !== 'list' && v?.type !== 'list') return <Navigate to={`/${object}`} replace />;
+    return <ListPage key={`${def.name}/${view}`} def={def} view={view} />;
+  }
+  return <FormPage key={`${def.name}/${id ?? ''}`} def={def} id={id} />;
+}

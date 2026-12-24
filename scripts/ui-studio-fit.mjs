@@ -112,6 +112,24 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // Playwright's networkidle never comes when a frame (the preview) is replaced as it loads.
+    const open = new Set();
+    let last = Date.now();
+    const count = (change) => (r) => {
+      if (r.url().endsWith('/_live')) return;
+      open[change](r);
+      last = Date.now();
+    };
+    page.on('request', count('add'));
+    page.on('requestfinished', count('delete'));
+    page.on('requestfailed', count('delete'));
+    const quiet = async () => {
+      const start = Date.now();
+      do {
+        assert.ok(Date.now() - start < 30_000, `${page.url()} keeps loading`);
+        await new Promise((r) => setTimeout(r, 50));
+      } while (open.size || Date.now() - last < 400);
+    };
     const found = new Set();
     const look = async (where) => {
       for (const x of await page.evaluate(misfits)) found.add(`${lang} ${where}: ${x}`);
@@ -123,7 +141,7 @@ try {
     for (const path of paths) {
       await page.goto(`${base}${path}`);
       await page.locator('main .sd-card').first().waitFor();
-      await page.waitForLoadState('networkidle');
+      await quiet();
       const more = page.locator('main td button[aria-expanded=false]');
       while (await more.count()) {
         await more.first().click();
@@ -135,7 +153,7 @@ try {
       const tabs = await page.locator('main section section [role=tab]').all();
       for (const tab of tabs.length ? tabs : [undefined]) {
         await tab?.click();
-        await page.waitForLoadState('networkidle');
+        await quiet();
         await look(path);
       }
       await page.evaluate(() => globalThis.scrollTo(0, 0));
