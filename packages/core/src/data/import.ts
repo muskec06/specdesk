@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { modelFor, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  didYouMean,
+  modelFor,
+  placesOf,
+  type Field,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import type { Db } from '../db/index.js';
 import { HookError, HookFailure } from '../hooks/types.js';
 import { DATA_CODES, DataError } from './errors.js';
@@ -14,8 +21,25 @@ export interface CsvRow {
   cells: string[];
 }
 
-/** RFC 4180 CSV (comma, double quotes, CRLF or LF); a leading BOM is dropped. */
+/** What separates the cells: the most frequent of , ; and tab in the header row. */
+function separator(text: string): string {
+  const n = new Map([
+    [',', 0],
+    [';', 0],
+    ['\t', 0],
+  ]);
+  let quoted = false;
+  for (const c of text) {
+    if (c === '"') quoted = !quoted;
+    else if (!quoted && (c === '\n' || c === '\r')) break;
+    else if (!quoted && n.has(c)) n.set(c, n.get(c)! + 1);
+  }
+  return [...n].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+
+/** RFC 4180 CSV (double quotes, CRLF or LF; cells by comma, semicolon or tab); a BOM is dropped. */
 export function parseCsv(text: string): CsvRow[] | DataError {
+  const sep = separator(text);
   const rows: CsvRow[] = [];
   let cells: string[] = [];
   let cell = '';
@@ -42,7 +66,7 @@ export function parseCsv(text: string): CsvRow[] | DataError {
         cell += c;
       }
     } else if (c === '"' && cell === '') quoted = true;
-    else if (c === ',') {
+    else if (c === sep) {
       cells.push(cell);
       cell = '';
     } else if (c === '\n' || c === '\r') {
@@ -65,6 +89,10 @@ export interface ImportOptions {
   dryRun?: boolean;
   /** File name in messages (default `import.csv`). */
   file?: string;
+  /** Column header → field name, where the header does not say it; null leaves the column out. */
+  columns?: Record<string, string | null>;
+  /** Field → text of a cell → option of a select. */
+  values?: Record<string, Record<string, string>>;
 }
 
 export interface ImportIssue {
@@ -83,7 +111,17 @@ export interface ImportResult {
   inserted: number;
   updated: number;
   /** Column header → field name (undefined: not imported). */
-  columns: { header: string; field?: string; skipped?: boolean }[];
+  columns: {
+    header: string;
+    field?: string;
+    skipped?: boolean;
+    /** Left out on purpose (`columns: { header: null }`). */
+    left?: boolean;
+    /** A field whose name or label is close to the header. */
+    suggested?: string;
+  }[];
+  /** Texts of select cells that are no option (50 at most), for `values`. */
+  unmatched: { field: string; value: string }[];
   issues: ImportIssue[];
 }
 
@@ -115,6 +153,54 @@ export function formatImport(r: ImportResult, file = 'import.csv'): string {
 class Rollback extends Error {}
 
 const norm = (s: string) => s.trim().toLowerCase();
+
+/** Letters and digits only, without accents: `Müşteri No.` → `musterino`. */
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/ı/g, 'i')
+    .replace(/[^\p{L}\p{N}]/gu, '');
+
+/** A field people may mean by a header: the same without accents and signs, or nearly so. */
+function closeField(def: ObjectDef, header: string, taken: Set<string>): string | undefined {
+  const h = plain(header);
+  if (!h) return undefined;
+  const open = def.fields.filter(
+    (f) => writable(f) && f.type !== 'table' && f.type !== 'attachment' && !taken.has(f.name),
+  );
+  // "Supplier name" for the field "Name" of a supplier.
+  const names = (f: Field) =>
+    [
+      f.name,
+      ...Object.entries(f.label).flatMap(([lang, l]) => [
+        l,
+        `${(def.label as Record<string, string | undefined>)[lang] ?? ''}${l}`,
+      ]),
+    ]
+      .map(plain)
+      .filter(Boolean);
+  return (
+    open.find((f) => names(f).includes(h)) ??
+    open.find((f) => didYouMean(h, names(f))) ??
+    open.find((f) => names(f).some((n) => n.length > 3 && (h.startsWith(n) || h.endsWith(n))))
+  )?.name;
+}
+
+const writable = (f: Field) => f.computed === undefined && !f.readonly;
+
+const COMMA_NUMBER = /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/;
+/**
+ * Whether a column writes numbers as 1.234,56. Only when a cell leaves no doubt: `1,234` alone may
+ * be either, and stays a problem of its line.
+ */
+function commaNumbers(cells: string[]): boolean {
+  const all = cells.map((c) => c.replace(/\s/g, '')).filter(Boolean);
+  return (
+    all.every((c) => COMMA_NUMBER.test(c)) &&
+    all.some((c) => /,(\d{1,2}|\d{4,})$/.test(c) || /\..*,/.test(c) || /\..*\./.test(c))
+  );
+}
 
 /** Header cell → field: the field name, else a label in any language (case ignored). */
 function columnField(def: ObjectDef, header: string): Field | 'record_name' | undefined {
@@ -152,6 +238,7 @@ export async function importRows(
     inserted: 0,
     updated: 0,
     columns: [],
+    unmatched: [],
     issues: [],
   };
   const issue = (line: number, target: string, code: string, message: string) => {
@@ -164,10 +251,28 @@ export async function importRows(
   }
 
   // Columns.
+  const chosen = new Map(Object.entries(opts.columns ?? {}).map(([h, f]) => [norm(h), f]));
+  const fieldOf = (h: string) => {
+    const to = chosen.get(norm(h));
+    if (to === undefined) return columnField(def, h);
+    return to === 'record_name' ? to : def.fields.find((f) => f.name === to);
+  };
+  const taken = new Set(
+    head.cells.map(fieldOf).flatMap((f) => (f ? [f === 'record_name' ? f : f.name] : [])),
+  );
   const cols: (Field | 'record_name' | undefined)[] = head.cells.map((h) => {
-    const f = columnField(def, h);
-    if (!f) issue(1, h || '(empty)', 'IM001', `no field '${h}' in ${object}`);
-    else if (f !== 'record_name' && f.type === 'table')
+    if (chosen.get(norm(h)) === null) {
+      result.columns.push({ header: h, left: true });
+      return undefined;
+    }
+    const f = fieldOf(h);
+    const suggested = f ? undefined : closeField(def, h, taken);
+    if (suggested) taken.add(suggested);
+    if (!f) {
+      const name = chosen.get(norm(h)) ?? h;
+      const more = suggested ? `; is it '${suggested}'?` : '';
+      issue(1, h || '(empty)', 'IM001', `no field '${name}' in ${object}${more}`);
+    } else if (f !== 'record_name' && f.type === 'table')
       issue(1, f.name, 'IM002', `'${f.name}' is a table field`);
     // Columns the export writes but nobody writes back (readonly, computed, files): skipped.
     const skip =
@@ -178,6 +283,7 @@ export async function importRows(
       header: h,
       ...(f ? { field: f === 'record_name' ? f : f.name } : {}),
       ...(skip ? { skipped: true } : {}),
+      ...(suggested ? { suggested } : {}),
     });
     return skip ? undefined : f;
   });
@@ -202,6 +308,27 @@ export async function importRows(
   }
   if (result.issues.length) return result;
 
+  const commas = cols.map(
+    (f, c) =>
+      f !== undefined &&
+      f !== 'record_name' &&
+      (f.type === 'money' || f.type === 'decimal') &&
+      commaNumbers(data.map((r) => r.cells[c] ?? '')),
+  );
+  const choices = new Map(
+    Object.entries(opts.values ?? {}).map(([f, m]) => [
+      f,
+      new Map(Object.entries(m).map(([from, to]) => [norm(from), to])),
+    ]),
+  );
+  const missing = new Set<string>();
+  const unmatched = (field: string, value: string) => {
+    const k = JSON.stringify([field, norm(value)]);
+    if (missing.has(k) || missing.size >= IMPORT_MAX_ISSUES) return;
+    missing.add(k);
+    result.unmatched.push({ field, value });
+  };
+
   try {
     await db.transaction(async (tx) => {
       const svc = service(tx);
@@ -223,7 +350,11 @@ export async function importRows(
           const f = cols[c];
           const raw = row.cells[c]!;
           if (!f || f === 'record_name' || raw.trim() === '') continue;
-          const v = await convert(svc, ctx, model, f, raw, links);
+          const v = await convert(svc, ctx, model, f, raw, links, {
+            comma: commas[c]!,
+            options: choices.get(f.name),
+            unmatched,
+          });
           if (v instanceof DataError) {
             issue(row.line, f.name, v.code, v.detail);
             bad = true;
@@ -291,6 +422,12 @@ async function convert(
   f: Field,
   raw: string,
   links: Map<string, Map<string, string[]>>,
+  how: {
+    /** 1.234,56 */
+    comma: boolean;
+    options: Map<string, string> | undefined;
+    unmatched: (field: string, value: string) => void;
+  },
 ): Promise<unknown> {
   // Export guards text that starts like a formula with a quote: take it off again.
   const v = /^'[=+\-@]/.test(raw) ? raw.slice(1) : raw;
@@ -304,16 +441,28 @@ async function convert(
       return /^-?\d+$/.test(v.trim()) ? Number(v.trim()) : bad('a whole number');
     case 'decimal':
     case 'money': {
-      const n = v.trim().replace(/\s/g, '');
+      const s = v.trim().replace(/\s/g, '');
+      const n = how.comma ? s.replace(/\./g, '').replace(',', '.') : s;
+      // 1.250 is 1250 for many people: with fewer places than that, nobody writes 1.25 so.
+      const places = placesOf(f) ?? 0;
+      if (!how.comma && places < 3 && /^-?\d{1,3}\.\d{3}$/.test(n))
+        return new DataError(
+          f.name,
+          'IM003',
+          `'${v}' may be ${n.replace('.', '')} or ${Number(n)}`,
+        );
       return /^-?\d+(\.\d+)?$/.test(n) ? n : bad('a number with a dot for decimals');
     }
     case 'select':
     case 'multiselect': {
       const one = (x: string): string | DataError => {
+        const to = how.options?.get(norm(x));
         const opt =
-          f.options?.find((o) => o.value === x.trim()) ??
+          f.options?.find((o) => o.value === (to ?? x.trim())) ??
+          f.options?.find((o) => norm(o.value) === norm(x)) ??
           f.options?.find((o) => Object.values(o.label).some((l) => norm(l) === norm(x)));
         if (opt) return opt.value;
+        how.unmatched(f.name, x.trim());
         const all = (f.options ?? []).map((o) => o.value).join(', ');
         return new DataError(f.name, 'IM003', `'${x.trim()}' is not an option (${all})`);
       };
@@ -323,6 +472,11 @@ async function convert(
         .filter((x) => x.trim())
         .map(one);
       return all.find((x) => x instanceof DataError) ?? all;
+    }
+    case 'date': {
+      // 24.12.2026: with dots the day comes first everywhere. With / it may be the month.
+      const d = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v.trim());
+      return d ? `${d[3]}-${d[2]!.padStart(2, '0')}-${d[1]!.padStart(2, '0')}` : v;
     }
     case 'link':
       return resolveLink(svc, ctx, model, f, v.trim(), links);

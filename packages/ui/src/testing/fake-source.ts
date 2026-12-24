@@ -33,6 +33,7 @@ import {
   type DocLike,
   type RepeatItem,
   type ReportMailItem,
+  type ImportChoices,
   type ImportResult,
   type Me,
   type IntegrationItem,
@@ -1247,7 +1248,7 @@ function fakeImport(
   records: Record<string, DocLike[]>,
   object: string,
   csv: string,
-  x: { dryRun: boolean; upsert?: string; file?: string },
+  x: { dryRun: boolean; upsert?: string; file?: string } & ImportChoices,
   next: () => number,
 ): ImportResult {
   const def = model.objects.find((d) => d.name === object)!;
@@ -1257,8 +1258,11 @@ function fakeImport(
     .filter((l) => l.trim())
     .map((l) => l.split(',').map((c) => c.trim()));
   const issues: ImportResult['issues'] = [];
-  const columns = head.map((h) => {
-    const k = h.toLowerCase();
+  const unmatched: NonNullable<ImportResult['unmatched']> = [];
+  const columns: ImportResult['columns'] = head.map((h) => {
+    const to = x.columns?.[h];
+    if (to === null) return { header: h, left: true };
+    const k = to ?? h.toLowerCase();
     const f =
       k === 'record_name'
         ? { name: k }
@@ -1268,6 +1272,8 @@ function fakeImport(
     if (!f)
       issues.push({ line: 1, target: h, code: 'IM001', message: `no field '${h}' in ${object}` });
     const skip = f && 'type' in f && (f.readonly || f.type === 'attachment');
+    const close = def.fields.find((f) => k.startsWith(f.name));
+    if (!f && close) return { header: h, suggested: close.name };
     return { header: h, ...(f ? { field: f.name } : {}), ...(skip ? { skipped: true } : {}) };
   });
   const list = (records[object] ??= []);
@@ -1278,7 +1284,14 @@ function fakeImport(
     const line = i + 2;
     const doc: DocLike = {} as DocLike;
     columns.forEach((c, j) => {
-      if (c.field && !c.skipped && cells[j]) (doc as Record<string, unknown>)[c.field] = cells[j];
+      const field = c.field;
+      if (!field || c.skipped || !cells[j]) return;
+      const options = def.fields.find((f) => f.name === field)?.options;
+      const value = x.values?.[field]?.[cells[j]] ?? cells[j];
+      (doc as Record<string, unknown>)[field] = value;
+      if (!options || options.some((o) => o.value === value)) return;
+      unmatched.push({ field, value });
+      issues.push({ line, target: field, code: 'IM003', message: `'${value}' is not an option` });
     });
     const old = x.upsert
       ? list.find((r) => String(r[x.upsert!]) === String(doc[x.upsert!]))
@@ -1314,6 +1327,7 @@ function fakeImport(
     inserted: ok ? inserted : 0,
     updated: ok ? updated : 0,
     columns,
+    unmatched,
     issues,
     text,
   };

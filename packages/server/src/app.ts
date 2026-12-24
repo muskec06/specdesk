@@ -37,6 +37,7 @@ import {
   exportRows,
   importRows,
   parseCsv,
+  type ImportOptions,
   formatImport,
   EXPORT_FORMATS,
   type ExportFormat,
@@ -246,6 +247,36 @@ function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
 }
 
 /** A Fastify app serving one app spec as a REST API (D-032). */
+/** The file of an import, alone or with the fields and options chosen for its columns and cells. */
+function importBody(body: unknown): { text: string } & Pick<ImportOptions, 'columns' | 'values'> {
+  if (typeof body === 'string') return { text: body };
+  const map = (v: unknown): v is Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v);
+  if (!map(body) || typeof body['csv'] !== 'string')
+    throw new ApiError('body', 'AP001', 'send the CSV as text/csv, or { csv, columns, values }');
+  const { columns, values } = body;
+  if (
+    columns !== undefined &&
+    !(map(columns) && Object.values(columns).every((v) => v === null || typeof v === 'string'))
+  )
+    throw new ApiError('columns', 'AP001', 'columns: { <header>: <field> or null }');
+  if (
+    values !== undefined &&
+    !(
+      map(values) &&
+      Object.values(values).every(
+        (m) => map(m) && Object.values(m).every((v) => typeof v === 'string'),
+      )
+    )
+  )
+    throw new ApiError('values', 'AP001', 'values: { <field>: { <text>: <option> } }');
+  return {
+    text: body['csv'],
+    ...(columns ? { columns: columns as Record<string, string | null> } : {}),
+    ...(values ? { values: values as Record<string, Record<string, string>> } : {}),
+  };
+}
+
 export async function createServer(opts: ServerOptions): Promise<FastifyInstance> {
   const { model, tracer } = opts;
   const db = tracer ? tracer.wrapDb(opts.db) : opts.db;
@@ -1039,14 +1070,20 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           { parseAs: 'string', bodyLimit: 20 * 1024 * 1024 },
           (_req, body, done) => done(null, body),
         );
+        // With chosen columns and values: { csv, columns, values } (faz-25/02a).
+        csv.removeContentTypeParser('application/json');
+        csv.addContentTypeParser(
+          'application/json',
+          { parseAs: 'string', bodyLimit: 22 * 1024 * 1024 },
+          csv.getDefaultJsonParser('error', 'error'),
+        );
         csv.post<{
           Params: { object: string };
           Querystring: { dry_run?: string; upsert?: string; file?: string };
         }>('/:object/_import', async (req) => {
           const def = object(req.params.object);
-          if (typeof req.body !== 'string')
-            throw new ApiError('body', 'AP001', 'send the CSV as text/csv');
-          const table = parseCsv(req.body);
+          const { text, ...choices } = importBody(req.body);
+          const table = parseCsv(text);
           if (table instanceof DataError) throw table;
           const result = await importRows(
             db,
@@ -1063,6 +1100,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             {
               dryRun: req.query.dry_run === 'true',
               ...(req.query.upsert ? { key: req.query.upsert } : {}),
+              ...choices,
             },
           );
           return {

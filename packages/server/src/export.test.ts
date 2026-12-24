@@ -146,6 +146,23 @@ describe('export', () => {
       data: { updated: number };
     };
     expect(up.data.updated).toBe(1);
+    // With chosen columns and values (faz-25/02a).
+    const chosen = async (payload: object) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/item/_import?dry_run=true',
+        headers: { authorization: `Bearer ${tokens['buyer']}` },
+        payload,
+      });
+    const foreign = 'No;What;Unit;Shelf\nI-2;Foreign;boxes;A\n';
+    const columns = { No: 'item_code', What: 'item_name', Shelf: null };
+    const fits = await chosen({ csv: foreign, columns, values: { unit: { boxes: 'pcs' } } });
+    expect(fits.json()).toMatchObject({ data: { ok: true, inserted: 1 } });
+    expect((await chosen({ csv: foreign, columns })).json()).toMatchObject({
+      data: { ok: false, unmatched: [{ field: 'unit', value: 'boxes' }] },
+    });
+    for (const bad of [{}, { csv: '', columns: { a: 1 } }, { csv: '', values: { unit: 'x' } }])
+      expect((await chosen(bad)).statusCode).toBe(400);
     const denied = await app.inject({
       method: 'POST',
       url: '/api/v1/item/_import',

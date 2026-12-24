@@ -257,6 +257,20 @@ On those days that person may run workflow transitions for them:
   person they stood in for.
 - Notices of transitions go to the stand-in too, and My work lists what waits for the person away.
 
+## Files from other programs
+
+"Import CSV" on a list reads a file with commas, semicolons or tabs and checks every row before anything
+is written: rules, hooks and rights hold as for a form.
+
+- A column goes to the field with its name or label. A name that is close is taken over and shown; for the
+  others people choose a field or "Leave out". Texts that are no option of a select are matched in the
+  same window. The choices are remembered on the device for the next file.
+- Amounts may be written `1234.56` or `1.234,56`, days `2026-12-24` or `24.12.2026`. What may mean two
+  things (`1,234`, `1.250` in an amount, `12/24/2026`) is a problem of its line, never a guess.
+- The API takes the same: `POST /<object>/_import` with the file as `text/csv`, or as JSON
+  `{ csv, columns: { "Shelf": null, "What": "item_name" }, values: { "unit": { "boxes": "pcs" } } }`;
+  `?dry_run=true` only checks.
+
 ## Calendars in other programs
 
 "Subscribe" on a calendar view makes an address that Google Calendar, Outlook or Apple Calendar can follow

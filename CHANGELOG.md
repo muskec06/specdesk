@@ -344,6 +344,13 @@ Phase 24 (deadlines and approvals):
   Outlook or Apple Calendar can follow (`/_calendars`, `/_calendar.ics`): what its person may read at that
   moment, read only, taken back in one step. Platform schema 20.
 
+Phase 25 (moving in):
+
+- **Files from other programs**: the CSV import reads semicolons and tabs, `1.234,56` and `24.12.2026`;
+  people choose the field of a column and the option of a text in the window, and the choices are
+  remembered. `_import` also takes `{ csv, columns, values }`. An amount like `1.250` is now refused as
+  unclear; it was read as 1.25.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

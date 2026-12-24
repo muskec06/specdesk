@@ -53,16 +53,11 @@ describe('import dialog', () => {
       csv('Code,Name,Colour,Last price\nNUT,Nut,red,3\n,Washer,blue,1\n'),
     );
     const map = await within(dialog).findByRole('table', { name: 'Field' });
-    const rows = within(map)
-      .getAllByRole('row')
-      .slice(1)
-      .map((r) => r.textContent);
-    expect(rows).toEqual([
-      'CodeCode',
-      'NameName',
-      'Colournot in this object',
-      'Last priceLast priceskipped (not writable)',
-    ]);
+    const chosen = within(map)
+      .getAllByRole('combobox')
+      .map((c) => (c as HTMLSelectElement).selectedOptions[0]!.textContent);
+    expect(chosen).toEqual(['Code', 'Name', 'not in this object', 'Last price']);
+    expect(within(map).getAllByText('skipped (not writable)')).toHaveLength(1);
     const alert = within(dialog).getByRole('alert');
     expect(alert.textContent).toContain('2 problems; nothing will be written');
     expect(alert.textContent).toContain('Line 1 · Colour · IM001');
@@ -96,6 +91,58 @@ describe('import dialog', () => {
     const table = screen.getByRole('table');
     await waitFor(() => expect(within(table).getByText('Hex bolt')).toBeTruthy());
     expect(within(table).getByText('Nut')).toBeTruthy();
+  });
+
+  it('takes close names over, asks for the rest, and knows them the next time', async () => {
+    const source = setup();
+    let dialog = await open();
+    const file = csv('item_code,item_name (long),Colour,unit\nNUT,Nut,red,box of ten\n');
+    await userEvent.upload(within(dialog).getByLabelText('CSV file'), file);
+    const field = (name: string) =>
+      within(dialog).findByRole<HTMLSelectElement>('combobox', { name: `Field of ${name}` });
+    expect((await field('item_name (long)')).value).toBe('item_name');
+    expect((await field('Colour')).getAttribute('aria-invalid')).toBe('true');
+    await userEvent.selectOptions(await field('Colour'), 'Leave out');
+    const value = await within(dialog).findByRole('combobox', { name: 'Unit: box of ten' });
+    await userEvent.selectOptions(value, 'Pieces');
+    expect((await within(dialog).findByRole('status')).textContent).toContain('1 row ready');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
+    await within(dialog).findByText('Imported: 1 added, 0 updated');
+    const list = await source.list('item', '');
+    expect(list.rows.find((d) => d['item_code'] === 'NUT')).toMatchObject({
+      item_name: 'Nut',
+      unit: 'pcs',
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    dialog = await open();
+    await userEvent.upload(within(dialog).getByLabelText('CSV file'), file);
+    expect((await within(dialog).findByRole('status')).textContent).toContain('1 row ready');
+    // What was chosen can be changed again.
+    expect((await field('Colour')).value).toBe('-');
+    expect(within(dialog).getByRole('combobox', { name: 'Unit: box of ten' })).toBeTruthy();
+  });
+
+  it('shows the answer to the last choice, not a late one to an earlier choice', async () => {
+    const source = setup();
+    const dialog = await open();
+    await userEvent.upload(
+      within(dialog).getByLabelText('CSV file'),
+      csv('item_code,Colour,item_name\nNUT,red,Nut\n'),
+    );
+    const colour = await within(dialog).findByRole('combobox', { name: 'Field of Colour' });
+    const ask = source.importCsv!.bind(source);
+    let late = () => {};
+    source.importCsv = async (...a) => {
+      const r = await ask(...a);
+      if (a[2].columns?.['Colour']) await new Promise<void>((done) => (late = done));
+      return r;
+    };
+    await userEvent.selectOptions(colour, 'Unit');
+    await userEvent.selectOptions(colour, 'Leave out');
+    await within(dialog).findByText(/1 row ready/);
+    late();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(within(dialog).getByText(/1 row ready/)).toBeTruthy();
   });
 
   it('speaks Turkish', async () => {

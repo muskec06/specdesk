@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { fileURLToPath } from 'node:url';
-import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { loadSpec, loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb } from '../db/testing.js';
 import type { Db } from '../db/types.js';
@@ -47,6 +47,79 @@ describe('parseCsv', () => {
     expect((parseCsv('a\n"open') as DataError).message).toBe(
       'line 2 IM006 a quoted cell is not closed',
     );
+  });
+});
+
+describe('files of other programs (faz-25/02a)', () => {
+  it('finds the separator in the header row', () => {
+    for (const s of [';', '\t', ','])
+      expect(csv(`"a,;x"${s}b\n1${s}"2${s}3"`)).toEqual([
+        { line: 1, cells: ['a,;x', 'b'] },
+        { line: 2, cells: ['1', `2${s}3`] },
+      ]);
+  });
+
+  it('proposes fields, takes chosen columns and values, and leaves columns out', async () => {
+    const rows = csv('Kod;Malzeme adı;Birim;Raf\nX-1;Vida;Adet kutu;A3\nX-2;Somun;KG;A4\n');
+    const run = (opts: object) =>
+      importRows(db, model, service, ctx, 'item', rows, { dryRun: true, ...opts });
+    const first = await run({});
+    expect(first.ok).toBe(false);
+    expect(first.columns).toMatchObject([
+      { field: 'item_code' },
+      { header: 'Malzeme adı', suggested: 'item_name' },
+      { field: 'unit' },
+      { header: 'Raf' },
+    ]);
+    expect(first.columns[3]).toEqual({ header: 'Raf' });
+    const columns = { 'Malzeme adı': 'item_name', Raf: null };
+    const second = await run({ columns });
+    expect(second.columns[3]).toEqual({ header: 'Raf', left: true });
+    expect(second.unmatched).toEqual([{ field: 'unit', value: 'Adet kutu' }]);
+    const third = await run({ columns, values: { unit: { 'adet kutu': 'pcs' } } });
+    expect(third).toMatchObject({ ok: true, inserted: 2, unmatched: [] });
+    // A choice that names no field, or a field twice, is a problem as in the header.
+    expect((await run({ columns: { ...columns, Raf: 'nope' } })).issues[0]!.code).toBe('IM001');
+    expect((await run({ columns: { ...columns, Raf: 'item_code' } })).issues[0]!.code).toBe(
+      'IM006',
+    );
+    // A field nobody writes stays skipped, whatever is chosen.
+    expect((await run({ columns: { ...columns, Raf: 'last_price' } })).columns[3]).toMatchObject({
+      skipped: true,
+    });
+  });
+
+  it('reads 1.234,56 and 24.12.2026, and does not guess what 1,234 is', async () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: bills\nroles: [buyer]\ncurrency: TRY\n' },
+      {
+        path: 'objects/bill.yaml',
+        text: `object: bill
+fields:
+  day: date
+  total: money
+  weight: { type: decimal, precision: 12, scale: 3 }
+permissions: { buyer: all }
+`,
+      },
+    ]);
+    const bills = r.model!;
+    await applyMigration(db, toPhysical(bills));
+    const svc = (tx: Db) => createRecordService(tx, bills);
+    const run = (text: string) => importRows(db, bills, svc, ctx, 'bill', csv(text));
+    expect(
+      await run('day;total;weight\n24.12.2026;1.234.567,5;1,125\n5.1.2026;-20;1.000,5\n'),
+    ).toMatchObject({ ok: true, inserted: 2 });
+    const { rows } = await svc(db).list(ctx, 'bill', { sort: { field: 'day', dir: 'asc' } });
+    expect(rows.map((b) => [b['day'], Number(b['total']), Number(b['weight'])])).toEqual([
+      ['2026-01-05', -20, 1000.5],
+      ['2026-12-24', 1234567.5, 1.125],
+    ]);
+    const doubt = await run('weight\n"1,234"\n');
+    expect(doubt.issues).toMatchObject([{ line: 2, target: 'weight', code: 'IM003' }]);
+    expect((await run('day\n12/24/2026\n')).ok).toBe(false);
+    // Three digits after a dot are not cents: refused, not read as one lira.
+    expect((await run('total\n1.250\n')).issues[0]!.message).toBe("'1.250' may be 1250 or 1.25");
   });
 });
 

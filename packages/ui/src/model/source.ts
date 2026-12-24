@@ -683,6 +683,14 @@ export interface ImportIssue {
   message: string;
 }
 
+/** What people chose for the columns and cells of a file (faz-25/02a). */
+export interface ImportChoices {
+  /** Column header → field; null leaves it out. */
+  columns?: Record<string, string | null>;
+  /** Field → text of a cell → option. */
+  values?: Record<string, Record<string, string>>;
+}
+
 /** Result of POST /<object>/_import (core `ImportResult` plus its text, D-106). */
 export interface ImportResult {
   ok: boolean;
@@ -690,8 +698,19 @@ export interface ImportResult {
   rows: number;
   inserted: number;
   updated: number;
-  /** Column header → field name (none: not in the object; skipped: not writable). */
-  columns: { header: string; field?: string; skipped?: boolean }[];
+  /**
+   * Column header → field name (none: not in the object, with a close one as `suggested`;
+   * skipped: not writable; left: left out by choice).
+   */
+  columns: {
+    header: string;
+    field?: string;
+    skipped?: boolean;
+    left?: boolean;
+    suggested?: string;
+  }[];
+  /** Texts of select cells that are no option. */
+  unmatched?: { field: string; value: string }[];
   issues: ImportIssue[];
   text: string;
 }
@@ -706,7 +725,7 @@ export interface AppSource extends DataSource {
   importCsv?(
     object: string,
     csv: string,
-    opts: { dryRun: boolean; upsert?: string; file?: string },
+    opts: { dryRun: boolean; upsert?: string; file?: string } & ImportChoices,
   ): Promise<ImportResult>;
   /** Stores a file in an attachment field (POST /<object>/<id>/files/<field>, D-103). */
   uploadFile?(
@@ -939,14 +958,17 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       if (o.file) q.set('file', o.file);
       const headers: Record<string, string> = {
         accept: 'application/json',
-        'content-type': 'text/csv; charset=utf-8',
+        'content-type': o.columns || o.values ? 'application/json' : 'text/csv; charset=utf-8',
       };
       if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
       const res = await doFetch(`${base}/${enc(object)}/_import?${q.toString()}`, {
         method: 'POST',
         headers,
         credentials: 'same-origin',
-        body: csv,
+        body:
+          o.columns || o.values
+            ? JSON.stringify({ csv, columns: o.columns, values: o.values })
+            : csv,
       });
       const json = (await res.json().catch(() => ({}))) as {
         data?: ImportResult;

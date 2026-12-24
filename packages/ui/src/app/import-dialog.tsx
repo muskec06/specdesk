@@ -2,7 +2,7 @@
 /** CSV import from the list (D-107): dry run first, import only when it is clean. */
 import type { ObjectDef } from '@specdesk/spec/browser';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../components/button.js';
 import { Badge } from '../components/feedback.js';
 import { NativeSelect } from '../components/fields.js';
@@ -32,6 +32,39 @@ function fieldLabel(def: ObjectDef, name: string, lang: Lang): string {
   return f ? label(f.label, lang) : name;
 }
 
+/** The choice "Leave out"; no field is called so. */
+const LEFT = '-';
+
+interface Choices {
+  columns: Record<string, string | null>;
+  values: Record<string, Record<string, string>>;
+}
+const NONE: Choices = { columns: {}, values: {} };
+
+/** The choices of the last import into this object, kept on this device for each person. */
+function remembered(key: string): Choices {
+  try {
+    const c = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Choices>;
+    return { columns: { ...c.columns }, values: { ...c.values } };
+  } catch {
+    return NONE;
+  }
+}
+function remember(key: string, c: Choices): void {
+  try {
+    const old = remembered(key);
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        columns: { ...old.columns, ...c.columns },
+        values: { ...old.values, ...c.values },
+      }),
+    );
+  } catch {
+    // Without storage they are chosen again.
+  }
+}
+
 export function ImportDialog({
   def,
   open,
@@ -41,16 +74,26 @@ export function ImportDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { source, lang } = useApp();
+  const { source, lang, me } = useApp();
+  const memory = `specdesk.import.${me.user.id}.${def.name}`;
   const client = useQueryClient();
   const [file, setFile] = useState<{ name: string; text: string } | undefined>();
   const [key, setKey] = useState('');
+  const [choices, setChoices] = useState<Choices>(NONE);
   const [check, setCheck] = useState<ImportResult | undefined>();
   const [done, setDone] = useState<ImportResult | undefined>();
   const [error, setError] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const turn = useRef(0);
 
-  const run = async (f: { name: string; text: string }, k: string, dryRun: boolean) => {
+  const run = async (
+    f: { name: string; text: string },
+    k: string,
+    dryRun: boolean,
+    using: Choices = choices,
+    propose = false,
+  ): Promise<void> => {
+    const mine = ++turn.current;
     setBusy(true);
     setError([]);
     try {
@@ -58,19 +101,32 @@ export function ImportDialog({
         dryRun,
         file: f.name,
         ...(k ? { upsert: k } : {}),
+        ...(Object.keys(using.columns).length ? { columns: using.columns } : {}),
+        ...(Object.keys(using.values).length ? { values: using.values } : {}),
       });
+      // A choice made meanwhile asks again: only the last answer counts.
+      if (dryRun && mine !== turn.current) return;
+      const close = r.columns.flatMap((c) => (c.suggested ? [[c.header, c.suggested]] : []));
+      if (propose && close.length) {
+        // Close names are taken over at once, to be seen and changed before anything is written.
+        const next = { ...using, columns: { ...using.columns, ...Object.fromEntries(close) } };
+        setChoices(next);
+        return await run(f, k, dryRun, next);
+      }
       if (dryRun || !r.ok) {
         setCheck(r);
       } else {
         setCheck(undefined);
         setDone(r);
+        remember(memory, using);
         await client.invalidateQueries({ queryKey: ['list', def.name] });
       }
     } catch (e) {
+      if (mine !== turn.current) return;
       setCheck(undefined);
       setError(e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)]);
     } finally {
-      setBusy(false);
+      if (mine === turn.current) setBusy(false);
     }
   };
 
@@ -80,13 +136,28 @@ export function ImportDialog({
     if (!picked) return setFile(undefined);
     const f = { name: picked.name, text: await readText(picked) };
     setFile(f);
-    await run(f, key, true);
+    const before = remembered(memory);
+    setChoices(before);
+    await run(f, key, true, before, true);
   };
 
   const changeKey = async (k: string) => {
     setKey(k);
     setDone(undefined);
     if (file) await run(file, k, true);
+  };
+
+  const chooseColumn = async (header: string, field: string | null) => {
+    const next = { ...choices, columns: { ...choices.columns, [header]: field } };
+    setChoices(next);
+    if (file) await run(file, key, true, next);
+  };
+  const chooseValue = async (field: string, text: string, option: string) => {
+    const others = Object.entries(choices.values[field] ?? {}).filter(([x]) => x !== text);
+    const of = Object.fromEntries(option ? [...others, [text, option]] : others);
+    const next = { ...choices, values: { ...choices.values, [field]: of } };
+    setChoices(next);
+    if (file) await run(file, key, true, next);
   };
 
   const reset = (o: boolean) => {
@@ -152,7 +223,16 @@ export function ImportDialog({
             ))}
           </ul>
         ) : null}
-        {check ? <Check def={def} result={check} lang={lang} /> : null}
+        {check ? (
+          <Check
+            def={def}
+            result={check}
+            lang={lang}
+            choices={choices}
+            onColumn={(h, f) => void chooseColumn(h, f)}
+            onValue={(f, v, o) => void chooseValue(f, v, o)}
+          />
+        ) : null}
         {done ? (
           <p role="status" className="text-success">
             {t('import.done', lang, { i: done.inserted, u: done.updated })}
@@ -163,10 +243,35 @@ export function ImportDialog({
   );
 }
 
-function Check({ def, result, lang }: { def: ObjectDef; result: ImportResult; lang: Lang }) {
+function Check({
+  def,
+  result,
+  lang,
+  choices,
+  onColumn,
+  onValue,
+}: {
+  def: ObjectDef;
+  result: ImportResult;
+  lang: Lang;
+  choices: Choices;
+  onColumn: (header: string, field: string | null) => void;
+  onValue: (field: string, text: string, option: string) => void;
+}) {
+  const fields = def.fields.filter(
+    (f) => !f.readonly && !f.computed && f.type !== 'table' && f.type !== 'attachment',
+  );
+  const used = new Set(result.columns.map((c) => c.field));
+  // What was matched stays in the list, so that it can be changed.
+  const texts = [
+    ...Object.entries(choices.values)
+      .filter(([f]) => used.has(f))
+      .flatMap(([field, m]) => Object.keys(m).map((value) => ({ field, value }))),
+    ...(result.unmatched ?? []).filter((x) => choices.values[x.field]?.[x.value] === undefined),
+  ];
   return (
     <>
-      <div className="max-h-48 overflow-auto rounded-sd-sm border border-border">
+      <div className="max-h-72 overflow-auto rounded-sd-sm border border-border">
         <table className="w-full text-left" aria-label={t('import.field', lang)}>
           <thead className="bg-surface-2 text-xs text-muted">
             <tr>
@@ -179,20 +284,64 @@ function Check({ def, result, lang }: { def: ObjectDef; result: ImportResult; la
               <tr key={`${i}-${c.header}`} className="border-t border-border">
                 <td className="px-2 py-1">{c.header}</td>
                 <td className="px-2 py-1">
-                  {c.field ? (
-                    <span className="inline-flex items-center gap-2">
-                      {fieldLabel(def, c.field, lang)}
-                      {c.skipped ? <Badge>{t('import.skipped', lang)}</Badge> : null}
-                    </span>
-                  ) : (
-                    <Badge tone="danger">{t('import.unknown', lang)}</Badge>
-                  )}
+                  <span className="flex items-center gap-2">
+                    <NativeSelect
+                      aria-label={t('import.fieldOf', lang, { column: c.header })}
+                      aria-invalid={!c.field && !c.left}
+                      value={c.left ? LEFT : (c.field ?? '')}
+                      onChange={(e) =>
+                        onColumn(c.header, e.target.value === LEFT ? null : e.target.value)
+                      }
+                    >
+                      {c.field || c.left ? null : (
+                        <option value="" disabled>
+                          {t('import.unknown', lang)}
+                        </option>
+                      )}
+                      <option value={LEFT}>{t('import.leave', lang)}</option>
+                      {c.field && !fields.some((f) => f.name === c.field) ? (
+                        <option value={c.field}>{fieldLabel(def, c.field, lang)}</option>
+                      ) : null}
+                      {fields.map((f) => (
+                        <option key={f.name} value={f.name}>
+                          {label(f.label, lang)}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                    {c.skipped ? <Badge>{t('import.skipped', lang)}</Badge> : null}
+                  </span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {texts.length ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 font-medium">{t('import.values', lang)}</legend>
+          {texts.map(({ field, value }) => (
+            <label key={`${field}-${value}`} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate">
+                {fieldLabel(def, field, lang)}: {value}
+              </span>
+              <NativeSelect
+                className="w-1/2"
+                value={choices.values[field]?.[value] ?? ''}
+                onChange={(e) => onValue(field, value, e.target.value)}
+              >
+                <option value="">{t('import.choose', lang)}</option>
+                {def.fields
+                  .find((f) => f.name === field)
+                  ?.options?.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {label(o.label, lang)}
+                    </option>
+                  ))}
+              </NativeSelect>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       {result.ok ? (
         <p role="status" className={result.rows ? 'text-success' : 'text-warning'}>
           {result.rows
