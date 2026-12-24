@@ -124,3 +124,11 @@
 - Run: `node scripts/ui-studio.mjs`
 - Decision: D-237 (a plain text is in the app's first language), D-238 (editors choose from the saved spec)
 - Open: the field table of the object editor is wider than its card at 1280 px; no findings of step 20/06 were left
+
+### faz-21/06 — done (c4ed19a)
+
+- Has: eval task `public-form`, results after phase 21 (evals/results/README.md); FM004 hint with the lines to write (spec public-forms.ts); steps of Phase 22
+- Next step uses: `today()` and date defaults (core), `FormatOptions.timeZone` (ui model/format.ts, UTC now), report mail hour and job cron in UTC; platform schema 14
+- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
+- Decision: D-239 (Phase 22: time zone, studio look and real preview, tree, Gantt)
+- Open: a new role is refused in whichever file is written first (one lost call per run); the agent guide has 3 of 4096 bytes left; real phone, captcha, penetration test, release answers → user
