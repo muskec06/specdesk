@@ -9,3 +9,11 @@
 - Run: `npx vitest run packages/cli/src/timezone.test.ts packages/spec/src/zone.test.ts`
 - Decision: D-240; step 01 split in two
 - Open: until 01b the browser fills `today` of a new form in UTC; a date-only value for a datetime filter still means UTC midnight
+
+### faz-22/01b — done (6fef4ec)
+
+- Has: `ui/model/clock.ts` (`clockText`, `clockValue`, `zoneCity`), `ui/app/zone.ts` (`useZone`, `ZoneContext` for pages without the app), `inZone(model, o)` (views.ts); widgets hold a time as UTC text and show it on the app's clock; `timezone` in the public form the server sends; calendar, dashboard periods, timeline, assignments, filters in the zone
+- Next step uses: nothing of it; a new time input takes `clockText`/`clockValue`, a new view `model.app.timezone`
+- Run: `node scripts/ui-zone.mjs` (browser in New York, app a day off UTC; nightly), `npx vitest run packages/ui/src/model/timezone.test.ts`
+- Decision: a URL prefill without an offset (`seen=2027-01-02T09:00`) is on the app's clock
+- Open: a date-only value for a datetime filter still means UTC midnight

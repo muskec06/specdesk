@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03b-preview-screen
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-tree-view
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-24-faz-22-ara.md](reports/2026-12-24-faz-22-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
 
@@ -44,12 +44,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-time-zone-screens](steps/faz-22/01b-time-zone-screens.md) | done | 6fef4ec |
 | [02-studio-look](steps/faz-22/02-studio-look.md) | done | e02d448 |
 | [03a-preview-server](steps/faz-22/03a-preview-server.md) | done | 9e2e049 |
-| [03b-preview-screen](steps/faz-22/03b-preview-screen.md) | pending | |
+| [03b-preview-screen](steps/faz-22/03b-preview-screen.md) | done | f76c7a3 |
 | [04-tree-view](steps/faz-22/04-tree-view.md) | pending | |
 | [05-gantt-view](steps/faz-22/05-gantt-view.md) | pending | |
 | [06-phase-22-close](steps/faz-22/06-phase-22-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-22/03b — done (f76c7a3)
+
+- Has: page `/_preview` (ui app/preview.tsx: `PreviewFrame`, `previewSource`, `recordRoute`, `ownStorage`), messages in model/preview.ts, `PreviewScreen` in studio-draft.tsx, `studioSandbox` of the source; `Home`, `Page`, `ObjectPage` moved to app/screens.tsx
+- Next step uses: a new view type goes into `ObjectPage` (screens.tsx) and is in the preview by itself; the frame reads `/<object>/@n` too
+- Run: `node scripts/ui-preview.mjs` (edit drawn before Save, roles, refused writes; nightly), `npx vitest run packages/ui/src/app/preview.test.tsx`
+- Decision: the frame draws at 1080 px, scaled to its card; one may walk inside it, a button leads back
+- Open: the preview stands below the settings, so a long page scrolls to it; a tab with an older service worker shows no preview until "Reload"; app chunk budget 280 of 290 KB, studio 77 of 80 KB
 
 ### faz-22/03a — done (9e2e049)
 
@@ -66,14 +74,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-studio-fit.mjs` (every studio screen at 1280 px in TR and EN; nightly), `npx vitest run packages/ui/src/app/studio-names.test.tsx`
 - Decision: D-241 (names of spec keys; inputs are named by the words shown)
 - Open: a long workflow diagram is scaled to its card, so its text gets small; studio chunk 76 of 80 KB
-
-### faz-22/01b — done (6fef4ec)
-
-- Has: `ui/model/clock.ts` (`clockText`, `clockValue`, `zoneCity`), `ui/app/zone.ts` (`useZone`, `ZoneContext` for pages without the app), `inZone(model, o)` (views.ts); widgets hold a time as UTC text and show it on the app's clock; `timezone` in the public form the server sends; calendar, dashboard periods, timeline, assignments, filters in the zone
-- Next step uses: nothing of it; a new time input takes `clockText`/`clockValue`, a new view `model.app.timezone`
-- Run: `node scripts/ui-zone.mjs` (browser in New York, app a day off UTC; nightly), `npx vitest run packages/ui/src/model/timezone.test.ts`
-- Decision: a URL prefill without an offset (`seen=2027-01-02T09:00`) is on the app's clock
-- Open: a date-only value for a datetime filter still means UTC midnight
 
 ## Tried and dropped
 - (none)
