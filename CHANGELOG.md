@@ -390,7 +390,10 @@ Phase 25 (moving in):
   file per object, comments, attachments and a backup of one organisation; `admin restore` builds it
   again from the unpacked folder. An admin gets the same file on the organisation screen
   (`/_admin/take-out`): made in the background, kept for two days, given for the password only.
-  Platform schema 29. `admin set-password <email>` sets a password as the operator.
+  Platform schema 29. Changes to people, roles, password links, API keys and sign-in rules need a sign-in
+  of the last ten minutes or `POST /_auth/confirm` (`AU018`); nobody makes a password link or resets the
+  second step for themselves as an admin. Wrong passwords sent at the same time are all counted.
+  `admin set-password <email>` sets a password as the operator.
 - **Fixed:** a restored backup lost the counters of record names, so that the next numbered record was
   refused (DA014). Backups hold them now; from an older backup they are counted again.
 

@@ -1,7 +1,7 @@
 task: personal-keeping
 brief: |
   We hire people and want to keep applications no longer than allowed. Add an object `application`
-  for the role recruiter: the applicant's name (required), an email address, a phone number, a date
+  for the role recruiter: the applicant's `name` (required), an `email` address, a `phone` number, a date
   `applied_on` (required), a free text `notes`, and a `status`: open, hired, rejected (open when
   nothing is said). The name, the email address, the phone number and the notes are about a person:
   mark them, so that an admin finds somebody by them and can erase them. A rejected application is no

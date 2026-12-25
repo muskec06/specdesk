@@ -117,7 +117,18 @@ export function personHistory(
 }
 
 /** Codes with words of their own; the server's messages are English and name internals. */
-const KNOWN = ['PL001', 'PL002', 'PL028', 'PL029', 'PL030', 'PL032', 'PL033', 'PL034', 'AU004'];
+const KNOWN = [
+  'AU018',
+  'PL001',
+  'PL002',
+  'PL028',
+  'PL029',
+  'PL030',
+  'PL032',
+  'PL033',
+  'PL034',
+  'AU004',
+];
 
 /** What went wrong about a person or a link, in the user's language. */
 export function peopleError(e: unknown, lang: Lang): string {

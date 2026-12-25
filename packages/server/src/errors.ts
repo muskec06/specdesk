@@ -87,6 +87,11 @@ export const API_CODES = {
     title: 'set up the second step first',
     hint: 'the organisation asks for it: POST /_auth/second-step, then /_auth/second-step/confirm',
   },
+  AU018: {
+    status: 403,
+    title: 'confirm that it is you',
+    hint: 'POST /_auth/confirm with your password (and code), then send this again',
+  },
   AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
   AP002: {
     status: 428,
@@ -226,6 +231,7 @@ const PLATFORM_STATUS: Record<string, number> = {
   PL046: 409,
   PL047: 409,
   PL048: 404,
+  PL049: 409,
 };
 
 /** HTTP status and body for any error thrown while handling a request. */

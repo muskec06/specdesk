@@ -272,6 +272,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL046 | keeping time not as expected | look at GET /_admin/keeping again |
 | PL047 | one is being made already | wait until it is ready |
 | PL048 | no file to fetch | ask for a new one; a ticket works once, for a minute |
+| PL049 | not for yourself | use your account page (/_account) |
 
 ## AU — Authentication
 
@@ -294,6 +295,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AU015 | a code is needed too | send code: six digits of the authenticator app, or a recovery code |
 | AU016 | the code does not work | a code works once and for a minute; check the clock of the phone, or use a recovery code |
 | AU017 | set up the second step first | the organisation asks for it: POST /_auth/second-step, then /_auth/second-step/confirm |
+| AU018 | confirm that it is you | POST /_auth/confirm with your password (and code), then send this again |
 
 ## AP — API
 

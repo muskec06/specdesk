@@ -168,6 +168,7 @@ export const PLATFORM_CODES = {
     title: 'no file to fetch',
     hint: 'ask for a new one; a ticket works once, for a minute',
   },
+  PL049: { title: 'not for yourself', hint: 'use your account page (/_account)' },
   PL046: {
     title: 'keeping time not as expected',
     hint: 'look at GET /_admin/keeping again',

@@ -27,7 +27,7 @@ import { SourceError, type AppSource, type DemoInfo, type Me } from '../model/so
 import { readOnlyModel } from '../model/keeping.js';
 import { LIVE_GAP, batcher, createLiveBus, liveKeys } from '../model/live.js';
 import { useAppTheme } from './theme.js';
-import { AppContext, loadPrefs, savePrefs, type AppState, type Theme } from './context.js';
+import { AppContext, loadPrefs, savePrefs, type AppState, type Theme, useApp } from './context.js';
 import { LoginPage } from './login.js';
 import { OfflinePage, useOffline } from './offline.js';
 import { Home, ObjectPage, Page } from './screens.js';
@@ -46,6 +46,7 @@ const OrganisationPage = lazyPage(() =>
   import('./organisation.js').then((m) => m.OrganisationPage),
 );
 const AccountPage = lazyPage(() => import('./account.js').then((m) => m.AccountPage));
+const ConfirmDialog = lazyPage(() => import('./confirm.js').then((m) => m.ConfirmDialog));
 const SecondStepWall = lazyPage(() => import('./second-step.js').then((m) => m.SecondStepWall));
 const PeoplePage = lazyPage(() => import('./people.js').then((m) => m.PeoplePage));
 const PersonalPage = lazyPage(() => import('./personal.js').then((m) => m.PersonalPage));
@@ -318,6 +319,34 @@ function Root({ source }: { source: AppSource }) {
   );
 }
 
+/** The password asked in between: the request that needed it goes on after it. */
+function Confirming() {
+  const { source } = useApp();
+  const [done, setDone] = useState<(confirmed: boolean) => void>();
+  const api = source.confirm;
+  useEffect(() => {
+    if (!api) return;
+    // Two requests at the same time are one question.
+    let asking: Promise<boolean> | undefined;
+    api.ask = () =>
+      (asking ??= new Promise<boolean>((resolve) => setDone(() => resolve)).finally(() => {
+        asking = undefined;
+      }));
+    return () => {
+      delete api.ask;
+    };
+  }, [api]);
+  return api && done ? (
+    <ConfirmDialog
+      api={api}
+      onDone={(confirmed) => {
+        setDone(undefined);
+        done(confirmed);
+      }}
+    />
+  ) : null;
+}
+
 /** Every screen inside the app shell; the print page stands alone (D-112). */
 function ShellRoutes() {
   return (
@@ -346,6 +375,7 @@ function ShellRoutes() {
           <Route path="/:object/:id" element={<ObjectPage mode="form" />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <Confirming />
       </UndoProvider>
     </Shell>
   );

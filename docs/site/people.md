@@ -25,7 +25,13 @@ An invitation works for 7 days, a new link for someone who has a password for 24
 only once. Using it ends the person's other sessions; their API keys stay. When links are emailed,
 the sign-in page also has **Forgot password?**: it sends a link for one hour, and says the same
 whether or not the account exists.
+Nobody makes a link for themselves: **Change password** on the account page asks for the old one.
 A password has 10 to 200 characters. The database keeps a hash of each link, not the link.
+
+Adding people, changing roles, links, sign-in rules, resetting a second step and new keys need a
+sign-in of the last ten minutes. Later the app asks for the password (and the code of the second step)
+once more, so that a screen left open gives nobody a way in. Over the API these answer `AU018` until
+`POST /api/v1/_auth/confirm`. Whoever signs in with a provider signs out and in again.
 
 With `PASSWORD_LOGIN=false` there are no links: people sign in with the
 [identity provider](sign-in.md).
@@ -112,7 +118,10 @@ asks you to type the words again; it cannot be undone. What goes:
 - the old values of these fields in the history, and the files in marked attachment fields,
 - comments, sent emails and notifications of the record that hold the words or one of the erased
   texts, emails and webhook calls about it (one still waiting is not sent), and what proposals held;
-  open proposals are turned down.
+  open proposals are turned down,
+- an email of a print of the record that still waits or did not go, whatever its text says: its PDF
+  shows the person,
+- files with everything of the organisation that admins had made: make a new one.
 
 What stays: the record with its number, amounts and other fields, texts in fields that are not marked,
 required links to other records (erase those records too), the account of the person (**People**),

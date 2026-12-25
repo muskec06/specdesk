@@ -382,6 +382,7 @@ CREATE INDEX IF NOT EXISTS sendings_user_idx ON sd_core.sendings (tenant_id, use
 ALTER TABLE sd_core.tenants ADD COLUMN IF NOT EXISTS second_step text[] NOT NULL DEFAULT '{}';
 ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS sso boolean NOT NULL DEFAULT false;
 ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS device text;
+ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS confirmed_at timestamptz;
 ALTER TABLE sd_core.tenants ADD COLUMN IF NOT EXISTS sign_in_mail boolean NOT NULL DEFAULT true;
 CREATE INDEX IF NOT EXISTS tokens_user_idx ON sd_core.tokens (user_id);
 CREATE TABLE IF NOT EXISTS sd_core.sign_ins (

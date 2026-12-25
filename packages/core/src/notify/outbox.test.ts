@@ -75,6 +75,19 @@ describe('outbox sender (faz-11/01)', () => {
     expect(await queuedEmails(db)).toBe(0);
   });
 
+  it('keeps a file that did not go for a week', async () => {
+    await queue('late@x.io');
+    await db.query(sql`UPDATE sd_core.outbox SET status = 'failed', file = ${new Uint8Array([1])},
+      next_attempt_at = now() - interval '6 days' WHERE recipient = 'late@x.io'`);
+    const left = () => db.query(sql`SELECT 1 FROM sd_core.outbox WHERE recipient = 'late@x.io'`);
+    await drainOutbox(db, async () => {});
+    expect(await left()).toHaveLength(1);
+    await db.query(sql`UPDATE sd_core.outbox SET next_attempt_at = now() - interval '8 days'
+      WHERE recipient = 'late@x.io'`);
+    await drainOutbox(db, async () => {});
+    expect(await left()).toEqual([]);
+  });
+
   it('waits for the backoff before the next attempt', async () => {
     await queue('later@x.io');
     const fail = async () => {

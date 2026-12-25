@@ -141,6 +141,8 @@ try {
   await olga.getByLabel('Six digits the app shows').fill(await codeOf(secret));
   await olga.keyboard.press('Enter');
   await olga.getByRole('heading', { name: 'Your recovery codes' }).waitFor();
+  // Used below where a code of the app would have to wait for the next half minute.
+  const kept = (await olga.getByRole('listitem').allInnerTexts()).slice(-2);
   await look(olga, 'recovery-codes');
   await olga.getByRole('button', { name: 'I have kept them' }).click();
   await olga.getByText('10 recovery codes left').waitFor();
@@ -298,17 +300,41 @@ try {
   await olga.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click();
   await keeping.getByRole('button', { name: 'Turn off' }).waitFor();
 
-  step('takes everything out with the password');
+  step('an older session is asked before somebody gets in');
+  await olga.goto(`${base}/admin/people`);
+  await olga.getByRole('button', { name: 'Add person' }).click();
+  const add = olga.getByRole('dialog', { name: 'Add person' });
+  await add.getByLabel('Email').fill('new@example.com');
+  await add.getByRole('checkbox').first().click();
+  // As the server answers after ten minutes.
+  await olga.route(
+    '**/api/v1/_admin/people',
+    (r) =>
+      r.fulfill({
+        status: 403,
+        json: { errors: [{ target: 'session', code: 'AU018', message: 'confirm' }] },
+      }),
+    { times: 1 },
+  );
+  await add.locator('button[type=submit]').click();
+  const sure = olga.getByRole('dialog', { name: 'Is it you?' });
+  await sure.getByLabel('Your password').fill(`${PASSWORD} two`);
+  await look(olga, 'confirm');
+  await sure.getByLabel('Six digits, or a recovery code').fill(kept[0]);
+  await olga.keyboard.press('Enter');
+  await olga.getByLabel('password link').waitFor();
+  assert.equal(await sure.count(), 0);
+
+  step('takes everything out with the password and a code');
   await olga.goto(`${base}/admin/organisation`);
   const all = olga.getByRole('region', { name: 'Take everything out' });
   await all.getByRole('button', { name: 'Make the file' }).click();
   await all.getByText(/The file is ready/).waitFor({ timeout: 30_000 });
   await all.scrollIntoViewIfNeeded();
   await look(olga, 'take-out');
-  const zip = olga.waitForEvent('download');
   await all.getByLabel('Your password').fill(`${PASSWORD} two`);
-  const digits = all.getByLabel('Six digits, or a recovery code');
-  if (await digits.count()) await digits.fill(await codeOf(secret));
+  await all.getByLabel('Six digits, or a recovery code').fill(kept[1]);
+  const zip = olga.waitForEvent('download');
   await all.getByRole('button', { name: 'Download' }).click();
   assert.match((await zip).suggestedFilename(), /^helpdesk-\d{4}-\d\d-\d\d\.zip$/);
   assert.equal(

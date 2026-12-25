@@ -30,6 +30,8 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/_auth/second-step` | Start the set-up: a secret and otpauth URI for an authenticator app |
 | POST | `/api/v1/_auth/second-step/confirm` | Turn it on with a first code; returns the recovery codes, shown only here |
 | POST | `/api/v1/_auth/second-step/recovery-codes` | New recovery codes; the old ones stop working |
+| GET | `/api/v1/_auth/confirm` | What POST asks you for: the password, the code of your second step |
+| POST | `/api/v1/_auth/confirm` | Confirm that it is you; changes to people and keys (AU018) then work for ten minutes |
 | POST | `/api/v1/_auth/second-step/off` | Turn your second step off, with your password and a code |
 | GET | `/api/v1/_admin/personal` | Fields marked `personal: true` (admin role, signed in) |
 | POST | `/api/v1/_admin/personal/find` | Records, comments, sent emails and accounts that name somebody (admin role) |

@@ -359,6 +359,9 @@ export function createPeople(db: Db, opts: PeopleOptions) {
     /** A new link for a person: the invitation again, or a reset once they have a password. */
     async link(who: Actor, id: string): Promise<LinkResult> {
       needPasswords();
+      // It would go around the old password that a new one asks for.
+      if (id === who.userId)
+        throw new PlatformError('person.link', 'PL049', 'change your own password yourself');
       return change(who.tenantId, async (tx) => {
         const p = await one(tx, who.tenantId, id);
         if (p.status === 'deactivated')

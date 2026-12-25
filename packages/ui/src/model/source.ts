@@ -177,6 +177,13 @@ export interface TakeOutFile {
   files: number | null;
   missing: number | null;
 }
+/** The password again before a change to who gets in (faz-26/05b). */
+export interface ConfirmSource {
+  asks(): Promise<{ password: boolean; code: boolean }>;
+  give(given: { password: string; code?: string }): Promise<void>;
+  /** Set by the app: asks the person; false when they closed it. */
+  ask?: () => Promise<boolean>;
+}
 export interface TakeOutSource {
   state(): Promise<{ asks: { password: boolean; code: boolean }; file: TakeOutFile | null }>;
   ask(): Promise<void>;
@@ -1000,6 +1007,7 @@ export interface AppSource extends DataSource {
   account?: AccountSource;
   personal?: PersonalSource;
   takeOut?: TakeOutSource;
+  confirm?: ConfirmSource;
   /** Where the browser starts provider sign-in (GET /_auth/oidc/start); `next` is the path after it. */
   ssoUrl?(next: string): string;
   /** What a public form asks (GET /_forms/<name>, faz-21/04b); no sign-in needed. */
@@ -1104,7 +1112,21 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
   let reads = new AbortController();
 
-  async function call<T>(
+  const confirm: ConfirmSource = {
+    asks: async () =>
+      (await send<{ data: { password: boolean; code: boolean } }>('GET', '/_auth/confirm')).data,
+    give: (given) => send<undefined>('POST', '/_auth/confirm', given),
+  };
+  async function call<T>(...request: Parameters<typeof send>): Promise<T> {
+    try {
+      return await send<T>(...request);
+    } catch (e) {
+      const asked = e instanceof SourceError && e.issues[0]?.code === 'AU018';
+      if (!asked || !(await confirm.ask?.())) throw e;
+      return send<T>(...request);
+    }
+  }
+  async function send<T>(
     method: string,
     path: string,
     body?: unknown,
@@ -1506,6 +1528,7 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async clearDefaultFilter(object) {
       await call('DELETE', `/_views/default?object=${enc(object)}`);
     },
+    confirm,
     takeOut: {
       state: async () =>
         (

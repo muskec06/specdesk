@@ -117,6 +117,7 @@ export function accountView(
 export function stepError(e: unknown, lang: Lang): string {
   const issue = e instanceof SourceError ? e.issues[0] : undefined;
   if (issue?.code === 'AU004') return t('account.late', lang);
+  if (issue?.code === 'AU018') return t('people.error.AU018', lang);
   if (issue?.code === 'PL034') return t('people.error.PL034', lang);
   if (issue?.code === 'AP001' && issue.target === 'password')
     return t('account.wrongPassword', lang);

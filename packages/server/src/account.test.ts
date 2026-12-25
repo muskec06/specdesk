@@ -244,6 +244,9 @@ describe('own account (faz-26/02)', () => {
   it('names a device by browser and system', () => {
     expect(deviceOf(undefined)).toBeNull();
     expect(deviceOf('')).toBeNull();
+    const start = performance.now();
+    deviceOf(`Version/${'1'.repeat(200_000)}`);
+    expect(performance.now() - start).toBeLessThan(200);
     expect(deviceOf('<script>')).toBeNull();
     expect(deviceOf('node')).toBe('node');
     const chrome = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';

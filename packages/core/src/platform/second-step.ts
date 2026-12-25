@@ -269,6 +269,9 @@ export function createSecondStep(db: Db, opts: SecondStepOptions) {
      */
     reset: (who: Actor, id: string): Promise<void> =>
       db.transaction(async (tx) => {
+        // It would go around the password and the code that turning it off asks for.
+        if (id === who.userId)
+          throw new PlatformError('person', 'PL049', 'turn your own second step off yourself');
         const [m] = isUuid(id)
           ? await tx.query<{ elsewhere: boolean }>(sql`SELECT EXISTS (
                 SELECT 1 FROM sd_core.memberships o

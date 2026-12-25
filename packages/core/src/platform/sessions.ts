@@ -67,7 +67,9 @@ const SYSTEMS: [RegExp, string][] = [
 ];
 
 /** `Firefox · Windows` of a user agent; the first word of a program; null when there is none. */
-export function deviceOf(userAgent: string | undefined): string | null {
+export function deviceOf(header: string | undefined): string | null {
+  // Anybody can send it: a long one would keep the patterns busy.
+  const userAgent = header?.slice(0, 300);
   if (!userAgent) return null;
   const of = (list: [RegExp, string][]) => list.find(([re]) => re.test(userAgent))?.[1];
   const known = [of(BROWSERS), of(SYSTEMS)].filter(Boolean).join(' · ');
@@ -222,11 +224,16 @@ export function createSessions(db: Db, opts: SessionsOptions) {
     },
 
     /** Ends every session of the person but the one that asks; how many there were. */
-    /** Whether the person signed in less than so many minutes ago. */
+    /** Whether the person signed in, or confirmed it, less than so many minutes ago. */
     async isFresh(tokenId: string, minutes: number): Promise<boolean> {
       const rows = await db.query(sql`SELECT 1 FROM sd_core.tokens WHERE id = ${tokenId}
-        AND kind = 'session' AND created_at > now() - make_interval(mins => ${minutes})`);
+        AND kind = 'session'
+        AND greatest(created_at, confirmed_at) > now() - make_interval(mins => ${minutes})`);
       return rows.length > 0;
+    },
+    /** The person gave the password again. */
+    async confirm(tokenId: string): Promise<void> {
+      await db.query(sql`UPDATE sd_core.tokens SET confirmed_at = now() WHERE id = ${tokenId}`);
     },
 
     async endOthers(userId: string, keep: string): Promise<number> {

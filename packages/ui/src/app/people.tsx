@@ -100,7 +100,7 @@ export function PeoplePage() {
 
   const menu = (r: PersonRow) => {
     const items: MenuItem[] = [
-      ...(vm.links && r.status !== 'deactivated'
+      ...(vm.links && r.id !== me.user.id && r.status !== 'deactivated'
         ? [
             {
               label: t(r.status === 'invited' ? 'people.inviteAgain' : 'people.resetLink', lang),
@@ -117,7 +117,7 @@ export function PeoplePage() {
             },
           ]
         : []),
-      ...(r.secondStep && source.secondStep
+      ...(r.secondStep && r.id !== me.user.id && source.secondStep
         ? [
             {
               label: t('people.resetStep', lang),

@@ -107,6 +107,7 @@ import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { organisationRoutes } from './organisation.js';
 import { peopleRoutes } from './people.js';
 import { keepingRoutes } from './keeping.js';
+import { confirmRoutes, createConfirm, needConfirmed } from './confirm.js';
 import { takeOutRoutes } from './take-outs.js';
 import { personalRoutes } from './personal.js';
 import { accountRoutes } from './account.js';
@@ -639,6 +640,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           !SET_UP_ROUTES.has(req.routeOptions.url?.slice(API_PREFIX.length) ?? '')
         )
           throw new ApiError('second_step', 'AU017', 'the organisation asks for a second step');
+        if (sessions)
+          await needConfirmed(req, req.routeOptions.url?.slice(API_PREFIX.length) ?? '', sessions);
         // An agent key reads; its only write is a proposal (faz-15/05a, D-176).
         if (
           ctx.agent &&
@@ -698,18 +701,24 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         extraRoles: studioRole === undefined ? [] : [studioRole],
       });
       if (secondStep) secondStepRoutes(api, secondStep, platform, people, limiter);
-      if (sessions && opts.files && opts.takeOut)
+      const confirm =
+        sessions &&
+        createConfirm({
+          platform,
+          sessions,
+          secondStep,
+          limiter,
+          passwordLogin: opts.passwordLogin ?? true,
+        });
+      if (sessions && confirm) confirmRoutes(api, confirm, sessions);
+      if (confirm && opts.files && opts.takeOut)
         takeOutRoutes(api, {
           takeOuts: createTakeOuts(db, model, {
             files: opts.files,
             ...opts.takeOut,
             onError: (e) => app.log.error(e),
           }),
-          platform,
-          sessions,
-          secondStep,
-          limiter,
-          passwordLogin: opts.passwordLogin ?? true,
+          confirm,
           app: model.app.name,
         });
       if (sessions)

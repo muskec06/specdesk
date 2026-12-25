@@ -15,7 +15,7 @@ import {
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import { fileKey, filesOf } from '../files/service.js';
-import type { FileStore } from '../files/store.js';
+import { TAKE_OUT_FOLDER, type FileStore } from '../files/store.js';
 import { publishLive, rowOf } from '../live/live.js';
 import { queueWebhooks } from '../notify/webhook.js';
 import { writeAudit } from './audit.js';
@@ -323,6 +323,17 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
       );
       // Emails and webhook calls about the record. One that waits is not sent any more.
       const boxes = sent.flatMap((s) => (s.outbox_id ? [s.outbox_id] : []));
+      // The PDF of an email that waits, or did not go, shows the record as it was.
+      if (erased.length) {
+        const waiting = await tx.query<{ outbox_id: string }>(sql`
+          UPDATE sd_core.sendings SET status = 'failed'
+          WHERE ${of} AND outbox_id IN (SELECT o.id FROM sd_core.outbox o
+            WHERE o.tenant_id = ${tenantId} AND o.file IS NOT NULL)
+            AND NOT (outbox_id = ANY(${boxes}::uuid[]))
+          RETURNING outbox_id`);
+        boxes.push(...waiting.map((s) => s.outbox_id));
+        out.messages += waiting.length;
+      }
       await tx.query(sql`DELETE FROM sd_core.outbox WHERE id = ANY(${boxes}::uuid[])`);
       out.notices += await count(
         tx,
@@ -381,6 +392,12 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
         });
     }
     out.files = new Set(keys).size;
+    // Nor may somebody fetch them in a file that was made before (faz-26/05b).
+    if (out.records) {
+      const old = await tx.query<{ id: string }>(sql`DELETE FROM sd_core.take_outs
+        WHERE tenant_id = ${tenantId} AND app = ${app} RETURNING id`);
+      for (const f of old) keys.push(`${tenantId}/${TAKE_OUT_FOLDER}/${f.id}`);
+    }
     return out;
   }
 

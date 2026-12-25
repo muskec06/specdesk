@@ -158,6 +158,20 @@ describe('erasing a person (faz-26/03b)', () => {
         view, recipients, subject, body, file_name, outbox_id)
       VALUES (${uuidv7()}, ${tenantId}, ${user.id}, ${at.app}, ${at.object}, ${at.record}, 'print',
         ${['jonas@weber.test']}, 'Your order', 'Dear customer', 'x.pdf', ${box})`);
+    // Only its PDF shows the person.
+    const pdf = uuidv7();
+    await db.query(sql`INSERT INTO sd_core.outbox
+        (id, tenant_id, channel, recipient, subject, body, file)
+      VALUES (${pdf}, ${tenantId}, 'email', 'buyer@shop.test', 'Papers', 'See attached',
+        ${new Uint8Array([1])})`);
+    await db.query(sql`INSERT INTO sd_core.sendings (id, tenant_id, user_id, app, object, record_id,
+        view, recipients, subject, body, file_name, outbox_id)
+      VALUES (${uuidv7()}, ${tenantId}, ${user.id}, ${at.app}, ${at.object}, ${at.record}, 'print',
+        ${['buyer@shop.test']}, 'Papers', 'See attached', 'x.pdf', ${pdf})`);
+    const out = uuidv7();
+    await db.query(sql`INSERT INTO sd_core.take_outs (id, tenant_id, user_id, app, status)
+      VALUES (${out}, ${tenantId}, ${user.id}, 'eras', 'ready')`);
+    await store.put(`${tenantId}/_take_out/${out}`, new Uint8Array([1]));
     await db.query(sql`INSERT INTO sd_core.notifications
       (id, tenant_id, user_id, app, object, record_id, title)
       VALUES (${uuidv7()}, ${tenantId}, ${user.id}, ${at.app}, ${at.object}, ${at.record},
@@ -184,7 +198,7 @@ describe('erasing a person (faz-26/03b)', () => {
     );
     const before = await places('jonas');
     const plan = await eraser().erase(who, 'jonas', records, { preview: true });
-    expect(plan).toMatchObject({ records: 3, comments: 1, messages: 1, proposals: 3, files: 2 });
+    expect(plan).toMatchObject({ records: 3, comments: 1, messages: 2, proposals: 3, files: 2 });
     expect(await places('jonas')).toEqual(before);
     expect((await row('jonas'))['name']).toBe('Jonas Weber-Kaya');
     expect(await store.get(key(photos[1]))).toBeDefined();
@@ -201,6 +215,10 @@ describe('erasing a person (faz-26/03b)', () => {
     expect(await store.get(key(photos[0]))).toBeUndefined();
     expect(await store.get(key(photos[1]))).toBeUndefined();
     expect(await store.get(key(photos[2]))).toBeDefined();
+    // Nor in what waits to be sent, or in a file made before.
+    expect(await db.query(sql`SELECT 1 FROM sd_core.outbox WHERE file IS NOT NULL`)).toEqual([]);
+    expect(await db.query(sql`SELECT 1 FROM sd_core.take_outs`)).toEqual([]);
+    expect(store.keys().filter((k) => k.includes('_take_out'))).toEqual([]);
   });
 
   it('keeps the record, its amounts and what is about others', async () => {

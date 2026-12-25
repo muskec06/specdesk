@@ -1302,6 +1302,26 @@ const AUTH_PATHS: Json = {
       },
     },
   },
+  '/_auth/confirm': {
+    get: {
+      operationId: 'asks_to_confirm',
+      tags: ['auth'],
+      summary: 'What POST asks you for: the password, the code of your second step',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+    post: {
+      operationId: 'confirm',
+      tags: ['auth'],
+      summary:
+        'Confirm that it is you; changes to people and keys (AU018) then work for ten minutes',
+      requestBody: bodyOf({ password: { type: 'string' }, code: { type: 'string' } }, []),
+      responses: {
+        '204': { description: 'Confirmed' },
+        ...ERRORS,
+        '429': errorResponse('Too many wrong tries (Retry-After header)'),
+      },
+    },
+  },
   '/_auth/second-step/off': {
     post: {
       operationId: 'end_second_step',

@@ -234,7 +234,8 @@ server makes it in the background and keeps it for two days in the file store (`
 admin who asked can fetch it, after typing the password, and the code of the second step when there
 is one; somebody who signs in with a provider must have signed in within the last ten minutes. The
 other admins get a notification, and the audit log notes who asked for and fetched it. One is made
-at a time per organisation; the files are in no backup. API keys cannot ask for it.
+at a time per organisation; the files are in no backup. With PGlite, which has one connection,
+other requests wait while it is made. API keys cannot ask for it.
 
 Left out, to be set up again: passwords, second steps, sessions, API keys, calendar addresses, waiting
 emails, report emails, and [keeping times](people.md#keeping-times) that were on. People who left are

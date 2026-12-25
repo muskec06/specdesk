@@ -127,6 +127,10 @@ export async function drainChannel(
   const backoff = opts.backoff ?? defaultBackoff;
   const batch = opts.batch ?? 20;
   // Lease the rows for 10 minutes so another process does not send them too.
+  // One with a file or a report that did not go is kept a week, for whoever tries it again.
+  await db.query(sql`DELETE FROM sd_core.outbox
+    WHERE status = 'failed' AND next_attempt_at < clock_timestamp() - interval '7 days'
+      AND (html IS NOT NULL OR file IS NOT NULL)`);
   const rows = await db.query<OutboxRow>(sql`UPDATE sd_core.outbox
     SET next_attempt_at = clock_timestamp() + interval '10 minutes'
     WHERE id IN (SELECT id FROM sd_core.outbox

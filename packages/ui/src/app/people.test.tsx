@@ -5,7 +5,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { peopleView, personHistory } from '../model/people.js';
-import type { PersonItem } from '../model/source.js';
+import { SourceError, type PersonItem } from '../model/source.js';
 import { fakeSource, fakeUser } from '../testing/fake-source.js';
 import { renderPeople } from '../text/render.js';
 import { App } from './app.js';
@@ -14,7 +14,7 @@ let model: SpecModel;
 
 beforeAll(async () => {
   // Their own chunks: load them here, not within a find's second.
-  await Promise.all([import('./people.js'), import('./set-password.js')]);
+  await Promise.all([import('./people.js'), import('./set-password.js'), import('./confirm.js')]);
   model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
     .model!;
 });
@@ -239,5 +239,47 @@ describe('password link (faz-20/02b)', () => {
     expect(asked).toHaveBeenCalledWith('dan@acme.test');
     await userEvent.click(screen.getByRole('button', { name: 'Back to sign-in' }));
     expect(await screen.findByLabelText('Password')).toBeTruthy();
+  });
+
+  it('goes on after the password that the server asks for (faz-26/05b)', async () => {
+    const source = fakeSource({ model, roles: ['admin'], signedIn: true, people: people() });
+    let sure = false;
+    const link = source.people!.link.bind(source.people);
+    const stale = () =>
+      new SourceError(403, [{ target: 'session', code: 'AU018', message: 'confirm' }]);
+    source.confirm = {
+      asks: async () => ({ password: true, code: false }),
+      give: async ({ password }) => {
+        if (password !== 'right')
+          throw new SourceError(400, [{ target: 'password', code: 'AP001', message: 'wrong' }]);
+        sure = true;
+      },
+    };
+    // As the HTTP source does it.
+    source.people!.link = async (id) => {
+      if (!sure && !(await source.confirm!.ask!())) throw stale();
+      return link(id);
+    };
+    render(<App source={source} initialPath="/admin/people" />);
+    await screen.findByRole('table', { name: 'People' });
+    // Somebody's own menu has neither: the account page asks for the old password.
+    await userEvent.click(screen.getByRole('button', { name: 'More for Rita Requester' }));
+    expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent)).not.toContain(
+      'New password link',
+    );
+    await userEvent.keyboard('{Escape}');
+    const again = async () => {
+      await more('dan@acme.test', 'New invitation link');
+      return within(await screen.findByRole('dialog', { name: 'Is it you?' }));
+    };
+    await userEvent.click((await again()).getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText('Nothing was changed: it needs your password.')).toBeTruthy();
+    const dialog = await again();
+    await userEvent.type(await dialog.findByLabelText('Your password'), 'wrong{Enter}');
+    expect(await dialog.findByText('The password is wrong.')).toBeTruthy();
+    await userEvent.clear(dialog.getByLabelText('Your password'));
+    await userEvent.type(dialog.getByLabelText('Your password'), 'right{Enter}');
+    expect(await screen.findByLabelText('password link')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Is it you?' })).toBeNull();
   });
 });

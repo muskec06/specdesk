@@ -539,3 +539,20 @@ Both failed runs built an object `organisation` of their own, one with a hook to
 it: that the platform keeps these details stood only at the end of the line on prints. `schema` now has
 a line for it, `schema views` shows how sections look, `schema workflow` says what `send` does. One run
 still tried `company.tax_no` in app.yaml; the hint of that error now names the page. Six runs are few.
+
+## 2026-12-25 — after phase 26 (faz-26/06)
+
+New since the last run: `personal` on fields and `keep` on objects. Same prompts, limits and token
+measure. New task: `personal-keeping` (fields about a person, erased two years after a date when
+rejected). Cells: calls / tool errors / tokens. File: `2026-12-25-haiku-subagent-phase26.jsonl`.
+
+| Haiku, task | faz-26/06 |
+| --- | --- |
+| personal-keeping (new) | FAIL 8 / 1 / 11.9k, pass 7 / 1 / 11.1k, pass 8 / 1 / 11.7k |
+| first-object | pass 5 / 1 / 7.9k |
+
+The failed run marked the fields and wrote `keep` as the others did, but called the field
+`applicant_name`: the brief did not name it and the check expected `name`. The brief names the fields
+since, and the third run had it. All three wrote the object before its new role was in app.yaml and
+got SD036, which said what to do. One run thought that an admin role was missing: `admin` is built in.
+Four runs are few.

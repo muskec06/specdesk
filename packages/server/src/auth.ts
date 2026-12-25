@@ -32,6 +32,21 @@ export class LoginLimiter {
 
   /** Seconds until another attempt is allowed, or 0. */
   async blockedFor(key: string): Promise<number> {
+    return this.wait(key, this.limit.attempts);
+  }
+
+  /**
+   * Counts a try before it is looked at: many at the same time get no more than the limit. Whoever
+   * gets 0 clears the count when the try was good.
+   */
+  async take(key: string): Promise<number> {
+    const wait = await this.blockedFor(key);
+    if (wait > 0) return wait;
+    await this.fail(key);
+    return this.wait(key, this.limit.attempts + 1);
+  }
+
+  private async wait(key: string, attempts: number): Promise<number> {
     let count: number;
     let oldest: number | null;
     if (this.store) {
@@ -41,7 +56,7 @@ export class LoginLimiter {
       count = recent.length;
       oldest = recent[0] ?? null;
     }
-    if (count < this.limit.attempts || oldest === null) return 0;
+    if (count < attempts || oldest === null) return 0;
     return Math.ceil((oldest + this.limit.windowMs - this.now()) / 1000);
   }
 
@@ -114,16 +129,15 @@ export async function askPassword(
 ): Promise<{ id: string; email: string }> {
   const user = (await platform.getUser(req.ctx.userId!))!;
   const key = `${user.email.toLowerCase()}|${req.ip}`;
-  const wait = await limiter.blockedFor(key);
+  const wait = await limiter.take(key);
   if (wait > 0) {
     reply.header('retry-after', String(wait));
     throw new ApiError('password', 'AU004', `too many wrong passwords; retry in ${wait} s`);
   }
-  if (!(await platform.checkPassword(user.email, text(body(req), 'password')))) {
-    await limiter.fail(key);
+  if (!(await platform.checkPassword(user.email, text(body(req), 'password'))))
     // Not 401: the session is good, and the app would sign the person out.
     throw new ApiError('password', 'AP001', 'the password is wrong');
-  }
+  await limiter.clear(key);
   return user;
 }
 
@@ -198,17 +212,17 @@ export function authRoutes(
     const email = str(b['email'])?.trim().toLowerCase() ?? '';
     const password = str(b['password']) ?? '';
     const key = `${email}|${req.ip}`;
-    const wait = await limiter.blockedFor(key);
+    const wait = await limiter.take(key);
     if (wait > 0) {
       reply.header('retry-after', String(wait));
       throw new ApiError('login', 'AU004', `too many failed logins; retry in ${wait} s`);
     }
     const user = email && password ? await platform.checkPassword(email, password) : undefined;
     if (!user) {
-      await limiter.fail(key);
       refused(email, 'password', req);
       throw new ApiError('login', 'AU002', 'email or password is wrong');
     }
+    await limiter.clear(key);
     const tenants = await platform.tenantsOf(user.id);
     const wanted = str(b['tenant']);
     const tenant = wanted
@@ -233,7 +247,6 @@ export function authRoutes(
         if (e instanceof ApiError && e.code === 'AU016') refused(email, 'code', req);
         throw e;
       }
-    await limiter.clear(key);
     const device = deviceOf(req.headers['user-agent']);
     const issued = await platform.issueToken(tenant.id, user.id, { kind: 'session', device });
     const browser = browserOf(req) ?? newBrowserId();

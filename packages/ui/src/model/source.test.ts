@@ -125,4 +125,20 @@ describe('createHttpSource', () => {
     });
     await expect(s.importFile!('item', '"', { dryRun: false })).rejects.toBeInstanceOf(SourceError);
   });
+
+  it('sends a request again once the person confirmed (faz-26/05b)', async () => {
+    const no = { errors: [{ target: 'session', code: 'AU018', message: 'confirm' }] };
+    const { fetch, seen } = fakeFetch([
+      [403, no],
+      [200, { data: { roles: [] } }],
+      [403, no],
+    ]);
+    const s = createHttpSource({ baseUrl: 'http://h/api/v1', fetch });
+    s.confirm!.ask = () => Promise.resolve(true);
+    await s.secondStep!.setPolicy([]);
+    expect(seen).toHaveLength(2);
+    s.confirm!.ask = () => Promise.resolve(false);
+    await expect(s.secondStep!.setPolicy([])).rejects.toThrow('confirm');
+    expect(seen).toHaveLength(3);
+  });
 });

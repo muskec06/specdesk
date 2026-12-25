@@ -157,6 +157,12 @@ const en = {
     '{n} {n|attachment is|attachments are} missing on the server; missing.txt in the file names them.',
   'takeOut.fetch': 'Download',
   'takeOut.remove': 'Delete the file',
+  'confirm.title': 'Is it you?',
+  'confirm.text':
+    'This changes who gets into the organisation. Type your password once; then you are not asked for ten minutes.',
+  'confirm.signIn':
+    'This changes who gets into the organisation. Sign out and in again, then try once more within ten minutes.',
+  'confirm.go': 'Confirm',
 };
 
 export type AccountKey = keyof typeof en;
@@ -311,6 +317,12 @@ const tr: Record<AccountKey, string> = {
   'takeOut.missing': '{n} ek sunucuda bulunamadı; dosyadaki missing.txt adlarını yazar.',
   'takeOut.fetch': 'İndir',
   'takeOut.remove': 'Dosyayı sil',
+  'confirm.title': 'Siz misiniz?',
+  'confirm.text':
+    'Bu işlem kuruluşa kimin girebildiğini değiştirir. Parolanızı bir kez yazın; on dakika boyunca yeniden sorulmaz.',
+  'confirm.signIn':
+    'Bu işlem kuruluşa kimin girebildiğini değiştirir. Çıkıp yeniden giriş yapın, sonra on dakika içinde tekrar deneyin.',
+  'confirm.go': 'Onayla',
 };
 
 export const ACCOUNT_MESSAGES: Record<Lang, Record<AccountKey, string>> = { en, tr };
