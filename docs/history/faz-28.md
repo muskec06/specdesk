@@ -52,3 +52,11 @@
 - Run: `pnpm vitest run packages/server/src/forms.test.ts packages/ui/src/app/public-form.test.tsx`
 - Decision: D-280 (the list is read as the app, the role still only creates; checked again inside the insert).
 - Open: a `where` alone does not stop two at once, a `min` on a count does (docs/site/forms.md); an agent that rewrites app.yaml as a whole loses its label without a word (seen in three runs): a note from `spec_write` would help.
+
+### faz-28/04 — done (1e8aeba)
+
+- What: ui/model/say-error.ts (`sayProblems`, `sayProblem`, `sayIssue`, `sayErrorLine`, `sayNotice`, `sayStored`): words by code, in both languages, with the labels of the app; every screen of people uses them, blocked buttons and the bell too.
+- For the next step: a new platform code needs a rule there, or `plain-words.test.ts` fails; it also scans the screens for raw messages.
+- Run: `pnpm vitest run packages/ui/src/node/plain-words.test.ts`
+- Decision: D-281 (put in words in the browser; server and `render --text` keep `CODE message`).
+- Open: the start bundle is at 262.0 of 265 KB; a hook's message is in one language; emails with notifications still have the server's English titles.

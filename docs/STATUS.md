@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01b-rules-in-the-studio
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-copies-that-follow
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-28-faz-sonu.md](reports/2026-12-25-faz-28-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28
 
@@ -48,13 +48,22 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01a-rules-between-fields](steps/faz-29/01a-rules-between-fields.md) | done | 6e787f1 |
-| [01b-rules-in-the-studio](steps/faz-29/01b-rules-in-the-studio.md) | pending | |
+| [01b-rules-in-the-studio](steps/faz-29/01b-rules-in-the-studio.md) | done | bcb5b7e |
 | [02-copies-that-follow](steps/faz-29/02-copies-that-follow.md) | pending | |
 | [03-names-over-links](steps/faz-29/03-names-over-links.md) | pending | |
 | [04-loose-ends](steps/faz-29/04-loose-ends.md) | pending | |
 | [05-phase-29-close](steps/faz-29/05-phase-29-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-29/01b — done (bcb5b7e)
+
+- What: "Rules between fields" on the object's page (ui/app/checks-editor.tsx, ui/model/check-editor.ts: `rulesOf`, `ruleOps`, `followRules`); `POST /_studio/broken` counts for the own organisation (`countBrokenChecks` with object, tenantId, max 20,000); `render --text /studio/object/<name>` lists the rules.
+- Next uses: `followRules(rules, ops)` as a pattern for what follows a renamed field.
+- Run: `npx vitest run packages/ui/src/app/checks-editor.test.tsx`
+- Fixed on the way: every text box of the studio showed its old value after an edit (`version` of studio-draft.tsx changed before the text did). A check box turns when the edit is checked, not at the click, as before.
+- Decision: "from sheets" is a part of its own (lazy), for the studio budget: 99.4 of 100 KB.
+- Open: formulas of computed fields do not follow a renamed field yet; the check says where.
 
 ### faz-29/01a — done (6e787f1)
 
@@ -72,14 +81,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node packages/evals/dist/agent-cli.js prepare packages/evals/builds/training.yaml <dir>`
 - Decision: D-282; the bench of keeping times has a limit of 500 ms.
 - Open: a purge that lowers a sum below its `min` stops its batch; many printed emails of one organisation may delay others; the keyboard walk had a race, now fixed.
-
-### faz-28/04 — done (1e8aeba)
-
-- What: ui/model/say-error.ts (`sayProblems`, `sayProblem`, `sayIssue`, `sayErrorLine`, `sayNotice`, `sayStored`): words by code, in both languages, with the labels of the app; every screen of people uses them, blocked buttons and the bell too.
-- For the next step: a new platform code needs a rule there, or `plain-words.test.ts` fails; it also scans the screens for raw messages.
-- Run: `pnpm vitest run packages/ui/src/node/plain-words.test.ts`
-- Decision: D-281 (put in words in the browser; server and `render --text` keep `CODE message`).
-- Open: the start bundle is at 262.0 of 265 KB; a hook's message is in one language; emails with notifications still have the server's English titles.
 
 ## Tried and dropped
 - (none)
