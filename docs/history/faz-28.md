@@ -16,3 +16,11 @@
 - Run: `pnpm vitest run packages/ui/src/app/access-editor.test.tsx`; `node packages/evals/dist/agent-cli.js prepare booking-email <dir>`
 - Decision: three Haiku runs, all pass (10, 7, 11 calls); the line in `schema` names the kinds of a dated email since.
 - Open: an email over more than one address shows them as one choice in the studio; the other languages are still open.
+
+### faz-28/02a — done (cefcbd9)
+
+- What: spec/linked.ts (`walkPath`, `ObjectDef.linked` resolved by the loader), core/data/linked.ts (`linkedCondition` as SQL, `withLinked` and `covers` for one record); `fetch` over two links in records.ts and form.tsx; the studio offers both (`fetchable`, `linkedCondFields`).
+- For the next step: a check on one record goes through `covers`, never bare `allows`; `rowOf`, `mayUpdate` and `seesHistory` take the database now.
+- Run: `pnpm vitest run packages/core/src/data/linked.test.ts`
+- Decision: D-278 (two links at most, the linked value is never copied, not loaded means no).
+- Open: open screens do not hear when the linked record changes (in the docs); rules of reminders, emails and `keep` stay on one object. 02 was split: counts are 02b.

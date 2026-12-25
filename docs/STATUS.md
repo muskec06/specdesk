@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-plain-words
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-phase-28-close
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-28-ara.md](reports/2026-12-25-faz-28-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
 
@@ -51,10 +51,18 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-reaching-linked-records](steps/faz-28/02a-reaching-linked-records.md) | done | cefcbd9 |
 | [02b-counting-linked-records](steps/faz-28/02b-counting-linked-records.md) | done | cf8e54e |
 | [03-public-choices](steps/faz-28/03-public-choices.md) | done | 69b3535 |
-| [04-plain-words](steps/faz-28/04-plain-words.md) | pending | |
+| [04-plain-words](steps/faz-28/04-plain-words.md) | done | 1e8aeba |
 | [05-phase-28-close](steps/faz-28/05-phase-28-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-28/04 — done (1e8aeba)
+
+- What: ui/model/say-error.ts (`sayProblems`, `sayProblem`, `sayIssue`, `sayErrorLine`, `sayNotice`, `sayStored`): words by code, in both languages, with the labels of the app; every screen of people uses them, blocked buttons and the bell too.
+- For the next step: a new platform code needs a rule there, or `plain-words.test.ts` fails; it also scans the screens for raw messages.
+- Run: `pnpm vitest run packages/ui/src/node/plain-words.test.ts`
+- Decision: D-281 (put in words in the browser; server and `render --text` keep `CODE message`).
+- Open: the start bundle is at 262.0 of 265 KB; a hook's message is in one language; emails with notifications still have the server's English titles.
 
 ### faz-28/03 — done (69b3535)
 
@@ -71,14 +79,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm vitest run packages/core/src/data/rollups.test.ts`
 - Decision: D-279 (stored, counted again under a lock, no new version of the counting record, no count over a count).
 - Open: the refusal names the field ('left'), not its label (28/04); the nightly keyboard walk failed once at the phone field, not seen again here, it now tells where it stopped; code that writes a table without the records service must call `recount`.
-
-### faz-28/02a — done (cefcbd9)
-
-- What: spec/linked.ts (`walkPath`, `ObjectDef.linked` resolved by the loader), core/data/linked.ts (`linkedCondition` as SQL, `withLinked` and `covers` for one record); `fetch` over two links in records.ts and form.tsx; the studio offers both (`fetchable`, `linkedCondFields`).
-- For the next step: a check on one record goes through `covers`, never bare `allows`; `rowOf`, `mayUpdate` and `seesHistory` take the database now.
-- Run: `pnpm vitest run packages/core/src/data/linked.test.ts`
-- Decision: D-278 (two links at most, the linked value is never copied, not loaded means no).
-- Open: open screens do not hear when the linked record changes (in the docs); rules of reminders, emails and `keep` stay on one object. 02 was split: counts are 02b.
 
 ## Tried and dropped
 - (none)
