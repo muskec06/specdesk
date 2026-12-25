@@ -178,6 +178,7 @@ const YAML_ONLY: Record<string, string> = {
   'field.attachment.index': 'files are not filtered',
   'field.attachment.computed': 'files are not computed',
   'field.attachment.fetch': 'files are not copied',
+  'field.attachment.live': 'files are not copied',
   'field.attachment.widget': 'a component for files is written with its developer',
   'block.component.props': 'the values a component takes are named by its code',
 };
@@ -316,6 +317,7 @@ describe('text forms in the studio (faz-21/05)', () => {
       'format',
       'sample',
       'fetch',
+      'live',
       'index',
       'widget',
       'readonly',
