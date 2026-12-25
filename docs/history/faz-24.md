@@ -62,3 +62,11 @@
 - Run: `npx vitest run packages/server/src/calendar-feeds.test.ts`
 - Decision: D-257. What may no longer be read empties the calendar; a fault of the server is an error.
 - Open: not tried with the real Google, Outlook or Apple programs.
+
+### faz-24/06 — done (4eaa2b3)
+
+- What exists: eval task `contract-deadline`, results after phase 24 (packages/evals/results/README.md), hint of SD013 for `currency`, steps of Phase 25.
+- For the next step: the import (core data/import.ts, app/import) updates by a key and has a dry run; 25/02 adds the choice of columns and taking back.
+- Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
+- Decision: D-258 (Phase 25, "Moving in").
+- Open: Excel files (25/01) wait for the user's permission for a library used by the tests; code on `wip/04-excel-files`. Captcha, penetration test, a real phone, release answers → user.
