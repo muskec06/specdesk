@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01b-messages-in-the-studio
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-linked-records
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-27-faz-sonu.md](reports/2026-12-25-faz-27-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
 
@@ -47,13 +47,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01a-messages-by-themselves](steps/faz-28/01a-messages-by-themselves.md) | done | 920c5e4 |
-| [01b-messages-in-the-studio](steps/faz-28/01b-messages-in-the-studio.md) | pending | |
+| [01b-messages-in-the-studio](steps/faz-28/01b-messages-in-the-studio.md) | done | 4c6e8e5 |
 | [02-linked-records](steps/faz-28/02-linked-records.md) | pending | |
 | [03-public-choices](steps/faz-28/03-public-choices.md) | pending | |
 | [04-plain-words](steps/faz-28/04-plain-words.md) | pending | |
 | [05-phase-28-close](steps/faz-28/05-phase-28-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-28/01b — done (4c6e8e5)
+
+- What: ui/app/emails-editor.tsx + ui/model/email-editor.ts (`emailsOf`, `emailOps`, `followEmails` on a renamed or removed field); `render --text <dir> /<object>/@1/email/<name>` (`renderEmail`); eval task `booking-email` with a replay, `emails:` checked in builds/training.yaml.
+- For the next step: `addressFields` lists text fields of a record and of those it links to.
+- Run: `pnpm vitest run packages/ui/src/app/access-editor.test.tsx`; `node packages/evals/dist/agent-cli.js prepare booking-email <dir>`
+- Decision: three Haiku runs, all pass (10, 7, 11 calls); the line in `schema` names the kinds of a dated email since.
+- Open: an email over more than one address shows them as one choice in the studio; the other languages are still open.
 
 ### faz-28/01a — done (920c5e4)
 
@@ -71,13 +79,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: Actions → release (dry run on main); `scripts/e2e-release.sh` where Docker is.
 - Decision: D-276.
 - Open: the release decisions and trials outside → user.
-
-### faz-27/05 — done (b616eaf)
-
-- What: a Sonnet and a Haiku subagent built `builds/training.yaml` (one page) from nothing: both 22/22 checks, 113 and 66 calls; both apps looked at in the browser. Numbers: docs/reports/2026-12-25-faz-27-acceptance.md.
-- Fixed on the way: `model/say-error.ts` (forms speak plain EN/TR instead of `DV001 …`), arrows enter a list from the page, `page:home` not twice in the menu, hints for a two-link `fetch` and a linked field in a row rule.
-- Text output and the API keep the codes; only screens say it differently.
-- Open: messages in calendar, Gantt and file fields still show codes; wishes of both models are in the report.
 
 ## Tried and dropped
 - (none)

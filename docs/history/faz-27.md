@@ -40,3 +40,10 @@
 - Fixed: a closed dialog gives the focus back, the print page has a `main` landmark.
 - `pnpm audit --prod`: no known holes; licences by scripts/licenses.mjs.
 - Open: a test by somebody outside, a real screen reader.
+
+### faz-27/05 — done (b616eaf)
+
+- What: a Sonnet and a Haiku subagent built `builds/training.yaml` (one page) from nothing: both 22/22 checks, 113 and 66 calls; both apps looked at in the browser. Numbers: docs/reports/2026-12-25-faz-27-acceptance.md.
+- Fixed on the way: `model/say-error.ts` (forms speak plain EN/TR instead of `DV001 …`), arrows enter a list from the page, `page:home` not twice in the menu, hints for a two-link `fetch` and a linked field in a row rule.
+- Text output and the API keep the codes; only screens say it differently.
+- Open: messages in calendar, Gantt and file fields still show codes; wishes of both models are in the report.
