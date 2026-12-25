@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03a-personal-data
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-25-faz-25-faz-sonu.md](reports/2026-12-25-faz-25-faz-sonu.md)
+**Next step:** 03b-erase-personal-data
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-25-faz-26-ara.md](reports/2026-12-25-faz-26-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
 
 ## Phases
@@ -47,13 +47,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-two-step-sign-in](steps/faz-26/01a-two-step-sign-in.md) | done | 0ff2279 |
 | [01b-two-step-screens](steps/faz-26/01b-two-step-screens.md) | done | 80b2c3c |
 | [02-own-sessions](steps/faz-26/02-own-sessions.md) | done | d6aa7ba |
-| [03a-personal-data](steps/faz-26/03a-personal-data.md) | pending | |
+| [03a-personal-data](steps/faz-26/03a-personal-data.md) | done | 094e97b |
 | [03b-erase-personal-data](steps/faz-26/03b-erase-personal-data.md) | pending | |
 | [04-keeping-times](steps/faz-26/04-keeping-times.md) | pending | |
 | [05-take-everything-out](steps/faz-26/05-take-everything-out.md) | pending | |
 | [06-phase-26-close](steps/faz-26/06-phase-26-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-26/03a — done (094e97b)
+
+- There: `personal: true` on fields (spec, studio, reference); core data/personal.ts (`createPersonalData`: fields, find, takeOut; `personalFields`), server/personal.ts (`/_admin/personal`, `/find`, `/take-out`), ui app/personal.tsx (`/admin/personal`); marks in examples/helpdesk.
+- For the next step: `find` tells where each hit is (`record`, `history`, `comments`, `messages`); `PERSONAL_AUDIT` rows name no person; files of a record: `filesOf`/`fileKey`, see data/trash.ts for all tables that hold a record's texts.
+- Run: `npx vitest run packages/core/src/data/personal.test.ts packages/server/src/personal.test.ts packages/ui/src/app/personal.test.tsx`
+- Decision: D-268.
+- Open: proposals, notifications and emails without a record (reports, invitations) are not searched; 03b has to look at them. purchasing, inventory and quotes have no marks yet.
 
 ### faz-26/02 — done (d6aa7ba)
 
@@ -70,14 +78,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-second-step.mjs` (nightly)
 - Decision: D-266. The sign-in page now starts in the browser's language.
 - Open: not tried with a real authenticator app on a phone (codes checked by a second implementation, the picture by two readers).
-
-### faz-25/06 — done (e7eabd7)
-
-- There: eval task `quote-by-email` and results after phase 25 (packages/evals/results/README.md), lines of `specdesk schema` for the organisation's details and `send`, hint of SD010 for `company.*`, steps of Phase 26; fixed: links to objects made from a sheet appeared before the app knew them.
-- For the next step: sign-in is in core platform (users, sessions) and server/auth.ts; rate limits of the password sign-in are the model for codes.
-- Run: `node packages/evals/dist/agent-cli.js prepare quote-by-email <dir>`
-- Decision: D-265 (Phase 26, "Safe and private").
-- Open: real Excel, a real mail provider, captcha, penetration test, a real phone, release (docs/RELEASE.md) → user.
 
 ## Tried and dropped
 - (none)

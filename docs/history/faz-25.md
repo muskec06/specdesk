@@ -87,3 +87,11 @@
 - Run: `npx vitest run packages/cli/src/send.test.ts packages/ui/src/app/{proposals,studio-coverage}.test.*`
 - Decision: the approver sends as themselves, with their rights and daily limit.
 - Open: a proposal says nothing about an address that changed since it was made; the person reads it.
+
+### faz-25/06 — done (e7eabd7)
+
+- There: eval task `quote-by-email` and results after phase 25 (packages/evals/results/README.md), lines of `specdesk schema` for the organisation's details and `send`, hint of SD010 for `company.*`, steps of Phase 26; fixed: links to objects made from a sheet appeared before the app knew them.
+- For the next step: sign-in is in core platform (users, sessions) and server/auth.ts; rate limits of the password sign-in are the model for codes.
+- Run: `node packages/evals/dist/agent-cli.js prepare quote-by-email <dir>`
+- Decision: D-265 (Phase 26, "Safe and private").
+- Open: real Excel, a real mail provider, captcha, penetration test, a real phone, release (docs/RELEASE.md) → user.
