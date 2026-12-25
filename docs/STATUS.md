@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-keeping-times
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-take-everything-out
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-26-ara.md](reports/2026-12-25-faz-26-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
 
@@ -49,11 +49,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-own-sessions](steps/faz-26/02-own-sessions.md) | done | d6aa7ba |
 | [03a-personal-data](steps/faz-26/03a-personal-data.md) | done | 094e97b |
 | [03b-erase-personal-data](steps/faz-26/03b-erase-personal-data.md) | done | d114589 |
-| [04-keeping-times](steps/faz-26/04-keeping-times.md) | pending | |
+| [04-keeping-times](steps/faz-26/04-keeping-times.md) | done | 6591b61 |
 | [05-take-everything-out](steps/faz-26/05-take-everything-out.md) | pending | |
 | [06-phase-26-close](steps/faz-26/06-phase-26-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-26/04 — done (6591b61)
+
+- There: `keep: { after, for, then: erase|delete, where }` (spec keep.ts `keepCutoff`, SD053), core data/keeping.ts (`createKeeping(db, model, files)` → `list(tenantId)`, `set(who, object, on, rule)`, `run(now)`; `keepingJob`, 03:10 UTC), `sd_core.keeping` (schema 28), `GET|PUT /_admin/keeping[/:object]` (PL046), ui app/keeping.tsx on Personal data, studio keep-editor.tsx, `specdesk admin keeping <app>`.
+- For the next step: `purgeBatch`, `linkedFrom` in data/trash.ts; `eraser.eraseRecord(tenantId, object, id, still)`.
+- Run: `npx vitest run packages/core/src/data/keeping.test.ts` (nightly also on PostgreSQL).
+- Decision: D-270 (an admin turns it on; a changed rule stops). The budget of `specdesk schema` is 4430 now.
+- Open: the list counts with a full scan of the object; deleted records keep an audit line without values.
 
 ### faz-26/03b — done (d114589)
 
@@ -70,14 +78,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/personal.test.ts packages/server/src/personal.test.ts packages/ui/src/app/personal.test.tsx`
 - Decision: D-268.
 - Open: proposals, notifications and emails without a record (reports, invitations) are not searched; 03b has to look at them. purchasing, inventory and quotes have no marks yet.
-
-### faz-26/02 — done (d6aa7ba)
-
-- There: core platform/sessions.ts (`createSessions`: list, end, endOthers, changePassword, events), server/account.ts (`/_auth/account`, `/_auth/sessions`, `/_auth/me/password`, `/_admin/sign-in`), ui app/account.tsx, account-events.tsx, sign-in-rules.tsx; schema 26.
-- For the next step: `signedIn(req, …)` keeps API keys out; `t` from i18n-account.ts holds texts of lazy admin screens; `source.account` pattern in model/source.ts.
-- Run: `npx vitest run packages/server/src/account.test.ts packages/ui/src/app/account.test.tsx`
-- Decision: D-267.
-- Open: the email about a new browser was not tried with a real mail provider.
 
 ## Tried and dropped
 - (none)
