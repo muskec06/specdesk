@@ -11,7 +11,8 @@ import { Avatar, Badge, ErrorState, Spinner, type Tone } from '../components/fee
 import { Checkbox, Input } from '../components/fields.js';
 import { Icon } from '../components/icon.js';
 import { Dialog, DropdownMenu, type MenuItem } from '../components/overlays.js';
-import { t, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { type Lang } from '../i18n.js';
 import { peopleError, peopleView, personHistory, type PersonRow } from '../model/people.js';
 import { roleLabel } from '../model/role-label.js';
 import type { LinkResult, PersonItem } from '../model/source.js';

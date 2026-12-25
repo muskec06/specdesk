@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { DraftsViewModel } from '../model/drafts.js';
 import { formatSize } from '@specdesk/spec/browser';
-import { label, t, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { label, type Lang } from '../i18n.js';
 import type { PublicForm } from '../model/source.js';
 import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';

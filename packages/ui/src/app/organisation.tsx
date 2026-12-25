@@ -6,7 +6,7 @@ import { Navigate } from 'react-router';
 import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { Input, Textarea } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import { ORGANISATION_FIELDS, organisationView } from '../model/organisation.js';
 import { SourceError, type Organisation, type OrganisationText } from '../model/source.js';
 import { useApp } from './context.js';

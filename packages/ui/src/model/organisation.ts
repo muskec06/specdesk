@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The details of the organisation as its admins fill them in (faz-25/04). */
-import { t, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { type Lang } from '../i18n.js';
 import type { Organisation, OrganisationText } from './source.js';
 
 export const ORGANISATION_FIELDS = [

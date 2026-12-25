@@ -113,11 +113,13 @@ export function createKeeping(db: Db, model: SpecModel, files?: FileStore) {
     for (const def of defs) {
       const state = await isOn(db, tenantId, def);
       const due = over(def, tenantId, today, now);
+      // What is due now is among what is due in some days: one pass over the object counts all.
+      const isDue = sql`${dateOf(def)} <= ${keepCutoff(def.keep, today)}::date`;
       const [n] = await db.query<{ due: number; linked: number; ahead: number }>(sql`
-        SELECT (SELECT count(*)::int FROM ${tableOf(def)} d WHERE ${due}) AS due,
-          (SELECT count(*)::int FROM ${tableOf(def)} d WHERE ${due} AND ${linkedOf(def)}) AS linked,
-          (SELECT count(*)::int FROM ${tableOf(def)} d
-            WHERE ${over(def, tenantId, dayAhead(today), now)}) AS ahead`);
+        SELECT count(*) FILTER (WHERE ${isDue})::int AS due,
+          count(*) FILTER (WHERE ${isDue} AND ${linkedOf(def)})::int AS linked,
+          count(*)::int AS ahead
+        FROM ${tableOf(def)} d WHERE ${over(def, tenantId, dayAhead(today), now)}`);
       const rows = await db.query<Doc & { sd_day: string; sd_linked: boolean }>(sql`
         SELECT d.*, (${dateOf(def)})::text AS sd_day, ${linkedOf(def)} AS sd_linked
         FROM ${tableOf(def)} d WHERE ${due} ORDER BY sd_day, d.id LIMIT ${SHOWN}`);

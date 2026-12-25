@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { LANGS, MESSAGES, label, t } from './i18n.js';
+import { MORE_MESSAGES, t } from './i18n-more.js';
+import { LANGS, MESSAGES, label } from './i18n.js';
 import { STUDIO_MESSAGES, t as studioText } from './i18n-studio.js';
 
 describe('i18n', () => {
   it('has every message in every language', () => {
-    for (const all of [MESSAGES, STUDIO_MESSAGES] as Record<string, Record<string, string>>[]) {
+    for (const all of [MESSAGES, MORE_MESSAGES, STUDIO_MESSAGES] as Record<
+      string,
+      Record<string, string>
+    >[]) {
       const keys = Object.keys(all['en']!).sort();
       for (const lang of LANGS) {
         expect(Object.keys(all[lang]!).sort()).toEqual(keys);
         for (const k of keys) expect(all[lang]![k]).not.toBe('');
       }
     }
+    const own = new Set(Object.keys(MESSAGES.en));
+    expect(Object.keys(MORE_MESSAGES.en).filter((k) => own.has(k))).toEqual([]);
     // The app does not carry the studio's texts; the studio knows both.
     expect(Object.keys(MESSAGES.en).filter((k) => k.startsWith('studio.'))).toEqual([]);
     expect(studioText('studio.errors', 'en', { n: 2 })).toBe('2 problems');

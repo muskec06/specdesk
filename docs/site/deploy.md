@@ -100,6 +100,22 @@ DATABASE_URL=postgres://user:password@localhost:5432/empty_db node scripts/load.
 `LOAD_CLIENTS=50,400`, `LOAD_PAUSE` (milliseconds) and `LOAD_SECONDS` change the steps. The nightly
 run of the repository reports the same table.
 
+### How quick single screens are
+
+One person on the same machine, 100 000 tickets with 500 000 entries of history and as many customers
+(measured on 2026-12-25; 95% of the requests were quicker than this):
+
+| Screen | Time |
+| --- | --- |
+| A list, a board, a queue with two sorts | 21–29 ms |
+| A report by category and month | 49 ms |
+| Activity of one record, of all tickets | 7 ms, 9 ms |
+| Search across the app | 40 ms |
+| Keeping times: what would go | 145 ms |
+| Personal data: who is in it (reads everything) | 0.3 s |
+
+`BENCH_APP=helpdesk node scripts/bench.mjs` repeats it.
+
 ## Several processes
 
 Any number of `specdesk serve` processes can share one PostgreSQL database behind a load

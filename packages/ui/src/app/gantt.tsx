@@ -16,7 +16,8 @@ import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { Icon } from '../components/icon.js';
-import { label, t, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { label, type Lang } from '../i18n.js';
 import { daysBetween } from '../model/calendar.js';
 import {
   DAY_PX,

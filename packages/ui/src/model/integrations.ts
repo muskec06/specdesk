@@ -3,7 +3,8 @@
  * The integrations screen (faz-11/03b): shared by the admin page and
  * `render --text /admin/integrations`. It never holds a key's secret.
  */
-import { t, type Lang, type MessageKey } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { type Lang, type MessageKey } from '../i18n.js';
 import type { IntegrationItem } from './source.js';
 
 export interface IntegrationRow {

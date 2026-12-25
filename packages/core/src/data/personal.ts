@@ -128,7 +128,8 @@ export function createPersonalData(db: Db, model: SpecModel) {
           SELECT * FROM (SELECT d.*, d.deleted_at IS NOT NULL AS p_deleted,
             ${inRecord} AS p_record,
             d.id IN (SELECT a.record_id FROM sd_core.audit a, jsonb_each(a.changes) e
-              WHERE ${of} AND e.key = ANY(${personalKeys(def, false)}::text[]) AND ${holds(sql`e.value::text`, like)})
+              WHERE ${of} AND jsonb_exists_any(a.changes, ${personalKeys(def, false)}::text[])
+                AND e.key = ANY(${personalKeys(def, false)}::text[]) AND ${holds(sql`e.value::text`, like)})
               AS p_history,
             d.id IN (SELECT record_id FROM sd_core.comments
               WHERE ${of} AND ${holds(sql`body`, like)}) AS p_comments,

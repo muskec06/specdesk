@@ -2,6 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sql } from '../db/sql.js';
 import { testDb } from '../db/testing.js';
 import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/index.js';
@@ -123,6 +124,18 @@ describe('activity timeline (faz-15/03a)', () => {
     } while (before);
     expect(ids).toEqual(all);
     expect(all.length).toBe(6);
+    // An import writes many events at one moment: no page repeats or skips one.
+    await db.query(sql`UPDATE sd_core.audit SET at = '2026-01-02T03:04:05.123457Z'
+      WHERE object = 'supplier'`);
+    const same: string[] = [];
+    before = undefined;
+    do {
+      const p = await t.object(ctx.bob, 'supplier', { limit: 1, ...(before ? { before } : {}) });
+      same.push(...p.data.map((e) => e.id));
+      before = p.next ?? undefined;
+    } while (before);
+    expect(same).toHaveLength(6);
+    expect(new Set(same)).toEqual(new Set(all));
     await expect(t.object(ctx.bob, 'supplier', { before: 'x' })).rejects.toThrow(/PL023/);
     await expect(t.object(ctx.bob, 'nope')).rejects.toThrow(/DA001/);
   });

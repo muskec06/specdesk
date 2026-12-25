@@ -9,7 +9,7 @@ import { Navigate } from 'react-router';
 import { Button } from '../components/button.js';
 import { Badge, EmptyState, ErrorState, Spinner } from '../components/feedback.js';
 import { Dialog } from '../components/overlays.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import { integrationsView } from '../model/integrations.js';
 import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';

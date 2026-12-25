@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Texts of the account, sign-in and personal data screens (faz-26): loaded with them only. */
-import { MESSAGES as APP, fill, type Lang, type MessageKey as AppKey } from './i18n.js';
+import { t as more, type MoreKey } from './i18n-more.js';
+import { fill, type Lang, type MessageKey as AppKey } from './i18n.js';
 
 const en = {
   'account.title': 'My account',
@@ -329,10 +330,11 @@ export const ACCOUNT_MESSAGES: Record<Lang, Record<AccountKey, string>> = { en, 
 
 /** Message in `lang` with `{name}` placeholders filled. */
 export function t(
-  key: AppKey | AccountKey,
+  key: AppKey | MoreKey | AccountKey,
   lang: Lang = 'en',
   vars: Record<string, string | number> = {},
 ): string {
   const own: Partial<Record<string, string>> = ACCOUNT_MESSAGES[lang];
-  return fill(own[key] ?? APP[lang][key as AppKey], vars);
+  const text = own[key];
+  return text === undefined ? more(key as AppKey | MoreKey, lang, vars) : fill(text, vars);
 }

@@ -7,7 +7,8 @@ import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Icon } from '../components/icon.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
-import { label, t } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { label } from '../i18n.js';
 import {
   addDays,
   loadCalendarView,

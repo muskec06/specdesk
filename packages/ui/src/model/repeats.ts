@@ -8,7 +8,8 @@ import {
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec/browser';
-import { label, t, type Lang } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { label, type Lang } from '../i18n.js';
 import { formatValue } from './format.js';
 import type { DataSource, RepeatInput, RepeatItem } from './source.js';
 import { objectDef, type ViewOptions } from './views.js';

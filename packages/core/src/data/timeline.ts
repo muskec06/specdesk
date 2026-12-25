@@ -151,12 +151,17 @@ export function createTimeline(db: Db, model: SpecModel) {
       Math.max(1, Math.trunc(opts.limit ?? TIMELINE_LIMIT.default) || TIMELINE_LIMIT.default),
       TIMELINE_LIMIT.max,
     );
-    let cursor = sql``;
+    // Each source gives its newest events only (faz-27/02): an object may have a million. `at` comes
+    // once more on its own, because the comparison with two values does not use the index.
+    let before: (at: Sql, id: Sql) => Sql = () => sql``;
     if (opts.before !== undefined) {
       const m = /^(\d{1,20})~([\w:-]{1,80})$/.exec(opts.before);
       if (!m) throw new PlatformError('timeline.before', 'PL023', `bad cursor '${opts.before}'`);
-      cursor = sql` WHERE (ev.us, ev.id) < (${m[1]!}::bigint, ${m[2]!})`;
+      const then = sql`('epoch'::timestamptz + ${m[1]!}::bigint * interval '1 microsecond')`;
+      before = (at, id) => sql` AND ${at} <= ${then} AND (${at}, ${id}) < (${then}, ${m[2]!})`;
     }
+    const newest = (at: Sql, id: Sql) =>
+      sql`${before(at, id)} ORDER BY ${at} DESC, ${id} DESC LIMIT ${limit + 1}`;
     const hidden = hiddenFields(def, ctx.roles);
     const of = (a: string) =>
       sql`${unsafeCol(a)}.tenant_id = ${ctx.tenantId} AND ${unsafeCol(a)}.app = ${app}
@@ -180,43 +185,50 @@ export function createTimeline(db: Db, model: SpecModel) {
       def.comments === false
         ? sql``
         : sql` UNION ALL
-      SELECT c.id::text, c.created_at, c.record_id, 'comment', c.author_id, NULL, NULL::jsonb,
+      (SELECT c.id::text, c.created_at, c.record_id, 'comment', c.author_id, NULL, NULL::jsonb,
         c.body, NULL::uuid, NULL::date, NULL::jsonb
-      FROM sd_core.comments c WHERE ${of('c')} AND c.deleted_at IS NULL`;
+      FROM sd_core.comments c WHERE ${of('c')} AND c.deleted_at IS NULL
+      ${newest(sql`c.created_at`, sql`c.id::text`)})`;
     const rows = await db.query<Row>(sql`
       WITH raw AS (
-        SELECT a.id::text AS id, a.at, a.record_id, a.action AS kind, a.user_id, a.transition,
+        (SELECT a.id::text AS id, a.at, a.record_id, a.action AS kind, a.user_id, a.transition,
           ${changes} AS changes, NULL::text AS body, NULL::uuid AS assignee_id, NULL::date AS due_date,
           NULL::jsonb AS proposal
-        FROM sd_core.audit a WHERE ${of('a')}${comments}
+        FROM sd_core.audit a WHERE ${of('a')} ${newest(sql`a.at`, sql`a.id::text`)})${comments}
         UNION ALL
-        SELECT s.id::text || ':assigned', s.created_at, s.record_id, 'assigned', s.assigned_by,
+        (SELECT s.id::text || ':assigned', s.created_at, s.record_id, 'assigned', s.assigned_by,
           NULL, NULL::jsonb, NULL, s.user_id, s.due_date, NULL::jsonb
         FROM sd_core.assignments s WHERE ${of('s')}
+        ${newest(sql`s.created_at`, sql`(s.id::text || ':assigned')`)})
         UNION ALL
-        SELECT s.id::text || ':done', s.done_at, s.record_id, 'assignment_done', s.done_by,
+        (SELECT s.id::text || ':done', s.done_at, s.record_id, 'assignment_done', s.done_by,
           NULL, NULL::jsonb, NULL, s.user_id, s.due_date, NULL::jsonb
         FROM sd_core.assignments s WHERE ${of('s')} AND s.done_at IS NOT NULL
+        ${newest(sql`s.done_at`, sql`(s.id::text || ':done')`)})
         UNION ALL
-        SELECT s.id::text || ':removed', s.removed_at, s.record_id, 'unassigned', NULL::uuid,
+        (SELECT s.id::text || ':removed', s.removed_at, s.record_id, 'unassigned', NULL::uuid,
           NULL, NULL::jsonb, NULL, s.user_id, s.due_date, NULL::jsonb
         FROM sd_core.assignments s WHERE ${of('s')} AND s.removed_at IS NOT NULL
+        ${newest(sql`s.removed_at`, sql`(s.id::text || ':removed')`)})
         UNION ALL
-        SELECT m.id::text, m.created_at, m.record_id, 'sent', m.user_id, NULL,
+        (SELECT m.id::text, m.created_at, m.record_id, 'sent', m.user_id, NULL,
           jsonb_build_object('to', m.recipients, 'file', m.file_name, 'status', m.status),
           NULL, NULL::uuid, NULL::date, NULL::jsonb
         FROM sd_core.sendings m
           WHERE ${of('m')}${history ? sql` AND ${history(sql`m.record_id`)}` : sql``}
+        ${newest(sql`m.created_at`, sql`m.id::text`)})
         UNION ALL
-        SELECT p.id::text || ':proposed', p.created_at, coalesce(p.record_id, p.result_id),
+        (SELECT p.id::text || ':proposed', p.created_at, coalesce(p.record_id, p.result_id),
           'proposed', p.proposed_by, p.transition, NULL::jsonb, NULL, NULL::uuid, NULL::date,
           ${proposalJson}
         FROM sd_core.proposals p WHERE ${ofProposal}
+        ${newest(sql`p.created_at`, sql`(p.id::text || ':proposed')`)})
         UNION ALL
-        SELECT p.id::text || ':' || p.status, p.decided_at, coalesce(p.record_id, p.result_id),
+        (SELECT p.id::text || ':' || p.status, p.decided_at, coalesce(p.record_id, p.result_id),
           'proposal_' || p.status, p.decided_by, p.transition, NULL::jsonb, NULL, NULL::uuid,
           NULL::date, ${proposalJson}
         FROM sd_core.proposals p WHERE ${ofProposal} AND p.decided_at IS NOT NULL
+        ${newest(sql`p.decided_at`, sql`(p.id::text || ':' || p.status)`)})
       ), ev AS (
         SELECT raw.*, (extract(epoch FROM raw.at) * 1000000)::bigint AS us FROM raw
       )
@@ -231,7 +243,7 @@ export function createTimeline(db: Db, model: SpecModel) {
       LEFT JOIN sd_core.audit x ON x.id = CASE
         WHEN ev.kind IN ('insert', 'update', 'delete', 'transition', 'approval') THEN ev.id::uuid END
       LEFT JOIN sd_core.users b ON b.id = x.behalf_of
-      LEFT JOIN sd_core.imports i ON i.id = x.import_id${cursor}
+      LEFT JOIN sd_core.imports i ON i.id = x.import_id
       ORDER BY ev.us DESC, ev.id DESC LIMIT ${limit + 1}`);
     const seen = modelFor(model, ctx.roles).objects.find((o) => o.name === def.name)!;
     const more = rows.length > limit;

@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { Button } from '../components/button.js';
 import { ErrorState } from '../components/feedback.js';
 import { Dialog } from '../components/overlays.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import { draftsView } from '../model/drafts.js';
 import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';

@@ -3,7 +3,8 @@
  * The people screen (faz-20/02b): shared by the admin page and `render --text /admin/people`.
  * It never holds a password or the secret of a link.
  */
-import { t, type Lang, type MessageKey } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { type Lang, type MessageKey } from '../i18n.js';
 import { roleLabel } from './role-label.js';
 import { SourceError, type AuditEntry, type PeopleData, type PersonItem } from './source.js';
 

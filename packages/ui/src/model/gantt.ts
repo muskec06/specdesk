@@ -8,7 +8,8 @@ import {
   type GanttViewDef,
   type SpecModel,
 } from '@specdesk/spec/browser';
-import { label, t } from '../i18n.js';
+import { t } from '../i18n-more.js';
+import { label } from '../i18n.js';
 import {
   addDays,
   dayOf,
