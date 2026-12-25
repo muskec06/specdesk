@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03b-names-in-lists
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03c-lists-in-groups
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-29-ara.md](reports/2026-12-25-faz-29-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28
 
@@ -51,12 +51,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-rules-in-the-studio](steps/faz-29/01b-rules-in-the-studio.md) | done | bcb5b7e |
 | [02-copies-that-follow](steps/faz-29/02-copies-that-follow.md) | done | 1150e45 |
 | [03a-values-over-links](steps/faz-29/03a-values-over-links.md) | done | b5d483b |
-| [03b-names-in-lists](steps/faz-29/03b-names-in-lists.md) | pending | |
+| [03b-names-in-lists](steps/faz-29/03b-names-in-lists.md) | done | f893501 |
 | [03c-lists-in-groups](steps/faz-29/03c-lists-in-groups.md) | pending | |
 | [04-loose-ends](steps/faz-29/04-loose-ends.md) | pending | |
 | [05-phase-29-close](steps/faz-29/05-phase-29-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-29/03b — done (f893501)
+
+- What: `farRefs` for list, tree and related columns, cards and calendar `show`; `fieldAt`, `loadShown` (ui model/views.ts); `readFar` (core data/far.ts), `rowTexts` (export.ts, for the calendar address); `parseAggregate(…, objects)` for charts; emails over two links.
+- For the next step: `loadShown(source, model, def, docs, names) → {rows, titles}`; `joinFar` groups in the database; report group checks in spec views.ts.
+- Run: `npx vitest run packages/ui/src/node/far.test.ts packages/spec/src/far.test.ts`
+- Decision: D-286. Split: lists in groups and values over links on forms are 03c. Both acceptance apps pass `check` without the copies; the one booking form only lost two fields until 03c.
+- Open: `FormEditor` is lazy now (studio 96.1 of 100 KB). An open list does not refresh when a record behind a link changes, as with link titles before. `docs/DECISIONS.md` is long past its 60 lines.
 
 ### faz-29/03a — done (d3b5668)
 
@@ -74,15 +82,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/copies.test.ts`
 - Decision: D-284. 10,001 bookings follow in 1.4 s. Haiku: 2 of 3 passed, all three told name and price apart; Sonnet's training app runs without its three copy hooks.
 - Open: a locked record keeps an old name in its copy (wanted); none in table rows; start bundle 262.9 of 265, studio 99.4 of 100 KB.
-
-### faz-29/01b — done (bcb5b7e)
-
-- What: "Rules between fields" on the object's page (ui/app/checks-editor.tsx, ui/model/check-editor.ts: `rulesOf`, `ruleOps`, `followRules`); `POST /_studio/broken` counts for the own organisation (`countBrokenChecks` with object, tenantId, max 20,000); `render --text /studio/object/<name>` lists the rules.
-- Next uses: `followRules(rules, ops)` as a pattern for what follows a renamed field.
-- Run: `npx vitest run packages/ui/src/app/checks-editor.test.tsx`
-- Fixed on the way: every text box of the studio showed its old value after an edit (`version` of studio-draft.tsx changed before the text did). A check box turns when the edit is checked, not at the click, as before.
-- Decision: "from sheets" is a part of its own (lazy), for the studio budget: 99.4 of 100 KB.
-- Open: formulas of computed fields do not follow a renamed field yet; the check says where.
 
 ## Tried and dropped
 - (none)
