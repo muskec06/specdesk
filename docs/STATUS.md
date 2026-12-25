@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03a-app-from-a-sheet
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-own-organisation
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-25-ara.md](reports/2026-12-25-faz-25-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
 
@@ -47,13 +47,29 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-excel-reports](steps/faz-25/01b-excel-reports.md) | done | 290910c |
 | [02a-chosen-columns](steps/faz-25/02a-chosen-columns.md) | done | c0a17fa |
 | [02b-taking-an-import-back](steps/faz-25/02b-taking-an-import-back.md) | done | e3fe0f7 |
-| [03a-app-from-a-sheet](steps/faz-25/03a-app-from-a-sheet.md) | pending | |
-| [03b-from-a-sheet-in-the-studio](steps/faz-25/03b-from-a-sheet-in-the-studio.md) | pending | |
+| [03a-app-from-a-sheet](steps/faz-25/03a-app-from-a-sheet.md) | done | a7d6d05 |
+| [03b-from-a-sheet-in-the-studio](steps/faz-25/03b-from-a-sheet-in-the-studio.md) | done | a7d6d05 |
 | [04-own-organisation](steps/faz-25/04-own-organisation.md) | pending | |
 | [05-send-to-outside](steps/faz-25/05-send-to-outside.md) | pending | |
 | [06-phase-25-close](steps/faz-25/06-phase-25-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-25/03b — done (a7d6d05)
+
+- There: `/_studio/propose` and `/_studio/objects` (all or nothing), `ui/app/from-sheet.tsx`, `ui/model/sheet-objects.ts` (`draftObjects`, `sheetSpecs`): files → proposal to correct → spec files → rows imported. The tutorial test now also writes the `csv` blocks of docs/site/first-app.md.
+- For the next step: `readImport` (ui/app/read-import.ts) reads files for the import window and the studio.
+- Run: `npx vitest run packages/cli/src/studio.test.ts packages/ui/src/e2e/studio.test.tsx`
+- Decision: rows come in only after the person applied the migration; a workbook gives one object per sheet.
+- Open: workbooks with several sheets cannot be scaffolded through MCP under one object name.
+
+### faz-25/03a — done (a7d6d05)
+
+- There: `core/data/propose.ts` (`proposeObjects(tables, known)`: types, options, required, unique, links), `core/data/cells.ts` (reading numbers and days, shared with the import), `cli/scaffold-sheet.ts` (`scaffold app|object --from`, `--dry-run`); MCP `scaffold` with `from`, `data import --sheet`; eval task `app-from-sheets`.
+- For the next step: `proposeObjects`, `writeObjects` (undo when something fails).
+- Run: `npx vitest run packages/core/src/data/propose.test.ts packages/cli/src/scaffold-sheet.test.ts`
+- Decision: D-262 (fixed rules in core, doubtful columns stay text, agents name only files in the app's folder).
+- Open: a second column with the same header is left out and its rows cannot be imported until it is renamed; the CLI and MCP take no chosen columns; not tried with a file made by real Excel.
 
 ### faz-25/01b — done (290910c)
 
@@ -61,22 +77,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - For the next step: messages of the outbox can carry a file (`file`, `file_name`; `MailMessage.attachments`), 05 needs that for the PDF.
 - Run: `npx vitest run packages/cli/src/report-mails.test.ts packages/ui/src/app/report.test.tsx`
 - Open: charts are not in the file, only the numbers.
-
-### faz-25/01a — done (925915e)
-
-- What exists: core/src/xlsx (`readXlsx`, `xlsxBuffer`, zip with limits), `exportXlsx`, `importFile` (text or Buffer); `?format=xlsx`, `_import` with an .xlsx body or `{ xlsx: base64 }`; list menu "Export", the import window takes both kinds; `data export --format xlsx --out`.
-- For the next step: `readXlsx` gives rows as `CsvRow` with `numbers`; one sheet of plain values.
-- Run: `npx vitest run packages/core/src/xlsx packages/core/src/data/import.test.ts packages/server/src/export.test.ts`
-- Decision: D-261 (own code, `@e965/xlsx` in tests only); IM008 and DA022.
-- Open: not tried in real Excel; list export and `_import` are not in the OpenAPI description.
-
-### faz-25/02b — done (e3fe0f7)
-
-- What exists: core data/imports.ts (`startImport`, `finishImport`, `createImports` with `list` and `undo`), table `sd_core.imports`, `audit.import_id` (schema 21), `Ctx.import`; routes `/<object>/_imports` and `…/_undo`; app/import-list.tsx in the import window; the activity names the file.
-- For the next step: `importRows` takes `file`, the name in the list; Excel files go through the same function.
-- Run: `npx vitest run packages/core/src/data/import.test.ts packages/server/src/export.test.ts`
-- Decision: D-260. DA021 is taken; Excel uses DA022.
-- Open: records of other objects that a hook made during the import stay; hooks run again when it is taken back.
 
 ## Tried and dropped
 - (none)
