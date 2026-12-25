@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Phase 27 (ready for 0.3):
+
+- Restoring a backup reads it in parts: 400 000 rows take about 200 MB of memory instead of 825 MB. The
+  temporary folder needs room for the unpacked rows.
+
 Phase 15 (collaboration), after 0.2.0.
 
 - Comments on records with `@email` mentions (`/api/v1/<object>/<id>/_comments`); an object

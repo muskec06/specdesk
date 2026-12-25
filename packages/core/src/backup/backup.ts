@@ -6,6 +6,9 @@
  * PostgreSQL's own text form of every value.
  */
 import { createReadStream, createWriteStream } from 'node:fs';
+import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -269,40 +272,88 @@ export async function restoreDb(
   }
   await applyMigration(db, physical, { model });
 
-  // Read the backup; rows are grouped by table in the file.
-  const data = new Map<string, string[]>();
-  const files: [string, string][] = [];
-  let table: string | undefined;
+  // The rows may be more than the memory holds, and a table must wait for those it links to: they go
+  // to a file per table first.
+  const dir = await mkdtemp(join(tmpdir(), 'specdesk-restore-'));
+  try {
+    return await fill(db, model, file, lines, header, dir, opts.files);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** Rows of a table in the spool, some at a time. */
+async function* spooled(path: string): AsyncGenerator<string[]> {
+  let rows: string[] = [];
+  let size = 0;
+  for await (const line of createInterface({
+    input: createReadStream(path, 'utf8'),
+    crlfDelay: Infinity,
+  })) {
+    rows.push(line);
+    size += line.length;
+    if (rows.length < 500 && size < 4_000_000) continue;
+    yield rows;
+    rows = [];
+    size = 0;
+  }
+  if (rows.length) yield rows;
+}
+
+async function fill(
+  db: Db,
+  model: SpecModel,
+  file: string,
+  lines: AsyncIterable<string>,
+  header: BackupHeader,
+  dir: string,
+  files: FileStore | undefined,
+): Promise<RestoreResult> {
+  const physical = toPhysical(model);
+  const data = new Map<string, string>();
+  let path: string | undefined;
+  let text = '';
+  const flush = async () => {
+    if (path && text) await appendFile(path, text, { mode: 0o600 });
+    text = '';
+  };
   let end: BackupSummary | undefined;
+  let hasFiles = false;
   for await (const line of lines) {
     if (line.startsWith('{"table":')) {
-      table = (JSON.parse(line) as { table: string }).table;
+      await flush();
+      let table = (JSON.parse(line) as { table: string }).table;
       if (table.startsWith(`${header.schema}.`))
         table = `${physical.schema}.${table.slice(header.schema.length + 1)}`;
-      data.set(table, []);
-    } else if (line.startsWith('{"file":')) {
-      const f = JSON.parse(line) as { file: string; data: string };
-      files.push([f.file, f.data]);
-    } else if (line.startsWith('{"end":')) {
-      end = JSON.parse(line) as BackupSummary;
-    } else if (table) data.get(table)!.push(line);
+      const spool = join(dir, String(data.size));
+      await writeFile(spool, '', { mode: 0o600 });
+      data.set(table, spool);
+      path = spool;
+    } else if (line.startsWith('{"file":')) hasFiles = true;
+    else if (line.startsWith('{"end":')) end = JSON.parse(line) as BackupSummary;
+    else if (path) {
+      text += `${line}\n`;
+      if (text.length > 1_000_000) await flush();
+    }
   }
+  await flush();
   if (!end) throw new BackupError('BK005', 'backup is cut short (no end line); nothing restored');
 
   const existing = new Set(await tablesOf(db, ['sd_core', physical.schema]));
   const dropped: string[] = [];
-  const tenants = (data.get('sd_core.tenants') ?? []).map(
-    (j) => (JSON.parse(j) as { id: string }).id,
-  );
+  const tenants: string[] = [];
+  const named = data.get('sd_core.tenants');
+  if (named)
+    for await (const rows of spooled(named))
+      tenants.push(...rows.map((j) => (JSON.parse(j) as { id: string }).id));
   const result: RestoreResult = { header, tenants, tables: 0, rows: 0, files: 0, dropped };
   await db.transaction(async (tx) => {
     for (const t of await insertOrder(
       tx,
       [...data.keys()].filter((t) => existing.has(t)),
     )) {
-      const rows = data.get(t)!;
       result.tables++;
-      if (!rows.length) continue;
+      let list: string | undefined;
       const [s, n] = t.split('.') as [string, string];
       const cols = new Set(
         (
@@ -311,28 +362,32 @@ export async function restoreDb(
             WHERE table_schema = ${s} AND table_name = ${n}`)
         ).map((r) => r.c),
       );
-      const keys = Object.keys(JSON.parse(rows[0]!) as object);
-      for (const k of keys) if (!cols.has(k)) dropped.push(`${t}.${k}`);
-      const list = keys
-        .filter((k) => cols.has(k))
-        .map((k) => ident(k).quoted)
-        .join(', ');
-      for (let i = 0; i < rows.length; i += 500) {
-        const chunk = `[${rows.slice(i, i + 500).join(',')}]`;
+      for await (const rows of spooled(data.get(t)!)) {
+        if (list === undefined) {
+          const keys = Object.keys(JSON.parse(rows[0]!) as object);
+          for (const k of keys) if (!cols.has(k)) dropped.push(`${t}.${k}`);
+          list = keys
+            .filter((k) => cols.has(k))
+            .map((k) => ident(k).quoted)
+            .join(', ');
+        }
         await tx.query({
           text: `INSERT INTO ${qualified(t)} (${list}) SELECT ${list} FROM json_populate_recordset(NULL::${qualified(t)}, $1::json)`,
-          values: [chunk],
+          values: [`[${rows.join(',')}]`],
         });
+        result.rows += rows.length;
       }
-      result.rows += rows.length;
     }
     for (const t of data.keys()) if (!existing.has(t)) dropped.push(t);
   });
   if (!data.has(SERIES)) await countAgain(db, model);
-  if (opts.files) {
-    for (const [key, b64] of files)
-      await opts.files.put(key, new Uint8Array(Buffer.from(b64, 'base64')));
-    result.files = files.length;
-  }
+  if (files && hasFiles)
+    // Read once more, so that one file at a time is in memory.
+    for await (const line of readLines(file)) {
+      if (!line.startsWith('{"file":')) continue;
+      const f = JSON.parse(line) as { file: string; data: string };
+      await files.put(f.file, new Uint8Array(Buffer.from(f.data, 'base64')));
+      result.files++;
+    }
   return result;
 }

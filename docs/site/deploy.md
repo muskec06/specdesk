@@ -199,7 +199,9 @@ and uploads to 1 MB (`AP006`). Nothing a visitor does survives a reset or a rest
   own disk does not survive losing that disk.
 - **Restore:** `specdesk admin restore <app-dir> app.sdbackup` into an empty database:
   it migrates to the current spec, then inserts the rows (columns the spec dropped are
-  listed and skipped) and the files, in one transaction. A database with tenants is refused (BK004).
+  listed and skipped) in one transaction, then the files. The rows go through temporary files in the
+  system's temporary folder (`TMPDIR`), about as large as the unpacked backup, and are deleted at the
+  end; 400 000 rows need about 200 MB of memory. A database with tenants is refused (BK004).
 - **Upgrades:** see [Upgrading](#upgrading) below.
 
 ```bash
@@ -270,5 +272,10 @@ official images) and lists them as `search index: …`. The database user needs 
 database for it; if the extension cannot be added, the output says so and search works without it,
 reading every row. An index costs a little on each write (about 0.03 ms per record).
 
-A database written by the Phase 8 build (platform schema 1) is kept as a test fixture and
-upgraded to the current schema on every test run.
+**When something goes wrong after an upgrade:** stop the new release, make an empty database, restore
+the backup of step 2 with the old release and start it again. What was entered after the upgrade is
+only in the new database. The old release refuses the upgraded database (`PL010`) and leaves it as it is.
+
+A database of the Phase 8 build (platform schema 1) and one of 0.2.0 with its backup are kept as test
+fixtures. Every test run upgrades them, on PGlite and nightly on PostgreSQL, and compares each value of
+each row before and after. `scripts/release-fixture.mjs` writes such a fixture with any built release.

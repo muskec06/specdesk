@@ -31,6 +31,7 @@ import {
   PLATFORM_CODES,
   QUERY_CODES,
   VALIDATION_CODES,
+  NewerDatabaseError,
 } from '@specdesk/core';
 
 export { createMcpServer, type McpOptions } from './mcp.js';
@@ -115,6 +116,16 @@ export const version = cliVersion;
 
 /** Runs the CLI with the given arguments (without node and script path). */
 export async function run(argv: readonly string[]): Promise<CliResult> {
+  try {
+    return await dispatch(argv);
+  } catch (e) {
+    // Any command may meet a database of a newer release: a message, not a stack.
+    if (e instanceof NewerDatabaseError) return { code: 1, stdout: '', stderr: e.message };
+    throw e;
+  }
+}
+
+async function dispatch(argv: readonly string[]): Promise<CliResult> {
   const [cmd, ...rest] = argv;
   switch (cmd) {
     case '--version':

@@ -65,6 +65,21 @@ describe('specdesk db', () => {
   });
 });
 
+describe('a database of a newer release', () => {
+  it('is left alone with a short message', async () => {
+    const data = join(mkdtempSync(join(tmpdir(), 'specdesk-newer-')), 'pg');
+    const db = await createPgliteDb(data);
+    await db.exec(`CREATE SCHEMA sd_core; CREATE TABLE sd_core.meta (key text PRIMARY KEY, value text);
+      INSERT INTO sd_core.meta VALUES ('platform_schema', '999')`);
+    await db.close();
+    const r = await run(['db', 'apply', EXAMPLE, '--pglite', data]);
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(
+      /^database:sd_core\.meta PL010 platform schema 999 is newer[^\n]*\n {2}hint: /,
+    );
+  }, 30_000);
+});
+
 describe('specdesk upgrade --check', () => {
   it('reports what upgrading a Phase 8 database would change, then nothing', async () => {
     const data = join(mkdtempSync(join(tmpdir(), 'specdesk-upgrade-')), 'pg');
