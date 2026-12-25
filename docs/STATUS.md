@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02b-counting-linked-records
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-25-faz-27-faz-sonu.md](reports/2026-12-25-faz-27-faz-sonu.md)
+**Next step:** 03-public-choices
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-25-faz-28-ara.md](reports/2026-12-25-faz-28-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
 
 ## Phases
@@ -49,12 +49,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-messages-by-themselves](steps/faz-28/01a-messages-by-themselves.md) | done | 920c5e4 |
 | [01b-messages-in-the-studio](steps/faz-28/01b-messages-in-the-studio.md) | done | 4c6e8e5 |
 | [02a-reaching-linked-records](steps/faz-28/02a-reaching-linked-records.md) | done | cefcbd9 |
-| [02b-counting-linked-records](steps/faz-28/02b-counting-linked-records.md) | pending | |
+| [02b-counting-linked-records](steps/faz-28/02b-counting-linked-records.md) | done | cf8e54e |
 | [03-public-choices](steps/faz-28/03-public-choices.md) | pending | |
 | [04-plain-words](steps/faz-28/04-plain-words.md) | pending | |
 | [05-phase-28-close](steps/faz-28/05-phase-28-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-28/02b — done (cf8e54e)
+
+- What: spec/rollup.ts (`Field.rollup`, `rollupsOver`, SD055), core/data/rollups.ts (`recount` after each write, `recountRecords` locks and counts, `countsOf` for the migration, DV028, MG012); live action `recount`; studio `countable`, `countOps`; eval task `seats-left`.
+- For the next step: a public form that books a place goes through the same limit; its refusal is DV028 at the link field.
+- Run: `pnpm vitest run packages/core/src/data/rollups.test.ts`
+- Decision: D-279 (stored, counted again under a lock, no new version of the counting record, no count over a count).
+- Open: the refusal names the field ('left'), not its label (28/04); the nightly keyboard walk failed once at the phone field, not seen again here, it now tells where it stopped; code that writes a table without the records service must call `recount`.
 
 ### faz-28/02a — done (cefcbd9)
 
@@ -71,15 +79,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm vitest run packages/ui/src/app/access-editor.test.tsx`; `node packages/evals/dist/agent-cli.js prepare booking-email <dir>`
 - Decision: three Haiku runs, all pass (10, 7, 11 calls); the line in `schema` names the kinds of a dated email since.
 - Open: an email over more than one address shows them as one choice in the studio; the other languages are still open.
-
-### faz-28/01a — done (920c5e4)
-
-- What: `emails` on an object (spec/emails.ts, email-check.ts, SD054); core/notify/emails.ts (`queueEmails` in the write, `writeDueEmails` in the mail loop, `createEmailRules`); cli/emails.ts `emailWriter`; `/admin/emails`; schema 31; `EMAILS_PER_HOUR`.
-- For the next step: `fillMessage` (ui/model/send.ts) writes a text for a record; `emailRefs`; `object.emails` is in PLANNED of studio-coverage.test.ts; reminders-editor.tsx is the model for the editor.
-- Run: `pnpm vitest run packages/cli/src/emails.test.ts packages/core/src/notify/emails.test.ts`
-- Decision: D-277 (an admin turns each on, a changed one stops, 100 an hour, the others wait).
-- Open: emails go in the app's first language only; on a public form `on: create` writes to any address typed there (said in the docs).
-- Nightly: red twice, only the bench of the list of keeping times (209–238 ms, target 200) on runners where every measure was about 1.5 times slower; the version before and this one measure the same side by side (148 and 146 ms). That measure has little room: make it quicker in 28/05 if it stays red.
 
 ## Tried and dropped
 - (none)
