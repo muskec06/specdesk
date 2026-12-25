@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-25-close
-**Report counter:** 5 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-25-faz-25-ara.md](reports/2026-12-25-faz-25-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
+**Next step:** 01-two-step-sign-in
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-25-faz-25-faz-sonu.md](reports/2026-12-25-faz-25-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
 
 ## Phases
 
@@ -37,24 +37,29 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 22 | Time and structure | done |
 | 23 | Money and routine | done |
 | 24 | Deadlines and approvals | done |
-| 25 | Moving in | active |
+| 25 | Moving in | done |
+| 26 | Safe and private | active |
 
-## Phase 25 — Moving in
+## Phase 26 — Safe and private
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01a-excel-files](steps/faz-25/01a-excel-files.md) | done | 925915e |
-| [01b-excel-reports](steps/faz-25/01b-excel-reports.md) | done | 290910c |
-| [02a-chosen-columns](steps/faz-25/02a-chosen-columns.md) | done | c0a17fa |
-| [02b-taking-an-import-back](steps/faz-25/02b-taking-an-import-back.md) | done | e3fe0f7 |
-| [03a-app-from-a-sheet](steps/faz-25/03a-app-from-a-sheet.md) | done | a7d6d05 |
-| [03b-from-a-sheet-in-the-studio](steps/faz-25/03b-from-a-sheet-in-the-studio.md) | done | a7d6d05 |
-| [04-own-organisation](steps/faz-25/04-own-organisation.md) | done | 38fdcfa |
-| [05a-send-to-outside](steps/faz-25/05a-send-to-outside.md) | done | b381df5 |
-| [05b-propose-a-message](steps/faz-25/05b-propose-a-message.md) | done | b381df5 |
-| [06-phase-25-close](steps/faz-25/06-phase-25-close.md) | pending | |
+| [01-two-step-sign-in](steps/faz-26/01-two-step-sign-in.md) | pending | |
+| [02-own-sessions](steps/faz-26/02-own-sessions.md) | pending | |
+| [03-personal-data](steps/faz-26/03-personal-data.md) | pending | |
+| [04-keeping-times](steps/faz-26/04-keeping-times.md) | pending | |
+| [05-take-everything-out](steps/faz-26/05-take-everything-out.md) | pending | |
+| [06-phase-26-close](steps/faz-26/06-phase-26-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-25/06 — done (e7eabd7)
+
+- There: eval task `quote-by-email` and results after phase 25 (packages/evals/results/README.md), lines of `specdesk schema` for the organisation's details and `send`, hint of SD010 for `company.*`, steps of Phase 26; fixed: links to objects made from a sheet appeared before the app knew them.
+- For the next step: sign-in is in core platform (users, sessions) and server/auth.ts; rate limits of the password sign-in are the model for codes.
+- Run: `node packages/evals/dist/agent-cli.js prepare quote-by-email <dir>`
+- Decision: D-265 (Phase 26, "Safe and private").
+- Open: real Excel, a real mail provider, captcha, penetration test, a real phone, release (docs/RELEASE.md) → user.
 
 ### faz-25/05b — done (b381df5)
 
@@ -71,14 +76,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/send.test.ts packages/ui/src/app/send.test.tsx`
 - Decision: D-264 (a signed-in person who read it; 5 addresses, 50 messages a day; API keys cannot).
 - Open: a transition with `send` runs before the window: closing it leaves the state changed; not tried with a real mail provider.
-
-### faz-25/04 — done (38fdcfa)
-
-- There: `core/platform/organisation.ts` (`createOrganisations`: get, save, setLogo, logo; `pictureOf` judges a picture by its bytes), `server/organisation.ts` (`/_organisation`, `/_organisation/logo`), `/admin/organisation` (`ui/app/organisation.tsx`); `loadPrintView` puts it on prints, `pdf.ts` on PDFs, `drainOutbox` under emails. Platform schema 23.
-- For the next step: `{company.<key>}` in texts (`spec/company-text.ts`), `source.organisation()`, email attachments with `cid`.
-- Run: `npx vitest run packages/ui/src/node/organisation.test.ts packages/ui/src/app/organisation.test.tsx`
-- Decision: D-263 (data of the tenant, replaces `company` of app.yaml as a whole, PNG or JPEG only).
-- Open: prints carry the details of today, also for old records; the name of a tenant with SSO is changed here too.
 
 ## Tried and dropped
 - (none)

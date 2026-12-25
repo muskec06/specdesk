@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 25 — Taşınma (Excel dosyaları, sütun eşlemeli ve geri alınabilir içe aktarma, tablodan uygulama, kurumun kendi bilgileri, kaydı dışarı gönderme).
+Faz 26 — Güvenli ve kişisel (iki adımlı giriş, kendi oturumları, kişisel verinin bulunması ve silinmesi, saklama süreleri, her şeyi dışarı alma).

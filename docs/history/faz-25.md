@@ -1,4 +1,21 @@
-# faz-25: handoff notes
+# Phase 25 — Moving in (history)
+
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01a-excel-files](../steps/faz-25/01a-excel-files.md) | done | 925915e |
+| [01b-excel-reports](../steps/faz-25/01b-excel-reports.md) | done | 290910c |
+| [02a-chosen-columns](../steps/faz-25/02a-chosen-columns.md) | done | c0a17fa |
+| [02b-taking-an-import-back](../steps/faz-25/02b-taking-an-import-back.md) | done | e3fe0f7 |
+| [03a-app-from-a-sheet](../steps/faz-25/03a-app-from-a-sheet.md) | done | a7d6d05 |
+| [03b-from-a-sheet-in-the-studio](../steps/faz-25/03b-from-a-sheet-in-the-studio.md) | done | a7d6d05 |
+| [04-own-organisation](../steps/faz-25/04-own-organisation.md) | done | 38fdcfa |
+| [05a-send-to-outside](../steps/faz-25/05a-send-to-outside.md) | done | b381df5 |
+| [05b-propose-a-message](../steps/faz-25/05b-propose-a-message.md) | done | b381df5 |
+| [06-phase-25-close](../steps/faz-25/06-phase-25-close.md) | done | e7eabd7 |
+
+## Handoff notes
 
 ### faz-25/02a — done (c0a17fa)
 
@@ -46,3 +63,11 @@
 - Run: `npx vitest run packages/cli/src/studio.test.ts packages/ui/src/e2e/studio.test.tsx`
 - Decision: rows come in only after the person applied the migration; a workbook gives one object per sheet.
 - Open: workbooks with several sheets cannot be scaffolded through MCP under one object name.
+
+### faz-25/04 — done (38fdcfa)
+
+- There: `core/platform/organisation.ts` (`createOrganisations`: get, save, setLogo, logo; `pictureOf` judges a picture by its bytes), `server/organisation.ts` (`/_organisation`, `/_organisation/logo`), `/admin/organisation` (`ui/app/organisation.tsx`); `loadPrintView` puts it on prints, `pdf.ts` on PDFs, `drainOutbox` under emails. Platform schema 23.
+- For the next step: `{company.<key>}` in texts (`spec/company-text.ts`), `source.organisation()`, email attachments with `cid`.
+- Run: `npx vitest run packages/ui/src/node/organisation.test.ts packages/ui/src/app/organisation.test.tsx`
+- Decision: D-263 (data of the tenant, replaces `company` of app.yaml as a whole, PNG or JPEG only).
+- Open: prints carry the details of today, also for old records; the name of a tenant with SSO is changed here too.
