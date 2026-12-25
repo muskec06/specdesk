@@ -28,6 +28,7 @@ import {
   createNotifier,
   ADMIN_ROLE,
   createOrganisations,
+  createSendings,
   createPeople,
   createRepeats,
   createReportMails,
@@ -99,6 +100,7 @@ import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { organisationRoutes } from './organisation.js';
 import { peopleRoutes } from './people.js';
 import { repeatRoutes } from './repeats.js';
+import { sendingRoutes } from './sendings.js';
 import { reportMailRoutes } from './report-mails.js';
 import { DEMO_MAX_UPLOAD, demoRoutes, type DemoOptions } from './demo.js';
 
@@ -374,6 +376,9 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         ...(opts.files ? { files: opts.files } : {}),
       }),
     comments: (tx) => createComments(tx, model, { notifier }),
+    ...(opts.emailOutbox && opts.pdf
+      ? { sendings: (tx: Db) => createSendings(tx, model, opts.pdf!) }
+      : {}),
     notifier,
   });
   const timeline = createTimeline(db, model);
@@ -1108,6 +1113,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         };
         api.get('/:object/:id/pdf', printPdf);
         api.get('/:object/:id/pdf/:view', printPdf);
+        if (opts.emailOutbox) sendingRoutes(api, createSendings(db, model, pdf));
       }
 
       const writing = (tx: Db) =>
@@ -1395,6 +1401,9 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         data: await proposals.get(req.ctx, req.params.proposal),
       }));
       api.post<{ Params: { proposal: string } }>('/_proposals/:proposal/approve', async (req) => {
+        // What leaves by email needs a signed-in person (D-264).
+        if ((await proposals.get(req.ctx, req.params.proposal)).operation === 'send')
+          signedIn(req, 'send', 'what leaves by email');
         const r = await proposals.approve(req.ctx, req.params.proposal);
         return { data: r.proposal };
       });

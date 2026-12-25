@@ -90,6 +90,8 @@ export interface Transition {
   require: string[];
   /** How many people must agree: '', a number or `each` role; `when` limits it (D-254). */
   approvals: { need: string; when: string };
+  /** Print view to email once it ran; '' when none (faz-25/05b). */
+  send: string;
   /** Fields it writes, with their expressions. */
   set: { field: string; value: string }[];
   line: number;
@@ -159,6 +161,7 @@ export function workflowOf(
         approvals: isMap(many)
           ? { need: text(many.get('need', true)), when: text(many.get('if', true)) }
           : { need: text(many), when: '' },
+        send: text(v.get('send', true)),
         set: isMap(sets)
           ? sets.items.map((x) => ({ field: text(x.key), value: text(x.value) }))
           : [],
@@ -194,6 +197,7 @@ export interface TransitionEdit {
   if?: string;
   require?: string[];
   approvals?: { need: string; when: string };
+  send?: string;
   /** One field to write; '' stops writing it. */
   set?: { field: string; value: string };
 }
@@ -256,6 +260,10 @@ export function transitionOps(
           : { at: tat(n, 'approvals'), remove: true },
       );
   }
+  if (next.send !== undefined && next.send !== cur.send)
+    ops.push(
+      next.send ? { at: tat(n, 'send'), set: next.send } : { at: tat(n, 'send'), remove: true },
+    );
   if (next.set) {
     const { field } = next.set;
     const value = next.set.value.trim();

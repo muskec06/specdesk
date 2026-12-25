@@ -393,6 +393,8 @@ export interface TransitionModel {
   sets: string[];
   /** Run for somebody the user stands in for (faz-24/03c): their id. */
   behalf?: string;
+  /** Print view to send once it ran (faz-25/05). */
+  send?: string;
 }
 
 /** A transition that needs several people, and who approved so far (D-254). */
@@ -1080,6 +1082,7 @@ export function formView(
           to: t.to,
           allowed: blockers.length === 0,
           sets: sets(t),
+          ...(t.send ? { send: t.send } : {}),
         };
         if (blockers.length) m.reason = blockers.map((b) => b.message).join('; ');
         const state = extra.approvals?.get(t.name);
@@ -1113,6 +1116,7 @@ export function formView(
             allowed: true,
             sets: sets(t),
             behalf: p.id,
+            ...(t.send ? { send: t.send } : {}),
           });
       }
     }

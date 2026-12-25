@@ -210,10 +210,10 @@ CREATE TABLE IF NOT EXISTS sd_core.proposals (
 );
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'proposals_operation_check'
-      AND pg_get_constraintdef(oid) LIKE '%amend%') THEN
+      AND pg_get_constraintdef(oid) LIKE '%send%') THEN
     ALTER TABLE sd_core.proposals DROP CONSTRAINT IF EXISTS proposals_operation_check;
     ALTER TABLE sd_core.proposals ADD CONSTRAINT proposals_operation_check
-      CHECK (operation IN ('insert', 'update', 'transition', 'comment', 'amend'));
+      CHECK (operation IN ('insert', 'update', 'transition', 'comment', 'amend', 'send'));
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS proposals_open_idx
@@ -358,7 +358,27 @@ CREATE TABLE IF NOT EXISTS sd_core.organisations (
   logo_type text,
   logo_tag text,
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
-);`;
+);
+ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS reply_to text;
+CREATE TABLE IF NOT EXISTS sd_core.sendings (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  record_id uuid NOT NULL,
+  view text NOT NULL,
+  recipients text[] NOT NULL,
+  subject text NOT NULL,
+  body text NOT NULL,
+  file_name text NOT NULL,
+  outbox_id uuid,
+  status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sent', 'failed')),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS sendings_record_idx
+  ON sd_core.sendings (tenant_id, app, object, record_id);
+CREATE INDEX IF NOT EXISTS sendings_user_idx ON sd_core.sendings (tenant_id, user_id, created_at);`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
@@ -369,10 +389,10 @@ CREATE TABLE IF NOT EXISTS sd_core.organisations (
  * 13: audit of restores (faz-21/02a); 14: report emails (faz-21/03);
  * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c);
  * 20: calendar addresses (faz-24/05);
- * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04). Raise it with every change to
+ * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 23;
+export const PLATFORM_SCHEMA_VERSION = 24;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

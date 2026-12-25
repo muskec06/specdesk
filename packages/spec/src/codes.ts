@@ -276,6 +276,12 @@ export const CODES = {
     explain:
       "approvals: each lets a transition run once somebody of every role under roles has agreed; one person stands for one role. With a single role that is one person, as without approvals.\nExample: 'approve: { from: pending, to: approved, roles: [finance, director], approvals: { need: each, if: total > 50000 } }'",
   },
+  WF012: {
+    title: 'transition sends an unknown print',
+    hint: 'name a print view of the object that has `send`',
+    explain:
+      '`send` on a transition opens the window that emails a print of the record, once the transition ran. The print view says where it goes.\nExample: views: order_print: { type: print, send: { to: supplier.email } } and transitions: order: { from: approved, to: ordered, send: order_print }',
+  },
   JB001: {
     title: 'invalid cron schedule',
     hint: "use 5 fields: minute hour day month weekday, e.g. '0 6 * * *'",

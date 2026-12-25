@@ -204,7 +204,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'explain',
     {
-      description: 'Explain a code (none: list all).',
+      description: 'Explain a code (none: all).',
       inputSchema: { code: z.string().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -244,7 +244,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'add_package',
     {
-      description: 'Use a package (name[@range] or ./path); returns check.',
+      description: 'Use a package (name[@range] or ./path).',
       inputSchema: { package: z.string() },
     },
     async ({ package: pkg }) => text(await run(['add', dir, pkg])),

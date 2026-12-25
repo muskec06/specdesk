@@ -74,6 +74,10 @@ export function proposalWhat(
   return t(`proposal.${p.operation}` as 'proposal.insert', lang);
 }
 
+/** The text a proposed comment or message holds. */
+export const proposedText = (p: { operation: string; values: Record<string, unknown> }): string =>
+  String(p.values[p.operation === 'send' ? 'text' : 'body'] ?? '');
+
 /** `Label: value` lines of proposed values (not a comment's body). */
 export function proposedLines(
   text: Awaited<ReturnType<typeof valueText>>,
@@ -81,6 +85,11 @@ export function proposedLines(
   record?: object,
 ): string[] {
   if (p.operation === 'comment') return [];
+  if (p.operation === 'send')
+    return [
+      `${t('send.to', text.fmt.lang)}: ${[p.values['to']].flat().join(', ')}`,
+      `${t('send.subject', text.fmt.lang)}: ${String(p.values['subject'] ?? '')}`,
+    ];
   return Object.entries(p.values)
     .filter(([, v]) => v !== null && v !== undefined && v !== '')
     .map(([k, v]) => `${text.nameOf(k)}: ${text.value(k, v, record)}`);
@@ -183,6 +192,11 @@ export async function activityModels(
       }
       case 'amend':
         return t(e.changes?.['replaced_by']?.[1] ? 'activity.amend' : 'activity.unamend', o.lang);
+      case 'sent':
+        return t('activity.sent', o.lang, {
+          file: e.sending!.file,
+          to: e.sending!.to.join(', '),
+        });
       case 'assigned':
         return t('activity.assigned', o.lang, { name: person(e.assignee ?? null) }) + due(e);
       case 'assignment_done':
@@ -207,6 +221,9 @@ export async function activityModels(
     what:
       what(e) +
       (e.behalf_of ? ` ${t('approval.for', o.lang, { person: person(e.behalf_of) })}` : '') +
+      (e.sending && e.sending.status !== 'sent'
+        ? ` · ${t(`send.${e.sending.status}`, o.lang)}`
+        : '') +
       (e.import ? ` · ${t('activity.import', o.lang, { file: e.import })}` : ''),
     changes:
       e.kind === 'proposed'
@@ -227,8 +244,9 @@ export async function activityModels(
                   `${nameOf(k)}: ${value(k, a, trails.get(e.id)?.[0])} → ${value(k, b, trails.get(e.id)?.[1])}`,
               ),
     ...(e.body !== undefined ? { body: e.body } : {}),
-    ...(e.kind === 'proposed' && e.proposal?.operation === 'comment'
-      ? { body: String(e.proposal.values['body'] ?? '') }
+    ...(e.kind === 'proposed' &&
+    (e.proposal?.operation === 'comment' || e.proposal?.operation === 'send')
+      ? { body: proposedText(e.proposal) }
       : {}),
     recordId: e.record_id,
     href: `/${object}/${e.record_id}`,

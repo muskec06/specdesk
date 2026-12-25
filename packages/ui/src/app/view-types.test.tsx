@@ -28,6 +28,7 @@ import {
   openView,
   printOps,
   printSectionOps,
+  printSendOps,
   printSettings,
   printTableOps,
   removePrintSectionOps,
@@ -139,6 +140,19 @@ describe('board, calendar and print settings', () => {
       { at: `${at}.tables.lines`, set: ['item'] },
     ]);
     expect(printTableOps(name, cur, 'lines', [])).toEqual([{ at: `${at}.tables`, remove: true }]);
+    const { send } = cur;
+    expect(send.to).toEqual(['supplier.email']);
+    expect(printSendOps(name, send, { to: 'supplier.email' })).toEqual([]);
+    expect(printSendOps(name, send, { to: 'notes' })).toEqual([
+      { at: `${at}.send.to`, set: 'notes' },
+    ]);
+    expect(printSendOps(name, send, { to: '' })).toEqual([{ at: `${at}.send`, remove: true }]);
+    expect(printSendOps(name, send, { subject: 'Order {record_name}' })).toEqual([
+      { at: `${at}.send.subject.en`, set: 'Order {record_name}' },
+    ]);
+    expect(printSendOps(name, { ...send, to: [] }, { to: 'notes' })).toEqual([
+      { at: `${at}.send`, set: { to: 'notes' } },
+    ]);
     expect(viewRoute('purchase_order', name, 'print')).toBe(`/purchase_order/@1/print/${name}`);
     const text = renderViews(
       'purchase_order',

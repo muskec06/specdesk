@@ -1552,6 +1552,36 @@ const NOTIFICATION_PATHS: Json = {
       responses: { '200': json({ type: 'object' }), ...ERRORS },
     },
   },
+  '/{object}/{id}/_send': {
+    parameters: [
+      { name: 'object', in: 'path', required: true, schema: { type: 'string' } },
+      ID_PARAM,
+    ],
+    post: {
+      operationId: 'send_record',
+      tags: ['work'],
+      summary:
+        'Email a print of the record as PDF to somebody outside (signed in, may update the record; only with a mail server)',
+      requestBody: bodyOf(
+        {
+          view: { type: 'string', description: 'a print view with `send`; default: the first' },
+          to: { type: 'array', items: { type: 'string', format: 'email' }, maxItems: 5 },
+          subject: { type: 'string', maxLength: 200 },
+          text: { type: 'string', maxLength: 5000 },
+          lang: { type: 'string', enum: ['en', 'tr'] },
+          version: { type: 'integer', description: 'the version of the record you saw' },
+        },
+        ['to', 'subject', 'version'],
+      ),
+      responses: {
+        '202': json({ type: 'object' }, 'On its way; the activity of the record says if it left'),
+        ...ERRORS,
+        '409': errorResponse('The record changed (DA004)'),
+        '422': errorResponse('An address or text that does not fit (PL042)'),
+        '429': errorResponse('Too many messages today (PL043)'),
+      },
+    },
+  },
   '/_report_mails': {
     get: {
       operationId: 'list_report_mails',
@@ -1722,7 +1752,7 @@ const NOTIFICATION_PATHS: Json = {
                 object: { type: 'string' },
                 operation: {
                   type: 'string',
-                  enum: ['insert', 'update', 'transition', 'comment', 'amend'],
+                  enum: ['insert', 'update', 'transition', 'comment', 'amend', 'send'],
                 },
                 id: { type: 'string', format: 'uuid', description: 'the record, except insert' },
                 values: { type: 'object', description: 'field values; a comment: {body}' },
@@ -2085,6 +2115,7 @@ export function toOpenApi(model: SpecModel): Json {
             'comment',
             'assigned',
             'assignment_done',
+            'sent',
             'unassigned',
             'proposed',
             'proposal_approved',

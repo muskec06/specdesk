@@ -72,6 +72,20 @@ views:
     footer:
       en: Please quote the order number on your invoice.
       tr: Lütfen faturanızda sipariş numarasını belirtin.
+    send:
+      to: supplier.email
+      subject: { en: "Purchase order {record_name}", tr: "{record_name} numaralı sipariş" }
+      text:
+        en: |
+          Dear {supplier.supplier_name},
+
+          please find our order {record_name} of {grand_total} attached.
+          We expect the delivery by {delivery_date}.
+        tr: |
+          Sayın {supplier.supplier_name},
+
+          {grand_total} tutarındaki {record_name} numaralı siparişimiz ektedir.
+          Teslimatı {delivery_date} tarihine kadar bekliyoruz.
   by_status:
     type: report
     group_by: [status]

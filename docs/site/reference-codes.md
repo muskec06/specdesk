@@ -88,6 +88,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | WF009 | unknown placeholder in notification title | use {field} with a field of this object or {record_name} |
 | WF010 | amend cannot work | list states a record is closed in, and keep amends and replaced_by free |
 | WF011 | approval by each role needs roles | name two or more roles on the transition, or a number: approvals: 2 |
+| WF012 | transition sends an unknown print | name a print view of the object that has `send` |
 
 ## HK — Hooks
 
@@ -262,6 +263,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL039 | too many calendar addresses | take one back you no longer use |
 | PL040 | calendar address not found | list yours (GET /_calendars) |
 | PL041 | organisation detail not accepted | see the message for what fits |
+| PL042 | message not accepted | see the message for what fits |
+| PL043 | too many messages sent | go on tomorrow |
 
 ## AU — Authentication
 

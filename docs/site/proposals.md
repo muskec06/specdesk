@@ -36,6 +36,11 @@ POST /api/v1/_proposals
 | `update`     | `id`, `version` (as read), `values`          |
 | `transition` | `id`, `transition`; `version` is optional    |
 | `comment`    | `id`, `values: {"body": "…"}`                |
+| `amend` | `id`; `values` are optional |
+| `send` | `id`, `values: {"to": ["…"], "subject": "…", "text": "…"}`; needs a print view with [`send`](email.md#sending-a-record-to-somebody-outside) |
+
+An email is decided by itself, never together with other proposals, because somebody outside reads
+it: the page shows the addresses, the text and the PDF.
 
 The proposer must be able to read the object and the record. The reason (up to 1000
 characters) is required. `insert` and `update` values are checked against the spec at once: an

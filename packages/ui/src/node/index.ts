@@ -56,6 +56,7 @@ export {
   renderDashboard,
   renderInbox,
   renderIntegrations,
+  renderMessage,
   renderOrganisation,
   renderPeople,
   renderProposals,
@@ -113,6 +114,7 @@ export {
   type IntegrationRow,
   type IntegrationsViewModel,
 } from '../model/integrations.js';
+export { loadMessage } from '../model/send.js';
 export { organisationView } from '../model/organisation.js';
 export { peopleView, type PeopleViewModel, type PersonRow } from '../model/people.js';
 export {

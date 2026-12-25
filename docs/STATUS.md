@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-send-to-outside
+**Next step:** 05a-send-to-outside
 **Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-25-ara.md](reports/2026-12-25-faz-25-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
@@ -50,7 +50,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-app-from-a-sheet](steps/faz-25/03a-app-from-a-sheet.md) | done | a7d6d05 |
 | [03b-from-a-sheet-in-the-studio](steps/faz-25/03b-from-a-sheet-in-the-studio.md) | done | a7d6d05 |
 | [04-own-organisation](steps/faz-25/04-own-organisation.md) | done | 38fdcfa |
-| [05-send-to-outside](steps/faz-25/05-send-to-outside.md) | pending | |
+| [05a-send-to-outside](steps/faz-25/05a-send-to-outside.md) | pending | |
+| [05b-propose-a-message](steps/faz-25/05b-propose-a-message.md) | pending | |
 | [06-phase-25-close](steps/faz-25/06-phase-25-close.md) | pending | |
 
 ## Latest handoff notes

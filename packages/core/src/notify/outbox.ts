@@ -7,11 +7,14 @@
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { Trace } from '../db/trace.js';
+import { markSending } from './sendings.js';
 import { LINK_ROUTE } from '../platform/link-route.js';
 import { createOrganisations, type Organisation } from '../platform/organisation.js';
 
 export interface MailMessage {
   to: string;
+  /** Where answers go: the person who sent it (faz-25/05). */
+  replyTo?: string;
   subject: string;
   text: string;
   /** The same as HTML (reports). */
@@ -36,6 +39,7 @@ export type OutboxRow = {
   /** An attached file, until it is sent. */
   file: Uint8Array | null;
   file_name: string | null;
+  reply_to: string | null;
   link: string | null;
   lang: string | null;
   status: OutboxStatus;
@@ -158,6 +162,7 @@ export async function drainChannel(
           -- Nor are the numbers of a report.
           body = CASE WHEN html IS NULL THEN body ELSE '' END, html = NULL, file = NULL
         WHERE id = ${r.id}`);
+      if (channel === 'email') await markSending(db, r, 'sent');
       out.sent++;
       return undefined;
     } catch (e) {
@@ -170,6 +175,7 @@ export async function drainChannel(
           status = ${done ? 'failed' : 'queued'},
           next_attempt_at = clock_timestamp() + make_interval(secs => ${wait})
         WHERE id = ${r.id}`);
+      if (done && channel === 'email') await markSending(db, r, 'failed');
       if (done) out.failed++;
       else out.retried++;
       return error;
@@ -204,6 +210,7 @@ export function drainOutbox(db: Db, send: SendMail, opts: DrainOptions = {}): Pr
       const text = mailText(r, opts.publicUrl);
       await send({
         to: r.recipient,
+        ...(r.reply_to ? { replyTo: r.reply_to } : {}),
         subject: r.subject,
         text: from ? `${text.trimEnd()}\n\n${[from.name, ...mailLines(from)].join('\n')}\n` : text,
         ...(html === undefined
@@ -221,9 +228,11 @@ export function drainOutbox(db: Db, send: SendMail, opts: DrainOptions = {}): Pr
 export async function listOutbox(
   db: Db,
   opts: { status?: OutboxStatus; channel?: string; limit?: number } = {},
-): Promise<Omit<OutboxRow, 'file'>[]> {
+): Promise<Omit<OutboxRow, 'file' | 'reply_to'>[]> {
   const limit = opts.limit ?? 50;
-  return db.query<Omit<OutboxRow, 'file'>>(sql`SELECT id, tenant_id, channel, recipient, subject,
+  return db.query<
+    Omit<OutboxRow, 'file' | 'reply_to'>
+  >(sql`SELECT id, tenant_id, channel, recipient, subject,
       body, html, file_name, link, lang, status, attempts, next_attempt_at, last_error, response,
       created_at, sent_at FROM sd_core.outbox
     WHERE (${opts.status ?? null}::text IS NULL OR status = ${opts.status ?? null})

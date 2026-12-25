@@ -266,6 +266,7 @@ export interface TimelineEvent {
     | 'assigned'
     | 'assignment_done'
     | 'unassigned'
+    | 'sent'
     | 'proposed'
     | 'proposal_approved'
     | 'proposal_rejected';
@@ -281,6 +282,8 @@ export interface TimelineEvent {
   body?: string;
   assignee?: { id: string; email: string; name: string | null } | null;
   due_date?: string | null;
+  /** To whom it went by email (kind 'sent', faz-25/05). */
+  sending?: { to: string[]; file: string; status: 'queued' | 'sent' | 'failed' };
   /** The proposal (proposal kinds, faz-15/05b). */
   proposal?: {
     id: string;
@@ -290,6 +293,17 @@ export interface TimelineEvent {
     reason: string;
     note: string | null;
   };
+}
+
+/** A record on its way to somebody outside (POST /<object>/<id>/_send, faz-25/05). */
+export interface MessageInput {
+  view: string;
+  to: string[];
+  subject: string;
+  text: string;
+  lang: string;
+  /** The version the person saw. */
+  version: number;
 }
 
 /** What waits for the user (GET /_work, faz-17/03). */
@@ -323,7 +337,7 @@ export interface ProposalItem {
   id: string;
   object: string;
   record_id: string | null;
-  operation: 'insert' | 'update' | 'transition' | 'comment' | 'amend';
+  operation: 'insert' | 'update' | 'transition' | 'comment' | 'amend' | 'send';
   transition: string | null;
   base_version: number | null;
   values: Record<string, unknown>;
@@ -799,6 +813,8 @@ export interface AppSource extends DataSource {
   /** Address of a stored file (download link, image source). */
   fileUrl?(object: string, id: string, field: string, fileId?: string): string;
   /** URL of a record's PDF (GET /<object>/<id>/pdf[/<view>], D-114). */
+  /** Emails the print of a record with its PDF; only where the server sends email. */
+  sendRecord?(object: string, id: string, m: MessageInput): Promise<void>;
   pdfUrl?(object: string, id: string, o: { view?: string; lang: string; paper: string }): string;
   /** URL of a file in the app's `assets/` folder, e.g. the company logo (GET /_app-assets/..). */
   assetUrl?(path: string): string;
@@ -1134,6 +1150,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async endStandIn() {
       return (await call<{ data: StandInItems }>('DELETE', '/_stand_in')).data;
+    },
+    async sendRecord(object, id, m) {
+      await call('POST', `/${enc(object)}/${enc(id)}/_send`, m);
     },
     async transition(object, id, name, version, behalf) {
       const url = `/${enc(object)}/${enc(id)}/_transition/${enc(name)}`;

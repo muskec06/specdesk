@@ -366,6 +366,11 @@ Phase 25 (moving in):
 - **The organisation's own details**: an admin fills in name, address, tax number, contact and logo
   (`/admin/organisation`, `/_organisation`); prints, PDFs, emails and the menu carry them, instead of
   `company` in app.yaml. A print footer can name them: `{company.tax_no}`. Platform schema 23.
+- **Sending a record outside**: a print view with `send: { to: supplier.email, subject, text }` gets a "Send"
+  button that emails the PDF; the person reads and changes the message first, answers go to them, the
+  activity says who sent what to whom. `send: <print view>` on a transition opens the window after it.
+  50 messages per person in 24 hours (`/<object>/<id>/_send`). Agents can propose a message (`operation: send`),
+  a person sends it. Platform schema 24.
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -441,6 +446,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 21 | Phase 25 (unreleased) | imports, and the import an audit entry belongs to |
 | 22 | Phase 25 (unreleased) | files of report emails |
 | 23 | Phase 25 (unreleased) | details of the organisation |
+| 24 | Phase 25 (unreleased) | records sent by email |
 
 ## 0.1.0 — 2026-12-15
 

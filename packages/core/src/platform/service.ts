@@ -153,6 +153,8 @@ export const PLATFORM_CODES = {
   },
   PL039: { title: 'too many calendar addresses', hint: 'take one back you no longer use' },
   PL040: { title: 'calendar address not found', hint: 'list yours (GET /_calendars)' },
+  PL042: { title: 'message not accepted', hint: 'see the message for what fits' },
+  PL043: { title: 'too many messages sent', hint: 'go on tomorrow' },
   PL041: { title: 'organisation detail not accepted', hint: 'see the message for what fits' },
   PL037: {
     title: 'cannot repeat like this',

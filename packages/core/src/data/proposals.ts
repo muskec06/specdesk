@@ -21,12 +21,13 @@ import { DataError } from './errors.js';
 import { checkLimits, demand, seesHistory, withinLimits } from './permissions.js';
 import { mayUpdate, readableRecord, recordTitle, userName } from './record-access.js';
 import type { Notifier } from '../notify/notify.js';
+import { proposedMessage, type Sendings } from '../notify/sendings.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 import { isUuid, uuidv7 } from './uuid.js';
 import { checkInput, validateRecord } from './validate.js';
 import { publishLive, rowOf } from '../live/live.js';
 
-export type ProposalOperation = 'insert' | 'update' | 'transition' | 'comment' | 'amend';
+export type ProposalOperation = 'insert' | 'update' | 'transition' | 'comment' | 'amend' | 'send';
 export type ProposalStatus = 'open' | 'approved' | 'rejected';
 export const PROPOSAL_OPERATIONS: readonly ProposalOperation[] = [
   'insert',
@@ -34,6 +35,7 @@ export const PROPOSAL_OPERATIONS: readonly ProposalOperation[] = [
   'transition',
   'comment',
   'amend',
+  'send',
 ];
 export const REASON_MAX = 1000;
 export const PROPOSAL_LIMIT = { default: 50, max: 200 } as const;
@@ -53,7 +55,7 @@ export interface Proposal {
   transition: string | null;
   /** The record version the change was made against (update, transition). */
   base_version: number | null;
-  /** Field values (insert, update) or `{ body }` (comment). */
+  /** Field values, `{ body }` (comment) or `{ view, to, subject, text, lang }` (send). */
   values: Record<string, unknown>;
   reason: string;
   proposed_by: ProposalUser | null;
@@ -93,6 +95,8 @@ export interface ProposalQuery {
 export interface ProposalServices {
   records(tx: Db): RecordService;
   comments(tx: Db): Comments;
+  /** Emails a record (faz-25/05b); unset where no email is sent. */
+  sendings?: (tx: Db) => Sendings;
   /** Tells the people who may decide a new proposal (faz-16/04a). */
   notifier?: Notifier;
 }
@@ -103,6 +107,7 @@ const VERB: Record<ProposalOperation, string> = {
   transition: 'a transition of',
   amend: 'a correction of',
   comment: 'a comment on',
+  send: 'an email with',
 };
 
 type Row = {
@@ -126,6 +131,9 @@ type Row = {
   d_email: string | null;
   d_name: string | null;
 };
+
+/** Operations whose values are not fields of the object. */
+const ownValues = (op: ProposalOperation) => op === 'comment' || op === 'send';
 
 const iso = (v: string | Date) => (v instanceof Date ? v : new Date(v)).toISOString();
 const person = (id: string | null, email: string | null, name: string | null) =>
@@ -215,7 +223,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       mayRead(ctx, def);
       const id = r.record_id ?? (r.operation === 'insert' ? r.result_id : null);
       const doc = id ? await readableRecord(tx, model, ctx, def, id) : undefined;
-      if (r.operation !== 'comment')
+      if (!ownValues(r.operation))
         if (hiddenFields(def, ctx.roles).some((f) => Object.hasOwn(r.values, f))) return false;
       if (ctx.userId && r.p_id === ctx.userId) return true;
       // The proposed values are not (yet) rows of someone with limited rows (D-195).
@@ -239,7 +247,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
   /** Whether `ctx` may make the proposed change (reject needs the same right). */
   async function mayDecide(tx: Db, ctx: Ctx, def: ObjectDef, r: Row): Promise<boolean> {
     if (ctx.agent) return false;
-    if (r.operation !== 'comment')
+    if (!ownValues(r.operation))
       for (const f of def.fields)
         if (Object.hasOwn(r.values, f.name) && !mayWriteField(f, ctx.roles)) return false;
     if (r.operation === 'insert')
@@ -314,11 +322,11 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
       if (!reason || reason.length > REASON_MAX)
         throw bad('reason', `reason must be 1–${REASON_MAX} characters`);
-      const values = input.values ?? {};
+      let values = input.values ?? {};
       if (typeof values !== 'object' || Array.isArray(values) || values === null)
         throw bad('values', 'values must be an object of field values');
       const unseen = hiddenFields(def, ctx.roles).find((f) => Object.hasOwn(values, f));
-      if (unseen !== undefined && op !== 'comment')
+      if (unseen !== undefined && !ownValues(op))
         throw new DataError(`${def.name}.${unseen}`, 'DA002', `unknown field '${unseen}'`);
       let transition: string | null = null;
       let version: number | null = null;
@@ -353,6 +361,8 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
           if (why) throw bad('operation', why.message);
           if (Object.keys(values).length) checkInput(def, values, 'update');
         }
+        // What the person reads is what goes out: the default view and language are in it.
+        if (op === 'send') values = { ...proposedMessage(model, def.name, values) };
         if (op === 'comment') {
           if (def.comments === false)
             throw new PlatformError(
@@ -469,6 +479,14 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
               comment = await services
                 .comments(tx)
                 .add(actx, r.object, r.record_id!, r.values['body']);
+              break;
+            case 'send':
+              if (!services.sendings)
+                throw new PlatformError('send', 'PL042', 'this server sends no email');
+              await services.sendings(tx).send(actx, r.object, r.record_id!, {
+                ...proposedMessage(model, r.object, r.values),
+                version: r.base_version!,
+              });
               break;
           }
         } catch (e) {

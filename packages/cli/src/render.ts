@@ -59,6 +59,8 @@ import {
   renderDashboard,
   renderInbox,
   renderIntegrations,
+  loadMessage,
+  renderMessage,
   organisationView,
   renderOrganisation,
   renderPeople,
@@ -113,7 +115,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /admin/organisation /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/_repeats /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /admin/organisation /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/_repeats /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>] | /send[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -319,9 +321,9 @@ export async function renderCommand(
     const [object, id, ...more] = path.split('/').filter(Boolean);
     const viewName = id === 'views' && more.length >= 1 ? more[0]! : undefined;
     const detail = viewName ? more[1] : undefined;
-    const print = !viewName && more[0] === 'print';
+    const print = !viewName && (more[0] === 'print' || more[0] === 'send');
     if (more.length > (viewName ? 2 : print ? 2 : 0)) return usage(`unknown route '${route}'`);
-    if (v.pdf !== undefined && !print)
+    if (v.pdf !== undefined && more[0] !== 'print')
       return usage('--pdf needs a print route /<object>/<id>/print');
     /** The form of `new`, `@n` (n-th record in default order), a record id or its number. */
     const formOf = async (ref: string): Promise<FormViewModel | CliResult> => {
@@ -430,10 +432,24 @@ export async function renderCommand(
       const pv = more[1];
       if (pv !== undefined && findView(model, object, pv)?.type !== 'print')
         return usage(`unknown print view '${pv}' of ${object}`);
+      if (more[0] === 'send') {
+        const m = recordId ? await loadMessage(source, model, object, recordId, pv, o) : undefined;
+        if (!m)
+          return { code: 1, stdout: `${object} DA003 nothing to send for ${ref}`, stderr: '' };
+        return { code: 0, stdout: renderMessage(m), stderr: '' };
+      }
       const vm = recordId ? await loadPrintView(source, model, object, recordId, pv, o) : undefined;
       if (!vm) return { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
       if (v.pdf !== undefined) {
-        const logo = await readLogo(dir, vm.company?.logo);
+        const own = vm.company?.ownLogo
+          ? await createOrganisations(db).logo(ctx.tenantId!)
+          : undefined;
+        const logo = own
+          ? {
+              data: own.data,
+              type: own.type === 'image/png' ? ('png' as const) : ('jpeg' as const),
+            }
+          : await readLogo(dir, vm.company?.logo);
         const pdf = await printPdf(vm, { paper, ...(logo ? { logo } : {}), now });
         await writeFile(v.pdf, pdf);
         const kb = Math.ceil(pdf.length / 1024);

@@ -691,6 +691,8 @@ export interface PrintSettings {
   tables: Record<string, string[]>;
   totals: string[];
   footer: LabelText;
+  /** Emailing it (faz-25/05b); no address: it is not sent. */
+  send: { to: string[]; subject: LabelText; text: LabelText };
 }
 
 export function printSettings(source: string, view: string, lang: Lang = 'en'): PrintSettings {
@@ -698,6 +700,9 @@ export function printSettings(source: string, view: string, lang: Lang = 'en'): 
   const get = (k: string) => (isMap(v) ? v.get(k, true) : undefined);
   const sections = get('sections');
   const tables = get('tables');
+  const send = get('send');
+  const of = (k: string) => (isMap(send) ? send.get(k, true) : undefined);
+  const to = of('to');
   return {
     title: labelText(get('title'), lang),
     header: names(get('header')),
@@ -712,7 +717,33 @@ export function printSettings(source: string, view: string, lang: Lang = 'en'): 
       : {},
     totals: names(get('totals')),
     footer: labelText(get('footer'), lang),
+    send: {
+      to: isSeq(to) ? names(to) : text(to) ? [text(to)] : [],
+      subject: labelText(of('subject'), lang),
+      text: labelText(of('text'), lang),
+    },
   };
+}
+
+/** Ops that say where a print goes by email; without an address it is not sent any more. */
+export function printSendOps(
+  view: string,
+  cur: PrintSettings['send'],
+  next: { to?: string; subject?: string; text?: string },
+  lang: Lang = 'en',
+): PatchOp[] {
+  if (next.to !== undefined) {
+    if (next.to === cur.to.join(', ')) return [];
+    if (!next.to) return [{ at: at(view, 'send'), remove: true }];
+    return [
+      cur.to.length
+        ? { at: at(view, 'send.to'), set: next.to }
+        : { at: at(view, 'send'), set: { to: next.to } },
+    ];
+  }
+  return (['subject', 'text'] as const).flatMap((k) =>
+    next[k] === undefined ? [] : labelOps(at(view, `send.${k}`), cur[k], next[k], lang),
+  );
 }
 
 export function printOps(

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { currencyOf, type Field, type ObjectDef } from '@specdesk/spec/browser';
+import { access, allows, currencyOf, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { clearedLinks } from '../model/filters.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -21,6 +21,7 @@ import { label, t } from '../i18n.js';
 import { currencyTrail } from '../model/activity.js';
 import { formatValue } from '../model/format.js';
 import { printViews } from '../model/print.js';
+import { sendViews } from '../model/send.js';
 import { rememberRecord } from '../model/recent.js';
 import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
 import {
@@ -53,6 +54,7 @@ import { FileField } from './file-field.js';
 import { TableEditor } from './table-editor.js';
 import { Widget, editableField, labelClass, rowsToApi, toApi } from './widgets.js';
 
+const SendDialog = lazyPage(() => import('./send.js').then((m) => m.SendDialog));
 const RepeatDialog = lazyPage(() => import('./repeat.js').then((m) => m.RepeatDialog));
 
 function ReadOnly({
@@ -514,11 +516,13 @@ export function FormPage({
       );
       setConfirmTr(undefined);
       // More people have to approve (D-254): the record is the same, its approvals are not.
-      if (updated['_approvals'] === undefined)
+      if (updated['_approvals'] === undefined) {
         client.setQueryData(['form', object, id ?? ''], {
           doc: updated,
           titles: data.data!.titles,
         });
+        if (tr.send && me.mail && source.sendRecord) setSending(tr.send);
+      }
       await client.invalidateQueries({ queryKey: ['form', object, id ?? ''] });
       void client.invalidateQueries({ queryKey: ['list', object] });
       void client.invalidateQueries({ queryKey: ['history', object, vm.id] });
@@ -550,6 +554,7 @@ export function FormPage({
       setBusy(false);
     }
   };
+  const [sending, setSending] = useState<string>();
   const startTransition = (tr: TransitionModel) => {
     if (tr.sets.length) setConfirmTr(tr);
     else void runTransition(tr);
@@ -790,6 +795,14 @@ export function FormPage({
       : vm.transitions?.find((x) => x.allowed));
   /** Saved records have a side column: who works on it, what was said, what happened. */
   const side = Boolean(vm.id);
+  const record = data.data?.doc;
+  const maySend =
+    vm.id !== undefined &&
+    record != null &&
+    me.mail === true &&
+    source.sendRecord !== undefined &&
+    sendViews(model, object).length > 0 &&
+    allows(def, access(def, me.roles, 'update'), record, { userId: me.user.id });
   return (
     <section className="flex max-w-7xl flex-col gap-4 max-sm:pb-20">
       <nav className="text-sm">
@@ -812,6 +825,11 @@ export function FormPage({
           </span>
           <div className="ml-auto flex flex-wrap gap-2">
             {vm.id ? <PrintAction object={object} id={vm.id} /> : null}
+            {maySend ? (
+              <Button variant="ghost" icon="mail" disabled={dirty} onClick={() => setSending('')}>
+                {t('send.button', lang)}
+              </Button>
+            ) : null}
             {vm.copyHref ? (
               <Button
                 variant="ghost"
@@ -829,6 +847,14 @@ export function FormPage({
             ) : null}
             {vm.id && repeating ? (
               <RepeatDialog def={def} id={vm.id} onClose={() => setRepeating(false)} />
+            ) : null}
+            {vm.id && sending !== undefined ? (
+              <SendDialog
+                object={object}
+                id={vm.id}
+                view={sending}
+                onClose={() => setSending(undefined)}
+              />
             ) : null}
             {vm.canAmend && source.amend && !dirty ? (
               <Button variant="secondary" onClick={() => setAmending(true)}>

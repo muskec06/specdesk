@@ -298,6 +298,7 @@ export function canonicalWorkflow(o: ParsedObject): Workflow | undefined {
     if (t.set) out.set = t.set;
     if (t.hook !== undefined) out.hook = t.hook;
     if (t.notify) out.notify = t.notify.map((n) => ({ to: n.to, title: n.title }));
+    if (t.send !== undefined) out.send = t.send;
     if (typeof t.approvals === 'object') {
       const { need, if: when } = t.approvals;
       out.approvals = when === undefined ? { need } : { need, if: when };

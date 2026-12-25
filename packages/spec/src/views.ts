@@ -3,7 +3,7 @@
  * View files (D-052): `views/<object>.yaml` (`object:` + named `views:`) and `views/_app.yaml`
  * (`menu:`, `pages:`). Parsed with positions, checked against the objects, made canonical.
  */
-import { COMPANY_KEYS, COMPANY_TEXT } from './company-text.js';
+import { COMPANY_KEYS, COMPANY_TEXT, SEND_REF, SEND_TO_MAX } from './company-text.js';
 import {
   FILTER_OPS,
   filterProblem,
@@ -178,6 +178,13 @@ export const VIEW_SCHEMAS = {
     tables: z.record(z.string(), fieldList).optional(),
     totals: fieldList.optional(),
     footer: label.optional(),
+    send: z
+      .strictObject({
+        to: z.union([z.string(), z.array(z.string()).min(1).max(SEND_TO_MAX)]),
+        subject: label.optional(),
+        text: label.optional(),
+      })
+      .optional(),
   }),
 } as const;
 
@@ -894,8 +901,40 @@ function checkView(
     case 'report':
       return checkReport(src, at, base, v, fields);
     case 'print':
-      return checkPrint(src, at, base, v, fields);
+      return checkPrint(src, at, base, v, fields, objects);
   }
+}
+
+function companyRef(src: SourceFile, path: PathSeg[], key: string): void {
+  if (!(COMPANY_KEYS as readonly string[]).includes(key))
+    src.diag('VW002', path, `unknown detail '{company.${key}}'`, {
+      hint: hintFor(key, COMPANY_KEYS, 'details'),
+    });
+}
+
+/** `field`, or `link.field`: a field of the record the link names. */
+function linkedRef(
+  src: SourceFile,
+  path: PathSeg[],
+  ref: string,
+  fields: Map<string, FieldInfo>,
+  objects: ObjectFields,
+): FieldInfo | undefined {
+  const dot = ref.indexOf('.');
+  if (dot < 0) return fieldRef(src, path, ref, fields);
+  const link = fieldRef(src, path, ref.slice(0, dot), fields, {
+    types: ['link'],
+    what: 'a dot leads through a link',
+  });
+  if (!link) return undefined;
+  const target = objects.get(link.to ?? '');
+  if (!target) {
+    src.diag('VW003', path, `'${ref}' leads to ${link.to}, which has no fields here`, {
+      hint: 'use a link to an object of the app',
+    });
+    return undefined;
+  }
+  return fieldRef(src, path, ref.slice(dot + 1), target);
 }
 
 function checkPrint(
@@ -904,6 +943,7 @@ function checkPrint(
   base: { object: string; name: string; label: I18nText },
   v: Record<string, unknown>,
   fields: Map<string, FieldInfo>,
+  objects: ObjectFields,
 ): ViewDef {
   const header = v['header'] as string[] | undefined;
   const totals = v['totals'] as string[] | undefined;
@@ -942,11 +982,30 @@ function checkPrint(
   if (v['footer'] !== undefined) {
     out.footer = i18n(v['footer'] as string, 'footer');
     for (const text of Object.values(out.footer))
-      for (const [whole, key] of text.matchAll(COMPANY_TEXT))
-        if (!(COMPANY_KEYS as readonly string[]).includes(key!))
-          src.diag('VW002', [...at, 'footer'], `unknown detail '${whole}'`, {
-            hint: hintFor(key!, COMPANY_KEYS, 'details'),
-          });
+      for (const [, key] of text.matchAll(COMPANY_TEXT)) companyRef(src, [...at, 'footer'], key!);
+  }
+  const send = v['send'] as { to: string | string[]; subject?: string; text?: string } | undefined;
+  if (send) {
+    const to = typeof send.to === 'string' ? [send.to] : send.to;
+    to.forEach((r, i) => {
+      const p = [...at, 'send', 'to', ...(typeof send.to === 'string' ? [] : [i])];
+      const info = linkedRef(src, p, r, fields, objects);
+      if (info && info.type !== 'text')
+        src.diag('VW003', p, `'${r}' is ${info.type}; an address comes from a text field`, {
+          hint: 'use a field of type text, or one of a link: supplier.email',
+        });
+    });
+    out.send = { to: [...to] };
+    for (const key of ['subject', 'text'] as const) {
+      if (send[key] === undefined) continue;
+      const texts = (out.send[key] = i18n(send[key], key));
+      for (const text of Object.values(texts))
+        for (const [, ref] of text.matchAll(SEND_REF)) {
+          const p = [...at, 'send', key];
+          if (ref!.startsWith('company.')) companyRef(src, p, ref!.slice(8));
+          else linkedRef(src, p, ref!, fields, objects);
+        }
+    }
   }
   return out;
 }

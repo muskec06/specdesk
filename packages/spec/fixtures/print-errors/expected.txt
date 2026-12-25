@@ -11,6 +11,6 @@ views/purchase_order.yaml:10 VW003 'status' is select; print tables list the col
 views/purchase_order.yaml:11 VW002 unknown field 'totl'
   hint: did you mean 'total'?
 views/purchase_order.yaml:12 SD010 unknown key 'margin'
-  hint: allowed: type, label, title, header, sections, tables, totals, footer
+  hint: allowed: type, label, title, header, sections, tables, totals, footer, send
 views/purchase_order.yaml:13 VW002 unknown detail '{company.iban}'
   hint: details: name, address, tax_no, phone, email, website

@@ -83,6 +83,7 @@ const EDITED = new Set([
   ...under('object.workflow', ['field', 'initial', 'final', 'locked', 'transitions', 'amend']),
   ...under('object.workflow.amend', ['from', 'roles']),
   ...under('object.workflow.transitions', [
+    'send',
     'from',
     'to',
     'label',
@@ -133,7 +134,8 @@ const EDITED = new Set([
   ...under('view.master_detail', ['columns', 'sort', 'filter']),
   ...under('view.tree', ['parent', 'columns', 'sort', 'filter']),
   ...under('view.gantt', ['start', 'end', 'group_by', 'color_by', 'filter']),
-  ...under('view.print', ['title', 'header', 'sections', 'tables', 'totals', 'footer']),
+  ...under('view.print', ['title', 'header', 'sections', 'tables', 'totals', 'footer', 'send']),
+  ...under('view.print.send', ['to', 'subject', 'text']),
   ...under('view.print.sections', ['label', 'fields']),
   ...under('view.report', ['filter', 'group_by', 'measures', 'sort', 'totals', 'chart']),
   ...under('view.report.measures', ['measure', 'label']),
@@ -202,6 +204,7 @@ const TEXT_FORMS: Record<string, string> = {
   naming: 'fixed text around the parts of a number, like PO-{YYYY}-{#####}',
   record: 'the one record a block always shows; a filter or "mine" are the usual way',
   size: 'a number with its unit, like 5MB',
+  template: 'the words of an email, with fields in braces',
   value: 'what a transition writes: a value, now() or $user',
   yaml: 'the source tab',
 };

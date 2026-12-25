@@ -61,11 +61,11 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   tree: label, parent*, columns, sort, filter
   gantt: label, start*, end*, group_by, color_by, filter
   report: label, filter, group_by, measures, sort, totals, chart
-  print: label, title, header, sections, tables, totals, footer
+  print: label, title, header, sections, tables, totals, footer, send
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
   form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]
   kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object
-  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}; footer: text with {company.tax_no}
+  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}; footer: text with {company.tax_no}; send: {to: supplier.email, subject, text: "Dear {supplier.name}"} emails its PDF
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label}]; table.field: child rows; sort: group|measure
 views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>; page home is the start screen
   blocks: one kind key each, every setting inside it: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period, better: up|down} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, sort, limit} | links: [{label, to}]
@@ -84,7 +84,7 @@ query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | 
 object key workflow: field*, initial, final, locked, transitions*, amend
   field: a readonly select; its options are the states
   initial: default = field default, else first option; final: default = states with no way out
-  transitions: {<name>: {from*, to*, label, roles, if, require, set, hook, notify, approvals}}
+  transitions: {<name>: {from*, to*, label, roles, if, require, set, hook, notify, send, approvals}}
   from: state | [states]; roles: default = roles with update permission
   amend: {from: states (default final), roles}: a corrected copy replaces a closed record, which runs no save hook then and leaves the reports
   locked: [states]: nobody changes or deletes a record there (no hook needed); transitions, corrections and comments go on

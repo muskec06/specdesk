@@ -26,6 +26,7 @@ import {
   type Workflow,
 } from '../model/access-editor.js';
 import { condFields, type CondField } from '../model/conditions.js';
+import { sendViews } from '../model/send.js';
 import type { FieldRow } from '../model/object-editor.js';
 import { ConditionEditor } from './condition-editor.js';
 import { Choice } from './choice.js';
@@ -33,7 +34,7 @@ import { Picks } from '../components/picks.js';
 import { RolePicks } from './role-picks.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
-import { useSpecRoles, type StudioDraft } from './studio-draft.js';
+import { useSpecModel, useSpecRoles, type StudioDraft } from './studio-draft.js';
 
 /** Roles × operations of one object, with the `own` row rule (Phase 7/06). */
 export function PermissionsEditor({ d, fields }: { d: StudioDraft; fields: FieldRow[] }) {
@@ -122,8 +123,17 @@ export function PermissionsEditor({ d, fields }: { d: StudioDraft; fields: Field
 }
 
 /** Status workflow of one object: transitions and a state diagram drawn from the spec. */
-export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow[] }) {
+export function WorkflowEditor({
+  d,
+  object,
+  fields,
+}: {
+  d: StudioDraft;
+  object: string;
+  fields: FieldRow[];
+}) {
   const { lang } = useApp();
+  const prints = sendViews(useSpecModel(), object).map((v) => v.name);
   const roles = useSpecRoles();
   const [name, setName] = useState('');
   const [from, setFrom] = useState('');
@@ -267,6 +277,7 @@ export function WorkflowEditor({ d, fields }: { d: StudioDraft; fields: FieldRow
                     roles={roles}
                     fields={fields.map((f) => f.name)}
                     conditionFields={condFields(fields, lang, false)}
+                    prints={prints}
                     people={people}
                     open={opened[tr.name] ?? false}
                     onOpen={(o) => setOpened((x) => ({ ...x, [tr.name]: o }))}
@@ -427,6 +438,7 @@ function TransitionLine({
   roles,
   fields,
   conditionFields,
+  prints,
   people,
   open,
   onOpen,
@@ -438,6 +450,7 @@ function TransitionLine({
   fields: string[];
   /** What its condition can name. */
   conditionFields: CondField[];
+  prints: string[];
   /** Who can be notified. */
   people: string[];
   open: boolean;
@@ -551,7 +564,13 @@ function TransitionLine({
       {open ? (
         <tr>
           <td colSpan={6} className="pb-2">
-            <Conditions tr={tr} fields={fields} conditionFields={conditionFields} onEdit={edit} />
+            <Conditions
+              tr={tr}
+              fields={fields}
+              conditionFields={conditionFields}
+              prints={prints}
+              onEdit={edit}
+            />
           </td>
         </tr>
       ) : null}
@@ -564,11 +583,14 @@ function Conditions({
   tr,
   fields,
   conditionFields,
+  prints,
   onEdit,
 }: {
   tr: Transition;
   fields: string[];
   conditionFields: CondField[];
+  /** Prints of the object that can go out by email. */
+  prints: string[];
   onEdit: (e: TransitionEdit) => void;
 }) {
   const { lang } = useApp();
@@ -609,6 +631,18 @@ function Conditions({
             placeholder="total > 50000"
             onChange={(when) => onEdit({ approvals: { ...tr.approvals, when } })}
           />
+        ) : null}
+        {prints.length || tr.send ? (
+          <label className={STACK} title={t('studio.sendAfter.hint', lang)}>
+            {t('studio.sendAfter', lang)}
+            <Choice
+              name={`${tr.name} ${t('studio.sendAfter', lang)}`}
+              value={tr.send}
+              options={prints}
+              empty={t('studio.sendNot', lang)}
+              onChange={(send) => onEdit({ send })}
+            />
+          </label>
         ) : null}
       </div>
       <FieldList

@@ -7,6 +7,7 @@ import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
 import type { OrganisationViewModel } from '../model/organisation.js';
+import type { MessageDraft } from '../model/send.js';
 import type { PeopleViewModel } from '../model/people.js';
 import type { RepeatsViewModel } from '../model/repeats.js';
 import type { DeletedViewModel } from '../model/trash.js';
@@ -633,6 +634,17 @@ export function renderPeople(vm: PeopleViewModel): string {
     `[people] ${vm.title} · ${vm.rows.length}`,
     ...table(cols, rows, '', 60),
     `actions: ${actions.join(', ')}, deactivate, activate`,
+  ].join('\n');
+}
+
+/** The window that emails a record (faz-25/05). */
+export function renderMessage(vm: MessageDraft): string {
+  return [
+    `[send ${vm.object} ${vm.recordName}] view ${vm.view} · ${vm.lang}`,
+    `to: ${vm.to.join(', ') || '—'}`,
+    `subject: ${vm.subject}`,
+    `attached: ${vm.file}`,
+    ...(vm.text ? ['', vm.text] : []),
   ].join('\n');
 }
 

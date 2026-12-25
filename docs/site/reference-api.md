@@ -70,6 +70,7 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 
 | Method | Path | Summary |
 | --- | --- | --- |
+| POST | `/api/v1/{object}/{id}/_send` | Email a print of the record as PDF to somebody outside (signed in, may update the record; only with a mail server) |
 | GET | `/api/v1/contact/_aggregate` | Count and sum Contact records, optionally per group |
 | GET | `/api/v1/contact/_deleted` | List deleted Contact records, last deleted first (needs delete permission) |
 | POST | `/api/v1/contact/{id}/_restore` | Bring back a deleted Contact record (needs delete permission) |

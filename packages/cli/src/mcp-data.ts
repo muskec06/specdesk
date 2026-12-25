@@ -197,9 +197,19 @@ export function registerDataTools(
     'data',
     {
       description:
-        'As user (or as=<role>): list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, amend (corrected copy), comment (values.body), import (csv or file); id/key; real DB: proposals (+reason).',
+        'As user or as=<role>: list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, amend (copy), comment (values.body), import (csv/file), send (to, subject, text); id/key; real DB: proposals (+reason).',
       inputSchema: {
-        op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'amend', 'comment', 'import']),
+        op: z.enum([
+          'list',
+          'get',
+          'insert',
+          'update',
+          'transition',
+          'amend',
+          'comment',
+          'import',
+          'send',
+        ]),
         object: z.string(),
         id: z.string().optional(),
         query: z.string().optional(),
@@ -218,7 +228,7 @@ export function registerDataTools(
 }
 
 interface DataArgs {
-  op: 'list' | 'get' | 'insert' | 'update' | 'transition' | 'amend' | 'comment' | 'import';
+  op: 'list' | 'get' | 'insert' | 'update' | 'transition' | 'amend' | 'comment' | 'import' | 'send';
   object: string;
   id?: string | undefined;
   query?: string | undefined;
@@ -294,6 +304,8 @@ async function dataCall(
   // Agents read real data and change only their own PGlite database (faz-15/00, D-176);
   // on a real one a change is stored as a proposal a person approves (faz-15/05a).
   const propose = (!opts.pglite || opts.agent === true) && a.op !== 'list' && a.op !== 'get';
+  if (a.op === 'send' && !propose)
+    return fail('data send only proposes an email, on a real database', 'a person sends it');
   if (propose && a.op === 'import')
     return fail('data import is off on a real database', 'propose records one by one');
   if (propose && !a.reason?.trim())
@@ -410,6 +422,8 @@ async function dataCall(
           const c = await createComments(db, model).add(ctx, o.name, a.id!, a.values?.['body']);
           return ok(`comment ${c.id} on ${o.name} ${a.id!}`);
         }
+        case 'send':
+          return fail('data send only proposes an email', 'a person sends it');
         case 'import': {
           // One line that ends like a file is one; rows need a header and a line below it.
           const named = /^[^\n]+\.(csv|xlsx)$/i.test(a.csv!.trim());

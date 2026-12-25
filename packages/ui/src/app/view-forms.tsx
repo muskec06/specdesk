@@ -2,7 +2,7 @@
 /** Settings of calendar and print views in the studio (faz-19/03b). */
 import { RowButton, STACK, useFieldName } from './studio-parts.js';
 import { Button } from '../components/button.js';
-import { Input, NativeSelect } from '../components/fields.js';
+import { Input, NativeSelect, Textarea } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
 import { condFields } from '../model/conditions.js';
 import type { FieldRow, PatchOp } from '../model/object-editor.js';
@@ -13,6 +13,7 @@ import {
   movePrintSectionOps,
   printOps,
   printSectionOps,
+  printSendOps,
   printTableOps,
   removePrintSectionOps,
   type CalendarSettings,
@@ -21,6 +22,7 @@ import {
 import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
+import { useSpecModel } from './studio-draft.js';
 
 type OnOps = (ops: PatchOp[] | string) => void;
 
@@ -243,6 +245,77 @@ export function PrintForm({
         onChange={(totals) => onOps(printOps(view, settings, { totals }))}
       />
       {line('footer')}
+      <SendForm view={view} settings={settings.send} rows={rows} onOps={onOps} />
+    </div>
+  );
+}
+
+/** Where a print goes by email, and with which words (faz-25/05b). */
+function SendForm({
+  view,
+  settings,
+  rows,
+  onOps,
+}: {
+  view: string;
+  settings: PrintSettings['send'];
+  rows: FieldRow[];
+  onOps: OnOps;
+}) {
+  const { lang } = useApp();
+  const model = useSpecModel();
+  // An address is a text of the record, or of a record it links to.
+  const own = rows.filter((r) => r.type === 'text').map((r) => r.name);
+  const linked = rows
+    .filter((r) => r.type === 'link')
+    .flatMap((r) =>
+      (model.objects.find((o) => o.name === r.settings['to'])?.fields ?? [])
+        .filter((f) => f.type === 'text')
+        .map((f) => `${r.name}.${f.name}`),
+    );
+  const to = settings.to.join(', ');
+  // What reads like an address comes first.
+  const all = [...own, ...linked].sort((a, b) => Number(/mail/.test(b)) - Number(/mail/.test(a)));
+  const words = (k: 'subject' | 'text') => ({
+    defaultValue: settings[k].label,
+    placeholder: settings[k].labelFallback,
+    onBlur: (e: { target: { value: string } }) =>
+      onOps(printSendOps(view, settings, { [k]: e.target.value }, lang)),
+  });
+  return (
+    <div
+      role="group"
+      aria-label={t('studio.send', lang)}
+      className="flex flex-col gap-3 rounded-sd-sm border border-border p-3"
+    >
+      <label className={STACK}>
+        {t('studio.sendTo', lang)}
+        <NativeSelect
+          value={to}
+          onChange={(e) => onOps(printSendOps(view, settings, { to: e.target.value }))}
+          className="w-auto min-w-56"
+        >
+          <option value="">{t('studio.sendNot', lang)}</option>
+          {(to && !all.includes(to) ? [to, ...all] : all).map((f) => (
+            <option key={f} value={f}>
+              {f}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      {to ? (
+        <>
+          <label className={STACK}>
+            {t('studio.sendSubject', lang)}
+            <Input data-text="template" {...words('subject')} className="w-80" />
+          </label>
+          <label className={STACK}>
+            {t('studio.sendText', lang)}
+            <Textarea data-text="template" rows={5} {...words('text')} className="max-w-xl" />
+          </label>
+          <p className="text-xs text-muted">{t('studio.sendHint', lang)}</p>
+        </>
+      ) : null}
     </div>
   );
 }

@@ -25,6 +25,7 @@ export type TimelineKind =
   | 'assigned'
   | 'assignment_done'
   | 'unassigned'
+  | 'sent'
   | 'proposed'
   | 'proposal_approved'
   | 'proposal_rejected';
@@ -69,6 +70,8 @@ export interface TimelineEvent {
   /** The assigned person (assignment kinds). */
   assignee?: TimelineUser | null;
   due_date?: string | null;
+  /** To whom the record went by email, as which file, and whether it left (kind 'sent'). */
+  sending?: { to: string[]; file: string; status: 'queued' | 'sent' | 'failed' };
   /** The proposal (proposal kinds). */
   proposal?: TimelineProposal;
 }
@@ -163,7 +166,7 @@ export function createTimeline(db: Db, model: SpecModel) {
       ${
         // A proposal for a field the caller cannot read is not theirs to see (D-196).
         hidden.length
-          ? sql`AND (p.operation = 'comment' OR NOT jsonb_exists_any(p."values", ${hidden}::text[]))`
+          ? sql`AND (p.operation IN ('comment', 'send') OR NOT jsonb_exists_any(p."values", ${hidden}::text[]))`
           : sql``
       }`;
     const changes = history
@@ -196,6 +199,12 @@ export function createTimeline(db: Db, model: SpecModel) {
         SELECT s.id::text || ':removed', s.removed_at, s.record_id, 'unassigned', NULL::uuid,
           NULL, NULL::jsonb, NULL, s.user_id, s.due_date, NULL::jsonb
         FROM sd_core.assignments s WHERE ${of('s')} AND s.removed_at IS NOT NULL
+        UNION ALL
+        SELECT m.id::text, m.created_at, m.record_id, 'sent', m.user_id, NULL,
+          jsonb_build_object('to', m.recipients, 'file', m.file_name, 'status', m.status),
+          NULL, NULL::uuid, NULL::date, NULL::jsonb
+        FROM sd_core.sendings m
+          WHERE ${of('m')}${history ? sql` AND ${history(sql`m.record_id`)}` : sql``}
         UNION ALL
         SELECT p.id::text || ':proposed', p.created_at, coalesce(p.record_id, p.result_id),
           'proposed', p.proposed_by, p.transition, NULL::jsonb, NULL, NULL::uuid, NULL::date,
@@ -253,12 +262,18 @@ export function createTimeline(db: Db, model: SpecModel) {
       if (kind === 'update' && !Object.keys(e.changes).length) return [];
     }
     if (kind === 'comment') e.body = r.body ?? '';
+    if (kind === 'sent')
+      e.sending = (
+        typeof r.changes === 'string' ? JSON.parse(r.changes) : r.changes
+      ) as NonNullable<TimelineEvent['sending']>;
     if (r.proposal) {
       const p = (
         typeof r.proposal === 'string' ? JSON.parse(r.proposal) : r.proposal
       ) as TimelineProposal;
       const values =
-        p.operation === 'comment' ? p.values : visibleChanges(def, p.values as Changes);
+        p.operation === 'comment' || p.operation === 'send'
+          ? p.values
+          : visibleChanges(def, p.values as Changes);
       e.proposal = { ...p, values };
     }
     if (kind === 'assigned' || kind === 'assignment_done' || kind === 'unassigned') {

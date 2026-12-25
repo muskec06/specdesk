@@ -2480,6 +2480,136 @@
         }
       }
     },
+    "/{object}/{id}/_send": {
+      "parameters": [
+        {
+          "name": "object",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "send_record",
+        "tags": [
+          "work"
+        ],
+        "summary": "Email a print of the record as PDF to somebody outside (signed in, may update the record; only with a mail server)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "to",
+                  "subject",
+                  "version"
+                ],
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "description": "a print view with `send`; default: the first"
+                  },
+                  "to": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "email"
+                    },
+                    "maxItems": 5
+                  },
+                  "subject": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "lang": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "tr"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "description": "the version of the record you saw"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "On its way; the activity of the record says if it left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The record changed (DA004)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "An address or text that does not fit (PL042)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many messages today (PL043)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/_report_mails": {
       "get": {
         "operationId": "list_report_mails",
@@ -3137,7 +3267,8 @@
                       "update",
                       "transition",
                       "comment",
-                      "amend"
+                      "amend",
+                      "send"
                     ]
                   },
                   "id": {
@@ -13404,6 +13535,7 @@
               "comment",
               "assigned",
               "assignment_done",
+              "sent",
               "unassigned",
               "proposed",
               "proposal_approved",

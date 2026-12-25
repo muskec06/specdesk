@@ -278,6 +278,8 @@ export const transitionSchema = z.strictObject({
   hook: hookName.optional(),
   /** Who hears about it (D-076): a role, a link-to-user field or $creator. */
   notify: z.array(notifySchema).optional(),
+  /** A print view with `send`: its window opens once the transition ran (faz-25/05). */
+  send: name.optional(),
   /** It runs once so many people agreed (D-254); with `if`, only for some records. */
   approvals: z
     .union([approvalNeed, z.strictObject({ need: approvalNeed, if: z.string().optional() })])

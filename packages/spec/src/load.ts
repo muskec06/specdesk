@@ -229,6 +229,20 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     comps.components,
     app?.def.roles,
   );
+  for (const o of objects)
+    for (const [name, t] of Object.entries(o.def.workflow?.transitions ?? {})) {
+      if (t.send === undefined) continue;
+      const can = views.views.filter(
+        (v) => v.object === o.def.object && v.type === 'print' && v.send !== undefined,
+      );
+      if (!can.some((v) => v.name === t.send))
+        o.src.diag(
+          'WF012',
+          ['workflow', 'transitions', name, 'send'],
+          `'${t.send}' is not a print view of ${o.def.object} with 'send'`,
+          can.length ? { hint: `views: ${can.map((v) => v.name).join(', ')}` } : {},
+        );
+    }
 
   const diagnostics = sortDiagnostics([...extra, ...files.flatMap((f) => f.diagnostics)]);
   if (diagnostics.length > 0 || !app) return { diagnostics };

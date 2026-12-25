@@ -26,6 +26,36 @@ server offers it. Without `SMTP_URL` no email is queued and only in-app notifica
 - **Password links:** with `PUBLIC_URL` also set, invitations and new-password links ([People](people.md)).
   The link's secret is removed from the queue once the email is sent.
 
+## Sending a record to somebody outside
+
+An order goes to its supplier from its own page. Say in the print view where it goes:
+
+```yaml
+order_print:
+  type: print
+  # ...
+  send:
+    to: supplier.email # or a text field of the record; up to 5 in a list
+    subject: 'Purchase order {record_name}'
+    text: |
+      Dear {supplier.supplier_name},
+      please find our order of {grand_total} attached.
+```
+
+The record gets a **Send** button. Its window shows the addresses, the subject, the message and the
+PDF; everything can be changed before it goes. `{field}`, `{link.field}` and `{company.name}` are filled
+with what the person may see. `send: order_print` on a transition opens the window right after it.
+
+- **Who:** a signed-in person who may update the record. API keys cannot send. An agent can only
+  [propose](proposals.md) a message (`operation: send`): whoever approves it sends it as themselves.
+- **Studio:** a print view has "Sending it by email", a transition "Then send".
+- **Answers** go to that person's address, not to `MAIL_FROM`.
+- **The activity** of the record says who sent which file to whom, and whether it left. When the mail
+  server refuses it for good, its person gets a notification.
+- **Limit:** 50 messages per person in 24 hours. The subject and text are kept with the record; the
+  PDF is removed from the queue once it is sent.
+- `specdesk render --text <app> /purchase_order/@1/send` shows the message.
+
 ## Reports by email
 
 A report has an "Email me" button when a mail server is set: every morning, every Monday or on

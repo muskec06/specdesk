@@ -120,6 +120,8 @@ export interface Transition {
   hook?: string;
   /** Notifications sent when it runs (D-076). */
   notify?: NotifyRule[];
+  /** Print view whose `send` window opens after it. */
+  send?: string;
   approvals?: Approvals;
 }
 
@@ -378,6 +380,16 @@ export interface PrintViewDef extends ViewBase {
   /** Fields in the totals block under the tables. */
   totals: string[];
   footer?: I18nText;
+  /** Sending it to somebody outside by email, from the record (faz-25/05). */
+  send?: SendDef;
+}
+
+export interface SendDef {
+  /** Where the addresses come from: `email`, or `supplier.email` through a link. */
+  to: string[];
+  /** Templates: `{field}`, `{link.field}`, `{company.name}`. */
+  subject?: I18nText;
+  text?: I18nText;
 }
 
 export type ViewDef =

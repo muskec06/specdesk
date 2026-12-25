@@ -292,7 +292,7 @@ export function ObjectEditor({
       </section>
       {extend ? <PackageFields object={extend} skip={rows.map((r) => r.name)} /> : null}
       <PermissionsEditor d={d} fields={every} />
-      {extend ? null : <WorkflowEditor d={d} fields={rows} />}
+      {extend ? null : <WorkflowEditor d={d} object={objectName} fields={rows} />}
       {extend ? null : <RemindersEditor d={d} fields={rows} />}
       {extend || !source.studioDeleteObject ? null : (
         <div>

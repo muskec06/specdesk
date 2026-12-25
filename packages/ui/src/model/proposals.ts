@@ -10,6 +10,7 @@ import {
   proposalWhat,
   proposedLines,
   proposedRecord,
+  proposedText,
   valueText,
 } from './activity.js';
 import { formatValue } from './format.js';
@@ -30,6 +31,10 @@ export interface ProposalModel {
   lines: string[];
   /** A proposed comment's text. */
   body?: string;
+  /** The PDF a proposed message takes along. */
+  file?: { id: string; view: string; lang: string };
+  /** Decided by itself, never with others: somebody outside reads it. */
+  alone?: boolean;
   reason: string;
   status: ProposalItem['status'];
   /** "Approved by Bob" for decided ones. */
@@ -122,7 +127,16 @@ export async function proposalModels(
       status: p.status,
     };
     if (id) m.href = `/${p.object}/${id}`;
-    if (p.operation === 'comment') m.body = String(p.values['body'] ?? '');
+    if (p.operation === 'comment' || p.operation === 'send') m.body = proposedText(p);
+    if (p.operation === 'send') {
+      m.alone = true;
+      if (p.record_id)
+        m.file = {
+          id: p.record_id,
+          view: String(p.values['view'] ?? ''),
+          lang: String(p.values['lang'] ?? 'en'),
+        };
+    }
     if (p.status !== 'open')
       m.decided = t(
         p.status === 'approved' ? 'proposals.approvedBy' : 'proposals.rejectedBy',

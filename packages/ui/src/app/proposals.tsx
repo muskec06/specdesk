@@ -174,6 +174,7 @@ export function ProposalCard({
   select?: ReactNode;
   children?: ReactNode;
 }) {
+  const { source, lang } = useApp();
   return (
     <li
       ref={cardRef}
@@ -206,6 +207,16 @@ export function ProposalCard({
           {p.body}
         </blockquote>
       ) : null}
+      {p.file && source.pdfUrl ? (
+        <a
+          className="sd-tap self-start text-xs text-accent hover:underline"
+          href={source.pdfUrl(p.object, p.file.id, { ...p.file, paper: 'A4' })}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t('send.look', lang)} (PDF)
+        </a>
+      ) : null}
       <p className="text-xs text-muted">{p.reason}</p>
       {p.decided ? (
         <p className="text-xs">
@@ -237,7 +248,7 @@ export function ProposalsPage() {
   const items = q.data?.items ?? [];
   const at = Math.min(index, Math.max(0, items.length - 1));
   const current = items[at];
-  const picked = items.filter((p) => selected.has(p.id));
+  const picked = items.filter((p) => selected.has(p.id) && !p.alone);
   const toggle = (id: string, on = !selected.has(id)) =>
     setSelected((s) => {
       const next = new Set(s);
@@ -271,7 +282,7 @@ export function ProposalsPage() {
     else if (key === 'k' || e.key === 'ArrowUp') move(at - 1);
     else if (key === 'a' && current && !decided) void approve(current.id);
     else if (key === 'r' && current && !decided) setRejecting(current.id);
-    else if (key === 'x' && current && !decided) toggle(current.id);
+    else if (key === 'x' && current && !decided && !current.alone) toggle(current.id);
     else return;
     e.preventDefault();
   };
@@ -356,7 +367,7 @@ export function ProposalsPage() {
               cards.current[i] = el;
             }}
             select={
-              p.status === 'open' && source.approveProposal ? (
+              p.status === 'open' && !p.alone && source.approveProposal ? (
                 <Checkbox
                   aria-label={t('proposals.select', lang, { name: p.title })}
                   checked={selected.has(p.id)}
