@@ -62,7 +62,7 @@ export function schemaSummary(): string {
     'app.yaml keep_deleted: <days until deleted records go; default never>',
     'object repeat: true: people set a rhythm (days, weeks, months, years) on a record and the platform makes the copies',
     'object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once; no job needed',
-    'object emails: {<name>: {on: create|<transition> (or date, before|after), where, to: <text field | link.field>, subject, text: "Dear {name}", print: <print view>}}: to people outside, by itself once an admin turns it on',
+    'object emails: {<name>: {on: create|<transition> (or date: <date field>, before|after: <days>), where, to: <text field | link.field>, subject, text: "Dear {name}", print: <print view>}}: to people outside, by itself once an admin turns it on; read one: render /<object>/@1/email/<name>',
     'object keep: {after: <date field>, for: 10 years, then: erase|delete, where: status=closed}: an admin turns it on',
     'the organisation using the app (name, address, tax_no, phone, email, website, logo): admins keep it at /admin/organisation; no object for it, prints have it as {company.name}',
     'app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks}}; no links, tables, unique',

@@ -36,7 +36,8 @@ Phase 28 (fewer hooks):
 - `emails` on an object write to people outside by themselves: on a new record, after a transition or some
   days before or after a date, with the PDF of a print view. An admin reads and turns each on under
   **Automatic emails**; a changed one stops. `EMAILS_PER_HOUR` (100) limits them. Platform schema 31
-  ([Email](docs/site/email.md#emails-that-go-by-themselves)).
+  ([Email](docs/site/email.md#emails-that-go-by-themselves)). The studio sets them up at the object;
+  `render --text <dir> /<object>/@1/email/<name>` shows one as it would go.
 
 Phase 27 (ready for 0.3):
 

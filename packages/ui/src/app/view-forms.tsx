@@ -5,6 +5,7 @@ import { Button } from '../components/button.js';
 import { Input, NativeSelect, Textarea } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
 import { condFields } from '../model/conditions.js';
+import { addressFields } from '../model/email-editor.js';
 import type { FieldRow, PatchOp } from '../model/object-editor.js';
 import {
   addPrintSectionOps,
@@ -264,18 +265,8 @@ function SendForm({
 }) {
   const { lang } = useApp();
   const model = useSpecModel();
-  // An address is a text of the record, or of a record it links to.
-  const own = rows.filter((r) => r.type === 'text').map((r) => r.name);
-  const linked = rows
-    .filter((r) => r.type === 'link')
-    .flatMap((r) =>
-      (model.objects.find((o) => o.name === r.settings['to'])?.fields ?? [])
-        .filter((f) => f.type === 'text')
-        .map((f) => `${r.name}.${f.name}`),
-    );
   const to = settings.to.join(', ');
-  // What reads like an address comes first.
-  const all = [...own, ...linked].sort((a, b) => Number(/mail/.test(b)) - Number(/mail/.test(a)));
+  const all = addressFields(rows, model);
   const words = (k: 'subject' | 'text') => ({
     defaultValue: settings[k].label,
     placeholder: settings[k].labelFallback,

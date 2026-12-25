@@ -1,0 +1,42 @@
+- tool: spec_patch
+  args: { path: app.yaml, ops: [{ at: roles, set: [sales, desk] }] }
+- tool: spec_write
+  args:
+    path: objects/booking.yaml
+    yaml: |
+      object: booking
+      naming: B-{####}
+      fields:
+        guest: { type: text, required: true }
+        email: { type: text, format: email }
+        room: text
+        arrives_on: { type: date, required: true }
+        status:
+          { type: select, options: [requested, confirmed, refused], default: requested, readonly: true }
+      permissions:
+        desk: all
+      workflow:
+        field: status
+        transitions:
+          confirm: { from: requested, to: confirmed, roles: [desk] }
+          refuse: { from: requested, to: refused, roles: [desk] }
+      emails:
+        confirmed:
+          on: confirm
+          to: email
+          subject: Your booking {record_name}
+          text: |
+            Dear {guest},
+
+            your room {room} is booked from {arrives_on}.
+        soon:
+          date: arrives_on
+          before: 3
+          where: status=confirmed
+          to: email
+          subject: See you on {arrives_on}
+          text: |
+            Dear {guest},
+
+            we expect you on {arrives_on} in {room}.
+- tool: db_apply

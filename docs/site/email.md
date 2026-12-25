@@ -96,6 +96,8 @@ emails:
 - Dates are looked at every morning with the [reminders](concepts.md#reminders): once for each date.
 - On an object people fill in over a [public form](forms.md), `on: create` writes to whatever address
   somebody typed there. Keep names and free text out of such a message.
+- **To read one before it is turned on:** `specdesk render --text <dir> /booking/@1/email/confirmed` writes it for a
+  record of the seeds and sends nothing. The studio has them at the object, below the reminders.
 - API: `GET /api/v1/_admin/emails`, `PUT /api/v1/_admin/emails/<object>/<name>`.
 
 ## Reports by email

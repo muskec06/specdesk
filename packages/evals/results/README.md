@@ -581,3 +581,19 @@ What both missed (for the list of wishes, not fixed here): an email that the pla
 address in a record; a list of open sessions on a public form; a count of linked records without a hook.
 Haiku made one call to a documentation tool outside of the bridge; it had nothing on specdesk. One run
 each is few.
+
+## 2026-12-25 — emails to people outside (faz-28/01b)
+
+New since the last run: `emails` on objects, which both models missed in the training build. New task:
+`booking-email` (one after a transition, one three days before a date). Same prompts and token
+measure as phase 26, limit 14 calls. File: `2026-12-25-haiku-subagent-emails.jsonl`.
+
+| Haiku, task | faz-28/01b |
+| --- | --- |
+| booking-email (new) | pass 10 / 1 / 14.0k, pass 7 / 2 / 14.6k, pass 11 / 2 / 15.5k |
+
+All three found `emails` in the reference and wrote both without a mistake in them. The errors were a new role
+that was not in app.yaml yet and a status that was not `readonly`. Two said that they had to guess how the
+dated one is written: the line in `specdesk schema` names the kind of each value now, and the route
+that shows a written email. The brief names what is wanted, so it does not show that a model thinks
+of `emails` in a long brief; the training build checks that now. Three runs are few.

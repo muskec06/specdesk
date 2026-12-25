@@ -27,6 +27,7 @@ import {
   withTitle,
   type PatchOp,
 } from '../model/object-editor.js';
+import { emailsOf, followEmails } from '../model/email-editor.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
@@ -320,6 +321,100 @@ describe('permission and workflow screen', () => {
     await free();
     await save();
     expect(files['objects/purchase_request.yaml']).not.toContain('reminders');
+  });
+
+  it('sets up an email to people outside (faz-28/01b)', async () => {
+    const files = { 'objects/purchase_request.yaml': prYaml };
+    setup(files, 'purchase_request');
+    const part = await screen.findByRole('region', { name: 'Automatic emails to people outside' });
+    const saved = () => emailsOf(files['objects/purchase_request.yaml']);
+    const field = (role: string, name: string) => within(part).getByRole(role, { name });
+    const free = () =>
+      waitFor(() =>
+        expect(field('button', 'Add email').closest('fieldset')).toHaveProperty('disabled', false),
+      );
+    const type = async (name: string, text: string) => {
+      await userEvent.clear(field('textbox', name));
+      await userEvent.type(field('textbox', name), text);
+      await userEvent.tab();
+      await free();
+    };
+    await userEvent.click(field('button', 'Add email'));
+    await within(part).findByRole('group', { name: 'submit' });
+    await free();
+    await userEvent.selectOptions(field('combobox', 'submit Step'), 'order');
+    await free();
+    await type('submit Name', 'Order placed');
+    await type('order_placed Subject', 'Ordered: {{subject}');
+    // An emptied box goes back: an email needs its words.
+    await type('order_placed Subject', ' ');
+    expect(field('textbox', 'order_placed Subject')).toHaveProperty('value', 'Ordered: {subject}');
+    await save();
+    const [first] = saved();
+    expect(first).toMatchObject({
+      name: 'order_placed',
+      when: 'on',
+      on: 'order',
+      subject: 'Ordered: {subject}',
+      text: 'Hello,\nthis is about {record_name}.\n{company.name}',
+    });
+    expect(first!.to).toHaveLength(1);
+    await userEvent.selectOptions(field('combobox', 'order_placed When'), 'before');
+    await free();
+    await userEvent.clear(field('spinbutton', 'order_placed Days'));
+    await userEvent.type(field('spinbutton', 'order_placed Days'), '3');
+    await userEvent.tab();
+    await free();
+    await save();
+    expect(saved()[0]).toMatchObject({ when: 'before', days: 3, on: '' });
+    expect(saved()[0]!.date).not.toBe('');
+    await userEvent.click(field('button', 'order_placed Remove'));
+    await free();
+    await save();
+    expect(files['objects/purchase_request.yaml']).not.toContain('emails');
+  });
+
+  it('emails follow the fields they name', () => {
+    const email = (name: string, over: object) => ({
+      name,
+      when: 'before' as const,
+      on: '',
+      date: 'day',
+      days: 1,
+      where: 'day[gte]=2030-01-01&daybreak=1',
+      to: ['mail', 'day.mail'],
+      subject: '{day} {daybreak}',
+      text: 'On {day.name}',
+      print: '',
+      ...over,
+    });
+    const all = [email('a', {}), email('b', { when: 'create', date: '', to: ['mail'] })];
+    const rename = followEmails(all, [{ at: 'fields.day', rename: 'date' }]);
+    expect(rename).toHaveLength(2);
+    expect(rename[0]).toMatchObject({
+      at: 'emails.a',
+      set: {
+        date: 'date',
+        where: 'date[gte]=2030-01-01&daybreak=1',
+        to: ['mail', 'date.mail'],
+        subject: '{date} {daybreak}',
+        text: 'On {date.name}',
+      },
+    });
+    // Without its date the first goes; without the address the last one takes the key along.
+    expect(followEmails(all, [{ at: 'fields.day', remove: true }])).toEqual([
+      { at: 'emails.a', remove: true },
+    ]);
+    expect(
+      followEmails(all, [
+        { at: 'fields.day', remove: true },
+        { at: 'fields.mail', remove: true },
+      ]),
+    ).toEqual([
+      { at: 'emails.a', remove: true },
+      { at: 'emails', remove: true },
+    ]);
+    expect(followEmails(all, [{ at: 'fields.other', rename: 'x' }])).toEqual([]);
   });
 
   it('sets how long records are kept', async () => {

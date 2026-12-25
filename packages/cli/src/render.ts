@@ -61,7 +61,9 @@ import {
   renderDashboard,
   renderInbox,
   renderIntegrations,
+  fillMessage,
   loadMessage,
+  renderEmail,
   renderMessage,
   accountView,
   organisationView,
@@ -106,6 +108,7 @@ import {
   readLogo,
 } from '@specdesk/ui/node';
 import { formInfo } from '@specdesk/server';
+import { emailLang } from './emails.js';
 import { createStudioBackend } from './studio.js';
 import type { CliResult } from './index.js';
 
@@ -119,7 +122,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_account /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /admin/organisation /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/_repeats /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>] | /send[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_account /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /admin/organisation /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/_repeats /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>] | /send[/<view>] | /email/<name>] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -325,7 +328,7 @@ export async function renderCommand(
     const [object, id, ...more] = path.split('/').filter(Boolean);
     const viewName = id === 'views' && more.length >= 1 ? more[0]! : undefined;
     const detail = viewName ? more[1] : undefined;
-    const print = !viewName && (more[0] === 'print' || more[0] === 'send');
+    const print = !viewName && ['print', 'send', 'email'].includes(more[0] ?? '');
     if (more.length > (viewName ? 2 : print ? 2 : 0)) return usage(`unknown route '${route}'`);
     if (v.pdf !== undefined && more[0] !== 'print')
       return usage('--pdf needs a print route /<object>/<id>/print');
@@ -448,6 +451,26 @@ export async function renderCommand(
         recordId = page.rows[0]?.id ?? '';
       } else if (!ID_RE.test(ref)) return usage(`'${ref}' is not an id or @n`);
       const pv = more[1];
+      if (more[0] === 'email') {
+        const rules = model.objects.find((d) => d.name === object)!.emails ?? [];
+        const e = rules.find((x) => x.name === pv);
+        if (!e)
+          return usage(
+            `unknown email '${pv ?? ''}' of ${object}; emails: ${rules.map((x) => x.name).join(', ') || 'none'}`,
+          );
+        // In the language it goes out in, whoever looks.
+        const lang = emailLang(model);
+        const m = recordId
+          ? await fillMessage(source, model, object, recordId, e, { ...o, lang })
+          : undefined;
+        if (!m) return { code: 1, stdout: `${object} DA003 record ${ref} not found`, stderr: '' };
+        const on =
+          e.on ??
+          `${e.before ?? e.after} days ${e.after === undefined ? 'before' : 'after'} ${e.date}`;
+        const file = e.print === undefined ? {} : { file: `${m.recordName}.pdf` };
+        const text = renderEmail({ ...m, ...file, object, lang, name: e.name, on });
+        return { code: 0, stdout: text, stderr: '' };
+      }
       if (pv !== undefined && findView(model, object, pv)?.type !== 'print')
         return usage(`unknown print view '${pv}' of ${object}`);
       if (more[0] === 'send') {

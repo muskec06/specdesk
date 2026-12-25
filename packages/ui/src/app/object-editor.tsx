@@ -51,6 +51,7 @@ import {
   keepOf,
   remindersOf,
 } from '../model/object-editor.js';
+import { emailsOf, followEmails } from '../model/email-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { condFields, refFields } from '../model/conditions.js';
 import { Choice } from './choice.js';
@@ -61,6 +62,7 @@ import { useApp } from './context.js';
 import { NewFields, TEXT_FORMATS, useObjectNames, useTargets } from './new-fields.js';
 import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
 import { KeepEditor } from './keep-editor.js';
+import { EmailsEditor } from './emails-editor.js';
 import { RemindersEditor } from './reminders-editor.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
@@ -288,9 +290,11 @@ export function ObjectEditor({
             targets={targets}
             toggled={toggled}
             onToggle={(ref, o) => setToggled((x) => ({ ...x, [ref]: o }))}
-            onOps={(ops) =>
-              add(withTitle(head, ops, remindersOf(d.text ?? ''), keepOf(d.text ?? '')))
-            }
+            onOps={(ops) => {
+              const text = d.text ?? '';
+              const all = withTitle(head, ops, remindersOf(text), keepOf(text));
+              add(typeof all === 'string' ? all : [...all, ...followEmails(emailsOf(text), all)]);
+            }}
           />
         </div>
       </section>
@@ -298,6 +302,7 @@ export function ObjectEditor({
       <PermissionsEditor d={d} fields={every} />
       {extend ? null : <WorkflowEditor d={d} object={objectName} fields={rows} />}
       {extend ? null : <RemindersEditor d={d} fields={rows} />}
+      {extend ? null : <EmailsEditor d={d} object={objectName} fields={rows} />}
       {extend ? null : <KeepEditor d={d} fields={rows} />}
       {extend || !source.studioDeleteObject ? null : (
         <div>

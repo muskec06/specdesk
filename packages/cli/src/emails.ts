@@ -7,9 +7,13 @@ import type { WriteEmail } from '@specdesk/core';
 import type { SpecModel } from '@specdesk/spec';
 import { createPdfRenderer, createRecordSource, fillMessage } from '@specdesk/ui/node';
 
+/** They go out in the first language of the app. */
+export const emailLang = (model: SpecModel): 'en' | 'tr' =>
+  model.app.languages?.[0] === 'tr' ? 'tr' : 'en';
+
 export function emailWriter(model: SpecModel, dir: string): WriteEmail {
   const pdf = createPdfRenderer(model, dir);
-  const lang = model.app.languages?.[0] === 'tr' ? 'tr' : 'en';
+  const lang = emailLang(model);
   return async (db, tenantId, object, id, rule) => {
     const ctx = { tenantId };
     const source = createRecordSource(db, model, ctx);

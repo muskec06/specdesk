@@ -652,6 +652,20 @@ export function renderMessage(vm: MessageDraft): string {
   ].join('\n');
 }
 
+/** An email that goes by itself (faz-28/01b), written for one record. */
+export function renderEmail(
+  vm: Omit<MessageDraft, 'view' | 'version' | 'file'> & { name: string; on: string; file?: string },
+): string {
+  return [
+    `[email ${vm.object} ${vm.recordName}] ${vm.name} · ${vm.on} · ${vm.lang}`,
+    `to: ${vm.to.join(', ') || '— (no address: nothing is sent)'}`,
+    `subject: ${vm.subject}`,
+    ...(vm.file ? [`attached: ${vm.file}`] : []),
+    '',
+    vm.text,
+  ].join('\n');
+}
+
 /** The person's own account (faz-26/01b); never a secret or a code. */
 export function renderAccount(vm: AccountViewModel): string {
   const { step } = vm;

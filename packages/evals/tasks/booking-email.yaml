@@ -1,0 +1,29 @@
+task: booking-email
+brief: |
+  We rent out rooms. Add an object `booking`, numbered like B-0001, for the role desk: a `guest` (their name,
+  required), an `email` address, a `room` (text), a date `arrives_on` (required), and a `status`:
+  requested -> confirmed, or requested -> refused. Nobody at the desk should have to write to the
+  guests: when a booking is confirmed, the guest gets an email from the app by itself, with the name,
+  the room and the day of arrival; and three days before the arrival a second one reminds the guest,
+  only when the booking is confirmed. Call the emails `confirmed` and `soon`. They are in English. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: objects/booking.yaml
+    contains:
+      ['emails:', 'date: arrives_on', 'before: 3', 'status=confirmed', '{guest}', '{arrives_on}']
+  - data:
+      op: insert
+      object: booking
+      values: { guest: Ann Berg, email: ann@berg.test, room: Harbour, arrives_on: '2030-05-01' }
+    match: 'requested'
+    as: desk
+    save: ann
+  - render: /booking/@1/email/confirmed
+    contains: ['to: ann@berg.test', Ann Berg, Harbour, 'May 1, 2030']
+  - render: /booking/@1/email/soon
+    contains: ['3 days before arrives_on', 'to: ann@berg.test']
+  - data: { op: transition, object: booking, id: $ann, from: requested, to: confirmed }
+    as: desk

@@ -18,6 +18,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APP_SETTINGS, APP_TEXT_FORMS, COMPANY_SETTINGS } from '../model/app-editor.js';
+import { EMAIL_SETTINGS } from '../model/email-editor.js';
 import { FORM_TEXTS } from '../model/form-editor.js';
 import {
   FIELD_TEXT_FORMS,
@@ -77,8 +78,17 @@ const EDITED = new Set([
   ...under('menu', ['menu', 'menu.group', 'menu.items', 'menu.roles', 'hidden', 'pages']),
   // The name is given when the object or page is made.
   ...under('object', ['object', 'label', 'title_field', ...OBJECT_SETTINGS]),
-  ...under('object', ['currency', 'fields', 'permissions', 'workflow', 'reminders', 'keep']),
+  ...under('object', [
+    'currency',
+    'fields',
+    'permissions',
+    'workflow',
+    'reminders',
+    'keep',
+    'emails',
+  ]),
   ...under('object.keep', KEEP_SETTINGS),
+  ...under('object.emails', EMAIL_SETTINGS),
   ...under('object.reminders', REMINDER_SETTINGS),
   ...under('object.reminders.notify', ['to', 'title']),
   ...under('object.currency', CURRENCY_SETTINGS),
@@ -160,9 +170,7 @@ const YAML_ONLY: Record<string, string> = {
 };
 
 /** Gets an editor in the step named here. */
-const PLANNED: Record<string, string> = {
-  'object.emails': 'faz-28/01b',
-};
+const PLANNED: Record<string, string> = {};
 
 const covers = (list: Record<string, string>, key: string) =>
   Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));
@@ -218,6 +226,8 @@ const PLAIN_INPUTS: Record<string, number> = {
   'access-editor.tsx': 3,
   'app-editor.tsx': 1,
   'condition-editor.tsx': 2,
+  // The name of an email (it becomes a spec name) and its days.
+  'emails-editor.tsx': 2,
   'form-editor.tsx': 5,
   'link-rows.tsx': 1,
   'menu-editor.tsx': 2,

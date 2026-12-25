@@ -56,6 +56,7 @@ export {
   renderDashboard,
   renderInbox,
   renderIntegrations,
+  renderEmail,
   renderMessage,
   renderAccount,
   renderOrganisation,

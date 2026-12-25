@@ -38,7 +38,7 @@ accept:
   - render: /
     contains: [Course, Session, Booking, Courses, Bookings]
   - file: objects/booking.yaml
-    contains: ['personal: true', 'keep:']
+    contains: ['personal: true', 'keep:', 'emails:', 'to: attendee_email']
   - file: objects/session.yaml
     contains: ['reminders:', $user]
   - file: app.yaml
