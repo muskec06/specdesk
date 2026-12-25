@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03b-erase-personal-data
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-keeping-times
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-26-ara.md](reports/2026-12-25-faz-26-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
 
@@ -48,12 +48,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-two-step-screens](steps/faz-26/01b-two-step-screens.md) | done | 80b2c3c |
 | [02-own-sessions](steps/faz-26/02-own-sessions.md) | done | d6aa7ba |
 | [03a-personal-data](steps/faz-26/03a-personal-data.md) | done | 094e97b |
-| [03b-erase-personal-data](steps/faz-26/03b-erase-personal-data.md) | pending | |
+| [03b-erase-personal-data](steps/faz-26/03b-erase-personal-data.md) | done | d114589 |
 | [04-keeping-times](steps/faz-26/04-keeping-times.md) | pending | |
 | [05-take-everything-out](steps/faz-26/05-take-everything-out.md) | pending | |
 | [06-phase-26-close](steps/faz-26/06-phase-26-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-26/03b — done (d114589)
+
+- There: core data/erase.ts (`createEraser(db, model, files).erase(who, q, picked, { preview })`, `erasedValue(field, rowId)`), spec personal.ts (`personalFields`, `checkPersonalCopies` → warning SD052), `POST /_admin/personal/erase` (writes only with `again`), dialog in ui app/personal.tsx; audit action and timeline kind `erase` (schema 27); proposals are searched too; marks in packages-apps/contacts.
+- For the next step: 04 can erase by record rather than by words: the inner `erase` overwrites a group only when it names the person, so it needs a way to say "all marked fields"; data/trash.ts is the model for a daily job in small parts.
+- Run: `npx vitest run packages/core/src/data/erase.test.ts packages/server/src/personal.test.ts`
+- Decision: D-269.
+- Open: accounts are not erased (deactivated on the people screen only); a field renamed more than once keeps older history keys; emails without a record (invitations, reports) and saved filters are not searched.
 
 ### faz-26/03a — done (094e97b)
 
@@ -70,14 +78,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/server/src/account.test.ts packages/ui/src/app/account.test.tsx`
 - Decision: D-267.
 - Open: the email about a new browser was not tried with a real mail provider.
-
-### faz-26/01a, 01b — done (80b2c3c)
-
-- There: core platform/second-step.ts (`createSecondStep`), server/second-step.ts (`/_auth/second-step`, `/_admin/second-step`, AU015–AU017), ui `/_account`, set-up alone on the screen when asked for, code at sign-in, rules on the people screen; model/qr.ts draws the QR picture in the browser.
-- For the next step: `lookup` in service.ts knows a session (`tokens.sso`); texts of the account page in i18n-account.ts, loaded on demand.
-- Run: `node scripts/ui-second-step.mjs` (nightly)
-- Decision: D-266. The sign-in page now starts in the browser's language.
-- Open: not tried with a real authenticator app on a phone (codes checked by a second implementation, the picture by two readers).
 
 ## Tried and dropped
 - (none)
