@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01a-rules-between-fields
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 01b-rules-in-the-studio
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-28-faz-sonu.md](reports/2026-12-25-faz-28-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28
 
@@ -47,7 +47,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01a-rules-between-fields](steps/faz-29/01a-rules-between-fields.md) | pending | |
+| [01a-rules-between-fields](steps/faz-29/01a-rules-between-fields.md) | done | 6e787f1 |
 | [01b-rules-in-the-studio](steps/faz-29/01b-rules-in-the-studio.md) | pending | |
 | [02-copies-that-follow](steps/faz-29/02-copies-that-follow.md) | pending | |
 | [03-names-over-links](steps/faz-29/03-names-over-links.md) | pending | |
@@ -55,6 +55,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-phase-29-close](steps/faz-29/05-phase-29-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-29/01a — done (6e787f1)
+
+- What: `checks` on an object (spec/checks.ts `brokenChecks`, `checkText`; rule-check.ts SD056), asked in records.ts `askRules` (DV029), live in `formView`, on public forms (`rules`), counted by `db plan` (`countBrokenChecks`); sample data keeps them.
+- Next uses: `CheckRule {name, must, message, field}`; model 01b on emails-editor.tsx and `followEmails`; take `object.checks` out of PLANNED in studio-coverage.test.ts.
+- Run: `npx vitest run packages/core/src/data/checks.test.ts`
+- Decision: D-283. The training app of 28/05 runs without its time hook; inventory lost its only hook. Haiku: first wording 2 of 3 (two wrote a hook), second 3 of 3 without one.
+- Fixed on the way: a `required` workflow field refused every insert; a day compares with a time by the app's zone.
+- Open: counts that change on a parent do not ask its rules (use `min`); start bundle 262.7 of 265 KB.
 
 ### faz-28/05 — done (154f053)
 
@@ -71,14 +80,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm vitest run packages/ui/src/node/plain-words.test.ts`
 - Decision: D-281 (put in words in the browser; server and `render --text` keep `CODE message`).
 - Open: the start bundle is at 262.0 of 265 KB; a hook's message is in one language; emails with notifications still have the server's English titles.
-
-### faz-28/03 — done (69b3535)
-
-- What: `offer: {<link>: {where, show}}` on forms (spec/public-forms.ts, `offerRefusal`), server/forms.ts (`choicesOf`, `offerFilter`, one answer DV013 per refused pick), `WriteOptions.offers`, public page `Pick` with `choiceText`, studio `Offer`; eval task `public-choice`.
-- For the next step: the page says DV013 in words (`public.gone`); the 28/05 brief in evals/builds/training.yaml now asks for the list.
-- Run: `pnpm vitest run packages/server/src/forms.test.ts packages/ui/src/app/public-form.test.tsx`
-- Decision: D-280 (the list is read as the app, the role still only creates; checked again inside the insert).
-- Open: a `where` alone does not stop two at once, a `min` on a count does (docs/site/forms.md); an agent that rewrites app.yaml as a whole loses its label without a word (seen in three runs): a note from `spec_write` would help.
 
 ## Tried and dropped
 - (none)

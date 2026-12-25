@@ -44,3 +44,11 @@
 | [03-public-choices](../steps/faz-28/03-public-choices.md) | done | 69b3535 |
 | [04-plain-words](../steps/faz-28/04-plain-words.md) | done | 1e8aeba |
 | [05-phase-28-close](../steps/faz-28/05-phase-28-close.md) | done | 154f053 |
+
+### faz-28/03 — done (69b3535)
+
+- What: `offer: {<link>: {where, show}}` on forms (spec/public-forms.ts, `offerRefusal`), server/forms.ts (`choicesOf`, `offerFilter`, one answer DV013 per refused pick), `WriteOptions.offers`, public page `Pick` with `choiceText`, studio `Offer`; eval task `public-choice`.
+- For the next step: the page says DV013 in words (`public.gone`); the 28/05 brief in evals/builds/training.yaml now asks for the list.
+- Run: `pnpm vitest run packages/server/src/forms.test.ts packages/ui/src/app/public-form.test.tsx`
+- Decision: D-280 (the list is read as the app, the role still only creates; checked again inside the insert).
+- Open: a `where` alone does not stop two at once, a `min` on a count does (docs/site/forms.md); an agent that rewrites app.yaml as a whole loses its label without a word (seen in three runs): a note from `spec_write` would help.
