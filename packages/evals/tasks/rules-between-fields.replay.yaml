@@ -1,0 +1,28 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: roles, set: [sales, desk] }
+- tool: spec_write
+  args:
+    path: objects/rental.yaml
+    yaml: |
+      object: rental
+      naming: R-{####}
+      fields:
+        starts_at: { type: datetime, required: true }
+        ends_at: datetime
+        people: { type: int, min: 1 }
+        places: { type: int, min: 1 }
+        status: { type: select, options: [planned, running, done], default: planned, readonly: true }
+      permissions:
+        desk: all
+      checks:
+        end_after_start: { must: ends_at >= starts_at, message: The rental cannot end before it starts }
+        fits: { must: people <= places, message: More people than places }
+      workflow:
+        field: status
+        transitions:
+          start: { from: planned, to: running, roles: [desk] }
+          finish: { from: running, to: done, roles: [desk], require: [ends_at] }
+- tool: db_apply

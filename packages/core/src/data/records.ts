@@ -20,6 +20,8 @@ import {
   fillFilter,
   filterRefs,
   hiddenFields,
+  brokenChecks,
+  checkText,
   mayReadField,
   mayWriteField,
   modelFor,
@@ -925,6 +927,20 @@ export function createRecordService(
     Object.assign(values, computeTop(def, { ...before, ...values }, now));
   }
 
+  /** DV029: the rules between fields (D-283), on the record as it is stored now. */
+  function askRules(ctx: Ctx, def: ObjectDef, doc: Doc, before: Doc | undefined, now: Date): void {
+    if (!def.checks) return;
+    const issues = brokenChecks(def, doc, before, now).map((c): FieldIssue => {
+      const f = def.fields.find((x) => x.name === c.field);
+      return {
+        target: f && mayReadField(f, ctx.roles) ? `${def.name}.${c.field}` : def.name,
+        code: 'DV029',
+        message: checkText(c, model.app.languages?.[0]),
+      };
+    });
+    if (issues.length) throw new ValidationError(issues);
+  }
+
   /** Runs an object's hooks for one event (D-064) inside the write transaction. */
   async function runHooks(
     tx: Db,
@@ -1388,6 +1404,7 @@ export function createRecordService(
     await checkRowRule(tx, ctx, o, id, 'create');
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
     const doc = (await read(tx, ctx, object, id))!;
+    askRules(ctx, o.def, doc, undefined, now);
     await recounts(tx, ctx, object, undefined, doc);
     await audit(tx, ctx, object, id, 'insert', undefined, doc);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc));
@@ -1450,6 +1467,7 @@ export function createRecordService(
     if (counted(o.def) && opts.hooks?.get(object))
       await recountRecords(tx, model, physical, ctx.tenantId, o.def, [id], object, ctx);
     const doc = (await read(tx, ctx, object, id))!;
+    askRules(ctx, o.def, doc, before, now);
     await recounts(tx, ctx, object, before, doc);
     await audit(tx, ctx, object, id, transition ? 'transition' : 'update', before, doc, transition);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc), before);

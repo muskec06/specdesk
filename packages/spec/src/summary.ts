@@ -64,6 +64,7 @@ export function schemaSummary(): string {
     'app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)',
     'app.yaml keep_deleted: <days until deleted records go; default never>',
     'object repeat: true: people set a rhythm (days, weeks, months, years) on a record and the platform makes the copies',
+    'object checks: {<name>: {must: ends_at >= starts_at, message: "It cannot end before it starts", field: <where it stands, default the first>}}: rules between fields; asked when a value of it changes, empty ones pass; no hook',
     'object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once; no job needed',
     'object emails: {<name>: {on: create|<transition> (or date: <date field>, before|after: <days>), where, to: <text field | link.field>, subject, text: "Dear {name}", print: <print view>}}: to people outside, by itself once an admin turns it on; read one: render /<object>/@1/email/<name>',
     'object keep: {after: <date field>, for: 10 years, then: erase|delete, where: status=closed}: an admin turns it on',
@@ -141,7 +142,7 @@ export function workflowSummary(): string {
 /** What a hook function can call: `specdesk schema hooks` (faz-17/04c1). */
 export function hooksSummary(): string {
   return [
-    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), emails to people outside (emails), computed, fetch, totals of linked records and limits on them (count, sum, min); schema workflow: states, approval by several people (approvals), records locked in a state (locked), corrected copies (amend)',
+    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), emails to people outside (emails), rules between fields (checks), computed, fetch, totals of linked records and limits on them (count, sum, min); schema workflow: states, approval by several people (approvals), records locked in a state (locked), corrected copies (amend)',
     'object key hooks: {before_save|after_save|before_delete|after_delete|after_restore: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
     "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",
     '  export function <name>(ctx: HookContext, doc: HookDoc, prev?: HookDoc): void | Promise<void>',

@@ -614,3 +614,25 @@ it('a form says whose clock its dates are on', () => {
   expect(formInfo(zoned, model.app.forms![0]!, def)).toMatchObject({ timezone: 'Europe/Istanbul' });
   expect(formInfo(model, model.app.forms![0]!, def)).not.toHaveProperty('timezone');
 });
+
+it('tells the words of the rules between what a form asks, and of no others (faz-29/01)', () => {
+  const { model, diagnostics } = loadSpec([
+    {
+      path: 'app.yaml',
+      text: 'app: x\nroles: [staff, site]\nforms: { ask: { object: stay, role: site, fields: [from_day, to_day] } }\n',
+    },
+    {
+      path: 'objects/stay.yaml',
+      text: `object: stay
+fields: { from_day: date, to_day: date, cost: int }
+permissions: { staff: all, site: [create] }
+checks:
+  order: { must: to_day >= from_day, message: { en: Leave after you come, tr: Önce gelin } }
+  cheap: { must: cost < 100, message: We pay less than 100 }
+`,
+    },
+  ]);
+  expect(diagnostics).toEqual([]);
+  const info = formInfo(model!, model!.app.forms![0]!, model!.objects[0]!);
+  expect(info.rules).toEqual([{ en: 'Leave after you come', tr: 'Önce gelin' }]);
+});

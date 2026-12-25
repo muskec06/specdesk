@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  brokenChecks,
+  readsOf,
   fillFilter,
   filterRefs,
   type Field,
@@ -8,6 +10,7 @@ import {
   type SpecModel,
   type Transition,
 } from '@specdesk/spec';
+import { computeRows, computeTop } from './compute.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 import { DataError } from './errors.js';
 import { ValidationError } from './validate.js';
@@ -80,9 +83,17 @@ export function creationOrder(model: SpecModel): ObjectDef[] {
   const out: ObjectDef[] = [];
   const needs = (o: ObjectDef): string[] => {
     const deps: string[] = [];
+    // A rule may ask for a link that is optional otherwise.
+    const asked = new Set((o.checks ?? []).flatMap((c) => readsOf(c.must)));
     const walk = (fs: Field[]) => {
       for (const f of fs) {
-        if (f.type === 'link' && f.required && f.to && f.to !== o.name && f.to !== 'user')
+        if (
+          f.type === 'link' &&
+          (f.required || asked.has(f.name)) &&
+          f.to &&
+          f.to !== o.name &&
+          f.to !== 'user'
+        )
           deps.push(f.to);
         if (f.type === 'table') walk(f.fields ?? []);
       }
@@ -351,6 +362,46 @@ export function sampleRates(model: SpecModel, now: Date): Record<string, unknown
  * Fills a tenant with plausible records for any spec, through the record service
  * (validation, naming and audit apply). For screens, demos and agents (D-046).
  */
+/**
+ * Generated values that meet the rules between fields: two of a kind change places, a value that
+ * may be empty goes; else it is tried with other values.
+ */
+export function filled(
+  def: ObjectDef,
+  make: () => Record<string, unknown>,
+  now: Date,
+): Record<string, unknown> {
+  let doc = make();
+  if (!def.checks) return doc;
+  const broken = (d: Record<string, unknown>) => {
+    const whole = { ...d };
+    for (const f of def.fields)
+      if (f.type === 'table')
+        computeRows(def, f.name, (whole[f.name] as Record<string, unknown>[]) ?? [], now);
+    return brokenChecks(def, { ...whole, ...computeTop(def, whole, now) }, undefined, now);
+  };
+  for (let tries = 0; tries < 20; tries++) {
+    for (const rule of broken(doc)) {
+      const names = readsOf(rule.must).filter((n) => doc[n] !== undefined && doc[n] !== null);
+      const type = (n: string) => def.fields.find((f) => f.name === n)?.type;
+      const turns = names.flatMap((a, i) =>
+        names
+          .slice(i + 1)
+          .filter((b) => type(a) === type(b))
+          .map((b) => ({ ...doc, [a]: doc[b], [b]: doc[a] })),
+      );
+      const without = names
+        .filter((n) => def.fields.some((f) => f.name === n && !f.required && f.type !== 'table'))
+        .map((n) => ({ ...doc, [n]: null }));
+      const count = broken(doc).length;
+      doc = [...turns, ...without].find((d) => broken(d).length < count) ?? doc;
+    }
+    if (!broken(doc).length) return doc;
+    doc = make();
+  }
+  return doc;
+}
+
 export async function sampleData(
   svc: RecordService,
   model: SpecModel,
@@ -387,7 +438,7 @@ export async function sampleData(
           await svc.insert(
             as(may(o, 'create')),
             o.name,
-            { ...fill(o.fields, i, o.name), ...rate },
+            filled(o, () => ({ ...fill(o.fields, i, o.name), ...rate }), now),
             { now, system: true },
           ),
         );
@@ -397,7 +448,7 @@ export async function sampleData(
     for (let i = 0; i < n; i++) {
       const at = opts.history ? madeAt(now, i, n) : now;
       if (opts.history) clock = at;
-      const input = fill(o.fields, i, o.name);
+      const input = filled(o, () => fill(o.fields, i, o.name), at);
       // Two at the top of a tree, then two under each.
       for (const f of o.fields)
         if (f.tree && !f.filter && i > 1) input[f.name] = docs[Math.floor(i / 2) - 1]!.id;

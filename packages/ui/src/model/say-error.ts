@@ -4,7 +4,7 @@
  * View models and text output keep `CODE message` for tests and agents; screens say it with
  * these. A code nobody here knows is a hook's own: its message stays as it was written.
  */
-import type { Field, ObjectDef } from '@specdesk/spec';
+import type { Field, I18nText, ObjectDef } from '@specdesk/spec';
 import { label, LOCALES, t, type Lang, type MessageKey } from '../i18n.js';
 import { parseFilters } from './filters.js';
 import { roleLabel } from './role-label.js';
@@ -130,6 +130,12 @@ const typed: Rule[] = [
   [/^/, say('say.again')],
 ];
 
+/** The words of a rule of the app, sent in its first language, in the reader's. */
+export const ruleText = (rules: readonly I18nText[], message: string, lang: Lang): string => {
+  const own = rules.find((x) => Object.values(x).includes(message));
+  return own ? label(own, lang) : message;
+};
+
 /** First rule that fits says it. Every code of the platform is here (cli/src/words.test.ts). */
 const RULES: Record<string, Rule[]> = {
   DV001: words.required,
@@ -243,6 +249,17 @@ const RULES: Record<string, Rule[]> = {
       ([r = ''], at) => t('approval.waits', at.lang, { roles: roleNames(r, at) }),
     ],
     [/^/, say('say.waits')],
+  ],
+  DV029: [
+    [
+      /^([^]*)$/,
+      ([message = ''], at) =>
+        ruleText(
+          (objectOf(at)?.checks ?? []).map((c) => c.message),
+          message,
+          at.lang,
+        ),
+    ],
   ],
   DV028: [
     [

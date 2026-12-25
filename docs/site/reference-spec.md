@@ -14,13 +14,14 @@ app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC)
 app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
 app.yaml keep_deleted: <days until deleted records go; default never>
 object repeat: true: people set a rhythm (days, weeks, months, years) on a record and the platform makes the copies
+object checks: {<name>: {must: ends_at >= starts_at, message: "It cannot end before it starts", field: <where it stands, default the first>}}: rules between fields; asked when a value of it changes, empty ones pass; no hook
 object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once; no job needed
 object emails: {<name>: {on: create|<transition> (or date: <date field>, before|after: <days>), where, to: <text field | link.field>, subject, text: "Dear {name}", print: <print view>}}: to people outside, by itself once an admin turns it on; read one: render /<object>/@1/email/<name>
 object keep: {after: <date field>, for: 10 years, then: erase|delete, where: status=closed}: an admin turns it on
 the organisation using the app (name, address, tax_no, phone, email, website, logo): admins keep it at /admin/organisation; no object for it, prints have it as {company.name}
 app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks, offer: {<link asked>: {where: "status=open&left[gt]=0", show*: [<its fields>]}} = a public list to pick from}}; no tables, unique
 app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records without network)
-object file: object*, label, description, icon, naming, title_field, renamed_from, currency, fields*, permissions, hooks, workflow, comments, repeat, reminders, emails, keep, search
+object file: object*, label, description, icon, naming, title_field, renamed_from, currency, fields*, permissions, hooks, workflow, comments, repeat, checks, reminders, emails, keep, search
 fields: map of <name>: <type> | {type: <type>, ...keys}
 field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from, widget, personal, read, write
 type-specific keys:

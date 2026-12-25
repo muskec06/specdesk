@@ -7,9 +7,10 @@ import type { Diagnostic } from './diagnostics.js';
 import type { PathSeg, SourceFile } from './source.js';
 import { isPlainObject } from './util.js';
 
-const TEXT_KEYS = new Set(['label', 'title', 'footer', 'text', 'intro', 'thanks']);
+const TEXT_KEYS = new Set(['label', 'title', 'footer', 'text', 'intro', 'thanks', 'message']);
 /** Maps whose keys are names (a field called `title` is not a text). */
 const NAME_MAPS = new Set([
+  'checks',
   'fields',
   'views',
   'transitions',

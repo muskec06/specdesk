@@ -25,7 +25,7 @@ import { AuthPage, useBrand } from './auth-page.js';
 import { loadPrefs } from './context.js';
 import { FilePicker, fileProblem } from './file-field.js';
 import { labelClass, toApi, Widget } from './widgets.js';
-import { sayIssue } from '../model/say-error.js';
+import { ruleText, sayIssue } from '../model/say-error.js';
 
 type Values = Record<string, unknown>;
 type Files = Record<string, File[]>;
@@ -58,7 +58,8 @@ const MESSAGES: Record<string, 'required' | 'format' | 'range'> = {
 };
 
 /** A problem in the visitor's words; what a hook says is passed on as it is. */
-function message(i: ApiIssue, f: Field, lang: Lang): string {
+function message(i: ApiIssue, f: Field, lang: Lang, rules: PublicForm['rules'] = []): string {
+  if (i.code === 'DV029') return ruleText(rules, i.message, lang);
   if (i.code === 'DV013') return t('public.gone', lang);
   if (i.code === 'DV003') return t('public.long', lang, { n: f.max_length ?? '' });
   const known = MESSAGES[i.code];
@@ -337,7 +338,7 @@ function Ask({
       const found = Object.fromEntries(
         issues.flatMap((i) => {
           const f = form.fields.find((y) => y.name === i.target);
-          return f ? [[f.name, message(i, f, lang)]] : [];
+          return f ? [[f.name, message(i, f, lang, form.rules)]] : [];
         }),
       );
       if (issues.some((i) => i.code === 'DV013')) onGone();

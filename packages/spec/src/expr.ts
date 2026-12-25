@@ -606,7 +606,7 @@ export function evaluate(e: Expr, env: ExprEnv): Value {
         const b = num(r);
         return a && b ? arith(e.op, a, b) : null;
       }
-      return compare(e.op, l, r);
+      return compare(e.op, l, r, env.timezone);
     }
     case 'call':
       return call(e, env);
@@ -625,7 +625,49 @@ const num = (v: Value): Dec | null =>
   isDec(v) ? v : typeof v === 'string' ? (toDec(v) ?? null) : null;
 const truthy = (v: Value) => v === true;
 
-function compare(op: string, l: Value, r: Value): boolean {
+/**
+ * Whether a condition holds, or undefined when an empty value leaves it open (`ends >= starts`
+ * without an end). `x = null` asks for the emptiness itself; a box nobody ticked is a no.
+ */
+export function holds(e: Expr, env: ExprEnv): boolean | undefined {
+  if (e.k === 'not') {
+    const v = holds(e.e, env);
+    return v === undefined ? undefined : !v;
+  }
+  if (e.k === 'call' && e.fn === 'if') {
+    const c = holds(e.args[0]!, env);
+    return c === undefined ? undefined : holds(e.args[c ? 1 : 2]!, env);
+  }
+  if (e.k !== 'bin' || ['+', '-', '*', '/'].includes(e.op)) return truthy(evaluate(e, env));
+  if (e.op === 'and' || e.op === 'or') {
+    const both = [holds(e.l, env), holds(e.r, env)];
+    const decides = e.op === 'or';
+    if (both.includes(decides)) return decides;
+    return both.includes(undefined) ? undefined : !decides;
+  }
+  if (e.l.k === 'null' || e.r.k === 'null') return truthy(evaluate(e, env));
+  const side = (x: Expr) => {
+    const v = evaluate(x, env);
+    return v === null && x.k === 'ref' && x.t === 'bool' ? false : v;
+  };
+  const [l, r] = [side(e.l), side(e.r)];
+  return l === null || r === null ? undefined : compare(e.op, l, r, env.timezone);
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:/;
+/** Two texts to compare: a day and a time by the day in the app, two times by the moment. */
+function alike(l: string, r: string, zone?: string): [string | number, string | number] {
+  if (TIME.test(l) && TIME.test(r)) {
+    const at = [Date.parse(l), Date.parse(r)] as [number, number];
+    return at.some(Number.isNaN) ? [l, r] : at;
+  }
+  if (DAY.test(l) && TIME.test(r)) return [l, localDate(new Date(r), zone)];
+  if (TIME.test(l) && DAY.test(r)) return [localDate(new Date(l), zone), r];
+  return [l, r];
+}
+
+function compare(op: string, l: Value, r: Value, zone?: string): boolean {
   if (l === null || r === null) {
     const same = l === null && r === null;
     return op === '=' ? same : op === '!=' ? !same : false;
@@ -636,7 +678,10 @@ function compare(op: string, l: Value, r: Value): boolean {
     const b = num(r);
     if (!a || !b) return op === '!=';
     c = cmpDec(a, b);
-  } else c = l < r ? -1 : l > r ? 1 : 0;
+  } else {
+    const [a, b] = typeof l === 'string' && typeof r === 'string' ? alike(l, r, zone) : [l, r];
+    c = a < b ? -1 : a > b ? 1 : 0;
+  }
   switch (op) {
     case '=':
       return c === 0;
@@ -672,7 +717,7 @@ function call(e: Extract<Expr, { k: 'call' }>, env: ExprEnv): Value {
     let best: Value = null;
     for (const v of present) {
       if (best === null) best = v;
-      else if (compare(e.fn === 'min' ? '<' : '>', v, best)) best = v;
+      else if (compare(e.fn === 'min' ? '<' : '>', v, best, env.timezone)) best = v;
     }
     return best;
   }

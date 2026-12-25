@@ -2,7 +2,7 @@
 | Name                 | Code  | Address        |
 | ▾ Main warehouse (2) | MAIN  |                |
 |   Goods in           | IN    |                |
-|   High rack          | RACK  |                |
-| ▾ North depot (1)    | NORTH |                |
+|   High rack          | RACK  | Building C     |
+| ▾ North depot (1)    | NORTH | 48 Mill Lane   |
 |   Cold room          | COLD  | 1 Harbour Road |
 actions: new, new under a row

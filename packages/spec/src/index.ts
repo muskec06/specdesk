@@ -67,6 +67,7 @@ export { defaultValue } from './defaults.js';
 export * from './zone.js';
 export * from './expr.js';
 export * from './compute.js';
+export { brokenChecks, checkText, readsOf, timed, type CheckRule } from './checks.js';
 export {
   appViewsSchema,
   BLOCK_KINDS,

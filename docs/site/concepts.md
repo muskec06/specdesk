@@ -43,6 +43,32 @@ also when two people take the last seat at the same moment. Some limits:
 - A new count makes no new version of the record, no history entry, webhook or hook call; open screens show it at once.
 - The migration fills the counts of old records. It stops when a record breaks a limit and names it.
 
+Rules between fields stand under `checks` in the object file:
+
+```yaml
+checks:
+  end_after_start:
+    must: ends_at >= starts_at
+    message: { en: A session cannot end before it starts, tr: Oturum başlamadan bitemez }
+  room_when_open:
+    must: status != 'open' or room != null
+    message: { en: An open session needs a room, tr: Açık oturumun salonu olmalı }
+    field: room
+```
+
+`must` is a formula like that of a computed field, over the values of one record and its rows. When it does not
+hold, the record is refused (DV029) with the `message`, at `field` (the first field of the formula when left out).
+The form says it while somebody types; the API, imports, transitions, hooks and public forms ask the same rule.
+
+- An empty value breaks no rule: `ends_at >= starts_at` passes without an end. `room != null` asks for a value.
+- A rule is asked for a new record and when a value it reads changes. An old record that breaks it, or one whose
+  day is over (`starts_on >= today()`), can still be worked with. `specdesk db plan` tells how many records break
+  a rule and names one (not for rules with `today()` or `now()`); nothing stops and nothing is changed.
+- A day and a time compare by the day in the app's time zone.
+- A rule may read a field that not everybody may read. The server asks it for everybody, so the refusal tells
+  them something about that value; its message is then not put at the hidden field.
+- For limits over other records use a count with `min`, for a value on its own `min`, `max` or `required`.
+
 A `multiselect` holds several of its `options` (`tags: { type: multiselect, options: [login, email] }`),
 shown as badges and picked with checkboxes. It is a list in the API (`["login"]`) and `login, email` in
 CSV and text. `tags[has]=login,email` finds records with any of them, `tags[null]=true` those with none;

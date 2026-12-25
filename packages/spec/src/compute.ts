@@ -67,16 +67,26 @@ function ordered(steps: Step[], key: (ref: string) => string): Step[] {
   return out;
 }
 
+/** What a formula of the object can read: its fields, those of its tables, the system's. */
+export function exprScope(def: ObjectDef): ExprScope {
+  return {
+    fields: new Map([...SYSTEM_EXPR, ...typed(def.fields)]),
+    tables: new Map(
+      def.fields
+        .filter((f) => f.type === 'table')
+        .map((f) => [f.name, typed(f.fields ?? []) as Map<string, ExprType>]),
+    ),
+  };
+}
+
 /** The computed-field plan of an object (cached; the spec checker has already passed). */
 export function computePlan(def: ObjectDef): Plan {
   const cached = plans.get(def);
   if (cached) return cached;
-  const tables = new Map<string, Map<string, ExprType>>();
   const rows = new Map<string, Step[]>();
   for (const f of def.fields) {
     if (f.type !== 'table') continue;
     const children = f.fields ?? [];
-    tables.set(f.name, typed(children) as Map<string, ExprType>);
     const scope: ExprScope = { fields: typed(children), tables: new Map() };
     const steps = children
       .filter((c) => c.computed !== undefined)
@@ -91,7 +101,7 @@ export function computePlan(def: ObjectDef): Plan {
         ordered(steps, (r) => r),
       );
   }
-  const scope: ExprScope = { fields: new Map([...SYSTEM_EXPR, ...typed(def.fields)]), tables };
+  const scope = exprScope(def);
   const top = def.fields
     .filter((f) => f.computed !== undefined)
     .map((f) => {

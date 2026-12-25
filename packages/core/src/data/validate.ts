@@ -79,6 +79,10 @@ export const VALIDATION_CODES = {
     title: 'over a limit of a linked record',
     hint: 'free a place there, raise its limit, or link to another record',
   },
+  DV029: {
+    title: 'a rule of the object is broken',
+    hint: 'change one of the values it compares, see checks in the object file',
+  },
   DV027: { title: 'waits for others', hint: 'somebody else has to approve it, see _transitions' },
 } as const;
 export type ValidationCode = keyof typeof VALIDATION_CODES;

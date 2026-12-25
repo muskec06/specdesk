@@ -23,6 +23,10 @@ import {
   type ViewDef,
   type IconName,
   localDate,
+  brokenChecks,
+  checkText,
+  readsOf,
+  type CheckRule,
 } from '@specdesk/spec/browser';
 import { label, t, t as tr, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
@@ -897,7 +901,7 @@ export function formView(
   const canWrite = doc
     ? !replaced && !locked && mine(access(def, o.roles, 'update'))
     : can(def, o.roles, 'create');
-  const issues = extra.issues ?? [];
+  let issues = [...(extra.issues ?? [])];
   const used = new Set<ApiIssue>();
   const issueAt = (target: string): string | undefined => {
     const i = issues.find((x) => x.target === target);
@@ -947,6 +951,25 @@ export function formView(
   // What its amounts are in: the currency as chosen now.
   const cur = def.fields.find((f) => f.name === def.currency?.field);
   const priced = cur && { [cur.name]: live ? live[cur.name] : (valueOf(cur) ?? null) };
+
+  // The rules between fields as soon as somebody typed a value they read; the server asks as well.
+  if (def.checks && editing) {
+    const typedIn = Object.keys(extra.values ?? {});
+    const whole = Object.fromEntries(def.fields.map((f) => [f.name, valueOf(f)]));
+    const asked = { ...doc, ...whole, ...live };
+    const broken = brokenChecks(def, asked, undefined, now);
+    const said = (c: CheckRule) => checkText(c, model.app.languages?.[0]);
+    // One the server refused is over once it holds.
+    issues = issues.filter((i) => i.code !== 'DV029' || broken.some((c) => said(c) === i.message));
+    for (const c of brokenChecks(def, asked, doc, now)) {
+      const target = `${object}.${c.field}`;
+      const touched = readsOf(c.must).some(
+        (n) => typedIn.includes(n) || (doc && def.fields.find((f) => f.name === n)?.computed),
+      );
+      if (touched && !issues.some((i) => i.target === target))
+        issues.push({ target, code: 'DV029', message: said(c) });
+    }
+  }
 
   const fields: FormField[] = def.fields
     .filter((f) => !f.hidden)

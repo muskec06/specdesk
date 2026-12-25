@@ -64,6 +64,7 @@ export {
   type ExprType,
   type Value,
 } from './expr.js';
+export { brokenChecks, checkText, readsOf, type CheckRule } from './checks.js';
 export { computePlan, computeRows, computeTop, hasComputed, placesOf } from './compute.js';
 export {
   amendBlocker,

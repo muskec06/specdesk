@@ -75,6 +75,7 @@ function objectDetail(model: SpecModel, o: ObjectDef): string {
       lines.push(
         `transition ${t.name}: ${t.from.join('|')} -> ${t.to} (${t.roles.join(', ')})${t.approvals ? ` approvals ${t.approvals.need}${t.approvals.if === undefined ? '' : ` if ${t.approvals.if}`}` : ''}`,
       );
+  for (const c of o.checks ?? []) lines.push(`check ${c.name}: ${c.must} at ${c.field}`);
   for (const r of o.reminders ?? [])
     lines.push(
       `reminder ${r.name}: ${r.before ?? r.after} days ${r.after === undefined ? 'before' : 'after'} ${r.date}${r.where ? ` where ${r.where}` : ''} -> ${r.notify.map((n) => n.to).join(', ')}`,

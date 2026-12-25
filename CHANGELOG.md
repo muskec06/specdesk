@@ -31,6 +31,13 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 29 (values that stay right):
+
+- Rules between fields: `checks: { end_after_start: { must: ends_at >= starts_at, message: … } }` in an object file. The
+  form says it while typing, every way into the data asks it (DV029), `db plan` counts the old records that break it.
+- Formulas compare a day with a time by the day in the app's time zone, and two times by the moment, also when they
+  are written differently (`08:00:00Z` and `08:00:00.000Z`).
+
 Phase 28 (fewer hooks):
 
 - `emails` on an object write to people outside by themselves: on a new record, after a transition or some

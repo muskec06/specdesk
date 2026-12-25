@@ -18,7 +18,14 @@ import {
   type RecordService,
   type Upload,
 } from '@specdesk/core';
-import type { Field, FormOffer, ObjectDef, PublicFormDef, SpecModel } from '@specdesk/spec';
+import {
+  readsOf,
+  type Field,
+  type FormOffer,
+  type ObjectDef,
+  type PublicFormDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { body } from './auth.js';
 import { ApiError, FormError, type ApiIssue } from './errors.js';
@@ -120,12 +127,17 @@ export function formInfo(
     };
   });
   const { bytes, files } = limits;
+  // The words of the rules between what is asked, so that the page can say them in its language.
+  const rules = (def.checks ?? [])
+    .filter((c) => [c.field, ...readsOf(c.must)].every((n) => form.fields.includes(n)))
+    .map((c) => c.message);
   return {
     name: form.name,
     label: form.label,
     ...(form.intro ? { intro: form.intro } : {}),
     ...(form.thanks ? { thanks: form.thanks } : {}),
     fields,
+    ...(rules.length ? { rules } : {}),
     trap: FORM_TRAP,
     ...(model.app.languages ? { languages: model.app.languages } : {}),
     ...(model.app.timezone ? { timezone: model.app.timezone } : {}),

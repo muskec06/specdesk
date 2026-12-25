@@ -24,7 +24,8 @@ pnpm specdesk render --text examples/inventory /p/overview
 | Acceptance | 3 of 4 checks; the new form showed no status (platform gap 1 below, fixed) |
 
 Manual changes after the agent: the hook got types and error codes (INV001–INV002; INV003 became `gt: 0` in faz-10/04); the
-app got a package name and a hooks tsconfig. No spec file was changed by hand.
+app got a package name and a hooks tsconfig. Since faz-29/01 the hook is gone: its three rules are `checks` in
+`objects/stock_move.yaml`.
 
 ## Gaps found
 

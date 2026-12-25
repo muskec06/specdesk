@@ -1,0 +1,56 @@
+task: rules-between-fields
+brief: |
+  We rent out rooms by the hour. Add an object `rental` for the role desk, which does everything with it:
+  `starts_at` and `ends_at` (date and time; the end may be left open at first), `people` and `places` (whole numbers),
+  and a `status`: planned -> running -> done.
+  A rental cannot end before it starts; a rental with more people than places is refused; one that is done must
+  have an end. Say each in words a person at the desk understands, at the field that has to change.
+  Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 12 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data:
+      {
+        op: insert,
+        object: rental,
+        values:
+          {
+            starts_at: '2027-02-01T10:00:00Z',
+            ends_at: '2027-02-01T09:00:00Z',
+            people: 2,
+            places: 4,
+          },
+      }
+    as: desk
+    expect: error
+    match: 'rental.(ends_at|starts_at) '
+  - data:
+      {
+        op: insert,
+        object: rental,
+        values:
+          {
+            starts_at: '2027-02-01T10:00:00Z',
+            ends_at: '2027-02-01T12:00:00Z',
+            people: 5,
+            places: 4,
+          },
+      }
+    as: desk
+    expect: error
+    match: 'rental.(people|places) '
+  - data:
+      {
+        op: insert,
+        object: rental,
+        values: { starts_at: '2027-02-01T10:00:00Z', people: 2, places: 4 },
+      }
+    as: desk
+    save: r
+  - data: { op: transition, object: rental, id: $r, from: planned, to: running }
+    as: desk
+  - data: { op: transition, object: rental, id: $r, from: running, to: done }
+    as: desk
+    expect: error

@@ -144,6 +144,12 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has a main currency, set in app.yaml. Records may have their own (object key currency); sums then convert with the app's rates, without a hook.\nExample: 'currency: TRY'",
   },
+  SD056: {
+    title: 'rule cannot work',
+    hint: 'checks: {<name>: {must: ends_at >= starts_at, message: {en: .., tr: ..}, field: <where it stands>}}',
+    explain:
+      "A rule between the fields of a record: `must` is a formula as in computed fields that gives yes or no, `message` is what the person reads when it does not hold, `field` is where that stands (the first field of the formula when left out). It is asked for a new record and when a value it reads changes. An empty value breaks no rule; ask for it with required or `x != null`.\nExample: 'end_after_start: { must: ends_at >= starts_at, message: { en: A session cannot end before it starts, tr: Oturum başlamadan bitemez } }'",
+  },
   SD055: {
     title: 'count or sum cannot work',
     hint: 'count: <object> on an int, sum: <object>.<field>; where: <filter>; via: <its link here>',

@@ -21,8 +21,10 @@ fields:
 permissions:
   manager: all
   storekeeper: [read, create, update]
-hooks:
-  before_save: validate_move
+checks:
+  destination: {must: "kind = 'issue' or to_warehouse != null", message: A receipt or transfer needs a destination warehouse., field: to_warehouse}
+  source: {must: "kind = 'receipt' or from_warehouse != null", message: An issue or transfer needs a source warehouse., field: from_warehouse}
+  two_places: {must: "kind != 'transfer' or from_warehouse != to_warehouse", message: Source and destination must differ., field: to_warehouse}
 workflow:
   field: status
   transitions:

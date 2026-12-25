@@ -4,6 +4,7 @@ import {
   MigrationError,
   PLATFORM_SCHEMA_VERSION,
   applyMigration,
+  countBrokenChecks,
   createPgDb,
   createPgliteDb,
   formatMigrationIssue,
@@ -15,8 +16,9 @@ import {
   toPhysical,
   type Db,
   type MigrationPlan,
+  type PhysicalSchema,
 } from '@specdesk/core';
-import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
+import { formatDiagnostic, loadSpecDir, type SpecModel } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 
 export const DB_USAGE = [
@@ -91,6 +93,7 @@ export async function dbCommand(
       const lines = [
         ...planLines(plan, parsed.values.sql === true),
         ...searchIndexText({ created: search.create.map((w) => w.object), dropped: search.drop }),
+        ...(await brokenLines(db, model, physical)),
         countLine(plan, 'planned'),
       ];
       return { code: plan.refused.length ? 1 : 0, stdout: lines.join('\n'), stderr: '' };
@@ -101,6 +104,7 @@ export async function dbCommand(
       stdout: [
         ...planText(plan),
         ...(plan.search ? searchIndexText(plan.search) : []),
+        ...(await brokenLines(db, model, physical)),
         countLine(plan, 'applied'),
       ].join('\n'),
       stderr: '',
@@ -113,6 +117,14 @@ export async function dbCommand(
   } finally {
     await db.close();
   }
+}
+
+/** Records from before a rule between fields; they stay, and are refused once a value changes. */
+async function brokenLines(db: Db, model: SpecModel, schema: PhysicalSchema): Promise<string[]> {
+  return (await countBrokenChecks(db, model, schema)).map(
+    (b) =>
+      `! ${b.object}: ${b.count} record${b.count === 1 ? ' breaks' : 's break'} the rule '${b.check}', e.g. ${b.example}; kept until one of its values changes`,
+  );
 }
 
 export const UPGRADE_USAGE = [

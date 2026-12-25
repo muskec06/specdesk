@@ -29,9 +29,6 @@
       "path": "examples/purchasing/hooks"
     },
     {
-      "path": "examples/inventory/hooks"
-    },
-    {
       "path": "examples/helpdesk/hooks"
     }
   ]

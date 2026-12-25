@@ -140,6 +140,21 @@ it('keeps what was typed when the server refuses, and says why in plain words', 
   expect(await screen.findByText('We will answer.')).toBeTruthy();
 });
 
+it('says a rule between fields in the language of the visitor', async () => {
+  languages.mockReturnValue(['tr-TR']);
+  const sent = vi.fn().mockImplementationOnce(() => {
+    throw new SourceError(422, [{ target: 'email', code: 'DV029', message: 'Not both' }]);
+  });
+  open(sent, undefined, {
+    ...form,
+    languages: ['en', 'tr'],
+    rules: [{ en: 'Not both', tr: 'İkisi birden olmaz' }],
+  });
+  await fill();
+  await userEvent.click(screen.getByRole('button', { name: 'Gönder' }));
+  expect(await screen.findByText('İkisi birden olmaz')).toBeTruthy();
+});
+
 it('refuses files the server would refuse', async () => {
   open();
   const input = await screen.findByTestId('file-shots');

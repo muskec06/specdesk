@@ -43,6 +43,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD053 | keeping time cannot work | keep: { after: \<date field or created_at\>, for: 10 years, then: erase\|delete, where: \<filter\> } |
 | SD054 | email cannot work | emails: {\<name\>: {on: create\|\<transition\>, to: \<email field\>, subject, text, print: \<print view\>}} |
 | SD055 | count or sum cannot work | count: \<object\> on an int, sum: \<object\>.\<field\>; where: \<filter\>; via: \<its link here\> |
+| SD056 | rule cannot work | checks: {\<name\>: {must: ends_at \>= starts_at, message: {en: .., tr: ..}, field: \<where it stands\>}} |
 
 ## EX — Expressions
 
@@ -153,6 +154,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV026 | another correction since | delete the corrected record that took its place first |
 | DV027 | waits for others | somebody else has to approve it, see _transitions |
 | DV028 | over a limit of a linked record | free a place there, raise its limit, or link to another record |
+| DV029 | a rule of the object is broken | change one of the values it compares, see checks in the object file |
 
 ## DA — Data
 

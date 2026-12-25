@@ -61,6 +61,8 @@ fields:
     fields:
       row_qty: { type: int, min: 1, required: true, label: { en: Quantity, tr: Miktar } }
 permissions: { clerk: all, head_clerk: all }
+checks:
+  paid_for: { must: paid_sum <= part_count, field: paid_sum, message: { en: Paid more than it costs, tr: Tutarından fazla ödenmiş } }
 workflow:
   field: book_state
   locked: [is_sent]
@@ -141,8 +143,10 @@ it('has words for every code of the platform', () => {
     // The studio's own: its readers build apps.
     .filter((c) => !c.startsWith('ST'));
   expect(all.filter((c) => !saidCodes().includes(c))).toEqual([]);
+  // DV029 brings the words of the app itself; the walk below has one.
+  const own = all.filter((c) => c !== 'DV029');
   for (const lang of ['en', 'tr'] as const)
-    for (const code of all) {
+    for (const code of own) {
       const said = sayIssue({ target: 'x', code, message: 'zz raw message' }, lang);
       expect([code, said]).not.toEqual([code, 'zz raw message']);
       expect(said).not.toMatch(LEAK);
@@ -182,6 +186,12 @@ it('says the usual mistakes in plain words, in both languages', async () => {
       () => book({ person_mail: 'nobody' }),
       'Email: This does not look right.',
       'E-posta: Bu doğru görünmüyor.',
+    ],
+    [
+      'rule between fields',
+      () => book({ part_count: 1, paid_sum: '2' }),
+      'Paid: Paid more than it costs',
+      'Ödenen: Tutarından fazla ödenmiş',
     ],
     ['small', () => book({ part_count: 0 }), 'Parts: At least 1.', 'Parça: En az 1 olmalı.'],
     ['large', () => book({ part_count: 9 }), 'Parts: At most 5.', 'Parça: En fazla 5 olmalı.'],

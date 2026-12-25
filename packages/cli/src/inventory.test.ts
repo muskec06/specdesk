@@ -45,7 +45,7 @@ describe('examples/inventory', () => {
     30_000,
   );
 
-  it('migrates and runs a receipt through its workflow; the hook guards transfers', async () => {
+  it('migrates and runs a receipt through its workflow; its rules guard transfers', async () => {
     const data = join(mkdtempSync(join(tmpdir(), 'specdesk-inventory-')), 'pg');
     expect((await run(['db', 'apply', APP, '--pglite', data])).code).toBe(0);
     const tenant = (await run(['admin', 'create-tenant', 'Depot', '--pglite', data])).stdout.split(
@@ -98,10 +98,10 @@ describe('examples/inventory', () => {
           to_warehouse: main.id,
           lines: [{ item: bolt.id, quantity: '1' }],
         }),
-      ).rejects.toThrow(/INV002/);
+      ).rejects.toThrow(/DV029 Source and destination must differ/);
       await expect(
         svc.insert(ctx, 'stock_move', { kind: 'issue', lines: [{ item: bolt.id, quantity: '1' }] }),
-      ).rejects.toThrow(/INV001/);
+      ).rejects.toThrow(/from_warehouse DV029 An issue or transfer/);
 
       // Stock balance (faz-10/02): a transfer counts once per side, issues negative.
       const side = await svc.insert(ctx, 'warehouse', { code: 'W2', name: 'Side' });

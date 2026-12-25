@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Rollup } from './rollup.js';
 import type { LinkedField } from './linked.js';
+import type { CheckRule } from './checks.js';
 import type { EmailRule } from './emails.js';
 import type { Keep } from './keep.js';
 import type { FieldType, HookEvent, Operation } from './schema.js';
@@ -96,6 +97,8 @@ export interface ObjectDef {
   comments?: false;
   /** Records may come back on a rhythm a person sets (D-249). */
   repeat?: true;
+  /** Rules between its fields (D-283). */
+  checks?: CheckRule[];
   /** Notices from its dates (D-252). */
   reminders?: Reminder[];
   /** Emails to people outside, sent by themselves (D-277). */

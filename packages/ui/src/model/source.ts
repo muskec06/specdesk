@@ -362,6 +362,8 @@ export interface PublicForm {
   intro?: I18nText;
   thanks?: I18nText;
   fields: AskedField[];
+  /** What its rules between fields say (D-283). */
+  rules?: I18nText[];
   /** Name of the field people do not see: only programs fill it in. */
   trap: string;
   languages?: string[];

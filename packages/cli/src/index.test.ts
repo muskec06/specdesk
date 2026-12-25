@@ -139,8 +139,8 @@ describe('specdesk schema', () => {
     // → 3060 for the sidebar of the theme (faz-21/01b).
     // → 3160 for keep_deleted and after_restore (faz-21/02a).
     // → 3340 for forms (faz-21/04a) → 3370 for their labels (04d) → 3460 for timezone (faz-22/01a) → 3740 for currencies (23/02a) → 3920 for repeat, rates and hidden rows (23/06) → 4130 for reminders (24/02).
-    // → 4430 for keep (26/04) → 4660 for emails (28/01) → 4740 for its dates and route (28/01b) → 4790 for links (28/02a) → 5075 for counts (28/02b) → 5180 for lists on forms (28/03).
-    expect(r.stdout.length).toBeLessThan(5180);
+    // → 4430 for keep (26/04) → 4660 for emails (28/01) → 4740 for its dates and route (28/01b) → 4790 for links (28/02a) → 5075 for counts (28/02b) → 5180 for lists on forms (28/03) → 5420 for checks (29/01a).
+    expect(r.stdout.length).toBeLessThan(5420);
   });
 
   it('describes the view language on request', async () => {
@@ -162,7 +162,7 @@ describe('specdesk schema', () => {
       'ctx.fail',
     ])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(2230); // +120 what needs no hook (23/06)
+    expect(r.stdout.length).toBeLessThan(2270); // +120 what needs no hook (23/06)
   });
 
   it('describes the workflow language on request', async () => {

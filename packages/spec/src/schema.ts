@@ -329,6 +329,16 @@ export const workflowSchema = z.strictObject({
 });
 export type WorkflowInput = z.infer<typeof workflowSchema>;
 
+/** A rule between the fields of a record (D-283). */
+export const checkSchema = z.strictObject({
+  /** Expression that must be true: `ends_at >= starts_at`. */
+  must: z.string().min(1),
+  /** What the person reads when it is not. */
+  message: label,
+  /** Where the message stands; the first field of the formula when left out. */
+  field: z.string().optional(),
+});
+
 export const objectSchema = z.strictObject({
   object: name,
   label: label.optional(),
@@ -362,6 +372,8 @@ export const objectSchema = z.strictObject({
   comments: z.boolean().optional(),
   /** Records may come back on a rhythm a person sets (D-249). */
   repeat: z.boolean().optional(),
+  /** Rules between its fields (D-283), each with the words that refuse a record. */
+  checks: z.record(name, checkSchema).optional(),
   /** Notices from its dates (D-252), sent once a day. */
   reminders: z.record(name, reminderSchema).optional(),
   /** Emails to people outside, sent by themselves (D-277); an admin turns each on. */

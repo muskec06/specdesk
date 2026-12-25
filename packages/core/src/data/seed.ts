@@ -10,7 +10,7 @@ import type { Db } from '../db/index.js';
 import { tableRef, toPhysical } from '../schema/physical.js';
 import { computeRows, computeTop } from './compute.js';
 import type { Ctx, RecordService } from './records.js';
-import { SAMPLE_NOW, makeFiller, sampleData } from './sample.js';
+import { SAMPLE_NOW, filled, makeFiller, sampleData } from './sample.js';
 import { uuidv7 } from './uuid.js';
 
 export interface SeedOptions {
@@ -90,9 +90,13 @@ export async function seedBulk(
       const i = done + k;
       // Spread over the period, newest last, so date filters and sorts see real ranges.
       const at = new Date(now.getTime() - Math.floor(((opts.count - i) / opts.count) * days) * DAY);
-      const doc = fill(def.fields, before + i, object);
-      withDefaults(def.fields, doc, at, def.timezone);
-      shiftDates(def, doc, at, now);
+      const make = () => {
+        const doc = fill(def.fields, before + i, object);
+        withDefaults(def.fields, doc, at, def.timezone);
+        shiftDates(def, doc, at, now);
+        return doc;
+      };
+      const doc = filled(def, make, at);
       for (const t of tables) computeRows(def, t, (doc[t] as Record<string, unknown>[]) ?? [], at);
       Object.assign(doc, computeTop(def, doc, at));
       const id = uuidv7(at.getTime() + (i % 1000));

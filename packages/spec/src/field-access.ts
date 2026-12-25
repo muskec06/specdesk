@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Which fields a caller may read and write (`read`/`write` roles of a field, D-196). */
+import { readsOf } from './checks.js';
 import { filterTerms } from './filter.js';
 import { parseMeasure, parseSides } from './measure.js';
 import type { Block, Field, MenuGroup, ObjectDef, SpecModel, ViewDef } from './model.js';
@@ -203,6 +204,11 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       // That there are some may be known (an admin's menu), not what they say.
       if (seen.emails) seen.emails = [];
       delete seen.keep;
+      // A rule over a value they may not see is the server's to say.
+      if (seen.checks)
+        seen.checks = seen.checks.filter(
+          (c) => ![c.field, ...readsOf(c.must)].some((f) => n.no(f)),
+        );
       return {
         ...seen,
         fields: o.fields

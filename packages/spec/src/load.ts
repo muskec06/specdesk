@@ -14,7 +14,9 @@ import {
 import { basename, extname, join } from 'node:path';
 import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
 import { checkEmails } from './email-check.js';
+import { canonicalChecks } from './checks.js';
 import { canonicalEmails } from './emails.js';
+import { checkChecks } from './rule-check.js';
 import { parseWith } from './issues.js';
 import type {
   AppDef,
@@ -631,7 +633,9 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
       }
     };
     visit(o.fields);
-    checkWorkflow(o, checkComputed(o));
+    const scope = checkComputed(o);
+    checkWorkflow(o, scope);
+    checkChecks(o, scope);
     checkReminders(o, fieldMap.get(o.def.object)!);
     checkKeep(o, fieldMap.get(o.def.object)!);
     checkFetch(o, byName);
@@ -1553,6 +1557,11 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       if (o.def.renamed_from !== undefined) def.renamed_from = o.def.renamed_from;
       if (o.def.comments === false) def.comments = false;
       if (o.def.repeat) def.repeat = true;
+      if (Object.keys(o.def.checks ?? {}).length)
+        def.checks = canonicalChecks(
+          o.def.checks!,
+          def.fields.map((f) => f.name),
+        );
       const reminders = Object.entries(o.def.reminders ?? {});
       if (reminders.length)
         def.reminders = reminders.map(([name, r]) => ({

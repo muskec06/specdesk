@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +27,30 @@ describe('specdesk db', () => {
     expect(apply.stdout.split('\n').at(-1)).toBe('8 changes applied');
 
     expect((await run(['db', 'plan', EXAMPLE, '--pglite', data])).stdout).toBe('no changes');
+  }, 30_000);
+
+  it('tells how many records break a new rule between fields, and keeps them', async () => {
+    const app = join(mkdtempSync(join(tmpdir(), 'specdesk-rule-')), 'app');
+    mkdirSync(join(app, 'objects'), { recursive: true });
+    writeFileSync(join(app, 'app.yaml'), 'app: r\nroles: [a]\n');
+    const object = (more: string) =>
+      writeFileSync(
+        join(app, 'objects', 'trip.yaml'),
+        `object: trip\nnaming: T-{###}\nfields: { from_day: date, to_day: date }\npermissions: { a: all }\n${more}`,
+      );
+    const data = join(app, '..', 'pg');
+    object('');
+    await run(['db', 'apply', app, '--pglite', data]);
+    const db = await createPgliteDb(data);
+    await db.exec(`INSERT INTO app_r.trip (id, tenant_id, record_name, from_day, to_day)
+      SELECT gen_random_uuid(), gen_random_uuid(), 'T-' || n, '2027-01-05', '2027-01-04'::date + n
+      FROM generate_series(0, 3) n`);
+    await db.close();
+    object('checks: { order: { must: to_day >= from_day, message: It ends first } }\n');
+    const line =
+      "! trip: 1 record breaks the rule 'order', e.g. T-0; kept until one of its values changes";
+    for (const sub of ['plan', 'apply'])
+      expect((await run(['db', sub, app, '--pglite', data])).stdout).toBe(`${line}\nno changes`);
   }, 30_000);
 
   it('refuses a destructive change and says how to allow it', async () => {
