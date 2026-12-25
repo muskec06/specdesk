@@ -450,7 +450,7 @@ export async function sampleData(
       if (opts.history) clock = at;
       const input = filled(o, () => fill(o.fields, i, o.name), at);
       // Its first state is the platform's to give.
-      if (o.workflow) input[o.workflow.field] = undefined;
+      if (o.workflow) Reflect.deleteProperty(input, o.workflow.field);
       // Two at the top of a tree, then two under each.
       for (const f of o.fields)
         if (f.tree && !f.filter && i > 1) input[f.name] = docs[Math.floor(i / 2) - 1]!.id;
