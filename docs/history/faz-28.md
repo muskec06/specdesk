@@ -8,3 +8,11 @@
 - Decision: D-277 (an admin turns each on, a changed one stops, 100 an hour, the others wait).
 - Open: emails go in the app's first language only; on a public form `on: create` writes to any address typed there (said in the docs).
 - Nightly: red twice, only the bench of the list of keeping times (209–238 ms, target 200) on runners where every measure was about 1.5 times slower; the version before and this one measure the same side by side (148 and 146 ms). That measure has little room: make it quicker in 28/05 if it stays red.
+
+### faz-28/01b — done (4c6e8e5)
+
+- What: ui/app/emails-editor.tsx + ui/model/email-editor.ts (`emailsOf`, `emailOps`, `followEmails` on a renamed or removed field); `render --text <dir> /<object>/@1/email/<name>` (`renderEmail`); eval task `booking-email` with a replay, `emails:` checked in builds/training.yaml.
+- For the next step: `addressFields` lists text fields of a record and of those it links to.
+- Run: `pnpm vitest run packages/ui/src/app/access-editor.test.tsx`; `node packages/evals/dist/agent-cli.js prepare booking-email <dir>`
+- Decision: three Haiku runs, all pass (10, 7, 11 calls); the line in `schema` names the kinds of a dated email since.
+- Open: an email over more than one address shows them as one choice in the studio; the other languages are still open.

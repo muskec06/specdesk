@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-public-choices
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-plain-words
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-28-ara.md](reports/2026-12-25-faz-28-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
 
@@ -50,11 +50,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-messages-in-the-studio](steps/faz-28/01b-messages-in-the-studio.md) | done | 4c6e8e5 |
 | [02a-reaching-linked-records](steps/faz-28/02a-reaching-linked-records.md) | done | cefcbd9 |
 | [02b-counting-linked-records](steps/faz-28/02b-counting-linked-records.md) | done | cf8e54e |
-| [03-public-choices](steps/faz-28/03-public-choices.md) | pending | |
+| [03-public-choices](steps/faz-28/03-public-choices.md) | done | 69b3535 |
 | [04-plain-words](steps/faz-28/04-plain-words.md) | pending | |
 | [05-phase-28-close](steps/faz-28/05-phase-28-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-28/03 — done (69b3535)
+
+- What: `offer: {<link>: {where, show}}` on forms (spec/public-forms.ts, `offerRefusal`), server/forms.ts (`choicesOf`, `offerFilter`, one answer DV013 per refused pick), `WriteOptions.offers`, public page `Pick` with `choiceText`, studio `Offer`; eval task `public-choice`.
+- For the next step: the page says DV013 in words (`public.gone`); the 28/05 brief in evals/builds/training.yaml now asks for the list.
+- Run: `pnpm vitest run packages/server/src/forms.test.ts packages/ui/src/app/public-form.test.tsx`
+- Decision: D-280 (the list is read as the app, the role still only creates; checked again inside the insert).
+- Open: a `where` alone does not stop two at once, a `min` on a count does (docs/site/forms.md); an agent that rewrites app.yaml as a whole loses its label without a word (seen in three runs): a note from `spec_write` would help.
 
 ### faz-28/02b — done (cf8e54e)
 
@@ -71,14 +79,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm vitest run packages/core/src/data/linked.test.ts`
 - Decision: D-278 (two links at most, the linked value is never copied, not loaded means no).
 - Open: open screens do not hear when the linked record changes (in the docs); rules of reminders, emails and `keep` stay on one object. 02 was split: counts are 02b.
-
-### faz-28/01b — done (4c6e8e5)
-
-- What: ui/app/emails-editor.tsx + ui/model/email-editor.ts (`emailsOf`, `emailOps`, `followEmails` on a renamed or removed field); `render --text <dir> /<object>/@1/email/<name>` (`renderEmail`); eval task `booking-email` with a replay, `emails:` checked in builds/training.yaml.
-- For the next step: `addressFields` lists text fields of a record and of those it links to.
-- Run: `pnpm vitest run packages/ui/src/app/access-editor.test.tsx`; `node packages/evals/dist/agent-cli.js prepare booking-email <dir>`
-- Decision: three Haiku runs, all pass (10, 7, 11 calls); the line in `schema` names the kinds of a dated email since.
-- Open: an email over more than one address shows them as one choice in the studio; the other languages are still open.
 
 ## Tried and dropped
 - (none)
