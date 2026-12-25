@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-own-sessions
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03a-personal-data
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-25-faz-sonu.md](reports/2026-12-25-faz-25-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
 
@@ -46,13 +46,22 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01a-two-step-sign-in](steps/faz-26/01a-two-step-sign-in.md) | done | 0ff2279 |
 | [01b-two-step-screens](steps/faz-26/01b-two-step-screens.md) | done | 80b2c3c |
-| [02-own-sessions](steps/faz-26/02-own-sessions.md) | pending | |
-| [03-personal-data](steps/faz-26/03-personal-data.md) | pending | |
+| [02-own-sessions](steps/faz-26/02-own-sessions.md) | done | d6aa7ba |
+| [03a-personal-data](steps/faz-26/03a-personal-data.md) | pending | |
+| [03b-erase-personal-data](steps/faz-26/03b-erase-personal-data.md) | pending | |
 | [04-keeping-times](steps/faz-26/04-keeping-times.md) | pending | |
 | [05-take-everything-out](steps/faz-26/05-take-everything-out.md) | pending | |
 | [06-phase-26-close](steps/faz-26/06-phase-26-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-26/02 — done (d6aa7ba)
+
+- There: core platform/sessions.ts (`createSessions`: list, end, endOthers, changePassword, events), server/account.ts (`/_auth/account`, `/_auth/sessions`, `/_auth/me/password`, `/_admin/sign-in`), ui app/account.tsx, account-events.tsx, sign-in-rules.tsx; schema 26.
+- For the next step: `signedIn(req, …)` keeps API keys out; `t` from i18n-account.ts holds texts of lazy admin screens; `source.account` pattern in model/source.ts.
+- Run: `npx vitest run packages/server/src/account.test.ts packages/ui/src/app/account.test.tsx`
+- Decision: D-267.
+- Open: the email about a new browser was not tried with a real mail provider.
 
 ### faz-26/01a, 01b — done (80b2c3c)
 
@@ -69,14 +78,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node packages/evals/dist/agent-cli.js prepare quote-by-email <dir>`
 - Decision: D-265 (Phase 26, "Safe and private").
 - Open: real Excel, a real mail provider, captcha, penetration test, a real phone, release (docs/RELEASE.md) → user.
-
-### faz-25/05b — done (b381df5)
-
-- There: proposal `operation: send` (core data/proposals.ts), approved alone and only with a signed-in session; MCP `data` with `op: send`; studio fields (`printSendOps`, "Then send" of a transition).
-- For the next step: PLANNED in studio-coverage.test.ts is empty again; `specdesk schema` budgets are tight.
-- Run: `npx vitest run packages/cli/src/send.test.ts packages/ui/src/app/{proposals,studio-coverage}.test.*`
-- Decision: the approver sends as themselves, with their rights and daily limit.
-- Open: a proposal says nothing about an address that changed since it was made; the person reads it.
 
 ## Tried and dropped
 - (none)

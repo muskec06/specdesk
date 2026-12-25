@@ -79,3 +79,11 @@
 - Run: `npx vitest run packages/cli/src/send.test.ts packages/ui/src/app/send.test.tsx`
 - Decision: D-264 (a signed-in person who read it; 5 addresses, 50 messages a day; API keys cannot).
 - Open: a transition with `send` runs before the window: closing it leaves the state changed; not tried with a real mail provider.
+
+### faz-25/05b — done (b381df5)
+
+- There: proposal `operation: send` (core data/proposals.ts), approved alone and only with a signed-in session; MCP `data` with `op: send`; studio fields (`printSendOps`, "Then send" of a transition).
+- For the next step: PLANNED in studio-coverage.test.ts is empty again; `specdesk schema` budgets are tight.
+- Run: `npx vitest run packages/cli/src/send.test.ts packages/ui/src/app/{proposals,studio-coverage}.test.*`
+- Decision: the approver sends as themselves, with their rights and daily limit.
+- Open: a proposal says nothing about an address that changed since it was made; the person reads it.
