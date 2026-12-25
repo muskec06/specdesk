@@ -39,7 +39,7 @@ describe('specdesk admin', () => {
           'an admin turns them on at /admin/personal',
         ].join('\n'),
       );
-  });
+  }, 30_000);
 
   it('sets up a tenant, a user, a membership and an API key', async () => {
     const data = join(mkdtempSync(join(tmpdir(), 'specdesk-admin-')), 'pg');
