@@ -1,5 +1,5 @@
 name: release
-# The release build (faz-14/05). On a version tag (v0.2.0, ...) it builds and checks
+# The release build (faz-14/05). On a version tag (v0.3.0, ...) it builds and checks
 # everything and makes a GitHub release with the CHANGELOG section. On main (when release
 # files change) and by hand it is a dry run: the same build and checks, nothing published.
 # Publishing the image to GHCR stays off until the repository variable PUBLISH_IMAGE is

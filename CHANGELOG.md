@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — release candidate (not tagged yet)
 
 ### Since 0.2.0 in short
 
@@ -451,7 +451,7 @@ Phase 25 (moving in):
 - **Fixed:** a restored backup lost the counters of record names, so that the next numbered record was
   refused (DA014). Backups hold them now; from an older backup they are counted again.
 
-## 0.2.0 — release candidate (not tagged yet)
+## 0.2.0 — 2026-12-18 (a candidate, never tagged)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production
 hardening (step history in docs/history/faz-10.md … faz-13.md).
@@ -509,29 +509,29 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 5 | Phase 11 | integrations (inbound keys, webhooks) |
 | 6 | Phase 11 | API key rate limits |
 | 7 | Phase 13 | rate limits and login failures shared between processes |
-| 8 | Phase 15 (unreleased) | record comments |
-| 9 | Phase 15 (unreleased) | record assignments |
-| 10 | Phase 15 (unreleased) | proposals, agent keys, audit proposal_id |
-| 11 | Phase 16 (unreleased) | saved filter columns and density, list_defaults |
-| 12 | Phase 20 (unreleased) | deactivated members, password links |
-| 13 | Phase 21 (unreleased) | audit of restores |
-| 14 | Phase 21 (unreleased) | report emails; HTML of an email |
-| 15 | Phase 23 (unreleased) | records that come back |
-| 16 | Phase 23 (unreleased) | corrected records in the audit log and proposals |
-| 17 | Phase 24 (unreleased) | reminders sent, once per record, rule and date |
-| 18 | Phase 24 (unreleased) | approvals given by several people, and their entries in the audit log |
-| 19 | Phase 24 (unreleased) | stand-ins; on whose behalf something was done |
-| 20 | Phase 24 (unreleased) | addresses of calendars for other programs |
-| 21 | Phase 25 (unreleased) | imports, and the import an audit entry belongs to |
-| 22 | Phase 25 (unreleased) | files of report emails |
-| 23 | Phase 25 (unreleased) | details of the organisation |
-| 24 | Phase 25 (unreleased) | records sent by email |
-| 25 | Phase 26 (unreleased) | second step of the sign-in |
-| 26 | Phase 26 (unreleased) | sessions and sign-ins |
-| 27 | Phase 26 (unreleased) | erased personal data in the history |
-| 28 | Phase 26 (unreleased) | keeping times that are on |
-| 29 | Phase 26 (unreleased) | files with everything of an organisation |
-| 30 | Phase 27 (unreleased) | index for the newest activity of an object |
+| 8 | 0.3.0 (Phase 15) | record comments |
+| 9 | 0.3.0 (Phase 15) | record assignments |
+| 10 | 0.3.0 (Phase 15) | proposals, agent keys, audit proposal_id |
+| 11 | 0.3.0 (Phase 16) | saved filter columns and density, list_defaults |
+| 12 | 0.3.0 (Phase 20) | deactivated members, password links |
+| 13 | 0.3.0 (Phase 21) | audit of restores |
+| 14 | 0.3.0 (Phase 21) | report emails; HTML of an email |
+| 15 | 0.3.0 (Phase 23) | records that come back |
+| 16 | 0.3.0 (Phase 23) | corrected records in the audit log and proposals |
+| 17 | 0.3.0 (Phase 24) | reminders sent, once per record, rule and date |
+| 18 | 0.3.0 (Phase 24) | approvals given by several people, and their entries in the audit log |
+| 19 | 0.3.0 (Phase 24) | stand-ins; on whose behalf something was done |
+| 20 | 0.3.0 (Phase 24) | addresses of calendars for other programs |
+| 21 | 0.3.0 (Phase 25) | imports, and the import an audit entry belongs to |
+| 22 | 0.3.0 (Phase 25) | files of report emails |
+| 23 | 0.3.0 (Phase 25) | details of the organisation |
+| 24 | 0.3.0 (Phase 25) | records sent by email |
+| 25 | 0.3.0 (Phase 26) | second step of the sign-in |
+| 26 | 0.3.0 (Phase 26) | sessions and sign-ins |
+| 27 | 0.3.0 (Phase 26) | erased personal data in the history |
+| 28 | 0.3.0 (Phase 26) | keeping times that are on |
+| 29 | 0.3.0 (Phase 26) | files with everything of an organisation |
+| 30 | 0.3.0 (Phase 27) | index for the newest activity of an object |
 
 ## 0.1.0 — 2026-12-15
 

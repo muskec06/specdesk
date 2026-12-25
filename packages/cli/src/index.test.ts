@@ -16,7 +16,7 @@ const DIAG_LINE = /^\S+:\d+ SD\d{3} \S/;
 
 describe('specdesk cli basics', () => {
   it('prints the version', async () => {
-    expect(await run(['--version'])).toEqual({ code: 0, stdout: '0.2.0', stderr: '' });
+    expect(await run(['--version'])).toEqual({ code: 0, stdout: '0.3.0', stderr: '' });
   });
 
   it('rejects unknown commands with a hint', async () => {

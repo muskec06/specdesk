@@ -20,7 +20,7 @@ RUN --mount=type=secret,id=ca,required=false \
 
 FROM node:22-alpine
 # Kept equal to packages/*/package.json by packages/cli/src/release.test.ts.
-ARG VERSION=0.2.0
+ARG VERSION=0.3.0
 # Set by the release workflow (faz-14/05): the commit and the repository URL.
 ARG REVISION=unknown
 ARG SOURCE=
