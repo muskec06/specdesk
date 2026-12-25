@@ -6,6 +6,7 @@ import {
   createPlatform,
   createSecondStep,
   createSessions,
+  createPersonalData,
   createRateStore,
   createRecordService,
   type Hooks,
@@ -101,6 +102,7 @@ import { studioRoutes, type StudioOptions } from './studio.js';
 import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { organisationRoutes } from './organisation.js';
 import { peopleRoutes } from './people.js';
+import { personalRoutes } from './personal.js';
 import { accountRoutes } from './account.js';
 import { SET_UP_ROUTES, secondStepRoutes } from './second-step.js';
 import { repeatRoutes } from './repeats.js';
@@ -673,6 +675,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         );
       if (opts.studio) studioRoutes(api, opts.studio);
       integrationRoutes(api, db, opts.demo !== undefined);
+      personalRoutes(api, createPersonalData(db, model), opts.demo !== undefined);
       organisationRoutes(api, createOrganisations(db), opts.demo !== undefined);
       const people = createPeople(db, {
         model,

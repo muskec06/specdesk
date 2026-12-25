@@ -1270,6 +1270,7 @@ function canonicalField(f: ParsedField, currency?: string): Field {
   };
   const target = out as unknown as Record<string, unknown>;
   for (const k of FIELD_KEYS) if (d[k] !== undefined) target[k] = d[k];
+  if (d.personal === true) out.personal = true;
   if (d.type === 'money' && currency !== undefined && d.currency !== 'app')
     out.currency_field = currency;
   if (d.type === 'select' || d.type === 'multiselect') {

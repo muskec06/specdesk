@@ -13,14 +13,14 @@ app.yaml: app*, label, description, roles, use, currency, currencies, rates, tim
 app.yaml timezone: <IANA name, e.g. Asia/Tokyo> (days, hours, cron; default UTC)
 app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, rate (decimal, EUR for 1 USD)>; object currency: {field: <select>, date: <date>}: its money is in that currency, sums convert (money currency: app = not)
 app.yaml keep_deleted: <days until deleted records go; default never>
-object repeat: true: people set a rhythm (days, weeks, months, years) on a record and the platform makes the copies; no job needed
-object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once per record; no job needed
-the organisation using the app (name, address, tax_no, phone, email, website, logo): an admin keeps it at /admin/organisation; no object for it, prints have it as {company.name}
+object repeat: true: people set a rhythm (days, weeks, months, years) on a record and the platform makes the copies
+object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once; no job needed
+the organisation using the app (name, address, tax_no, phone, email, website, logo): admins keep it at /admin/organisation; no object for it, prints have it as {company.name}
 app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks}}; no links, tables, unique
-app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)
+app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records without network)
 object file: object*, label, description, icon, naming, title_field, renamed_from, currency, fields*, permissions, hooks, workflow, comments, repeat, reminders, search
 fields: map of <name>: <type> | {type: <type>, ...keys}
-field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from, widget, read, write
+field keys (all types): type, label, description, required, readonly, hidden, unique, index, computed, fetch, renamed_from, widget, personal, read, write
 type-specific keys:
   text: default, max_length, format, sample
   longtext: default, sample
@@ -39,7 +39,7 @@ table: fields = map of child fields (no nested table, unique or index); (multi)s
 defaults: date today|YYYY-MM-DD; datetime now|YYYY-MM-DDTHH:MM:SSZ
 computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), round(x,n), coalesce, if(c,a,b), today(), hours_between(a,b)
 text format: email|phone|url; title_field: shown for a record in links and titles; search: [fields] for q=
-label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... (a wrong name lists all); sample: [values] for demo data
+label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... (a wrong name lists all); sample: [values] for demo data; personal: true = about a person
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
 permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created; both also hide the other rows); roles from app.yaml if declared; a field's read, write: [roles] limit it further
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save

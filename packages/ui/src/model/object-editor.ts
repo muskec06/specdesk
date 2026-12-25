@@ -33,7 +33,7 @@ export const TYPE_SETTINGS: Record<string, readonly string[]> = {
 };
 const COMMON_SETTINGS = ['computed', 'fetch', 'index', 'widget'] as const;
 /** Settings of every type. */
-const SHOW_SETTINGS = ['description', 'readonly', 'hidden'] as const;
+const SHOW_SETTINGS = ['description', 'readonly', 'hidden', 'personal'] as const;
 /** Roles that may see and set a field (D-196). */
 const ROLE_SETTINGS = ['read', 'write'] as const;
 /** Settings written as `a|b|c` lists. */
@@ -48,7 +48,7 @@ export const FIELD_TEXT_FORMS: Record<string, string> = {
   filter: 'condition',
 };
 /** Settings that are true or false. */
-export const FLAG_SETTINGS = new Set(['multiple', 'readonly', 'hidden', 'index']);
+export const FLAG_SETTINGS = new Set(['multiple', 'readonly', 'hidden', 'index', 'personal']);
 
 /** Whether the spec lets a field of this type have the column's key. */
 export const hasColumn = (type: string, key: 'unique' | 'default'): boolean =>

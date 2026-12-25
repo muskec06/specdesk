@@ -418,6 +418,7 @@ const en = {
   'nav.main': 'Main navigation',
   'nav.studio': 'Studio',
   'nav.people': 'People',
+  'nav.personal': 'Personal data',
   'organisation.title': 'Organisation',
   'organisation.hint':
     'Prints and emails carry these details. Once filled in, they replace the company built into the app.',
@@ -1136,6 +1137,7 @@ const tr: Record<MessageKey, string> = {
   'nav.main': 'Ana gezinme',
   'nav.studio': 'Stüdyo',
   'nav.people': 'Kişiler',
+  'nav.personal': 'Kişisel veriler',
   'organisation.title': 'Kurum',
   'organisation.hint':
     'Baskılar ve e-postalar bu bilgileri taşır. Doldurulunca uygulamada tanımlı şirketin yerine geçer.',

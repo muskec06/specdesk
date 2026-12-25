@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { resolve } from 'node:path';
+import { loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PersonalSource } from '../model/source.js';
+import { fakeSource } from '../testing/fake-source.js';
+import { App } from './app.js';
+
+let model: SpecModel;
+beforeAll(async () => {
+  await import('./personal.js');
+  model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
+    .model!;
+});
+beforeEach(() => {
+  localStorage.clear();
+});
+
+const hit = (id: string, title: string, deleted = false) => ({
+  object: 'supplier',
+  id,
+  title,
+  record_name: id,
+  deleted,
+  in: ['record' as const, 'history' as const],
+});
+
+describe('personal data (faz-26/03a)', () => {
+  it('finds somebody, lets the admin pick and saves a file', async () => {
+    const personal = {
+      fields: vi.fn<PersonalSource['fields']>(async () => [
+        { object: 'supplier', fields: [{ field: 'name' }] },
+      ]),
+      find: vi.fn<PersonalSource['find']>(async (q) => ({
+        records: q === 'jonas' ? [hit('s1', 'Jonas Weber'), hit('s2', 'Jonas Old', true)] : [],
+        more: false,
+        accounts: [],
+      })),
+      takeOut: vi.fn<PersonalSource['takeOut']>(async () => ({ records: [] })),
+    };
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(
+      <App
+        source={fakeSource({ model, roles: ['admin'], signedIn: true, people: [], personal })}
+        initialPath="/admin/personal"
+      />,
+    );
+    expect(await screen.findByText(/^Searched fields: Supplier \(.*[Nn]ame\)$/)).toBeTruthy();
+    const box = screen.getByLabelText('Name, email address or phone');
+    await userEvent.type(box, 'jo{Enter}');
+    expect((await screen.findByRole('alert')).textContent).toContain('at least 3 letters');
+    expect(personal.find).not.toHaveBeenCalled();
+    await userEvent.type(box, 'nas{Enter}');
+    expect(await screen.findByRole('link', { name: 'Jonas Weber' })).toBeTruthy();
+    // A deleted record has no page.
+    expect(screen.queryByRole('link', { name: 'Jonas Old' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Take out 0' })).toHaveProperty('disabled', true);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'All' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Jonas Old' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Take out 1' }));
+    expect((await screen.findByRole('status')).textContent).toContain('The file was saved.');
+    expect(personal.takeOut).toHaveBeenCalledWith('jonas', [{ object: 'supplier', id: 's1' }]);
+    expect(click).toHaveBeenCalledOnce();
+    click.mockRestore();
+    await userEvent.clear(box);
+    await userEvent.type(box, 'nobody{Enter}');
+    expect(await screen.findByText('Nothing found.')).toBeTruthy();
+  });
+
+  it('is not there for others', async () => {
+    render(
+      <App
+        source={fakeSource({ model, roles: ['buyer'], signedIn: true })}
+        initialPath="/admin/personal"
+      />,
+    );
+    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Personal data' })).toBeNull();
+  });
+});

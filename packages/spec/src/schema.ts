@@ -82,6 +82,8 @@ const base = {
     .regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/)
     .optional(),
   renamed_from: name.optional(),
+  /** Tells something about a person: found, taken out and erased on request (faz-26/03). */
+  personal: z.boolean().optional(),
   /** An app component that shows the value (components/<name>.ts, faz-12/04b). */
   widget: name.optional(),
 };
@@ -174,6 +176,7 @@ export const FIELD_SCHEMAS = {
     required: base.required,
     readonly: base.readonly,
     hidden: base.hidden,
+    personal: base.personal,
     read: base.read,
     write: base.write,
     fetch: base.fetch,
@@ -196,6 +199,7 @@ export const FIELD_SCHEMAS = {
     required: base.required,
     readonly: base.readonly,
     hidden: base.hidden,
+    personal: base.personal,
     read: base.read,
     write: base.write,
     renamed_from: base.renamed_from,

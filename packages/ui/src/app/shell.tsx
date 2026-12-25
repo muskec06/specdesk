@@ -85,6 +85,7 @@ function Nav({ onPick }: { onPick?: () => void }) {
     '/admin/integrations',
     '/admin/people',
     '/admin/organisation',
+    '/admin/personal',
     ...groups.flatMap((g) => g.items.map((i) => i.href)),
   ]);
   const item = (to: string, icon: UiIconName, text: string, count?: string | number) => (
@@ -134,6 +135,9 @@ function Nav({ onPick }: { onPick?: () => void }) {
           {me.admin && source.people ? item('/admin/people', 'users', t('nav.people', lang)) : null}
           {me.admin && source.saveOrganisation
             ? item('/admin/organisation', 'building', t('organisation.title', lang))
+            : null}
+          {me.admin && me.account && source.personal
+            ? item('/admin/personal', 'search', t('nav.personal', lang))
             : null}
           {me.admin ? item('/admin/integrations', 'plug', t('nav.integrations', lang)) : null}
         </div>

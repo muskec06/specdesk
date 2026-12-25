@@ -2,7 +2,8 @@
 /**
  * The second step at sign-in in a real browser (faz-26/01b, nightly). An admin sets it up and asks
  * everybody for it; a colleague on a phone, in Turkish, can only set it up, then signs in with a
- * code and with a recovery code; the admin resets it. Then sessions and a new password (26/02). axe and pictures go to second-step-out/.
+ * code and with a recovery code; the admin resets it. Then sessions and a new password (26/02),
+ * and what is stored about somebody (26/03). axe and pictures go to second-step-out/.
  * Needs `pnpm -s build` and build:app first. Usage: node scripts/ui-second-step.mjs [port]
  */
 import assert from 'node:assert/strict';
@@ -243,6 +244,21 @@ try {
   await look(olga, 'new-password');
   await olga.keyboard.press('Enter');
   await olga.getByText('The password was changed.').waitFor();
+
+  step('what is stored about somebody');
+  await olga.getByRole('link', { name: 'Personal data' }).click();
+  await olga.getByText(/^Searched fields: Contact/).waitFor();
+  await olga.getByLabel('Name, email address or phone').fill('ayse@');
+  await olga.keyboard.press('Enter');
+  await olga.getByText('Accounts: Ayşe Demir (ayse@example.com)').waitFor();
+  await look(olga, 'personal');
+  const saved = olga.waitForEvent('download');
+  await olga.getByRole('button', { name: 'Take out the accounts' }).click();
+  const file = JSON.parse(readFileSync(await (await saved).path(), 'utf8'));
+  assert.deepEqual(
+    file.accounts.map((a) => a.email),
+    ['ayse@example.com'],
+  );
   assert.deepEqual(errors, []);
   step('ok');
 } finally {

@@ -31,6 +31,9 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/_auth/second-step/confirm` | Turn it on with a first code; returns the recovery codes, shown only here |
 | POST | `/api/v1/_auth/second-step/recovery-codes` | New recovery codes; the old ones stop working |
 | POST | `/api/v1/_auth/second-step/off` | Turn your second step off, with your password and a code |
+| GET | `/api/v1/_admin/personal` | Fields marked `personal: true` (admin role, signed in) |
+| POST | `/api/v1/_admin/personal/find` | Records, comments, sent emails and accounts that name somebody (admin role) |
+| POST | `/api/v1/_admin/personal/take-out` | What is stored about somebody in the picked records (admin role) |
 | GET | `/api/v1/_auth/account` | Your open sessions, your sign-ins and refused tries, and whether you have a password |
 | DELETE | `/api/v1/_auth/sessions` | End all your sessions but this one |
 | DELETE | `/api/v1/_auth/sessions/{id}` | End one of your sessions |

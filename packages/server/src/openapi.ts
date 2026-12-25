@@ -1318,6 +1318,35 @@ const AUTH_PATHS: Json = {
       },
     },
   },
+  '/_admin/personal': {
+    get: {
+      operationId: 'personal_fields',
+      tags: ['auth'],
+      summary: 'Fields marked `personal: true` (admin role, signed in)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
+  '/_admin/personal/find': {
+    post: {
+      operationId: 'find_personal',
+      tags: ['auth'],
+      summary: 'Records, comments, sent emails and accounts that name somebody (admin role)',
+      requestBody: bodyOf({ q: { type: 'string' } }, ['q']),
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
+  '/_admin/personal/take-out': {
+    post: {
+      operationId: 'take_out_personal',
+      tags: ['auth'],
+      summary: 'What is stored about somebody in the picked records (admin role)',
+      requestBody: bodyOf(
+        { q: { type: 'string' }, records: { type: 'array', items: { type: 'object' } } },
+        ['q', 'records'],
+      ),
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
   '/_auth/account': {
     get: {
       operationId: 'own_account',

@@ -3,9 +3,9 @@ icon: contact
 title_field: name
 search: [name, email]
 fields:
-  name: {type: text, required: true, sample: [Elif Aydın, Jonas Weber, Marta Kowalska, Tom Hendriks, Deniz Yılmaz, Sara Lindqvist, Pavel Novak, Ana Ferreira, Kerem Aksoy, Julia Brandt, Lucas Martin, Nora Olsen]}
-  email: {type: text, format: email, required: true, unique: true}
-  phone: {type: text, format: phone}
+  name: {type: text, personal: true, required: true, sample: [Elif Aydın, Jonas Weber, Marta Kowalska, Tom Hendriks, Deniz Yılmaz, Sara Lindqvist, Pavel Novak, Ana Ferreira, Kerem Aksoy, Julia Brandt, Lucas Martin, Nora Olsen]}
+  email: {type: text, personal: true, format: email, required: true, unique: true}
+  phone: {type: text, personal: true, format: phone}
   customer: {type: link, to: customer, required: true}
 permissions:
   requester: [read]

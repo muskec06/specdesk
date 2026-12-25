@@ -128,6 +128,32 @@ export interface AccountSource {
   setRules(newDeviceMail: boolean): Promise<void>;
 }
 
+export type PersonalPlace = 'record' | 'history' | 'comments' | 'messages';
+
+/** A record that names somebody (POST /_admin/personal/find). */
+export interface PersonalHit {
+  object: string;
+  id: string;
+  title: string;
+  record_name: string;
+  deleted: boolean;
+  in: PersonalPlace[];
+}
+
+export interface PersonalFound {
+  records: PersonalHit[];
+  more: boolean;
+  accounts: { id: string; email: string; full_name: string | null }[];
+}
+
+/** What is stored about somebody (faz-26/03); admins only. */
+export interface PersonalSource {
+  /** The marked fields per object. */
+  fields(): Promise<{ object: string; fields: { field: string; row?: string }[] }[]>;
+  find(q: string): Promise<PersonalFound>;
+  takeOut(q: string, records: { object: string; id: string }[]): Promise<unknown>;
+}
+
 /** The person's own second step (GET /_auth/second-step). */
 export interface SecondStepState {
   /** The server has a SECRET_KEY: people can turn it on. */
@@ -913,6 +939,7 @@ export interface AppSource extends DataSource {
   login(email: string, password: string, tenant?: string, code?: string): Promise<Session>;
   secondStep?: SecondStepSource;
   account?: AccountSource;
+  personal?: PersonalSource;
   /** Where the browser starts provider sign-in (GET /_auth/oidc/start); `next` is the path after it. */
   ssoUrl?(next: string): string;
   /** What a public form asks (GET /_forms/<name>, faz-21/04b); no sign-in needed. */
@@ -1418,6 +1445,19 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async clearDefaultFilter(object) {
       await call('DELETE', `/_views/default?object=${enc(object)}`);
+    },
+    personal: {
+      fields: async () =>
+        (
+          await call<{ data: { fields: Awaited<ReturnType<PersonalSource['fields']>> } }>(
+            'GET',
+            '/_admin/personal',
+          )
+        ).data.fields,
+      find: async (q) =>
+        (await call<{ data: PersonalFound }>('POST', '/_admin/personal/find', { q })).data,
+      takeOut: async (q, records) =>
+        (await call<{ data: unknown }>('POST', '/_admin/personal/take-out', { q, records })).data,
     },
     account: {
       get: async () => (await call<{ data: AccountData }>('GET', '/_auth/account')).data,

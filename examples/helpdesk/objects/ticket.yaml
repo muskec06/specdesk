@@ -7,8 +7,8 @@ comments: true
 fields:
   subject: { type: text, required: true, sample: [ Cannot sign in after the update, Invoice shows the wrong address, Printer prints blank pages, Report export stops halfway, New phone does not get email, Page loads very slowly, Please add two users, Password reset mail never arrives, Shared folder is missing, Calendar shows the wrong time, Payment was charged twice, How do I change the language ] }
   description: { type: longtext, sample: [ It started this morning and happens every time., Two colleagues see the same problem., It worked last week. Nothing changed on our side., A screenshot is attached. ] }
-  from_name: { type: text, label: Sender, max_length: 120, write: [ agent, lead, website ] }
-  from_email: { type: text, format: email, label: Sender's email, write: [ agent, lead, website ], description: Typed on the website form; not verified }
+  from_name: { type: text, personal: true, label: Sender, max_length: 120, write: [ agent, lead, website ] }
+  from_email: { type: text, personal: true, format: email, label: Sender's email, write: [ agent, lead, website ], description: Typed on the website form; not verified }
   customer: { type: link, to: customer }
   contact: { type: link, to: contact, filter: 'customer={customer}' }
   category: { type: link, to: category }

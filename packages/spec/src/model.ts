@@ -59,6 +59,8 @@ export interface Field {
   /** Attachment fields: largest file in bytes (spec `max_size`, e.g. `5MB`). */
   max_size?: number;
   multiple?: boolean;
+  /** Holds personal data (faz-26/03, D-268); on a table, all its rows' fields. */
+  personal?: true;
   /** App component that shows the value on forms and lists (faz-12/04b). */
   widget?: string;
   /** Values sample data takes in turn. */

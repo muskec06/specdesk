@@ -290,6 +290,7 @@ describe('text forms in the studio (faz-21/05)', () => {
       'widget',
       'readonly',
       'hidden',
+      'personal',
       'read',
       'write',
       'currency',

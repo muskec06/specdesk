@@ -379,6 +379,10 @@ Phase 25 (moving in):
   password and lists sign-ins and refused tries (`/_auth/account`, `/_auth/sessions`); an email tells
   about a sign-in from a browser not seen before (`/_admin/sign-in` turns it off). Platform schema 26.
 
+- **Personal data**: `personal: true` marks a field; an admin finds everything that names somebody
+  (records, deleted ones, history, comments, sent emails, accounts) and saves the picked records as one
+  file (`/admin/personal`, `/_admin/personal/find`, `/_admin/personal/take-out`).
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

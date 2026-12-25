@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Texts of the account page and the second step (faz-26/01b): loaded with those screens only. */
+/** Texts of the account, sign-in and personal data screens (faz-26): loaded with them only. */
 import { MESSAGES as APP, fill, type Lang, type MessageKey as AppKey } from './i18n.js';
 
 const en = {
@@ -76,6 +76,29 @@ const en = {
   'account.noSignIns': 'None yet.',
   'account.rules': 'Sign-in rules',
   'account.mailNew': 'Email people about a sign-in from a browser not seen before',
+  'personal.title': 'Personal data',
+  'personal.text':
+    'Finds what is stored about somebody who asks for it: by name, email address or phone number, also in deleted records, history, comments and sent emails.',
+  'personal.searched': 'Searched fields',
+  'personal.none':
+    'No field is marked as personal data yet: only comments, sent emails and accounts are searched. Whoever builds the app marks fields in the studio.',
+  'personal.q': 'Name, email address or phone',
+  'personal.find': 'Find',
+  'personal.short': 'Type at least 3 letters.',
+  'personal.nothing': 'Nothing found.',
+  'personal.more': 'Only the first 200 are shown. Search for something narrower.',
+  'personal.pick': 'Pick what is about this person. Others with a similar name are found too.',
+  'personal.all': 'All',
+  'personal.accounts': 'Accounts: {names}',
+  'personal.deleted': 'deleted',
+  'personal.in.record': 'record',
+  'personal.in.history': 'history',
+  'personal.in.comments': 'comments',
+  'personal.in.messages': 'sent emails',
+  'personal.takeOut': 'Take out {n}',
+  'personal.takeAccounts': 'Take out the accounts',
+  'personal.taken':
+    'The file was saved. Read it before you pass it on: a record can name others too. Files of the records are not in it.',
 };
 
 export type AccountKey = keyof typeof en;
@@ -153,6 +176,29 @@ const tr: Record<AccountKey, string> = {
   'account.noSignIns': 'Henüz yok.',
   'account.rules': 'Giriş kuralları',
   'account.mailNew': 'Daha önce görülmemiş bir tarayıcıdan girilince kişiye e-posta gönder',
+  'personal.title': 'Kişisel veriler',
+  'personal.text':
+    'Kendi verisini isteyen biri hakkında ne saklandığını bulur: ad, e-posta adresi ya da telefonla; silinmiş kayıtlarda, geçmişte, yorumlarda ve gönderilen e-postalarda da.',
+  'personal.searched': 'Aranan alanlar',
+  'personal.none':
+    'Henüz hiçbir alan kişisel veri olarak işaretlenmemiş: yalnızca yorumlar, gönderilen e-postalar ve hesaplar aranır. Uygulamayı kuran kişi alanları stüdyoda işaretler.',
+  'personal.q': 'Ad, e-posta adresi ya da telefon',
+  'personal.find': 'Bul',
+  'personal.short': 'En az 3 harf yazın.',
+  'personal.nothing': 'Bir şey bulunamadı.',
+  'personal.more': 'Yalnızca ilk 200 kayıt gösteriliyor. Daha dar bir arama yapın.',
+  'personal.pick': 'Bu kişiyle ilgili olanları seçin. Adı benzeyen başkaları da bulunur.',
+  'personal.all': 'Hepsi',
+  'personal.accounts': 'Hesaplar: {names}',
+  'personal.deleted': 'silinmiş',
+  'personal.in.record': 'kayıt',
+  'personal.in.history': 'geçmiş',
+  'personal.in.comments': 'yorumlar',
+  'personal.in.messages': 'gönderilen e-postalar',
+  'personal.takeOut': '{n} kaydı dışarı al',
+  'personal.takeAccounts': 'Hesapları dışarı al',
+  'personal.taken':
+    'Dosya kaydedildi. Vermeden önce okuyun: bir kayıtta başkalarının adı da geçebilir. Kayıtların dosyaları içinde değildir.',
 };
 
 export const ACCOUNT_MESSAGES: Record<Lang, Record<AccountKey, string>> = { en, tr };

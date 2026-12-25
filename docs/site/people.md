@@ -84,3 +84,22 @@ changes nobody (`AU014`): a leaked key must not make itself an account.
 | `GET /_admin/people/<id>/history` | who changed what, and when |
 | `GET`, `PATCH /_organisation` | the details of the organisation; send the ones to change |
 | `PUT`, `DELETE /_organisation/logo` | the logo, its bytes as the body |
+
+## Personal data
+
+Somebody may ask what is stored about them. **Personal data** in the side menu (`/admin/personal`, for
+admins who are signed in) searches a name, an email address or a phone number, also as part of a
+word, in
+
+- the fields the spec marks with `personal: true` (on a table field: all fields of its rows), in
+  records, deleted records and old values of the history,
+- comments, sent emails and accounts.
+
+Pick the hits that are about the person: others with a similar name are found too. **Take out** saves
+the picked records with their rows and history, the comments that name the person, the emails of the
+record and the accounts as one JSON file. Files are named in it, not included. Read it before you pass
+it on, as a record can name others too. The audit log notes who took out how many records, not about
+whom.
+
+API keys, and so agents, cannot search or take out personal data. Which fields are personal is the
+decision of whoever builds the app; specdesk gives no legal advice.
