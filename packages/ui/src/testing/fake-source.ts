@@ -18,6 +18,7 @@ import type {
   StudioWriteResult,
 } from '../model/studio.js';
 import {
+  type Organisation,
   SourceError,
   type AppSource,
   type PublicForm,
@@ -87,6 +88,8 @@ export interface FakeOptions {
   people?: PersonItem[];
   /** Links are emailed instead of shown; also turns on "Forgot password?". */
   peopleMail?: boolean;
+  /** Details of the organisation (faz-25/04); with `people` or `integrations` its page too. */
+  organisation?: Organisation;
   /** Agent proposals (faz-15/05b); turns on the proposals screen. */
   proposals?: ProposalItem[];
   /** Turns on live changes (faz-15/04b): tests push them with `emitLive`. */
@@ -452,10 +455,11 @@ export function fakeSource(o: FakeOptions): FakeSource {
     const def = o.model.objects.find((d) => d.name === object);
     return def ? searchFields(def) : [];
   };
+  let org = o.organisation;
   const me = (): Me => ({
     user: fakeUser,
     tenant_id: 't1',
-    tenant: { id: 't1', name: 'Acme' },
+    tenant: { id: 't1', name: org?.name ?? 'Acme', ...(org ? { logo: org.logo } : {}) },
     roles: o.roles,
     lang: src.userLang,
     ...(o.studio ? { studio: true } : {}),
@@ -643,6 +647,26 @@ export function fakeSource(o: FakeOptions): FakeSource {
       files: Record<string, File[]>,
       tenant?: string,
     ) => o.sent?.(values, files, tenant),
+    ...(org
+      ? {
+          organisation: () => Promise.resolve(org!),
+          saveOrganisation: (texts) => {
+            if (texts.email && !texts.email.includes('@'))
+              return Promise.reject(
+                new SourceError(422, [
+                  { target: 'email', code: 'PL041', message: 'not an email address' },
+                ]),
+              );
+            org = { ...org!, ...texts, filled: true };
+            return Promise.resolve(org);
+          },
+          setOrganisationLogo: (file: Blob | null) => {
+            org = { ...org!, filled: true, logo: file ? `tag${file.size}` : null };
+            return Promise.resolve(org);
+          },
+          organisationLogoUrl: (tag: string) => `/logo/${tag}`,
+        }
+      : {}),
     ...(o.studioPlan
       ? {
           studioPlan: () => Promise.resolve(plan!),

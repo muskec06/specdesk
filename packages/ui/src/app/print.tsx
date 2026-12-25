@@ -180,14 +180,20 @@ function Pairs({ items }: { items: PrintItem[] }) {
 /** The document itself: company, title, header fields, sections, child tables, totals. */
 export function PrintSheet({ vm }: { vm: PrintViewModel }) {
   const { source } = useApp();
-  const logo = vm.company?.logo && source.assetUrl ? source.assetUrl(vm.company.logo) : undefined;
+  const logo = vm.company?.ownLogo
+    ? source.organisationLogoUrl?.(vm.company.ownLogo)
+    : vm.company?.logo
+      ? source.assetUrl?.(vm.company.logo)
+      : undefined;
   return (
     <div className="flex flex-col gap-5" data-print={vm.view ?? 'default'}>
       {vm.company ? (
         <header className="flex items-start justify-between gap-4 border-b border-neutral-300 pb-3">
           <div>
             <p className="text-base font-semibold">{vm.company.name}</p>
-            {vm.company.address ? <p className="text-neutral-600">{vm.company.address}</p> : null}
+            {vm.company.address ? (
+              <p className="whitespace-pre-line text-neutral-600">{vm.company.address}</p>
+            ) : null}
           </div>
           {logo ? (
             <img
@@ -266,6 +272,9 @@ export function PrintSheet({ vm }: { vm: PrintViewModel }) {
       ) : null}
       {vm.footer ? (
         <footer className="border-t border-neutral-300 pt-3 text-neutral-600">{vm.footer}</footer>
+      ) : null}
+      {vm.company?.foot?.length ? (
+        <p className="text-center text-xs text-neutral-600">{vm.company.foot.join('  ·  ')}</p>
       ) : null}
     </div>
   );

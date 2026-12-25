@@ -44,7 +44,7 @@ export interface Member {
 export interface Me {
   user: Member;
   tenant_id: string;
-  tenant?: { id: string; name: string } | null;
+  tenant?: { id: string; name: string; logo?: string | null } | null;
   roles: string[];
   /** The server runs the studio and this user has its role (D-091). */
   studio?: boolean;
@@ -455,7 +455,23 @@ function pageQs(o: { limit?: number; before?: string }): string {
 }
 
 /** Where screens get data (D-042): HTTP in the browser, the record service in tests and CLI. */
+/** The organisation's own details (faz-25/04); `logo` changes with the picture. */
+export interface Organisation {
+  name: string;
+  /** Whether an admin filled them in. */
+  filled: boolean;
+  address: string | null;
+  tax_no: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  logo: string | null;
+}
+export type OrganisationText = Exclude<keyof Organisation, 'filled' | 'logo'>;
+
 export interface DataSource {
+  /** Name, address and contact for prints (GET /_organisation). */
+  organisation?(): Promise<Organisation>;
   /** `query` is the list query language (D-031), e.g. `status=draft&sort=-order_date`. */
   list(object: string, query?: string): Promise<ListPage>;
   get(object: string, id: string): Promise<DocLike | undefined>;
@@ -786,6 +802,12 @@ export interface AppSource extends DataSource {
   pdfUrl?(object: string, id: string, o: { view?: string; lang: string; paper: string }): string;
   /** URL of a file in the app's `assets/` folder, e.g. the company logo (GET /_app-assets/..). */
   assetUrl?(path: string): string;
+  /** URL of the organisation's own logo; `tag` changes with it. */
+  organisationLogoUrl?(tag: string): string;
+  /** Changes the details; admins only (PATCH /_organisation). */
+  saveOrganisation?(texts: Partial<Record<OrganisationText, string>>): Promise<Organisation>;
+  /** Uploads the logo, or takes it out with null. */
+  setOrganisationLogo?(file: Blob | null): Promise<Organisation>;
   login(email: string, password: string, tenant?: string): Promise<Session>;
   /** Where the browser starts provider sign-in (GET /_auth/oidc/start); `next` is the path after it. */
   ssoUrl?(next: string): string;
@@ -942,6 +964,29 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     return { rows, ...rest };
   }
 
+  /** Sends the bytes of a file as the body. */
+  const sendFile = async <T>(
+    method: 'POST' | 'PUT',
+    url: string,
+    file: Blob,
+    target: string,
+  ): Promise<T> => {
+    const headers: Record<string, string> = {
+      accept: 'application/json',
+      'content-type': file.type || 'application/octet-stream',
+    };
+    if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
+    const res = await doFetch(url, { method, headers, credentials: 'same-origin', body: file });
+    const json = (await res.json().catch(() => ({}))) as { data?: T; errors?: ApiIssue[] };
+    if (!res.ok || !json.data)
+      throw new SourceError(
+        res.status,
+        json.errors?.length
+          ? json.errors
+          : [{ target, code: 'HTTP', message: `status ${res.status}` }],
+      );
+    return json.data;
+  };
   return {
     dropReads() {
       reads.abort();
@@ -969,29 +1014,13 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async update(object, id, patch) {
       return (await call<{ data: DocLike }>('PATCH', `/${enc(object)}/${enc(id)}`, patch)).data;
     },
-    async uploadFile(object, id, field, file, name) {
-      const url = `${base}/${enc(object)}/${enc(id)}/files/${enc(field)}?name=${enc(name)}`;
-      const headers: Record<string, string> = {
-        accept: 'application/json',
-        'content-type': file.type || 'application/octet-stream',
-      };
-      if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
-      const res = await doFetch(url, {
-        method: 'POST',
-        headers,
-        credentials: 'same-origin',
-        body: file,
-      });
-      const json = (await res.json().catch(() => ({}))) as { data?: DocLike; errors?: ApiIssue[] };
-      if (!res.ok || !json.data)
-        throw new SourceError(
-          res.status,
-          json.errors?.length
-            ? json.errors
-            : [{ target: field, code: 'HTTP', message: `status ${res.status}` }],
-        );
-      return json.data;
-    },
+    uploadFile: (object, id, field, file, name) =>
+      sendFile<DocLike>(
+        'POST',
+        `${base}/${enc(object)}/${enc(id)}/files/${enc(field)}?name=${enc(name)}`,
+        file,
+        field,
+      ),
     imports: async (object) =>
       (await call<{ data: ImportEntry[] }>('GET', `/${enc(object)}/_imports`)).data,
     undoImport: async (object, id) =>
@@ -1066,6 +1095,14 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       const q = new URLSearchParams({ lang: o.lang, paper: o.paper });
       return `${base}/${enc(object)}/${enc(id)}/pdf${o.view ? `/${enc(o.view)}` : ''}?${q.toString()}`;
     },
+    organisation: async () => (await call<{ data: Organisation }>('GET', '/_organisation')).data,
+    saveOrganisation: async (texts) =>
+      (await call<{ data: Organisation }>('PATCH', '/_organisation', texts)).data,
+    async setOrganisationLogo(file) {
+      if (!file) return (await call<{ data: Organisation }>('DELETE', '/_organisation/logo')).data;
+      return sendFile<Organisation>('PUT', `${base}/_organisation/logo`, file, 'logo');
+    },
+    organisationLogoUrl: (tag) => `${base}/_organisation/logo?v=${enc(tag)}`,
     assetUrl(path) {
       // Assets are served beside the API, from the server root (D-112).
       const root = base.replace(/\/api\/v\d+$/, '');

@@ -48,6 +48,22 @@ the old keys. The last admin who can sign in cannot be deactivated or lose the r
   server. Leave it off where companies share one.
 - Not covered: provisioning from a directory (SCIM).
 
+## Your organisation
+
+**Organisation** in the side menu (`/admin/organisation`) holds its name, address, tax number, phone,
+email, website and logo. Every member can read them; only a signed-in admin changes them, and the
+audit log keeps who did.
+
+- **Prints and PDFs** carry the name, address and logo at the top and the rest at the foot of each
+  page. Once somebody saves the page, these details stand in for `company` of app.yaml as a whole.
+  The footer of a print view can name them: `footer: 'Tax number {company.tax_no}'` (also `name`,
+  `address`, `phone`, `email`, `website`).
+- **Emails** end with the name and contact; those with a table also show the logo.
+- **The menu** shows the name, and the logo where the app has none of its own.
+
+The logo is a PNG or JPEG of 512 KB at most; its bytes decide, not its name. One installation can
+serve several organisations: each has its own details.
+
 ## Over the API
 
 ```bash
@@ -66,3 +82,5 @@ changes nobody (`AU014`): a leaked key must not make itself an account.
 | `PATCH /_admin/people/<id>` | `{"roles": [...]}` or `{"active": false}` |
 | `POST /_admin/people/<id>/link` | a new password link; older ones stop working |
 | `GET /_admin/people/<id>/history` | who changed what, and when |
+| `GET`, `PATCH /_organisation` | the details of the organisation; send the ones to change |
+| `PUT`, `DELETE /_organisation/logo` | the logo, its bytes as the body |

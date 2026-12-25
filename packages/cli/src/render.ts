@@ -10,6 +10,7 @@ import {
   createPlatform,
   createInbox,
   createIntegrations,
+  createOrganisations,
   createPeople,
   createRecordService,
   ensurePlatformSchema,
@@ -58,6 +59,8 @@ import {
   renderDashboard,
   renderInbox,
   renderIntegrations,
+  organisationView,
+  renderOrganisation,
   renderPeople,
   renderProposals,
   renderPublicForm,
@@ -110,7 +113,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/_repeats /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /admin/organisation /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/_repeats /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -360,6 +363,10 @@ export async function renderCommand(
       const people = createPeople(db, { model: spec });
       const data = { people: await people.list(ctx.tenantId!), roles: people.roles, links: true };
       return { code: 0, stdout: renderPeople(peopleView(data, lang)), stderr: '' };
+    }
+    if (object === 'admin' && id === 'organisation' && !more.length) {
+      const own = await createOrganisations(db).get(ctx.tenantId!);
+      return { code: 0, stdout: renderOrganisation(organisationView(own, lang)), stderr: '' };
     }
     if (object === '_work' && id === undefined)
       return { code: 0, stdout: renderWork(await loadWork(source, model, o)), stderr: '' };

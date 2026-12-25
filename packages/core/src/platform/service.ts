@@ -153,6 +153,7 @@ export const PLATFORM_CODES = {
   },
   PL039: { title: 'too many calendar addresses', hint: 'take one back you no longer use' },
   PL040: { title: 'calendar address not found', hint: 'list yours (GET /_calendars)' },
+  PL041: { title: 'organisation detail not accepted', hint: 'see the message for what fits' },
   PL037: {
     title: 'cannot repeat like this',
     hint: 'an object allows it with repeat: true; the next day is tomorrow or later',
@@ -294,10 +295,13 @@ export function createPlatform(db: Db) {
     },
 
     /** Tenants a user belongs to, with the user's roles there (by name). */
-    async tenantsOf(userId: string): Promise<(Tenant & { roles: string[] })[]> {
-      return db.query<Tenant & { roles: string[] }>(sql`
-        SELECT t.id, t.name, m.roles FROM sd_core.memberships m
+    async tenantsOf(
+      userId: string,
+    ): Promise<(Tenant & { roles: string[]; logo: string | null })[]> {
+      return db.query<Tenant & { roles: string[]; logo: string | null }>(sql`
+        SELECT t.id, t.name, m.roles, o.logo_tag AS logo FROM sd_core.memberships m
         JOIN sd_core.tenants t ON t.id = m.tenant_id
+        LEFT JOIN sd_core.organisations o ON o.tenant_id = t.id
         WHERE m.user_id = ${userId} AND m.active ORDER BY t.name, t.id`);
     },
 

@@ -4,8 +4,14 @@
  * header fields, sections, child table columns, totals and footer; without one a default
  * format prints every plain field, every child table and the computed money totals.
  */
-import type { Field, ObjectDef, PrintViewDef, SpecModel } from '@specdesk/spec/browser';
-import { label, type Lang } from '../i18n.js';
+import {
+  COMPANY_TEXT,
+  type Field,
+  type ObjectDef,
+  type PrintViewDef,
+  type SpecModel,
+} from '@specdesk/spec/browser';
+import { label, t, type Lang } from '../i18n.js';
 import { formatValue, recordTitle } from './format.js';
 import type { DataSource, DocLike } from './source.js';
 import {
@@ -38,7 +44,16 @@ export interface PrintViewModel {
   /** View name; undefined for the default format. */
   view?: string;
   lang: Lang;
-  company?: { name: string; address?: string; logo?: string };
+  company?: {
+    name: string;
+    address?: string;
+    /** A file of the app's `assets/`. */
+    logo?: string;
+    /** The logo an admin of the organisation uploaded: its tag (faz-25/04). */
+    ownLogo?: string;
+    /** Tax number and contact, for the foot of each page. */
+    foot?: string[];
+  };
   title: string;
   recordName: string;
   /** The record's title when it differs from its number. */
@@ -149,7 +164,26 @@ export async function loadPrintView(
   };
   if (!isDefault) vm.view = spec.name;
   if (title && title !== recordName) vm.subtitle = title;
-  if (model.app.company) vm.company = { ...model.app.company };
-  if (spec.footer) vm.footer = label(spec.footer, o.lang);
+  const own = await source.organisation?.();
+  // What the organisation filled in stands in for the app's `company` as a whole: an address of
+  // somebody else beside its name would be worse than none.
+  if (own?.filled)
+    vm.company = {
+      name: own.name,
+      ...(own.address ? { address: own.address } : {}),
+      ...(own.logo ? { ownLogo: own.logo } : {}),
+      foot: [
+        ...(own.tax_no ? [t('organisation.taxNo', o.lang, { no: own.tax_no })] : []),
+        ...[own.phone, own.email, own.website].filter((x) => x !== null),
+      ],
+    };
+  else if (model.app.company) vm.company = { ...model.app.company };
+  if (spec.footer)
+    vm.footer = label(spec.footer, o.lang).replace(COMPANY_TEXT, (_, key: string) => {
+      const from: Partial<Record<string, string | null>> = own?.filled
+        ? { ...own, filled: null }
+        : { ...model.app.company };
+      return from[key] ?? '';
+    });
   return vm;
 }

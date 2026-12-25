@@ -346,6 +346,18 @@ CREATE TABLE IF NOT EXISTS sd_core.reminders (
   name text NOT NULL,
   for_date date NOT NULL,
   PRIMARY KEY (tenant_id, app, object, record_id, name)
+);
+CREATE TABLE IF NOT EXISTS sd_core.organisations (
+  tenant_id uuid PRIMARY KEY REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  address text,
+  tax_no text,
+  phone text,
+  email text,
+  website text,
+  logo bytea,
+  logo_type text,
+  logo_tag text,
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );`;
 
 /**
@@ -357,10 +369,10 @@ CREATE TABLE IF NOT EXISTS sd_core.reminders (
  * 13: audit of restores (faz-21/02a); 14: report emails (faz-21/03);
  * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c);
  * 20: calendar addresses (faz-24/05);
- * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b). Raise it with every change to
+ * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 22;
+export const PLATFORM_SCHEMA_VERSION = 23;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

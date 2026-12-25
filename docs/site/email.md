@@ -21,6 +21,7 @@ server offers it. Without `SMTP_URL` no email is queued and only in-app notifica
 - **Subject:** the notification title, e.g. `PO-2026-00001 (12.00) needs approval`.
 - **Body:** the title and a link to the record (`Open: https://erp.example.com/purchase_order/…`),
   in the recipient's language (`Aç:` in Turkish). Plain text.
+- **Foot:** name and contact of [your organisation](people.md#your-organisation), once filled in.
 
 - **Password links:** with `PUBLIC_URL` also set, invitations and new-password links ([People](people.md)).
   The link's secret is removed from the queue once the email is sent.

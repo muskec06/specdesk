@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { FILTER_OPS, LIST_LIMIT, SEARCH_LIMIT, queryableFields } from '@specdesk/core';
+import {
+  FILTER_OPS,
+  LIST_LIMIT,
+  ORGANISATION_TEXTS,
+  SEARCH_LIMIT,
+  queryableFields,
+} from '@specdesk/core';
 import {
   REPEAT_EVERY,
   QUERY_SYNTAX,
@@ -1482,6 +1488,68 @@ const NOTIFICATION_PATHS: Json = {
         '404': { description: 'No such address, or it was taken back' },
         '429': { description: 'Asked for too often' },
       },
+    },
+  },
+  '/_organisation': {
+    get: {
+      operationId: 'get_organisation',
+      tags: ['work'],
+      summary: 'Name, address, tax number and contact of the organisation, for prints and emails',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+    patch: {
+      operationId: 'save_organisation',
+      tags: ['work'],
+      summary: 'Change the details given (admin role, signed in; an empty text takes one out)',
+      requestBody: bodyOf(
+        Object.fromEntries(
+          Object.entries(ORGANISATION_TEXTS).map(([k, maxLength]) => [
+            k,
+            { type: 'string', maxLength },
+          ]),
+        ),
+        [],
+      ),
+      responses: {
+        '200': json({ type: 'object' }),
+        ...ERRORS,
+        '422': errorResponse('A detail that does not fit (PL041)'),
+      },
+    },
+  },
+  '/_organisation/logo': {
+    get: {
+      operationId: 'get_organisation_logo',
+      tags: ['work'],
+      summary: 'The logo of the organisation',
+      responses: {
+        '200': {
+          description: 'PNG or JPEG',
+          content: { 'image/*': { schema: { type: 'string', format: 'binary' } } },
+        },
+        ...ERRORS,
+        '404': errorResponse('There is none'),
+      },
+    },
+    put: {
+      operationId: 'set_organisation_logo',
+      tags: ['work'],
+      summary: 'Set the logo: a PNG or JPEG of 512 KB at most as the body (admin role, signed in)',
+      requestBody: {
+        required: true,
+        content: { 'image/*': { schema: { type: 'string', format: 'binary' } } },
+      },
+      responses: {
+        '200': json({ type: 'object' }),
+        ...ERRORS,
+        '422': errorResponse('Not a picture that fits (PL041)'),
+      },
+    },
+    delete: {
+      operationId: 'remove_organisation_logo',
+      tags: ['work'],
+      summary: 'Take the logo out (admin role, signed in)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
     },
   },
   '/_report_mails': {

@@ -1,0 +1,9 @@
+[organisation] Organisation
+Name: Sample
+Address: —
+Tax number: —
+Phone: —
+Email: —
+Website: —
+logo: none
+actions: save, choose logo

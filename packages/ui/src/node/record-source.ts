@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  createOrganisations,
   createInbox,
   createPlatform,
   createRecordService,
@@ -79,6 +80,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
       };
     });
   return {
+    organisation: () => wrap(() => createOrganisations(db).get(ctx.tenantId)),
     list: (object, query = '') => page(object, query),
     deleted: (object, query = '') => page(object, query, { deleted: true }),
     tree: (object, field, query, under) =>

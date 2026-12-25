@@ -32,6 +32,7 @@ export type { FieldType, HookEvent, Operation } from './schema.js';
 export { formRefusal, namesClash, neededFields, type FormRefusal } from './form-fields.js';
 export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';
 export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
+export { COMPANY_TEXT } from './company-text.js';
 export { defaultValue } from './defaults.js';
 export * from './zone.js';
 export { RATE_FIELDS, currencyOf, inAppCurrency } from './currency.js';

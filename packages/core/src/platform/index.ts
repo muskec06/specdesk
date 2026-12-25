@@ -34,6 +34,15 @@ export {
 } from './integrations.js';
 export { LINK_ROUTE } from './link-route.js';
 export {
+  LOGO_BYTES,
+  ORGANISATION_TEXTS,
+  createOrganisations,
+  type Organisation,
+  type OrganisationLogo,
+  type OrganisationText,
+  type Organisations,
+} from './organisation.js';
+export {
   LINK_SECONDS,
   PASSWORD_LENGTH,
   createPeople,

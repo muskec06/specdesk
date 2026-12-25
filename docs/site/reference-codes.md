@@ -261,6 +261,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL038 | stand-in refused | name an active member and the days: { user, from, to } as 'YYYY-MM-DD' |
 | PL039 | too many calendar addresses | take one back you no longer use |
 | PL040 | calendar address not found | list yours (GET /_calendars) |
+| PL041 | organisation detail not accepted | see the message for what fits |
 
 ## AU — Authentication
 

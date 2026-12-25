@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import PDFDocument from 'pdfkit';
 import SVGtoPDF from 'svg-to-pdfkit';
-import type { PdfRenderer } from '@specdesk/core';
+import { createOrganisations, type PdfRenderer } from '@specdesk/core';
 import { modelFor, type SpecModel } from '@specdesk/spec';
 import { t, type Lang } from '../i18n.js';
 import {
@@ -131,8 +131,13 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
         });
         logoBottom = top + h * scale;
       } else {
-        doc.image(o.logo.data, right - boxW, top, { fit: [boxW, boxH], align: 'right' });
-        logoBottom = top + boxH;
+        // A picture that cannot be drawn must not keep the document from being printed.
+        try {
+          doc.image(o.logo.data, right - boxW, top, { fit: [boxW, boxH], align: 'right' });
+          logoBottom = top + boxH;
+        } catch {
+          doc.x = left;
+        }
       }
     }
     doc.y = Math.max(doc.y, logoBottom) + 8;
@@ -285,6 +290,13 @@ export async function printPdf(vm: PrintViewModel, o: PdfOptions = {}): Promise<
     doc.switchToPage(p);
     doc.page.margins.bottom = 0;
     const y = doc.page.height - MARGIN + 14;
+    if (vm.company?.foot?.length)
+      font('body', 7, MUTED).text(vm.company.foot.join('  ·  '), left, y + 13, {
+        width,
+        height: 9,
+        align: 'center',
+        ellipsis: true,
+      });
     font('body', 8, MUTED).text(vm.recordName, left, y, { width: width / 2, lineBreak: false });
     font('body', 8, MUTED).text(
       t('print.page', vm.lang, { n: p - range.start + 1, total: range.count }),
@@ -316,7 +328,10 @@ export function createPdfRenderer(model: SpecModel, dir: string): PdfRenderer {
       userId: ctx.userId ?? '',
     });
     if (!vm) return undefined;
-    const logo = await readLogo(dir, vm.company?.logo);
+    const own = vm.company?.ownLogo ? await createOrganisations(db).logo(ctx.tenantId) : undefined;
+    const logo: PdfLogo | undefined = own
+      ? { data: own.data, type: own.type === 'image/png' ? 'png' : 'jpeg' }
+      : await readLogo(dir, vm.company?.logo);
     return printPdf(vm, { paper: o.paper, ...(logo ? { logo } : {}) });
   };
 }

@@ -180,7 +180,7 @@ export function authRoutes(
       data: {
         user,
         tenant_id: req.ctx.tenantId,
-        tenant: tenant ? { id: tenant.id, name: tenant.name } : null,
+        tenant: tenant ? { id: tenant.id, name: tenant.name, logo: tenant.logo } : null,
         roles: req.ctx.roles,
         lang: await platform.userLang(req.ctx.userId!),
         token: { id: req.auth.tokenId, kind: req.auth.kind },

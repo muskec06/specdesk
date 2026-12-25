@@ -84,6 +84,7 @@ function Nav({ onPick }: { onPick?: () => void }) {
     '/_proposals',
     '/admin/integrations',
     '/admin/people',
+    '/admin/organisation',
     ...groups.flatMap((g) => g.items.map((i) => i.href)),
   ]);
   const item = (to: string, icon: UiIconName, text: string, count?: string | number) => (
@@ -131,6 +132,9 @@ function Nav({ onPick }: { onPick?: () => void }) {
             ? item('/_proposals', 'proposals', t('nav.proposals', lang), open.data?.length)
             : null}
           {me.admin && source.people ? item('/admin/people', 'users', t('nav.people', lang)) : null}
+          {me.admin && source.saveOrganisation
+            ? item('/admin/organisation', 'building', t('organisation.title', lang))
+            : null}
           {me.admin ? item('/admin/integrations', 'plug', t('nav.integrations', lang)) : null}
         </div>
       ) : null}
@@ -309,10 +313,22 @@ export function Shell({ children }: { children: ReactNode }) {
 
 /** App mark and name over the company's name. */
 function AppName({ name, tenant }: { name: string; tenant: string | undefined }) {
-  const { model, source } = useApp();
+  const { model, source, me } = useApp();
+  const { theme } = model.app;
+  // An app without a mark of its own shows the organisation's.
+  const own = theme?.icon || theme?.logo ? undefined : me.tenant?.logo;
+  const logo = own ? source.organisationLogoUrl?.(own) : undefined;
   return (
     <div className="flex items-center gap-2.5 px-4 pt-4 pb-3">
-      <BrandMark theme={model.app.theme} url={source.assetUrl} name={name} />
+      {logo ? (
+        <img
+          src={logo}
+          alt=""
+          className="h-8 w-auto max-w-24 shrink-0 rounded-sd-sm bg-white object-contain p-0.5"
+        />
+      ) : (
+        <BrandMark theme={theme} url={source.assetUrl} name={name} />
+      )}
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="truncate font-semibold text-nav-on">{name}</span>
         {tenant ? <span className="truncate text-xs text-nav-muted">{tenant}</span> : null}

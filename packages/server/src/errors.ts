@@ -203,6 +203,7 @@ const PLATFORM_STATUS: Record<string, number> = {
   PL039: 409,
   PL040: 404,
   PL037: 422,
+  PL041: 422,
 };
 
 /** HTTP status and body for any error thrown while handling a request. */

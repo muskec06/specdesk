@@ -10,3 +10,4 @@ views:
       status: [x]
     totals: [totl]
     margin: 2cm
+    footer: "Tax {company.tax_no}, bank {company.iban}"

@@ -3,6 +3,7 @@
  * View files (D-052): `views/<object>.yaml` (`object:` + named `views:`) and `views/_app.yaml`
  * (`menu:`, `pages:`). Parsed with positions, checked against the objects, made canonical.
  */
+import { COMPANY_KEYS, COMPANY_TEXT } from './company-text.js';
 import {
   FILTER_OPS,
   filterProblem,
@@ -938,7 +939,15 @@ function checkPrint(
     totals: totals ? [...totals] : [],
   };
   if (v['title'] !== undefined) out.title = i18n(v['title'] as string, base.object);
-  if (v['footer'] !== undefined) out.footer = i18n(v['footer'] as string, 'footer');
+  if (v['footer'] !== undefined) {
+    out.footer = i18n(v['footer'] as string, 'footer');
+    for (const text of Object.values(out.footer))
+      for (const [whole, key] of text.matchAll(COMPANY_TEXT))
+        if (!(COMPANY_KEYS as readonly string[]).includes(key!))
+          src.diag('VW002', [...at, 'footer'], `unknown detail '${whole}'`, {
+            hint: hintFor(key!, COMPANY_KEYS, 'details'),
+          });
+  }
   return out;
 }
 

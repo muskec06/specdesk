@@ -93,7 +93,7 @@ export function viewsSummary(): string {
     '  form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}',
     '  form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]',
     '  kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object',
-    '  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}',
+    '  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}; footer: text with {company.tax_no}',
     `  report group_by: [<field> | <date>:<unit> | a|-b] (max ${REPORT_MAX_GROUPS}; a|-b: per side); measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label}]; table.field: child rows; sort: group|measure`,
     'views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>; page home is the start screen',
     `  blocks: one kind key each, every setting inside it: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period, better: up|down} | chart: {object, chart: ${CHARTS.join('|')}, group: field, by: unit if group is a date, measure} | list: {object, view, filter, sort, limit} | links: [{label, to}]`,

@@ -43,6 +43,11 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/_calendars` | Make an address of a calendar view that a calendar program can subscribe to |
 | DELETE | `/api/v1/_calendars/{id}` | Take a calendar address back |
 | GET | `/api/v1/_calendar.ics` | The calendar of an address as iCalendar (RFC 5545), with the rights its person has now |
+| GET | `/api/v1/_organisation` | Name, address, tax number and contact of the organisation, for prints and emails |
+| PATCH | `/api/v1/_organisation` | Change the details given (admin role, signed in; an empty text takes one out) |
+| GET | `/api/v1/_organisation/logo` | The logo of the organisation |
+| PUT | `/api/v1/_organisation/logo` | Set the logo: a PNG or JPEG of 512 KB at most as the body (admin role, signed in) |
+| DELETE | `/api/v1/_organisation/logo` | Take the logo out (admin role, signed in) |
 | GET | `/api/v1/_report_mails` | Your reports by email (only with a mail server) |
 | POST | `/api/v1/_report_mails` | Get a report by email; the same report and filter again changes it |
 | DELETE | `/api/v1/_report_mails/{id}` | Stop a report email |

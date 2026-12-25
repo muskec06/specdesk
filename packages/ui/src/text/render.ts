@@ -6,6 +6,7 @@ import type { PublicForm } from '../model/source.js';
 import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
+import type { OrganisationViewModel } from '../model/organisation.js';
 import type { PeopleViewModel } from '../model/people.js';
 import type { RepeatsViewModel } from '../model/repeats.js';
 import type { DeletedViewModel } from '../model/trash.js';
@@ -635,6 +636,16 @@ export function renderPeople(vm: PeopleViewModel): string {
   ].join('\n');
 }
 
+/** The details of the organisation (faz-25/04). */
+export function renderOrganisation(vm: OrganisationViewModel): string {
+  return [
+    `[organisation] ${vm.title}`,
+    ...vm.rows.map((r) => `${r.label}: ${r.text.replace(/\n/g, ', ') || '—'}`),
+    `logo: ${vm.logo ? 'yes' : 'none'}`,
+    'actions: save, choose logo',
+  ].join('\n');
+}
+
 /** Text form of the integrations screen (faz-11/03b); never a key's secret. */
 export function renderIntegrations(vm: IntegrationsViewModel): string {
   const lines = [`[integrations] ${vm.title} · ${vm.rows.length}`];
@@ -687,7 +698,12 @@ export function renderPrint(vm: PrintViewModel): string {
   ];
   if (vm.company)
     lines.push(
-      [vm.company.name, vm.company.address, vm.company.logo && `logo ${vm.company.logo}`]
+      [
+        vm.company.name,
+        vm.company.address?.replace(/\n/g, ', '),
+        vm.company.logo && `logo ${vm.company.logo}`,
+        vm.company.ownLogo && 'logo of the organisation',
+      ]
         .filter(Boolean)
         .join(' · '),
     );
@@ -703,5 +719,6 @@ export function renderPrint(vm: PrintViewModel): string {
   }
   if (vm.totals.length) lines.push(...vm.totals.map((i) => `${i.label}: ${i.text || '—'}`));
   if (vm.footer) lines.push('', vm.footer);
+  if (vm.company?.foot?.length) lines.push('', `foot: ${vm.company.foot.join(' · ')}`);
   return lines.join('\n');
 }

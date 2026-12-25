@@ -27,6 +27,7 @@ import {
   readableNotices,
   createNotifier,
   ADMIN_ROLE,
+  createOrganisations,
   createPeople,
   createRepeats,
   createReportMails,
@@ -95,6 +96,7 @@ import { toOpenApi } from './openapi.js';
 import { fileRoutes } from './files.js';
 import { studioRoutes, type StudioOptions } from './studio.js';
 import { KeyRateLimiter, integrationRoutes } from './integrations.js';
+import { organisationRoutes } from './organisation.js';
 import { peopleRoutes } from './people.js';
 import { repeatRoutes } from './repeats.js';
 import { reportMailRoutes } from './report-mails.js';
@@ -628,6 +630,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         );
       if (opts.studio) studioRoutes(api, opts.studio);
       integrationRoutes(api, db, opts.demo !== undefined);
+      organisationRoutes(api, createOrganisations(db), opts.demo !== undefined);
       peopleRoutes(
         api,
         createPeople(db, {

@@ -8,6 +8,7 @@ import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { Trace } from '../db/trace.js';
 import { LINK_ROUTE } from '../platform/link-route.js';
+import { createOrganisations, type Organisation } from '../platform/organisation.js';
 
 export interface MailMessage {
   to: string;
@@ -15,7 +16,8 @@ export interface MailMessage {
   text: string;
   /** The same as HTML (reports). */
   html?: string;
-  attachments?: { filename: string; content: Buffer }[];
+  /** With `cid` a picture the HTML shows (`cid:<cid>`). */
+  attachments?: { filename: string; content: Buffer; cid?: string }[];
 }
 
 /** Sends one message; throws on failure (the row is retried). */
@@ -85,6 +87,21 @@ export function mailHtml(
   if (!row.link || !publicUrl) return row.html;
   const href = `${publicUrl}${row.link}`.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   return `${row.html}<p style="font:14px system-ui,Segoe UI,Arial,sans-serif"><a href="${href}">${OPEN[row.lang ?? ''] ?? OPEN['en']!}</a></p>`;
+}
+
+const LOGO_CID = 'organisation-logo';
+const mailLines = (o: Organisation): string[] =>
+  [[o.phone, o.email, o.website].filter(Boolean).join(' · ')].filter(Boolean);
+const escaped = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The logo above a message and the name with the contact below it. */
+function withOrganisation(html: string, o: Organisation, logo: boolean): string {
+  const picture = logo
+    ? `<p><img src="cid:${LOGO_CID}" alt="${escaped(o.name)}" height="40" style="height:40px;width:auto"></p>`
+    : '';
+  const lines = mailLines(o).map((l) => `<br>${escaped(l)}`);
+  return `${picture}${html}<p style="font:12px system-ui,Segoe UI,Arial,sans-serif;color:#666"><b>${escaped(o.name)}</b>${lines.join('')}</p>`;
 }
 
 const defaultBackoff = (n: number) => Math.min(60 * 2 ** (n - 1), 6 * 3600);
@@ -166,15 +183,33 @@ export function drainOutbox(db: Db, send: SendMail, opts: DrainOptions = {}): Pr
     db,
     'email',
     async (r) => {
+      const orgs = createOrganisations(db);
+      const org = await orgs.get(r.tenant_id);
+      const from = org.filled ? org : undefined;
       const html = mailHtml(r, opts.publicUrl);
+      // A picture only where there is HTML to show it in.
+      const logo = from?.logo && html !== undefined ? await orgs.logo(r.tenant_id) : undefined;
+      const files = [
+        ...(r.file ? [{ filename: r.file_name ?? 'file', content: Buffer.from(r.file) }] : []),
+        ...(logo
+          ? [
+              {
+                filename: logo.type === 'image/png' ? 'logo.png' : 'logo.jpg',
+                content: logo.data,
+                cid: LOGO_CID,
+              },
+            ]
+          : []),
+      ];
+      const text = mailText(r, opts.publicUrl);
       await send({
         to: r.recipient,
         subject: r.subject,
-        text: mailText(r, opts.publicUrl),
-        ...(html === undefined ? {} : { html }),
-        ...(r.file
-          ? { attachments: [{ filename: r.file_name ?? 'file', content: Buffer.from(r.file) }] }
-          : {}),
+        text: from ? `${text.trimEnd()}\n\n${[from.name, ...mailLines(from)].join('\n')}\n` : text,
+        ...(html === undefined
+          ? {}
+          : { html: from ? withOrganisation(html, from, logo !== undefined) : html }),
+        ...(files.length ? { attachments: files } : {}),
       });
       return undefined;
     },

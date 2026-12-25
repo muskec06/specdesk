@@ -363,6 +363,9 @@ Phase 25 (moving in):
   "From a sheet" and brings the rows in (`/_studio/propose`, `/_studio/objects`); `data import --sheet` picks a
   sheet; imports read `24 December 2026`, `24 Ara 2026` and days with slashes when the column leaves
   no doubt.
+- **The organisation's own details**: an admin fills in name, address, tax number, contact and logo
+  (`/admin/organisation`, `/_organisation`); prints, PDFs, emails and the menu carry them, instead of
+  `company` in app.yaml. A print footer can name them: `{company.tax_no}`. Platform schema 23.
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -437,6 +440,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 20 | Phase 24 (unreleased) | addresses of calendars for other programs |
 | 21 | Phase 25 (unreleased) | imports, and the import an audit entry belongs to |
 | 22 | Phase 25 (unreleased) | files of report emails |
+| 23 | Phase 25 (unreleased) | details of the organisation |
 
 ## 0.1.0 — 2026-12-15
 

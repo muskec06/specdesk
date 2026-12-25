@@ -56,7 +56,7 @@ const SCREEN = [
   'activity',
   'history',
 ] as const;
-const HELPERS = ['lookup', 'members', 'filters'] as const;
+const HELPERS = ['lookup', 'members', 'filters', 'organisation'] as const;
 
 export interface KeepingOptions {
   /** Unset (no IndexedDB): the source works, nothing is kept. */

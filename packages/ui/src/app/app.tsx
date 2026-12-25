@@ -42,6 +42,9 @@ const ProposalsPage = lazyPage(() => import('./proposals.js').then((m) => m.Prop
 const IntegrationsPage = lazyPage(() =>
   import('./integrations.js').then((m) => m.IntegrationsPage),
 );
+const OrganisationPage = lazyPage(() =>
+  import('./organisation.js').then((m) => m.OrganisationPage),
+);
 const PeoplePage = lazyPage(() => import('./people.js').then((m) => m.PeoplePage));
 const RepeatsPage = lazyPage(() => import('./repeats.js').then((m) => m.RepeatsPage));
 const TrashPage = lazyPage(() => import('./trash.js').then((m) => m.TrashPage));
@@ -294,6 +297,7 @@ function ShellRoutes() {
           <Route path="/p/:page" element={<Page />} />
           <Route path="/studio" element={<StudioPage />} />
           <Route path="/admin/integrations" element={<IntegrationsPage />} />
+          <Route path="/admin/organisation" element={<OrganisationPage />} />
           <Route path="/admin/people" element={<PeoplePage />} />
           <Route path="/_work" element={<WorkPage />} />
           <Route path="/_drafts" element={<DraftsPage />} />
