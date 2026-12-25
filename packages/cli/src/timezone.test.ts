@@ -160,7 +160,7 @@ it('groups a report by its days; a group opens the same records', async () => {
     ['Dec 23, 2026', '1'],
     ['Dec 24, 2026', '1'],
   ]);
-  expect(await list(vm.rows[1]!.href.split('?')[1]!)).toEqual(['V-20261224-01']);
+  expect(await list(vm.rows[1]!.href!.split('?')[1]!)).toEqual(['V-20261224-01']);
 });
 
 it('exports hours of its clock that an import reads back', async () => {

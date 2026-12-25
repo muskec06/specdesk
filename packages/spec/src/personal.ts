@@ -3,6 +3,7 @@
  * Fields that hold personal data (faz-26/03, D-268), and a warning where the spec copies one of
  * them into a place that is not marked: erasing somebody would leave the copy (D-269).
  */
+import { farField } from './far.js';
 import { walkPath } from './linked.js';
 import type { Diagnostic } from './diagnostics.js';
 import { exprRefs, parseExpr } from './expr.js';
@@ -96,13 +97,15 @@ export function checkPersonalCopies(
   // What a public form shows of a record is for everybody.
   for (const form of forms)
     for (const [link, offer] of Object.entries(form.offer ?? {})) {
-      const to = objects
+      const target = objects
         .find((x) => x.name === form.object)
-        ?.fields.find((f) => f.name === link)?.to;
+        ?.fields.find((f) => f.name === link);
       offer.show.forEach((s, i) => {
-        if (!copies.has(`${to}.${s}`) || !app) return;
+        const def = objects.find((x) => x.name === target?.to);
+        const to = (def && farField(objects, def, s)?.links.at(-1)?.to) ?? target?.to;
+        if (!copies.has(`${to}.${s.split('.').at(-1)!}`) || !app) return;
         const path = ['forms', form.name, 'offer', link, 'show', i];
-        const message = `'${s}' of ${to} is a copy of personal data and everybody sees it here`;
+        const message = `'${s}' of ${target?.to} is a copy of personal data and everybody sees it here`;
         const hint = 'take it out of show';
         out.push({ file: app.path, ...app.at(path), code: 'SD052', message, hint });
       });

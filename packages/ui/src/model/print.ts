@@ -6,6 +6,7 @@
  */
 import {
   COMPANY_TEXT,
+  farField,
   type Field,
   type ObjectDef,
   type PrintViewDef,
@@ -21,6 +22,7 @@ import {
   linkTargets,
   loadTitles,
   objectDef,
+  withFar,
   type Column,
   type ViewOptions,
 } from './views.js';
@@ -120,11 +122,15 @@ export async function loadPrintView(
   } else spec = printViews(model, object)[0];
   const isDefault = !spec;
   spec ??= defaultPrint(def);
-  const doc = await source.get(object, id);
-  if (!doc) return undefined;
-  const fmt = fmtOf(model, o, await loadTitles(source, model, linkTargets(def, [doc])));
+  const own = await source.get(object, id);
+  if (!own) return undefined;
+  const paths = [...spec.header, ...spec.sections.flatMap((s) => s.fields), ...spec.totals];
+  const far = paths.flatMap((p) => farField(model.objects, def, p)?.field ?? []);
+  const [doc = own] = await withFar(source, model, def, [own], paths);
+  const targets = linkTargets(def, [doc], [...def.fields, ...far]);
+  const fmt = fmtOf(model, o, await loadTitles(source, model, targets));
   const item = (name: string): PrintItem => {
-    const f = fieldOf(def, name, o.lang);
+    const f = far.find((x) => x.name === name) ?? fieldOf(def, name, o.lang);
     return {
       field: name,
       label: label(f.label, o.lang),
@@ -164,24 +170,24 @@ export async function loadPrintView(
   };
   if (!isDefault) vm.view = spec.name;
   if (title && title !== recordName) vm.subtitle = title;
-  const own = await source.organisation?.();
+  const org = await source.organisation?.();
   // What the organisation filled in stands in for the app's `company` as a whole: an address of
   // somebody else beside its name would be worse than none.
-  if (own?.filled)
+  if (org?.filled)
     vm.company = {
-      name: own.name,
-      ...(own.address ? { address: own.address } : {}),
-      ...(own.logo ? { ownLogo: own.logo } : {}),
+      name: org.name,
+      ...(org.address ? { address: org.address } : {}),
+      ...(org.logo ? { ownLogo: org.logo } : {}),
       foot: [
-        ...(own.tax_no ? [t('organisation.taxNo', o.lang, { no: own.tax_no })] : []),
-        ...[own.phone, own.email, own.website].filter((x) => x !== null),
+        ...(org.tax_no ? [t('organisation.taxNo', o.lang, { no: org.tax_no })] : []),
+        ...[org.phone, org.email, org.website].filter((x) => x !== null),
       ],
     };
   else if (model.app.company) vm.company = { ...model.app.company };
   if (spec.footer)
     vm.footer = label(spec.footer, o.lang).replace(COMPANY_TEXT, (_, key: string) => {
-      const from: Partial<Record<string, string | null>> = own?.filled
-        ? { ...own, filled: null }
+      const from: Partial<Record<string, string | null>> = org?.filled
+        ? { ...org, filled: null }
         : { ...model.app.company };
       return from[key] ?? '';
     });

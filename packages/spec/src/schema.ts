@@ -62,6 +62,8 @@ const label = z.union([
   z.string().min(1),
   z.record(z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/), z.string().min(1)),
 ]);
+/** A field, or one behind links (`course.name`, D-285). */
+const farName = z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/);
 const dateValue = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const datetimeValue = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/);
 
@@ -531,7 +533,7 @@ export const appSchema = z.strictObject({
         offer: z
           .record(
             name,
-            z.strictObject({ where: z.string().min(1).optional(), show: z.array(name).min(1) }),
+            z.strictObject({ where: z.string().min(1).optional(), show: z.array(farName).min(1) }),
           )
           .optional(),
         /** Values every record sent here gets. */

@@ -24,10 +24,8 @@ views/purchase_order.yaml:15 VW004 a chart needs group_by
   hint: add group_by: [<field>] or drop chart
 views/purchase_order.yaml:18 VW009 'checks.by' reads table 'checks'; a report reads one child table
   hint: use lines.<field> or a second report
-views/purchase_order.yaml:19 VW002 unknown field 'status.x'
-  hint: did you mean 'status'?
-views/purchase_order.yaml:19 VW009 'status' is not a table field
-  hint: child rows: lines.<field>, checks.<field>
+views/purchase_order.yaml:19 VW003 'status' is select; a dot leads through a link
+  hint: use a field of type link
 views/purchase_order.yaml:19 VW002 unknown field 'lines.nope'
   hint: fields: id, record_name, version, created_at, created_by, updated_at, updated_by, supplier, date, status, lines, checks, total, quote, received_at, lines.item, lines.qty, lines.price, checks.by
 views/purchase_order.yaml:20 VW003 'checks.by' is text; sum needs a number field

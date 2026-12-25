@@ -124,7 +124,7 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
         {r.cells.map((c, j) =>
           j < lead ? (
             <td key={j} className={cellClass(j)} />
-          ) : j === vm.groups - 1 ? (
+          ) : j === vm.groups - 1 && r.href ? (
             <td key={j} className={cellClass(j)}>
               <Link
                 to={r.href}
@@ -186,9 +186,13 @@ function ReportTable({ vm }: { vm: ReportViewModel }) {
                       >
                         {open ? '▾' : '▸'}
                       </button>
-                      <Link to={s.href} className="sd-tap hover:underline">
-                        {s.label}
-                      </Link>
+                      {s.href ? (
+                        <Link to={s.href} className="sd-tap hover:underline">
+                          {s.label}
+                        </Link>
+                      ) : (
+                        s.label
+                      )}
                     </th>
                     <td colSpan={vm.groups - 1} />
                     {s.subtotal.map((c, m) => (

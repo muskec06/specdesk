@@ -14,8 +14,15 @@ import {
   type ObjectDef,
 } from '@specdesk/spec/browser';
 import { isMap, isScalar, isSeq, LineCounter, parseDocument, type Node } from 'yaml';
-import type { Lang } from '../i18n.js';
-import { labelFor, labelOps, labelText, type LabelText, type PatchOp } from './object-editor.js';
+import { label, type Lang } from '../i18n.js';
+import {
+  farRows,
+  labelFor,
+  labelOps,
+  labelText,
+  type LabelText,
+  type PatchOp,
+} from './object-editor.js';
 import type { StudioDiagnostic } from './studio.js';
 
 export const FORM_TEXTS = ['label', 'intro', 'thanks'] as const;
@@ -251,8 +258,29 @@ export function askable(
 }
 
 /** The fields of a linked object a list may show. */
-export const showable = (target: ObjectDef): string[] =>
-  target.fields.filter((f) => !offerRefusal(f)).map((f) => f.name);
+export const showable = (
+  target: ObjectDef,
+  objects: readonly ObjectDef[],
+  lang: Lang,
+): { name: string; text?: string }[] => [
+  ...target.fields.filter((f) => !offerRefusal(f)).map((f) => ({ name: f.name })),
+  // Over one link; what it leads to must not be a secret, and neither the link itself.
+  ...farRows(
+    target.fields.flatMap((f) =>
+      f.type === 'link' &&
+      f.to &&
+      offerRefusal(f) === 'link' &&
+      !offerRefusal({ ...f, type: 'text' })
+        ? [{ name: f.name, to: f.to, text: label(f.label, lang) }]
+        : [],
+    ),
+    objects,
+    lang,
+    1,
+  )
+    .filter((r) => !offerRefusal(r.field))
+    .map((r) => ({ name: r.ref, text: r.text })),
+];
 
 /** Whether `role` creates records and does nothing else in the app. */
 function createsOnly(role: string, objects: readonly ObjectDef[]): boolean {

@@ -24,7 +24,7 @@ export type Measure =
   /** Percent (one decimal) of the `of` rows that match `where`; null without such rows (D-200). */
   | { fn: 'share'; where: Condition[]; of?: Condition[]; minus?: never };
 
-/** A group: a field, or (reports) several sides of the row, `sign -1` negating sums. */
+/** A group: a field, also of a linked record (`session.course.name`, D-285), or (reports) several sides of the row, `sign -1` negating sums. */
 export interface AggregateGroup {
   field: string;
   by?: DateUnit;

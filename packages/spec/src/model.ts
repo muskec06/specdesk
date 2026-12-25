@@ -370,8 +370,11 @@ export interface TreeViewDef extends ViewBase {
 
 /** A report group: a field, dates truncated to a unit. */
 export interface ReportGroup {
+  /** A field, `<table>.<field>`, `a|-b`, or a field of a linked record (`session.course.name`). */
   field: string;
   by?: DateUnit;
+  /** The order of a select over a link, for `sort`. */
+  options?: string[];
 }
 
 /** A report measure: `count` or `sum|avg|min|max:<field>`, conditions, or `share where …`; an optional label. */

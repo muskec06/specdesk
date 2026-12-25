@@ -116,7 +116,8 @@ export function reportQuery(
     ...(parsed.where ? { where: parsed.where } : {}),
     groups: view.group_by.map((g) => {
       const sides = parseSides(g.field);
-      return sides ? { ...g, sides } : { ...g };
+      const group = { field: g.field, ...(g.by ? { by: g.by } : {}) };
+      return sides ? { ...group, sides } : group;
     }),
     measures: view.measures.map((m) => measureOf(rdef, m.measure, ctx)),
     limit: AGGREGATE_GROUPS + 1,
@@ -170,7 +171,10 @@ export async function runReport(
       const name = k.replace(/^-/, '');
       const g = view.group_by.findIndex((x) => x.field === name);
       const m = view.measures.findIndex((x) => x.measure === name);
-      const options = g >= 0 ? optionsOf(def, name) : undefined;
+      const options =
+        g < 0
+          ? undefined
+          : (view.group_by[g]!.options ?? optionsOf(def, name)?.map((o) => o.value));
       return {
         desc: k.startsWith('-'),
         get: (r: ReportRow) => {
@@ -178,7 +182,7 @@ export async function runReport(
           const key = r.keys[g]!;
           if (!options || key === null) return key;
           // Like a list (D-214): the order of the options, a value that is none of them last.
-          const at = options.findIndex((o) => o.value === key);
+          const at = options.indexOf(key);
           return at < 0 ? null : at;
         },
       };

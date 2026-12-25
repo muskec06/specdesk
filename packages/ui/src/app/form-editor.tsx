@@ -251,8 +251,10 @@ function Offer({
   link: string;
   target: ObjectDef;
 }) {
-  const { lang } = useApp();
+  const { lang, model } = useApp();
   const { where, show } = form.offer[link]!;
+  const can = showable(target, model.objects, lang);
+  const texts = new Map(can.map((x) => [x.name, x.text]));
   const title = t('studio.form.offer', lang, { field: link, object: label(target.label, lang) });
   return (
     <div
@@ -280,7 +282,8 @@ function Offer({
         addLabel={`${link} ${t('studio.form.offerAdd', lang)}`}
         addText={t('studio.form.offerAdd', lang)}
         items={show}
-        fields={showable(target)}
+        fields={can.map((x) => x.name)}
+        show={(f) => texts.get(f) ?? studioName('field', f, lang)}
         itemPrefix={`${link} `}
         onChange={(items) => d.add(offerShowOps(form, link, items))}
       />

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { rollupsOf } from '@specdesk/spec';
 import { fillCopies, follow } from './copies.js';
+import { joinFar } from './far.js';
 import { recount, recountRecords } from './rollups.js';
 import {
   amendBlocker,
@@ -2067,7 +2068,22 @@ export function createRecordService(
         ]),
         ...(query.where ?? []).map((c) => c.field),
       ];
-      const dotted = named.filter((f) => f.includes('.'));
+      // `session.course.name` (D-285): read from the linked records, as far as they may be read.
+      const far = joinFar(
+        groups.flatMap((g) => (g.sides ? [] : [g.field])),
+        def,
+        {
+          objects: modelFor(model, ctx.roles).objects,
+          tableOf: (to) => info(to).table,
+          ref,
+          tenant: ctx.tenantId,
+          scope: (to, colOf) => {
+            const t = info(to);
+            return rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId }, colOf);
+          },
+        },
+      );
+      const dotted = named.filter((f) => f.includes('.') && !far.fields.has(f));
       const childName = dotted[0]?.split('.')[0];
       const childDef = childName
         ? def.fields.find((f) => f.name === childName && f.type === 'table')
@@ -2093,7 +2109,7 @@ export function createRecordService(
         (m) => m.fn !== 'count' && m.fn !== 'share' && fieldDef(m.field)?.currency_field,
       );
       // The lookup of a rate has columns of the same names: the record's need theirs in front.
-      const P = childTable || convert ? 'sd_p' : undefined;
+      const P = childTable || convert || far.joins.length ? 'sd_p' : undefined;
       /** Column of a field: `lines.x` in the child row, others in the parent. */
       const col = (f: string): Sql =>
         f.includes('.')
@@ -2181,21 +2197,24 @@ export function createRecordService(
               throw new DataError(`${object}.${x.field}`, 'DA005', `cannot group by '${x.field}'`);
           return sql`sd_s.k::text`;
         }
-        if (!known(g.field))
+        const away = far.fields.get(g.field);
+        if (!away && !known(g.field))
           throw new DataError(`${object}.${g.field}`, 'DA005', `cannot group by '${g.field}'`);
+        const value = away?.col ?? col(g.field);
         return g.by
           ? sql`to_char(date_trunc(${g.by}, ${
-              colType(g.field).startsWith('timestamp')
-                ? sql`${col(g.field)} AT TIME ZONE ${o.def.timezone ?? 'UTC'}`
-                : sql`${col(g.field)}::timestamp`
+              (away?.type ?? colType(g.field)).startsWith('timestamp')
+                ? sql`${value} AT TIME ZONE ${o.def.timezone ?? 'UTC'}`
+                : sql`${value}::timestamp`
             }), 'YYYY-MM-DD')`
-          : sql`${col(g.field)}::text`;
+          : sql`${value}::text`;
       });
-      const base = childTable
+      const near = childTable
         ? sql`${ref(childTable)} sd_c JOIN ${ref(o.table)} sd_p ON sd_c.parent_id = sd_p.id`
         : P
           ? sql`${ref(o.table)} sd_p`
           : ref(o.table);
+      const base = far.joins.length ? sql`${near} ${join(far.joins, ' ')}` : near;
       // A group over sides: each row once per side with a value (faz-10/02).
       const from = sided?.sides
         ? sql`${base} CROSS JOIN LATERAL (VALUES ${join(
@@ -2209,7 +2228,8 @@ export function createRecordService(
       const positions = join(keys.map((_, i) => unsafeRaw(String(i + 1))));
       const order = join(
         keys.map((key, i) => {
-          const f = groups[i]!.sides ? undefined : fieldDef(groups[i]!.field);
+          const g = groups[i]!;
+          const f = g.sides ? undefined : (far.fields.get(g.field)?.def ?? fieldDef(g.field));
           const place = sql`${unsafeRaw(String(i + 1))} NULLS LAST`;
           return f?.type === 'select' ? sql`${optionRank(f, key)} NULLS LAST, ${place}` : place;
         }),

@@ -55,8 +55,16 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
   const gone = new Map(model.objects.map((o) => [o.name, new Set(hiddenFields(o, roles))]));
   const names = (object: string) => {
     const hidden = gone.get(object) ?? new Set<string>();
-    const no = (field: string | undefined) =>
-      field !== undefined && hidden.has(field.split('.')[0]!);
+    const no = (field: string | undefined): boolean => {
+      if (field === undefined) return false;
+      const [first = '', ...rest] = field.split('.');
+      if (hidden.has(first)) return true;
+      // Over a link the field of the linked record counts too (D-285).
+      const f = rest.length
+        ? model.objects.find((o) => o.name === object)?.fields.find((x) => x.name === first)
+        : undefined;
+      return f?.type === 'link' && f.to !== undefined && names(f.to).no(rest.join('.'));
+    };
     const noFilter = (filter: string | undefined) =>
       filter !== undefined && filterTerms(filter).some((t) => t.key !== undefined && no(t.field));
     return {

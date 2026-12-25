@@ -495,6 +495,81 @@ permissions: { office: all, site: [create] }
     expect(await choices()).toEqual([]);
   });
 
+  it('shows what stands behind a link of an offered record, sorted by it (faz-29/03a)', async () => {
+    const app = loadSpec([
+      {
+        path: 'app.yaml',
+        text: `app: tl
+roles: [office, site]
+currency: EUR
+currencies: [EUR, USD]
+rates: fx
+forms:
+  ask: { object: visit, role: site, fields: [slot], offer: { slot: { show: [place.name, place.day.on, place.price] } } }
+`,
+      },
+      {
+        path: 'objects/fx.yaml',
+        text: 'object: fx\nfields:\n  currency: { type: select, required: true, options: [USD] }\n  date: { type: date, required: true }\n  rate: { type: decimal, scale: 6, required: true }\npermissions: { office: all }\n',
+      },
+      {
+        path: 'objects/day.yaml',
+        text: 'object: day\nfields: { on: date }\npermissions: { office: all }\n',
+      },
+      {
+        path: 'objects/place.yaml',
+        text: 'object: place\ntitle_field: name\ncurrency: { field: cur, date: since }\nfields:\n  name: text\n  day: { type: link, to: day }\n  cur: { type: select, options: [EUR, USD] }\n  since: date\n  price: money\n  secret: text\npermissions: { office: all }\n',
+      },
+      {
+        path: 'objects/slot.yaml',
+        text: 'object: slot\nfields: { place: { type: link, to: place } }\npermissions: { office: all }\n',
+      },
+      {
+        path: 'objects/visit.yaml',
+        text: 'object: visit\nfields: { slot: { type: link, to: slot } }\npermissions: { office: all, site: [create] }\n',
+      },
+    ]);
+    expect(app.diagnostics).toEqual([]);
+    const db2 = await testDb();
+    await applyMigration(db2, toPhysical(app.model!));
+    const t = { tenantId: (await createPlatform(db2).createTenant('T')).id };
+    const svc = createRecordService(db2, app.model!);
+    for (const [name, on, cur] of [
+      ['Late', '2027-03-01', 'USD'],
+      ['Early', '2027-01-01', 'EUR'],
+    ] as const) {
+      const day = (await svc.insert(t, 'day', { on })).id;
+      const place = (
+        await svc.insert(t, 'place', { name, day, cur, price: '5', secret: 'budget 900' })
+      ).id;
+      await svc.insert(t, 'slot', { place });
+    }
+    await svc.insert(t, 'slot', {});
+    const s2 = await createServer({ model: app.model!, db: db2 });
+    const r = await s2.inject({ url: '/api/v1/_forms/ask' });
+    const [slot] = r.json<{
+      data: {
+        fields: { show: { name: string; label: unknown }[]; choices: { values: object }[] }[];
+      };
+    }>().data.fields;
+    expect(slot!.show.map((x) => x.name)).toEqual(['place.name', 'place.day.on', 'place.price']);
+    expect(slot!.show[0]!.label).toMatchObject({ en: 'Place' });
+    const none = { 'place.name': null, 'place.day.on': null };
+    expect(slot!.choices.map((c) => c.values)).toEqual([
+      expect.objectContaining({ 'place.name': 'Early', 'place.day.on': '2027-01-01' }),
+      {
+        'place.name': 'Late',
+        'place.day.on': '2027-03-01',
+        'place.price': '5.0000',
+        'place.cur': 'USD',
+      },
+      expect.objectContaining(none),
+    ]);
+    expect(r.body).not.toMatch(/budget|secret/);
+    await s2.close();
+    await db2.close();
+  });
+
   it('counts readers of the list on their own', async () => {
     const at = '10.9.9.9';
     const codes = [];

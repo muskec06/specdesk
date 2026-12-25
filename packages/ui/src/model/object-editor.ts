@@ -357,6 +357,37 @@ export function fetchable(row: FieldRow, siblings: FieldRow[], objects: ObjectDe
     });
 }
 
+/** A field of a linked record as the pickers offer it (D-285). */
+export interface FarRow {
+  /** `course.name`, `session.course.name`. */
+  ref: string;
+  field: Field;
+  /** `Session › Course › Name`. */
+  text: string;
+}
+
+/** Fields behind the links: single values, over one or two links. */
+export function farRows(
+  links: readonly { name: string; to: string; text: string }[],
+  objects: readonly ObjectDef[],
+  lang: Lang,
+  depth = 2,
+): FarRow[] {
+  const over = (path: string, text: string, to: string | undefined, left: number): FarRow[] =>
+    (objects.find((o) => o.name === to)?.fields ?? [])
+      .filter((f) => !['table', 'attachment'].includes(f.type))
+      .flatMap((field) => {
+        const own = {
+          ref: `${path}.${field.name}`,
+          field,
+          text: `${text} › ${i18nLabel(field.label, lang)}`,
+        };
+        const next = field.type === 'link' && left > 1;
+        return [own, ...(next ? over(own.ref, own.text, field.to, left - 1) : [])];
+      });
+  return links.flatMap((l) => over(l.name, l.text, l.to, depth));
+}
+
 /** What a field of `object` can count or sum, and the links that lead here (D-279). */
 export function countable(
   row: FieldRow,

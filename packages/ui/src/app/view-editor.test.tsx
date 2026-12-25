@@ -500,6 +500,33 @@ describe('view editor screen', () => {
     });
   });
 
+  it('groups a report and fills a print by what stands behind a link (faz-29/03a)', async () => {
+    const more =
+      '  live:\n    type: report\n    group_by: [unit]\n    measures: [count]\n  paper:\n    type: print\n    header: [item_name]\n';
+    const files = {
+      'views/item.yaml': `${viewsYaml.trimEnd()}\n${more}`,
+      'objects/item.yaml': itemYaml,
+    };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.click(await within(views).findByRole('tab', { name: /^Live/ }));
+    const box = (name: string) => within(views).getByRole('combobox', { name });
+    await userEvent.selectOptions(box('Group 1'), 'Default supplier › Name');
+    await ready(views, 'Chart');
+    await userEvent.click(within(views).getByRole('tab', { name: /^Paper/ }));
+    const header = await within(views).findByRole('group', { name: 'Fields at the top' });
+    await userEvent.selectOptions(within(header).getByRole('combobox'), 'Default supplier › Name');
+    await waitFor(() =>
+      expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    expect(files['views/item.yaml']).toMatch(/group_by:\s*(\[|-) ?default_supplier\.supplier_name/);
+    expect(files['views/item.yaml']).toMatch(
+      /header:\s*(\[|- )item_name,?\s*(- )?default_supplier\.supplier_name/,
+    );
+  });
+
   it('writes a measure from its parts', () => {
     expect(measureText({ fn: 'sum', field: 'qty', where: 'kind=in', minus: 'kind=out' })).toBe(
       'sum:qty where kind=in minus kind=out',

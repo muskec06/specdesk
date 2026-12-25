@@ -16,6 +16,7 @@ import {
 } from './form-fields.js';
 import type { ParsedField, ParsedObject } from './load.js';
 import { filterRefs } from './filter.js';
+import { walkFields } from './linked.js';
 import type { Field } from './model.js';
 import type { AppInput } from './schema.js';
 import type { PathSeg, SourceFile } from './source.js';
@@ -176,18 +177,47 @@ export function checkForms(
         );
       const shown = new Map(target.fields.map((f) => [f.name, f]));
       offer.show.forEach((s, i) => {
-        const f = shown.get(s);
         const path = at('offer', n, 'show', i);
-        const no = f && offerRefusal(defOf(f));
-        if (!f) bad('FM001', path, `unknown field '${s}' of ${to!}`, didYouMean(s, shown.keys()));
+        const {
+          hops,
+          field: f,
+          miss,
+        } = walkFields(s, (o) =>
+          o === undefined ? target.fields : (objects.find((x) => x.def.object === o)?.fields ?? []),
+        );
+        // Over a link (`course.name`, D-285) the links on the way must not be a secret either.
+        const way = hops.map((h, k) => {
+          const from = k ? objects.find((x) => x.def.object === hops[k - 1]!.to) : target;
+          const own = defOf(from!.fields.find((x) => x.name === h.name)!);
+          return offerRefusal({ ...own, type: 'text' });
+        });
+        const no = way.find((x) => x !== undefined) ?? (f && offerRefusal(defOf(f)));
+        if (hops.length > 2)
+          bad('FM002', path, `'${s}' goes over ${hops.length} links`, 'at most 2');
+        else if (!f)
+          bad(
+            'FM001',
+            path,
+            miss?.link && s.includes('.') && shown.has(miss.name)
+              ? `'${miss.name}' of ${to!} is no link`
+              : `unknown field '${s}' of ${to!}`,
+            miss?.link
+              ? undefined
+              : didYouMean(
+                  miss?.name ?? s,
+                  miss?.object === undefined
+                    ? shown.keys()
+                    : (objects.find((x) => x.def.object === miss.object)?.fields ?? []).map(
+                        (x) => x.name,
+                      ),
+                ),
+          );
         else if (no)
           bad(
             'FM002',
             path,
             `'${s}' of ${to!} cannot be shown to everybody: ${OFFER_REFUSALS[no]}`,
-            no === 'link'
-              ? `give ${to!} a field with its text: { type: text, fetch: ${s}.<field> }`
-              : undefined,
+            no === 'link' ? `name a field of it: ${s}.<field>` : undefined,
           );
         else if (offer.show.indexOf(s) < i) bad('FM002', path, `'${s}' is listed twice`);
       });

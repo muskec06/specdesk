@@ -213,6 +213,21 @@ name adds a tab at `/<object>/views/<name>`:
 | `report` | groups, measures (counts, sums, averages, shares), totals and a chart |
 | `print` | a print format, also as PDF |
 
+Reports and prints name fields of linked records by their path, over one or two links, without a copy on the
+record:
+
+```yaml
+views:
+  sales: { type: report, group_by: [session.course.category, 'session.starts_at:month'], measures: [count] }
+  slip: { type: print, header: [session.course.name, session.starts_at] }
+```
+
+- What a reader may not open there stays empty: in a report those records count under "(none)". A view with a
+  field that a role may not read is not shown to that role, as with the record's own fields.
+- They show what the linked record says now. For what must stay as it was, such as a price, or for text that a
+  record keeps when it is closed, use `fetch`.
+- Measures and filters read the record's own fields only, so such a group leads to no list of its records.
+
 A time line shows work with a start and an end:
 
 ```yaml

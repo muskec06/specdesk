@@ -19,6 +19,8 @@ import {
   type Upload,
 } from '@specdesk/core';
 import {
+  fillFar,
+  nearOrFar,
   readsOf,
   type Field,
   type FormOffer,
@@ -117,7 +119,7 @@ export function formInfo(
       ...(target
         ? {
             show: offer.show.map((s) => {
-              const x = target.fields.find((y) => y.name === s)!;
+              const x = nearOrFar(model.objects, target, s)!;
               const { currency_field } = x;
               return { ...shown(x, false), ...(currency_field ? { currency_field } : {}) };
             }),
@@ -159,6 +161,14 @@ const LIST_TIMES = { perAddress: 3, perForm: 10 };
 /** The condition a picked record must meet: the form's and the field's own. */
 const offerFilter = (def: ObjectDef, link: string, offer: FormOffer): string =>
   [def.fields.find((f) => f.name === link)?.filter, offer.where].filter(Boolean).join('&');
+
+/** Values as a list sorts them: numbers and texts upwards, none last. */
+function order(a: unknown, b: unknown): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  const [x, y] = [Number(a), Number(b)];
+  if (!Number.isNaN(x) && !Number.isNaN(y)) return x - y;
+  return String(a).localeCompare(String(b));
+}
 
 const empty = (v: unknown) =>
   v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
@@ -237,23 +247,40 @@ export function formRoutes(o: FormRouteOptions) {
     const lists = Object.entries(form.offer ?? {}).map(async ([link, offer]) => {
       const to = def.fields.find((f) => f.name === link)!.to!;
       const target = model.objects.find((x) => x.name === to)!;
-      const shownFields = offer.show.map((s) => target.fields.find((f) => f.name === s)!);
+      const shownFields = offer.show.map((s) => nearOrFar(model.objects, target, s)!);
       const day = shownFields.find((f) => f.type === 'date' || f.type === 'datetime');
       const names = [
         ...new Set(
           shownFields.flatMap((f) => [f.name, ...(f.currency_field ? [f.currency_field] : [])]),
         ),
       ];
+      const by = (day ?? shownFields[0]!).name;
+      const own = !by.includes('.');
       const query = parseQuery(target, new URLSearchParams(offerFilter(def, link, offer)));
       if (Array.isArray(query)) throw new Error(`offer.${link}: ${query[0]!.message}`);
       // Read as the app itself: the form's role may read nothing.
       const { rows } = await o.records.list({ tenantId }, to, {
         ...query,
-        sort: { field: (day ?? shownFields[0]!).name, dir: 'asc' },
+        ...(own ? { sort: { field: by, dir: 'asc' } } : {}),
         limit: MOST_CHOICES,
       });
-      const list = rows.map((r) => ({
-        id: r.id,
+      const full: Record<string, unknown>[] = await fillFar(
+        model.objects,
+        target,
+        rows,
+        offer.show,
+        async (object, ids) =>
+          (
+            await o.records.list({ tenantId }, object, {
+              where: [{ field: 'id', op: 'in', value: ids }],
+              limit: ids.length,
+            })
+          ).rows,
+      );
+      // The list cannot sort over a link (`session.starts_at`).
+      if (!own) full.sort((a, b) => order(a[by], b[by]));
+      const list = full.map((r) => ({
+        id: r['id'] as string,
         values: Object.fromEntries(names.map((n) => [n, r[n] ?? null])),
       }));
       return [link, list] as const;

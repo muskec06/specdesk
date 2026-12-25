@@ -18,6 +18,7 @@ import {
   removeFormOps,
   requiredOps,
   setOps,
+  showable,
 } from '../model/form-editor.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
@@ -93,6 +94,37 @@ label: X
       { at: 'forms.ask.fields', set: ['subject'] },
       { at: 'forms.ask.required', remove: true },
       { at: 'forms.ask.labels', remove: true },
+    ]);
+  });
+
+  it('shows what stands behind a link, but no secret of it (faz-29/03a)', () => {
+    const f = (name: string, type: string, more: object = {}) => ({
+      name,
+      type,
+      label: { en: name.toUpperCase() },
+      ...more,
+    });
+    const session = {
+      name: 'session',
+      fields: [
+        f('day', 'date'),
+        f('course', 'link', { to: 'course' }),
+        f('boss', 'link', { to: 'course', read: ['office'] }),
+      ],
+    };
+    const course = {
+      name: 'course',
+      fields: [
+        f('name', 'text'),
+        f('phone', 'text', { personal: true }),
+        f('home', 'link', { to: 'course' }),
+        f('file', 'attachment'),
+      ],
+    };
+    const objects = [session, course] as unknown as SpecModel['objects'];
+    expect(showable(objects[0]!, objects, 'en')).toEqual([
+      { name: 'day' },
+      { name: 'course.name', text: 'COURSE › NAME' },
     ]);
   });
 

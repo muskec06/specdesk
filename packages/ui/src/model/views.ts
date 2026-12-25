@@ -24,6 +24,7 @@ import {
   type IconName,
   localDate,
   brokenChecks,
+  fillFar,
   checkText,
   readsOf,
   type CheckRule,
@@ -44,6 +45,7 @@ import {
   type ListPage,
   type SavedFilter,
   type ViewColumn,
+  SourceError,
 } from './source.js';
 
 import { activityModels, type ActivityModel } from './activity.js';
@@ -701,6 +703,26 @@ export function linkTargets(
   return out;
 }
 
+/** Linked records as the reader sees them; none of an object their role does not read at all. */
+async function readable(source: DataSource, object: string, ids: string[]): Promise<DocLike[]> {
+  try {
+    return await source.lookup(object, ids);
+  } catch (e) {
+    if (e instanceof SourceError && e.status === 403) return [];
+    throw e;
+  }
+}
+
+/** The records with what the paths name behind their links (D-285), as far as it may be read. */
+export const withFar = (
+  source: DataSource,
+  model: SpecModel,
+  def: ObjectDef,
+  docs: readonly DocLike[],
+  paths: readonly string[],
+): Promise<DocLike[]> =>
+  fillFar(model.objects, def, docs, paths, (object, ids) => readable(source, object, ids));
+
 /** Fetches titles for linked records: `object:id` → title. */
 export async function loadTitles(
   source: DataSource,
@@ -717,7 +739,7 @@ export async function loadTitles(
         return;
       }
       const def = model.objects.find((o) => o.name === object);
-      for (const d of await source.lookup(object, [...ids])) {
+      for (const d of await readable(source, object, [...ids])) {
         titles.set(`${object}:${d.id}`, recordTitle(def, d));
       }
     }),

@@ -9,7 +9,7 @@ import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
-import { allRows, modelRows, objectFields } from '../model/object-editor.js';
+import { allRows, farRows, modelRows, objectFields } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import {
   addSectionOps,
@@ -54,7 +54,7 @@ import {
   type ViewKind,
 } from '../model/view-editor.js';
 import { condFields, type CondField } from '../model/conditions.js';
-import type { FieldRow, PatchOp } from '../model/object-editor.js';
+import type { FarRow, FieldRow, PatchOp } from '../model/object-editor.js';
 import { SourceError } from '../model/source.js';
 import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
@@ -136,7 +136,7 @@ export function ViewEditor({
   object: string;
   checked: StudioDiagnostic[];
 }) {
-  const { lang } = useApp();
+  const { lang, model } = useApp();
   const d = useStudioDraft(path, checked);
   const [picked, setPicked] = useState<string | undefined>();
   const [newView, setNewView] = useState('');
@@ -149,9 +149,16 @@ export function ViewEditor({
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
   const fields = rows.map((r) => r.name);
   const shown = ['record_name', ...fields, 'created_at'];
-  const texts = new Map(
-    allRows(rows).map((r) => [r.ref, r.label || r.labelFallback || humanize(r.name)]),
+  const nameOf = (r: FieldRow) => r.label || r.labelFallback || humanize(r.name);
+  const texts = new Map(allRows(rows).map((r) => [r.ref, nameOf(r)]));
+  const far = farRows(
+    rows.flatMap((r) =>
+      r.type === 'link' ? [{ name: r.name, to: r.settings['to'] ?? '', text: nameOf(r) }] : [],
+    ),
+    model.objects,
+    lang,
   );
+  for (const f of far) texts.set(f.ref, f.text);
   const names = (f: string) => texts.get(f) ?? studioName('field', f, lang);
   const selects = rows.filter((r) => r.type === 'select');
   const formKey = current ? `${current.name}/${d.version}` : '';
@@ -289,6 +296,7 @@ export function ViewEditor({
                       view={current.name}
                       settings={printSettings(d.text ?? '', current.name, lang)}
                       rows={rows}
+                      far={far}
                       onOps={d.add}
                     />
                   ) : current.type === 'report' ? (
@@ -297,6 +305,7 @@ export function ViewEditor({
                       view={current.name}
                       settings={reportSettings(d.text ?? '', current.name)}
                       rows={rows}
+                      far={far}
                       onOps={d.add}
                     />
                   ) : (
@@ -640,11 +649,13 @@ function ReportForm({
   view,
   settings,
   rows,
+  far,
   onOps,
 }: {
   view: string;
   settings: ReportSettings;
   rows: FieldRow[];
+  far: FarRow[];
   onOps: (ops: PatchOp[]) => void;
 }) {
   const { lang } = useApp();
@@ -661,8 +672,12 @@ function ReportForm({
   };
   // Columns of a child table count its rows (`lines.quantity`).
   const every = allRows(rows);
-  const typeOf = (f: string) => every.find((r) => r.ref === f)?.type ?? '';
-  const groupable = every.filter((r) => GROUP_TYPES.includes(r.type)).map((r) => r.ref);
+  const typeOf = (f: string) =>
+    every.find((r) => r.ref === f)?.type ?? far.find((r) => r.ref === f)?.field.type ?? '';
+  const groupable = [
+    ...every.filter((r) => GROUP_TYPES.includes(r.type)),
+    ...far.filter((r) => GROUP_TYPES.includes(r.field.type)),
+  ].map((r) => r.ref);
   const numbers = every.filter((r) => NUMBER_TYPES.includes(r.type)).map((r) => r.ref);
   const conditions = condFields(rows, lang);
   const groups = (next: ReportGroupSetting[]) =>

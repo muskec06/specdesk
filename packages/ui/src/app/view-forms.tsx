@@ -6,7 +6,7 @@ import { Input, NativeSelect, Textarea } from '../components/fields.js';
 import { t } from '../i18n-studio.js';
 import { condFields } from '../model/conditions.js';
 import { addressFields } from '../model/email-editor.js';
-import type { FieldRow, PatchOp } from '../model/object-editor.js';
+import type { FarRow, FieldRow, PatchOp } from '../model/object-editor.js';
 import {
   addPrintSectionOps,
   calendarOps,
@@ -126,11 +126,13 @@ export function PrintForm({
   view,
   settings,
   rows,
+  far,
   onOps,
 }: {
   view: string;
   settings: PrintSettings;
   rows: FieldRow[];
+  far: FarRow[];
   onOps: OnOps;
 }) {
   const { lang } = useApp();
@@ -142,6 +144,7 @@ export function PrintForm({
     .map((r) => r.name);
   const placed = settings.sections.flatMap((s) => s.fields);
   const free = fields.filter((f) => !placed.includes(f));
+  const away = far.map((f) => f.ref);
   const line = (k: 'title' | 'footer') => (
     <label className={STACK}>
       {t(k === 'title' ? 'studio.printTitle' : 'studio.printFooter', lang)}
@@ -160,7 +163,7 @@ export function PrintForm({
         label={t('studio.printHeader', lang)}
         addLabel={t('studio.addPrintHeader', lang)}
         items={settings.header}
-        fields={fields}
+        fields={[...fields, ...away]}
         onChange={(header) => onOps(printOps(view, settings, { header }))}
       />
       {settings.sections.map((s, i) => {
@@ -203,7 +206,7 @@ export function PrintForm({
               addLabel={`${name} ${t('studio.addFieldTo', lang)}`}
               addText={t('studio.addFieldTo', lang)}
               items={s.fields}
-              fields={free}
+              fields={[...free, ...away.filter((f) => !placed.includes(f))]}
               onChange={(next) => onOps(printSectionOps(view, i, s, { fields: next }))}
             />
           </div>

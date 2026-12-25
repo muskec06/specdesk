@@ -76,7 +76,7 @@ forms:
     offer:
       session:
         where: status=open&left[gt]=0        # which ones; without it all of them
-        show: [course_name, starts_at, left] # what is seen, the first one as its name
+        show: [course.name, starts_at, left] # what is seen, the first one as its name
 ```
 
 - Only these values leave the server, with the id of the record, which also tells when it was made. The
@@ -88,8 +88,8 @@ forms:
   bookings, one of them gets the place and the other one the message above. Count requested bookings too
   if a request is to hold the place.
 - `where` is written like the `where` of a permission, without `$user`. `show` takes no links, long texts,
-  tables, hidden or personal fields, nor fields only some roles may read (FM002). For the name of a
-  linked record give the object a field that fetches it: `course_name: { type: text, fetch: course.name }`.
+  tables, hidden or personal fields, nor fields only some roles may read (FM002). The name of a linked
+  record is `course.name`, over at most two links; the links on the way must be for everybody too.
 - The list has at most 200 records, sorted by the first date shown, else by the first field.
 - Reading the list counts too, apart from sending: 60 times per address in 10 minutes and 5000 per form
   in an hour, then 429 `AP008`.

@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-names-over-links
+**Next step:** 03a-values-over-links
 **Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-28-faz-sonu.md](reports/2026-12-25-faz-28-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28
@@ -50,7 +50,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01a-rules-between-fields](steps/faz-29/01a-rules-between-fields.md) | done | 6e787f1 |
 | [01b-rules-in-the-studio](steps/faz-29/01b-rules-in-the-studio.md) | done | bcb5b7e |
 | [02-copies-that-follow](steps/faz-29/02-copies-that-follow.md) | done | 1150e45 |
-| [03-names-over-links](steps/faz-29/03-names-over-links.md) | pending | |
+| [03a-values-over-links](steps/faz-29/03a-values-over-links.md) | pending | |
+| [03b-names-in-lists](steps/faz-29/03b-names-in-lists.md) | pending | |
 | [04-loose-ends](steps/faz-29/04-loose-ends.md) | pending | |
 | [05-phase-29-close](steps/faz-29/05-phase-29-close.md) | pending | |
 

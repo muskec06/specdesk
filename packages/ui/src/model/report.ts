@@ -11,6 +11,7 @@ import {
   type ReportViewDef,
   type SpecModel,
   dayStart,
+  farField,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue, measured, percentText } from './format.js';
@@ -56,8 +57,8 @@ export interface ReportRowModel {
   keys: (string | null)[];
   cells: string[];
   values: (number | null)[];
-  /** The list of the records behind the row (drill down). */
-  href: string;
+  /** The list of the records behind the row; none for a group over links, which no list filters. */
+  href?: string;
 }
 
 export interface ReportSection {
@@ -65,7 +66,7 @@ export interface ReportSection {
   label: string;
   /** One text per measure; blank for averages and shares (they do not add up). */
   subtotal: string[];
-  href: string;
+  href?: string;
   /** Indexes into `rows`. */
   rows: number[];
 }
@@ -137,6 +138,8 @@ function reportField(model: SpecModel, def: ObjectDef, name: string, lang: Lang)
         };
     return { ...first, name, label: text };
   }
+  const far = farField(model.objects, def, name)?.field;
+  if (far) return far;
   const [table, sub] = name.split('.');
   if (sub === undefined) return fieldOf(def, name, lang);
   const f = def.fields.find((x) => x.name === table)?.fields?.find((x) => x.name === sub);
@@ -213,15 +216,22 @@ export async function loadReportView(
   };
   const fns = v.measures.map((m) => parseMeasure(m.measure)?.fn ?? 'count');
   const base = currentOnly(def, data.filter);
-  const hrefOf = (keys: (string | null)[]) =>
-    `/${object}?${parentOnly(
-      [
-        base,
-        ...keys.map((k, i) => groupFilter(groups[i]!.field, groups[i]!.by, k, model.app.timezone)),
-      ]
-        .filter(Boolean)
-        .join('&'),
-    )}`;
+  const far = v.group_by.map((g) => !!farField(model.objects, def, g.field));
+  const hrefOf = (keys: (string | null)[]): { href?: string } => {
+    if (keys.some((_, i) => far[i])) return {};
+    return {
+      href: `/${object}?${parentOnly(
+        [
+          base,
+          ...keys.map((k, i) =>
+            groupFilter(groups[i]!.field, groups[i]!.by, k, model.app.timezone),
+          ),
+        ]
+          .filter(Boolean)
+          .join('&'),
+      )}`,
+    };
+  };
   const vm: ReportViewModel = {
     kind: 'report',
     object,
@@ -254,7 +264,7 @@ export async function loadReportView(
       keys: r.keys,
       cells: [...r.keys.map((k, i) => keyText(i, k)), ...r.values.map((x, i) => valueText(i, x))],
       values: r.values.map((x) => (x === null ? null : Number(x))),
-      href: hrefOf(r.keys),
+      ...hrefOf(r.keys),
     })),
     truncated: data.truncated,
     totalLabel: t('report.total', o.lang),
@@ -280,7 +290,7 @@ export async function loadReportView(
           ),
         ),
       ),
-      href: hrefOf([key]),
+      ...hrefOf([key]),
       rows: idx,
     }));
   }

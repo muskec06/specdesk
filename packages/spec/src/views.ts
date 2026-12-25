@@ -899,7 +899,7 @@ function checkView(
       } as ViewDef;
     }
     case 'report':
-      return checkReport(src, at, base, v, fields);
+      return checkReport(src, at, base, v, fields, objects);
     case 'print':
       return checkPrint(src, at, base, v, fields, objects);
   }
@@ -937,6 +937,65 @@ export function linkedRef(
   return fieldRef(src, path, ref.slice(dot + 1), target);
 }
 
+/** Two links are the most, as for `fetch` (D-278). */
+const FAR_LINKS = 2;
+
+/** A field of the record, or of a linked one over one or two links (D-285). */
+function farRef(
+  src: SourceFile,
+  path: readonly PathSeg[],
+  ref: string,
+  fields: Map<string, FieldInfo>,
+  objects: ObjectFields,
+  allowed?: { types: readonly string[]; what: string },
+): FieldInfo | undefined {
+  const names = ref.split('.');
+  const last = names.pop()!;
+  if (names.length > FAR_LINKS) {
+    src.diag('VW003', path, `'${ref}' goes over ${names.length} links`, {
+      hint: `at most ${FAR_LINKS}`,
+    });
+    return undefined;
+  }
+  let at = fields;
+  for (const n of names) {
+    const link = fieldRef(src, path, n, at, {
+      types: ['link'],
+      what: 'a dot leads through a link',
+    });
+    if (!link) return undefined;
+    const next = objects.get(link.to ?? '');
+    if (!next) {
+      src.diag('VW003', path, `'${ref}' leads to ${link.to}, which has no fields here`, {
+        hint: 'use a link to an object of the app',
+      });
+      return undefined;
+    }
+    at = next;
+  }
+  const info = fieldRef(src, path, last, at, allowed);
+  if (info && names.length && (info.type === 'table' || info.type === 'attachment')) {
+    src.diag('VW003', path, `'${ref}' is ${info.type}: only single values show over a link`);
+    return undefined;
+  }
+  return info;
+}
+
+function farRefs(
+  src: SourceFile,
+  path: readonly PathSeg[],
+  refs: readonly string[] | undefined,
+  fields: Map<string, FieldInfo>,
+  objects: ObjectFields,
+  seen = new Set<string>(),
+): void {
+  refs?.forEach((r, i) => {
+    if (seen.has(r)) src.diag('VW005', [...path, i], `'${r}' is listed twice`);
+    seen.add(r);
+    farRef(src, [...path, i], r, fields, objects);
+  });
+}
+
 function checkPrint(
   src: SourceFile,
   at: PathSeg[],
@@ -948,9 +1007,11 @@ function checkPrint(
   const header = v['header'] as string[] | undefined;
   const totals = v['totals'] as string[] | undefined;
   const raw = v['sections'] as { label?: string; fields: string[] }[] | undefined;
-  fieldRefs(src, [...at, 'header'], header, fields);
+  farRefs(src, [...at, 'header'], header, fields, objects);
   const seen = new Set<string>();
-  raw?.forEach((s, i) => fieldRefs(src, [...at, 'sections', i, 'fields'], s.fields, fields, seen));
+  raw?.forEach((s, i) =>
+    farRefs(src, [...at, 'sections', i, 'fields'], s.fields, fields, objects, seen),
+  );
   fieldRefs(src, [...at, 'totals'], totals, fields);
   const tables = Object.entries((v['tables'] as Record<string, string[]> | undefined) ?? {});
   for (const [t, cols] of tables) {
@@ -1016,6 +1077,7 @@ function checkReport(
   base: { object: string; name: string; label: I18nText },
   v: Record<string, unknown>,
   parentFields: Map<string, FieldInfo>,
+  objects: ObjectFields,
 ): ViewDef {
   // Child-row reports (D-133): `<table>.<field>` reads the rows of one table field,
   // joined to their parent; plain names stay the parent's fields.
@@ -1033,7 +1095,7 @@ function checkReport(
             .filter(([, i]) => i.sub)
             .map(([n]) => `${n}.<field>`)
             .join(', ') || 'this object has no table field'
-        }`,
+        }; over links only group_by`,
       });
       return;
     }
@@ -1081,23 +1143,27 @@ function checkReport(
       groups.push({ field });
       return;
     }
-    noteTable(path(i), field);
+    /** `session.course.name` (D-285); a dot after a table names its rows. */
+    const first = field.includes('.') ? parentFields.get(field.split('.')[0]!) : undefined;
+    const far = first !== undefined && first.type !== 'table';
+    if (!far) noteTable(path(i), field);
     if (by !== undefined && !(DATE_UNITS as readonly string[]).includes(by)) {
       src.diag('VW004', path(i), `unknown date unit '${by}'`, {
         hint: `units: ${DATE_UNITS.join(', ')}`,
       });
       return;
     }
-    fieldRef(
-      src,
-      path(i),
+    const allowed = by
+      ? { types: ['date', 'datetime'], what: `':${by}' needs a date field` }
+      : { types: GROUPABLE, what: `reports group by ${GROUPABLE.join('/')} fields` };
+    const info = far
+      ? farRef(src, path(i), field, parentFields, objects, allowed)
+      : fieldRef(src, path(i), field, fields, allowed);
+    groups.push({
       field,
-      fields,
-      by
-        ? { types: ['date', 'datetime'], what: `':${by}' needs a date field` }
-        : { types: GROUPABLE, what: `reports group by ${GROUPABLE.join('/')} fields` },
-    );
-    groups.push(by ? { field, by: by as DateUnit } : { field });
+      ...(by ? { by: by as DateUnit } : {}),
+      ...(far && info?.options ? { options: info.options } : {}),
+    });
   });
   const measures = (
     (v['measures'] as (string | { measure: string; label?: string })[]) ?? ['count']
