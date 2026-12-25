@@ -60,3 +60,11 @@
 - Run: `pnpm vitest run packages/ui/src/node/plain-words.test.ts`
 - Decision: D-281 (put in words in the browser; server and `render --text` keep `CODE message`).
 - Open: the start bundle is at 262.0 of 265 KB; a hook's message is in one language; emails with notifications still have the server's English titles.
+
+### faz-28/05 — done (154f053)
+
+- What: security review with five fixes (`VISITORS_SHARE`, `VISITOR_MAILS_PER_ADDRESS` in core/notify/emails.ts; `recount(…, who)`; SD052 on public choices), the training build again (22/22 twice, hook functions 4 and 1 instead of 7 and 5), report, plan of phase 29.
+- For the next step: both apps needed a hook for "ends after it starts" only because formulas cannot refuse with their own words.
+- Run: `node packages/evals/dist/agent-cli.js prepare packages/evals/builds/training.yaml <dir>`
+- Decision: D-282; the bench of keeping times has a limit of 500 ms.
+- Open: a purge that lowers a sum below its `min` stops its batch; many printed emails of one organisation may delay others; the keyboard walk had a race, now fixed.

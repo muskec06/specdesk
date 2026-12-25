@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-copies-that-follow
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-names-over-links
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-28-faz-sonu.md](reports/2026-12-25-faz-28-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28
 
@@ -49,12 +49,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01a-rules-between-fields](steps/faz-29/01a-rules-between-fields.md) | done | 6e787f1 |
 | [01b-rules-in-the-studio](steps/faz-29/01b-rules-in-the-studio.md) | done | bcb5b7e |
-| [02-copies-that-follow](steps/faz-29/02-copies-that-follow.md) | pending | |
+| [02-copies-that-follow](steps/faz-29/02-copies-that-follow.md) | done | 1150e45 |
 | [03-names-over-links](steps/faz-29/03-names-over-links.md) | pending | |
 | [04-loose-ends](steps/faz-29/04-loose-ends.md) | pending | |
 | [05-phase-29-close](steps/faz-29/05-phase-29-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-29/02 — done (1150e45)
+
+- What: `live: true` beside `fetch` (spec/copies.ts `liveCopies`, `copiesOver`, SD057); core/data/copies.ts: `fillCopies` on a save, `follow` after one, `writeCopies` in batches of 1000; the migration fills them (`recomputeOrder`: a changed formula also reaches copies and sums over it).
+- Next uses: `publishMany` (live.ts) for many records changed at once; `refuseLimit` (rollups.ts).
+- Run: `npx vitest run packages/core/src/data/copies.test.ts`
+- Decision: D-284. 10,001 bookings follow in 1.4 s. Haiku: 2 of 3 passed, all three told name and price apart; Sonnet's training app runs without its three copy hooks.
+- Open: a locked record keeps an old name in its copy (wanted); none in table rows; start bundle 262.9 of 265, studio 99.4 of 100 KB.
 
 ### faz-29/01b — done (bcb5b7e)
 
@@ -73,14 +81,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-283. The training app of 28/05 runs without its time hook; inventory lost its only hook. Haiku: first wording 2 of 3 (two wrote a hook), second 3 of 3 without one.
 - Fixed on the way: a `required` workflow field refused every insert; a day compares with a time by the app's zone.
 - Open: counts that change on a parent do not ask its rules (use `min`); start bundle 262.7 of 265 KB.
-
-### faz-28/05 — done (154f053)
-
-- What: security review with five fixes (`VISITORS_SHARE`, `VISITOR_MAILS_PER_ADDRESS` in core/notify/emails.ts; `recount(…, who)`; SD052 on public choices), the training build again (22/22 twice, hook functions 4 and 1 instead of 7 and 5), report, plan of phase 29.
-- For the next step: both apps needed a hook for "ends after it starts" only because formulas cannot refuse with their own words.
-- Run: `node packages/evals/dist/agent-cli.js prepare packages/evals/builds/training.yaml <dir>`
-- Decision: D-282; the bench of keeping times has a limit of 500 ms.
-- Open: a purge that lowers a sum below its `min` stops its batch; many printed emails of one organisation may delay others; the keyboard walk had a race, now fixed.
 
 ## Tried and dropped
 - (none)
