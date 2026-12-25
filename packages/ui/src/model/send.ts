@@ -44,14 +44,44 @@ export async function loadMessage(
   o: ViewOptions,
 ): Promise<MessageDraft | undefined> {
   const spec = sendViews(model, object).find((v) => !view || v.name === view);
-  const def = objectDef(model, object);
-  const doc = spec && (await source.get(object, id));
-  if (!doc) return undefined;
+  if (!spec) return undefined;
   const { send } = spec;
+  const def = objectDef(model, object);
+  const subject = send.subject && label(send.subject, o.lang);
+  const text = send.text && label(send.text, o.lang);
+  const m = await fillMessage(source, model, object, id, { to: send.to, subject, text }, o);
+  if (!m) return undefined;
+  return {
+    object,
+    view: spec.name,
+    lang: o.lang,
+    recordName: m.recordName,
+    to: m.to,
+    subject: subject ? m.subject : `${label(spec.title ?? def.label, o.lang)} ${m.recordName}`,
+    text: m.text,
+    file: `${m.recordName}.pdf`,
+    version: m.version,
+  };
+}
+
+/** Addresses, subject and text with the values of record `id`; undefined when it is hidden. */
+export async function fillMessage(
+  source: DataSource,
+  model: SpecModel,
+  object: string,
+  id: string,
+  send: { to: string[]; subject?: string | undefined; text?: string | undefined },
+  o: ViewOptions,
+): Promise<
+  { recordName: string; to: string[]; subject: string; text: string; version: number } | undefined
+> {
+  const def = objectDef(model, object);
+  const doc = await source.get(object, id);
+  if (!doc) return undefined;
   const refs = [
     ...send.to,
     ...[send.subject, send.text].flatMap((x) =>
-      x ? [...label(x, o.lang).matchAll(SEND_REF)].map((m) => m[1]!) : [],
+      x ? [...x.matchAll(SEND_REF)].map((m) => m[1]!) : [],
     ),
   ];
   // Records behind the links the templates go through; one the person cannot read stays empty.
@@ -79,18 +109,13 @@ export async function loadMessage(
     return formatValue(fieldOf(objectDef(model, to), field, o.lang), other[field], fmt, other);
   };
   const fill = (text: string) => text.replace(SEND_REF, (_, ref: string) => value(ref));
-  const recordName = String(doc.record_name ?? doc.id);
   return {
-    object,
-    view: spec.name,
-    lang: o.lang,
-    recordName,
+    recordName: String(doc.record_name ?? doc.id),
     to: [...new Set(send.to.flatMap((r) => addressesIn(value(r))))].slice(0, SEND_TO_MAX),
-    subject: send.subject
-      ? fill(label(send.subject, o.lang)).replace(/\s+/g, ' ').trim()
-      : `${label(spec.title ?? def.label, o.lang)} ${recordName}`,
-    text: send.text ? fill(label(send.text, o.lang)).trim() : '',
-    file: `${recordName}.pdf`,
+    subject: fill(send.subject ?? '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    text: fill(send.text ?? '').trim(),
     version: Number(doc['version']),
   };
 }

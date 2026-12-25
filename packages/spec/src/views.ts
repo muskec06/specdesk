@@ -905,7 +905,7 @@ function checkView(
   }
 }
 
-function companyRef(src: SourceFile, path: PathSeg[], key: string): void {
+export function companyRef(src: SourceFile, path: PathSeg[], key: string): void {
   if (!(COMPANY_KEYS as readonly string[]).includes(key))
     src.diag('VW002', path, `unknown detail '{company.${key}}'`, {
       hint: hintFor(key, COMPANY_KEYS, 'details'),
@@ -913,7 +913,7 @@ function companyRef(src: SourceFile, path: PathSeg[], key: string): void {
 }
 
 /** `field`, or `link.field`: a field of the record the link names. */
-function linkedRef(
+export function linkedRef(
   src: SourceFile,
   path: PathSeg[],
   ref: string,

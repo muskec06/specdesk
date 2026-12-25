@@ -22,6 +22,8 @@ export interface ServeConfig {
   trustProxy: boolean | number | string;
   /** Email sender (faz-11/01); off when SMTP_URL is unset. */
   mail?: MailConfig;
+  /** Emails that go by themselves, per organisation and hour (faz-28/01). */
+  emailsPerHour: number;
   /** Webhooks may call private and loopback addresses (faz-11/02). */
   webhookAllowPrivate?: boolean;
   /** Sign-in with an OpenID Connect provider (faz-13/01); off when OIDC_ISSUER is unset. */
@@ -74,6 +76,11 @@ export const SETTINGS: readonly Setting[] = [
     about: 'smtp(s)://user:pass@host:port; sends notification emails',
   },
   { env: 'MAIL_FROM', default: '-', about: 'sender address of emails (needed with SMTP_URL)' },
+  {
+    env: 'EMAILS_PER_HOUR',
+    default: '100',
+    about: 'emails to people outside that go by themselves, per organisation; the others wait',
+  },
   {
     env: 'WEBHOOK_ALLOW_PRIVATE',
     default: 'false',
@@ -167,6 +174,10 @@ export function serveConfig(
   )
     return { error: 'MAIL_FROM is required with SMTP_URL (like specdesk@example.com)' };
 
+  const perHour = pick(undefined, 'EMAILS_PER_HOUR') ?? '100';
+  if (!/^[1-9]\d{0,5}$/.test(perHour))
+    return { error: `invalid EMAILS_PER_HOUR '${perHour}' (a number from 1)` };
+
   const issuer = pick(undefined, 'OIDC_ISSUER');
   const clientId = pick(undefined, 'OIDC_CLIENT_ID');
   const clientSecret = pick(undefined, 'OIDC_CLIENT_SECRET');
@@ -235,6 +246,7 @@ export function serveConfig(
     logLevel: level,
     trustProxy,
     ...(smtpUrl !== undefined ? { mail: { url: smtpUrl, from: from! } } : {}),
+    emailsPerHour: Number(perHour),
     ...(env['WEBHOOK_ALLOW_PRIVATE'] === 'true' ? { webhookAllowPrivate: true } : {}),
     ...(issuer !== undefined
       ? {
@@ -287,6 +299,7 @@ export function configText(c: ServeConfig): string {
     ['TRUST_PROXY', String(c.trustProxy)],
     ['SMTP_URL', c.mail ? redactUrl(c.mail.url) : '-'],
     ['MAIL_FROM', c.mail?.from ?? '-'],
+    ['EMAILS_PER_HOUR', String(c.emailsPerHour)],
     ['WEBHOOK_ALLOW_PRIVATE', String(c.webhookAllowPrivate ?? false)],
     ['OIDC_ISSUER', c.oidc?.issuer ?? '-'],
     ['OIDC_CLIENT_ID', c.oidc?.clientId ?? '-'],

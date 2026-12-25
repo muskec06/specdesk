@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { hiddenFields, modelFor, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, hiddenFields, modelFor, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
@@ -72,7 +72,13 @@ export interface TimelineEvent {
   assignee?: TimelineUser | null;
   due_date?: string | null;
   /** To whom the record went by email, as which file, and whether it left (kind 'sent'). */
-  sending?: { to: string[]; file: string; status: 'queued' | 'sent' | 'failed' };
+  sending?: {
+    to: string[];
+    file: string;
+    status: 'queued' | 'sent' | 'failed';
+    /** The email of the spec that went by itself; the user is who made it go. */
+    rule?: string;
+  };
   /** The proposal (proposal kinds). */
   proposal?: TimelineProposal;
 }
@@ -212,10 +218,10 @@ export function createTimeline(db: Db, model: SpecModel) {
         ${newest(sql`s.removed_at`, sql`(s.id::text || ':removed')`)})
         UNION ALL
         (SELECT m.id::text, m.created_at, m.record_id, 'sent', m.user_id, NULL,
-          jsonb_build_object('to', m.recipients, 'file', m.file_name, 'status', m.status),
+          jsonb_build_object('to', m.recipients, 'file', m.file_name, 'status', m.status, 'rule', m.rule),
           NULL, NULL::uuid, NULL::date, NULL::jsonb
         FROM sd_core.sendings m
-          WHERE ${of('m')}${history ? sql` AND ${history(sql`m.record_id`)}` : sql``}
+          WHERE ${of('m')} AND m.status <> 'due'${history ? sql` AND ${history(sql`m.record_id`)}` : sql``}
         ${newest(sql`m.created_at`, sql`m.id::text`)})
         UNION ALL
         (SELECT p.id::text || ':proposed', p.created_at, coalesce(p.record_id, p.result_id),
@@ -245,17 +251,31 @@ export function createTimeline(db: Db, model: SpecModel) {
       LEFT JOIN sd_core.users b ON b.id = x.behalf_of
       LEFT JOIN sd_core.imports i ON i.id = x.import_id
       ORDER BY ev.us DESC, ev.id DESC LIMIT ${limit + 1}`);
-    const seen = modelFor(model, ctx.roles).objects.find((o) => o.name === def.name)!;
+    const mine = modelFor(model, ctx.roles).objects;
+    const seen = mine.find((o) => o.name === def.name)!;
+    /** Whether the reader may see where the addresses of an email of the spec come from. */
+    const seesTo = (rule: string): boolean =>
+      (def.emails?.find((e) => e.name === rule)?.to ?? []).every((ref) => {
+        const [first, second] = ref.split('.');
+        const f = seen.fields.find((x) => x.name === first);
+        if (second === undefined) return f !== undefined;
+        const target = mine.find((o) => o.name === f?.to);
+        return (
+          target !== undefined &&
+          access(target, ctx.roles, 'read') !== 'none' &&
+          target.fields.some((x) => x.name === second)
+        );
+      });
     const more = rows.length > limit;
     const shown = rows.slice(0, limit);
     const last = shown.at(-1);
     return {
-      data: shown.flatMap((r) => event(seen, r)),
+      data: shown.flatMap((r) => event(seen, r, seesTo)),
       next: more && last ? `${last.us}~${last.id}` : null,
     };
   }
 
-  function event(def: ObjectDef, r: Row): TimelineEvent[] {
+  function event(def: ObjectDef, r: Row, seesTo: (rule: string) => boolean): TimelineEvent[] {
     const kind = KIND[r.kind] ?? (r.kind as TimelineKind);
     const user = (id: string | null, email: string | null, name: string | null) =>
       id && email ? { id, email, name } : null;
@@ -276,10 +296,12 @@ export function createTimeline(db: Db, model: SpecModel) {
       if (kind === 'update' && !Object.keys(e.changes).length) return [];
     }
     if (kind === 'comment') e.body = r.body ?? '';
-    if (kind === 'sent')
-      e.sending = (
+    if (kind === 'sent') {
+      const { rule, ...sent } = (
         typeof r.changes === 'string' ? JSON.parse(r.changes) : r.changes
-      ) as NonNullable<TimelineEvent['sending']>;
+      ) as Omit<NonNullable<TimelineEvent['sending']>, 'rule'> & { rule: string | null };
+      e.sending = rule === null ? sent : { ...sent, to: seesTo(rule) ? sent.to : [], rule };
+    }
     if (r.proposal) {
       const p = (
         typeof r.proposal === 'string' ? JSON.parse(r.proposal) : r.proposal

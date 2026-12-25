@@ -49,6 +49,7 @@ const AccountPage = lazyPage(() => import('./account.js').then((m) => m.AccountP
 const ConfirmDialog = lazyPage(() => import('./confirm.js').then((m) => m.ConfirmDialog));
 const SecondStepWall = lazyPage(() => import('./second-step.js').then((m) => m.SecondStepWall));
 const PeoplePage = lazyPage(() => import('./people.js').then((m) => m.PeoplePage));
+const EmailsPage = lazyPage(() => import('./emails.js').then((m) => m.EmailsPage));
 const PersonalPage = lazyPage(() => import('./personal.js').then((m) => m.PersonalPage));
 const RepeatsPage = lazyPage(() => import('./repeats.js').then((m) => m.RepeatsPage));
 const TrashPage = lazyPage(() => import('./trash.js').then((m) => m.TrashPage));
@@ -358,6 +359,7 @@ function ShellRoutes() {
           <Route path="/p/:page" element={<Page />} />
           <Route path="/studio" element={<StudioPage />} />
           <Route path="/admin/integrations" element={<IntegrationsPage />} />
+          <Route path="/admin/emails" element={<EmailsPage />} />
           <Route path="/admin/personal" element={<PersonalPage />} />
           <Route path="/admin/organisation" element={<OrganisationPage />} />
           <Route path="/admin/people" element={<PeoplePage />} />

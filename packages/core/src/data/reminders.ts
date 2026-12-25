@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Reminders from dates (faz-24/02): an object's `reminders` say whom to tell so many days before
- * or after one of its dates. A daily system job sends each once per record, rule and date.
+ * or after one of its dates. A daily system job sends each once per record, rule and date; the
+ * `emails` with a date (faz-28/01) go the same way.
  */
 import {
   AMEND_FIELDS,
   localDate,
+  type EmailRule,
   type ObjectDef,
   type Reminder,
   type SpecModel,
@@ -13,10 +15,11 @@ import {
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { SystemJob } from '../jobs/runner.js';
+import { queueEmails } from '../notify/emails.js';
 import { createNotifier, fillTitle, noticeUsers, type Notifier } from '../notify/notify.js';
 import { formatQueryIssue, parseQuery } from './query.js';
 import { memberView } from './record-access.js';
-import { createRecordService, type Ctx, type Doc } from './records.js';
+import { createRecordService, physicalOf, type Ctx, type Doc } from './records.js';
 
 export const REMINDERS_JOB = 'sd:reminders';
 /** A reminder missed while the server was down is still sent this many days later. */
@@ -55,16 +58,26 @@ export async function sendReminders(
   const tenants = await db.query<{ id: string }>(sql`SELECT id FROM sd_core.tenants ORDER BY id`);
 
   /** The rule and its date are noted in the transaction of the notice: a restart sends none twice. */
-  const send = (ctx: Ctx, def: ObjectDef, r: Reminder, doc: Doc): Promise<boolean> => {
+  const fresh = async (
+    tx: Db,
+    ctx: Ctx,
+    def: ObjectDef,
+    r: { date: string; name: string },
+    doc: Doc,
+  ): Promise<boolean> => {
     const date = localDay(doc[r.date], zone);
-    return db.transaction(async (tx) => {
-      const [fresh] = await tx.query(sql`INSERT INTO sd_core.reminders AS s
-          (tenant_id, app, object, record_id, name, for_date)
-        VALUES (${ctx.tenantId}, ${app}, ${def.name}, ${doc.id}, ${r.name}, ${date}::date)
-        ON CONFLICT (tenant_id, app, object, record_id, name)
-          DO UPDATE SET for_date = excluded.for_date WHERE s.for_date <> excluded.for_date
-        RETURNING record_id`);
-      if (!fresh) return false;
+    const [row] = await tx.query(sql`INSERT INTO sd_core.reminders AS s
+        (tenant_id, app, object, record_id, name, for_date)
+      VALUES (${ctx.tenantId}, ${app}, ${def.name}, ${doc.id}, ${r.name}, ${date}::date)
+      ON CONFLICT (tenant_id, app, object, record_id, name)
+        DO UPDATE SET for_date = excluded.for_date WHERE s.for_date <> excluded.for_date
+      RETURNING record_id`);
+    return row !== undefined;
+  };
+
+  const send = (ctx: Ctx, def: ObjectDef, r: Reminder, doc: Doc): Promise<boolean> =>
+    db.transaction(async (tx) => {
+      if (!(await fresh(tx, ctx, def, r, doc))) return false;
       const told = new Set<string>();
       for (const rule of r.notify) {
         for (const id of await noticeUsers(tx, ctx.tenantId, def, doc, rule.to)) {
@@ -86,12 +99,44 @@ export async function sendReminders(
       }
       return true;
     });
+
+  /** Noted only when the email is: one that is off today still goes when it is turned on. */
+  const mail = (ctx: Ctx, def: ObjectDef, e: Dated<EmailRule>, doc: Doc): Promise<boolean> =>
+    db.transaction(async (tx) => {
+      const what = { tenantId: ctx.tenantId, def, recordId: doc.id, now };
+      // Names of reminders have no colon.
+      const once = { date: e.date, name: `email:${e.name}` };
+      if (await sentFor(tx, ctx, def, once, doc)) return false;
+      if (!(await queueEmails(tx, model, physicalOf(model), what, { rule: e }))) return false;
+      return fresh(tx, ctx, def, once, doc);
+    });
+  const sentFor = async (
+    tx: Db,
+    ctx: Ctx,
+    def: ObjectDef,
+    r: { date: string; name: string },
+    doc: Doc,
+  ): Promise<boolean> => {
+    const rows = await tx.query(sql`SELECT 1 FROM sd_core.reminders
+      WHERE tenant_id = ${ctx.tenantId} AND app = ${app} AND object = ${def.name}
+        AND record_id = ${doc.id} AND name = ${r.name}
+        AND for_date = ${localDay(doc[r.date], zone)}::date`);
+    return rows.length > 0;
   };
 
   let n = 0;
   let failed: unknown;
   for (const def of model.objects)
-    for (const r of def.reminders ?? []) {
+    for (const { r, act } of [
+      ...(def.reminders ?? []).map((r) => ({
+        r,
+        act: (ctx: Ctx, doc: Doc) => send(ctx, def, r, doc),
+      })),
+      ...(def.emails ?? []).filter(isDated).map((r) => ({
+        r,
+        act: (ctx: Ctx, doc: Doc) => mail(ctx, def, r, doc),
+      })),
+    ]) {
       const [from, to] = reminderDays(r, today);
       const params = new URLSearchParams(r.where ?? '');
       params.append(`${r.date}[gte]`, from);
@@ -108,7 +153,7 @@ export async function sendReminders(
           for (let offset = 0; ; offset += PAGE) {
             const window = { ...query, limit: PAGE, offset };
             const page = await records.list({ tenantId }, def.name, window);
-            for (const doc of page.rows) if (await send({ tenantId }, def, r, doc)) n++;
+            for (const doc of page.rows) if (await act({ tenantId }, doc)) n++;
             if (page.rows.length < PAGE) break;
           }
         } catch (e) {
@@ -119,6 +164,9 @@ export async function sendReminders(
   if (failed !== undefined) throw failed as Error;
   return n;
 }
+
+type Dated<T> = T & { date: string };
+const isDated = (e: EmailRule): e is Dated<EmailRule> => e.date !== undefined;
 
 const localDay = (v: unknown, zone: string | undefined): string => {
   const text = String(v);

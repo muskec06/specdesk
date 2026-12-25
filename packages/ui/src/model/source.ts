@@ -3,7 +3,14 @@ import type { SheetObject, SheetSpec } from './sheet-objects.js';
 import type { Drafts } from './drafts.js';
 import type { PatchOp } from './object-editor.js';
 import type { StudioCheck, StudioFileText, StudioPlan, StudioWriteResult } from './studio.js';
-import type { Field, I18nText, RepeatEvery, SpecModel, ThemeDef } from '@specdesk/spec/browser';
+import type {
+  EmailRule,
+  Field,
+  I18nText,
+  RepeatEvery,
+  SpecModel,
+  ThemeDef,
+} from '@specdesk/spec/browser';
 import type { Offline } from './keeping.js';
 
 /** A record as the API returns it. */
@@ -204,6 +211,29 @@ export interface KeepingRule {
   linked: number;
   soon: number;
   rows: { id: string; title: string; date: string; deleted: boolean; linked: boolean }[];
+}
+
+/** An email of the spec that goes by itself (GET /_admin/emails, faz-28/01). */
+export interface EmailRuleRow {
+  object: string;
+  rule: EmailRule;
+  /** Sent back to turn it on. */
+  key: string;
+  on: boolean;
+  changed: boolean;
+  /** Fields it sends that some roles may not read. */
+  hidden: string[];
+  sent: number;
+  failed: number;
+  waiting: number;
+}
+export interface EmailRules {
+  mail: boolean;
+  rules: EmailRuleRow[];
+}
+export interface EmailRulesSource {
+  list(): Promise<EmailRules>;
+  set(object: string, name: string, on: boolean, key: string): Promise<EmailRules>;
 }
 
 /** What is stored about somebody (faz-26/03); admins only. */
@@ -461,7 +491,8 @@ export interface TimelineEvent {
   assignee?: { id: string; email: string; name: string | null } | null;
   due_date?: string | null;
   /** To whom it went by email (kind 'sent', faz-25/05). */
-  sending?: { to: string[]; file: string; status: 'queued' | 'sent' | 'failed' };
+  /** `rule`: an email of the spec that went by itself. */
+  sending?: { to: string[]; file: string; status: 'queued' | 'sent' | 'failed'; rule?: string };
   /** The proposal (proposal kinds, faz-15/05b). */
   proposal?: {
     id: string;
@@ -1006,6 +1037,7 @@ export interface AppSource extends DataSource {
   secondStep?: SecondStepSource;
   account?: AccountSource;
   personal?: PersonalSource;
+  emails?: EmailRulesSource;
   takeOut?: TakeOutSource;
   confirm?: ConfirmSource;
   /** Where the browser starts provider sign-in (GET /_auth/oidc/start); `next` is the path after it. */
@@ -1578,6 +1610,16 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
             q,
             records,
             ...(again === undefined ? {} : { again }),
+          })
+        ).data,
+    },
+    emails: {
+      list: async () => (await call<{ data: EmailRules }>('GET', '/_admin/emails')).data,
+      set: async (object, name, on, key) =>
+        (
+          await call<{ data: EmailRules }>('PUT', `/_admin/emails/${object}/${name}`, {
+            on,
+            ...(on ? { key } : {}),
           })
         ).data,
     },

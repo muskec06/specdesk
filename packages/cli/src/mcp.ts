@@ -77,6 +77,10 @@ function objectDetail(model: SpecModel, o: ObjectDef): string {
     lines.push(
       `reminder ${r.name}: ${r.before ?? r.after} days ${r.after === undefined ? 'before' : 'after'} ${r.date}${r.where ? ` where ${r.where}` : ''} -> ${r.notify.map((n) => n.to).join(', ')}`,
     );
+  for (const e of o.emails ?? [])
+    lines.push(
+      `email ${e.name}: ${e.on ? `on ${e.on}` : `${e.before ?? e.after} days ${e.after === undefined ? 'before' : 'after'} ${e.date}`}${e.where ? ` where ${e.where}` : ''} -> ${e.to.join(', ')}${e.print ? ` with ${e.print}` : ''}`,
+    );
   if (o.keep)
     lines.push(
       `keep ${o.keep.for} after ${o.keep.after}${o.keep.where ? ` where ${o.keep.where}` : ''}, then ${o.keep.then}`,

@@ -12,6 +12,7 @@ describe('serve settings (D-119)', () => {
       host: '127.0.0.1',
       logLevel: 'warn',
       trustProxy: false,
+      emailsPerHour: 100,
       passwordLogin: true,
     });
     const env = {
@@ -31,6 +32,7 @@ describe('serve settings (D-119)', () => {
       publicUrl: 'https://erp.example.com',
       logLevel: 'info',
       trustProxy: 1,
+      emailsPerHour: 100,
       passwordLogin: true,
     });
     expect(serveConfig({ port: '9000', pglite: 'memory://', files: 'f' }, env)).toMatchObject({
@@ -167,6 +169,7 @@ describe('serve settings (D-119)', () => {
       'TRUST_PROXY  false',
       'SMTP_URL     -',
       'MAIL_FROM    -',
+      'EMAILS_PER_HOUR 100',
       'WEBHOOK_ALLOW_PRIVATE false',
       'OIDC_ISSUER  -',
       'OIDC_CLIENT_ID -',

@@ -12,8 +12,8 @@ import { isUuid, uuidv7 } from '../data/uuid.js';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { PdfRenderer } from '../hooks/types.js';
-import { PlatformError } from '../platform/service.js';
-import { inAppChannel } from './notify.js';
+import { ADMIN_ROLE, PlatformError } from '../platform/service.js';
+import { inAppChannel, membersWithRole } from './notify.js';
 
 /** Messages of one person within 24 hours. */
 export const SEND_PER_DAY = 50;
@@ -32,8 +32,13 @@ export interface Message {
 }
 
 const ADDRESS = /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[^\s@<>(),;:"\\[\].]{2,}$/;
+export const isAddress = (x: string): boolean => x.length <= 200 && ADDRESS.test(x);
 const escaped = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The text of a message as HTML. */
+export const messageHtml = (text: string): string =>
+  `<div style="font:14px system-ui,Segoe UI,Arial,sans-serif;white-space:pre-line">${escaped(text)}</div>`;
 
 const wrong = (key: string, message: string) => new PlatformError(key, 'PL042', message);
 
@@ -54,7 +59,7 @@ export function checkMessage(
   const to = [...new Set(m.to.map((x) => x.trim().toLowerCase()).filter(Boolean))];
   if (!to.length) throw wrong('to', 'give an email address');
   if (to.length > SEND_TO_MAX) throw wrong('to', `${SEND_TO_MAX} addresses at most`);
-  const bad = to.find((x) => x.length > 200 || !ADDRESS.test(x));
+  const bad = to.find((x) => !isAddress(x));
   if (bad !== undefined) throw wrong('to', `'${bad.slice(0, 80)}' is not an email address`);
   const subject = m.subject.trim();
   const text = m.text.replace(/\r\n?/g, '\n').trim();
@@ -120,7 +125,7 @@ export function createSendings(
         const [n] = await tx.query<{
           n: number;
         }>(sql`SELECT count(*)::int AS n FROM sd_core.sendings
-          WHERE tenant_id = ${ctx.tenantId} AND user_id = ${ctx.userId!}
+          WHERE tenant_id = ${ctx.tenantId} AND user_id = ${ctx.userId!} AND rule IS NULL
             AND created_at > clock_timestamp() - interval '24 hours'`);
         if (n!.n >= perDay)
           throw new PlatformError('send', 'PL043', `${perDay} in 24 hours at most`);
@@ -132,7 +137,7 @@ export function createSendings(
         await tx.query(sql`INSERT INTO sd_core.outbox
           (id, tenant_id, channel, recipient, reply_to, subject, body, html, lang, file, file_name)
           VALUES (${outbox}, ${ctx.tenantId}, 'email', ${to.join(', ')}, ${u!.email}, ${subject},
-            ${text}, ${`<div style="font:14px system-ui,Segoe UI,Arial,sans-serif;white-space:pre-line">${escaped(text)}</div>`},
+            ${text}, ${messageHtml(text)},
             ${m.lang}, ${Buffer.from(file)}, ${fileName})`);
         await tx.query(sql`INSERT INTO sd_core.sendings (id, tenant_id, user_id, app, object,
             record_id, view, recipients, subject, body, file_name, outbox_id)
@@ -150,7 +155,10 @@ const FAILED: Record<string, (file: string, to: string) => string> = {
   tr: (file, to) => `${file} şu adrese gönderilemedi: ${to}`,
 };
 
-/** Notes what became of the email of a sending; its person is told when it did not leave. */
+/**
+ * Notes what became of the email of a sending. Who sent it, or whose work made it go, is told
+ * when it did not leave; without a person the admins are.
+ */
 export async function markSending(
   db: Db,
   row: { id: string },
@@ -159,24 +167,31 @@ export async function markSending(
   if (!isUuid(row.id)) return;
   const [s] = await db.query<{
     tenant_id: string;
-    user_id: string;
+    user_id: string | null;
     app: string;
     object: string;
     record_id: string;
     recipients: string[];
     file_name: string;
-    lang: string | null;
-  }>(sql`UPDATE sd_core.sendings s SET status = ${status} FROM sd_core.users u
-    WHERE s.outbox_id = ${row.id} AND u.id = s.user_id
-    RETURNING s.tenant_id, s.user_id, s.app, s.object, s.record_id, s.recipients, s.file_name, u.lang`);
-  if (s && status === 'failed')
+    subject: string;
+  }>(sql`UPDATE sd_core.sendings SET status = ${status} WHERE outbox_id = ${row.id}
+    RETURNING tenant_id, user_id, app, object, record_id, recipients, file_name, subject`);
+  if (!s || status !== 'failed') return;
+  const ids = s.user_id ? [s.user_id] : await membersWithRole(db, s.tenant_id, ADMIN_ROLE);
+  const users = await db.query<{ id: string; lang: string | null }>(
+    sql`SELECT id, lang FROM sd_core.users WHERE id = ANY(${ids}::uuid[])`,
+  );
+  for (const u of users)
     await inAppChannel.deliver(db, {
       tenantId: s.tenant_id,
-      userIds: [s.user_id],
+      userIds: [u.id],
       app: s.app,
       object: s.object,
       recordId: s.record_id,
-      title: (FAILED[s.lang ?? ''] ?? FAILED['en']!)(s.file_name, s.recipients.join(', ')),
+      title: (FAILED[u.lang ?? ''] ?? FAILED['en']!)(
+        s.file_name || `"${s.subject}"`,
+        s.recipients.join(', '),
+      ),
       link: `/${s.object}/${s.record_id}`,
     });
 }

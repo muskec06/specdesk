@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The activity timeline as screens show it (faz-15/03b). */
-import type { SpecModel } from '@specdesk/spec/browser';
+import { humanize, type SpecModel } from '@specdesk/spec/browser';
 import { label, t } from '../i18n.js';
 import { formatValue } from './format.js';
 import type { DataSource, DocLike, TimelineEvent } from './source.js';
@@ -193,6 +193,12 @@ export async function activityModels(
       case 'amend':
         return t(e.changes?.['replaced_by']?.[1] ? 'activity.amend' : 'activity.unamend', o.lang);
       case 'sent':
+        if (e.sending!.rule !== undefined)
+          return (
+            t('activity.emailed', o.lang, { name: humanize(e.sending!.rule) }) +
+            (e.sending!.to.length ? `: ${e.sending!.to.join(', ')}` : '') +
+            (e.sending!.file ? ` (${e.sending!.file})` : '')
+          );
         return t('activity.sent', o.lang, {
           file: e.sending!.file,
           to: e.sending!.to.join(', '),
@@ -217,7 +223,11 @@ export async function activityModels(
   return events.map((e) => ({
     id: e.id,
     at: formatValue(AT, e.at, fmt),
-    who: e.user ? (e.user.name ?? e.user.email) : t('activity.system', o.lang),
+    // An email that went by itself is nobody's message.
+    who:
+      e.user && e.sending?.rule === undefined
+        ? (e.user.name ?? e.user.email)
+        : t('activity.system', o.lang),
     what:
       what(e) +
       (e.behalf_of ? ` ${t('approval.for', o.lang, { person: person(e.behalf_of) })}` : '') +

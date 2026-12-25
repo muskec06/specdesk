@@ -58,6 +58,7 @@ export const ORGANISATION_TABLES = [
 ] as const;
 export const ORGANISATION_LEFT_OUT = [
   'calendar_feeds',
+  'email_rules',
   'job_runs',
   'jobs',
   'keeping',
@@ -123,8 +124,8 @@ Build it again, in an empty database (specdesk has the same or a newer version):
   specdesk admin set-password <email> --pglite <path>
   specdesk serve spec --pglite <path>
 
-Passwords, second steps, sessions, API keys, calendar addresses, waiting emails, report emails and
-keeping times that were on are not in here: set them up again.
+Passwords, second steps, sessions, API keys, calendar addresses, waiting emails, report emails, and the
+keeping times and emails to people outside that were on are not in here: set them up again.
 `;
 
 /** Writes everything of the organisation to `out`; the numbers are for the person who asked. */

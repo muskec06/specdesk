@@ -172,6 +172,17 @@ describe('personal data (faz-26/03a)', () => {
     expect((await put({ on: false })).data[0].on).toBe(false);
   });
 
+  it('lists the emails that go by themselves only to a signed-in admin', async () => {
+    const get = (token: string) => call('GET', '/_admin/emails', tokens[token]!);
+    expect((await get('ann')).error).toBe('403 AU006');
+    expect((await get('key')).error).toBe('403 AU014');
+    expect((await get('olga')).data).toEqual({ mail: false, rules: [] });
+    const put = (body: unknown) =>
+      call('PUT', '/_admin/emails/ticket/thanks', tokens['olga']!, body);
+    expect((await put({ on: true })).error).toBe('400 AP001');
+    expect((await put({ on: false })).error).toBe('409 PL050');
+  });
+
   it('is for signed-in admins, in their own organisation', async () => {
     expect((await find('jonas', tokens['ann'])).error).toBe('403 AU006');
     expect((await find('jonas', tokens['key'])).error).toBe('403 AU014');

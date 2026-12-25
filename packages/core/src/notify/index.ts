@@ -5,3 +5,4 @@ export * from './outbox.js';
 export * from './webhook.js';
 export * from './report-mails.js';
 export * from './sendings.js';
+export * from './emails.js';

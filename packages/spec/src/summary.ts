@@ -62,6 +62,7 @@ export function schemaSummary(): string {
     'app.yaml keep_deleted: <days until deleted records go; default never>',
     'object repeat: true: people set a rhythm (days, weeks, months, years) on a record and the platform makes the copies',
     'object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once; no job needed',
+    'object emails: {<name>: {on: create|<transition> (or date, before|after), where, to: <text field | link.field>, subject, text: "Dear {name}", print: <print view>}}: to people outside, by itself once an admin turns it on',
     'object keep: {after: <date field>, for: 10 years, then: erase|delete, where: status=closed}: an admin turns it on',
     'the organisation using the app (name, address, tax_no, phone, email, website, logo): admins keep it at /admin/organisation; no object for it, prints have it as {company.name}',
     'app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks}}; no links, tables, unique',
@@ -124,7 +125,7 @@ export function workflowSummary(): string {
     '  approvals: 2 | each (one of every role) | {need: 2, if: total > 50000}: runs once so many people ran it, no hook or counter field; a change to the record takes their approvals back',
     '  expressions: as computed, plus $user (acting user id) and now()',
     '  notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped',
-    '  send: <print view with send>: then opens its email, filled in, for a person to send',
+    '  send: <print view with send>: then opens its email, filled in, for a person to send; by itself: object emails {on: <transition>}',
     '  hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition',
     'run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers; .../_amend {version, values?}',
     'app.yaml jobs: {<name>: {cron: "m h dom mon dow", hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant',
@@ -135,7 +136,7 @@ export function workflowSummary(): string {
 /** What a hook function can call: `specdesk schema hooks` (faz-17/04c1). */
 export function hooksSummary(): string {
   return [
-    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), computed, fetch; schema workflow: states, approval by several people (approvals), records locked in a state (locked), corrected copies (amend)',
+    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), emails to people outside (emails), computed, fetch; schema workflow: states, approval by several people (approvals), records locked in a state (locked), corrected copies (amend)',
     'object key hooks: {before_save|after_save|before_delete|after_delete|after_restore: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
     "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",
     '  export function <name>(ctx: HookContext, doc: HookDoc, prev?: HookDoc): void | Promise<void>',

@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-messages-to-people-outside
+**Next step:** 01a-messages-by-themselves
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-27-faz-sonu.md](reports/2026-12-25-faz-27-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
@@ -46,7 +46,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-messages-to-people-outside](steps/faz-28/01-messages-to-people-outside.md) | pending | |
+| [01a-messages-by-themselves](steps/faz-28/01a-messages-by-themselves.md) | pending | |
+| [01b-messages-in-the-studio](steps/faz-28/01b-messages-in-the-studio.md) | pending | |
 | [02-linked-records](steps/faz-28/02-linked-records.md) | pending | |
 | [03-public-choices](steps/faz-28/03-public-choices.md) | pending | |
 | [04-plain-words](steps/faz-28/04-plain-words.md) | pending | |

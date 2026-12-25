@@ -25,6 +25,7 @@ import {
   queuedEmails,
   drainWebhooks,
   remindersJob,
+  writeDueEmails,
   repeatsJob,
   assignmentReminders,
   keepingJob,
@@ -45,6 +46,7 @@ import { createPdfRenderer } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { configText, redactUrl, serveConfig } from './config.js';
 import { smtpSender, startLoop, startMailer } from './mail.js';
+import { emailWriter } from './emails.js';
 import { reportBuilder, reportFile } from './report-mails.js';
 import { serveDemo } from './demo.js';
 import { serveComponents } from './component-build.js';
@@ -340,6 +342,10 @@ export async function serveCommand(
     ? startMailer(workDb, sender, {
         ...trace,
         ...(config.publicUrl ? { publicUrl: config.publicUrl } : {}),
+        before: () =>
+          writeDueEmails(workDb, served, emailWriter(served, dir), {
+            perHour: config.emailsPerHour,
+          }),
         onError: (e) => console.error(`mail: ${(e as Error).message}`),
       })
     : undefined;

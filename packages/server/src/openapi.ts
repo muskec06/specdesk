@@ -1652,6 +1652,39 @@ const AUTH_PATHS: Json = {
       },
     },
   },
+  '/_admin/emails': {
+    get: {
+      operationId: 'email_rules',
+      tags: ['auth'],
+      summary: 'Emails to people outside that the spec sends by itself (`emails`) (admin role)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
+  '/_admin/emails/{object}/{name}': {
+    put: {
+      operationId: 'set_email_rule',
+      tags: ['auth'],
+      summary: 'Turn one of these emails on or off (admin role)',
+      parameters: ['object', 'name'].map((name) => ({
+        name,
+        in: 'path',
+        required: true,
+        schema: { type: 'string' },
+      })),
+      requestBody: bodyOf(
+        {
+          on: { type: 'boolean' },
+          key: { type: 'string', description: 'Needed to turn it on: the key as listed' },
+        },
+        ['on'],
+      ),
+      responses: {
+        '200': json({ type: 'object' }),
+        ...ERRORS,
+        '409': errorResponse('The email is another now, unknown, or no mail server (PL050)'),
+      },
+    },
+  },
   '/_auth/account': {
     get: {
       operationId: 'own_account',

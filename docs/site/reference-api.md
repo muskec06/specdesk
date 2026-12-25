@@ -68,6 +68,8 @@ A change with an old version answers 409, without one 428; the header `If-Match:
 | DELETE | `/api/v1/_admin/take-out/{id}` | Delete the file, or stop making it (admin role) |
 | GET | `/api/v1/_admin/keeping` | Keeping times of the spec (`keep`) with the records that would go (admin role) |
 | PUT | `/api/v1/_admin/keeping/{object}` | Turn the keeping time of an object on or off (admin role) |
+| GET | `/api/v1/_admin/emails` | Emails to people outside that the spec sends by itself (`emails`) (admin role) |
+| PUT | `/api/v1/_admin/emails/{object}/{name}` | Turn one of these emails on or off (admin role) |
 | GET | `/api/v1/_auth/account` | Your open sessions, your sign-ins and refused tries, and whether you have a password |
 | DELETE | `/api/v1/_auth/sessions` | End all your sessions but this one |
 | DELETE | `/api/v1/_auth/sessions/{id}` | End one of your sessions |

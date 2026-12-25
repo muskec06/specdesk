@@ -144,6 +144,12 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has a main currency, set in app.yaml. Records may have their own (object key currency); sums then convert with the app's rates, without a hook.\nExample: 'currency: TRY'",
   },
+  SD054: {
+    title: 'email cannot work',
+    hint: 'emails: {<name>: {on: create|<transition>, to: <email field>, subject, text, print: <print view>}}',
+    explain:
+      'An email to somebody outside goes on a new record (on: create), after a transition (on: <its name>) or some days before or after a date (date with before or after), one of these. It is written by the platform, so there is no $user in where. An admin turns it on at /admin/emails before anything leaves.\nExample: \'confirmed: { on: confirm, to: attendee_email, subject: "Booking {record_name}", text: "Dear {attendee_name}, we expect you.", print: confirmation }\'',
+  },
   SD053: {
     title: 'keeping time cannot work',
     hint: 'keep: { after: <date field or created_at>, for: 10 years, then: erase|delete, where: <filter> }',

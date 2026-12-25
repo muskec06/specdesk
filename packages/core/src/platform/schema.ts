@@ -434,7 +434,25 @@ CREATE TABLE IF NOT EXISTS sd_core.take_outs (
   ticket_until timestamptz
 );
 CREATE INDEX IF NOT EXISTS take_outs_tenant_idx ON sd_core.take_outs (tenant_id, user_id);
-CREATE INDEX IF NOT EXISTS audit_newest_idx ON sd_core.audit (tenant_id, app, object, at);`;
+CREATE INDEX IF NOT EXISTS audit_newest_idx ON sd_core.audit (tenant_id, app, object, at);
+CREATE TABLE IF NOT EXISTS sd_core.email_rules (
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  name text NOT NULL,
+  rule text NOT NULL,
+  user_id uuid REFERENCES sd_core.users (id) ON DELETE SET NULL,
+  at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (tenant_id, app, object, name)
+);
+ALTER TABLE sd_core.sendings ALTER COLUMN user_id DROP NOT NULL;
+ALTER TABLE sd_core.sendings ADD COLUMN IF NOT EXISTS rule text;
+ALTER TABLE sd_core.sendings ADD COLUMN IF NOT EXISTS written_at timestamptz;
+ALTER TABLE sd_core.sendings DROP CONSTRAINT IF EXISTS sendings_status_check;
+ALTER TABLE sd_core.sendings ADD CONSTRAINT sendings_status_check
+  CHECK (status IN ('due', 'queued', 'sent', 'failed'));
+CREATE INDEX IF NOT EXISTS sendings_due_idx ON sd_core.sendings (app, tenant_id, created_at) WHERE status = 'due';
+CREATE INDEX IF NOT EXISTS sendings_written_idx ON sd_core.sendings (tenant_id, written_at) WHERE rule IS NOT NULL;`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
@@ -447,10 +465,10 @@ CREATE INDEX IF NOT EXISTS audit_newest_idx ON sd_core.audit (tenant_id, app, ob
  * 20: calendar addresses (faz-24/05);
  * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05); 25: second step of the sign-in (faz-26/01a);
  * 26: sessions and sign-ins (faz-26/02); 27: erased personal data in the history (faz-26/03b); 28: keeping times (faz-26/04); 29: files with everything of an organisation (faz-26/05b);
- * 30: newest activity of an object (faz-27/02). Raise it with every change to
+ * 30: newest activity of an object (faz-27/02); 31: emails that go by themselves (faz-28/01). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 30;
+export const PLATFORM_SCHEMA_VERSION = 31;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

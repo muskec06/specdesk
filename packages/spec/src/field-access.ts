@@ -197,9 +197,11 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
     objects: model.objects.map((o) => {
       const n = names(o.name);
       if (o.fields.every((f) => !f.read && !f.write)) return o;
-      // Reminders are the server's business, and name fields hidden here.
+      // Reminders and emails are the server's business, and name fields hidden here.
       const seen = { ...o };
       delete seen.reminders;
+      // That there are some may be known (an admin's menu), not what they say.
+      if (seen.emails) seen.emails = [];
       delete seen.keep;
       return {
         ...seen,

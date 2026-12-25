@@ -56,6 +56,48 @@ with what the person may see. `send: order_print` on a transition opens the wind
   PDF is removed from the queue once it is sent.
 - `specdesk render --text <app> /purchase_order/@1/send` shows the message.
 
+## Emails that go by themselves
+
+The attendee hears that the booking is confirmed without anybody pressing "Send". `emails` in the object
+file says when, to whom and what:
+
+```yaml
+emails:
+  confirmed:
+    on: confirm # a transition, or create for a new record
+    to: attendee_email # or customer.email through a link; up to 5 in a list
+    subject: 'Booking {record_name}'
+    text: |
+      Dear {attendee_name},
+      we expect you on {session.starts_at}.
+      {company.name}
+    print: confirmation # optional: a print view, attached as a PDF
+  soon:
+    date: starts_on # instead of on: so many days before or after a date
+    before: 3
+    where: status=confirmed
+    to: attendee_email
+    subject: 'See you on {starts_on}'
+    text: 'Dear {attendee_name}, do not forget your papers.'
+```
+
+- **Nothing leaves until an admin turns it on** under **Automatic emails** (`/admin/emails`). The screen
+  shows when it goes, to which field and the whole text, and warns when it tells something not everybody
+  here may read. When the app changes the email or its print, it stops and the admins are told; they
+  read it again and turn it on. API keys and agents cannot turn one on.
+- It goes each time the transition runs, once. A record without an address gets none; neither do
+  imported records and corrected copies (`on: create`), nor a change that did not go through.
+- It is written a few seconds after the change, in the first of the app's `languages`. Answers go to the
+  email of [your organisation](people.md#your-organisation).
+- **Limit:** `EMAILS_PER_HOUR` (100) for each organisation. The others wait for the next hour, and the
+  admins are told, in case something went wrong: turning the email off drops the ones that wait.
+- **The activity** of the record shows it; who may not read the address field does not see the address.
+  One that could not be delivered is told to the person whose work made it go, else to the admins.
+- Dates are looked at every morning with the [reminders](concepts.md#reminders): once for each date.
+- On an object people fill in over a [public form](forms.md), `on: create` writes to whatever address
+  somebody typed there. Keep names and free text out of such a message.
+- API: `GET /api/v1/_admin/emails`, `PUT /api/v1/_admin/emails/<object>/<name>`.
+
 ## Reports by email
 
 A report has an "Email me" button when a mail server is set: every morning, every Monday or on

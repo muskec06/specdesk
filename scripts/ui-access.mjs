@@ -195,6 +195,7 @@ try {
     ['organisation', '/admin/organisation'],
     ['integrations', '/admin/integrations'],
     ['personal', '/admin/personal'],
+    ['emails', '/admin/emails'],
     ...views.map((v) => [`${v.object}-${v.name}`, `/${v.object}/views/${v.name}`]),
   ];
   step(`${screens.length} screens`);

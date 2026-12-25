@@ -41,6 +41,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD051 | reminder cannot work | reminders: {\<name\>: {date: \<date field\>, before: \<days\> or after: \<days\>, notify: [{to, title}]}} |
 | SD052 | personal data is copied to an unmarked field (warning) | personal: true on the copy as well |
 | SD053 | keeping time cannot work | keep: { after: \<date field or created_at\>, for: 10 years, then: erase\|delete, where: \<filter\> } |
+| SD054 | email cannot work | emails: {\<name\>: {on: create\|\<transition\>, to: \<email field\>, subject, text, print: \<print view\>}} |
 
 ## EX — Expressions
 
@@ -273,6 +274,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL047 | one is being made already | wait until it is ready |
 | PL048 | no file to fetch | ask for a new one; a ticket works once, for a minute |
 | PL049 | not for yourself | use your account page (/_account) |
+| PL050 | email rule not as expected | look at GET /_admin/emails again; sending needs SMTP_URL |
 
 ## AU — Authentication
 

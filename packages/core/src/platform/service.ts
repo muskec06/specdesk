@@ -168,6 +168,10 @@ export const PLATFORM_CODES = {
     title: 'no file to fetch',
     hint: 'ask for a new one; a ticket works once, for a minute',
   },
+  PL050: {
+    title: 'email rule not as expected',
+    hint: 'look at GET /_admin/emails again; sending needs SMTP_URL',
+  },
   PL049: { title: 'not for yourself', hint: 'use your account page (/_account)' },
   PL046: {
     title: 'keeping time not as expected',

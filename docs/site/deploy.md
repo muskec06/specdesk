@@ -19,6 +19,7 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `TRUST_PROXY` | – | `false` | trust `X-Forwarded-*`: `true`, a hop count or addresses (`10.0.0.0/8`) |
 | `SMTP_URL` | – | – | `smtp://user:pass@host:587` or `smtps://…:465`; sends notification emails ([Email](email.md)) |
 | `MAIL_FROM` | – | – | sender address, required with `SMTP_URL` |
+| `EMAILS_PER_HOUR` | – | `100` | [emails that go by themselves](email.md#emails-that-go-by-themselves), for each organisation; the others wait |
 | `WEBHOOK_ALLOW_PRIVATE` | – | `false` | `true` lets [webhooks](webhooks.md) call private and loopback addresses |
 | `OIDC_ISSUER` | – | – | OpenID Connect provider; turns on "Sign in with …" and needs `PUBLIC_URL` ([Sign-in](sign-in.md)) |
 | `OIDC_CLIENT_ID` | – | – | client id registered at the provider |
@@ -256,7 +257,8 @@ at a time per organisation; the files are in no backup. With PGlite, which has o
 other requests wait while it is made. API keys cannot ask for it.
 
 Left out, to be set up again: passwords, second steps, sessions, API keys, calendar addresses, waiting
-emails, report emails, and [keeping times](people.md#keeping-times) that were on. People who left are
+emails, report emails, and the [keeping times](people.md#keeping-times) and
+[automatic emails](email.md#emails-that-go-by-themselves) that were on. People who left are
 in it when a record, comment or the history still names them. The file holds personal data: keep it
 safe and delete it when it has done its work. A package is copied with the app; what the code
 imports from `node_modules` is not.

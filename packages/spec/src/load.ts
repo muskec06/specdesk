@@ -13,6 +13,8 @@ import {
 } from './expr.js';
 import { basename, extname, join } from 'node:path';
 import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
+import { checkEmails } from './email-check.js';
+import { canonicalEmails } from './emails.js';
 import { parseWith } from './issues.js';
 import type { AppDef, Field, I18nText, ObjectDef, Permission, SpecModel } from './model.js';
 import {
@@ -223,13 +225,8 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     checkDbNames(app, objects);
     checkCurrencies(app, objects);
   }
-  const views = parseViews(
-    viewFiles,
-    appViewFiles,
-    objectFields(objects.map(fieldsOf)),
-    comps.components,
-    app?.def.roles,
-  );
+  const fieldMap = objectFields(objects.map(fieldsOf));
+  const views = parseViews(viewFiles, appViewFiles, fieldMap, comps.components, app?.def.roles);
   for (const o of objects)
     for (const [name, t] of Object.entries(o.def.workflow?.transitions ?? {})) {
       if (t.send === undefined) continue;
@@ -244,6 +241,10 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
           can.length ? { hint: `views: ${can.map((v) => v.name).join(', ')}` } : {},
         );
     }
+  for (const o of objects)
+    checkEmails(o, views.views, fieldMap, (path, where) =>
+      checkRowRule(o.src, path, where, fieldMap.get(o.def.object)!),
+    );
 
   const diagnostics = sortDiagnostics([...extra, ...files.flatMap((f) => f.diagnostics)]);
   if (diagnostics.length > 0 || !app) return { diagnostics };
@@ -1390,6 +1391,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
           ...(r.where !== undefined ? { where: r.where } : {}),
           notify: r.notify.map((n) => ({ to: n.to, title: n.title })),
         }));
+      if (Object.keys(o.def.emails ?? {}).length) def.emails = canonicalEmails(o.def.emails!);
       if (o.def.keep) {
         const { where, ...keep } = o.def.keep;
         def.keep = where === undefined ? keep : { ...keep, where };

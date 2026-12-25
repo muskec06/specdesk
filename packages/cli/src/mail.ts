@@ -57,7 +57,16 @@ export function startLoop(
 export function startMailer(
   db: Db,
   send: SendMail,
-  opts: DrainOptions & { intervalMs?: number; onError?: (e: unknown) => void } = {},
+  opts: DrainOptions & {
+    intervalMs?: number;
+    onError?: (e: unknown) => void;
+    /** Before each pass: writes the emails that are due (faz-28/01). */
+    before?: () => Promise<unknown>;
+  } = {},
 ): Mailer {
-  return startLoop(() => drainOutbox(db, send, opts), opts);
+  return startLoop(async () => {
+    // What cannot be written now must not hold up what is ready.
+    await opts.before?.().catch((e: unknown) => opts.onError?.(e));
+    await drainOutbox(db, send, opts);
+  }, opts);
 }

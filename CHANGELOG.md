@@ -24,12 +24,19 @@
    narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
    without an offset is read on the app's clock).
 3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
-   schema 7 to 30 with the first `db apply`; there is no way back but the backup.
+   schema 7 to 31 with the first `db apply`; there is no way back but the backup.
 4. New settings, each optional: `SECRET_KEY` (second step; keep it with your backups),
    `FILES_DIR` with room for files with everything of an organisation, `TMPDIR` with room for a restore.
    With PostgreSQL the `pg_trgm` extension makes search faster.
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
+
+Phase 28 (fewer hooks):
+
+- `emails` on an object write to people outside by themselves: on a new record, after a transition or some
+  days before or after a date, with the PDF of a print view. An admin reads and turns each on under
+  **Automatic emails**; a changed one stops. `EMAILS_PER_HOUR` (100) limits them. Platform schema 31
+  ([Email](docs/site/email.md#emails-that-go-by-themselves)).
 
 Phase 27 (ready for 0.3):
 
@@ -532,6 +539,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 28 | 0.3.0 (Phase 26) | keeping times that are on |
 | 29 | 0.3.0 (Phase 26) | files with everything of an organisation |
 | 30 | 0.3.0 (Phase 27) | index for the newest activity of an object |
+| 31 | 0.3.0 (Phase 28) | emails that go by themselves |
 
 ## 0.1.0 — 2026-12-15
 

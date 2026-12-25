@@ -22,6 +22,7 @@ import {
   mayWriteField,
   modelFor,
   localDate,
+  EMAIL_ON_CREATE,
 } from '@specdesk/spec';
 import {
   HookError,
@@ -41,6 +42,7 @@ import {
   noticeUsers,
   type Notifier,
 } from '../notify/notify.js';
+import { queueEmails } from '../notify/emails.js';
 import { queueWebhooks } from '../notify/webhook.js';
 import type { Db, Row } from '../db/types.js';
 import { createFileService } from '../files/service.js';
@@ -1361,6 +1363,15 @@ export function createRecordService(
     const doc = (await read(tx, ctx, object, id))!;
     await audit(tx, ctx, object, id, 'insert', undefined, doc);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc));
+    // A thousand imported rows are no thousand new customers to write to.
+    if (o.def.emails && !old && !ctx.import)
+      await queueEmails(
+        tx,
+        model,
+        physical,
+        { tenantId: ctx.tenantId, userId: ctx.userId, def: o.def, recordId: id, now },
+        EMAIL_ON_CREATE,
+      );
     return doc;
   }
 
@@ -1597,6 +1608,14 @@ export function createRecordService(
           now,
           t.name,
         );
+        if (o.def.emails)
+          await queueEmails(
+            tx,
+            model,
+            physical,
+            { tenantId: ctx.tenantId, userId: ctx.userId, def: o.def, recordId: id, now },
+            t.name,
+          );
         for (const rule of t.notify ?? []) {
           const userIds = await withStandIns(
             tx,
