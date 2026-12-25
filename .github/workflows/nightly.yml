@@ -80,6 +80,12 @@ jobs:
         with: { name: ui-phone, path: phone-out/, if-no-files-found: ignore }
       - run: node scripts/ui-offline.mjs
         if: always()
+      # Every screen with axe, and the daily path by keyboard only (faz-27/04).
+      - run: node scripts/ui-access.mjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ui-access, path: access-out/, if-no-files-found: ignore }
       - run: node scripts/ui-second-step.mjs
         if: always()
       - uses: actions/upload-artifact@v4
@@ -129,7 +135,12 @@ jobs:
       - run: pnpm -s --filter @specdesk/ui build:app
       - run: pnpm exec playwright install --with-deps chromium
       - run: node scripts/bench.mjs
-      - run: cat bench-out/bench.md >> "$GITHUB_STEP_SUMMARY"
+      # The screens added since phase 14, on another database (faz-27/02).
+      - run: |
+          psql "$DATABASE_URL" -c 'CREATE DATABASE helpdesk'
+          DATABASE_URL="${DATABASE_URL%/*}/helpdesk" BENCH_APP=helpdesk node scripts/bench.mjs 3210
+        if: always()
+      - run: cat bench-out/*.md >> "$GITHUB_STEP_SUMMARY"
         if: always()
       - uses: actions/upload-artifact@v4
         if: always()

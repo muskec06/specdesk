@@ -83,7 +83,7 @@ export function PrintPage() {
   else body = <PrintSheet vm={q.data} />;
 
   return (
-    <div className="min-h-screen bg-surface-2 py-6 text-text print:bg-white print:py-0">
+    <main className="min-h-screen bg-surface-2 py-6 text-text print:bg-white print:py-0">
       <style>{printCss(paper)}</style>
       <div
         role="toolbar"
@@ -160,7 +160,7 @@ export function PrintPage() {
       >
         {body}
       </article>
-    </div>
+    </main>
   );
 }
 

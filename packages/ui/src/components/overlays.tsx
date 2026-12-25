@@ -2,7 +2,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as MenuPrimitive from '@radix-ui/react-dropdown-menu';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from '../cn.js';
 
 export interface DialogProps {
@@ -15,6 +15,14 @@ export interface DialogProps {
 }
 
 export function Dialog({ open, onOpenChange, title, description, children, footer }: DialogProps) {
+  // Radix gives the focus back to a trigger only, and these dialogs are opened from anywhere.
+  // Noted before the dialog is there: a box in it with `autoFocus` takes the focus at once.
+  const [was, setWas] = useState(false);
+  const [from, setFrom] = useState<Element | null>(null);
+  if (open !== was) {
+    setWas(open);
+    if (open) setFrom(document.activeElement);
+  }
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -26,6 +34,13 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
             'max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]',
           )}
           {...(description ? {} : { 'aria-describedby': undefined })}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            // Something else may have taken the focus on purpose, such as a new page.
+            const free =
+              document.activeElement === null || document.activeElement === document.body;
+            if (free && from instanceof HTMLElement && from.isConnected) from.focus();
+          }}
         >
           <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>
           {description ? (
