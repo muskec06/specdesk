@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02b-taking-an-import-back
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 01-excel-files
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-24-faz-24-faz-sonu.md](reports/2026-12-24-faz-24-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
 
@@ -45,13 +45,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-excel-files](steps/faz-25/01-excel-files.md) | open: adding the Excel library needs the user's permission | |
 | [02a-chosen-columns](steps/faz-25/02a-chosen-columns.md) | done | c0a17fa |
-| [02b-taking-an-import-back](steps/faz-25/02b-taking-an-import-back.md) | pending | |
+| [02b-taking-an-import-back](steps/faz-25/02b-taking-an-import-back.md) | done | e3fe0f7 |
 | [03-app-from-a-sheet](steps/faz-25/03-app-from-a-sheet.md) | pending | |
 | [04-own-organisation](steps/faz-25/04-own-organisation.md) | pending | |
 | [05-send-to-outside](steps/faz-25/05-send-to-outside.md) | pending | |
 | [06-phase-25-close](steps/faz-25/06-phase-25-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-25/02b — done (e3fe0f7)
+
+- What exists: core data/imports.ts (`startImport`, `finishImport`, `createImports` with `list` and `undo`), table `sd_core.imports`, `audit.import_id` (schema 21), `Ctx.import`; routes `/<object>/_imports` and `…/_undo`; app/import-list.tsx in the import window; the activity names the file.
+- For the next step: `importRows` takes `file`, the name in the list; Excel files go through the same function.
+- Run: `npx vitest run packages/core/src/data/import.test.ts packages/server/src/export.test.ts`
+- Decision: D-260. DA021 is taken; Excel uses DA022.
+- Open: records of other objects that a hook made during the import stay; hooks run again when it is taken back.
 
 ### faz-25/02a — done (c0a17fa)
 
@@ -68,14 +76,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node packages/evals/dist/agent-cli.js prepare <task> <dir>`
 - Decision: D-258 (Phase 25, "Moving in").
 - Open: Excel files (25/01) wait for the user's permission for a library used by the tests; code on `wip/04-excel-files`. Captcha, penetration test, a real phone, release answers → user.
-
-### faz-24/05 — done (e7c0254)
-
-- What exists: core platform/calendar-feeds.ts (`createCalendarFeeds`, table `sd_core.calendar_feeds`, schema 20, PL039/PL040), server calendar-feeds.ts (`toIcs`, `feedQueries`, `/_calendars`, public `/_calendar.ics?key=`), app/calendar-feed.tsx ("Subscribe").
-- For the next step: a new public route goes into `PUBLIC_ROUTES` (auth.ts) with a limit of its own.
-- Run: `npx vitest run packages/server/src/calendar-feeds.test.ts`
-- Decision: D-257. What may no longer be read empties the calendar; a fault of the server is an error.
-- Open: not tried with the real Google, Outlook or Apple programs.
 
 ## Tried and dropped
 - (none)

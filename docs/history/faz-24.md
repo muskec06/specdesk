@@ -54,3 +54,11 @@
 - Run: `node scripts/ui-offline.mjs` (after build and build:app)
 - Decision: D-256. Without a network only new records are written, never changes to records.
 - Open: attachments cannot be added to a draft; a real phone is not tried.
+
+### faz-24/05 — done (e7c0254)
+
+- What exists: core platform/calendar-feeds.ts (`createCalendarFeeds`, table `sd_core.calendar_feeds`, schema 20, PL039/PL040), server calendar-feeds.ts (`toIcs`, `feedQueries`, `/_calendars`, public `/_calendar.ics?key=`), app/calendar-feed.tsx ("Subscribe").
+- For the next step: a new public route goes into `PUBLIC_ROUTES` (auth.ts) with a limit of its own.
+- Run: `npx vitest run packages/server/src/calendar-feeds.test.ts`
+- Decision: D-257. What may no longer be read empties the calendar; a fault of the server is an error.
+- Open: not tried with the real Google, Outlook or Apple programs.
