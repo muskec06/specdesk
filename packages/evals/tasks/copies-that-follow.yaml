@@ -1,0 +1,35 @@
+task: copies-that-follow
+brief: |
+  We give courses. Add three objects for the role sales, which does everything with them:
+  `course` with a `name` (needed) and a `price`; `session` with its `course` (needed) and a day `held_on`;
+  `booking` with its `session` (needed) and the name of the `guest`.
+  In the list of bookings we want to read, sort and filter by the course: each booking shows its `course_name`,
+  and when we rename a course its bookings show the new name.
+  Each booking also has a `price`, what the course costs when it is booked: a later price of the course must not
+  change it.
+  Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 12 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: course, values: { name: Yoga, price: 100 } }
+    as: sales
+    save: c
+  - data: { op: insert, object: session, values: { course: $c, held_on: '2027-02-01' } }
+    as: sales
+    save: s
+  - data: { op: insert, object: booking, values: { session: $s, guest: Ada } }
+    as: sales
+    save: b
+  - data: { op: update, object: course, id: $c, values: { name: Pilates, price: 150 } }
+    as: sales
+  - data: { op: get, object: booking, id: $b }
+    as: sales
+    match: 'course_name\W+Pilates'
+  - data: { op: get, object: booking, id: $b }
+    as: sales
+    match: 'price\W+100'
+  - data: { op: list, object: booking, query: 'course_name=Pilates' }
+    as: sales
+    match: 'Ada'

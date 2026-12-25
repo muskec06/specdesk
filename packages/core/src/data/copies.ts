@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Keeps copies with `live: true` right (D-284). A save fills those of its own record and holds
+ * the records it reads, so that nobody changes them meanwhile; a save of the source writes the
+ * new value to every record that copies it, with the formulas and sums that read it, all in the
+ * transaction of the save. As with counts: no version, history, hook or webhook of the copying
+ * record. One in a locked state keeps what it says, and so does a personal value that was erased.
+ */
+import {
+  computePlan,
+  computeTop,
+  copiesOver,
+  isLocked,
+  liveCopies,
+  rollupsOver,
+  type LiveCopy,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
+import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
+import type { Db, Row } from '../db/types.js';
+import { publishMany } from '../live/live.js';
+import type { PhysicalSchema } from '../schema/physical.js';
+import type { Ctx } from './records.js';
+import { RECOUNT, brokenLimit, recount, refuseLimit, same, withRows } from './rollups.js';
+
+const BATCH = 1000;
+
+/**
+ * The live copies of one record that is written, put into `values`: all of a new one; else those
+ * of a changed link, and all when the record comes out of a locked state.
+ */
+export async function fillCopies(
+  tx: Db,
+  model: SpecModel,
+  physical: PhysicalSchema,
+  tenantId: string,
+  def: ObjectDef,
+  values: Record<string, unknown>,
+  before: Row | undefined,
+): Promise<void> {
+  const copies = liveCopies(model, def.name);
+  if (!copies.length) return;
+  for (const c of copies) Reflect.deleteProperty(values, c.field.name);
+  const after = { ...before, ...values };
+  const was = before !== undefined && isLocked(def, before);
+  if (was && isLocked(def, after)) return;
+  const due = copies.filter((c) => {
+    const link = c.links[0]!.name;
+    return !before || was || !same(before[link], after[link]);
+  });
+  if (!due.length) return;
+  const read = await sources(tx, model, physical, tenantId, def, due, after);
+  for (const c of due) {
+    const value = read(c) ?? null;
+    if (!before || !same(before[c.field.name], value)) values[c.field.name] = value;
+  }
+}
+
+/** Reads the records `copies` lead to, and holds them until the transaction ends. */
+async function sources(
+  tx: Db,
+  model: SpecModel,
+  physical: PhysicalSchema,
+  tenantId: string,
+  def: ObjectDef,
+  copies: LiveCopy[],
+  doc: Record<string, unknown>,
+): Promise<(c: LiveCopy) => unknown> {
+  // A record that counts this one is locked by its recount anyway: two saves that shared it
+  // first would wait for each other.
+  const counts = new Set(rollupsOver(model, def.name).map((g) => g.parent.name));
+  const one = async (object: string, id: string, lock: boolean): Promise<Row | undefined> =>
+    (
+      await tx.query(sql`SELECT * FROM ${ident(physical.schema, object)}
+        WHERE id = ${id} AND tenant_id = ${tenantId} ${unsafeRaw(
+          !lock ? '' : counts.has(object) ? 'FOR NO KEY UPDATE' : 'FOR SHARE',
+        )}`)
+    )[0];
+  const held = new Set<string>();
+  // With one link the reading itself holds; with two the far record first, as a save of it does.
+  const direct = copies.every((c) => c.links.length === 1);
+  for (;;) {
+    const rows = new Map<string, Row | undefined>();
+    const open: { object: string; id: string }[] = [];
+    const out = new Map<LiveCopy, unknown>();
+    for (const c of copies) {
+      let at: Record<string, unknown> | undefined = doc;
+      for (const { name, to } of c.links) {
+        const id = at?.[name];
+        if (typeof id !== 'string') {
+          at = undefined;
+          break;
+        }
+        const key = `${to}/${id}`;
+        if (!rows.has(key)) {
+          rows.set(key, await one(to, id, direct));
+          if (!held.has(key)) open.push({ object: to, id });
+        }
+        at = rows.get(key);
+      }
+      out.set(c, at?.[c.from]);
+    }
+    if (direct || !open.length) return (c) => out.get(c);
+    for (const { object, id } of open.reverse()) {
+      await one(object, id, true);
+      held.add(`${object}/${id}`);
+    }
+  }
+}
+
+/** The value of a copy as SQL, for the record `d`. */
+function valueOf(physical: PhysicalSchema, def: ObjectDef, app: string, c: LiveCopy): Sql {
+  const S = physical.schema;
+  const { name } = c.field;
+  const type = unsafeRaw(
+    physical.tables.find((t) => t.name === def.name)!.columns.find((x) => x.name === name)!.type,
+  );
+  const [first, second] = c.links as [LiveCopy['links'][0], LiveCopy['links'][0]?];
+  const value = second
+    ? sql`(SELECT s.${ident(c.from)} FROM ${ident(S, first.to)} m
+        JOIN ${ident(S, second.to)} s ON s.id = m.${ident(second.name)}
+        WHERE m.id = d.${ident(first.name)})::${type}`
+    : sql`(SELECT s.${ident(c.from)} FROM ${ident(S, first.to)} s
+        WHERE s.id = d.${ident(first.name)})::${type}`;
+  if (!c.field.personal) return value;
+  // Erased here while the source keeps it (a time of keeping, D-269): it does not come back.
+  return sql`CASE WHEN EXISTS (SELECT 1 FROM sd_core.audit a
+      WHERE a.tenant_id = d.tenant_id AND a.app = ${app} AND a.object = ${def.name}
+        AND a.record_id = d.id AND a.action = 'erase' AND jsonb_exists(a.changes, ${name}))
+    THEN d.${ident(name)} ELSE ${value} END`;
+}
+
+/**
+ * Writes the copies of the records that meet `where`, a batch after another, only where they
+ * differ; `done` gets each batch as it was and as it is. A new field (`fresh`) is filled in
+ * locked records too: they have nothing to keep.
+ */
+export async function writeCopies(
+  tx: Db,
+  model: SpecModel,
+  physical: PhysicalSchema,
+  def: ObjectDef,
+  copies: readonly LiveCopy[],
+  where: Sql,
+  done: (changes: { before: Row; after: Row }[]) => Promise<void>,
+  fresh = false,
+): Promise<void> {
+  const table = sql`${ident(physical.schema, def.name)}`;
+  const locked = def.workflow?.locked;
+  const open = locked?.length
+    ? sql`d.${ident(def.workflow!.field)} IS NULL OR d.${ident(def.workflow!.field)} <> ALL(${locked}::text[])`
+    : sql`true`;
+  const cols = copies.map((c) => {
+    const own = sql`d.${ident(c.field.name)}`;
+    const value = valueOf(physical, def, model.app.name, c);
+    return { name: c.field.name, own, value, may: fresh ? sql`${open} OR ${own} IS NULL` : open };
+  });
+  const differs = join(
+    cols.map((c) => sql`((${c.may}) AND ${c.own} IS DISTINCT FROM ${c.value})`),
+    ' OR ',
+  );
+  const sets = cols.map((c) =>
+    fresh
+      ? sql`${ident(c.name)} = CASE WHEN ${c.may} THEN ${c.value} ELSE ${c.own} END`
+      : sql`${ident(c.name)} = ${c.value}`,
+  );
+  let last: string | undefined;
+  for (;;) {
+    const rows = await tx.query(sql`SELECT d.* FROM ${table} d
+      WHERE (${where}) AND (${differs})${last === undefined ? sql`` : sql` AND d.id > ${last}`}
+      ORDER BY d.id LIMIT ${BATCH} FOR NO KEY UPDATE OF d`);
+    if (!rows.length) return;
+    last = rows.at(-1)!['id'] as string;
+    const after = new Map(
+      (
+        await tx.query(sql`UPDATE ${table} d SET ${join(sets)}
+          WHERE d.id = ANY(${rows.map((r) => r['id'] as string)}::uuid[]) RETURNING d.*`)
+      ).map((r) => [r['id'], r]),
+    );
+    await done(rows.map((before) => ({ before, after: after.get(before['id'])! })));
+    if (rows.length < BATCH) return;
+  }
+}
+
+/**
+ * After a save of records of `object`: the copies that read what changed. `who` is told the
+ * record that stands in the way only when they may read it.
+ */
+export async function follow(
+  tx: Db,
+  model: SpecModel,
+  physical: PhysicalSchema,
+  tenantId: string,
+  object: string,
+  changes: { before: Row | undefined; after: Row | undefined }[],
+  who?: Ctx,
+): Promise<void> {
+  for (const { def, items } of copiesOver(model, object)) {
+    const copies = new Set<LiveCopy>();
+    const reached: Sql[] = [];
+    let target = '';
+    for (const { copy, hop, reads } of items) {
+      const ids = changes.flatMap(({ before, after }) =>
+        before && after && !same(before[reads], after[reads]) ? [after['id'] as string] : [],
+      );
+      if (!ids.length) continue;
+      const [first, second] = copy.links;
+      const link = sql`d.${ident(first!.name)}`;
+      const at = sql`= ANY(${ids}::uuid[])`;
+      reached.push(
+        hop === 1
+          ? sql`${link} ${at}`
+          : sql`${link} IN (SELECT id FROM ${ident(physical.schema, first!.to)}
+              WHERE tenant_id = ${tenantId} AND ${ident(second!.name)} ${at})`,
+      );
+      copies.add(copy);
+      target ||= `${object}.${reads}`;
+    }
+    if (!copies.size) continue;
+    const announce = publishMany(tx, model, def, { tenant: tenantId, action: RECOUNT });
+    await writeCopies(
+      tx,
+      model,
+      physical,
+      def,
+      [...copies],
+      sql`d.tenant_id = ${tenantId} AND (${join(reached, ' OR ')})`,
+      async (batch) => {
+        await formulas(tx, physical, def, batch, target, who);
+        await recount(tx, model, physical, tenantId, def.name, shown(def, batch), who);
+        await announce(batch.filter((c) => c.after['deleted_at'] === null));
+      },
+    );
+  }
+}
+
+/** What counts of a changed record: nothing of one that is deleted or was replaced. */
+const shown = (def: ObjectDef, batch: { before: Row; after: Row }[]) =>
+  batch.filter(
+    ({ after }) =>
+      after['deleted_at'] === null && !(def.workflow?.amend && after['replaced_by'] !== null),
+  );
+
+/** The formulas of records whose copies changed; `after` gets their new values. */
+async function formulas(
+  tx: Db,
+  physical: PhysicalSchema,
+  def: ObjectDef,
+  batch: { before: Row; after: Row }[],
+  target: string,
+  who: Ctx | undefined,
+): Promise<void> {
+  const { top } = computePlan(def);
+  if (!top.length) return;
+  const now = new Date();
+  const docs = await withRows(
+    tx,
+    physical,
+    def,
+    batch.map((c) => c.after),
+  );
+  const out: Record<string, unknown>[] = [];
+  for (const [i, { before, after }] of batch.entries()) {
+    const values = computeTop(def, docs[i]!, now);
+    const broken = brokenLimit(def, values);
+    if (broken) await refuseLimit(tx, def, before, broken, target, who);
+    out.push({ id: after['id'], ...values });
+  }
+  const { columns } = physical.tables.find((t) => t.name === def.name)!;
+  const names = Object.keys(out[0]!).filter((k) => k !== 'id');
+  const typed = names.map(
+    (n) => sql`${ident(n)} ${unsafeRaw(columns.find((c) => c.name === n)!.type)}`,
+  );
+  const rows = await tx.query(sql`UPDATE ${ident(physical.schema, def.name)} d
+    SET ${join(names.map((n) => sql`${ident(n)} = v.${ident(n)}`))}
+    FROM jsonb_to_recordset(${JSON.stringify(out)}::jsonb) AS v(id uuid, ${join(typed)})
+    WHERE d.id = v.id RETURNING d.*`);
+  const byId = new Map(rows.map((r) => [r['id'], r]));
+  for (const c of batch) c.after = byId.get(c.after['id'])!;
+}

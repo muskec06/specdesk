@@ -152,6 +152,22 @@ describe('object editor settings model', () => {
   const { rows } = objectFields(itemYaml, 'en');
   const row = (n: string) => rows.find((r) => r.name === n)!;
 
+  it('a copy that follows its source stops with the source', () => {
+    const text = `object: visit
+fields:
+  item: { type: link, to: item }
+  item_name: { type: text, fetch: item.item_name, live: true }
+`;
+    const copy = objectFields(text, 'en').rows.find((r) => r.name === 'item_name')!;
+    expect(settingOps(copy, 'live', 'false')).toEqual([
+      { at: 'fields.item_name.live', set: false },
+    ]);
+    expect(settingOps(copy, 'fetch', '')).toEqual([
+      { at: 'fields.item_name.fetch', remove: true },
+      { at: 'fields.item_name.live', remove: true },
+    ]);
+  });
+
   it('reads and edits type settings', () => {
     expect(row('unit').settings).toMatchObject({
       options: 'pcs|kg|m|l|h',

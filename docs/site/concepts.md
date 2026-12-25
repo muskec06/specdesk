@@ -22,7 +22,26 @@ Field types are `text`, `longtext`, `int`, `decimal`, `money`, `bool`, `date`,
 Fields can be `required`, have a `default`, be `computed` from an expression
 (`qty * price`, `sum(lines.amount)`, `hours_between(created_at, closed_at)`) or `fetch` a value from a linked record
 (`fetch: course.price`), also over a second link (`fetch: session.course.price`). A fetched value is copied
-when the field is empty on save; it does not follow later changes of the linked record.
+when the field is empty on save and stays as it is, as a price must when the course gets dearer.
+
+With `live: true` the copy follows its source, as a name should:
+
+```yaml
+# objects/booking.yaml
+course_name: { type: text, fetch: session.course.name, live: true }
+```
+
+A new name of the course, or another course on the session, reaches the bookings in the same save, with the
+formulas and sums that read it. Nobody types such a field, so it takes no `required`, `default` or limits: the
+source has the rules. Some points:
+
+- A record in a [locked state](#workflows) keeps what it says; it catches up when a transition opens it again.
+- Whoever reads the record reads its copies, also when they may not open the source. `check` refuses a copy that
+  shows a field to a role that cannot read it there (SD048).
+- The copying records get no new version, history entry, webhook or hook call; open screens show the new value.
+- It copies from where the value stands: not from another copy that follows, not from a count, and not in table rows.
+- The migration fills a new one. Turning `live` on for an old field writes the values of today over what is there.
+- A personal value that was erased in the record does not come back; erased at the source, it goes everywhere.
 
 An `int` can count the records that link here and an `int`, `decimal` or `money` can sum one of their fields:
 

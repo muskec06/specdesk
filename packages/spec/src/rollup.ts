@@ -48,21 +48,26 @@ export function rollupParts(f: ParsedField, self: string, at: (object: string) =
   return { object, field, fields, links, link };
 }
 
-/** Whether a field is a count itself or a formula that reads one; `via` names the count. */
-export function countBehind(
+/** The count a field is or, as a formula, reads. */
+export const countBehind = (fields: readonly ParsedField[], name: string): string | undefined =>
+  behind(fields, name, isRollup);
+
+/** The field that meets `is`: the named one, or one its formula reads. */
+export function behind(
   fields: readonly ParsedField[],
   name: string,
+  is: (f: ParsedField) => boolean,
   seen = new Set<string>(),
 ): string | undefined {
   const f = fields.find((x) => x.name === name);
   if (!f || seen.has(name)) return undefined;
   seen.add(name);
-  if (isRollup(f)) return name;
+  if (is(f)) return name;
   const text = rollupInput(f).computed;
   if (text === undefined) return undefined;
   try {
     for (const r of exprRefs(parseExpr(text))) {
-      const hit = countBehind(fields, r, seen);
+      const hit = behind(fields, r, is, seen);
       if (hit) return hit;
     }
   } catch (e) {

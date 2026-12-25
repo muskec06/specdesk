@@ -39,6 +39,7 @@ export {
   type FormRefusal,
 } from './form-fields.js';
 export { walkPath, type LinkedField } from './linked.js';
+export { copiesOver, liveCopies, type CopyGroup, type LiveCopy } from './copies.js';
 export { rollupsOf, rollupsOver, rollupText, type Rollup } from './rollup.js';
 export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';
 export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';

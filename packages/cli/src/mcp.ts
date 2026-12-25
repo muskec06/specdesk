@@ -37,7 +37,7 @@ export interface McpOptions {
 
 type Run = (argv: readonly string[]) => Promise<CliResult>;
 
-/** One field as `name type[>to][*]`; `*` = required, `=` computed, `<-` fetched. */
+/** One field as `name type[>to][*]`; `*` = required, `=` computed, `<-` fetched, `<=` followed. */
 function fieldText(f: Field): string {
   let s = `${f.name} ${f.type}`;
   if (f.to) s += `>${f.to}`;
@@ -47,7 +47,7 @@ function fieldText(f: Field): string {
   if (f.rollup) s += ` = ${rollupText(f.rollup)}`;
   if (f.read) s += ` read:${f.read.join(',')}`;
   if (f.write) s += ` write:${f.write.join(',')}`;
-  if (f.fetch) s += ` <- ${f.fetch}`;
+  if (f.fetch) s += ` ${f.live ? '<=' : '<-'} ${f.fetch}`;
   if (f.fields) s += ` [${f.fields.map(fieldText).join(', ')}]`;
   return s;
 }

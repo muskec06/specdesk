@@ -5,18 +5,35 @@
  */
 import {
   computeRows,
+  copiesOver,
   computeTop,
   computePlan,
+  liveCopies,
   rollupsOf,
+  rollupsOver,
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec';
 import { ident, join, sql } from '../db/sql.js';
+import { writeCopies } from '../data/copies.js';
 import { brokenLimit, countsOf, nameOf } from '../data/rollups.js';
 import type { Db, Row } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
 
 const BATCH = 500;
+
+/**
+ * The objects to work out: a new formula also changes the copies that follow it, and both the
+ * sums over them (D-279, D-284). A copy never follows a copy or a count, so three rounds do.
+ */
+export function recomputeOrder(model: SpecModel, objects: readonly string[]): string[] {
+  const first = [...new Set(objects)];
+  const copying = new Set(first.flatMap((o) => copiesOver(model, o).map((g) => g.def.name)));
+  const counting = new Set(
+    [...first, ...copying].flatMap((o) => rollupsOver(model, o).map((g) => g.parent.name)),
+  );
+  return [...first, ...copying, ...counting];
+}
 
 /** A record the new formula or count does not fit. */
 export class LimitError extends Error {
@@ -46,6 +63,9 @@ export async function recomputeObject(
   const children = schema.tables.filter((t) => t.object === object && t.parent);
   const S = schema.schema;
   const counted = rollupsOf(def).length > 0;
+  const copies = liveCopies(model, object);
+  if (copies.length)
+    await writeCopies(tx, model, schema, def, copies, sql`true`, () => Promise.resolve(), true);
   let last: string | undefined;
   let n = 0;
   for (;;) {

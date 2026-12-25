@@ -783,6 +783,7 @@ function FieldLine({
       !['options', 'read', 'write', 'accept', 'sample'].includes(k) &&
       (!(k === 'count' || k === 'sum') || over[k].length || row.settings[k]) &&
       (k !== 'via' || over.via.length > 1 || row.settings[k]) &&
+      (k !== 'live' || row.settings['fetch'] || row.settings[k]) &&
       (k !== 'where' || (row.settings[k] && !counted.length)) &&
       (k !== 'currency' || model.app.currencies || row.settings[k]) &&
       (k !== 'filter' || !(target.length || (to === 'user' && !row.settings['filter']))),

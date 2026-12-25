@@ -33,7 +33,7 @@ export const TYPE_SETTINGS: Record<string, readonly string[]> = {
   link: ['to', 'filter'],
   attachment: ['accept', 'max_size', 'multiple'],
 };
-const COMMON_SETTINGS = ['computed', 'fetch', 'index', 'widget'] as const;
+const COMMON_SETTINGS = ['computed', 'fetch', 'live', 'index', 'widget'] as const;
 /** Settings of every type. */
 const SHOW_SETTINGS = ['description', 'readonly', 'hidden', 'personal'] as const;
 /** Roles that may see and set a field (D-196). */
@@ -51,7 +51,14 @@ export const FIELD_TEXT_FORMS: Record<string, string> = {
   where: 'condition',
 };
 /** Settings that are true or false. */
-export const FLAG_SETTINGS = new Set(['multiple', 'readonly', 'hidden', 'index', 'personal']);
+export const FLAG_SETTINGS = new Set([
+  'live',
+  'multiple',
+  'readonly',
+  'hidden',
+  'index',
+  'personal',
+]);
 
 /** Whether the spec lets a field of this type have the column's key. */
 export const hasColumn = (type: string, key: 'unique' | 'default'): boolean =>
@@ -63,7 +70,7 @@ export const hasColumn = (type: string, key: 'unique' | 'default'): boolean =>
 export const settingsOf = (type: string, column = false): string[] =>
   // Components show top-level fields only.
   allSettings(type).filter(
-    (k) => !(column && ['widget', 'count', 'sum', 'via', 'where'].includes(k)),
+    (k) => !(column && ['widget', 'live', 'count', 'sum', 'via', 'where'].includes(k)),
   );
 const allSettings = (type: string): string[] =>
   type === 'table'
@@ -468,7 +475,14 @@ export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] 
   const at = `${row.path}.${key}`;
   const v = text.trim();
   if (v === (row.settings[key] ?? '')) return [];
-  if (!v) return [{ at, remove: true }];
+  if (!v)
+    return [
+      { at, remove: true },
+      // Without a source there is nothing to follow.
+      ...(key === 'fetch' && row.settings['live']
+        ? [{ at: `${row.path}.live`, remove: true as const }]
+        : []),
+    ];
   if (LIST_SETTINGS.has(key))
     return [
       {

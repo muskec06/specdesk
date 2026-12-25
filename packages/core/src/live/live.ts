@@ -2,7 +2,7 @@
 /** Live updates (faz-15/04a): writes announce themselves; servers fan them out over SSE. */
 import { access, allows, readRuleFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
-import type { Db } from '../db/types.js';
+import type { Db, Row } from '../db/types.js';
 import { withLinked } from '../data/linked.js';
 import { withinLimits } from '../data/permissions.js';
 import type { Ctx } from '../data/records.js';
@@ -39,9 +39,19 @@ export async function rowOf(
 ): Promise<Pick<LiveEvent, 'owner' | 'rows'>> {
   const docs = states.filter((d) => d !== undefined);
   const owner = (docs[0]?.['created_by'] as string | undefined) ?? null;
+  const rows = await readersOf(tx, def, docs);
+  return rows ? { owner, rows } : { owner };
+}
+
+/** What the row rules of the object read of each state; undefined when they read nothing. */
+async function readersOf(
+  tx: Db,
+  def: ObjectDef,
+  docs: readonly Readonly<Record<string, unknown>>[],
+): Promise<Record<string, unknown>[] | undefined> {
   const names = readRuleFields(def);
-  if (!names.length) return { owner };
-  const rows = (await withLinked(tx, def, docs)).map((d) =>
+  if (!names.length) return undefined;
+  return (await withLinked(tx, def, docs)).map((d) =>
     Object.fromEntries(
       names
         .filter((n) => !(n.includes('.') && !Object.hasOwn(d, n)))
@@ -49,12 +59,56 @@ export async function rowOf(
         .map((n) => [n, d[n] ?? null]),
     ),
   );
-  return { owner, rows };
 }
 
 /** Announces a change inside the writing transaction: PostgreSQL sends it on commit. */
 export async function publishLive(tx: Db, e: LiveEvent): Promise<void> {
   await tx.query(sql`SELECT pg_notify(${LIVE_CHANNEL}, ${JSON.stringify(e)})`);
+}
+
+/** Records of one change that are announced one by one; of more, one for each group of readers. */
+export const LIVE_EACH = 50;
+
+/**
+ * Announces records that follow a change elsewhere, batch by batch. A list loads again for one
+ * event as for ten thousand, so past `LIVE_EACH` only those are told that others may see.
+ */
+export function publishMany(
+  tx: Db,
+  model: SpecModel,
+  def: ObjectDef,
+  e: { tenant: string; action: string },
+): (batch: readonly { before: Row; after: Row }[]) => Promise<void> {
+  const seen = new Set<string>();
+  let told = 0;
+  return async (batch) => {
+    const events: string[] = [];
+    const states = batch.flatMap((c) => [c.after, c.before]);
+    const who = await readersOf(tx, def, states);
+    for (const [i, { after }] of batch.entries()) {
+      const rows = who?.slice(2 * i, 2 * i + 2);
+      const owner = (after['created_by'] as string | null | undefined) ?? null;
+      const key = JSON.stringify([owner, rows]);
+      if (seen.has(key) && told >= LIVE_EACH) continue;
+      seen.add(key);
+      told++;
+      events.push(
+        JSON.stringify({
+          tenant: e.tenant,
+          app: model.app.name,
+          object: def.name,
+          id: after['id'] as string,
+          kind: 'record',
+          action: e.action,
+          by: null,
+          owner,
+          ...(rows ? { rows } : {}),
+        } satisfies LiveEvent),
+      );
+    }
+    if (events.length)
+      await tx.query(sql`SELECT pg_notify(${LIVE_CHANNEL}, x) FROM unnest(${events}::text[]) x`);
+  };
 }
 
 /** Whether `ctx` may see an event: same tenant and app, read access to the object and row. */

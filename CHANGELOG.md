@@ -35,7 +35,11 @@ Phase 29 (values that stay right):
 
 - Rules between fields: `checks: { end_after_start: { must: ends_at >= starts_at, message: … } }` in an object file. The
   form says it while typing, every way into the data asks it (DV029), `db plan` counts the old records that break it.
-- The studio makes and changes them, with the number of records that break a rule before it is saved.
+- Copies that follow: `course_name: { type: text, fetch: session.course.name, live: true }` has the new name in the
+  same save, on ten thousand bookings in about a second and a half, with the formulas and sums that read it. Without
+  `live` a copy stays as it was ([Fields](docs/site/concepts.md#objects-and-fields)). A changed formula now also
+  works out the sums of other objects over it in the migration.
+- The studio makes and changes rules, with the number of records that break a rule before it is saved.
 - Fixed: a text box of the studio showed its old value again after an edit, until the next one. What was saved was
   right.
 - Formulas compare a day with a time by the day in the app's time zone, and two times by the moment, also when they

@@ -144,6 +144,12 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has a main currency, set in app.yaml. Records may have their own (object key currency); sums then convert with the app's rates, without a hook.\nExample: 'currency: TRY'",
   },
+  SD057: {
+    title: 'copy cannot follow',
+    hint: '<field>: { type: text, fetch: <link>.<field>, live: true }, without required, default or limits',
+    explain:
+      "A field with fetch keeps what it copied when the record was saved. With `live: true` it follows: a new value at the source, or another link on the way, reaches the copy in the same save, and nobody types it. The source has the rules for the value, so the copy takes no required, default, unique, write, filter or limits. A copy cannot follow another copy that follows, or a count; go to the field itself, over two links at most. A record in a locked state keeps what it says.\nExample: 'course_name: { type: text, fetch: session.course.name, live: true }'",
+  },
   SD056: {
     title: 'rule cannot work',
     hint: 'checks: {<name>: {must: ends_at >= starts_at, message: {en: .., tr: ..}, field: <where it stands>}}',

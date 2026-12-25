@@ -4,7 +4,7 @@ import { ensurePlatformSchema } from '../platform/schema.js';
 import type { Db } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
 import type { SpecModel } from '@specdesk/spec';
-import { LimitError, recomputeObject } from './recompute.js';
+import { LimitError, recomputeObject, recomputeOrder } from './recompute.js';
 import { createSearchIndexes, dropSearchIndexes, type SearchIndexChange } from './search-index.js';
 import {
   diffSchemas,
@@ -104,19 +104,23 @@ export async function applyMigration(
         }
       }
     }
-    for (const op of plan.ops) {
-      if (op.recompute === undefined) continue;
-      if (!opts.model)
-        throw new MigrationError([
-          { target: op.summary!, code: 'MG011', message: 'recomputing needs the spec model' },
-        ]);
-      try {
-        await recomputeObject(tx, opts.model, next, op.recompute);
-      } catch (e) {
-        if (!(e instanceof LimitError)) throw e;
-        throw new MigrationError([{ target: op.summary!, code: 'MG012', message: e.message }]);
-      }
-    }
+    const due = plan.ops.filter((op) => op.recompute !== undefined);
+    if (due.length && !opts.model)
+      throw new MigrationError([
+        { target: due[0]!.summary!, code: 'MG011', message: 'recomputing needs the spec model' },
+      ]);
+    if (opts.model)
+      for (const object of recomputeOrder(
+        opts.model,
+        due.map((op) => op.recompute!),
+      ))
+        try {
+          await recomputeObject(tx, opts.model, next, object);
+        } catch (e) {
+          if (!(e instanceof LimitError)) throw e;
+          const target = due.find((op) => op.recompute === object)?.summary ?? object;
+          throw new MigrationError([{ target, code: 'MG012', message: e.message }]);
+        }
     await tx.query(sql`
       INSERT INTO sd_meta.schema_snapshot (schema_name, snapshot) VALUES (${next.schema}, ${snapshotOf(next)})
       ON CONFLICT (schema_name) DO UPDATE SET snapshot = EXCLUDED.snapshot, applied_at = now()`);

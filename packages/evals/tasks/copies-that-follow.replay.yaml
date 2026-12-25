@@ -1,0 +1,37 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: currency, set: EUR }
+- tool: spec_write
+  args:
+    path: objects/course.yaml
+    yaml: |
+      object: course
+      title_field: name
+      fields:
+        name: { type: text, required: true }
+        price: money
+      permissions: { sales: all }
+- tool: spec_write
+  args:
+    path: objects/session.yaml
+    yaml: |
+      object: session
+      fields:
+        course: { type: link, to: course, required: true }
+        held_on: date
+      permissions: { sales: all }
+- tool: spec_write
+  args:
+    path: objects/booking.yaml
+    yaml: |
+      object: booking
+      title_field: guest
+      fields:
+        session: { type: link, to: session, required: true }
+        guest: text
+        course_name: { type: text, fetch: session.course.name, live: true }
+        price: { type: money, fetch: session.course.price }
+      permissions: { sales: all }
+- tool: db_apply

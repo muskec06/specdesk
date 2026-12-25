@@ -168,6 +168,7 @@ function fieldColumn(table: string, f: Field, zone: string | undefined): Column 
   if (f.renamed_from !== undefined) col.renamedFrom = f.renamed_from;
   if (f.computed !== undefined) col.computed = f.computed;
   if (f.rollup) col.computed = rollupText(f.rollup);
+  if (f.live) col.computed = `copy(${f.fetch})`;
   const fill = fillValue(f, zone);
   if (fill !== undefined && !col.nullable) col.fill = fill;
   const expr = checkExpr(f);

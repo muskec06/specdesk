@@ -37,6 +37,8 @@ export interface Field {
   computed?: string;
   /** `<link>.<field>`: copied from the linked record on save when empty (D-067). */
   fetch?: string;
+  /** The copy follows its source (D-284); such a field is always readonly. */
+  live?: true;
   /** Counts or sums the records that link here (D-279); such a field is always readonly. */
   rollup?: Rollup;
   /** Previous name; makes a migration rename instead of drop + add. */

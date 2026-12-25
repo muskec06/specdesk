@@ -114,6 +114,33 @@ export async function withRows(
   return docs;
 }
 
+/** DV028: a change elsewhere breaks a limit of the record `row`, named to `who` may read it. */
+export async function refuseLimit(
+  tx: Db,
+  def: ObjectDef,
+  row: Row,
+  { field, rule }: { field: Field; rule: string },
+  target: string,
+  who: Ctx | undefined,
+): Promise<never> {
+  const named =
+    !who ||
+    (mayReadField(field, who.roles) &&
+      (await covers(tx, def, access(def, who.roles, 'read'), row, {
+        userId: who.userId,
+        now: new Date(),
+      })));
+  throw new ValidationError([
+    {
+      target,
+      code: 'DV028',
+      message: named
+        ? `${nameOf(def, row)} does not allow it: '${field.name}' must be ${rule}`
+        : 'a linked record does not allow it',
+    },
+  ]);
+}
+
 /**
  * Counts again for some records of `def`; `target` is the field a refusal is about. It names the
  * record and its field only to `who` may read them.
@@ -147,24 +174,7 @@ export async function recountRecords(
     const values = counts.get(id)!;
     Object.assign(values, computeTop(def, { ...docs[i], ...values }, new Date()));
     const broken = brokenLimit(def, values);
-    if (broken) {
-      const named =
-        !who ||
-        (mayReadField(broken.field, who.roles) &&
-          (await covers(tx, def, access(def, who.roles, 'read'), before, {
-            userId: who.userId,
-            now: new Date(),
-          })));
-      throw new ValidationError([
-        {
-          target,
-          code: 'DV028',
-          message: named
-            ? `${nameOf(def, before)} does not allow it: '${broken.field.name}' must be ${broken.rule}`
-            : 'a linked record does not allow it',
-        },
-      ]);
-    }
+    if (broken) await refuseLimit(tx, def, before, broken, target, who);
     const sets = Object.entries(values).map(([k, v]) => sql`${ident(k)} = ${v ?? null}`);
     const [after] = await tx.query(
       sql`UPDATE ${table} SET ${join(sets)} WHERE id = ${id} RETURNING *`,
@@ -184,7 +194,7 @@ export async function recountRecords(
   }
 }
 
-const same = (a: unknown, b: unknown): boolean =>
+export const same = (a: unknown, b: unknown): boolean =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /**

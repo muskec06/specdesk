@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { rollupsOf } from '@specdesk/spec';
+import { fillCopies, follow } from './copies.js';
 import { recount, recountRecords } from './rollups.js';
 import {
   amendBlocker,
@@ -854,7 +855,7 @@ export function createRecordService(
       prefix: string,
     ) => {
       for (const f of fields) {
-        if (f.fetch === undefined) continue;
+        if (f.fetch === undefined || f.live) continue; // live: fillCopies
         const [linkName = '', ...rest] = f.fetch.split('.');
         // On update, only fields whose value or link is being written.
         if (base && !Object.hasOwn(row, f.name) && !Object.hasOwn(row, linkName)) continue;
@@ -1098,7 +1099,8 @@ export function createRecordService(
     for (const f of def.fields) {
       if (JSON.stringify(doc[f.name]) === JSON.stringify(was[f.name])) continue;
       if (f.type === 'table') changed[f.name] = hookRows(f, doc[f.name]);
-      else if (f.computed === undefined && !f.rollup) changed[f.name] = hookValue(f, doc[f.name]);
+      else if (f.computed === undefined && !f.rollup && !f.live)
+        changed[f.name] = hookValue(f, doc[f.name]);
     }
     const checked = validateRecord(def, changed, 'update', { system: true, transition: true, now });
     // Rows the hook left alone stay as they are: an old value or link in them must not stop it.
@@ -1286,6 +1288,28 @@ export function createRecordService(
 
   /** Whether the object has fields that count others. */
   const counted = (def: ObjectDef): boolean => rollupsOf(def).length > 0;
+  /** Whether other records change values of the object's records without a new version. */
+  const moved = (def: ObjectDef): boolean => def.fields.some((f) => f.rollup ?? f.live);
+  /** The copies that follow their source (D-284); a hook may have set another link. */
+  const copied = (
+    tx: Db,
+    ctx: Ctx,
+    def: ObjectDef,
+    values: Record<string, unknown>,
+    before: Doc | undefined,
+  ): Promise<void> => fillCopies(tx, model, physical, ctx.tenantId, def, values, before);
+  const copiedAgain = async (
+    tx: Db,
+    ctx: Ctx,
+    def: ObjectDef,
+    values: Record<string, unknown>,
+    before: Doc | undefined,
+    now: Date,
+  ): Promise<void> => {
+    if (!opts.hooks?.get(def.name) || !def.fields.some((f) => f.live)) return;
+    await copied(tx, ctx, def, values, before);
+    if (hasComputed(def)) withComputed(def, values, before, now);
+  };
   /** Counts again where the record links to (D-279). */
   const recounts = (
     tx: Db,
@@ -1364,10 +1388,12 @@ export function createRecordService(
     const object = o.def.name;
     await checkLinks(tx, ctx, o.def, checked, undefined, at);
     await fillFetched(tx, ctx, o.def, checked.values, undefined);
+    await copied(tx, ctx, o.def, checked.values, undefined);
     const now = at ?? new Date();
     for (const f of rollupsOf(o.def)) checked.values[f.name] = 0; // nothing links to it yet
     if (hasComputed(o.def)) withComputed(o.def, checked.values, undefined, now);
     await beforeSave(tx, ctx, o.def, checked.values, undefined, now);
+    await copiedAgain(tx, ctx, o.def, checked.values, undefined, now);
     const { cols, children } = split(object, o, checked.values);
     const names = [
       'id',
@@ -1440,10 +1466,12 @@ export function createRecordService(
     const now = at ?? new Date();
     if (before) {
       await fillFetched(tx, ctx, o.def, values, before);
+      await copied(tx, ctx, o.def, values, before);
       if (hasComputed(o.def)) withComputed(o.def, values, before, now);
       if (transition !== undefined)
         await beforeSave(tx, ctx, o.def, values, before, now, `transition:${transition}`);
       await beforeSave(tx, ctx, o.def, values, before, now);
+      await copiedAgain(tx, ctx, o.def, values, before, now);
     }
     await checkTree(tx, ctx, o, id, values, before);
     const { cols, children } = split(object, o, values);
@@ -1469,6 +1497,9 @@ export function createRecordService(
     const doc = (await read(tx, ctx, object, id))!;
     askRules(ctx, o.def, doc, before, now);
     await recounts(tx, ctx, object, before, doc);
+    await guard(o.table, object, () =>
+      follow(tx, model, physical, ctx.tenantId, object, [{ before, after: doc }], ctx),
+    );
     await audit(tx, ctx, object, id, transition ? 'transition' : 'update', before, doc, transition);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc), before);
     return doc;
@@ -1534,8 +1565,8 @@ export function createRecordService(
       return db.transaction(async (tx) => {
         // Waits for whoever is saving the record, then writes over what they saved.
         // No stronger lock: saves that only link to the record go on (they would deadlock).
-        // One with counts is held as well: they may change without a new version.
-        if (opts.latest || counted(o.def))
+        // One with counts or copies that follow is held as well: they may change without a new version.
+        if (opts.latest || moved(o.def))
           await guard(o.table, object, () =>
             tx.query(sql`SELECT id FROM ${ref(o.table)}
               WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`),
@@ -1598,7 +1629,7 @@ export function createRecordService(
         });
       return db.transaction(async (tx) => {
         // Two people who approve at once: the second one sees the first one's.
-        if ((t.approvals && ctx.roles) || counted(o.def))
+        if ((t.approvals && ctx.roles) || moved(o.def))
           await tx.query(sql`SELECT id FROM ${ref(o.table)}
             WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`);
         const before = await read(tx, ctx, object, id, scope);

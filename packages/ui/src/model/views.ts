@@ -988,7 +988,7 @@ export function formView(
       const { badges, tone } = objectCell(def, f, value, fmt);
       if (badges) ff.badges = badges;
       if (tone) ff.tone = tone;
-      if (f.computed !== undefined || f.rollup) ff.computed = true;
+      if (f.computed !== undefined || f.rollup || f.live) ff.computed = true;
       const err = issueAt(`${object}.${f.name}`);
       if (err) ff.error = err;
       if (f.options)

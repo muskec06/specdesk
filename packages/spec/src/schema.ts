@@ -83,6 +83,8 @@ const base = {
     .string()
     .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,2}$/)
     .optional(),
+  /** The copy follows its source (D-284); without it, it stays as it was. */
+  live: z.boolean().optional(),
   renamed_from: name.optional(),
   /** Tells something about a person: found, taken out and erased on request (faz-26/03). */
   personal: z.boolean().optional(),
@@ -195,6 +197,7 @@ export const FIELD_SCHEMAS = {
     read: base.read,
     write: base.write,
     fetch: base.fetch,
+    live: base.live,
     renamed_from: base.renamed_from,
     widget: base.widget,
     default: z.array(z.string()).optional(),

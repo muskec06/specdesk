@@ -44,6 +44,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD054 | email cannot work | emails: {\<name\>: {on: create\|\<transition\>, to: \<email field\>, subject, text, print: \<print view\>}} |
 | SD055 | count or sum cannot work | count: \<object\> on an int, sum: \<object\>.\<field\>; where: \<filter\>; via: \<its link here\> |
 | SD056 | rule cannot work | checks: {\<name\>: {must: ends_at \>= starts_at, message: {en: .., tr: ..}, field: \<where it stands\>}} |
+| SD057 | copy cannot follow | \<field\>: { type: text, fetch: \<link\>.\<field\>, live: true }, without required, default or limits |
 
 ## EX — Expressions
 

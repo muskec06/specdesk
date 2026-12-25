@@ -646,7 +646,8 @@ export function FormPage({
   };
   /**
    * Fetched values (D-067): when a link is picked and a field fetching from it is empty,
-   * copy the linked record's value (the server does the same on save).
+   * copy the linked record's value (the server does the same on save). A copy that follows its
+   * source (D-284) always changes with the link.
    */
   const linkedValue = async (to: string, id: string, path: string[]): Promise<unknown> => {
     const [name = '', ...rest] = path;
@@ -659,19 +660,24 @@ export function FormPage({
     fields: readonly Field[],
     before: Record<string, unknown>,
     after: Record<string, unknown>,
-    set: (name: string, v: unknown) => void,
+    set: (name: string, v: unknown, link?: string) => void,
   ) => {
     for (const f of fields) {
       if (!f.fetch) continue;
       const [linkName = '', ...rest] = f.fetch.split('.');
       const id = after[linkName];
       const empty = after[f.name] === null || after[f.name] === undefined || after[f.name] === '';
-      if (!empty || typeof id !== 'string' || !id || id === before[linkName]) continue;
+      if (id === before[linkName] || !(empty || f.live)) continue;
+      if (f.live) set(f.name, null);
+      if (typeof id !== 'string' || !id) continue;
+      // A copied link has no title here yet; it is there after the save.
+      if (f.live && f.type === 'link') continue;
       const to = fields.find((x) => x.name === linkName)?.to;
       if (!to) continue;
       linkedValue(to, id, rest).then(
         (v) => {
-          if (v !== null && v !== undefined && v !== '') set(f.name, String(v));
+          if (v !== null && v !== undefined && v !== '')
+            set(f.name, f.live ? v : String(v), linkName);
         },
         () => undefined, // not readable here: the server fetches on save
       );
@@ -713,8 +719,16 @@ export function FormPage({
       const after: Record<string, unknown> = { [name]: v };
       for (const f of def.fields)
         if (f.fetch?.startsWith(`${name}.`)) after[f.name] = current(f.name);
-      fetchFor(def.fields, before, after, (n, x) =>
-        setValues((prev) => (prev[n] ? prev : { ...prev, [n]: x })),
+      fetchFor(def.fields, before, after, (n, x, link) =>
+        setValues((prev) =>
+          defOf(n).live
+            ? link !== undefined && prev[link] !== v
+              ? prev // another one was picked meanwhile
+              : { ...prev, [n]: x }
+            : prev[n]
+              ? prev
+              : { ...prev, [n]: x },
+        ),
       );
     }
     setValues((old) => ({ ...old, ...cleared, [name]: v }));

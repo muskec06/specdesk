@@ -59,6 +59,7 @@ import {
   type FilterOp,
 } from './filter.js';
 import { linkedFields, walkFields, walkPath } from './linked.js';
+import { checkLiveCopies } from './copies.js';
 import { countBehind, isRollup, rollupInput, rollupParts, type Rollup } from './rollup.js';
 import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkNotify, checkWorkflow } from './workflow.js';
@@ -640,6 +641,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     checkKeep(o, fieldMap.get(o.def.object)!);
     checkFetch(o, byName);
     checkRollups(o, byName, fieldMap);
+    checkLiveCopies(o, byName);
     if (o.def.naming !== undefined) checkNaming(o);
     const title = o.def.title_field;
     const titleRaw = title === undefined ? undefined : o.def.fields[title];
@@ -1488,6 +1490,7 @@ function canonicalField(f: ParsedField, currency?: string, rollup?: Rollup): Fie
   const target = out as unknown as Record<string, unknown>;
   for (const k of FIELD_KEYS) if (d[k] !== undefined) target[k] = d[k];
   if (rollup) Object.assign(out, { readonly: true, rollup });
+  if (d.live === true && d.fetch !== undefined) Object.assign(out, { readonly: true, live: true });
   if (d.personal === true) out.personal = true;
   if (d.type === 'money' && currency !== undefined && d.currency !== 'app')
     out.currency_field = currency;

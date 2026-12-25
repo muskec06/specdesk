@@ -5,6 +5,7 @@
  * What repeats the values goes too: history, comments, emails, notifications, waiting messages,
  * proposals and files. A preview does the same work and takes it back, so its numbers are exact.
  */
+import { follow } from './copies.js';
 import { recount } from './rollups.js';
 import {
   personalFields,
@@ -200,6 +201,7 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
       );
     };
 
+    const gone: { object: string; before: Doc; after: Doc }[] = [];
     for (const { object, id, proposal } of picked) {
       const def = model.objects.find((o) => o.name === object);
       if (!def || !isUuid(id)) continue;
@@ -355,6 +357,7 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
         // An open form must not write the name back; approvals given so far still count.
         const [after] = await tx.query<Doc>(sql`UPDATE ${table} SET version = version + 1,
           updated_at = now(), updated_by = ${userId} WHERE id = ${id} RETURNING *`);
+        gone.push({ object, before, after: after! });
         if (after!['deleted_at'] === null)
           await recount(tx, model, physicalOf(model), tenantId, object, [{ before, after }]);
         await tx.query(sql`UPDATE sd_core.approvals SET version = ${after!.version}
@@ -394,6 +397,9 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
           changes: Object.fromEntries(erased.map((f) => [f, [null, null]])),
         });
     }
+    // Copies that follow lose the values too, once every picked record has lost its history.
+    for (const { object, ...change } of gone)
+      await follow(tx, model, physicalOf(model), tenantId, object, [change]);
     out.files = new Set(keys).size;
     // Nor may somebody fetch them in a file that was made before (faz-26/05b).
     if (out.records) {
