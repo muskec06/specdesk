@@ -18,7 +18,7 @@ title_field: name
 fields:
   name: text
   seats: { type: int, default: 2 }
-${counts}permissions: { office: all }
+${counts}permissions: { office: all, desk: { ops: [read], where: name=Mine } }
 `;
 const COUNTS = `  taken: { type: int, count: booking, via: session, where: 'status[in]=confirmed,attended' }
   left: { type: int, computed: seats - taken, min: 0 }
@@ -28,7 +28,7 @@ const COUNTS = `  taken: { type: int, count: booking, via: session, where: 'stat
 `;
 const spec = (counts = COUNTS) => {
   const { model, diagnostics } = loadSpec([
-    { path: 'app.yaml', text: 'app: rl\ncurrency: EUR\nroles: [office]\n' },
+    { path: 'app.yaml', text: 'app: rl\ncurrency: EUR\nroles: [office, desk]\n' },
     { path: 'objects/session.yaml', text: SESSION(counts) },
     {
       path: 'objects/booking.yaml',
@@ -40,11 +40,11 @@ fields:
   who: text
   price: { type: money, default: 10 }
   status: { type: select, options: [asked, confirmed, attended, cancelled], default: asked, readonly: true }
-permissions: { office: all }
+permissions: { office: all, desk: all }
 workflow:
   field: status
   transitions:
-    confirm: { from: asked, to: confirmed, roles: [office] }
+    confirm: { from: asked, to: confirmed, roles: [office, desk] }
     attend: { from: confirmed, to: attended, roles: [office] }
     cancel: { from: [asked, confirmed], to: cancelled, roles: [office] }
   amend: { from: [confirmed], roles: [office] }
@@ -138,6 +138,15 @@ describe('counts and sums of linked records (faz-28/02b)', () => {
     );
     expect((await svc.get(ctx, 'booking', b.id))!['status']).toBe('asked');
     expect(await at(s)).toEqual([1, 0, 2, 10]);
+  });
+
+  it('names no record the person may not read', async () => {
+    const s = await session({ seats: 1 });
+    const [a, b] = [await book(s), await book(s)];
+    await go(a, 'confirm');
+    const narrow: Ctx = { ...ctx, roles: ['desk'] };
+    const no = svc.transition(narrow, 'booking', b.id, 'confirm', undefined);
+    expect(await issue(no)).toBe('booking.session DV028 a linked record does not allow it');
   });
 
   it('gives the last seat to one of those who take it at once', async () => {

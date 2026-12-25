@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ObjectDef } from '@specdesk/spec';
 import { expect, it } from 'vitest';
-import { sayError, sayErrorLine } from './say-error.js';
+import { sayError, sayErrorLine, sayNotice } from './say-error.js';
 
 const l = (en: string, tr = en) => ({ en, tr });
 const def = {
@@ -27,6 +27,17 @@ it('says a problem in the words of the reader', () => {
   // A hook speaks for itself, without its code.
   expect(sayError('TR004 No seat left', 'tr')).toBe('No seat left');
   expect(sayError('plain', 'en')).toBe('plain');
+});
+
+it('is not kept busy by a long text of somebody else', () => {
+  const long = ' assigned x'.repeat(40_000);
+  const from = performance.now();
+  expect(sayNotice(long, 'en')).toBe(long);
+  sayError(`DV004 ${'1.'.repeat(200_000)}x`, 'en');
+  expect(performance.now() - from).toBeLessThan(200);
+  expect(sayError('DV028 a linked record does not allow it', 'tr')).toBe(
+    'Bağlı bir kayıt buna izin vermiyor.',
+  );
 });
 
 it('names the field and the row in the box above a form', () => {

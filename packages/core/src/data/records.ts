@@ -1277,7 +1277,7 @@ export function createRecordService(
     object: string,
     before: Row | undefined,
     after: Row | undefined,
-  ): Promise<void> => recount(tx, model, physical, ctx.tenantId, object, [{ before, after }]);
+  ): Promise<void> => recount(tx, model, physical, ctx.tenantId, object, [{ before, after }], ctx);
 
   /**
    * Points a record at the corrected one that takes its place (`to` null: it is gone again). What
@@ -1448,7 +1448,7 @@ export function createRecordService(
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
     // A hook before the save may have made or changed records that count here.
     if (counted(o.def) && opts.hooks?.get(object))
-      await recountRecords(tx, model, physical, ctx.tenantId, o.def, [id], object);
+      await recountRecords(tx, model, physical, ctx.tenantId, o.def, [id], object, ctx);
     const doc = (await read(tx, ctx, object, id))!;
     await recounts(tx, ctx, object, before, doc);
     await audit(tx, ctx, object, id, transition ? 'transition' : 'update', before, doc, transition);

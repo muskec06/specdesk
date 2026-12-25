@@ -180,6 +180,32 @@ describe('public forms', () => {
     ]);
   });
 
+  it('warn when an unmarked copy of personal data is on offer', () => {
+    const r = loadSpec([
+      {
+        path: 'app.yaml',
+        text: 'app: x\nroles: [staff, site]\nforms:\n  a:\n    object: b\n    role: site\n    fields: [s]\n    offer: { s: { show: [t, tel] } }\n',
+      },
+      {
+        path: 'objects/s.yaml',
+        text: 'object: s\nfields:\n  t: text\n  boss: { type: link, to: p }\n  tel: { type: text, fetch: boss.phone }\npermissions: { staff: all }\n',
+      },
+      {
+        path: 'objects/p.yaml',
+        text: 'object: p\nfields:\n  phone: { type: text, personal: true }\npermissions: { staff: all }\n',
+      },
+      {
+        path: 'objects/b.yaml',
+        text: 'object: b\nfields:\n  s: { type: link, to: s }\npermissions: { staff: all, site: [create] }\n',
+      },
+    ]);
+    expect(r.diagnostics).toEqual([]);
+    expect(r.warnings?.map((d) => `${d.file}:${d.line} ${d.code} ${d.message}`)).toEqual([
+      "app.yaml:8 SD052 'tel' of s is a copy of personal data and everybody sees it here",
+      "objects/s.yaml:5 SD052 'tel' copies personal data ('boss.phone')",
+    ]);
+  });
+
   it('can make a valid record as a role that can do nothing else', () => {
     expect(codes('  a: { object: ticket, role: site, fields: [body] }\n')).toEqual([
       '4 FM003 ticket needs subject, which the form does not give',

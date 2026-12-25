@@ -116,7 +116,8 @@ try {
     ['activity of a record', `/ticket/${id}/_timeline?limit=50`],
     ['my work', '/_work'],
     ['deleted records', '/ticket/_deleted'],
-    ['keeping times, what would go', '/_admin/keeping'],
+    // Counts over every record of each object; an admin opens it now and then.
+    ['keeping times, what would go', '/_admin/keeping', { target: 500 }],
     // Reads every record, its history and comments; an admin asks for it a few times a year.
     [
       'who is in the data',

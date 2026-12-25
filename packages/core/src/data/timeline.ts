@@ -262,7 +262,8 @@ export function createTimeline(db: Db, model: SpecModel) {
         const target = mine.find((o) => o.name === f?.to);
         return (
           target !== undefined &&
-          access(target, ctx.roles, 'read') !== 'none' &&
+          // Some of its records only: this one may not be among them.
+          access(target, ctx.roles, 'read') === 'all' &&
           target.fields.some((x) => x.name === second)
         );
       });

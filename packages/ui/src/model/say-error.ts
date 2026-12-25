@@ -260,7 +260,7 @@ const RULES: Record<string, Rule[]> = {
         });
       },
     ],
-    ...words.linkGone,
+    [/^/, say('say.limitSome')],
   ],
   DA001: words.again,
   DA002: [[/^no permission/, say('say.refused')], ...words.again],
@@ -444,6 +444,9 @@ const RULES: Record<string, Rule[]> = {
   UI001: words.again,
 };
 
+/** Longest message or title that is looked into. */
+const LONGEST = 1000;
+
 const isId = (s: string) => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(s);
 const dayName = (day: string, lang: Lang) =>
   new Date(day).toLocaleDateString(LOCALES[lang], { dateStyle: 'medium', timeZone: 'UTC' });
@@ -454,8 +457,10 @@ export const saidCodes = (): string[] => Object.keys(RULES);
 /** One problem in words, without saying where; a hook's own message stays as it is. */
 export function sayIssue(i: Problem, lang: Lang, objects: Objects = []): string {
   const at: At = { lang, objects, target: i.target };
+  // A long value of somebody else must not keep the page busy.
+  const message = i.message.slice(0, LONGEST);
   for (const [when, words] of RULES[i.code] ?? []) {
-    const m = when.exec(i.message);
+    const m = when.exec(message);
     if (m) return words(m.slice(1), at);
   }
   return i.message;
@@ -548,6 +553,7 @@ const dueText = (day: string | undefined, lang: Lang) =>
   day ? ` (${t('notice.due', lang, { day: dayName(day, lang) })})` : '';
 
 export function sayNotice(title: string, lang: Lang, objects: Objects = []): string {
+  if (title.length > LONGEST) return title;
   const not = /^Not repeated on (\S+): ([^]*)$/.exec(title);
   if (not)
     return t('notice.notRepeated', lang, {

@@ -394,12 +394,13 @@ export function registerWriteTools(
         return text({ ...r, stdout: `deleted ${gone.join(', ')}\n${r.stdout}` });
       }
       // Overwriting a file must not lose pages or views the agent never read (faz-14/02).
+      let labels: string[] = [];
       if (!replace && existsSync(file)) {
         let lost: string[] = [];
         try {
-          lost = droppedKeys(await readFile(file, 'utf8'), yaml).filter((k) =>
-            /^(pages|views)(\.|$)/.test(k),
-          );
+          const gone = droppedKeys(await readFile(file, 'utf8'), yaml);
+          lost = gone.filter((k) => /^(pages|views)(\.|$)/.test(k));
+          labels = gone.filter((k) => /(^|\.)label$/.test(k));
         } catch {
           // An unparsable file or text is reported by the check below.
         }
@@ -412,6 +413,8 @@ export function registerWriteTools(
           );
       }
       const r = await writeAndCheck(dir, file, yaml, dry_run ?? false, true);
+      if (labels.length)
+        r.stdout = `${r.stdout.trimEnd()}\nnote: this write dropped ${labels.slice(0, 6).join(', ')} of ${path}`;
       return text(dry_run ? r : await pending(r));
     },
   );

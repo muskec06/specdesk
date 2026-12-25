@@ -90,9 +90,13 @@ emails:
 - It is written a few seconds after the change, in the first of the app's `languages`. Answers go to the
   email of [your organisation](people.md#your-organisation).
 - **Limit:** `EMAILS_PER_HOUR` (100) for each organisation. The others wait for the next hour, and the
-  admins are told, in case something went wrong: turning the email off drops the ones that wait.
+  admins are told, in case something went wrong: turning the email off drops the ones that wait. What waits
+  longer than three days is not sent; the admins are told that too.
+- **Emails that a public form makes go** use at most half of the limit, so that strangers never hold up your other
+  emails. Each goes to one address, and one address gets five a day at most, because anybody can type anybody's
+  address. Keep what the visitor typed out of the text where you can.
 - **The activity** of the record shows it; who may not read the address field does not see the address.
-  One that could not be delivered is told to the person whose work made it go, else to the admins.
+  One that could not be delivered is told to the person whose work made it go, else to the admins, without the address.
 - Dates are looked at every morning with the [reminders](concepts.md#reminders): once for each date.
 - On an object people fill in over a [public form](forms.md), `on: create` writes to whatever address
   somebody typed there. Keep names and free text out of such a message.

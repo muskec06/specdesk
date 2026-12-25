@@ -155,6 +155,12 @@ const FAILED: Record<string, (file: string, to: string) => string> = {
   tr: (file, to) => `${file} şu adrese gönderilemedi: ${to}`,
 };
 
+/** Whose work made it go may not be allowed to read the address or what the subject says. */
+const RULE_FAILED: Record<string, (rule: string) => string> = {
+  en: (rule) => `The email "${rule}" could not be sent`,
+  tr: (rule) => `"${rule}" e-postası gönderilemedi`,
+};
+
 /**
  * Notes what became of the email of a sending. Who sent it, or whose work made it go, is told
  * when it did not leave; without a person the admins are.
@@ -174,8 +180,9 @@ export async function markSending(
     recipients: string[];
     file_name: string;
     subject: string;
+    rule: string | null;
   }>(sql`UPDATE sd_core.sendings SET status = ${status} WHERE outbox_id = ${row.id}
-    RETURNING tenant_id, user_id, app, object, record_id, recipients, file_name, subject`);
+    RETURNING tenant_id, user_id, app, object, record_id, recipients, file_name, subject, rule`);
   if (!s || status !== 'failed') return;
   const ids = s.user_id ? [s.user_id] : await membersWithRole(db, s.tenant_id, ADMIN_ROLE);
   const users = await db.query<{ id: string; lang: string | null }>(
@@ -188,10 +195,9 @@ export async function markSending(
       app: s.app,
       object: s.object,
       recordId: s.record_id,
-      title: (FAILED[u.lang ?? ''] ?? FAILED['en']!)(
-        s.file_name || `"${s.subject}"`,
-        s.recipients.join(', '),
-      ),
+      title: s.rule
+        ? (RULE_FAILED[u.lang ?? ''] ?? RULE_FAILED['en']!)(s.rule)
+        : (FAILED[u.lang ?? ''] ?? FAILED['en']!)(s.file_name, s.recipients.join(', ')),
       link: `/${s.object}/${s.record_id}`,
     });
 }

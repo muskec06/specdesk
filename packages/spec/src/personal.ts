@@ -6,7 +6,7 @@
 import { walkPath } from './linked.js';
 import type { Diagnostic } from './diagnostics.js';
 import { exprRefs, parseExpr } from './expr.js';
-import type { Field, ObjectDef } from './model.js';
+import type { Field, ObjectDef, PublicFormDef } from './model.js';
 import type { PathSeg, SourceFile } from './source.js';
 
 export interface PersonalField {
@@ -32,8 +32,12 @@ export function personalFields(def: ObjectDef): PersonalField[] {
 export function checkPersonalCopies(
   objects: readonly ObjectDef[],
   sourceOf: (object: string) => SourceFile | undefined,
+  forms: readonly PublicFormDef[] = [],
+  app?: SourceFile,
 ): Diagnostic[] {
   const out: Diagnostic[] = [];
+  /** Where an unmarked copy of personal data is, as `object.field`. */
+  const copies = new Set<string>();
   const marks = new Map(
     objects.map((o) => [
       o.name,
@@ -46,6 +50,10 @@ export function checkPersonalCopies(
     const own = marks.get(o.name)!;
     const warn = (path: PathSeg[], message: string, hint: string) =>
       out.push({ file: src.path, ...src.at(path), code: 'SD052', message, hint });
+    const copied = (f: Field, ...rest: Parameters<typeof warn>) => {
+      copies.add(`${o.name}.${f.name}`);
+      warn(...rest);
+    };
     const look = (f: Field, siblings: readonly Field[], table?: Field) => {
       if (f.personal || table?.personal) return;
       const path = ['fields', ...(table ? [table.name, 'fields'] : []), f.name];
@@ -54,11 +62,11 @@ export function checkPersonalCopies(
         const from = exprRefs(parseExpr(f.computed)).find((r) =>
           own.has(table && !r.includes('.') ? `${table.name}.${r}` : r),
         );
-        if (from) warn(path, `'${f.name}' is computed from personal data ('${from}')`, hint);
+        if (from) copied(f, path, `'${f.name}' is computed from personal data ('${from}')`, hint);
       }
       const { object = '', field: summed } = f.rollup ?? {};
       if (summed !== undefined && marks.get(object)?.has(summed))
-        warn(path, `'${f.name}' sums personal data ('${object}.${summed}')`, hint);
+        copied(f, path, `'${f.name}' sums personal data ('${object}.${summed}')`, hint);
       if (f.fetch !== undefined) {
         const { hops, field } = walkPath(
           f.fetch,
@@ -70,7 +78,7 @@ export function checkPersonalCopies(
           (x) => x.to,
         );
         if (field && marks.get(hops.at(-1)!.to)?.has(field.name))
-          warn(path, `'${f.name}' copies personal data ('${f.fetch}')`, hint);
+          copied(f, path, `'${f.name}' copies personal data ('${f.fetch}')`, hint);
       }
     };
     for (const f of o.fields) {
@@ -85,5 +93,19 @@ export function checkPersonalCopies(
           'use a number: a name stays when somebody is erased',
         );
   }
+  // What a public form shows of a record is for everybody.
+  for (const form of forms)
+    for (const [link, offer] of Object.entries(form.offer ?? {})) {
+      const to = objects
+        .find((x) => x.name === form.object)
+        ?.fields.find((f) => f.name === link)?.to;
+      offer.show.forEach((s, i) => {
+        if (!copies.has(`${to}.${s}`) || !app) return;
+        const path = ['forms', form.name, 'offer', link, 'show', i];
+        const message = `'${s}' of ${to} is a copy of personal data and everybody sees it here`;
+        const hint = 'take it out of show';
+        out.push({ file: app.path, ...app.at(path), code: 'SD052', message, hint });
+      });
+    }
   return out;
 }

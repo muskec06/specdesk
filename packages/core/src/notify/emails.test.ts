@@ -232,6 +232,33 @@ describe('emails that go by themselves', () => {
     expect(await row('thanks')).toMatchObject({ on: false, waiting: 0 });
   });
 
+  it('visitors of a form never use up the limit, nor flood one address', async () => {
+    await turn('thanks', true);
+    const visitor: Ctx = { tenantId: ctx.tenantId, roles: ['office'] };
+    for (const who of ['V1', 'V2', 'V3']) await add(who, {}, visitor);
+    await add('Ann');
+    // Half of four are for visitors; the person behind them does not wait.
+    expect(await pass(4)).toBe(3);
+    expect(mails.map((m) => m.to.split('@')[0])).toEqual(['v1', 'v2', 'ann']);
+    expect(await row('thanks')).toMatchObject({ sent: 3, waiting: 1 });
+    expect(await pass()).toBe(1);
+
+    mails.length = 0;
+    for (let i = 0; i < 7; i++)
+      await add(`W${i}`, { email: 'victim@out.test,other@out.test' }, visitor);
+    expect(await pass()).toBe(5);
+    expect(new Set(mails.map((m) => m.to))).toEqual(new Set(['victim@out.test']));
+    expect(await row('thanks')).toMatchObject({ failed: 2, waiting: 0 });
+  });
+
+  it('says when emails waited too long', async () => {
+    await turn('thanks', true);
+    await add('Ann');
+    await db.query(sql`UPDATE sd_core.sendings SET created_at = created_at - interval '4 days'`);
+    expect(await pass()).toBe(0);
+    expect(await notices()).toEqual(['1 emails waited too long and were not sent.']);
+  });
+
   it('counts days from a date and sends once for each date', async () => {
     const at = (days: number) => new Date(NOW.getTime() + days * 86_400_000);
     const ann = await add('Ann', { day: '2026-07-03' });
@@ -257,7 +284,7 @@ describe('emails that go by themselves', () => {
     const x = await add('Gone');
     await go(x.id, 'confirm');
     await pass();
-    expect(await notices()).toEqual(['"Booked" could not be sent to gone@out.test']);
+    expect(await notices()).toEqual(['The email "confirmed" could not be sent']);
     expect(await row('confirmed')).toMatchObject({ failed: 1, sent: 0 });
   });
 
@@ -274,6 +301,34 @@ describe('emails that go by themselves', () => {
     expect(n).toBe(1);
     expect(await row('thanks')).toMatchObject({ failed: 1, waiting: 1 });
   });
+});
+
+it('shows an address of a linked record only to who reads all of those', async () => {
+  const linked = loadSpec([
+    { path: 'app.yaml', text: 'app: shop\nroles: [office, seller]\n' },
+    {
+      path: 'objects/buyer.yaml',
+      text: 'object: buyer\nfields: { email: text, owner: { type: link, to: user } }\npermissions: { office: all, seller: { ops: [read], where: owner=$user } }\n',
+    },
+    {
+      path: 'objects/sale.yaml',
+      text: 'object: sale\nfields: { buyer: { type: link, to: buyer } }\npermissions: { office: all, seller: [read] }\nemails: { hello: { on: create, to: buyer.email, subject: S, text: T } }\n',
+    },
+  ]).model!;
+  await applyMigration(db, toPhysical(linked));
+  const svc = createRecordService(db, linked);
+  const buyer = await svc.insert(ctx, 'buyer', { email: 'ann@out.test' });
+  const sale = await svc.insert(ctx, 'sale', { buyer: buyer.id });
+  await db.query(sql`INSERT INTO sd_core.sendings (id, tenant_id, app, object, record_id, rule,
+      view, recipients, subject, body, file_name, status, written_at)
+    VALUES (${sale.id}, ${ctx.tenantId}, 'shop', 'sale', ${sale.id}, 'hello', '',
+      ARRAY['ann@out.test'], 'S', 'T', '', 'sent', now())`);
+  const to = async (role: string) =>
+    (await createTimeline(db, linked).record({ ...ctx, roles: [role] }, 'sale', sale.id)).data.find(
+      (e) => e.kind === 'sent',
+    )?.sending?.to;
+  expect(await to('office')).toEqual(['ann@out.test']);
+  expect(await to('seller')).toEqual([]);
 });
 
 it('checks what is written in the spec', () => {

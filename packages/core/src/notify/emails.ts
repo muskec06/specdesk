@@ -30,6 +30,12 @@ export const EMAILS_AUDIT = '_emails';
 const ADMIN_PAGE = '/admin/emails';
 /** One that could not be written for so long (no mail server) is not sent any more. */
 const TOO_OLD = '3 days';
+/**
+ * Emails a visitor of a public form makes go: half of the hour at most, so that they never use up
+ * what the others need, and a few a day to one address, which the visitor chooses.
+ */
+const VISITORS_SHARE = 0.5;
+export const VISITOR_MAILS_PER_ADDRESS = 5;
 
 /** An email as it leaves, written from the record. */
 export interface WrittenEmail {
@@ -88,6 +94,10 @@ const NOTICES = {
   full: {
     en: (n: string) => `More than ${n} emails in an hour: the others wait. Is that right?`,
     tr: (n: string) => `Bir saatte ${n} e-postadan fazlası oldu: kalanlar bekliyor. Doğru mu?`,
+  },
+  late: {
+    en: (n: string) => `${n} emails waited too long and were not sent.`,
+    tr: (n: string) => `${n} e-posta çok beklediği için gönderilmedi.`,
   },
 } as const;
 
@@ -319,8 +329,20 @@ export async function writeDueEmails(
 ): Promise<number> {
   const app = model.app.name;
   const perHour = o.perHour ?? EMAILS_PER_HOUR;
-  await db.query(sql`UPDATE sd_core.sendings SET status = 'failed' WHERE status = 'due'
-    AND app = ${app} AND created_at < clock_timestamp() - ${TOO_OLD}::interval`);
+  await db.transaction(async (tx) => {
+    const late = await tx.query<{ tenant_id: string }>(sql`UPDATE sd_core.sendings
+      SET status = 'failed' WHERE status = 'due' AND app = ${app}
+        AND created_at < clock_timestamp() - ${TOO_OLD}::interval RETURNING tenant_id`);
+    for (const tenant of new Set(late.map((r) => r.tenant_id))) {
+      const n = late.filter((r) => r.tenant_id === tenant).length;
+      await tellAdmins(tx, app, tenant, 'late', String(n));
+    }
+  });
+  // A new record without a person behind it came from a public form.
+  const onCreate = model.objects.flatMap((o) =>
+    (o.emails ?? []).filter((e) => e.on === 'create').map((e) => `${o.name}.${e.name}`),
+  );
+  const byVisitor = sql`(user_id IS NULL AND object || '.' || rule = ANY(${onCreate}::text[]))`;
   const tenants = await db.query<{ tenant_id: string }>(
     sql`SELECT DISTINCT tenant_id FROM sd_core.sendings WHERE status = 'due' AND app = ${app}`,
   );
@@ -333,6 +355,15 @@ export async function writeDueEmails(
     }
   return n;
 
+  /** Of an email a visitor made go: one address, unless it had its share of today. */
+  async function notTooOften(tx: Db, tenantId: string, all: string[]): Promise<string[]> {
+    const first = all.slice(0, 1);
+    const [n] = await tx.query<{ n: number }>(sql`SELECT count(*)::int AS n FROM sd_core.sendings
+      WHERE tenant_id = ${tenantId} AND ${byVisitor} AND recipients && ${first}::text[]
+        AND written_at > clock_timestamp() - interval '24 hours'`);
+    return n!.n >= VISITOR_MAILS_PER_ADDRESS ? [] : first;
+  }
+
   async function one(tenantId: string): Promise<'sent' | 'dropped' | 'done'> {
     let due: { id: string } | undefined;
     try {
@@ -342,14 +373,25 @@ export async function writeDueEmails(
           sql`SELECT pg_try_advisory_xact_lock(hashtextextended(${`emails:${tenantId}`}, 0)) AS ok`,
         );
         if (!mine!.ok) return 'done';
+        // Everybody a message goes to counts.
+        const [hour] = await tx.query<{ n: number; visitors: number }>(sql`SELECT
+            coalesce(sum(greatest(cardinality(recipients), 1)), 0)::int AS n,
+            coalesce(sum(greatest(cardinality(recipients), 1)) FILTER (WHERE ${byVisitor}), 0)::int
+              AS visitors
+          FROM sd_core.sendings WHERE tenant_id = ${tenantId} AND rule IS NOT NULL
+            AND written_at > clock_timestamp() - interval '1 hour'`);
+        const full = hour!.n >= perHour;
+        const visitorsFull = hour!.visitors >= Math.max(1, Math.floor(perHour * VISITORS_SHARE));
         const [row] = await tx.query<{
+          visitor: boolean;
           id: string;
           object: string;
           record_id: string;
           rule: string;
-        }>(sql`SELECT id, object, record_id, rule FROM sd_core.sendings
+        }>(sql`SELECT id, object, record_id, rule, ${byVisitor} AS visitor
+          FROM sd_core.sendings
           WHERE tenant_id = ${tenantId} AND app = ${app} AND status = 'due'
-          ORDER BY created_at, id LIMIT 1 FOR UPDATE`);
+          ORDER BY ${visitorsFull ? sql`${byVisitor},` : sql``} created_at, id LIMIT 1 FOR UPDATE`);
         if (!row) return 'done';
         due = row;
         const drop = async () => {
@@ -361,17 +403,19 @@ export async function writeDueEmails(
         // Turned off or changed since: only what an admin has seen leaves.
         if (!rule || (await stateOf(tx, model, tenantId, row.object, rule, true)) !== 'on')
           return drop();
-        const [hour] = await tx.query<{ n: number }>(sql`SELECT count(*)::int AS n
-          FROM sd_core.sendings WHERE tenant_id = ${tenantId} AND rule IS NOT NULL
-            AND written_at > clock_timestamp() - interval '1 hour'`);
-        if (hour!.n >= perHour) {
+        if (full || (row.visitor && visitorsFull)) {
           await tellAdmins(tx, app, tenantId, 'full', String(perHour));
           return 'done';
         }
         const mail = await write(tx, tenantId, row.object, row.record_id, rule);
-        const to = (mail?.to ?? []).map((x) => x.toLowerCase()).filter(isAddress);
+        const all = (mail?.to ?? []).map((x) => x.toLowerCase()).filter(isAddress);
+        const to = row.visitor ? await notTooOften(tx, tenantId, all) : all;
         // A record without an address, or deleted meanwhile: nobody to write to.
-        if (!mail || !to.length) return drop();
+        if (!mail || !all.length) return drop();
+        if (!to.length) {
+          await tx.query(sql`UPDATE sd_core.sendings SET status = 'failed' WHERE id = ${row.id}`);
+          return 'dropped';
+        }
         const org = await createOrganisations(tx).get(tenantId);
         const answers = org.email && isAddress(org.email) ? org.email : null;
         const outbox = uuidv7();

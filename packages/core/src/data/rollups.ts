@@ -20,6 +20,9 @@ import type { Db, Row } from '../db/types.js';
 import { publishLive, rowOf } from '../live/live.js';
 import type { PhysicalSchema, Table } from '../schema/physical.js';
 import { rowCondition } from './conditions.js';
+import { covers } from './linked.js';
+import { access, mayReadField } from './permissions.js';
+import type { Ctx } from './records.js';
 import { ValidationError } from './validate.js';
 
 /** The action of the live event of a record whose counts changed. */
@@ -111,7 +114,10 @@ export async function withRows(
   return docs;
 }
 
-/** Counts again for some records of `def`; `target` is the field a refusal is about. */
+/**
+ * Counts again for some records of `def`; `target` is the field a refusal is about. It names the
+ * record and its field only to `who` may read them.
+ */
 export async function recountRecords(
   tx: Db,
   model: SpecModel,
@@ -120,6 +126,7 @@ export async function recountRecords(
   def: ObjectDef,
   ids: string[],
   target: string,
+  who?: Ctx,
 ): Promise<void> {
   const table = sql`${ident(physical.schema, def.name)}`;
   // Locked first and counted after: a count in the same statement would not see what the
@@ -140,14 +147,24 @@ export async function recountRecords(
     const values = counts.get(id)!;
     Object.assign(values, computeTop(def, { ...docs[i], ...values }, new Date()));
     const broken = brokenLimit(def, values);
-    if (broken)
+    if (broken) {
+      const named =
+        !who ||
+        (mayReadField(broken.field, who.roles) &&
+          (await covers(tx, def, access(def, who.roles, 'read'), before, {
+            userId: who.userId,
+            now: new Date(),
+          })));
       throw new ValidationError([
         {
           target,
           code: 'DV028',
-          message: `${nameOf(def, before)} does not allow it: '${broken.field.name}' must be ${broken.rule}`,
+          message: named
+            ? `${nameOf(def, before)} does not allow it: '${broken.field.name}' must be ${broken.rule}`
+            : 'a linked record does not allow it',
         },
       ]);
+    }
     const sets = Object.entries(values).map(([k, v]) => sql`${ident(k)} = ${v ?? null}`);
     const [after] = await tx.query(
       sql`UPDATE ${table} SET ${join(sets)} WHERE id = ${id} RETURNING *`,
@@ -181,6 +198,7 @@ export async function recount(
   tenantId: string,
   object: string,
   changes: { before?: Row | undefined; after?: Row | undefined }[],
+  who?: Ctx,
 ): Promise<void> {
   const parents = new Map<ObjectDef, { ids: Set<string>; link: string }>();
   for (const g of rollupsOver(model, object))
@@ -194,5 +212,5 @@ export async function recount(
       }
     }
   for (const [def, { ids, link }] of parents)
-    await recountRecords(tx, model, physical, tenantId, def, [...ids], `${object}.${link}`);
+    await recountRecords(tx, model, physical, tenantId, def, [...ids], `${object}.${link}`, who);
 }

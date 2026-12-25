@@ -284,6 +284,8 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     ...checkPersonalCopies(
       model.objects,
       (name) => objects.find((o) => o.def.object === name)?.src,
+      model.app.forms,
+      app?.src,
     ),
   ]);
   return warnings.length ? { diagnostics, model, warnings } : { diagnostics, model };

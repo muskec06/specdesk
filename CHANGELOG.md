@@ -48,6 +48,12 @@ Phase 28 (fewer hooks):
 - Screens say what went wrong in plain words, in English and Turkish, with the labels of the app: the calendar, Gantt,
   board, files, bulk changes, imports, sign-in, blocked buttons and the notifications of the platform showed codes or
   names of fields. The API and `render --text` keep `CODE message`; what a hook says stays as it is written.
+- Security review of the phase: emails that a public form makes go have half of the hourly limit, one address each and
+  five a day to an address; people in one message count one by one; admins hear of emails that waited too long. A failed
+  automatic email names no address. The activity shows an address of a linked record only to who may read all of
+  those. A refused limit names the linked record only to who may read it. `check` warns when a public choice shows an
+  unmarked copy of personal data.
+- `spec_write` says which labels a whole new file dropped.
 
 Phase 27 (ready for 0.3):
 
