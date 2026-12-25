@@ -53,3 +53,11 @@
 | [05a-take-everything-out](../steps/faz-26/05a-take-everything-out.md) | done | 202eb58 |
 | [05b-take-out-screen](../steps/faz-26/05b-take-out-screen.md) | done | 4ac7e2f |
 | [06-phase-26-close](../steps/faz-26/06-phase-26-close.md) | done | 4ac7e2f |
+
+### faz-26/05a — done (202eb58)
+
+- What exists: core backup/organisation.ts (`takeOrganisationOut(db, model, tenantId, out, {files, app})`, `restoreFolderFiles`), spec app-files.ts (`appFiles(dir)`), zip64 in xlsx/zip.ts; `specdesk admin take-out | restore | set-password`.
+- For the next step: `takeOrganisationOut` writes to any stream and takes an AbortSignal; a new sd_core table must be named in ORGANISATION_TABLES or ORGANISATION_LEFT_OUT.
+- Run: `npx vitest run packages/core/src/backup`
+- Decision: D-271. Fixed on the way: restored backups had lost their name counters.
+- Open: a ZIP entry that starts beyond 4 GB was not tried; restore reads the whole backup into memory.
