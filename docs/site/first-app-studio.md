@@ -42,6 +42,10 @@ stay ticked. For the loan staff may change it too; press **Create object** to op
 A loan has no name of its own: write `Equipment` over `Name` in the first line, and give the
 loan a record number such as `L-{YYYY}-{####}` when it opens.
 
+For the borrower choose **→ Person**, the object you just made. **→ User (who signs in)** is another
+thing: the people with an account. Until you press Apply the deleted `note` is still among the targets
+and in the menu.
+
 If your lists are in CSV or Excel files, choose them under **From a sheet** on the same page. The
 studio shows an object for each sheet with the type of every column, and a link where a column
 names the records of another sheet. Leave out what you do not need, tick the roles and press the
@@ -54,7 +58,7 @@ details: in the loan, untick Change and Delete for staff and set their rows to *
 
 Below it press **Add workflow on status**. The studio writes a transition from each option to
 the next: label `to_lent` as `Lend` and `to_returned` as `Take back`, and tick the role manager
-for both. Now staff ask and the manager lends. Press **Save**.
+for both; tick admin too when you want to try the buttons yourself. Now staff ask and the manager lends. Press **Save**.
 
 ## 5. Views, home page and menu
 
@@ -62,10 +66,14 @@ The objects have no tables yet, but views and pages can already be made of them:
 
 - **Views → Loan**: press **Start with a list view**, then pick Board in
   **Add view…**. Write `Loans by equipment` as the name and pick Report; group it by Equipment.
-- **Studio → New page**: a page named `home` replaces the start screen. Pick `loan` in
-  **Add block for…** for a **Figure** and give it the condition _Status is Lent_; then choose the kind
+- **Studio → New page**: a page named `home` replaces the start screen. It starts with a text
+  block: write your own words in it. Pick `loan` in
+  **Add block for…** for a **Figure**, title it `Lent` and give it the condition _Status is Lent_; then choose the kind
   **List** and pick `loan` again.
-- **App → Menu**: without a menu the app lists every object. Add a group to put loans first.
+- **App → Menu**: without a menu the app lists every object. Write a name in **New group
+  heading**, pick what belongs to it in **Add group with…** and move it up to put loans first.
+
+**Start with a list view** and **Create page** write at once; every other change waits for **Save**.
 
 A menu group and a page can be **Shown to** some roles only. The preview draws the
 real screen from your unsaved edits and sample records; nothing in it is saved. **View as** shows

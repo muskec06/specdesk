@@ -3,7 +3,7 @@ import { cn } from '../cn.js';
 import { CARD } from './studio-parts.js';
 import type { SpecModel } from '@specdesk/spec/browser';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/button.js';
 import { Spinner } from '../components/feedback.js';
 import { NativeSelect } from '../components/fields.js';
@@ -79,6 +79,113 @@ export function useSpecModel(): SpecModel {
   return q.data ?? model;
 }
 
+/**
+ * A text box gives its edit when it loses the focus, which is in the middle of the click that takes
+ * the focus away. Drawing the editor again there replaces the button under the pointer and the click
+ * is lost (faz-27/03), so edits wait until the pointer is up and the click is through.
+ */
+function useHeldEdits(give: (ops: PatchOp[]) => void) {
+  const down = useRef(false);
+  const waiting = useRef<PatchOp[]>([]);
+  // Something is typed that is not an edit yet: Save must already take the click.
+  const [typed, setTyped] = useState(false);
+  const giveNow = useEffectEvent(() => {
+    setTyped(false);
+    const more = waiting.current;
+    waiting.current = [];
+    if (more.length) give(more);
+  });
+  useLayoutEffect(() => {
+    const press = () => {
+      down.current = true;
+    };
+    // The click follows at once; what it does itself is no longer held.
+    const release = () => {
+      down.current = false;
+      setTimeout(() => giveNow(), 0);
+    };
+    const clicked = () => giveNow();
+    // After React has read the box; drawing before that would put its old value back.
+    const type = (e: Event) => {
+      const box = e.target;
+      if (
+        box instanceof HTMLTextAreaElement ||
+        (box instanceof HTMLInputElement && box.type !== 'checkbox' && box.type !== 'radio')
+      )
+        setTyped(true);
+    };
+    const left = () => {
+      if (!down.current) setTyped(false);
+    };
+    window.addEventListener('pointerdown', press, true);
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    // Not in the capture phase: the button has had its click by then.
+    window.addEventListener('click', clicked);
+    window.addEventListener('input', type);
+    window.addEventListener('focusout', left, true);
+    return () => {
+      window.removeEventListener('pointerdown', press, true);
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+      window.removeEventListener('click', clicked);
+      window.removeEventListener('input', type);
+      window.removeEventListener('focusout', left, true);
+    };
+  }, []);
+  return { down, waiting, typed };
+}
+
+const nameOf = (e: Element): string =>
+  e.getAttribute('aria-label') ??
+  (e as Partial<HTMLInputElement>).labels?.[0]?.textContent ??
+  e.textContent ??
+  '';
+const alike = (e: Element) =>
+  [...document.querySelectorAll(e.tagName)].filter((x) => nameOf(x) === nameOf(e));
+
+/**
+ * An edit draws the editor anew (`version` is its key), and the box somebody just went to is
+ * another one then. It gets the focus back, so that Tab goes on where it was (faz-27/04).
+ */
+function useKeptFocus(version: string, busy: boolean) {
+  const at = useRef<{ tag: string; name: string; index: number } | null>(null);
+  useLayoutEffect(() => {
+    const note = (e: Element) => {
+      at.current = { tag: e.tagName, name: nameOf(e), index: alike(e).indexOf(e) };
+    };
+    const into = (e: FocusEvent) => {
+      if (e.target instanceof Element) note(e.target);
+    };
+    // Where the focus goes is known before the edit is given and the box is replaced.
+    const out = (e: FocusEvent) => {
+      if (e.relatedTarget instanceof Element) note(e.relatedTarget);
+      else if (e.target instanceof Element && e.target.isConnected) at.current = null;
+    };
+    window.addEventListener('focusin', into, true);
+    window.addEventListener('focusout', out, true);
+    return () => {
+      window.removeEventListener('focusin', into, true);
+      window.removeEventListener('focusout', out, true);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const want = at.current;
+    if (!want) return;
+    const back = () => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const same = [...document.querySelectorAll<HTMLElement>(want.tag)].filter(
+        (x) => nameOf(x) === want.name,
+      );
+      (same[want.index] ?? same[0])?.focus({ preventScroll: true });
+    };
+    back();
+    const later = setTimeout(back, 0);
+    return () => clearTimeout(later);
+    // While the edit is checked the boxes take no focus.
+  }, [version, busy]);
+}
+
 export function useStudioDraft(path: string, checked: StudioDiagnostic[]): StudioDraft {
   const { source, lang, reloadModel } = useApp();
   const client = useQueryClient();
@@ -110,16 +217,28 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
   const stale = preview.error instanceof SourceError && preview.error.status === 409;
   const previewError = ops.length && preview.isError && !stale ? String(preview.error) : undefined;
 
-  const add = (more: PatchOp[] | string) => {
-    if (typeof more === 'string') return setNotice({ tone: 'error', text: more });
-    if (!more.length) return;
+  const give = (more: PatchOp[]) => {
     setNotice(null);
     setOps((o) => [...o, ...more]);
   };
+  const held = useHeldEdits(give);
+  const add = (more: PatchOp[] | string) => {
+    if (typeof more === 'string') return setNotice({ tone: 'error', text: more });
+    if (!more.length) return;
+    held.waiting.current.push(...more);
+    if (held.down.current) return;
+    const all = held.waiting.current;
+    held.waiting.current = [];
+    give(all);
+  };
   const save = async () => {
+    const all = [...ops, ...held.waiting.current];
+    held.waiting.current = [];
+    if (!all.length) return;
+    setOps(all);
     setSaving(true);
     try {
-      const r = await source.studioPatch!(path, ops, {
+      const r = await source.studioPatch!(path, all, {
         dryRun: false,
         ...(tag ? { base: tag } : {}),
       });
@@ -146,6 +265,9 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
     await client.invalidateQueries({ queryKey: ['studio'] });
   };
 
+  const version = `${tag ?? ''}/${ops.length}`;
+  useKeptFocus(version, preview.isFetching);
+
   const bar = (
     <div className="sticky top-2 z-10 flex flex-col gap-2 sd-card px-4 py-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -170,7 +292,7 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
         </Button>
         <Button
           variant={ops.length ? 'primary' : 'secondary'}
-          disabled={!ops.length || outdated || stale || preview.isFetching}
+          disabled={!(ops.length || held.typed) || outdated || stale || preview.isFetching}
           loading={saving}
           onClick={() => void save()}
         >
@@ -202,7 +324,7 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
     discard: () => setOps([]),
     text: dryRun?.text ?? file.data?.text,
     diagnostics: dryRun ? dryRun.diagnostics.filter((d) => d.file === path) : checked,
-    version: `${tag ?? ''}/${ops.length}`,
+    version,
     dryRun,
     pendingCheck: preview.isFetching,
     save,

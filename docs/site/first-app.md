@@ -14,7 +14,7 @@ specdesk scaffold object library loan --fields "book:link>book!,member_name:text
 Each `scaffold object` writes `objects/<name>.yaml`, a list view in `views/<name>.yaml`
 and a menu entry in `views/_app.yaml`. In the field syntax `!` means required,
 `>book` links to another object and `=a|b` lists the options of a select field.
-`specdesk scaffold object` without arguments prints the whole syntax.
+`specdesk scaffold` without arguments prints the whole syntax.
 
 ### From a sheet you have
 
@@ -49,7 +49,16 @@ loans: book:link>books, member_name:text!, due:date! (2 rows)
 
 Every sheet becomes an object: types, options, required and unique fields are proposed from the
 cells, and a column that names records of another sheet becomes a link. The output ends with the
-commands that import the rows once the database is there. For an app you have,
+commands that import the rows once the database is there:
+
+```bash
+specdesk db apply shelf --pglite .data/shelf
+specdesk admin init shelf --email you@example.com --pglite .data/shelf
+specdesk data import shelf books books.csv --pglite .data/shelf --user you@example.com
+specdesk data import shelf loans loans.csv --pglite .data/shelf --user you@example.com
+```
+
+For an app you have,
 `specdesk scaffold object <dir> --from <file> --dry-run` shows the proposal and writes nothing.
 It is made from the rows of today: read the YAML before you go on.
 
@@ -65,11 +74,14 @@ specdesk check library
 ok library: 3 objects, 9 fields, 2 views
 ```
 
+The third object is `note`, the example that `scaffold app` puts into a new app. Delete
+`objects/note.yaml` and take `note` out of the menu in `views/_app.yaml` when you do not want it.
+
 A mistake is reported with its location, a code and a hint, for example a link to an
 object that does not exist yet:
 
 ```text
-library/objects/loan.yaml:3 SD030 link target 'book' not found
+library/objects/loan.yaml:4 SD030 link target 'book' not found
   hint: set 'to' to an object of this app or to 'user'
 ```
 
@@ -105,10 +117,14 @@ editor. Open the address that `serve` prints and sign in.
 
 ## 5. Change it in the studio
 
-Open **Studio** in the menu. Add a field to `book`, reorder the columns of its list or
-add a form section: the studio writes the same YAML files you created with `scaffold`,
-shows the database change it will make and applies it when you confirm. Edits made in
-an editor or by an agent appear in the studio too. A whole app can be made this way: see
+Open **Studio** in the menu. Add a field to `book`, or open **Views → Book** and add it to the
+columns of the list (a new field is not in them by itself). **Save** writes the same YAML files you
+created with `scaffold`; the box at the top shows the change of the database that is due, and
+**Apply** makes it. For a form with sections pick **Form** in **Add view…** first, then **Add
+layout**.
+
+Edits made in an editor or by an agent appear in the studio too. The running app takes them with the
+next **Apply** or **Save** in the studio, or when `serve` starts again. A whole app can be made this way: see
 [your first app in the studio](first-app-studio.md).
 
 ## 6. Add a rule
@@ -130,5 +146,8 @@ export function check_due(ctx: HookContext, doc: HookDoc): void {
     ctx.fail('due', 'LN001', 'the due date is in the past');
 }
 ```
+
+Stop `serve` and start it again: hooks are read at the start. Then make a loan with a due date in the
+past; the form shows your message at the field and saves nothing.
 
 Next: the [concepts](concepts.md) behind these files.

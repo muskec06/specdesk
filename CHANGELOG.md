@@ -2,7 +2,52 @@
 
 ## Unreleased
 
+### Since 0.2.0 in short
+
+- **Working together:** comments, assignments, activity, live screens, "My work", proposals of agents
+  that a person approves, approvals by several people, stand-ins.
+- **Finding and seeing:** search in every list and across the app, saved views, trees, calendars, Gantt
+  charts, report emails, Excel files in and out.
+- **Everyday records:** trash and restore, undo of an import, records that repeat, corrections of closed
+  records, emails with a PDF, reminders.
+- **Everywhere:** phones, an installable app, reading and drafting offline, English and Turkish.
+- **Studio:** the whole app can be made and changed in the browser.
+- **People and safety:** people screen, second step at sign-in, sessions, rights by row and field,
+  personal data to find, take out, erase and keep for a time, an organisation as one file.
+
+### Upgrading from 0.2.0
+
+1. Run `specdesk check` with the new version on your app. It finds what is refused now: filter values the
+   API would not take (VW004, SD044), fields named `q`, `sort`, `limit` or `offset` (SD032), and copies of
+   fields that others may not see (SD048).
+2. Read the **Breaking** notes below when you have hooks (values they write are checked), users with
+   narrow rights (they link only records they may read) or imports (`1.250` is refused as unclear; a time
+   without an offset is read on the app's clock).
+3. Make a backup and follow [Upgrading](docs/site/deploy.md#upgrading). The platform tables go from
+   schema 7 to 30 with the first `db apply`; there is no way back but the backup.
+4. New settings, each optional: `SECRET_KEY` (second step; keep it with your backups),
+   `FILES_DIR` with room for files with everything of an organisation, `TMPDIR` with room for a restore.
+   With PostgreSQL the `pg_trgm` extension makes search faster.
+5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
+   keeping times start. Neither is on by itself.
+
 Phase 27 (ready for 0.3):
+
+- The newest activity of an object, the search for personal data and the list of keeping times are quicker
+  with many records (100 000 records: 246 → 6 ms, 1.1 → 0.3 s, 196 → 145 ms). Platform schema 30.
+- The app starts with 7 KB less to load (gzip): texts of screens opened later come with them.
+- The API description has every route: imports, files, reports, PDF by view, health and the formats of a
+  list export were missing.
+- A database of a newer release: every command says so in one line (`PL010`).
+- Studio: the first click after typing counts (it was lost), and Tab goes on to the next box after an edit.
+  The list of link targets tells your own objects from the people who sign in.
+- A closed dialog gives the focus back to where you were. Every screen is checked for screen readers and
+  contrast, and the daily path with the keyboard only, each night (`scripts/ui-access.mjs`).
+- Every route is tested with somebody without a sign-in, an admin of another organisation and a member
+  without rights: they see and change nothing.
+- `specdesk scaffold object` without more prints how it is written.
+- Docs: [Data protection](docs/site/privacy.md), the REST API by example; the tutorials corrected after
+  following them word by word.
 
 - Restoring a backup reads it in parts: 400 000 rows take about 200 MB of memory instead of 825 MB. The
   temporary folder needs room for the unpacked rows.
@@ -482,6 +527,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 27 | Phase 26 (unreleased) | erased personal data in the history |
 | 28 | Phase 26 (unreleased) | keeping times that are on |
 | 29 | Phase 26 (unreleased) | files with everything of an organisation |
+| 30 | Phase 27 (unreleased) | index for the newest activity of an object |
 
 ## 0.1.0 — 2026-12-15
 

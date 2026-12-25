@@ -93,7 +93,7 @@ changes nobody (`AU014`): a leaked key must not make itself an account.
 
 ## Personal data
 
-Somebody may ask what is stored about them. **Personal data** in the side menu (`/admin/personal`, for
+Somebody may ask what is stored about them ([Data protection](privacy.md) lists every place). **Personal data** in the side menu (`/admin/personal`, for
 admins who are signed in) searches a name, an email address or a phone number, also as part of a
 word, in
 

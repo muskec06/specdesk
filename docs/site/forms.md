@@ -18,6 +18,9 @@ forms:
     set: { channel: web }         # the same in every record sent here
 ```
 
+`serve` reads the file when it starts: start it again after an edit by hand. The form is then at
+`/f/contact`.
+
 The role may only create: no reading, changing or deleting anywhere in the app, and no `where`.
 `specdesk check` refuses any other role (FM004):
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  EXPORT_FORMATS,
   FILTER_OPS,
   LIST_LIMIT,
   ORGANISATION_TEXTS,
@@ -14,7 +15,7 @@ import {
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec';
-import { API_PREFIX, SESSION_COOKIE } from './constants.js';
+import { API_PREFIX, SESSION_COOKIE, XLSX_TYPE } from './constants.js';
 
 type Json = Record<string, unknown>;
 
@@ -231,6 +232,34 @@ const IDEMPOTENCY_KEY: Json = {
   schema: { type: 'string', format: 'uuid' },
 };
 
+/** `?format=` on a list: every matching row as a file (D-105). */
+const EXPORT_PARAMS: Json[] = [
+  {
+    name: 'format',
+    in: 'query',
+    description: 'Every matching row as a file instead of a page; the parameters below go with it',
+    schema: { enum: [...EXPORT_FORMATS] },
+  },
+  {
+    name: 'columns',
+    in: 'query',
+    description: 'With format: comma-separated fields, in this order',
+    schema: { type: 'string' },
+  },
+  {
+    name: 'headers',
+    in: 'query',
+    description: 'With format: column headers by label or by field name',
+    schema: { enum: ['labels', 'names'], default: 'labels' },
+  },
+  {
+    name: 'lang',
+    in: 'query',
+    description: 'With format: the language',
+    schema: { enum: ['en', 'tr'] },
+  },
+];
+
 function listParams(o: ObjectDef): Json[] {
   const fields = queryableFields(o);
   const params: Json[] = [
@@ -276,10 +305,30 @@ function listParams(o: ObjectDef): Json[] {
   return params;
 }
 
-function objectPaths(o: ObjectDef): [string, Json][] {
+/** `prints`: the names of the object's print views. */
+function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
   const name = pascal(o.name);
   const tag = [o.name];
   const label = o.label['en'] ?? o.name;
+  const pdf: Json = {
+    operationId: `pdf_${o.name}`,
+    tags: tag,
+    summary: `A ${label} record as PDF`,
+    description:
+      'The first print view as PDF, else all fields. Read permission of the record; served when the host renders PDFs.',
+    parameters: [
+      ID_PARAM,
+      { name: 'lang', in: 'query', required: false, schema: { enum: ['en', 'tr'] } },
+      { name: 'paper', in: 'query', required: false, schema: { enum: ['A4', 'Letter'] } },
+    ],
+    responses: {
+      '200': {
+        description: 'PDF file',
+        content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+      },
+      ...ERRORS,
+    },
+  };
   const aggregate: [string, Json] = [
     `/${o.name}/_aggregate`,
     {
@@ -405,6 +454,8 @@ function objectPaths(o: ObjectDef): [string, Json][] {
     aggregate,
     deleted,
     ...repeatPaths(o, label, tag),
+    ...importPaths(o, label),
+    ...filePaths(o, name, label, tag),
     ...trees,
     restore,
     [
@@ -415,7 +466,7 @@ function objectPaths(o: ObjectDef): [string, Json][] {
           tags: tag,
           summary: `List ${label} records`,
           description: QUERY_SYNTAX,
-          parameters: listParams(o),
+          parameters: [...listParams(o), ...EXPORT_PARAMS],
           responses: {
             '200': json({
               type: 'object',
@@ -510,27 +561,27 @@ function objectPaths(o: ObjectDef): [string, Json][] {
     [
       `/${o.name}/{id}/pdf`,
       {
-        get: {
-          operationId: `pdf_${o.name}`,
-          tags: tag,
-          summary: `A ${label} record as PDF`,
-          description:
-            'The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.',
-          parameters: [
-            ID_PARAM,
-            { name: 'lang', in: 'query', required: false, schema: { enum: ['en', 'tr'] } },
-            { name: 'paper', in: 'query', required: false, schema: { enum: ['A4', 'Letter'] } },
-          ],
-          responses: {
-            '200': {
-              description: 'PDF file',
-              content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
-            },
-            ...ERRORS,
-          },
-        },
+        get: pdf,
       },
     ],
+    ...(prints.length
+      ? ([
+          [
+            `/${o.name}/{id}/pdf/{view}`,
+            {
+              get: {
+                ...pdf,
+                operationId: `pdf_${o.name}_view`,
+                summary: `A ${label} record as PDF in a print view`,
+                parameters: [
+                  { name: 'view', in: 'path', required: true, schema: { enum: prints } },
+                  ...(pdf['parameters'] as Json[]),
+                ],
+              },
+            },
+          ],
+        ] as [string, Json][])
+      : []),
     ...workflowPaths(o, name, label, tag),
     ...commentPaths(o, label, tag),
     ...assignmentPaths(o, label, tag),
@@ -653,32 +704,64 @@ function assignmentPaths(o: ObjectDef, label: string, tag: string[]): [string, J
   ];
 }
 
-/** The rhythm of a record (faz-23/03), on objects with `repeat: true`. */
-function repeatPaths(o: ObjectDef, label: string, tag: string[]): [string, Json][] {
-  if (!o.repeat) return [];
-  const day = { type: 'string', format: 'date' };
-  const input = {
-    every: { enum: [...REPEAT_EVERY] },
-    step: { type: 'integer', minimum: 1, maximum: 99, default: 1 },
-    next_on: { ...day, description: 'the day of the next copy, after today' },
-    ends_on: { type: ['string', 'null'], format: 'date', description: 'no copy after this day' },
-    skip: { type: 'array', items: { type: 'string' }, description: 'fields that start empty' },
-  };
-  const repeat = {
-    type: 'object',
-    properties: {
-      id: { type: 'string', format: 'uuid' },
-      object: { type: 'string' },
-      record_id: { type: 'string', format: 'uuid' },
-      title: { type: 'string' },
-      ...input,
-      starts_on: { ...day, description: 'the first day of the rhythm' },
-      by: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } },
-      last_id: { type: ['string', 'null'], format: 'uuid', description: 'the last copy made' },
-      problem: { type: ['string', 'null'], description: 'why the copy that is due was not made' },
-    },
-  };
+/** Imports from a file (D-106, D-262). */
+function importPaths(o: ObjectDef, label: string): [string, Json][] {
+  const flag = (name: string, description: string, schema: Json = { type: 'string' }): Json => ({
+    name,
+    in: 'query',
+    description,
+    schema,
+  });
+  const file = { schema: { type: 'string', format: 'binary' } };
   return [
+    [
+      `/${o.name}/_import`,
+      {
+        post: {
+          operationId: `import_${o.name}`,
+          tags: [o.name],
+          summary: `Create or change ${label} records from CSV or Excel: all rows or none`,
+          description:
+            'The body is the file. A row with a mistake is listed in `issues` with its line and nothing is written; `ok` says whether it was. As JSON the columns and the texts of options can be chosen.',
+          parameters: [
+            flag('dry_run', 'true: check only, write nothing', { enum: ['true', 'false'] }),
+            flag('upsert', 'a unique field: rows with a known value change that record'),
+            flag('file', 'the name of the file, for the list of imports'),
+            flag('sheet', 'the sheet of an Excel file; the first one unless given'),
+          ],
+          requestBody: {
+            required: true,
+            content: {
+              'text/csv': { schema: { type: 'string' } },
+              [XLSX_TYPE]: file,
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    csv: { type: 'string' },
+                    xlsx: { type: 'string', description: 'the file in base64, in place of csv' },
+                    columns: {
+                      type: 'object',
+                      description: 'column header to field name, null leaves it out',
+                      additionalProperties: { type: ['string', 'null'] },
+                    },
+                    values: {
+                      type: 'object',
+                      description: 'field name to { text in the file: option }',
+                      additionalProperties: {
+                        type: 'object',
+                        additionalProperties: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: { '200': json(dataOf('ImportResult')), ...ERRORS },
+        },
+      },
+    ],
     [
       `/${o.name}/_imports`,
       {
@@ -709,6 +792,98 @@ function repeatPaths(o: ObjectDef, label: string, tag: string[]): [string, Json]
         },
       },
     ],
+  ];
+}
+
+/** Files of a record: upload, download and removal per attachment field. */
+function filePaths(o: ObjectDef, name: string, label: string, tag: string[]): [string, Json][] {
+  const fields = o.fields.filter((f) => f.type === 'attachment');
+  if (!fields.length) return [];
+  const field: Json = {
+    name: 'field',
+    in: 'path',
+    required: true,
+    schema: { enum: fields.map((f) => f.name) },
+  };
+  const bytes = { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } };
+  const get = (id: string, summary: string): Json => ({
+    operationId: id,
+    tags: tag,
+    summary,
+    responses: { '200': { description: 'The file', content: bytes }, ...ERRORS },
+  });
+  const remove = (id: string, summary: string): Json => ({
+    operationId: id,
+    tags: tag,
+    summary,
+    responses: { '200': json(dataOf(name)), ...ERRORS },
+  });
+  return [
+    [
+      `/${o.name}/{id}/files/{field}`,
+      {
+        parameters: [ID_PARAM, field],
+        post: {
+          operationId: `upload_${o.name}_file`,
+          tags: tag,
+          summary: `Put a file on a ${label} record`,
+          description:
+            'The body is the file, `content-type` its type. A field for one file replaces it, one with `multiple` adds it.',
+          parameters: [{ name: 'name', in: 'query', required: true, schema: { type: 'string' } }],
+          requestBody: { required: true, content: bytes },
+          responses: { '201': json(dataOf(name)), ...ERRORS },
+        },
+        get: get(`download_${o.name}_file`, 'The file of a field for one file'),
+        delete: remove(`remove_${o.name}_file`, 'Take the file of a field for one file away'),
+      },
+    ],
+    [
+      `/${o.name}/{id}/files/{field}/{file}`,
+      {
+        parameters: [
+          ID_PARAM,
+          field,
+          {
+            name: 'file',
+            in: 'path',
+            required: true,
+            description: 'the id of the file, from the value of the field',
+            schema: { type: 'string' },
+          },
+        ],
+        get: get(`download_${o.name}_file_of_many`, 'One of the files of a field'),
+        delete: remove(`remove_${o.name}_file_of_many`, 'Take one of the files away'),
+      },
+    ],
+  ];
+}
+
+/** The rhythm of a record (faz-23/03), on objects with `repeat: true`. */
+function repeatPaths(o: ObjectDef, label: string, tag: string[]): [string, Json][] {
+  if (!o.repeat) return [];
+  const day = { type: 'string', format: 'date' };
+  const input = {
+    every: { enum: [...REPEAT_EVERY] },
+    step: { type: 'integer', minimum: 1, maximum: 99, default: 1 },
+    next_on: { ...day, description: 'the day of the next copy, after today' },
+    ends_on: { type: ['string', 'null'], format: 'date', description: 'no copy after this day' },
+    skip: { type: 'array', items: { type: 'string' }, description: 'fields that start empty' },
+  };
+  const repeat = {
+    type: 'object',
+    properties: {
+      id: { type: 'string', format: 'uuid' },
+      object: { type: 'string' },
+      record_id: { type: 'string', format: 'uuid' },
+      title: { type: 'string' },
+      ...input,
+      starts_on: { ...day, description: 'the first day of the rhythm' },
+      by: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } },
+      last_id: { type: ['string', 'null'], format: 'uuid', description: 'the last copy made' },
+      problem: { type: ['string', 'null'], description: 'why the copy that is due was not made' },
+    },
+  };
+  return [
     [
       `/${o.name}/_repeats`,
       {
@@ -1113,6 +1288,13 @@ const AUTH_PATHS: Json = {
       tags: ['auth'],
       summary: 'The current user, tenant and roles',
       responses: { '200': json({ type: 'object' }), '401': ERRORS['401'] },
+    },
+    patch: {
+      operationId: 'set_my_language',
+      tags: ['auth'],
+      summary: 'Choose the language of the screens and emails; null: the one of the app',
+      requestBody: bodyOf({ lang: { type: ['string', 'null'] } }, ['lang']),
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
     },
   },
   '/_auth/members': {
@@ -2215,6 +2397,72 @@ const NOTIFICATION_PATHS: Json = {
 };
 
 /** Saved list filters (D-053): yours plus the shared ones of the tenant. */
+const REPORT_PATHS: Json = {
+  '/_reports/{object}/{view}': {
+    get: {
+      operationId: 'run_report',
+      tags: ['reports'],
+      summary: 'A report view of the app, over the rows the caller may read',
+      description:
+        'Filters like on a list; one on the same field replaces the filter of the view. `format=xlsx` answers with an Excel file when the host makes them.',
+      parameters: [
+        ...['object', 'view'].map((name) => ({
+          name,
+          in: 'path',
+          required: true,
+          schema: { type: 'string' },
+        })),
+        { name: 'format', in: 'query', schema: { enum: ['xlsx'] } },
+        { name: 'lang', in: 'query', description: 'With format', schema: { enum: ['en', 'tr'] } },
+      ],
+      responses: {
+        '200': {
+          description: 'OK',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  data: {
+                    type: 'object',
+                    properties: {
+                      groups: { type: 'array', items: { type: 'object' } },
+                      measures: { type: 'array', items: { type: 'object' } },
+                      filter: { type: 'string', description: 'the filter applied' },
+                      rows: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            keys: {
+                              type: 'array',
+                              description: 'one per group; dates as their first day',
+                              items: { type: ['string', 'null'] },
+                            },
+                            values: {
+                              type: 'array',
+                              description: 'one per measure; decimals as text',
+                              items: { type: ['number', 'string', 'null'] },
+                            },
+                          },
+                        },
+                      },
+                      totals: { type: 'array', items: { type: ['number', 'string', 'null'] } },
+                      truncated: { type: 'boolean', description: 'more groups exist than shown' },
+                    },
+                  },
+                },
+              },
+            },
+            [XLSX_TYPE]: { schema: { type: 'string', format: 'binary' } },
+          },
+        },
+        ...ERRORS,
+      },
+    },
+  },
+};
+
 const VIEW_PATHS: Json = {
   '/_views/filters': {
     get: {
@@ -2360,6 +2608,28 @@ export function toOpenApi(model: SpecModel): Json {
         user: { type: 'object' },
         tenant: { type: 'object' },
         roles: { type: 'array', items: { type: 'string' } },
+      },
+    },
+    ImportResult: {
+      type: 'object',
+      properties: {
+        ok: { type: 'boolean' },
+        dryRun: { type: 'boolean' },
+        rows: { type: 'integer' },
+        inserted: { type: 'integer' },
+        updated: { type: 'integer' },
+        columns: { type: 'array', items: { type: 'object' }, description: 'header and its field' },
+        unmatched: {
+          type: 'array',
+          description: 'texts that are no option of a select field, for `values`',
+          items: {
+            type: 'object',
+            properties: { field: { type: 'string' }, value: { type: 'string' } },
+          },
+        },
+        issues: { type: 'array', items: { type: 'object' }, description: 'line, field, message' },
+        id: { type: 'string', description: 'the entry in the list of imports' },
+        text: { type: 'string', description: 'the same in words' },
       },
     },
     TransitionOption: {
@@ -2592,6 +2862,25 @@ export function toOpenApi(model: SpecModel): Json {
         responses: { '200': json({ type: 'object' }), '401': ERRORS['401'] },
       },
     },
+    '/_health': {
+      get: {
+        operationId: 'health',
+        summary: 'Whether the server and its database answer (public)',
+        security: [],
+        responses: {
+          '200': json({
+            type: 'object',
+            properties: {
+              status: { enum: ['ok', 'down'] },
+              app: { type: 'string' },
+              version: { type: 'string' },
+              objects: { type: 'integer' },
+            },
+          }),
+          '503': { description: 'The database does not answer' },
+        },
+      },
+    },
     '/_brand': {
       get: {
         operationId: 'get_brand',
@@ -2625,7 +2914,13 @@ export function toOpenApi(model: SpecModel): Json {
   };
   Object.assign(paths, AUTH_PATHS, VIEW_PATHS, NOTIFICATION_PATHS);
   if (model.app.forms) Object.assign(paths, FORM_PATHS);
-  for (const o of objects) for (const [k, v] of objectPaths(o)) paths[k] = v;
+  const named = (type: string, object?: string) =>
+    (model.views ?? [])
+      .filter((v) => v.type === type && (object === undefined || v.object === object))
+      .map((v) => v.name);
+  if (named('report').length) Object.assign(paths, REPORT_PATHS);
+  for (const o of objects)
+    for (const [k, v] of objectPaths(o, named('print', o.name))) paths[k] = v;
   return {
     openapi: '3.1.0',
     info: {

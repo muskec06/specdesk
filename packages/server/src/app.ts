@@ -88,6 +88,7 @@ import {
   APP_COMPONENTS,
   PACKAGE_ASSETS,
   SESSION_COOKIE,
+  XLSX_TYPE,
 } from './constants.js';
 import {
   ICON_PATH,
@@ -272,7 +273,7 @@ function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
 
 /** A Fastify app serving one app spec as a REST API (D-032). */
 /** The file of an import, alone or with the fields and options chosen for its columns and cells. */
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const XLSX = XLSX_TYPE;
 /** Makes the Excel file of a report with the rights of `ctx`. */
 export type ReportFile = (
   db: Db,

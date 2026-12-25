@@ -3,7 +3,8 @@
  * Texts of the studio (faz-23/01, D-247): only who builds the app loads them, with the studio.
  * Files of the studio take `t` from here; it knows the app's texts too.
  */
-import { MESSAGES as APP, fill, type Lang, type MessageKey as AppKey } from './i18n.js';
+import { t as more, type MoreKey } from './i18n-more.js';
+import { fill, type Lang, type MessageKey as AppKey } from './i18n.js';
 
 const en = {
   'studio.missingLang': 'No English text yet',
@@ -211,6 +212,7 @@ const en = {
   'studio.menu': 'Menu',
   'studio.theme': 'Theme',
   'studio.appSettings': 'App settings',
+  'studio.accountTarget': 'User (who signs in)',
   'studio.appLabel': 'App name',
   'studio.app.description': 'Description',
   'studio.app.roles': 'Roles (a, b)',
@@ -448,7 +450,7 @@ const en = {
 };
 
 export type StudioKey = keyof typeof en;
-export type MessageKey = AppKey | StudioKey;
+export type MessageKey = AppKey | MoreKey | StudioKey;
 
 const tr: Record<StudioKey, string> = {
   'studio.missingLang': 'Türkçe metni yok',
@@ -658,6 +660,7 @@ const tr: Record<StudioKey, string> = {
   'studio.menu': 'Menü',
   'studio.theme': 'Tema',
   'studio.appSettings': 'Uygulama ayarları',
+  'studio.accountTarget': 'Kullanıcı (giriş yapan kişi)',
   'studio.appLabel': 'Uygulama adı',
   'studio.app.description': 'Açıklama',
   'studio.app.roles': 'Roller (a, b)',
@@ -903,5 +906,6 @@ export function t(
   vars: Record<string, string | number> = {},
 ): string {
   const own: Partial<Record<string, string>> = STUDIO_MESSAGES[lang];
-  return fill(own[key] ?? APP[lang][key as AppKey], vars);
+  const text = own[key];
+  return text === undefined ? more(key as AppKey | MoreKey, lang, vars) : fill(text, vars);
 }

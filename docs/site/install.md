@@ -30,6 +30,8 @@ pnpm --filter @specdesk/ui build:app
 pnpm specdesk --version
 ```
 
+`pnpm specdesk` works in the folder of the clone; from another folder write
+`pnpm -s -C <clone> specdesk <command>` with full paths to your app.
 In this guide `specdesk <command>` means `pnpm specdesk <command>` when you work from
 source. Try the example app on PGlite:
 

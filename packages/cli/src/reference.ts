@@ -32,6 +32,31 @@ const GENERATED = (source: string) =>
 const block = (text: string, lang = 'text') => `\`\`\`${lang}\n${text.trimEnd()}\n\`\`\``;
 const cell = (s: string) => s.replace(/([|<>])/g, '\\$1').replace(/\n/g, ' ');
 
+/** Checked by hand against the purchasing example (faz-27/03). */
+const API_EXAMPLE = [
+  '```sh',
+  'API=http://localhost:3000/api/v1',
+  'TOKEN=$(curl -s $API/_auth/login \\',
+  `  --json '{"email": "ann@example.com", "password": "..."}' | jq -r .data.token)`,
+  `alias api='curl -s -g -H "authorization: Bearer '$TOKEN'"'`,
+  '',
+  '# create, read, change (a change names the version it was made on), delete',
+  `api $API/item --json '{"item_code": "BOLT-8", "item_name": "Bolt M8"}'`,
+  'api $API/item/<id>',
+  `api -X PATCH $API/item/<id> --json '{"version": 1, "item_name": "Bolt M8, steel"}'`,
+  'api -X DELETE $API/item/<id>',
+  '',
+  '# filter, search, sort, page; the same as a file',
+  "api $API'/purchase_order?status=approved&grand_total[gte]=1000&sort=-order_date&limit=20'",
+  "api $API'/supplier?q=acme'",
+  "api $API'/supplier?format=csv' > suppliers.csv",
+  '```',
+  '',
+  'A change with an old version answers 409, without one 428; the header `If-Match: "1"` does the same ' +
+    'as `version`. Filters are `field=value` or `field[op]=value` with ne, gt, gte, lt, lte, in, like, null; ' +
+    '`has` for fields with several options.',
+].join('\n');
+
 /** Names of the code families, in the order of the agent guide. */
 const FAMILIES: Record<string, string> = {
   SD: 'Spec',
@@ -176,8 +201,11 @@ async function apiPage(): Promise<string> {
     GENERATED('specdesk openapi examples/purchasing'),
     'Every app gets the same routes for each object; `specdesk openapi <app-dir>` prints the ' +
       'full OpenAPI 3.1 document with request and response schemas. Requests carry a token ' +
-      '(`Authorization: Bearer <token>`) or the session cookie; `/_auth/login` and ' +
-      '`/_health` need neither. Errors are `{"errors": [{"field", "code", "message"}]}`.',
+      '(`Authorization: Bearer <token>`) or the session cookie; those who sign in, `/api/v1/_health`, ' +
+      '`/api/v1/_brand` and the [public forms](forms.md) (`/api/v1/_forms/<name>`) need neither. Errors ' +
+      'are `{"errors": [{"target", "code", "message", "hint"}]}`; `target` is the field or parameter.',
+    '## In short',
+    API_EXAMPLE,
     '## Platform routes',
     [...head, ...platform].join('\n'),
     '## Object routes (example: the purchasing app)',

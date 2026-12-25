@@ -10,3 +10,6 @@ export const APP_ASSETS = '/_app-assets';
 export const PACKAGE_ASSETS = '/_pkg-assets';
 /** The app's bundled component views (faz-12/04c, D-153). */
 export const APP_COMPONENTS = '/_app-components';
+
+/** Media type of Excel files. */
+export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

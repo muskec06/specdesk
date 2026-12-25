@@ -245,7 +245,7 @@ export async function scaffoldSheets(
       ...lines,
       `wrote ${wrote.join(', ')}`,
       r.stdout,
-      'rows, after db apply:',
+      'rows, after db apply (each with --pglite <path> or DATABASE_URL):',
       ...found.map(({ object, source: { file, sheet } }) => {
         const more = sheet === undefined ? '' : ` --sheet ${arg(sheet)}`;
         return `  specdesk data import ${arg(dir)} ${object.name} ${arg(files[file]!)}${more} --user <email>`;

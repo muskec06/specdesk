@@ -66,6 +66,45 @@
         }
       }
     },
+    "/_health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Whether the server and its database answer (public)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "enum": [
+                        "ok",
+                        "down"
+                      ]
+                    },
+                    "app": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "objects": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database does not answer"
+          }
+        }
+      }
+    },
     "/_brand": {
       "get": {
         "operationId": "get_brand",
@@ -323,6 +362,61 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "set_my_language",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Choose the language of the screens and emails; null: the one of the app",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "lang"
+                ],
+                "properties": {
+                  "lang": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
           }
         }
       }
@@ -5127,6 +5221,153 @@
         }
       }
     },
+    "/_reports/{object}/{view}": {
+      "get": {
+        "operationId": "run_report",
+        "tags": [
+          "reports"
+        ],
+        "summary": "A report view of the app, over the rows the caller may read",
+        "description": "Filters like on a list; one on the same field replaces the filter of the view. `format=xlsx` answers with an Excel file when the host makes them.",
+        "parameters": [
+          {
+            "name": "object",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "xlsx"
+              ]
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "With format",
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "groups": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "measures": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "filter": {
+                          "type": "string",
+                          "description": "the filter applied"
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "keys": {
+                                "type": "array",
+                                "description": "one per group; dates as their first day",
+                                "items": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "values": {
+                                "type": "array",
+                                "description": "one per measure; decimals as text",
+                                "items": {
+                                  "type": [
+                                    "number",
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "totals": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "number",
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "truncated": {
+                          "type": "boolean",
+                          "description": "more groups exist than shown"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/contact/_aggregate": {
       "get": {
         "operationId": "aggregate_contact",
@@ -5534,6 +5775,231 @@
         }
       }
     },
+    "/contact/_import": {
+      "post": {
+        "operationId": "import_contact",
+        "tags": [
+          "contact"
+        ],
+        "summary": "Create or change Contact records from CSV or Excel: all rows or none",
+        "description": "The body is the file. A row with a mistake is listed in `issues` with its line and nothing is written; `ok` says whether it was. As JSON the columns and the texts of options can be chosen.",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true: check only, write nothing",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "upsert",
+            "in": "query",
+            "description": "a unique field: rows with a known value change that record",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "description": "the name of the file, for the list of imports",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
+            "in": "query",
+            "description": "the sheet of an Excel file; the first one unless given",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "csv": {
+                    "type": "string"
+                  },
+                  "xlsx": {
+                    "type": "string",
+                    "description": "the file in base64, in place of csv"
+                  },
+                  "columns": {
+                    "type": "object",
+                    "description": "column header to field name, null leaves it out",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "values": {
+                    "type": "object",
+                    "description": "field name to { text in the file: option }",
+                    "additionalProperties": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImportResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/contact/_imports": {
+      "get": {
+        "operationId": "list_contact_imports",
+        "tags": [
+          "contact"
+        ],
+        "summary": "The latest imports, for who may create records",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/contact/_imports/{id}/_undo": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "undo_contact_import",
+        "tags": [
+          "contact"
+        ],
+        "summary": "Take an import back while nobody changed its records: all or nothing",
+        "responses": {
+          "200": {
+            "description": "{ ok, deleted, reset, problems: [{ id, title, code, message }] }",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Taken back before (DA021)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/contact/{id}/_restore": {
       "parameters": [
         {
@@ -5746,6 +6212,49 @@
             "description": "Equals; also supplier[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Every matching row as a file instead of a page; the parameters below go with it",
+            "schema": {
+              "enum": [
+                "csv",
+                "json",
+                "xlsx"
+              ]
+            }
+          },
+          {
+            "name": "columns",
+            "in": "query",
+            "description": "With format: comma-separated fields, in this order",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "headers",
+            "in": "query",
+            "description": "With format: column headers by label or by field name",
+            "schema": {
+              "enum": [
+                "labels",
+                "names"
+              ],
+              "default": "labels"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "With format: the language",
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
             }
           }
         ],
@@ -6134,7 +6643,7 @@
           "contact"
         ],
         "summary": "A Contact record as PDF",
-        "description": "The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.",
+        "description": "The first print view as PDF, else all fields. Read permission of the record; served when the host renders PDFs.",
         "parameters": [
           {
             "name": "id",
@@ -7225,6 +7734,504 @@
         }
       }
     },
+    "/item/_import": {
+      "post": {
+        "operationId": "import_item",
+        "tags": [
+          "item"
+        ],
+        "summary": "Create or change Item records from CSV or Excel: all rows or none",
+        "description": "The body is the file. A row with a mistake is listed in `issues` with its line and nothing is written; `ok` says whether it was. As JSON the columns and the texts of options can be chosen.",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true: check only, write nothing",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "upsert",
+            "in": "query",
+            "description": "a unique field: rows with a known value change that record",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "description": "the name of the file, for the list of imports",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
+            "in": "query",
+            "description": "the sheet of an Excel file; the first one unless given",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "csv": {
+                    "type": "string"
+                  },
+                  "xlsx": {
+                    "type": "string",
+                    "description": "the file in base64, in place of csv"
+                  },
+                  "columns": {
+                    "type": "object",
+                    "description": "column header to field name, null leaves it out",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "values": {
+                    "type": "object",
+                    "description": "field name to { text in the file: option }",
+                    "additionalProperties": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImportResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/item/_imports": {
+      "get": {
+        "operationId": "list_item_imports",
+        "tags": [
+          "item"
+        ],
+        "summary": "The latest imports, for who may create records",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/item/_imports/{id}/_undo": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "undo_item_import",
+        "tags": [
+          "item"
+        ],
+        "summary": "Take an import back while nobody changed its records: all or nothing",
+        "responses": {
+          "200": {
+            "description": "{ ok, deleted, reset, problems: [{ id, title, code, message }] }",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Taken back before (DA021)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/item/{id}/files/{field}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "field",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "enum": [
+              "image"
+            ]
+          }
+        }
+      ],
+      "post": {
+        "operationId": "upload_item_file",
+        "tags": [
+          "item"
+        ],
+        "summary": "Put a file on a Item record",
+        "description": "The body is the file, `content-type` its type. A field for one file replaces it, one with `multiple` adds it.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Item"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "get": {
+        "operationId": "download_item_file",
+        "tags": [
+          "item"
+        ],
+        "summary": "The file of a field for one file",
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_item_file",
+        "tags": [
+          "item"
+        ],
+        "summary": "Take the file of a field for one file away",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Item"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/item/{id}/files/{field}/{file}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "field",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "enum": [
+              "image"
+            ]
+          }
+        },
+        {
+          "name": "file",
+          "in": "path",
+          "required": true,
+          "description": "the id of the file, from the value of the field",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "download_item_file_of_many",
+        "tags": [
+          "item"
+        ],
+        "summary": "One of the files of a field",
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_item_file_of_many",
+        "tags": [
+          "item"
+        ],
+        "summary": "Take one of the files away",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Item"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/item/{id}/_restore": {
       "parameters": [
         {
@@ -7445,6 +8452,49 @@
             "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Every matching row as a file instead of a page; the parameters below go with it",
+            "schema": {
+              "enum": [
+                "csv",
+                "json",
+                "xlsx"
+              ]
+            }
+          },
+          {
+            "name": "columns",
+            "in": "query",
+            "description": "With format: comma-separated fields, in this order",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "headers",
+            "in": "query",
+            "description": "With format: column headers by label or by field name",
+            "schema": {
+              "enum": [
+                "labels",
+                "names"
+              ],
+              "default": "labels"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "With format: the language",
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
             }
           }
         ],
@@ -7833,7 +8883,7 @@
           "item"
         ],
         "summary": "A Item record as PDF",
-        "description": "The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.",
+        "description": "The first print view as PDF, else all fields. Read permission of the record; served when the host renders PDFs.",
         "parameters": [
           {
             "name": "id",
@@ -9020,6 +10070,231 @@
         }
       }
     },
+    "/purchase_order/_import": {
+      "post": {
+        "operationId": "import_purchase_order",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "Create or change Purchase Order records from CSV or Excel: all rows or none",
+        "description": "The body is the file. A row with a mistake is listed in `issues` with its line and nothing is written; `ok` says whether it was. As JSON the columns and the texts of options can be chosen.",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true: check only, write nothing",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "upsert",
+            "in": "query",
+            "description": "a unique field: rows with a known value change that record",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "description": "the name of the file, for the list of imports",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
+            "in": "query",
+            "description": "the sheet of an Excel file; the first one unless given",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "csv": {
+                    "type": "string"
+                  },
+                  "xlsx": {
+                    "type": "string",
+                    "description": "the file in base64, in place of csv"
+                  },
+                  "columns": {
+                    "type": "object",
+                    "description": "column header to field name, null leaves it out",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "values": {
+                    "type": "object",
+                    "description": "field name to { text in the file: option }",
+                    "additionalProperties": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImportResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_order/_imports": {
+      "get": {
+        "operationId": "list_purchase_order_imports",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "The latest imports, for who may create records",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_order/_imports/{id}/_undo": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "undo_purchase_order_import",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "Take an import back while nobody changed its records: all or nothing",
+        "responses": {
+          "200": {
+            "description": "{ ok, deleted, reset, problems: [{ id, title, code, message }] }",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Taken back before (DA021)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/purchase_order/{id}/_restore": {
       "parameters": [
         {
@@ -9288,6 +10563,49 @@
             "description": "Equals; also notes[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Every matching row as a file instead of a page; the parameters below go with it",
+            "schema": {
+              "enum": [
+                "csv",
+                "json",
+                "xlsx"
+              ]
+            }
+          },
+          {
+            "name": "columns",
+            "in": "query",
+            "description": "With format: comma-separated fields, in this order",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "headers",
+            "in": "query",
+            "description": "With format: column headers by label or by field name",
+            "schema": {
+              "enum": [
+                "labels",
+                "names"
+              ],
+              "default": "labels"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "With format: the language",
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
             }
           }
         ],
@@ -9676,8 +10994,89 @@
           "purchase_order"
         ],
         "summary": "A Purchase Order record as PDF",
-        "description": "The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.",
+        "description": "The first print view as PDF, else all fields. Read permission of the record; served when the host renders PDFs.",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
+            }
+          },
+          {
+            "name": "paper",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "A4",
+                "Letter"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_order/{id}/pdf/{view}": {
+      "get": {
+        "operationId": "pdf_purchase_order_view",
+        "tags": [
+          "purchase_order"
+        ],
+        "summary": "A Purchase Order record as PDF in a print view",
+        "description": "The first print view as PDF, else all fields. Read permission of the record; served when the host renders PDFs.",
+        "parameters": [
+          {
+            "name": "view",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "order_print"
+              ]
+            }
+          },
           {
             "name": "id",
             "in": "path",
@@ -11037,99 +12436,6 @@
         }
       }
     },
-    "/purchase_request/_imports": {
-      "get": {
-        "operationId": "list_purchase_request_imports",
-        "tags": [
-          "purchase_request"
-        ],
-        "summary": "The latest imports, for who may create records",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/Unprocessable"
-          }
-        }
-      }
-    },
-    "/purchase_request/_imports/{id}/_undo": {
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      ],
-      "post": {
-        "operationId": "undo_purchase_request_import",
-        "tags": [
-          "purchase_request"
-        ],
-        "summary": "Take an import back while nobody changed its records: all or nothing",
-        "responses": {
-          "200": {
-            "description": "{ ok, deleted, reset, problems: [{ id, title, code, message }] }",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "409": {
-            "description": "Taken back before (DA021)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Errors"
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Unprocessable"
-          }
-        }
-      }
-    },
     "/purchase_request/_repeats": {
       "get": {
         "operationId": "repeats_purchase_request",
@@ -11593,6 +12899,504 @@
         }
       }
     },
+    "/purchase_request/_import": {
+      "post": {
+        "operationId": "import_purchase_request",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Create or change Purchase Request records from CSV or Excel: all rows or none",
+        "description": "The body is the file. A row with a mistake is listed in `issues` with its line and nothing is written; `ok` says whether it was. As JSON the columns and the texts of options can be chosen.",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true: check only, write nothing",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "upsert",
+            "in": "query",
+            "description": "a unique field: rows with a known value change that record",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "description": "the name of the file, for the list of imports",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
+            "in": "query",
+            "description": "the sheet of an Excel file; the first one unless given",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "csv": {
+                    "type": "string"
+                  },
+                  "xlsx": {
+                    "type": "string",
+                    "description": "the file in base64, in place of csv"
+                  },
+                  "columns": {
+                    "type": "object",
+                    "description": "column header to field name, null leaves it out",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "values": {
+                    "type": "object",
+                    "description": "field name to { text in the file: option }",
+                    "additionalProperties": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImportResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request/_imports": {
+      "get": {
+        "operationId": "list_purchase_request_imports",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "The latest imports, for who may create records",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request/_imports/{id}/_undo": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "undo_purchase_request_import",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Take an import back while nobody changed its records: all or nothing",
+        "responses": {
+          "200": {
+            "description": "{ ok, deleted, reset, problems: [{ id, title, code, message }] }",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Taken back before (DA021)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request/{id}/files/{field}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "field",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "enum": [
+              "attachments"
+            ]
+          }
+        }
+      ],
+      "post": {
+        "operationId": "upload_purchase_request_file",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Put a file on a Purchase Request record",
+        "description": "The body is the file, `content-type` its type. A field for one file replaces it, one with `multiple` adds it.",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseRequest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "get": {
+        "operationId": "download_purchase_request_file",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "The file of a field for one file",
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_purchase_request_file",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Take the file of a field for one file away",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseRequest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request/{id}/files/{field}/{file}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "field",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "enum": [
+              "attachments"
+            ]
+          }
+        },
+        {
+          "name": "file",
+          "in": "path",
+          "required": true,
+          "description": "the id of the file, from the value of the field",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "download_purchase_request_file_of_many",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "One of the files of a field",
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "remove_purchase_request_file_of_many",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Take one of the files away",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseRequest"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/purchase_request/{id}/_restore": {
       "parameters": [
         {
@@ -11805,6 +13609,49 @@
             "description": "Equals; also estimated_total[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Every matching row as a file instead of a page; the parameters below go with it",
+            "schema": {
+              "enum": [
+                "csv",
+                "json",
+                "xlsx"
+              ]
+            }
+          },
+          {
+            "name": "columns",
+            "in": "query",
+            "description": "With format: comma-separated fields, in this order",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "headers",
+            "in": "query",
+            "description": "With format: column headers by label or by field name",
+            "schema": {
+              "enum": [
+                "labels",
+                "names"
+              ],
+              "default": "labels"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "With format: the language",
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
             }
           }
         ],
@@ -12193,7 +14040,7 @@
           "purchase_request"
         ],
         "summary": "A Purchase Request record as PDF",
-        "description": "The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.",
+        "description": "The first print view as PDF, else all fields. Read permission of the record; served when the host renders PDFs.",
         "parameters": [
           {
             "name": "id",
@@ -13479,6 +15326,231 @@
         }
       }
     },
+    "/supplier/_import": {
+      "post": {
+        "operationId": "import_supplier",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "Create or change Supplier records from CSV or Excel: all rows or none",
+        "description": "The body is the file. A row with a mistake is listed in `issues` with its line and nothing is written; `ok` says whether it was. As JSON the columns and the texts of options can be chosen.",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "description": "true: check only, write nothing",
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "upsert",
+            "in": "query",
+            "description": "a unique field: rows with a known value change that record",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "description": "the name of the file, for the list of imports",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
+            "in": "query",
+            "description": "the sheet of an Excel file; the first one unless given",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "csv": {
+                    "type": "string"
+                  },
+                  "xlsx": {
+                    "type": "string",
+                    "description": "the file in base64, in place of csv"
+                  },
+                  "columns": {
+                    "type": "object",
+                    "description": "column header to field name, null leaves it out",
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "values": {
+                    "type": "object",
+                    "description": "field name to { text in the file: option }",
+                    "additionalProperties": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImportResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/supplier/_imports": {
+      "get": {
+        "operationId": "list_supplier_imports",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "The latest imports, for who may create records",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/supplier/_imports/{id}/_undo": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "undo_supplier_import",
+        "tags": [
+          "supplier"
+        ],
+        "summary": "Take an import back while nobody changed its records: all or nothing",
+        "responses": {
+          "200": {
+            "description": "{ ok, deleted, reset, problems: [{ id, title, code, message }] }",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Taken back before (DA021)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/supplier/{id}/_restore": {
       "parameters": [
         {
@@ -13707,6 +15779,49 @@
             "description": "Equals; also active[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "Every matching row as a file instead of a page; the parameters below go with it",
+            "schema": {
+              "enum": [
+                "csv",
+                "json",
+                "xlsx"
+              ]
+            }
+          },
+          {
+            "name": "columns",
+            "in": "query",
+            "description": "With format: comma-separated fields, in this order",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "headers",
+            "in": "query",
+            "description": "With format: column headers by label or by field name",
+            "schema": {
+              "enum": [
+                "labels",
+                "names"
+              ],
+              "default": "labels"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "With format: the language",
+            "schema": {
+              "enum": [
+                "en",
+                "tr"
+              ]
             }
           }
         ],
@@ -14095,7 +16210,7 @@
           "supplier"
         ],
         "summary": "A Supplier record as PDF",
-        "description": "The print format as PDF; /pdf/<view> picks a print view (default: the first one, else all fields). Read permission of the record; served when the host renders PDFs.",
+        "description": "The first print view as PDF, else all fields. Read permission of the record; served when the host renders PDFs.",
         "parameters": [
           {
             "name": "id",
@@ -14822,6 +16937,63 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ImportResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "inserted": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "integer"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "header and its field"
+          },
+          "unmatched": {
+            "type": "array",
+            "description": "texts that are no option of a select field, for `values`",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "line, field, message"
+          },
+          "id": {
+            "type": "string",
+            "description": "the entry in the list of imports"
+          },
+          "text": {
+            "type": "string",
+            "description": "the same in words"
           }
         }
       },

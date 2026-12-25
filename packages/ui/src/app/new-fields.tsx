@@ -100,7 +100,7 @@ export function NewFields({
               <optgroup label={studioName('type', 'link', lang)}>
                 {targets.map((x) => (
                   <option key={x} value={`link:${x}`}>
-                    → {objectName(x)}
+                    → {x === 'user' ? t('studio.accountTarget', lang) : objectName(x)}
                   </option>
                 ))}
               </optgroup>

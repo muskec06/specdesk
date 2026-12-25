@@ -2,13 +2,36 @@
 
 <!-- Generated from specdesk openapi examples/purchasing by packages/cli/src/reference.ts; do not edit. -->
 
-Every app gets the same routes for each object; `specdesk openapi <app-dir>` prints the full OpenAPI 3.1 document with request and response schemas. Requests carry a token (`Authorization: Bearer <token>`) or the session cookie; `/_auth/login` and `/_health` need neither. Errors are `{"errors": [{"field", "code", "message"}]}`.
+Every app gets the same routes for each object; `specdesk openapi <app-dir>` prints the full OpenAPI 3.1 document with request and response schemas. Requests carry a token (`Authorization: Bearer <token>`) or the session cookie; those who sign in, `/api/v1/_health`, `/api/v1/_brand` and the [public forms](forms.md) (`/api/v1/_forms/<name>`) need neither. Errors are `{"errors": [{"target", "code", "message", "hint"}]}`; `target` is the field or parameter.
+
+## In short
+
+```sh
+API=http://localhost:3000/api/v1
+TOKEN=$(curl -s $API/_auth/login \
+  --json '{"email": "ann@example.com", "password": "..."}' | jq -r .data.token)
+alias api='curl -s -g -H "authorization: Bearer '$TOKEN'"'
+
+# create, read, change (a change names the version it was made on), delete
+api $API/item --json '{"item_code": "BOLT-8", "item_name": "Bolt M8"}'
+api $API/item/<id>
+api -X PATCH $API/item/<id> --json '{"version": 1, "item_name": "Bolt M8, steel"}'
+api -X DELETE $API/item/<id>
+
+# filter, search, sort, page; the same as a file
+api $API'/purchase_order?status=approved&grand_total[gte]=1000&sort=-order_date&limit=20'
+api $API'/supplier?q=acme'
+api $API'/supplier?format=csv' > suppliers.csv
+```
+
+A change with an old version answers 409, without one 428; the header `If-Match: "1"` does the same as `version`. Filters are `field=value` or `field[op]=value` with ne, gt, gte, lt, lte, in, like, null; `has` for fields with several options.
 
 ## Platform routes
 
 | Method | Path | Summary |
 | --- | --- | --- |
 | GET | `/api/v1/_spec` | The canonical app spec |
+| GET | `/api/v1/_health` | Whether the server and its database answer (public) |
 | GET | `/api/v1/_brand` | App name and theme for the login page (public) |
 | GET | `/api/v1/openapi.json` | This document |
 | POST | `/api/v1/_auth/login` | Sign in; sets the session cookie and returns the session token |
@@ -16,6 +39,7 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/_auth/oidc/callback` | Return from the provider; sets the session cookie, or redirects to /?sso_error= |
 | POST | `/api/v1/_auth/logout` | Revoke the current token and clear the cookie |
 | GET | `/api/v1/_auth/me` | The current user, tenant and roles |
+| PATCH | `/api/v1/_auth/me` | Choose the language of the screens and emails; null: the one of the app |
 | GET | `/api/v1/_auth/members` | Active users of this tenant (id, email, full_name); all=true adds those deactivated |
 | GET | `/api/v1/_auth/keys` | Your live API keys in this tenant (never the secret) |
 | POST | `/api/v1/_auth/keys` | Create an API key; the secret is returned once |
@@ -93,6 +117,7 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/_notifications/count` | Number of your unread notifications |
 | POST | `/api/v1/_notifications/read-all` | Mark all your notifications read |
 | POST | `/api/v1/_notifications/{id}/read` | Mark one of your notifications read |
+| GET | `/api/v1/_reports/{object}/{view}` | A report view of the app, over the rows the caller may read |
 
 ## Object routes (example: the purchasing app)
 
@@ -101,6 +126,9 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/{object}/{id}/_send` | Email a print of the record as PDF to somebody outside (signed in, may update the record; only with a mail server) |
 | GET | `/api/v1/contact/_aggregate` | Count and sum Contact records, optionally per group |
 | GET | `/api/v1/contact/_deleted` | List deleted Contact records, last deleted first (needs delete permission) |
+| POST | `/api/v1/contact/_import` | Create or change Contact records from CSV or Excel: all rows or none |
+| GET | `/api/v1/contact/_imports` | The latest imports, for who may create records |
+| POST | `/api/v1/contact/_imports/{id}/_undo` | Take an import back while nobody changed its records: all or nothing |
 | POST | `/api/v1/contact/{id}/_restore` | Bring back a deleted Contact record (needs delete permission) |
 | GET | `/api/v1/contact` | List Contact records |
 | POST | `/api/v1/contact` | Create a Contact record |
@@ -121,6 +149,14 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/contact/{id}/_timeline` | Activity of a Contact record: changes, transitions, comments, assignments |
 | GET | `/api/v1/item/_aggregate` | Count and sum Item records, optionally per group |
 | GET | `/api/v1/item/_deleted` | List deleted Item records, last deleted first (needs delete permission) |
+| POST | `/api/v1/item/_import` | Create or change Item records from CSV or Excel: all rows or none |
+| GET | `/api/v1/item/_imports` | The latest imports, for who may create records |
+| POST | `/api/v1/item/_imports/{id}/_undo` | Take an import back while nobody changed its records: all or nothing |
+| POST | `/api/v1/item/{id}/files/{field}` | Put a file on a Item record |
+| GET | `/api/v1/item/{id}/files/{field}` | The file of a field for one file |
+| DELETE | `/api/v1/item/{id}/files/{field}` | Take the file of a field for one file away |
+| GET | `/api/v1/item/{id}/files/{field}/{file}` | One of the files of a field |
+| DELETE | `/api/v1/item/{id}/files/{field}/{file}` | Take one of the files away |
 | POST | `/api/v1/item/{id}/_restore` | Bring back a deleted Item record (needs delete permission) |
 | GET | `/api/v1/item` | List Item records |
 | POST | `/api/v1/item` | Create a Item record |
@@ -141,6 +177,9 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/item/{id}/_timeline` | Activity of a Item record: changes, transitions, comments, assignments |
 | GET | `/api/v1/purchase_order/_aggregate` | Count and sum Purchase Order records, optionally per group |
 | GET | `/api/v1/purchase_order/_deleted` | List deleted Purchase Order records, last deleted first (needs delete permission) |
+| POST | `/api/v1/purchase_order/_import` | Create or change Purchase Order records from CSV or Excel: all rows or none |
+| GET | `/api/v1/purchase_order/_imports` | The latest imports, for who may create records |
+| POST | `/api/v1/purchase_order/_imports/{id}/_undo` | Take an import back while nobody changed its records: all or nothing |
 | POST | `/api/v1/purchase_order/{id}/_restore` | Bring back a deleted Purchase Order record (needs delete permission) |
 | GET | `/api/v1/purchase_order` | List Purchase Order records |
 | POST | `/api/v1/purchase_order` | Create a Purchase Order record |
@@ -149,6 +188,7 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | DELETE | `/api/v1/purchase_order/{id}` | Delete a Purchase Order record (it can be restored) |
 | GET | `/api/v1/purchase_order/{id}/history` | Change history of a Purchase Order record, newest first |
 | GET | `/api/v1/purchase_order/{id}/pdf` | A Purchase Order record as PDF |
+| GET | `/api/v1/purchase_order/{id}/pdf/{view}` | A Purchase Order record as PDF in a print view |
 | GET | `/api/v1/purchase_order/{id}/_transitions` | Transitions of a Purchase Order record from its current status, with blockers |
 | POST | `/api/v1/purchase_order/{id}/_transition/{name}` | Run a workflow transition on a Purchase Order record (needs its version) |
 | POST | `/api/v1/purchase_order/{id}/_amend` | Replace a Purchase Order record in approved, sent, received with a corrected one (needs its version) |
@@ -164,12 +204,18 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/purchase_order/{id}/_timeline` | Activity of a Purchase Order record: changes, transitions, comments, assignments |
 | GET | `/api/v1/purchase_request/_aggregate` | Count and sum Purchase Request records, optionally per group |
 | GET | `/api/v1/purchase_request/_deleted` | List deleted Purchase Request records, last deleted first (needs delete permission) |
-| GET | `/api/v1/purchase_request/_imports` | The latest imports, for who may create records |
-| POST | `/api/v1/purchase_request/_imports/{id}/_undo` | Take an import back while nobody changed its records: all or nothing |
 | GET | `/api/v1/purchase_request/_repeats` | The Purchase Request records that come back, soonest first |
 | GET | `/api/v1/purchase_request/{id}/_repeat` | The rhythm of a Purchase Request record, or null |
 | PUT | `/api/v1/purchase_request/{id}/_repeat` | Make a Purchase Request record come back (create permission, a signed-in person) |
 | DELETE | `/api/v1/purchase_request/{id}/_repeat` | End the rhythm; what it made stays |
+| POST | `/api/v1/purchase_request/_import` | Create or change Purchase Request records from CSV or Excel: all rows or none |
+| GET | `/api/v1/purchase_request/_imports` | The latest imports, for who may create records |
+| POST | `/api/v1/purchase_request/_imports/{id}/_undo` | Take an import back while nobody changed its records: all or nothing |
+| POST | `/api/v1/purchase_request/{id}/files/{field}` | Put a file on a Purchase Request record |
+| GET | `/api/v1/purchase_request/{id}/files/{field}` | The file of a field for one file |
+| DELETE | `/api/v1/purchase_request/{id}/files/{field}` | Take the file of a field for one file away |
+| GET | `/api/v1/purchase_request/{id}/files/{field}/{file}` | One of the files of a field |
+| DELETE | `/api/v1/purchase_request/{id}/files/{field}/{file}` | Take one of the files away |
 | POST | `/api/v1/purchase_request/{id}/_restore` | Bring back a deleted Purchase Request record (needs delete permission) |
 | GET | `/api/v1/purchase_request` | List Purchase Request records |
 | POST | `/api/v1/purchase_request` | Create a Purchase Request record |
@@ -192,6 +238,9 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/purchase_request/{id}/_timeline` | Activity of a Purchase Request record: changes, transitions, comments, assignments |
 | GET | `/api/v1/supplier/_aggregate` | Count and sum Supplier records, optionally per group |
 | GET | `/api/v1/supplier/_deleted` | List deleted Supplier records, last deleted first (needs delete permission) |
+| POST | `/api/v1/supplier/_import` | Create or change Supplier records from CSV or Excel: all rows or none |
+| GET | `/api/v1/supplier/_imports` | The latest imports, for who may create records |
+| POST | `/api/v1/supplier/_imports/{id}/_undo` | Take an import back while nobody changed its records: all or nothing |
 | POST | `/api/v1/supplier/{id}/_restore` | Bring back a deleted Supplier record (needs delete permission) |
 | GET | `/api/v1/supplier` | List Supplier records |
 | POST | `/api/v1/supplier` | Create a Supplier record |

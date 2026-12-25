@@ -150,7 +150,8 @@ async function dispatch(argv: readonly string[]): Promise<CliResult> {
     case 'upgrade':
       return upgradeCommand(rest);
     case 'scaffold':
-      return rest.length ? scaffoldCommand(rest) : ok(SCAFFOLD_USAGE);
+      // One word asks how that is written: `scaffold object`.
+      return rest.length > 1 ? scaffoldCommand(rest) : ok(SCAFFOLD_USAGE);
     case 'openapi':
       return openapi(rest);
     case 'jobs':

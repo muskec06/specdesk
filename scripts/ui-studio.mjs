@@ -88,14 +88,17 @@ try {
   const press = (name) => click(button(name));
   const fill = async (label, value) => {
     act();
-    const input = page.getByLabel(label, { exact: true });
-    await input.fill(value);
-    await input.press('Tab');
+    // Nobody leaves a box with Tab before they click elsewhere: that click must count (faz-27/03).
+    const box = page.getByLabel(label, { exact: true });
+    await box.click();
+    await box.fill(value);
   };
-  const choose = async (label, option) => (
-    act(),
-    page.getByRole('combobox', { name: label, exact: true }).selectOption(option)
-  );
+  const choose = async (label, option) => {
+    act();
+    const box = page.getByRole('combobox', { name: label, exact: true });
+    await box.focus();
+    await box.selectOption(option);
+  };
   const tick = async (label, on = true) => (
     act(),
     page.getByRole('checkbox', { name: label, exact: true }).setChecked(on)
@@ -131,7 +134,15 @@ try {
 
   step('name and roles');
   await open('App', 'App settings');
-  await fill('App name', 'Equipment loans');
+  await fill('App name', 'Equipment loan');
+  await page.keyboard.type('s');
+  await page.keyboard.press('Tab');
+  // The next box has the focus once the edit is checked.
+  await page.waitForFunction(
+    () => globalThis.document.activeElement?.tagName === 'INPUT',
+    undefined,
+    { timeout: 5000 },
+  );
   await fill('Roles (a, b)', 'admin, manager, staff');
   await save();
 
