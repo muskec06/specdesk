@@ -23,3 +23,10 @@
 - Run: `npx vitest run packages/core/src/xlsx packages/core/src/data/import.test.ts packages/server/src/export.test.ts`
 - Decision: D-261 (own code, `@e965/xlsx` in tests only); IM008 and DA022.
 - Open: not tried in real Excel; list export and `_import` are not in the OpenAPI description.
+
+### faz-25/01b — done (290910c)
+
+- What exists: ui/src/text/report-sheet.ts (`reportSheet`), `GET /_reports/<object>/<view>?format=xlsx`, cli report-mails.ts (`reportFile`), `report_mails.attach` and the file in the outbox (schema 22), "Export" on the report page and the check box in its email dialog.
+- For the next step: messages of the outbox can carry a file (`file`, `file_name`; `MailMessage.attachments`), 05 needs that for the PDF.
+- Run: `npx vitest run packages/cli/src/report-mails.test.ts packages/ui/src/app/report.test.tsx`
+- Open: charts are not in the file, only the numbers.
