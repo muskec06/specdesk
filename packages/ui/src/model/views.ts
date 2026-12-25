@@ -882,7 +882,7 @@ export function formView(
   const def = objectDef(model, object);
   const fmt = fmtOf(model, o, extra.titles ?? new Map());
   const mine = (a: Access): boolean =>
-    !!doc && allows(def, a, doc, { userId: o.userId, now: o.now });
+    !!doc && allows(def, a, doc, { userId: o.userId, now: o.now, assumeLinked: true });
   const replaced = !!doc && isReplaced(doc);
   const locked = !!doc && !replaced && isLocked(def, doc);
   const canWrite = doc

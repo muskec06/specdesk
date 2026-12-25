@@ -25,7 +25,7 @@ import {
   type TransitionEdit,
   type Workflow,
 } from '../model/access-editor.js';
-import { condFields, type CondField } from '../model/conditions.js';
+import { condFields, linkedCondFields, type CondField } from '../model/conditions.js';
 import { sendViews } from '../model/send.js';
 import type { FieldRow } from '../model/object-editor.js';
 import { ConditionEditor } from './condition-editor.js';
@@ -40,7 +40,8 @@ import { useSpecModel, useSpecRoles, type StudioDraft } from './studio-draft.js'
 export function PermissionsEditor({ d, fields }: { d: StudioDraft; fields: FieldRow[] }) {
   const { lang } = useApp();
   const roles = useSpecRoles();
-  const rowFields = condFields(fields, lang);
+  const model = useSpecModel();
+  const rowFields = [...condFields(fields, lang), ...linkedCondFields(fields, model.objects, lang)];
   const rows = permissionRows(d.text ?? '', roles, d.diagnostics);
   return (
     <section aria-label={t('studio.permissions', lang)} className={cn(CARD, 'flex flex-col gap-3')}>

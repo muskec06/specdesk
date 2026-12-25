@@ -3,6 +3,7 @@
 import { access, allows, readRuleFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
+import { withLinked } from '../data/linked.js';
 import { withinLimits } from '../data/permissions.js';
 import type { Ctx } from '../data/records.js';
 
@@ -31,17 +32,19 @@ export interface LiveEvent {
 const RULE_VALUE_MAX = 200;
 
 /** `owner` and `rows` of an event, from the record's states (the newest first). */
-export function rowOf(
+export async function rowOf(
+  tx: Db,
   def: ObjectDef,
   states: readonly (Readonly<Record<string, unknown>> | undefined)[],
-): Pick<LiveEvent, 'owner' | 'rows'> {
+): Promise<Pick<LiveEvent, 'owner' | 'rows'>> {
   const docs = states.filter((d) => d !== undefined);
   const owner = (docs[0]?.['created_by'] as string | undefined) ?? null;
   const names = readRuleFields(def);
   if (!names.length) return { owner };
-  const rows = docs.map((d) =>
+  const rows = (await withLinked(tx, def, docs)).map((d) =>
     Object.fromEntries(
       names
+        .filter((n) => !(n.includes('.') && !Object.hasOwn(d, n)))
         .filter((n) => !(typeof d[n] === 'string' && d[n].length > RULE_VALUE_MAX))
         .map((n) => [n, d[n] ?? null]),
     ),

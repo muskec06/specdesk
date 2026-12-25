@@ -255,7 +255,7 @@ export function createKeeping(db: Db, model: SpecModel, files?: FileStore) {
                         kind: 'record',
                         action: 'delete',
                         by: null,
-                        ...rowOf(def, [row]),
+                        ...(await rowOf(tx, def, [row])),
                       });
                       await queueWebhooks(tx, model, { ...of, event: 'delete', id: row.id });
                     }

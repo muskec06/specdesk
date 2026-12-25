@@ -74,7 +74,9 @@ function meets(
     terms.length > 0 &&
     terms.every((t) => {
       if (t.key === undefined) return false;
-      const f = filterField(object, t.field);
+      const linked = object.linked?.[t.field];
+      if (linked && !Object.hasOwn(doc, t.field)) return ctx.assumeLinked === true;
+      const f = linked ?? filterField(object, t.field);
       if (!f || f.type === 'table' || f.type === 'attachment') return false;
       const raw = iso(doc[t.field]);
       const empty = raw === null || raw === undefined;

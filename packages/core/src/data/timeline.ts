@@ -334,7 +334,7 @@ export function createTimeline(db: Db, model: SpecModel) {
     ): Promise<TimelinePage> {
       const def = defOf(object);
       const doc = await readableRecord(db, model, ctx, def, id);
-      const history = seesHistory(def, ctx, doc) ? undefined : () => sql`false`;
+      const history = (await seesHistory(db, def, ctx, doc)) ? undefined : () => sql`false`;
       return page(ctx, def, (col) => sql`${col} = ${id}`, opts, history);
     },
 

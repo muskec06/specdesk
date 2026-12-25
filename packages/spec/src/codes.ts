@@ -188,9 +188,9 @@ export const CODES = {
   },
   SD047: {
     title: 'invalid row rule',
-    hint: 'write field=value or field[op]=value joined by &, on fields of the object',
+    hint: 'write field=value or field[op]=value joined by &, on fields of the object or of a record it links to',
     explain:
-      "A permission's where limits every operation of the role to the records that meet the filter; values can be $user, $now-4h or $today.\nExample: requester: { ops: [read], where: status=published }; agent: { ops: [read, update], where: assigned_to=$user }",
+      "A permission's where limits every operation of the role to the records that meet the filter; values can be $user, $now-4h or $today.\nExample: requester: { ops: [read], where: status=published }; agent: { ops: [read, update], where: assigned_to=$user }; over one or two links: trainer: { ops: [read], where: trainer.user=$user }",
   },
   SD048: {
     title: 'invalid field permission',
@@ -208,7 +208,7 @@ export const CODES = {
     title: 'invalid fetch',
     hint: 'write fetch: <link field>.<field of its target> with the same type',
     explain:
-      'A field with fetch copies a value from the record its link points to, when the field is empty on save. The link is a field of the same object (or the same child row).\nExample: price: { type: money, fetch: item.last_price }',
+      'A field with fetch copies a value from the record its link points to, when the field is empty on save. The link is a field of the same object (or the same child row); the path may go over a second link.\nExample: price: { type: money, fetch: item.last_price }; price: { type: money, fetch: session.course.price }',
   },
   HK001: {
     title: 'hook not found',

@@ -103,7 +103,7 @@ export function createSendings(
       if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
       const doc = await readableRecord(db, model, ctx, def, id);
       // What leaves the house needs more than reading: the right to change the record.
-      if (!ctx.userId || !mayUpdate(def, ctx, doc))
+      if (!ctx.userId || !(await mayUpdate(db, def, ctx, doc)))
         throw new DataError(object, 'DA002', `no permission to send this ${object}`);
 
       const { view, to, subject, text } = checkMessage(model, object, m);

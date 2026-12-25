@@ -20,7 +20,9 @@ An object becomes a table with `id`, `tenant_id`, `version` and audit columns ad
 Field types are `text`, `longtext`, `int`, `decimal`, `money`, `bool`, `date`,
 `datetime`, `select`, `multiselect`, `link`, `attachment` and `table` (child rows such as order lines).
 Fields can be `required`, have a `default`, be `computed` from an expression
-(`qty * price`, `sum(lines.amount)`, `hours_between(created_at, closed_at)`) or `fetch` a value from a linked record.
+(`qty * price`, `sum(lines.amount)`, `hours_between(created_at, closed_at)`) or `fetch` a value from a linked record
+(`fetch: course.price`), also over a second link (`fetch: session.course.price`). A fetched value is copied
+when the field is empty on save; it does not follow later changes of the linked record.
 
 A `multiselect` holds several of its `options` (`tags: { type: multiselect, options: [login, email] }`),
 shown as badges and picked with checkboxes. It is a list in the API (`["login"]`) and `login, email` in
@@ -90,8 +92,14 @@ permissions:
 permissions:
   requester: { ops: [read], where: status=published }
   agent: { ops: [read, create, update], where: "assigned_to=$user&status[ne]=closed" }
+  trainer: { ops: [read], where: trainer.user=$user } # sessions whose trainer is this person
   lead: all
 ```
+
+The path may go over one or two links (`session.trainer.user=$user`); the linked record is looked at each
+time, so another person at the trainer changes the rows at once. An empty link meets `[ne]` and `[null]=true`
+only. Open screens hear of changes of the record, not of those of the linked one: they show them when
+they load again.
 
 The rule holds in lists, search, reports, exports, files, live updates and links alike; a row
 outside it is "not found". With `only: own` beside it both must hold; the rows of several roles

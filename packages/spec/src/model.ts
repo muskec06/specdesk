@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { LinkedField } from './linked.js';
 import type { EmailRule } from './emails.js';
 import type { Keep } from './keep.js';
 import type { FieldType, HookEvent, Operation } from './schema.js';
@@ -98,6 +99,8 @@ export interface ObjectDef {
   emails?: EmailRule[];
   /** How long records are kept, and what happens then (D-270). */
   keep?: Keep;
+  /** Paths over links its `where` rules name (D-278). */
+  linked?: Record<string, LinkedField>;
   /** Fields `q=` searches as written in the spec (faz-16/01); see `searchFields`. */
   search?: string[];
 }

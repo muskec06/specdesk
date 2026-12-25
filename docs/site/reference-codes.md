@@ -34,7 +34,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD044 | invalid link filter | write field=value or field[op]=value with fields of the target object |
 | SD045 | invalid fetch | write fetch: \<link field\>.\<field of its target\> with the same type |
 | SD046 | invalid search field | list text, longtext or select fields of this object (or record_name with naming) |
-| SD047 | invalid row rule | write field=value or field[op]=value joined by &, on fields of the object |
+| SD047 | invalid row rule | write field=value or field[op]=value joined by &, on fields of the object or of a record it links to |
 | SD048 | invalid field permission | read and write list the roles that may see and set the field |
 | SD049 | multiselect option with a comma | write the option without commas and outer spaces; the label may have them |
 | SD050 | currency setup is incomplete | app.yaml: currencies + rates; the object: currency: { field: \<select\>, date: \<date\> } |

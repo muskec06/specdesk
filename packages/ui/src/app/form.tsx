@@ -645,6 +645,13 @@ export function FormPage({
    * Fetched values (D-067): when a link is picked and a field fetching from it is empty,
    * copy the linked record's value (the server does the same on save).
    */
+  const linkedValue = async (to: string, id: string, path: string[]): Promise<unknown> => {
+    const [name = '', ...rest] = path;
+    const v = (await source.get(to, id))?.[name];
+    if (!rest.length) return v;
+    const next = model.objects.find((o) => o.name === to)?.fields.find((f) => f.name === name)?.to;
+    return next && typeof v === 'string' ? linkedValue(next, v, rest) : undefined;
+  };
   const fetchFor = (
     fields: readonly Field[],
     before: Record<string, unknown>,
@@ -653,15 +660,14 @@ export function FormPage({
   ) => {
     for (const f of fields) {
       if (!f.fetch) continue;
-      const [linkName = '', from = ''] = f.fetch.split('.');
+      const [linkName = '', ...rest] = f.fetch.split('.');
       const id = after[linkName];
       const empty = after[f.name] === null || after[f.name] === undefined || after[f.name] === '';
       if (!empty || typeof id !== 'string' || !id || id === before[linkName]) continue;
       const to = fields.find((x) => x.name === linkName)?.to;
       if (!to) continue;
-      source.get(to, id).then(
-        (d) => {
-          const v = d?.[from];
+      linkedValue(to, id, rest).then(
+        (v) => {
           if (v !== null && v !== undefined && v !== '') set(f.name, String(v));
         },
         () => undefined, // not readable here: the server fetches on save
@@ -806,7 +812,10 @@ export function FormPage({
     me.mail === true &&
     source.sendRecord !== undefined &&
     sendViews(model, object).length > 0 &&
-    allows(def, access(def, me.roles, 'update'), record, { userId: me.user.id });
+    allows(def, access(def, me.roles, 'update'), record, {
+      userId: me.user.id,
+      assumeLinked: true,
+    });
   return (
     <section className="flex max-w-7xl flex-col gap-4 max-sm:pb-20">
       <nav className="text-sm">

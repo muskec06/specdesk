@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { access, allows, hiddenFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, hiddenFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { createNotifier, type Notifier } from '../notify/notify.js';
 import { PlatformError } from '../platform/service.js';
+import { covers } from './linked.js';
 import { DataError } from './errors.js';
 import { checkLimits } from './permissions.js';
 import {
@@ -151,7 +152,7 @@ export function createComments(db: Db, model: SpecModel, opts: { notifier?: Noti
     const full = hiddenFields(def, ctx.roles).length
       ? await readable(db, { tenantId: ctx.tenantId }, def, id)
       : doc;
-    return allows(def, access(def, ctx.roles, 'delete'), full, { userId: ctx.userId });
+    return covers(db, def, access(def, ctx.roles, 'delete'), full, { userId: ctx.userId });
   }
 
   return {

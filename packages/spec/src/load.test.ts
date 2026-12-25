@@ -217,9 +217,10 @@ describe('row rules', () => {
     expect(ok.model!.objects[0]!.permissions).toEqual({
       a: { ops: ['read'], where: 'owner=$user&due[gte]=$today-7d' },
     });
-    expect(loadSpec(app('owner.name=x')).diagnostics[0]!.hint).toBe(
-      'a row rule reads this object only: add a field with fetch: owner.name and use it',
-    );
+    expect(loadSpec(app('owner.name=x')).diagnostics[0]).toMatchObject({
+      message: "unknown field 'name' of user",
+      hint: 'compare the link itself: <link to user>=$user',
+    });
     const bad = (rule: string) =>
       loadSpec(app(rule)).diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`);
     expect(bad('titel=x&title[like]=a&title[gt]=a&rows=1&owner=me')).toEqual([
@@ -308,6 +309,53 @@ describe('computed expressions', () => {
   });
 });
 
+describe('row rules over links (D-278)', () => {
+  const load = (rule: string, more = '') =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: x\nroles: [a, b]\n' },
+      {
+        path: 'objects/trainer.yaml',
+        text: 'object: trainer\nfields:\n  name: text\n  user: { type: link, to: user }\n  rate: { type: int, read: [b] }\n',
+      },
+      {
+        path: 'objects/session.yaml',
+        text: 'object: session\nfields:\n  trainer: { type: link, to: trainer }\n  day: date\n',
+      },
+      {
+        path: 'objects/booking.yaml',
+        text: `object: booking\nfields:\n  session: { type: link, to: session }\n  day: date\npermissions:\n  a: { ops: [read], where: '${rule}' }\n${more}`,
+      },
+    ]);
+  it('resolves the path for the server', () => {
+    const r = load('session.trainer.user=$user&session.day[gte]=$today');
+    expect(r.diagnostics).toEqual([]);
+    expect(r.model!.objects.find((o) => o.name === 'booking')!.linked).toEqual({
+      'session.trainer.user': { type: 'link', to: 'user', app: 'x', links: ['session', 'trainer'] },
+      'session.day': { type: 'date', app: 'x', links: ['session'] },
+    });
+    expect(r.model!.objects.find((o) => o.name === 'session')).not.toHaveProperty('linked');
+  });
+  it('names the part that is wrong', () => {
+    const said = (rule: string, more = '') =>
+      load(rule, more).diagnostics.map((d) => `${d.code} ${d.message}`);
+    expect(said('session.trianer.user=$user')).toEqual([
+      "SD047 'trianer' is not a link field of session",
+    ]);
+    expect(said('session.trainer.usr=$user')).toEqual(["SD047 unknown field 'usr' of trainer"]);
+    expect(said('session.trainer.name[like]=x')).toEqual([
+      "SD047 a row rule cannot use [like] on text field 'session.trainer.name'",
+    ]);
+    expect(said('session.trainer.rate=5')).toEqual(["SD048 a cannot read 'session.trainer.rate'"]);
+    // The other filters stay on their own object.
+    expect(
+      said(
+        'day[null]=false',
+        'reminders:\n  r: { date: day, before: 1, where: session.day=$today, notify: [{ to: a, title: x }] }\n',
+      ),
+    ).toEqual(["SD047 unknown field 'session.day'"]);
+  });
+});
+
 describe('fetch', () => {
   const diags = (line: string) =>
     loadSpec([
@@ -326,9 +374,36 @@ describe('fetch', () => {
     expect(diags('      price: { type: money, fetch: item.price }')).toEqual([]);
   });
 
-  it('says how to come two links far', () => {
-    expect(diags('      price: { type: money, fetch: item.group.price }')).toEqual([
-      "objects/doc.yaml:8 SD012 'fetch' has invalid format 'item.group.price'\n  hint: one link deep: give the target of 'item' a field with fetch: group.price and fetch that, or fill it in a hook",
+  it('goes over two links and says how to come further (D-278)', () => {
+    const far = (path: string, read = '') =>
+      loadSpec([
+        { path: 'app.yaml', text: 'app: x\ncurrency: EUR\nroles: [a, b]\n' },
+        {
+          path: 'objects/group.yaml',
+          text: `object: group\nfields:\n  price: { type: money${read} }\n  name: text\n`,
+        },
+        {
+          path: 'objects/item.yaml',
+          text: 'object: item\nfields:\n  group: { type: link, to: group }\n  name: text\n',
+        },
+        {
+          path: 'objects/doc.yaml',
+          text: `object: doc\nfields:\n  item: { type: link, to: item }\n  price: { type: money, fetch: ${path} }\npermissions: { a: all, b: [read] }\n`,
+        },
+      ]).diagnostics.map(formatDiagnostic);
+    expect(far('item.group.price')).toEqual([]);
+    expect(far('item.grup.price')).toEqual([
+      "objects/doc.yaml:4 SD045 'grup' is not a link field of item\n  hint: did you mean 'group'?",
+    ]);
+    expect(far('item.group.prise')).toEqual([
+      "objects/doc.yaml:4 SD045 'prise' is not a field of group\n  hint: did you mean 'price'?",
+    ]);
+    expect(far('item.group.name')[0]).toContain("SD045 group.name is text, 'price' is money");
+    expect(far('item.group.price', ', read: [a]')).toEqual([
+      "objects/doc.yaml:4 SD048 shows group.price to b, who cannot read it\n  hint: give 'price' the same read roles",
+    ]);
+    expect(far('item.group.owner.rate')).toEqual([
+      "objects/doc.yaml:4 SD012 'fetch' has invalid format 'item.group.owner.rate'\n  hint: two links deep at most: give the target of 'item' a field with fetch: group.owner.rate and fetch that",
     ]);
   });
 

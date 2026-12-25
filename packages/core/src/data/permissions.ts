@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { access, allows, type Access, type ObjectDef, type Operation } from '@specdesk/spec';
+import type { Db } from '../db/types.js';
 import { DataError } from './errors.js';
+import { withLinked } from './linked.js';
 
 export { hiddenFields, mayReadField, mayWriteField, modelFor } from '@specdesk/spec';
 export { access, allows, can, type Access, type RowRule } from '@specdesk/spec';
@@ -57,12 +59,14 @@ export function checkLimits(ctx: Limited, object: string, op: Operation): void {
  * `where` rule (published articles) and may not change it sees the record as it is: its older
  * values and proposals may come from a time outside the rule.
  */
-export function seesHistory(
+export async function seesHistory(
+  tx: Db,
   def: ObjectDef,
   ctx: { roles?: readonly string[] | undefined; userId?: string | undefined },
   doc: Readonly<Record<string, unknown>>,
-): boolean {
-  return historyAccess(def, ctx.roles).some((a) => allows(def, a, doc, { userId: ctx.userId }));
+): Promise<boolean> {
+  const [row] = await withLinked(tx, def, [doc]);
+  return historyAccess(def, ctx.roles).some((a) => allows(def, a, row!, { userId: ctx.userId }));
 }
 
 /** The access levels that show history: reading without a `where` rule, or updating. */

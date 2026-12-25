@@ -8,6 +8,7 @@ import { exprRefs, parseExpr } from './expr.js';
 import { mayReadField, mayWriteField } from './field-access.js';
 import { filterRefs, filterTerms } from './filter.js';
 import type { ParsedField, ParsedObject } from './load.js';
+import { walkFields } from './linked.js';
 import type { Field } from './model.js';
 import type { PathSeg } from './source.js';
 import type { Operation } from './schema.js';
@@ -48,6 +49,16 @@ export function checkFieldRules(
     const does = (role: string, op: Operation) => !!o.permissions[role]?.ops.includes(op);
     const reads = (f: ParsedField | undefined, role: string) =>
       !f || mayReadField(ruleOf(f), [role]);
+    /** The fields of an object, or `own` ones; for paths over links. */
+    const at = (own: readonly ParsedField[]) => (object: string | undefined) =>
+      object === undefined ? own : (byName.get(object)?.fields ?? []);
+    /** Whether a role reads the field at the end of a path and every link on the way. */
+    const readsPath = (path: string, role: string) =>
+      path
+        .split('.')
+        .every((_, i, all) =>
+          reads(walkFields(all.slice(0, i + 1).join('.'), at(o.fields)).field, role),
+        );
     /** Roles that see `shown` (in records of `o`) but not `source`. */
     const leaks = (shown: ParsedField, source: ParsedField | undefined) =>
       roles.filter((r) => does(r, 'read') && reads(shown, r) && !reads(source, r));
@@ -91,18 +102,13 @@ export function checkFieldRules(
       for (const x of [f, ...f.children]) {
         const xd = x.def as { type: string; to?: string; filter?: string; fetch?: string };
         if (xd.fetch !== undefined) {
-          const [link, from] = xd.fetch.split('.');
-          const to = (siblings(x).find((y) => y.name === link)?.def as { to?: string } | undefined)
-            ?.to;
-          const who = leaks(
-            f,
-            byName.get(to ?? '')?.fields.find((y) => y.name === from),
-          );
+          const { hops, field: from } = walkFields(xd.fetch, at(siblings(x)));
+          const who = leaks(f, from);
           if (who.length)
             bad(
               x,
               ['fetch'],
-              `shows ${to}.${from} to ${who.join(', ')}, who cannot read it`,
+              `shows ${hops.at(-1)?.to}.${from?.name} to ${who.join(', ')}, who cannot read it`,
               `give '${f.name}' the same read roles`,
             );
         }
@@ -163,7 +169,7 @@ export function checkFieldRules(
 
     for (const [role, p] of Object.entries(o.permissions)) {
       const names = filterTerms(p.where ?? '').flatMap((t) =>
-        t.key !== undefined && !reads(field.get(t.field), role) ? [t.field] : [],
+        t.key !== undefined && !readsPath(t.field, role) ? [t.field] : [],
       );
       if (names.length)
         (o.permSrc ?? o.src).diag(

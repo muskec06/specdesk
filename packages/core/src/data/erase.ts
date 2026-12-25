@@ -365,7 +365,7 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
             kind: 'record',
             action: 'update',
             by: userId,
-            ...rowOf(def, [after, before]),
+            ...(await rowOf(tx, def, [after, before])),
           });
           // Programs that follow the records have the name too: they learn that it went.
           if (model.app.webhooks?.length) {

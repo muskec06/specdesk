@@ -65,6 +65,9 @@ export interface PhysicalSchema {
   tables: Table[];
 }
 
+/** The PostgreSQL schema of an app. */
+export const appSchema = (app: string): string => `app_${app}`;
+
 const PG_MAX = 63;
 const LIVE = 'deleted_at IS NULL';
 
@@ -88,7 +91,7 @@ function q(name: string): string {
 const DEFAULT_DECIMAL = { precision: 18, scale: 6 };
 const MONEY_TYPE = 'numeric(18,4)';
 
-function sqlType(f: Field): string {
+export function sqlType(f: Field): string {
   switch (f.type) {
     case 'text':
     case 'longtext':
@@ -281,7 +284,7 @@ function objectTables(o: ObjectDef): Table[] {
 
 /** Derives the physical schema of an app. Deterministic: same spec → same result. */
 export function toPhysical(model: SpecModel): PhysicalSchema {
-  const schema = `app_${model.app.name}`;
+  const schema = appSchema(model.app.name);
   const tables = model.objects.flatMap((o) => objectTables(o));
   // Each converted amount looks its rate up by currency and day (D-248).
   const rates = tables.find((t) => t.name === model.app.rates && !t.parent);

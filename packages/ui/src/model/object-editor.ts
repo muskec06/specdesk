@@ -331,11 +331,18 @@ export function fetchable(row: FieldRow, siblings: FieldRow[], objects: ObjectDe
   const scope = (r: FieldRow) => r.ref.slice(0, -r.name.length);
   return siblings
     .filter((l) => l.type === 'link' && l.name !== row.name && scope(l) === scope(row))
-    .flatMap((l) =>
-      (objects.find((o) => o.name === l.settings['to'])?.fields ?? [])
-        .filter((f) => f.type !== 'table' && kind(f.type) === kind(row.type))
-        .map((f) => `${l.name}.${f.name}`),
-    );
+    .flatMap((l) => {
+      const fits = (object: string | undefined, path: string) =>
+        (objects.find((o) => o.name === object)?.fields ?? [])
+          .filter((f) => f.type !== 'table' && kind(f.type) === kind(row.type))
+          .map((f) => `${path}.${f.name}`);
+      const to = l.settings['to'];
+      const next = objects.find((o) => o.name === to)?.fields.filter((f) => f.type === 'link');
+      return [
+        ...fits(to, l.name),
+        ...(next ?? []).flatMap((f) => fits(f.to, `${l.name}.${f.name}`)),
+      ];
+    });
 }
 
 /** A default typed for the field's type: numbers and booleans stay numbers and booleans. */

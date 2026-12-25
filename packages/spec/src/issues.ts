@@ -13,12 +13,12 @@ const SHAPE_HINTS: Record<string, string> = {
   filter: 'write it as text: status=open&customer={customer}',
 };
 
-/** Two models tried `session.course.price` in the acceptance runs, one nine times (faz-27/05). */
+/** Two links are the most (D-278). */
 function fetchHint(value: string): string {
-  const [link, next, field] = value.split('.');
-  return link && next && field
-    ? `one link deep: give the target of '${link}' a field with fetch: ${next}.${field} and fetch that, or fill it in a hook`
-    : 'write <link field>.<field of its target>';
+  const [link, ...next] = value.split('.');
+  return link && next.length > 2
+    ? `two links deep at most: give the target of '${link}' a field with fetch: ${next.join('.')} and fetch that`
+    : 'write <link field>.<field of its target>, or <link>.<link of its target>.<field>';
 }
 
 function lastKey(path: readonly PathSeg[]): string {

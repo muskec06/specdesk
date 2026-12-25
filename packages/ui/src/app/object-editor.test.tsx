@@ -197,6 +197,11 @@ describe('object editor settings model', () => {
     expect(fetchable(row('last_price'), rows, model.objects)).not.toContain(
       'default_supplier.supplier_name',
     );
+    // Over two links as well (D-278).
+    const via = objectFields('fields:\n  item: { type: link, to: item }\n  x: text\n').rows;
+    expect(fetchable(via[1]!, via, model.objects)).toEqual(
+      expect.arrayContaining(['item.item_code', 'item.default_supplier.supplier_name']),
+    );
     expect(settingOps(row('item_code'), 'max_length', '60')).toEqual([
       { at: 'fields.item_code.max_length', set: 60 },
     ]);

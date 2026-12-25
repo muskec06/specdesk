@@ -43,8 +43,8 @@ computed: expr: + - * / = != < > and or not, sum|min|max|avg(t.f), count(t), rou
 text format: email|phone|url; title_field: shown for a record in links and titles; search: [fields] for q=
 label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, ticket, chart, ... (a wrong name lists all); sample: [values] for demo data; personal: true = about a person
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
-permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created; both also hide the other rows); roles from app.yaml if declared; a field's read, write: [roles] limit it further
-links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> fills an empty value on save
+permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created; where also over links: trainer.user=$user; both hide the other rows); roles from app.yaml if declared; a field's read, write: [roles] limit it further
+links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> (or <link>.<link>.<field>) fills an empty value on save
 views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
 hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks
 query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset

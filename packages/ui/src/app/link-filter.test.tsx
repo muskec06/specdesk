@@ -102,6 +102,18 @@ describe('filters that know the record and the user', () => {
     const saves = (assigned_to: string) =>
       formView(limited, 'ticket', ticket('t1', { assigned_to }), o).canSave;
     expect([saves(userId), saves('other')]).toEqual([true, false]);
+    // A rule over a link: the server decides, the screen does not lock what may be allowed (D-278).
+    const over = {
+      ...limited,
+      objects: [
+        {
+          ...def,
+          permissions: { agent: { ops: ['read', 'update'], where: 'customer.owner=$user' } },
+          linked: { 'customer.owner': { type: 'link', to: 'user', app: 'x', links: ['customer'] } },
+        },
+      ],
+    } as unknown as SpecModel;
+    expect(formView(over, 'ticket', ticket('t1', {}), o).canSave).toBe(true);
   });
 
   it('shows my tickets and the overdue ones', async () => {

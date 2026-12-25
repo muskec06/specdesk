@@ -48,6 +48,7 @@ import {
   SYSTEM_FILTER_FIELDS,
   type FilterOp,
 } from './filter.js';
+import { linkedFields, walkFields, walkPath } from './linked.js';
 import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkNotify, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
@@ -403,7 +404,10 @@ function checkLinkFilter(
       bad(`unknown operator '${op}'`, `operators: ${FILTER_OPS.join(', ')}`);
       continue;
     }
-    const f = info.type === 'system' ? SYSTEM_FILTER_FIELDS[name]! : { ...info, type: info.type };
+    const f =
+      info.type === 'system'
+        ? SYSTEM_FILTER_FIELDS[name.split('.').at(-1)!]!
+        : { ...info, type: info.type };
     const refName = filterRef(value);
     if (refName === undefined) {
       const p = filterProblem(name, f, op as FilterOp, value);
@@ -653,7 +657,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
       }
       const where = o.permissions[role]?.where;
       if (where !== undefined)
-        checkRowRule(permSrc, [...path, 'where'], where, fieldMap.get(o.def.object)!);
+        checkRowRule(permSrc, [...path, 'where'], where, fieldMap.get(o.def.object)!, fieldMap);
     }
   }
   checkFieldRules(objects, app?.roles);
@@ -734,16 +738,14 @@ function checkComputed(o: ParsedObject): ExprScope {
   return top;
 }
 
-/** `fetch: <link>.<field>` (D-067): a link of the same row/object, a field of its target, same type. */
+/** `fetch: <link>.<field>` (D-067), over one or two links: a field of the target, same type. */
 function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
   const scan = (fields: ParsedField[]) => {
     for (const f of fields) {
       if (f.def.type === 'table') scan(f.children);
       const spec = (f.def as { fetch?: string }).fetch;
       if (spec === undefined) continue;
-      const [linkName = '', targetField = ''] = spec.split('.');
       const path = [...f.path, 'fetch'];
-      const link = fields.find((x) => x.name === linkName);
       const bad = (msg: string, hint?: string) =>
         (f.src ?? o.src).diag('SD045', path, msg, { hint });
       if (f.def.type === 'table' || f.def.type === 'attachment') {
@@ -754,32 +756,38 @@ function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
         bad(`'${f.name}' is computed; it cannot also fetch`);
         continue;
       }
-      if (!link || link.def.type !== 'link') {
+      const at = (object: string | undefined) =>
+        object === undefined ? fields : (byName.get(object)?.fields ?? []);
+      const { hops, field: tf, miss } = walkFields(spec, at);
+      const target = hops.at(-1)?.to;
+      // An unknown object is told at the link itself.
+      if (miss?.object !== undefined && !byName.has(miss.object)) continue;
+      if (miss?.link) {
         bad(
-          `'${linkName}' is not a link field here`,
+          `'${miss.name}' is not a link field ${miss.object === undefined ? 'here' : `of ${miss.object}`}`,
           didYouMean(
-            linkName,
-            fields.filter((x) => x.def.type === 'link').map((x) => x.name),
+            miss.name,
+            at(miss.object)
+              .filter((x) => x.def.type === 'link')
+              .map((x) => x.name),
           ),
         );
         continue;
       }
-      const target = byName.get(link.def.to);
-      if (!target) continue;
-      const tf = target.fields.find((x) => x.name === targetField);
       if (!tf || tf.def.type === 'table') {
+        const name = spec.split('.').at(-1)!;
         bad(
-          `'${targetField}' is not a field of ${link.def.to}`,
+          `'${name}' is not a field of ${target}`,
           didYouMean(
-            targetField,
-            target.fields.map((x) => x.name),
+            name,
+            at(target).map((x) => x.name),
           ),
         );
         continue;
       }
       const kind = (t: FieldType) => (t === 'multiselect' ? t : exprTypeOf(t));
       if (kind(tf.def.type) !== kind(f.def.type))
-        bad(`${link.def.to}.${targetField} is ${tf.def.type}, '${f.name}' is ${f.def.type}`);
+        bad(`${target}.${tf.name} is ${tf.def.type}, '${f.name}' is ${f.def.type}`);
     }
   };
   scan(o.fields);
@@ -1036,7 +1044,15 @@ function checkRowRule(
   path: PathSeg[],
   where: string,
   fields: NonNullable<ReturnType<ReturnType<typeof objectFields>['get']>>,
+  /** With it the rule may go over links (`trainer.user`, D-278). */
+  all?: ReturnType<typeof objectFields>,
 ): void {
+  const find = (path: string) =>
+    walkPath(
+      path,
+      (object, name) => (object === undefined ? fields : all?.get(object))?.get(name),
+      (f) => (f.type === 'link' ? f.to : undefined),
+    );
   const bad = (message: string, hint: string | undefined) =>
     src.diag('SD047', path, message, { hint });
   const terms = filterTerms(where);
@@ -1047,19 +1063,33 @@ function checkRowRule(
       continue;
     }
     const { field: name, op, value } = term;
-    const info = fields.get(name);
+    const { field: info, miss } = all || !name.includes('.') ? find(name) : {};
     if (!info || info.type === 'table' || info.type === 'attachment') {
+      const of = miss?.object === undefined ? '' : ` of ${miss.object}`;
       bad(
-        info ? `cannot limit rows by ${info.type} field '${name}'` : `unknown field '${name}'`,
+        info
+          ? `cannot limit rows by ${info.type} field '${name}'`
+          : miss?.link
+            ? `'${miss.name}' is not a link field${of}`
+            : `unknown field '${miss?.name ?? name}'${of}`,
         info
           ? 'use a scalar or link field'
-          : name.includes('.')
-            ? `a row rule reads this object only: add a field with fetch: ${name} and use it`
-            : didYouMean(name, [...fields.keys()]),
+          : !miss
+            ? `this rule reads this object only: add a field with fetch: ${name} and use it`
+            : miss.object === 'user'
+              ? 'compare the link itself: <link to user>=$user'
+              : didYouMean(miss.name, [
+                  ...(
+                    (miss.object === undefined ? fields : all?.get(miss.object)) ?? new Map()
+                  ).keys(),
+                ]),
       );
       continue;
     }
-    const f = info.type === 'system' ? SYSTEM_FILTER_FIELDS[name]! : { ...info, type: info.type };
+    const f =
+      info.type === 'system'
+        ? SYSTEM_FILTER_FIELDS[name.split('.').at(-1)!]!
+        : { ...info, type: info.type };
     if (
       !['eq', 'ne', 'in', 'null'].includes(op) &&
       !(RANGES.has(op) && RANGE_TYPES.has(f.type)) &&
@@ -1219,17 +1249,16 @@ function checkCurrencies(app: { src: SourceFile; def: AppInput }, objects: Parse
     for (const f of o.fields.flatMap((x) => [x, ...x.children])) {
       const spec = f.def.type === 'money' ? f.def.fetch : undefined;
       if (spec === undefined) continue;
-      const [link = '', name = ''] = spec.split('.');
       const own = o.fields.includes(f)
         ? o.fields
         : o.fields.find((x) => x.children.includes(f))!.children;
-      const to = own.find((x) => x.name === link)?.def;
-      const target = to?.type === 'link' ? objects.find((x) => x.def.object === to.to) : undefined;
-      if (!target) continue;
-      const theirs = holds(
-        target,
-        target.fields.find((x) => x.name === name),
+      const { hops, field: from } = walkFields(spec, (n) =>
+        n === undefined ? own : (objects.find((x) => x.def.object === n)?.fields ?? []),
       );
+      const target = objects.find((x) => x.def.object === hops.at(-1)?.to);
+      if (!target || !from) continue;
+      const link = hops.map((h) => h.name).join('.');
+      const theirs = holds(target, from);
       const ours = holds(o, f);
       if (theirs === ours && ours === undefined) continue;
       const code = ours === undefined ? undefined : typeOf(o, ours);
@@ -1237,7 +1266,7 @@ function checkCurrencies(app: { src: SourceFile; def: AppInput }, objects: Parse
       bad(
         f.src ?? o.src,
         [...f.path, 'fetch'],
-        `${target.def.object}.${name} may be in another currency than '${f.name}'`,
+        `${target.def.object}.${from.name} may be in another currency than '${f.name}'`,
         ours && theirs && own === o.fields
           ? `give '${ours}' fetch: ${link}.${theirs}, or let people type the amount`
           : 'let people type the amount, or keep both in one currency (currency: app)',
@@ -1399,6 +1428,10 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       if (o.def.search !== undefined) def.search = [...o.def.search];
       return def;
     });
+  for (const def of objs) {
+    const linked = linkedFields(def, objs, app.app);
+    if (linked) def.linked = linked;
+  }
   const roles = app.roles ?? [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();
   const appDef: AppDef = { name: app.app, label: i18n(app.label, app.app), roles };
   if (app.description !== undefined) appDef.description = app.description;

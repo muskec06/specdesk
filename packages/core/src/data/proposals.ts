@@ -5,7 +5,6 @@
  */
 import {
   access,
-  allows,
   amendBlocker,
   amendValues,
   hiddenFields,
@@ -18,6 +17,7 @@ import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
 import { COMMENT_MAX, type Comment, type Comments } from './comments.js';
 import { DataError } from './errors.js';
+import { covers } from './linked.js';
 import { checkLimits, demand, seesHistory, withinLimits } from './permissions.js';
 import { mayUpdate, readableRecord, recordTitle, userName } from './record-access.js';
 import type { Notifier } from '../notify/notify.js';
@@ -195,7 +195,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       kind: 'proposal',
       action,
       by: ctx.userId ?? null,
-      ...rowOf(objectOf(r.object), [record]),
+      ...(await rowOf(tx, objectOf(r.object), [record])),
     });
   }
   const bad = (target: string, message: string) =>
@@ -227,7 +227,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
         if (hiddenFields(def, ctx.roles).some((f) => Object.hasOwn(r.values, f))) return false;
       if (ctx.userId && r.p_id === ctx.userId) return true;
       // The proposed values are not (yet) rows of someone with limited rows (D-195).
-      if (doc) return seesHistory(def, ctx, doc);
+      if (doc) return await seesHistory(tx, def, ctx, doc);
       return access(def, ctx.roles, 'read') === 'all' || (await mayDecide(tx, ctx, def, r));
     } catch {
       return false;
@@ -252,7 +252,7 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
         if (Object.hasOwn(r.values, f.name) && !mayWriteField(f, ctx.roles)) return false;
     if (r.operation === 'insert')
       return withinLimits(ctx, def.name, 'create')
-        ? allows(def, access(def, ctx.roles, 'create'), newRecord(def, ctx, r.values), {
+        ? covers(tx, def, access(def, ctx.roles, 'create'), newRecord(def, ctx, r.values), {
             userId: ctx.userId,
           })
         : false;
@@ -261,7 +261,8 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
       return (
         withinLimits(ctx, def.name, 'create') &&
         amendBlocker(def, doc, ctx)?.kind !== 'role' &&
-        allows(
+        (await covers(
+          tx,
           def,
           access(def, ctx.roles, 'create'),
           newRecord(def, ctx, {
@@ -269,11 +270,11 @@ export function createProposals(db: Db, model: SpecModel, services: ProposalServ
             ...r.values,
           }),
           { userId: ctx.userId },
-        )
+        ))
       );
     return r.operation === 'comment'
       ? withinLimits(ctx, def.name, 'update')
-      : mayUpdate(def, ctx, doc);
+      : mayUpdate(tx, def, ctx, doc);
   }
 
   /**

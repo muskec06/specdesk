@@ -3,6 +3,7 @@
  * Fields that hold personal data (faz-26/03, D-268), and a warning where the spec copies one of
  * them into a place that is not marked: erasing somebody would leave the copy (D-269).
  */
+import { walkPath } from './linked.js';
 import type { Diagnostic } from './diagnostics.js';
 import { exprRefs, parseExpr } from './expr.js';
 import type { Field, ObjectDef } from './model.js';
@@ -56,9 +57,16 @@ export function checkPersonalCopies(
         if (from) warn(path, `'${f.name}' is computed from personal data ('${from}')`, hint);
       }
       if (f.fetch !== undefined) {
-        const [link, from] = f.fetch.split('.') as [string, string];
-        const to = [...siblings, ...o.fields].find((x) => x.name === link)?.to;
-        if (to && marks.get(to)?.has(from))
+        const { hops, field } = walkPath(
+          f.fetch,
+          (object, name) =>
+            (object === undefined
+              ? [...siblings, ...o.fields]
+              : (objects.find((x) => x.name === object)?.fields ?? [])
+            ).find((x) => x.name === name),
+          (x) => x.to,
+        );
+        if (field && marks.get(hops.at(-1)!.to)?.has(field.name))
           warn(path, `'${f.name}' copies personal data ('${f.fetch}')`, hint);
       }
     };

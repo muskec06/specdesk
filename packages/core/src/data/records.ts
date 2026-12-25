@@ -324,7 +324,7 @@ export function createRecordService(
       kind: 'record',
       action: event,
       by: ctx.userId ?? null,
-      ...rowOf(info(object).def, [after, before, gone]),
+      ...(await rowOf(tx, info(object).def, [after, before, gone])),
     });
     // Webhooks (faz-11/02) are queued with the change: sent only if it commits.
     if (model.app.webhooks?.length)
@@ -820,7 +820,7 @@ export function createRecordService(
 
   /**
    * Fetched fields (D-067): empty fields with `fetch: <link>.<field>` copy the linked
-   * record's value, one query per target object. Required fetched fields still empty
+   * record's value, one query per link of the path and target object. Required fetched fields still empty
    * afterwards are reported.
    */
   async function fillFetched(
@@ -836,7 +836,8 @@ export function createRecordService(
       target: string;
       object: string;
       id: unknown;
-      from: string;
+      /** What is left of the path: more links, then the field. */
+      rest: string[];
     }[] = [];
     const empty = (v: unknown) => v === null || v === undefined || v === '';
     const scan = (
@@ -847,7 +848,7 @@ export function createRecordService(
     ) => {
       for (const f of fields) {
         if (f.fetch === undefined) continue;
-        const [linkName = '', from = ''] = f.fetch.split('.');
+        const [linkName = '', ...rest] = f.fetch.split('.');
         // On update, only fields whose value or link is being written.
         if (base && !Object.hasOwn(row, f.name) && !Object.hasOwn(row, linkName)) continue;
         const cur = Object.hasOwn(row, f.name) ? row[f.name] : base?.[f.name];
@@ -860,7 +861,7 @@ export function createRecordService(
           target: `${prefix}.${f.name}`,
           object: link?.to ?? '',
           id,
-          from,
+          rest,
         });
       }
     };
@@ -870,20 +871,27 @@ export function createRecordService(
         (values[f.name] as Record<string, unknown>[]).forEach((row, i) =>
           scan(f.fields ?? [], row, undefined, `${def.name}.${f.name}[${i}]`),
         );
-    const byObject = new Map<string, typeof wants>();
-    for (const w of wants)
-      if (!empty(w.id) && objects.has(w.object))
-        byObject.set(w.object, [...(byObject.get(w.object) ?? []), w]);
-    for (const [object, ws] of byObject) {
-      const t = objects.get(object)!;
-      const cols = [...new Set(ws.map((w) => w.from))];
-      const rows = await tx.query(
-        sql`SELECT id, ${join(cols.map((c) => ident(c)))} FROM ${ref(t.table)} WHERE id = ANY(${ws.map((w) => String(w.id))}::uuid[]) AND tenant_id = ${ctx.tenantId}`,
-      );
-      const byId = new Map(rows.map((r) => [r['id'] as string, visible(r)]));
-      for (const w of ws) {
-        const v = byId.get(String(w.id))?.[w.from];
-        if (!empty(v)) w.row[w.field.name] = v;
+    for (;;) {
+      const byObject = new Map<string, typeof wants>();
+      for (const w of wants)
+        if (w.rest.length && !empty(w.id) && objects.has(w.object))
+          byObject.set(w.object, [...(byObject.get(w.object) ?? []), w]);
+      if (!byObject.size) break;
+      for (const [object, ws] of byObject) {
+        const t = objects.get(object)!;
+        const cols = [...new Set(ws.map((w) => w.rest[0]!))];
+        const rows = await tx.query(
+          sql`SELECT id, ${join(cols.map((c) => ident(c)))} FROM ${ref(t.table)} WHERE id = ANY(${ws.map((w) => String(w.id))}::uuid[]) AND tenant_id = ${ctx.tenantId}`,
+        );
+        const byId = new Map(rows.map((r) => [r['id'] as string, visible(r)]));
+        for (const w of ws) {
+          const name = w.rest.shift()!;
+          const v = byId.get(String(w.id))?.[name];
+          if (w.rest.length) {
+            w.object = t.def.fields.find((f) => f.name === name)?.to ?? '';
+            w.id = v;
+          } else if (!empty(v)) w.row[w.field.name] = v;
+        }
       }
     }
     const issues = wants
@@ -1806,7 +1814,7 @@ export function createRecordService(
       if (!row) throw new DataError(object, 'DA003', `record ${id} not found`);
       const q = { tenantId: ctx.tenantId, app, object, recordId: id };
       const all = await readAudit(db, opts.limit === undefined ? q : { ...q, limit: opts.limit });
-      if (seesHistory(o.def, ctx, row)) {
+      if (await seesHistory(db, o.def, ctx, row)) {
         const hidden = hiddenFields(o.def, ctx.roles);
         if (!hidden.length) return all;
         const shown = shownTo(ctx, o.def);

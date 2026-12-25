@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Record access checks shared by comments and assignments (faz-15). */
-import { access, allows, hiddenFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import { access, hiddenFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { publishLive, rowOf } from '../live/live.js';
 import { DataError } from './errors.js';
+import { covers } from './linked.js';
 import { withinLimits } from './permissions.js';
 import { createRecordService, type Ctx } from './records.js';
 import { isUuid } from './uuid.js';
@@ -24,9 +25,14 @@ export async function readableRecord(
 }
 
 /** Whether `ctx` may update this record: the role grants update on it. */
-export function mayUpdate(def: ObjectDef, ctx: Ctx, doc: Record<string, unknown>): boolean {
+export async function mayUpdate(
+  tx: Db,
+  def: ObjectDef,
+  ctx: Ctx,
+  doc: Record<string, unknown>,
+): Promise<boolean> {
   if (!withinLimits(ctx, def.name, 'update')) return false;
-  return allows(def, access(def, ctx.roles, 'update'), doc, { userId: ctx.userId });
+  return covers(tx, def, access(def, ctx.roles, 'update'), doc, { userId: ctx.userId });
 }
 
 /**
@@ -108,6 +114,6 @@ export async function announce(
     kind,
     action,
     by: ctx.userId ?? null,
-    ...rowOf(def, [full]),
+    ...(await rowOf(tx, def, [full])),
   });
 }

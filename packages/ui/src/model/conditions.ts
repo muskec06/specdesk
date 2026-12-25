@@ -75,6 +75,40 @@ export function condFields(rows: FieldRow[], lang: Lang, system = true): CondFie
   return [...own, ...extra];
 }
 
+/**
+ * Fields of linked records for a row rule (D-278): one link away, and people two links away
+ * (`session.trainer.user`), as a list of everything two links away is too long.
+ */
+export function linkedCondFields(rows: FieldRow[], objects: ObjectDef[], lang: Lang): CondField[] {
+  const of = (
+    object: string | undefined,
+    name: string,
+    label: string,
+    deep: boolean,
+  ): CondField[] =>
+    (objects.find((o) => o.name === object)?.fields ?? []).flatMap((f) => {
+      if (f.type === 'table' || f.type === 'attachment') return [];
+      const x = {
+        name: `${name}.${f.name}`,
+        label: `${label} → ${i18nLabel(f.label, lang)}`,
+        type: f.type,
+        ...(f.options
+          ? { options: f.options.map((o) => ({ value: o.value, label: i18nLabel(o.label, lang) })) }
+          : {}),
+        ...(f.to ? { to: f.to } : {}),
+      };
+      return [
+        ...(deep || f.to === 'user' ? [x] : []),
+        ...(deep && f.type === 'link' && f.to !== 'user' ? of(f.to, x.name, x.label, false) : []),
+      ];
+    });
+  return rows
+    .filter((r) => r.type === 'link' && r.settings['to'] !== 'user')
+    .flatMap((r) =>
+      of(r.settings['to'], r.name, r.label || r.labelFallback || humanize(r.name), true),
+    );
+}
+
 /** Fields of this record a link filter can compare with: filled by hand, same kind of value. */
 export const refFields = (rows: FieldRow[], self: string, lang: Lang): CondField[] =>
   condFields(

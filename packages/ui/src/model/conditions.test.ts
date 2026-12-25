@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { loadSpec } from '@specdesk/spec';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import {
@@ -8,6 +9,7 @@ import {
   condOps,
   conditionsText,
   isComplete,
+  linkedCondFields,
   offsetOf,
   parseConditions,
   refFields,
@@ -141,6 +143,33 @@ describe('conditions (faz-19/03c)', () => {
     expect(condOps(text, { ...query, syntax: 'expr' }, 'in')).toEqual(['eq', 'ne', 'null', 'in']);
     expect(condFields(rows, 'en').map((f) => f.name)).toContain('created_at');
     expect(isComplete({ field: 'a', op: 'in', value: '' })).toBe(false);
+  });
+
+  it('offers fields of linked records for a row rule, and people two links away (D-278)', () => {
+    const { model } = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/trainer.yaml',
+        text: 'object: trainer\nfields: { name: text, user: { type: link, to: user }, cv: attachment }\n',
+      },
+      {
+        path: 'objects/session.yaml',
+        text: 'object: session\nfields: { day: date, trainer: { type: link, to: trainer } }\n',
+      },
+    ]);
+    const { rows } = objectFields(
+      'fields: { session: { type: link, to: session }, owner: { type: link, to: user } }',
+    );
+    const fields = linkedCondFields(rows, model!.objects, 'en');
+    expect(fields.map((f) => [f.name, f.label])).toEqual([
+      ['session.day', 'Session → Day'],
+      ['session.trainer', 'Session → Trainer'],
+      ['session.trainer.user', 'Session → Trainer → User'],
+    ]);
+    const user = fields[2]!;
+    expect(condOps(user, { syntax: 'query', like: false, refs: [] })).toEqual(['eq', 'ne', 'null']);
+    const rule = 'session.trainer.user=$user';
+    expect(conditionsText(parseConditions(rule, 'query')!, 'query', fields)).toBe(rule);
   });
 
   it('moves a time by hours, days or weeks', () => {

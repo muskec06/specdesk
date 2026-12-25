@@ -39,6 +39,9 @@ Phase 28 (fewer hooks):
   ([Email](docs/site/email.md#emails-that-go-by-themselves)). The studio sets them up at the object;
   `render --text <dir> /<object>/@1/email/<name>` shows one as it would go.
 
+- `fetch` and the `where` of a role go over links: `fetch: session.course.price`, `where: trainer.user=$user`, up
+  to two links far ([Permissions](docs/site/concepts.md#permissions)).
+
 Phase 27 (ready for 0.3):
 
 - The newest activity of an object, the search for personal data and the list of keeping times are quicker

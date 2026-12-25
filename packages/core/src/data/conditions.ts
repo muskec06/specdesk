@@ -3,6 +3,7 @@
 import type { FilterContext, ObjectDef } from '@specdesk/spec';
 import { ident, join, sql, unsafeRaw, type Identifier, type Sql } from '../db/sql.js';
 import type { Table } from '../schema/physical.js';
+import { linkedCondition } from './linked.js';
 import type { Access } from './permissions.js';
 import { parseQuery, type Condition } from './query.js';
 
@@ -87,9 +88,14 @@ export function rowCondition(
     const parts: Sql[] = [];
     if (r.own) parts.push(sql`${colOf('created_by')} = ${ctx.userId ?? null}`);
     if (r.where !== undefined) {
-      const q = parseQuery(def, new URLSearchParams(r.where), ctx);
+      const q = parseQuery(def, new URLSearchParams(r.where), ctx, true);
       if (Array.isArray(q) || !q.where?.length || q.sort || q.assignedToMe) return sql`false`;
-      for (const c of q.where)
+      for (const c of q.where) {
+        const l = def.linked?.[c.field];
+        if (l) {
+          parts.push(linkedCondition(c, l, colOf, condition));
+          continue;
+        }
         parts.push(
           condition(
             c,
@@ -98,6 +104,7 @@ export function rowCondition(
             colOf,
           ),
         );
+      }
     }
     return parts.length ? sql`(${join(parts, ' AND ')})` : sql`false`;
   });

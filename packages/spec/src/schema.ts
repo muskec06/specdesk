@@ -81,7 +81,7 @@ const base = {
   computed: z.string().min(1).optional(),
   fetch: z
     .string()
-    .regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/)
+    .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,2}$/)
     .optional(),
   renamed_from: name.optional(),
   /** Tells something about a person: found, taken out and erased on request (faz-26/03). */

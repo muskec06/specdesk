@@ -105,8 +105,8 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
     done_at: r.done_at ? iso(r.done_at) : null,
     mine: !!ctx.userId && r.user_id === ctx.userId,
   });
-  const mustUpdate = (def: ObjectDef, ctx: Ctx, doc: Record<string, unknown>) => {
-    if (!mayUpdate(def, ctx, doc))
+  const mustUpdate = async (tx: Db, def: ObjectDef, ctx: Ctx, doc: Record<string, unknown>) => {
+    if (!(await mayUpdate(tx, def, ctx, doc)))
       throw new PlatformError(
         'assignment',
         'PL022',
@@ -183,7 +183,7 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
       if (!who) throw new PlatformError('assignment.user', 'PL008', 'give the assignee email');
       return db.transaction(async (tx) => {
         const doc = await readableRecord(tx, model, ctx, def, id);
-        mustUpdate(def, ctx, doc);
+        await mustUpdate(tx, def, ctx, doc);
         const u = await memberWhoCanRead(
           tx,
           model,
@@ -238,8 +238,8 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
       return db.transaction(async (tx) => {
         const doc = await readableRecord(tx, model, ctx, def, id);
         const r = await one(tx, ctx, def, id, aid);
-        const updater = mayUpdate(def, ctx, doc);
-        if (hasDue && !updater) mustUpdate(def, ctx, doc);
+        const updater = await mayUpdate(tx, def, ctx, doc);
+        if (hasDue && !updater) await mustUpdate(tx, def, ctx, doc);
         if (patch.done && !updater && r.user_id !== ctx.userId)
           throw new PlatformError(
             'assignment',
@@ -264,7 +264,7 @@ export function createAssignments(db: Db, model: SpecModel, opts: { notifier?: N
       await db.transaction(async (tx) => {
         const doc = await readableRecord(tx, model, ctx, def, id);
         const r = await one(tx, ctx, def, id, aid);
-        mustUpdate(def, ctx, doc);
+        await mustUpdate(tx, def, ctx, doc);
         await tx.query(
           sql`UPDATE sd_core.assignments SET removed_at = clock_timestamp() WHERE id = ${r.id}`,
         );

@@ -119,8 +119,13 @@ export function parseQuery(
   object: ObjectDef,
   params: URLSearchParams | Record<string, string | string[]>,
   ctx: FilterContext = {},
+  /** Row rules may name fields over links (D-278); what people ask may not. */
+  rule = false,
 ): ListQuery | QueryIssue[] {
   const fields = queryableFields(object);
+  const linked = (rule && object.linked) || {};
+  for (const [path, l] of Object.entries(linked))
+    fields.set(path, l.type === 'link' ? 'uuid' : (l.type as ValueKind));
   const entries: [string, string][] =
     params instanceof URLSearchParams
       ? [...params.entries()]
@@ -185,7 +190,7 @@ export function parseQuery(
       }
       continue;
     }
-    const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)(?:\[([a-z]*)\])?$/.exec(key);
+    const m = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,2})(?:\[([a-z]*)\])?$/.exec(key);
     const name = m?.[1] ?? key;
     const op = m?.[2] ?? 'eq';
     if (!m || !fields.has(name)) {
@@ -196,7 +201,7 @@ export function parseQuery(
       issue(key, 'QL002', `unknown operator '${op}'`, didYouMean(op, FILTER_OPS));
       continue;
     }
-    const field = filterField(object, name)!;
+    const field = linked[name] ?? filterField(object, name)!;
     const problem = filterProblem(name, field, op as FilterOp, raw);
     if (problem) {
       issue(key, problem.kind === 'op' ? 'QL003' : 'QL004', problem.message, problem.hint);

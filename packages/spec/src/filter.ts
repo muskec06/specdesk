@@ -29,6 +29,11 @@ export type FilterOp = (typeof FILTER_OPS)[number];
 
 /** Who asks and when; without a user `$user` matches nobody. */
 export interface FilterContext {
+  /**
+   * Whether a rule over a link counts as met on a record without the linked value: only for what
+   * a screen offers, as the server decides.
+   */
+  assumeLinked?: boolean | undefined;
   userId?: string | undefined;
   now?: Date | undefined;
   /** Time zone of `$today`; default UTC. */
@@ -302,7 +307,7 @@ export interface FilterTerm {
   value: string;
 }
 
-const TERM = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)(?:\[([a-z]*)\])?$/;
+const TERM = /^([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,2})(?:\[([a-z]*)\])?$/;
 
 /** The terms of a filter text; `undefined` stands for one that is not `field[op]=value`. */
 export function filterTerms(filter: string): (FilterTerm | { text: string; key?: undefined })[] {
