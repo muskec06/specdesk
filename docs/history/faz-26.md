@@ -61,3 +61,19 @@
 - Run: `npx vitest run packages/core/src/backup`
 - Decision: D-271. Fixed on the way: restored backups had lost their name counters.
 - Open: a ZIP entry that starts beyond 4 GB was not tried; restore reads the whole backup into memory.
+
+### faz-26/05b — done (4ac7e2f)
+
+- What exists: core backup/take-outs.ts (`createTakeOuts`, `takeOutsJob`; table `sd_core.take_outs`, schema 29), `FileStore.putStream/getStream`, server take-outs.ts (`/_admin/take-out…`), ui app/take-out.tsx; server confirm.ts (`needConfirmed`: AU018 on routes that give access, `/_auth/confirm`), ui app/confirm.tsx (the HTTP source asks and sends the request again).
+- For the next step: a new route that gives somebody access belongs into `CONFIRMED` in server/confirm.ts.
+- Run: `npx vitest run packages/server/src/take-outs.test.ts packages/server/src/confirm.test.ts`; `node scripts/ui-second-step.mjs`
+- Decision: D-272, D-273. The second came from the security review planned for step 06, done here.
+- Open: with PGlite others wait while the file is made.
+
+### faz-26/06 — done (4ac7e2f)
+
+- What exists: security review of the phase (6 findings: 5 fixed in 05b, 1 in the docs), eval task `personal-keeping` with results, phase report, steps of Phase 27.
+- For the next step: `packages/core/src/migrate/upgrade.test.ts` is the model of an upgrade test with a real old database.
+- Run: `node packages/evals/dist/agent-cli.js prepare personal-keeping <dir>`
+- Decision: D-274 (Phase 27, "Ready for 0.3").
+- Open: a real authenticator app, Excel, mail provider, captcha, outside penetration test, release decisions (docs/RELEASE.md) → user.
