@@ -666,3 +666,23 @@ Two of the first three read the hook topic, which named `checks` only at the end
 hook and workflow topics start with the rule now, the guide shows it, and `hook_write` says so for a hook that only
 refuses. The one that failed had made its workflow field `required`, which no insert could then meet; the platform
 sets the first state now. Three runs each are few.
+
+## 2026-12-25 — copies that follow (faz-29/02)
+
+New since the last run: `live: true` beside `fetch`. New task: `copies-that-follow` (courses, sessions, bookings; a
+booking shows the name of the course as it is now and the price as it was). Limit 12 calls.
+File: `2026-12-25-haiku-subagent-copies.jsonl`.
+
+| Haiku, task `copies-that-follow` | calls / errors / tokens | name, price | hooks |
+| --- | --- | --- | --- |
+| round 1, pass | 12 / 5 / 14.4k | follows, stays | 0 |
+| round 2, FAIL | 12 / 6 / 14.0k | follows, stays | 0 |
+| round 3, pass | 12 / 3 / 15.5k | follows, stays | 0 |
+
+All three told the two kinds of copy apart at the first try. The one that failed had no call left for `db_apply`: money
+needs a currency in app.yaml, the brief named none, and each file written meanwhile told so again. The brief says EUR
+from now on; these rounds are of the wording before. None had calls left to try the rename; the checks did.
+
+The training app that Sonnet built in phase 28 had three hooks to keep copies of the course fresh. In a copy of it all
+three went for `live: true` (and one rule in `checks`); the migration filled the records, and a renamed course had its
+new name on its sessions and bookings.

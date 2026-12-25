@@ -79,7 +79,12 @@ fields:
   person: { type: link, to: person }
   who: { type: text, fetch: person.name, live: true, personal: true }
   day: date
+  state: { type: select, options: [open, shut], default: open, readonly: true }
 permissions: { office: all }
+workflow:
+  field: state
+  locked: [shut]
+  transitions: { shut: { from: open, to: shut, roles: [office] } }
 `,
     },
   ]);
@@ -252,7 +257,6 @@ describe('copies that follow', () => {
     expect(n).toEqual({ n: 10_001 });
     expect(heard.length).toBeLessThan(80);
     expect(took).toBeLessThan(15_000);
-    console.info(`10,001 copies: ${took} ms`);
   });
 });
 
@@ -264,10 +268,13 @@ describe('erasing a person', () => {
     const p = await add('person', { name: 'Ada Lovelace' });
     const v = await add('visit', { person: p.id });
     expect(v['who']).toBe('Ada Lovelace');
+    const shut = await add('visit', { person: p.id });
+    await svc.transition(ctx, 'visit', shut.id, 'shut', undefined);
     await erased('person', p.id);
     const after = (await get('visit', v.id))['who'];
     expect(after).toBe((await get('person', p.id))['name']);
     expect(after).not.toContain('Ada');
+    expect((await get('visit', shut.id))['who']).toBe(after);
   });
 
   it('at the copy stays: the source does not bring the name back', async () => {

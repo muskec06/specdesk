@@ -133,8 +133,8 @@ function valueOf(physical: PhysicalSchema, def: ObjectDef, app: string, c: LiveC
 
 /**
  * Writes the copies of the records that meet `where`, a batch after another, only where they
- * differ; `done` gets each batch as it was and as it is. A new field (`fresh`) is filled in
- * locked records too: they have nothing to keep.
+ * differ; `done` gets each batch as it was and as it is. A locked record keeps what it says,
+ * except: a new field (`fresh`) has nothing to keep, and what is `erased` at the source goes.
  */
 export async function writeCopies(
   tx: Db,
@@ -144,10 +144,11 @@ export async function writeCopies(
   copies: readonly LiveCopy[],
   where: Sql,
   done: (changes: { before: Row; after: Row }[]) => Promise<void>,
-  fresh = false,
+  mode?: 'fresh' | 'erased',
 ): Promise<void> {
   const table = sql`${ident(physical.schema, def.name)}`;
-  const locked = def.workflow?.locked;
+  const fresh = mode === 'fresh';
+  const locked = mode === 'erased' ? undefined : def.workflow?.locked;
   const open = locked?.length
     ? sql`d.${ident(def.workflow!.field)} IS NULL OR d.${ident(def.workflow!.field)} <> ALL(${locked}::text[])`
     : sql`true`;
@@ -185,7 +186,7 @@ export async function writeCopies(
 
 /**
  * After a save of records of `object`: the copies that read what changed. `who` is told the
- * record that stands in the way only when they may read it.
+ * record that stands in the way only when they may read it. `erased`: locked records follow too.
  */
 export async function follow(
   tx: Db,
@@ -195,6 +196,7 @@ export async function follow(
   object: string,
   changes: { before: Row | undefined; after: Row | undefined }[],
   who?: Ctx,
+  erased = false,
 ): Promise<void> {
   for (const { def, items } of copiesOver(model, object)) {
     const copies = new Set<LiveCopy>();
@@ -231,6 +233,7 @@ export async function follow(
         await recount(tx, model, physical, tenantId, def.name, shown(def, batch), who);
         await announce(batch.filter((c) => c.after['deleted_at'] === null));
       },
+      erased ? 'erased' : undefined,
     );
   }
 }

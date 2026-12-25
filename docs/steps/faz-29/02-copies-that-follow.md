@@ -12,3 +12,6 @@
 **Done when:** renaming a course renames it on its sessions and bookings without a hook, also with 10 000 of them within the time of one request or as a job.
 
 **Out of scope:** copies over more than two links.
+
+**Done as (D-284):** `live: true` beside `fetch` instead of a map, so that a copy starts to follow with one line. There is no
+action to work it out by hand: the migration fills it, and every save keeps it right.

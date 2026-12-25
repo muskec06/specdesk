@@ -41,7 +41,7 @@ Types: text longtext int decimal money bool date datetime select link attachment
 
 ## Expressions and logic
 - computed: "qty * price", "sum(lines.amount)", "subtotal + tax_total" (stored, rounded)
-- fetch: item.last_price copies when empty and keeps (a price); live: true follows (a name)
+- fetch: item.last_price copies when empty, stays (price); live: true follows (name)
 - checks: {<name>: {must: a >= b, message}}, no hook
 - hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops it;
   schema hooks

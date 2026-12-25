@@ -1,6 +1,6 @@
 task: copies-that-follow
 brief: |
-  We give courses. Add three objects for the role sales, which does everything with them:
+  We give courses, paid in EUR. Add three objects for the role sales, which does everything with them:
   `course` with a `name` (needed) and a `price`; `session` with its `course` (needed) and a day `held_on`;
   `booking` with its `session` (needed) and the name of the `guest`.
   In the list of bookings we want to read, sort and filter by the course: each booking shows its `course_name`,

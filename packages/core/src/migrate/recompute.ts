@@ -65,7 +65,7 @@ export async function recomputeObject(
   const counted = rollupsOf(def).length > 0;
   const copies = liveCopies(model, object);
   if (copies.length)
-    await writeCopies(tx, model, schema, def, copies, sql`true`, () => Promise.resolve(), true);
+    await writeCopies(tx, model, schema, def, copies, sql`true`, () => Promise.resolve(), 'fresh');
   let last: string | undefined;
   let n = 0;
   for (;;) {

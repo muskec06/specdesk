@@ -41,7 +41,8 @@ source has the rules. Some points:
 - The copying records get no new version, history entry, webhook or hook call; open screens show the new value.
 - It copies from where the value stands: not from another copy that follows, not from a count, and not in table rows.
 - The migration fills a new one. Turning `live` on for an old field writes the values of today over what is there.
-- A personal value that was erased in the record does not come back; erased at the source, it goes everywhere.
+- A personal value that was erased in the record does not come back. Erased at the source, it goes from every copy,
+  also in locked records; pick the copying records too, so that their history loses it.
 
 An `int` can count the records that link here and an `int`, `decimal` or `money` can sum one of their fields:
 

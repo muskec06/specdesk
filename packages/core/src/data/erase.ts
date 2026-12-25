@@ -399,7 +399,7 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
     }
     // Copies that follow lose the values too, once every picked record has lost its history.
     for (const { object, ...change } of gone)
-      await follow(tx, model, physicalOf(model), tenantId, object, [change]);
+      await follow(tx, model, physicalOf(model), tenantId, object, [change], undefined, true);
     out.files = new Set(keys).size;
     // Nor may somebody fetch them in a file that was made before (faz-26/05b).
     if (out.records) {
