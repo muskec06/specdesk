@@ -32,3 +32,11 @@
 - Docs: privacy.md, REST API by example (each line was run), "Since 0.2.0 in short" and "Upgrading from 0.2.0" in the changelog.
 - An agent followed the tutorials with the docs alone: 18 findings, all fixed; one was a bug: the studio lost the first click after typing (`useHeldEdits`, `useKeptFocus` in studio-draft.tsx).
 - Not tried by it: Docker, forms with files.
+
+### faz-27/04 — done (89f3922)
+
+- What: `strangers.test.ts` asks every route without a sign-in, without rights and from another organisation: nothing seen, nothing changed.
+- `scripts/ui-access.mjs`: 22 screens and 3 dialogs in 4 looks with axe, the daily path by keyboard only; nightly.
+- Fixed: a closed dialog gives the focus back, the print page has a `main` landmark.
+- `pnpm audit --prod`: no known holes; licences by scripts/licenses.mjs.
+- Open: a test by somebody outside, a real screen reader.
