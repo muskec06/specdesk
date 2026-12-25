@@ -84,6 +84,22 @@ The secrets are stored encrypted with `SECRET_KEY`: a copy of the database gives
 the key apart from the backups. After a changed or lost key the app codes do not work, but recovery
 codes do; people then turn the second step off and on again.
 
+## My account
+
+Everybody finds their own account by their name at the foot of the side menu (`/_account`):
+
+- **Where you are signed in**: browser and system, since when and when last used. End one, or all
+  others; the other browser is out with its next request (`DELETE /api/v1/_auth/sessions/<id>`).
+- **Change password** asks for the old one; the other sessions end.
+- **Recent sign-ins** lists sign-ins, wrong passwords and codes, and changes of the password and the
+  second step. An admin sees the sign-ins of a person under **Sign-ins** on the people screen.
+
+After a sign-in with a password from a browser that was not used before (it has no `sd_browser` cookie)
+the person gets an email, at most one a day for the same kind of device. It needs the
+[email sender](email.md); **Sign-in rules** on the people screen turns it off. specdesk keeps the
+newest 50 sign-ins and 50 refused tries of a person, with browser and system only: no network
+address and no location.
+
 ## What is checked
 
 The sign-in uses the authorization code flow with PKCE. specdesk keeps the state, nonce and

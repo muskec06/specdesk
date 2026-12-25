@@ -17,7 +17,7 @@ import { roleLabel } from '../model/role-label.js';
 import type { LinkResult, PersonItem } from '../model/source.js';
 import { useApp } from './context.js';
 import { usePhone } from './phone.js';
-import { SecondStepPolicy } from './second-step-policy.js';
+import { SignInRulesButton, SignInsDialog } from './sign-in-rules.js';
 
 const TONE: Record<PersonItem['status'], Tone> = {
   active: 'success',
@@ -38,7 +38,7 @@ export function PeoplePage() {
   const phone = usePhone();
   const [fresh, setFresh] = useState<Fresh>();
   const [open, setOpen] = useState<
-    { what: 'roles' | 'off' | 'step' | 'history'; id: string } | 'add'
+    { what: 'roles' | 'off' | 'step' | 'history' | 'sign-ins'; id: string } | 'add'
   >();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -109,6 +109,14 @@ export function PeoplePage() {
           ]
         : []),
       { label: t('people.history', lang), onSelect: () => show({ what: 'history', id: r.id }) },
+      ...(me.account && source.account
+        ? [
+            {
+              label: t('people.signIns', lang),
+              onSelect: () => show({ what: 'sign-ins', id: r.id }),
+            },
+          ]
+        : []),
       ...(r.secondStep && source.secondStep
         ? [
             {
@@ -166,9 +174,7 @@ export function PeoplePage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">{vm.title}</h1>
         <div className="flex flex-wrap gap-2">
-          {me.second_step?.available && source.secondStep ? (
-            <SecondStepPolicy roles={data.roles} />
-          ) : null}
+          {me.account && source.account ? <SignInRulesButton roles={data.roles} /> : null}
           <Button variant="primary" icon="plus" onClick={() => show('add')}>
             {t('people.add', lang)}
           </Button>
@@ -260,6 +266,9 @@ export function PeoplePage() {
           lang={lang}
           onClose={() => show(undefined)}
         />
+      ) : null}
+      {chosen && typeof open === 'object' && open.what === 'sign-ins' ? (
+        <SignInsDialog id={chosen.id} name={nameOf(chosen)} onClose={() => show(undefined)} />
       ) : null}
       <Dialog
         open={chosen !== undefined && typeof open === 'object' && open.what === 'step'}

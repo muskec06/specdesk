@@ -18,6 +18,8 @@ import type {
   StudioWriteResult,
 } from '../model/studio.js';
 import {
+  type AccountData,
+  type SignInRules,
   type Organisation,
   SourceError,
   type AppSource,
@@ -88,6 +90,9 @@ export interface FakeOptions {
   people?: PersonItem[];
   /** The caller's second step (faz-26/01b); the code is 123456, a recovery code `aaaa-1`. */
   secondStep?: { on: boolean; codes?: number };
+  /** Turns on the account page; the first session is the caller's. */
+  account?: AccountData;
+  signInRules?: SignInRules;
   /** Roles that need a second step. */
   secondStepRoles?: string[];
   /** Links are emailed instead of shown; also turns on "Forgot password?". */
@@ -461,6 +466,9 @@ export function fakeSource(o: FakeOptions): FakeSource {
   };
   let org = o.organisation;
   let step = o.secondStep;
+  let account: AccountData | undefined =
+    o.account ?? (step ? { sessions: [], events: [], password: true } : undefined);
+  let rules = o.signInRules ?? { new_device_mail: true, mail: false };
   let stepRoles = o.secondStepRoles ?? [];
   const stepRequired = () => stepRoles.some((r) => r === '*' || o.roles.includes(r));
   const refuse = (status: number, target: string, code: string) =>
@@ -475,6 +483,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     ...(o.studio ? { studio: true } : {}),
     ...(o.reportMails ? { mail: true } : {}),
     ...(o.integrations || o.people ? { admin: true } : {}),
+    ...(account ? { account: true } : {}),
     ...(step
       ? {
           second_step: {
@@ -717,6 +726,33 @@ export function fakeSource(o: FakeOptions): FakeSource {
     ...(o.integrations ? integrationsFake(o.integrations) : {}),
     ...(o.people ? peopleFake(o.people, o) : {}),
     ...(o.studioFiles ? studioFake(o.studioFiles, o.studioDiagnose, o.studioRender) : {}),
+    ...(account
+      ? {
+          account: {
+            get: () => Promise.resolve(account!),
+            endSession(id: string) {
+              account = { ...account!, sessions: account!.sessions.filter((s) => s.id !== id) };
+              return Promise.resolve();
+            },
+            endOthers() {
+              account = { ...account!, sessions: account!.sessions.filter((s) => s.current) };
+              return Promise.resolve();
+            },
+            changePassword(password: string, next: string) {
+              if (password !== 'secret') return refuse(400, 'password', 'AP001');
+              if (next.length < 10) return refuse(422, 'password', 'PL034');
+              account = { ...account!, sessions: account!.sessions.filter((s) => s.current) };
+              return Promise.resolve();
+            },
+            signIns: () => Promise.resolve(account!.events),
+            rules: () => Promise.resolve(rules),
+            setRules(on: boolean) {
+              rules = { ...rules, new_device_mail: on };
+              return Promise.resolve();
+            },
+          },
+        }
+      : {}),
     ...(step
       ? {
           secondStep: {

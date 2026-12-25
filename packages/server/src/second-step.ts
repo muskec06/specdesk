@@ -6,7 +6,7 @@
  */
 import { ADMIN_ROLE, EVERYBODY, type People, type Platform, type SecondStep } from '@specdesk/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { body, signedIn, type LoginLimiter } from './auth.js';
+import { askPassword, body, signedIn, text, type LoginLimiter } from './auth.js';
 import { ApiError } from './errors.js';
 
 /** What a session may do before the second step its organisation asks for is set up. */
@@ -78,32 +78,8 @@ export function secondStepRoutes(
       throw new ApiError('second_step', 'AU006', `needs the ${ADMIN_ROLE} role`);
     return me(req);
   };
-  const text = (b: Record<string, unknown>, key: string): string => {
-    const v = b[key];
-    if (typeof v !== 'string' || !v || v.length > 1000)
-      throw new ApiError(key, 'AP001', `${key} must be a text`);
-    return v;
-  };
-  /** Asked again: whoever finds an open screen must not lock its owner out. */
-  const password = async (
-    req: FastifyRequest,
-    reply: FastifyReply,
-  ): Promise<{ id: string; email: string }> => {
-    const user = (await platform.getUser(req.ctx.userId!))!;
-    const key = `${user.email.toLowerCase()}|${req.ip}`;
-    const wait = await limiter.blockedFor(key);
-    if (wait > 0) {
-      reply.header('retry-after', String(wait));
-      throw new ApiError('password', 'AU004', `too many wrong passwords; retry in ${wait} s`);
-    }
-    if (!(await platform.checkPassword(user.email, text(body(req), 'password')))) {
-      await limiter.fail(key);
-      // Not 401: the session is good, and the app would sign the person out.
-      throw new ApiError('password', 'AP001', 'the password is wrong');
-    }
-    return user;
-  };
-
+  const password = (req: FastifyRequest, reply: FastifyReply) =>
+    askPassword(platform, limiter, req, reply);
   api.get('/_auth/second-step', async (req) => {
     const who = me(req);
     const asked = await secondStep.policy(who.tenantId);

@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The account page and the set-up of the second step (faz-26/01b). The secret and the recovery
+ * The second step on the account page, and its set-up alone on the screen (faz-26/01b). The secret and the recovery
  * codes are shown once and kept nowhere in the browser.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Navigate } from 'react-router';
 import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { Input } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-account.js';
 import type { Lang } from '../i18n.js';
-import { accountView, stepError } from '../model/account.js';
+import { stepError, stepView } from '../model/account.js';
 import { qrPath } from '../model/qr.js';
 import type { AppSource, Me, SecondStepSource } from '../model/source.js';
 import { AuthPage } from './auth-page.js';
@@ -20,7 +19,7 @@ import { useApp } from './context.js';
 
 const LABEL = 'flex flex-col gap-1 text-sm';
 
-function PasswordField({
+export function PasswordField({
   lang,
   value,
   onChange,
@@ -335,23 +334,21 @@ function ProveDialog({
   );
 }
 
-export function AccountPage() {
-  const { source, me, lang, reload } = useApp();
+/** The person's own second step, on the account page. */
+export function SecondStepCard({ api }: { api: SecondStepSource }) {
+  const { me, lang, reload } = useApp();
   const client = useQueryClient();
-  const api = me.second_step ? source.secondStep : undefined;
   const [open, setOpen] = useState<'set-up' | 'off' | 'codes'>();
   const q = useQuery({
     queryKey: ['second-step'],
-    queryFn: () => api!.state(),
-    enabled: api !== undefined,
+    queryFn: () => api.state(),
   });
-  if (!api) return <Navigate to="/" replace />;
   if (q.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (q.isError)
     return (
       <ErrorState lang={lang} lines={[stepError(q.error, lang)]} onRetry={() => void q.refetch()} />
     );
-  const vm = accountView(me.user, q.data, lang);
+  const step = stepView(q.data, lang);
   const close = () => {
     setOpen(undefined);
     void client.invalidateQueries({ queryKey: ['second-step'] });
@@ -360,24 +357,20 @@ export function AccountPage() {
   };
   const app = me.tenant?.name ?? '';
   return (
-    <section className="flex max-w-2xl flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-semibold">{vm.title}</h1>
-        <p className="text-sm text-muted">{vm.person}</p>
-      </div>
+    <>
       <section
-        aria-label={vm.step.title}
+        aria-label={step.title}
         className="flex flex-col gap-3 rounded-sd-sm border border-border bg-surface p-4"
       >
-        <h2 className="font-semibold">{vm.step.title}</h2>
+        <h2 className="font-semibold">{step.title}</h2>
         <p className="text-sm text-muted">{t('account.stepText', lang)}</p>
         <p className="text-sm">
           <span className={q.data.on ? 'font-medium text-success' : 'font-medium'}>
-            {vm.step.state}
+            {step.state}
           </span>
-          {vm.step.codes ? <span className="text-muted"> · {vm.step.codes}</span> : null}
+          {step.codes ? <span className="text-muted"> · {step.codes}</span> : null}
         </p>
-        {vm.step.note ? <p className="text-sm">{vm.step.note}</p> : null}
+        {step.note ? <p className="text-sm">{step.note}</p> : null}
         <div className="flex flex-wrap gap-2">
           {q.data.on ? (
             <>
@@ -402,6 +395,6 @@ export function AccountPage() {
           onClose={close}
         />
       ) : null}
-    </section>
+    </>
   );
 }

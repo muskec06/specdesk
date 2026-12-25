@@ -5,7 +5,7 @@
  * nonce); the user is matched by verified email and gets a normal specdesk session.
  */
 import { createHash, createPublicKey, randomBytes, verify, type JsonWebKey } from 'node:crypto';
-import { SESSION_TTL_SECONDS, type Platform } from '@specdesk/core';
+import { SESSION_TTL_SECONDS, deviceOf, type Platform, type Sessions } from '@specdesk/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { API_PREFIX } from './constants.js';
 
@@ -257,6 +257,7 @@ export function oidcRoutes(
   sessionCookie: (req: FastifyRequest, token: string, maxAge: number) => string,
   secure: boolean,
   onError: (e: unknown) => void = () => {},
+  sessions?: Sessions,
 ): void {
   const fail = (reply: FastifyReply, code: string): FastifyReply =>
     reply
@@ -310,10 +311,15 @@ export function oidcRoutes(
         const tenants = await platform.tenantsOf(user.id);
         const tenant = tenants.find((t) => t.id === flow.tenant) ?? tenants[0];
         if (!tenant) throw new OidcError('AU010', `${email} belongs to no tenant`);
+        const device = deviceOf(req.headers['user-agent']);
         const issued = await platform.issueToken(tenant.id, user.id, {
           kind: 'session',
           sso: true,
+          device,
         });
+        await sessions
+          ?.signedIn({ userId: user.id, tenantId: tenant.id, device, sso: true })
+          .catch(onError);
         return reply
           .header('set-cookie', [
             flowCookie('', 0, secure),

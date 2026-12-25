@@ -81,7 +81,7 @@ describe('production settings (D-119)', () => {
     const login = { email: 'ann@x.test', password: 'correct horse' };
     const plain = await createServer({ db, model });
     const r1 = await plain.inject({ method: 'POST', url: '/api/v1/_auth/login', payload: login });
-    expect(r1.headers['set-cookie']).not.toContain('Secure');
+    expect(String(r1.headers['set-cookie'])).not.toContain('Secure');
     await plain.close();
 
     const proxied = await createServer({ db, model, trustProxy: 1 });
@@ -91,12 +91,12 @@ describe('production settings (D-119)', () => {
       payload: login,
       headers: { 'x-forwarded-proto': 'https' },
     });
-    expect(r2.headers['set-cookie']).toContain('; Secure');
+    expect(String(r2.headers['set-cookie'])).toContain('; Secure');
     await proxied.close();
 
     const forced = await createServer({ db, model, secureCookies: true });
     const r3 = await forced.inject({ method: 'POST', url: '/api/v1/_auth/login', payload: login });
-    expect(r3.headers['set-cookie']).toContain('; Secure');
+    expect(String(r3.headers['set-cookie'])).toContain('; Secure');
     await forced.close();
   });
 });

@@ -45,7 +45,7 @@ const IntegrationsPage = lazyPage(() =>
 const OrganisationPage = lazyPage(() =>
   import('./organisation.js').then((m) => m.OrganisationPage),
 );
-const AccountPage = lazyPage(() => import('./second-step.js').then((m) => m.AccountPage));
+const AccountPage = lazyPage(() => import('./account.js').then((m) => m.AccountPage));
 const SecondStepWall = lazyPage(() => import('./second-step.js').then((m) => m.SecondStepWall));
 const PeoplePage = lazyPage(() => import('./people.js').then((m) => m.PeoplePage));
 const RepeatsPage = lazyPage(() => import('./repeats.js').then((m) => m.RepeatsPage));

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Session cookie name (set by the login endpoint). */
 export const SESSION_COOKIE = 'sd_session';
+/** Knows a browser again at the next sign-in (faz-26/02); it opens nothing. */
+export const BROWSER_COOKIE = 'sd_browser';
 export const API_PREFIX = '/api/v1';
 /** URL prefix of the app's assets/ folder (D-111). */
 export const APP_ASSETS = '/_app-assets';

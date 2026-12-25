@@ -54,6 +54,8 @@ export interface Me {
   mail?: boolean;
   /** The second step of a password sign-in (faz-26/01); absent where there is none. */
   second_step?: { available: boolean; on: boolean; required?: boolean };
+  /** The account page (faz-26/02): not in a demo or with an API key. */
+  account?: boolean;
   /** The user's saved UI language (D-116); null or absent when none. */
   lang?: string | null;
 }
@@ -73,6 +75,58 @@ export interface IntegrationItem {
 }
 
 type Codes = { data: { recovery_codes: string[] } };
+
+/** An open session of the signed-in person. */
+export interface OwnSession {
+  id: string;
+  /** Browser and system, e.g. `Firefox · Windows`. */
+  device: string | null;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+  /** Of another organisation. */
+  tenant?: string;
+  sso?: boolean;
+  current?: boolean;
+}
+
+export interface AccountEvent {
+  at: string;
+  what:
+    | 'signed_in'
+    | 'refused_password'
+    | 'refused_code'
+    | 'password'
+    | 'second_step_on'
+    | 'second_step_off'
+    | 'second_step_codes';
+  device?: string;
+  other?: boolean;
+}
+
+/** GET /_auth/account */
+export interface AccountData {
+  sessions: OwnSession[];
+  events: AccountEvent[];
+  password: boolean;
+}
+
+export interface SignInRules {
+  new_device_mail: boolean;
+  /** The server sends emails at all. */
+  mail: boolean;
+}
+
+export interface AccountSource {
+  get(): Promise<AccountData>;
+  endSession(id: string): Promise<void>;
+  endOthers(): Promise<void>;
+  changePassword(password: string, next: string): Promise<void>;
+  /** Of a person of the tenant; admins only. */
+  signIns(personId: string): Promise<AccountEvent[]>;
+  rules(): Promise<SignInRules>;
+  setRules(newDeviceMail: boolean): Promise<void>;
+}
 
 /** The person's own second step (GET /_auth/second-step). */
 export interface SecondStepState {
@@ -858,6 +912,7 @@ export interface AppSource extends DataSource {
   setOrganisationLogo?(file: Blob | null): Promise<Organisation>;
   login(email: string, password: string, tenant?: string, code?: string): Promise<Session>;
   secondStep?: SecondStepSource;
+  account?: AccountSource;
   /** Where the browser starts provider sign-in (GET /_auth/oidc/start); `next` is the path after it. */
   ssoUrl?(next: string): string;
   /** What a public form asks (GET /_forms/<name>, faz-21/04b); no sign-in needed. */
@@ -1363,6 +1418,24 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async clearDefaultFilter(object) {
       await call('DELETE', `/_views/default?object=${enc(object)}`);
+    },
+    account: {
+      get: async () => (await call<{ data: AccountData }>('GET', '/_auth/account')).data,
+      async endSession(id) {
+        await call('DELETE', `/_auth/sessions/${enc(id)}`);
+      },
+      async endOthers() {
+        await call('DELETE', '/_auth/sessions');
+      },
+      async changePassword(password, next) {
+        await call('PUT', '/_auth/me/password', { password, new_password: next });
+      },
+      signIns: async (id) =>
+        (await call<{ data: AccountEvent[] }>('GET', `/_admin/people/${enc(id)}/sign-ins`)).data,
+      rules: async () => (await call<{ data: SignInRules }>('GET', '/_admin/sign-in')).data,
+      async setRules(on) {
+        await call('PUT', '/_admin/sign-in', { new_device_mail: on });
+      },
     },
     secondStep: {
       state: async () => (await call<{ data: SecondStepState }>('GET', '/_auth/second-step')).data,

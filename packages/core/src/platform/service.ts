@@ -58,6 +58,8 @@ export interface IssueOptions {
   agent?: boolean;
   /** A session the identity provider opened; the second step is the provider's (faz-26/01). */
   sso?: boolean;
+  /** Browser and system of a session, in words (`deviceOf`). */
+  device?: string | null;
 }
 
 /** Object limits of a key: `write` objects may also be read. */
@@ -404,11 +406,11 @@ export function createPlatform(db: Db) {
       const objects = opts.objects ? JSON.stringify(opts.objects) : null;
       await db.query(sql`INSERT INTO sd_core.tokens
           (id, token_hash, kind, user_id, tenant_id, roles, name, expires_at, objects, rate_limit,
-           agent, sso)
+           agent, sso, device)
         VALUES (${id}, ${tokenHash(token)}, ${opts.kind}, ${userId}, ${tenantId},
                 ${opts.roles ?? null}::text[], ${opts.name ?? null}, ${expires}, ${objects}::jsonb,
                 ${opts.rateLimit ?? null}::integer, ${opts.agent === true},
-                ${opts.sso === true})`);
+                ${opts.sso === true}, ${opts.device ?? null})`);
       return { id, token, expires_at: expires };
     },
 

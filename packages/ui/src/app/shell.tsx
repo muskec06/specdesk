@@ -173,7 +173,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="flex items-center gap-2.5 px-1.5 text-sm">
         <Avatar name={person} className="h-8 w-8 bg-nav-active text-xs text-nav-mark" />
         <span className="flex min-w-0 flex-col">
-          {me.second_step ? (
+          {me.account ? (
             <Link
               to="/_account"
               onClick={() => setDrawer(false)}

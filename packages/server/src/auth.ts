@@ -2,12 +2,15 @@
 import {
   ADMIN_ROLE,
   SESSION_TTL_SECONDS,
+  deviceOf,
+  newBrowserId,
   type Platform,
   type RateStore,
   type SecondStep,
+  type Sessions,
 } from '@specdesk/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { SESSION_COOKIE } from './constants.js';
+import { BROWSER_COOKIE, SESSION_COOKIE } from './constants.js';
 import { ApiError } from './errors.js';
 import { takeSecondStep } from './second-step.js';
 
@@ -85,10 +88,53 @@ export function cookie(
   value: string,
   maxAge: number,
   always: boolean,
+  name = SESSION_COOKIE,
 ): string {
   const secure = always || req.protocol === 'https' ? '; Secure' : '';
-  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
+
+/** A text of a request body, or 400. */
+export function text(b: Record<string, unknown>, key: string): string {
+  const v = b[key];
+  if (typeof v !== 'string' || !v || v.length > 1000)
+    throw new ApiError(key, 'AP001', `${key} must be a text`);
+  return v;
+}
+
+/**
+ * The signed-in person's password, asked again: whoever finds an open screen must not lock its
+ * owner out.
+ */
+export async function askPassword(
+  platform: Platform,
+  limiter: LoginLimiter,
+  req: FastifyRequest,
+  reply: FastifyReply,
+): Promise<{ id: string; email: string }> {
+  const user = (await platform.getUser(req.ctx.userId!))!;
+  const key = `${user.email.toLowerCase()}|${req.ip}`;
+  const wait = await limiter.blockedFor(key);
+  if (wait > 0) {
+    reply.header('retry-after', String(wait));
+    throw new ApiError('password', 'AU004', `too many wrong passwords; retry in ${wait} s`);
+  }
+  if (!(await platform.checkPassword(user.email, text(body(req), 'password')))) {
+    await limiter.fail(key);
+    // Not 401: the session is good, and the app would sign the person out.
+    throw new ApiError('password', 'AP001', 'the password is wrong');
+  }
+  return user;
+}
+
+/** The id this browser got at an earlier sign-in. */
+const browserOf = (req: FastifyRequest): string | undefined =>
+  new RegExp(`(?:^|;\\s*)${BROWSER_COOKIE}=([\\w-]{32})(?:;|$)`).exec(
+    req.headers.cookie ?? '',
+  )?.[1];
+
+/** A year; every sign-in starts it again. */
+const BROWSER_SECONDS = 365 * 24 * 3600;
 
 /** Routes that work without a token. */
 export const PUBLIC_ROUTES = new Set([
@@ -126,7 +172,25 @@ export function authRoutes(
   mail = false,
   /** Unset in a demo (faz-26/01). */
   secondStep?: SecondStep,
+  /** Unset in a demo (faz-26/02). */
+  sessions?: Sessions,
+  onError: (e: unknown) => void = () => undefined,
 ): void {
+  /** Notes being written; the server waits for them before it closes. */
+  const pending = new Set<Promise<void>>();
+  api.addHook('onClose', async () => {
+    await Promise.all(pending);
+  });
+  // Not waited for: the time of the answer would tell whether the account exists.
+  const refused = (email: string, kind: 'password' | 'code', req: FastifyRequest) => {
+    if (!sessions) return;
+    const work = sessions
+      .refused(email, kind, deviceOf(req.headers['user-agent']))
+      .catch(onError)
+      .finally(() => pending.delete(work));
+    pending.add(work);
+  };
+
   api.post('/_auth/login', async (req, reply: FastifyReply) => {
     if (!passwordLogin)
       throw new ApiError('login', 'AU008', 'password sign-in is off; use the identity provider');
@@ -142,6 +206,7 @@ export function authRoutes(
     const user = email && password ? await platform.checkPassword(email, password) : undefined;
     if (!user) {
       await limiter.fail(key);
+      refused(email, 'password', req);
       throw new ApiError('login', 'AU002', 'email or password is wrong');
     }
     const tenants = await platform.tenantsOf(user.id);
@@ -162,10 +227,24 @@ export function authRoutes(
     }
     // Asked after the password, so that nobody else learns who has it.
     if (secondStep && (await secondStep.isOn(user.id)))
-      await takeSecondStep(secondStep, limiter, user.id, str(b['code']), reply);
+      try {
+        await takeSecondStep(secondStep, limiter, user.id, str(b['code']), reply);
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'AU016') refused(email, 'code', req);
+        throw e;
+      }
     await limiter.clear(key);
-    const issued = await platform.issueToken(tenant.id, user.id, { kind: 'session' });
-    reply.header('set-cookie', cookie(req, issued.token, SESSION_TTL_SECONDS, secureCookies));
+    const device = deviceOf(req.headers['user-agent']);
+    const issued = await platform.issueToken(tenant.id, user.id, { kind: 'session', device });
+    const browser = browserOf(req) ?? newBrowserId();
+    // A sign-in does not fail because it could not be noted.
+    await sessions
+      ?.signedIn({ userId: user.id, tenantId: tenant.id, device, browser })
+      .catch(onError);
+    reply.header('set-cookie', [
+      cookie(req, issued.token, SESSION_TTL_SECONDS, secureCookies),
+      ...(sessions ? [cookie(req, browser, BROWSER_SECONDS, secureCookies, BROWSER_COOKIE)] : []),
+    ]);
     return {
       data: {
         token: issued.token,
@@ -209,6 +288,7 @@ export function authRoutes(
               },
             }
           : {}),
+        ...(sessions && req.auth.kind === 'session' ? { account: true } : {}),
         ...(mail && req.auth.kind === 'session' ? { mail: true } : {}),
       },
     };

@@ -31,6 +31,13 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/_auth/second-step/confirm` | Turn it on with a first code; returns the recovery codes, shown only here |
 | POST | `/api/v1/_auth/second-step/recovery-codes` | New recovery codes; the old ones stop working |
 | POST | `/api/v1/_auth/second-step/off` | Turn your second step off, with your password and a code |
+| GET | `/api/v1/_auth/account` | Your open sessions, your sign-ins and refused tries, and whether you have a password |
+| DELETE | `/api/v1/_auth/sessions` | End all your sessions but this one |
+| DELETE | `/api/v1/_auth/sessions/{id}` | End one of your sessions |
+| PUT | `/api/v1/_auth/me/password` | Change your password; your other sessions end |
+| GET | `/api/v1/_admin/sign-in` | Whether people get an email about a sign-in from a new browser (admin role) |
+| PUT | `/api/v1/_admin/sign-in` | Turn the email about a new browser on or off (admin role) |
+| GET | `/api/v1/_admin/people/{id}/sign-ins` | Sign-ins and refused tries of a person (admin role) |
 | GET | `/api/v1/_admin/second-step` | Roles that need a second step ('*' is everybody; admin role) |
 | PUT | `/api/v1/_admin/second-step` | Say who needs a second step; without one they can only set it up (admin role) |
 | DELETE | `/api/v1/_admin/people/{id}/second-step` | Turn it off for somebody who lost their device (admin role, signed in) |

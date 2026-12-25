@@ -657,9 +657,19 @@ export function renderAccount(vm: AccountViewModel): string {
   return [
     `[account] ${vm.title}`,
     vm.person,
-    `${step.title}: ${[step.state, step.codes].filter(Boolean).join(' · ')}`,
-    ...(step.note ? [step.note] : []),
-    ...(step.actions.length ? [`actions: ${step.actions.join(', ')}`] : []),
+    ...(step
+      ? [
+          `${step.title}: ${[step.state, step.codes].filter(Boolean).join(' · ')}`,
+          ...(step.note ? [step.note] : []),
+        ]
+      : []),
+    `[sessions] ${vm.sessions.length}`,
+    ...vm.sessions.map((s) =>
+      [`- ${s.device}`, ...(s.current ? [`(${s.current})`] : []), `· ${s.text}`].join(' '),
+    ),
+    `[events] ${vm.events.length}`,
+    ...vm.events.map((e) => `- ${e.at} ${e.what}`),
+    `actions: ${[...(vm.password ? ['change password'] : []), ...(step?.actions ?? []), 'end session'].join(', ')}`,
   ].join('\n');
 }
 

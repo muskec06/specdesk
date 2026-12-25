@@ -375,6 +375,9 @@ Phase 25 (moving in):
   (`/_auth/second-step`), required by role or for everybody (`/_admin/second-step`), reset by an admin or
   with `specdesk admin reset-second-step`; needs `SECRET_KEY`. Platform schema 25. People turn it on
   on their own account page (`/_account`); the sign-in page starts in the browser's language.
+- **My account** shows where a person is signed in and ends a session or all others, changes the
+  password and lists sign-ins and refused tries (`/_auth/account`, `/_auth/sessions`); an email tells
+  about a sign-in from a browser not seen before (`/_admin/sign-in` turns it off). Platform schema 26.
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -452,6 +455,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 23 | Phase 25 (unreleased) | details of the organisation |
 | 24 | Phase 25 (unreleased) | records sent by email |
 | 25 | Phase 26 (unreleased) | second step of the sign-in |
+| 26 | Phase 26 (unreleased) | sessions and sign-ins |
 
 ## 0.1.0 — 2026-12-15
 

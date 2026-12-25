@@ -1318,6 +1318,68 @@ const AUTH_PATHS: Json = {
       },
     },
   },
+  '/_auth/account': {
+    get: {
+      operationId: 'own_account',
+      tags: ['auth'],
+      summary:
+        'Your open sessions, your sign-ins and refused tries, and whether you have a password',
+      responses: { '200': json({ type: 'object' }), '401': ERRORS['401'], '403': ERRORS['403'] },
+    },
+  },
+  '/_auth/sessions': {
+    delete: {
+      operationId: 'end_other_sessions',
+      tags: ['auth'],
+      summary: 'End all your sessions but this one',
+      responses: { '200': json({ type: 'object' }), '401': ERRORS['401'], '403': ERRORS['403'] },
+    },
+  },
+  '/_auth/sessions/{id}': {
+    parameters: [ID_PARAM],
+    delete: {
+      operationId: 'end_session',
+      tags: ['auth'],
+      summary: 'End one of your sessions',
+      responses: { '204': { description: 'Ended' }, ...ERRORS },
+    },
+  },
+  '/_auth/me/password': {
+    put: {
+      operationId: 'change_password',
+      tags: ['auth'],
+      summary: 'Change your password; your other sessions end',
+      requestBody: bodyOf({ password: { type: 'string' }, new_password: { type: 'string' } }, [
+        'password',
+        'new_password',
+      ]),
+      responses: { '204': { description: 'Changed' }, ...ERRORS },
+    },
+  },
+  '/_admin/sign-in': {
+    get: {
+      operationId: 'sign_in_rules',
+      tags: ['auth'],
+      summary: 'Whether people get an email about a sign-in from a new browser (admin role)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+    put: {
+      operationId: 'set_sign_in_rules',
+      tags: ['auth'],
+      summary: 'Turn the email about a new browser on or off (admin role)',
+      requestBody: bodyOf({ new_device_mail: { type: 'boolean' } }, ['new_device_mail']),
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
+  '/_admin/people/{id}/sign-ins': {
+    parameters: [ID_PARAM],
+    get: {
+      operationId: 'person_sign_ins',
+      tags: ['auth'],
+      summary: 'Sign-ins and refused tries of a person (admin role)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
   '/_admin/second-step': {
     get: {
       operationId: 'second_step_policy',

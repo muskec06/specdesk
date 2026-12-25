@@ -402,15 +402,7 @@ export function createPeople(db: Db, opts: PeopleOptions) {
       needPasswords();
       const l = await openLink(db, token);
       if (!l) throw deadLink();
-      const size = [...password].length;
-      if (size < PASSWORD_LENGTH.min || size > PASSWORD_LENGTH.max)
-        throw new PlatformError(
-          'password',
-          'PL034',
-          `a password has ${PASSWORD_LENGTH.min} to ${PASSWORD_LENGTH.max} characters`,
-        );
-      if (password.trim().toLowerCase() === l.email.toLowerCase())
-        throw new PlatformError('password', 'PL034', 'the password is the email address');
+      checkPasswordText(password, l.email);
       const hash = await hashPassword(password);
       return change(l.tenant_id, async (tx) => {
         // Asked again under the lock: only one use, and not after a deactivation meanwhile.
@@ -439,6 +431,19 @@ export function createPeople(db: Db, opts: PeopleOptions) {
       return readAudit(db, { tenantId, app, object: PEOPLE_AUDIT, recordId: id });
     },
   };
+}
+
+/** Throws PL034 for a password that is too short, too long or the email address. */
+export function checkPasswordText(password: string, email: string): void {
+  const size = [...password].length;
+  if (size < PASSWORD_LENGTH.min || size > PASSWORD_LENGTH.max)
+    throw new PlatformError(
+      'password',
+      'PL034',
+      `a password has ${PASSWORD_LENGTH.min} to ${PASSWORD_LENGTH.max} characters`,
+    );
+  if (password.trim().toLowerCase() === email.toLowerCase())
+    throw new PlatformError('password', 'PL034', 'the password is the email address');
 }
 
 export type People = ReturnType<typeof createPeople>;

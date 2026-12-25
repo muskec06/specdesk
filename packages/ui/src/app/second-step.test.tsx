@@ -7,14 +7,14 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ACCOUNT_MESSAGES } from '../i18n-account.js';
 import { accountView } from '../model/account.js';
 import { peopleView } from '../model/people.js';
-import type { PersonItem } from '../model/source.js';
+import type { AccountData, PersonItem } from '../model/source.js';
 import { fakeSource, fakeUser, type FakeOptions } from '../testing/fake-source.js';
 import { renderAccount, renderPeople } from '../text/render.js';
 import { App } from './app.js';
 
 let model: SpecModel;
 beforeAll(async () => {
-  await Promise.all([import('./second-step.js'), import('./people.js')]);
+  await Promise.all([import('./second-step.js'), import('./account.js'), import('./people.js')]);
   model = (await loadSpecDir(resolve(import.meta.dirname, '../../../../examples/purchasing')))
     .model!;
 });
@@ -40,6 +40,85 @@ const people = (): PersonItem[] => [
     second_step: true,
   },
 ];
+
+const account = (): AccountData => ({
+  password: true,
+  sessions: [
+    {
+      id: 's1',
+      device: 'Firefox · Linux',
+      created_at: '2026-12-24T08:00:00.000Z',
+      last_used_at: '2026-12-25T08:00:00.000Z',
+      expires_at: null,
+      current: true,
+    },
+    {
+      id: 's2',
+      device: 'Safari · iPhone',
+      created_at: '2026-12-20T08:00:00.000Z',
+      last_used_at: '2026-12-23T21:30:00.000Z',
+      expires_at: null,
+      tenant: 'Other Ltd',
+    },
+  ],
+  events: [
+    { at: '2026-12-24T08:00:00.000Z', what: 'signed_in', device: 'Firefox · Linux' },
+    { at: '2026-12-24T07:59:00.000Z', what: 'refused_password', device: 'Firefox · Linux' },
+    { at: '2026-12-01T10:00:00.000Z', what: 'second_step_off', other: true },
+  ],
+});
+
+describe('own account (faz-26/02)', () => {
+  it('ends a session', async () => {
+    open('/_account', { account: account() });
+    const box = within(await screen.findByRole('region', { name: 'Where you are signed in' }));
+    expect(box.getAllByRole('listitem')).toHaveLength(2);
+    expect(box.getByRole('button', { name: 'End all others' })).toBeTruthy();
+    await userEvent.click(box.getByRole('button', { name: 'End Safari · iPhone' }));
+    await waitFor(() => expect(box.getAllByRole('listitem')).toHaveLength(1));
+    expect(box.queryByRole('button')).toBeNull();
+    // Without a second step on the server there is no card for it.
+    expect(screen.queryByRole('region', { name: 'Second step at sign-in' })).toBeNull();
+  });
+
+  it('changes the password', async () => {
+    open('/_account', { account: account() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Change password' }));
+    await userEvent.type(screen.getByLabelText('Your password'), 'wrong');
+    await userEvent.type(screen.getByLabelText('New password'), 'short{Enter}');
+    expect((await screen.findByRole('alert')).textContent).toContain('The password is wrong.');
+    await userEvent.clear(screen.getByLabelText('Your password'));
+    await userEvent.type(screen.getByLabelText('Your password'), 'secret{Enter}');
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('Use 10 to 200 characters'),
+    );
+    await userEvent.type(screen.getByLabelText('New password'), ' but longer{Enter}');
+    expect((await screen.findByRole('status')).textContent).toContain('The password was changed.');
+    expect(screen.queryByText('Safari · iPhone')).toBeNull();
+  });
+
+  it('shows an admin the sign-ins of a person and the email rule', async () => {
+    open('/admin/people', {
+      roles: ['admin'],
+      people: people(),
+      account: account(),
+      signInRules: { new_device_mail: true, mail: true },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'More for Ayşe Demir' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign-ins' }));
+    const box = within(await screen.findByRole('dialog', { name: 'Sign-ins of Ayşe Demir' }));
+    expect(await box.findByText('Wrong password · Firefox · Linux')).toBeTruthy();
+    await userEvent.click(box.getAllByRole('button', { name: 'Close' })[0]!);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign-in rules' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Email people about/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign-in rules' }));
+    expect(
+      screen.getByRole('checkbox', { name: /^Email people about/ }).getAttribute('aria-checked'),
+    ).toBe('false');
+  });
+});
 
 describe('second step of a password sign-in (faz-26/01b)', () => {
   it('asks for the code after the password', async () => {
@@ -139,15 +218,24 @@ describe('second step of a password sign-in (faz-26/01b)', () => {
   it('is there as text', () => {
     const user = { email: 'a@b.test', full_name: null };
     const state = { available: true, on: true, since: '2026-12-01T10:00:00Z', recovery_codes: 2 };
-    expect(renderAccount(accountView(user, state, 'en'))).toBe(
+    expect(renderAccount(accountView(user, account(), state, { lang: 'en' }))).toBe(
       `[account] My account
 a@b.test
 Second step at sign-in: On since 2026-12-01 · 2 recovery codes left
 Make new recovery codes before they run out.
-actions: New recovery codes, Turn off`,
+[sessions] 2
+- Firefox · Linux (this browser) · since 2026-12-24 08:00 UTC
+- Safari · iPhone · since 2026-12-20 08:00 UTC · last used 2026-12-23 21:30 UTC · Other Ltd
+[events] 3
+- 2026-12-24 08:00 UTC Signed in · Firefox · Linux
+- 2026-12-24 07:59 UTC Wrong password · Firefox · Linux
+- 2026-12-01 10:00 UTC Second step turned off · by an admin
+actions: change password, New recovery codes, Turn off, end session`,
     );
     const off = { available: false, on: false, since: null, recovery_codes: 0 };
-    expect(renderAccount(accountView(user, off, 'tr'))).toContain('Kapalı\nBu sunucu');
+    const tr = accountView(user, account(), off, { lang: 'tr', zone: 'Europe/Istanbul' });
+    expect(renderAccount(tr)).toContain('Kapalı\nBu sunucu');
+    expect(renderAccount(tr)).toContain('- 2026-12-24 11:00 Giriş yapıldı');
     const view = peopleView({ people: people(), roles: [], links: true }, 'en');
     expect(renderPeople(view)).toContain('active · second step');
   });

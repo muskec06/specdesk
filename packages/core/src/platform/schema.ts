@@ -381,6 +381,20 @@ CREATE INDEX IF NOT EXISTS sendings_record_idx
 CREATE INDEX IF NOT EXISTS sendings_user_idx ON sd_core.sendings (tenant_id, user_id, created_at);
 ALTER TABLE sd_core.tenants ADD COLUMN IF NOT EXISTS second_step text[] NOT NULL DEFAULT '{}';
 ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS sso boolean NOT NULL DEFAULT false;
+ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS device text;
+ALTER TABLE sd_core.tenants ADD COLUMN IF NOT EXISTS sign_in_mail boolean NOT NULL DEFAULT true;
+CREATE INDEX IF NOT EXISTS tokens_user_idx ON sd_core.tokens (user_id);
+CREATE TABLE IF NOT EXISTS sd_core.sign_ins (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  tenant_id uuid REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  kind text NOT NULL CHECK (kind IN ('in', 'password', 'code')),
+  device text,
+  browser text,
+  mailed boolean NOT NULL DEFAULT false,
+  at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS sign_ins_user_idx ON sd_core.sign_ins (user_id, at);
 CREATE TABLE IF NOT EXISTS sd_core.second_steps (
   user_id uuid PRIMARY KEY REFERENCES sd_core.users (id) ON DELETE CASCADE,
   secret text NOT NULL,
@@ -404,10 +418,11 @@ CREATE TABLE IF NOT EXISTS sd_core.recovery_codes (
  * 13: audit of restores (faz-21/02a); 14: report emails (faz-21/03);
  * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c);
  * 20: calendar addresses (faz-24/05);
- * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05); 25: second step of the sign-in (faz-26/01a). Raise it with every change to
+ * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05); 25: second step of the sign-in (faz-26/01a);
+ * 26: sessions and sign-ins (faz-26/02). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 25;
+export const PLATFORM_SCHEMA_VERSION = 26;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

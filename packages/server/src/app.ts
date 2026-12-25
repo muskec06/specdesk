@@ -5,6 +5,7 @@ import {
   DataError,
   createPlatform,
   createSecondStep,
+  createSessions,
   createRateStore,
   createRecordService,
   type Hooks,
@@ -100,6 +101,7 @@ import { studioRoutes, type StudioOptions } from './studio.js';
 import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { organisationRoutes } from './organisation.js';
 import { peopleRoutes } from './people.js';
+import { accountRoutes } from './account.js';
 import { SET_UP_ROUTES, secondStepRoutes } from './second-step.js';
 import { repeatRoutes } from './repeats.js';
 import { sendingRoutes } from './sendings.js';
@@ -564,6 +566,14 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           issuer: labelOf(model.app.label, 'en'),
           app: model.app.name,
         });
+  const sessions = opts.demo
+    ? undefined
+    : createSessions(db, {
+        app: model.app.name,
+        label: (lang) => labelOf(model.app.label, lang),
+        ...(model.app.languages?.[0] ? { lang: model.app.languages[0] } : {}),
+        mail: opts.emailLinks ?? false,
+      });
   const studioRole = opts.studio ? (opts.studio.role ?? ADMIN_ROLE) : undefined;
   await app.register(
     async (api) => {
@@ -648,6 +658,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         opts.passwordLogin ?? true,
         opts.emailOutbox ?? false,
         secondStep,
+        sessions,
+        (e) => app.log.error(e),
       );
       if (oidc)
         oidcRoutes(
@@ -657,6 +669,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           (req, token, maxAge) => cookie(req, token, maxAge, opts.secureCookies ?? false),
           opts.secureCookies ?? false,
           (e) => app.log.warn(`oidc: ${(e as Error).message}`),
+          sessions,
         );
       if (opts.studio) studioRoutes(api, opts.studio);
       integrationRoutes(api, db, opts.demo !== undefined);
@@ -668,6 +681,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         extraRoles: studioRole === undefined ? [] : [studioRole],
       });
       if (secondStep) secondStepRoutes(api, secondStep, platform, people, limiter);
+      if (sessions)
+        accountRoutes(api, sessions, platform, people, {
+          passwordLogin: opts.passwordLogin ?? true,
+          limiter,
+          mail: opts.emailLinks ?? false,
+        });
       peopleRoutes(api, people, {
         demo: opts.demo !== undefined,
         passwordLogin: opts.passwordLogin ?? true,

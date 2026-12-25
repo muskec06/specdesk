@@ -119,9 +119,12 @@ describe('auth endpoints', () => {
     });
     const token = r.body.data.token as string;
     expect(token).toMatch(/^sds_/);
-    expect(r.headers['set-cookie']).toBe(
+    expect(r.headers['set-cookie']).toEqual([
       `sd_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=1209600`,
-    );
+      expect.stringMatching(
+        /^sd_browser=[\w-]{32}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=31536000$/,
+      ),
+    ]);
 
     const me = await call('GET', '/_auth/me', { cookie: `sd_session=${token}` });
     expect(me.body.data).toMatchObject({

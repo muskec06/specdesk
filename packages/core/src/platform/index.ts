@@ -69,4 +69,13 @@ export {
   type SecondStep,
   type SecondStepState,
 } from './second-step.js';
+export {
+  SIGN_INS_KEPT,
+  createSessions,
+  deviceOf,
+  newBrowserId,
+  type AccountEvent,
+  type OwnSession,
+  type Sessions,
+} from './sessions.js';
 export { createRateStore, type RateStore } from './limits.js';

@@ -13,6 +13,7 @@ import {
   createOrganisations,
   createPeople,
   createSecondStep,
+  createSessions,
   createRecordService,
   ensurePlatformSchema,
   inAppChannel,
@@ -374,11 +375,18 @@ export async function renderCommand(
       return { code: 0, stdout: renderOrganisation(organisationView(own, lang)), stderr: '' };
     }
     if (object === '_account' && id === undefined) {
-      const own = createSecondStep(db, { issuer: model.app.name });
+      const step = createSecondStep(db, { issuer: model.app.name });
+      const own = createSessions(db, { app: model.app.name, label: () => model.app.name });
       const user = (await source.members()).find((m) => m.id === ctx.userId)!;
+      const data = {
+        sessions: await own.list(ctx.userId!, ctx.tenantId!, ctx.userId!),
+        events: await own.events(ctx.userId!),
+        password: true,
+      };
       // This command does not know the server's SECRET_KEY: shown as a server with one shows it.
-      const state = { ...(await own.state(ctx.userId!)), available: true };
-      return { code: 0, stdout: renderAccount(accountView(user, state, lang)), stderr: '' };
+      const state = { ...(await step.state(ctx.userId!)), available: true };
+      const vm = accountView(user, data, state, { lang, zone: model.app.timezone });
+      return { code: 0, stdout: renderAccount(vm), stderr: '' };
     }
     if (object === '_work' && id === undefined)
       return { code: 0, stdout: renderWork(await loadWork(source, model, o)), stderr: '' };

@@ -2,7 +2,7 @@
 /**
  * The second step at sign-in in a real browser (faz-26/01b, nightly). An admin sets it up and asks
  * everybody for it; a colleague on a phone, in Turkish, can only set it up, then signs in with a
- * code and with a recovery code; the admin resets it. axe and pictures go to second-step-out/.
+ * code and with a recovery code; the admin resets it. Then sessions and a new password (26/02). axe and pictures go to second-step-out/.
  * Needs `pnpm -s build` and build:app first. Usage: node scripts/ui-second-step.mjs [port]
  */
 import assert from 'node:assert/strict';
@@ -216,6 +216,33 @@ try {
   await olga.getByRole('dialog').waitFor({ state: 'detached' });
   await ayse.goto(`${base}/`);
   await ayse.getByText('Kurumunuz girişte ikinci adım istiyor').waitFor();
+
+  step('a session ended in one browser ends in the other at once');
+  const second = await browser.newContext({ locale: 'en-US' });
+  const elsewhere = watch(await second.newPage());
+  await elsewhere.goto(`${base}/`);
+  await elsewhere.getByLabel('Email').fill('olga@example.com');
+  await elsewhere.getByLabel('Password').fill(PASSWORD);
+  await elsewhere.keyboard.press('Enter');
+  await elsewhere.getByLabel('Code from your authenticator app').fill(await codeOf(secret));
+  await elsewhere.keyboard.press('Enter');
+  await elsewhere.getByRole('link', { name: 'My work' }).waitFor();
+  await olga.getByRole('link', { name: 'Olga Owner' }).click();
+  const open = olga.getByRole('region', { name: 'Where you are signed in' });
+  await open.getByText('this browser').waitFor();
+  await look(olga, 'account');
+  await open.getByRole('button', { name: /^End Chrome/ }).click();
+  await open.getByRole('button', { name: 'End all others' }).waitFor({ state: 'detached' });
+  await elsewhere.getByRole('link', { name: 'People' }).click();
+  await elsewhere.getByLabel('Password').waitFor();
+
+  step('a new password');
+  await olga.getByRole('button', { name: 'Change password' }).click();
+  await olga.getByLabel('Your password').fill(PASSWORD);
+  await olga.getByLabel('New password').fill(`${PASSWORD} two`);
+  await look(olga, 'new-password');
+  await olga.keyboard.press('Enter');
+  await olga.getByText('The password was changed.').waitFor();
   assert.deepEqual(errors, []);
   step('ok');
 } finally {
