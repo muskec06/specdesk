@@ -274,7 +274,7 @@ describe('lists, boards, calendars, charts and messages with values over links',
       'Ann | Fire | Safety | Fire',
     ]);
     // Of the closed course nothing but that there is one.
-    expect((await list('some'))[3]).toMatch(/^Cy \|  \|  \| /);
+    expect((await list('some'))[3]).toMatch(/^Cy \| {2}\| {2}\| /);
     expect(JSON.stringify([await list('some'), await list('none')])).not.toContain('Thai');
   });
 

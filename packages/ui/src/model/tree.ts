@@ -5,7 +5,6 @@ import { searchOf } from './filters.js';
 import type { DataSource } from './source.js';
 import {
   findView,
-  linkTargets,
   listColumns,
   listQuery,
   listView,

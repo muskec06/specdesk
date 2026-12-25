@@ -36,7 +36,8 @@ export function farField(
   const label = field.name === target.title_field && link ? link.label : field.label;
   const way = path.slice(0, path.lastIndexOf('.'));
   // A component of the field needs the record it is on; the colours of its states go along.
-  const { widget: _, ...plain } = field;
+  const plain = { ...field };
+  delete plain.widget;
   const tones = field.options && optionTones(field, target.workflow);
   return {
     field: {
