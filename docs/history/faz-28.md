@@ -24,3 +24,23 @@
 - Run: `pnpm vitest run packages/core/src/data/linked.test.ts`
 - Decision: D-278 (two links at most, the linked value is never copied, not loaded means no).
 - Open: open screens do not hear when the linked record changes (in the docs); rules of reminders, emails and `keep` stay on one object. 02 was split: counts are 02b.
+
+### faz-28/02b — done (cf8e54e)
+
+- What: spec/rollup.ts (`Field.rollup`, `rollupsOver`, SD055), core/data/rollups.ts (`recount` after each write, `recountRecords` locks and counts, `countsOf` for the migration, DV028, MG012); live action `recount`; studio `countable`, `countOps`; eval task `seats-left`.
+- For the next step: a public form that books a place goes through the same limit; its refusal is DV028 at the link field.
+- Run: `pnpm vitest run packages/core/src/data/rollups.test.ts`
+- Decision: D-279 (stored, counted again under a lock, no new version of the counting record, no count over a count).
+- Open: the refusal names the field ('left'), not its label (28/04); the nightly keyboard walk failed once at the phone field, not seen again here, it now tells where it stopped; code that writes a table without the records service must call `recount`.
+
+## Phase 28 — Fewer hooks
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01a-messages-by-themselves](../steps/faz-28/01a-messages-by-themselves.md) | done | 920c5e4 |
+| [01b-messages-in-the-studio](../steps/faz-28/01b-messages-in-the-studio.md) | done | 4c6e8e5 |
+| [02a-reaching-linked-records](../steps/faz-28/02a-reaching-linked-records.md) | done | cefcbd9 |
+| [02b-counting-linked-records](../steps/faz-28/02b-counting-linked-records.md) | done | cf8e54e |
+| [03-public-choices](../steps/faz-28/03-public-choices.md) | done | 69b3535 |
+| [04-plain-words](../steps/faz-28/04-plain-words.md) | done | 1e8aeba |
+| [05-phase-28-close](../steps/faz-28/05-phase-28-close.md) | done | 154f053 |
