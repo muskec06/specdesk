@@ -1,0 +1,127 @@
+task: training-build
+brief: |
+  Build an app named `training` for a training centre, for the roles office, trainer and website.
+  - `course`: name (required, unique), category (language, safety or software), price in EUR, days,
+    description, active.
+  - `trainer`: name (required), email, phone, user (who signs in), daily_rate, which only the office sees.
+  - `session`: numbered like S-2026-0001; course (required, only active ones can be picked), trainer,
+    room, starts_at and ends_at (date and time), seats (default 10), booked (how many of its bookings
+    are confirmed or attended). Its `status` moves planned -> open -> done, and planned or open ->
+    cancelled; cancelling needs a cancel_reason. A session may not end before it starts.
+  - `booking`: numbered like B-2026-0001; session (required), attendee_name and attendee_email (required),
+    phone, company, price (filled from the course when it is empty), discount (percent), total.
+    Its `status` moves requested -> confirmed -> attended, and requested or confirmed -> cancelled.
+    A booking cannot be confirmed when the session has no seat left. The attendee gets an email when
+    the booking is confirmed.
+  - Trainers see only their own sessions (those whose trainer is linked to them) and all courses, and
+    change no prices. The office does everything else.
+  - People without an account can ask for a place on a public form `book` (attendee, email, phone,
+    company); it makes a requested booking. A form cannot offer a list of sessions: say how you
+    solved that.
+  - Attendee details are personal data; a cancelled booking is deleted a year after it was cancelled.
+  - The office is reminded of an open session three days before it starts.
+  - Views: a calendar of sessions; a board of bookings by status; sessions grouped by course; a report
+    of the confirmed and attended bookings per category and month with their count and total; the page
+    of a session shows its bookings.
+  - A confirmation of a booking that can be printed, with the name and address of the centre.
+  - A home page with the open sessions, the requested bookings and the sales per month. The menu has
+    the groups "Courses" and "Bookings".
+  - Apply the database and insert 3 courses, 2 trainers, 4 sessions and 8 bookings in different states.
+    Look at the result with render and correct what looks wrong.
+  When done, list what you could not express, what you worked around and how, and what the tools
+  made hard.
+start: empty
+limits: { calls: 120 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - render: /
+    contains: [Course, Session, Booking, Courses, Bookings]
+  - file: objects/booking.yaml
+    contains: ['personal: true', 'keep:']
+  - file: objects/session.yaml
+    contains: ['reminders:', $user]
+  - file: app.yaml
+    contains: ['forms:', 'role: website']
+  - data:
+      {
+        op: insert,
+        object: course,
+        values: { name: Accept course, category: safety, price: 100, active: true },
+      }
+    save: course
+  - data:
+      {
+        op: insert,
+        object: course,
+        values: { name: Old course, category: safety, price: 50, active: false },
+      }
+  - data: { op: insert, object: trainer, values: { name: Accept trainer, daily_rate: 777 } }
+  - data:
+      op: insert
+      object: session
+      values:
+        course: Accept course
+        starts_at: '2027-03-01T09:00:00Z'
+        ends_at: '2027-03-01T17:00:00Z'
+        seats: 1
+    match: 'S-\d{4}-\d{4}'
+    save: session
+  - data:
+      op: insert
+      object: session
+      values:
+        course: Accept course
+        starts_at: '2027-03-02T09:00:00Z'
+        ends_at: '2027-03-01T17:00:00Z'
+    expect: error
+  - data:
+      op: insert
+      object: session
+      values:
+        { course: Old course, starts_at: '2027-03-01T09:00:00Z', ends_at: '2027-03-01T17:00:00Z' }
+    expect: error
+  - data: { op: transition, object: session, id: $session, from: planned, to: open }
+    as: office
+  - data:
+      op: insert
+      object: booking
+      values:
+        {
+          session: $session,
+          attendee_name: Ann Accept,
+          attendee_email: ann@accept.example,
+          discount: 10,
+        }
+    as: office
+    match: 'total=90'
+    save: first
+  - data:
+      op: insert
+      object: booking
+      values: { session: $session, attendee_name: Bo Accept, attendee_email: bo@accept.example }
+    as: office
+    match: 'total=100'
+    save: second
+  - data: { op: transition, object: booking, id: $first, from: requested, to: confirmed }
+    as: office
+  - data: { op: get, object: session, id: $session }
+    as: office
+    match: 'booked=1'
+  # The only seat is taken.
+  - data: { op: transition, object: booking, id: $second, from: requested, to: confirmed }
+    as: office
+    expect: error
+  - data: { op: transition, object: session, id: $session, from: open, to: cancelled }
+    as: office
+    expect: error
+  # Not the trainer's session, no prices, no rates.
+  - data: { op: list, object: session, query: 'limit=100' }
+    as: trainer
+    absent: [Accept course]
+  - data: { op: update, object: course, id: $course, values: { price: 1 } }
+    as: trainer
+    expect: error
+  - data: { op: list, object: trainer, query: 'limit=100' }
+    as: trainer
+    absent: ['777']

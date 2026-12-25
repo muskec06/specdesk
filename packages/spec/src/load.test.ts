@@ -217,6 +217,9 @@ describe('row rules', () => {
     expect(ok.model!.objects[0]!.permissions).toEqual({
       a: { ops: ['read'], where: 'owner=$user&due[gte]=$today-7d' },
     });
+    expect(loadSpec(app('owner.name=x')).diagnostics[0]!.hint).toBe(
+      'a row rule reads this object only: add a field with fetch: owner.name and use it',
+    );
     const bad = (rule: string) =>
       loadSpec(app(rule)).diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`);
     expect(bad('titel=x&title[like]=a&title[gt]=a&rows=1&owner=me')).toEqual([
@@ -321,6 +324,12 @@ describe('fetch', () => {
 
   it('accepts a link field of the same row and a target field of the same type', () => {
     expect(diags('      price: { type: money, fetch: item.price }')).toEqual([]);
+  });
+
+  it('says how to come two links far', () => {
+    expect(diags('      price: { type: money, fetch: item.group.price }')).toEqual([
+      "objects/doc.yaml:8 SD012 'fetch' has invalid format 'item.group.price'\n  hint: one link deep: give the target of 'item' a field with fetch: group.price and fetch that, or fill it in a hook",
+    ]);
   });
 
   it('reports bad links, fields, types and computed fields', () => {

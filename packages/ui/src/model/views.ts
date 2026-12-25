@@ -457,7 +457,8 @@ export function navGroups(model: SpecModel, o: ViewOptions): NavGroup[] {
       items: g.items.flatMap((n) => {
         if (n.startsWith('page:')) {
           const page = model.pages?.find((p) => p.name === n.slice(5));
-          return page
+          // The page `home` is behind the first entry of every menu already.
+          return page && page.name !== 'home'
             ? [
                 {
                   object: n,

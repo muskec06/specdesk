@@ -550,6 +550,21 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     return () => window.removeEventListener('keydown', onKey);
   }, [canAdd, navigate, object]);
 
+  // The arrows go into the rows from anywhere on the page that has no use for them (faz-27/05).
+  useLayoutEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.defaultPrevented) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const row = rowRefs.current[focus] ?? rowRefs.current[0];
+      if (!row) return;
+      e.preventDefault();
+      row.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focus]);
+
   const all = !!vm?.rows.length && vm.rows.every((r) => selection[r.id]);
   const selectAll = (on: boolean) =>
     setSelection(on ? Object.fromEntries(vm!.rows.map((r) => [r.id, true])) : {});

@@ -556,3 +556,28 @@ The failed run marked the fields and wrote `keep` as the others did, but called 
 since, and the third run had it. All three wrote the object before its new role was in app.yaml and
 got SD036, which said what to do. One run thought that an admin role was missing: `admin` is built in.
 Four runs are few.
+
+## 2026-12-25 — acceptance for 0.3 (faz-27/05)
+
+A new app from one page: `builds/training.yaml` (a training centre: four objects, two workflows, seats
+that run out, rows by a linked user, a public form, personal data with a keeping time, a reminder, a
+calendar, board, report, print and home page). It is no app of the repository and was written after the
+platform. Acceptance has 22 checks, most of them by data and as other roles. Limit 120 calls.
+Tokens here are the whole conversation with the fixed prompt, so they are not those of the runs above.
+File: `2026-12-25-training-build.jsonl`.
+
+| Model | checks | calls / tool errors | tokens |
+| --- | --- | --- | --- |
+| Sonnet subagent | 22/22 | 113 / 28 | 107.5k |
+| Haiku subagent | 22/22 | 66 / 8 | 105.8k |
+
+Both apps worked in the browser without a change. Both found the same ways
+around the same limits: the user of a trainer copied to the session for the row rule, a hook for the seats.
+Sonnet lost nine calls to `fetch: session.course.price`: the message said "invalid format" only. It says
+now how to come two links far; the message for a linked field in a row rule does as well. The home page
+stood twice in the menu when it was listed there; it no longer does.
+
+What both missed (for the list of wishes, not fixed here): an email that the platform sends by itself to an
+address in a record; a list of open sessions on a public form; a count of linked records without a hook.
+Haiku made one call to a documentation tool outside of the bridge; it had nothing on specdesk. One run
+each is few.

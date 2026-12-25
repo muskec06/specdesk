@@ -154,6 +154,19 @@ describe('kanban board', () => {
     expect(navigation(hidden, { lang: 'en' }).map((i) => i.object)).toContain('item');
   });
 
+  it('does not name the home page twice (faz-27/05)', () => {
+    const page = (name: string) => ({ name, label: { en: name, tr: name }, blocks: [] });
+    const m = {
+      ...model,
+      pages: [page('home'), page('sales')],
+      menu: [{ items: ['page:home', 'page:sales', 'item'] }],
+    } as unknown as typeof model;
+    const hrefs = navGroups(m, { lang: 'en', roles: ['buyer'] }).flatMap((g) =>
+      g.items.map((i) => i.href),
+    );
+    expect(hrefs.slice(0, 2)).toEqual(['/p/sales', '/item']);
+  });
+
   it('moves a card by pointer drag with a versioned PATCH', async () => {
     const source = setup('/item/views/units');
     await screen.findByRole('region', { name: /^Pieces/ });

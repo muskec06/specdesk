@@ -1050,7 +1050,11 @@ function checkRowRule(
     if (!info || info.type === 'table' || info.type === 'attachment') {
       bad(
         info ? `cannot limit rows by ${info.type} field '${name}'` : `unknown field '${name}'`,
-        info ? 'use a scalar or link field' : didYouMean(name, [...fields.keys()]),
+        info
+          ? 'use a scalar or link field'
+          : name.includes('.')
+            ? `a row rule reads this object only: add a field with fetch: ${name} and use it`
+            : didYouMean(name, [...fields.keys()]),
       );
       continue;
     }

@@ -157,12 +157,12 @@ describe('create', () => {
         ]),
       );
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText("DV001 'item_code' is required")).toBeTruthy();
+    expect(await screen.findByText('Please fill this in.')).toBeTruthy();
     expect(field('Code').getAttribute('aria-invalid')).toBe('true');
     expect(field('Code').getAttribute('aria-describedby')).toBe('f-item_code-error');
-    expect(screen.getByText('DV003 longer than 140')).toBeTruthy();
+    expect(screen.getByText('Too long: at most 140 characters.')).toBeTruthy();
     expect(
-      within(screen.getByRole('alert')).getByText('item DA005 item_code B-10 already exists'),
+      within(screen.getByRole('alert')).getByText('item_code B-10 already exists'),
     ).toBeTruthy();
   });
 });
@@ -351,6 +351,6 @@ describe('workflow', () => {
         ]),
       );
     await userEvent.click(screen.getByRole('button', { name: 'Send to supplier' }));
-    expect(await screen.findByText(/PO001 delivery date 2026-01-01 is before/)).toBeTruthy();
+    expect(await screen.findByText(/^delivery date 2026-01-01 is before/)).toBeTruthy();
   });
 });

@@ -18,6 +18,7 @@ import { Avatar, Badge, ErrorState } from '../components/feedback.js';
 import { Icon } from '../components/icon.js';
 import { Dialog, DropdownMenu } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
+import { sayError, sayErrorLine } from '../model/say-error.js';
 import { currencyTrail } from '../model/activity.js';
 import { formatValue } from '../model/format.js';
 import { printViews } from '../model/print.js';
@@ -782,7 +783,7 @@ export function FormPage({
         )}
         {f.error ? (
           <p id={`f-${f.name}-error`} className="text-xs text-danger">
-            {f.error}
+            {sayError(f.error, lang)}
           </p>
         ) : null}
       </div>
@@ -997,7 +998,9 @@ export function FormPage({
                     : null}
                 </p>
               ) : null}
-              {vm.errors.length ? <ErrorState lang={lang} lines={vm.errors} /> : null}
+              {vm.errors.length ? (
+                <ErrorState lang={lang} lines={vm.errors.map((e) => sayErrorLine(e, def, lang))} />
+              ) : null}
               <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
               {vm.canSave && !vm.reading ? (
                 <p className="text-xs text-muted max-sm:hidden">

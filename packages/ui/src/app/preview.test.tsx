@@ -99,7 +99,8 @@ it('writes nothing and leads nowhere outside', async () => {
   await userEvent.type(shown.getByLabelText('Code'), 'X-1');
   await userEvent.type(shown.getByLabelText('Name'), 'New bolt');
   await userEvent.click(shown.getByRole('button', { name: 'Save' }));
-  await screen.findByText(/^This is a preview: it saves nothing/);
+  // In the notice and in the box above the form, both without a code.
+  expect((await screen.findAllByText(/^This is a preview: it saves nothing/)).length).toBe(2);
   expect(asked.filter((x) => !x.startsWith('GET'))).toEqual([]);
 
   // A link past the preview's own router.

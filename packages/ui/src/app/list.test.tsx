@@ -299,6 +299,16 @@ describe('list states', () => {
 });
 
 describe('list keyboard', () => {
+  it('takes the first arrow anywhere on the page (faz-27/05)', async () => {
+    setup('/purchase_order?limit=5');
+    await waitFor(() => expect(dataRows()).toHaveLength(5));
+    expect(document.activeElement).toBe(document.body);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(dataRows()[0]);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(dataRows()[1]);
+  });
+
   it('moves with arrows, opens with Enter, selects with Space', async () => {
     setup('/purchase_order?limit=5');
     await waitFor(() => expect(dataRows()).toHaveLength(5));

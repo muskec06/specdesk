@@ -13,6 +13,14 @@ const SHAPE_HINTS: Record<string, string> = {
   filter: 'write it as text: status=open&customer={customer}',
 };
 
+/** Two models tried `session.course.price` in the acceptance runs, one nine times (faz-27/05). */
+function fetchHint(value: string): string {
+  const [link, next, field] = value.split('.');
+  return link && next && field
+    ? `one link deep: give the target of '${link}' a field with fetch: ${next}.${field} and fetch that, or fill it in a hook`
+    : 'write <link field>.<field of its target>';
+}
+
 function lastKey(path: readonly PathSeg[]): string {
   for (let i = path.length - 1; i >= 0; i--)
     if (typeof path[i] === 'string') return path[i] as string;
@@ -156,7 +164,7 @@ function report(
           src.diag('SD014', path, `invalid name '${String(input)}'`);
         } else {
           src.diag('SD012', path, `'${key}' has invalid format '${String(input)}'`, {
-            hint: UNION_HINTS[key],
+            hint: key === 'fetch' ? fetchHint(String(input)) : UNION_HINTS[key],
           });
         }
         break;

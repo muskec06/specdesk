@@ -45,6 +45,10 @@ Phase 27 (ready for 0.3):
   contrast, and the daily path with the keyboard only, each night (`scripts/ui-access.mjs`).
 - Every route is tested with somebody without a sign-in, an admin of another organisation and a member
   without rights: they see and change nothing.
+- Forms say what is wrong in plain words and in the reader's language ("Please fill this in.") instead of
+  `DV001 'subject' is required`; a line in the box above a form names the field and the row.
+- The arrow keys go into a list from anywhere on its page, and the home page is not in the menu twice.
+- `fetch` over two links and a linked field in a row rule: the message says how to do it instead.
 - `specdesk scaffold object` without more prints how it is written.
 - Docs: [Data protection](docs/site/privacy.md), the REST API by example; the tutorials corrected after
   following them word by word.

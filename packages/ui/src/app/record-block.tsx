@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../components/button.js';
 import { t } from '../i18n.js';
+import { sayError, sayErrorLine } from '../model/say-error.js';
 import { quickEntry, type RecordBlockModel } from '../model/dashboard.js';
 import { recordTitle } from '../model/format.js';
 import { SourceError, type ApiIssue } from '../model/source.js';
@@ -136,7 +137,7 @@ function QuickEntry({ b, card }: { b: RecordBlockModel; card: string }) {
               />
               {f.error ? (
                 <p id={`${id}-error`} className="text-xs text-danger">
-                  {f.error}
+                  {sayError(f.error, lang)}
                 </p>
               ) : null}
             </div>
@@ -144,7 +145,7 @@ function QuickEntry({ b, card }: { b: RecordBlockModel; card: string }) {
         })}
         {vm.errors.map((e) => (
           <p key={e} className="text-xs text-danger" role="alert">
-            {e}
+            {sayErrorLine(e, def, lang)}
           </p>
         ))}
         <div className="flex items-center gap-2">

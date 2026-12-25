@@ -124,7 +124,7 @@ describe('purchasing flow over HTTP', () => {
     await waitFor(() =>
       expect(screen.getByLabelText('Name').getAttribute('aria-invalid')).toBe('true'),
     );
-    expect(screen.getByText("DV001 'item_name' is required")).toBeTruthy();
+    expect(screen.getByText('Please fill this in.')).toBeTruthy();
     await userEvent.type(screen.getByLabelText('Name'), 'Another bolt');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
