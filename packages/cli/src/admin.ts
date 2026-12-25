@@ -16,6 +16,7 @@ import {
   listOutbox,
   retryOutbox,
   createIntegrations,
+  createSecondStep,
   type IssuedToken,
   type Db,
   type OutboxStatus,
@@ -34,6 +35,7 @@ export const ADMIN_USAGE = [
   '  create-tenant <name>',
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
   '  add-member <tenant-id> <email> <role,role> [--shared]   shared: an account of another tenant',
+  '  reset-second-step <email>                  for an admin without device and recovery codes',
   '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>] [--agent]',
   '  integration add <tenant-id> <name> --roles a,b [--read objs] [--write objs]',
   '      [--days <n>] [--rate <requests/min>]   rate: requests a minute, else 429',
@@ -51,6 +53,7 @@ const COMMANDS: Record<string, number> = {
   'create-tenant': 1,
   'create-user': 1,
   'add-member': 3,
+  'reset-second-step': 1,
   'create-key': 2,
   integration: -1,
   outbox: 0,
@@ -328,6 +331,12 @@ export async function adminCommand(
           );
         await pf.addMember(pos[0]!, u.id, roles);
         return { code: 0, stdout: `member ${u.email} roles ${roles.join(',')}`, stderr: '' };
+      }
+      case 'reset-second-step': {
+        const was = await createSecondStep(db, { issuer: '' }).resetByEmail(pos[0]!);
+        return was
+          ? { code: 0, stdout: `second step of ${pos[0]} is off`, stderr: '' }
+          : fail(`${pos[0]} has no second step`);
       }
       default: {
         const u = await user(pos[1]!);

@@ -265,6 +265,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL041 | organisation detail not accepted | see the message for what fits |
 | PL042 | message not accepted | see the message for what fits |
 | PL043 | too many messages sent | go on tomorrow |
+| PL044 | no second step on this server | the operator sets SECRET_KEY (docs: Sign-in, The second step) |
+| PL045 | second step not as expected | see GET /_auth/second-step |
 
 ## AU — Authentication
 
@@ -284,6 +286,9 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | AU012 | agent keys only read | send the change as a proposal: POST /api/v1/_proposals with a reason |
 | AU013 | live ticket invalid or expired | get a new one with POST /api/v1/_live/ticket; it lasts 60 seconds |
 | AU014 | only for a signed-in person | sign in to the app; an API key may read the list but not change it |
+| AU015 | a code is needed too | send code: six digits of the authenticator app, or a recovery code |
+| AU016 | the code does not work | a code works once and for a minute; check the clock of the phone, or use a recovery code |
+| AU017 | set up the second step first | the organisation asks for it: POST /_auth/second-step, then /_auth/second-step/confirm |
 
 ## AP — API
 

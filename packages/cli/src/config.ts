@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { SECRET_KEY_LENGTH } from '@specdesk/core';
 import { parseCron } from '@specdesk/spec';
 /**
  * Settings of `specdesk serve` (D-119): a flag wins over its environment variable,
@@ -27,6 +28,8 @@ export interface ServeConfig {
   oidc?: OidcConfig;
   /** false: only the identity provider signs users in. */
   passwordLogin: boolean;
+  /** Encrypts the secrets of authenticator apps (faz-26/01); no second step without it. */
+  secretKey?: string;
   /** Scheduled backups (faz-13/02); off when BACKUP_DIR is unset. */
   backup?: { dir: string; cron: string; keep: number };
   /** GET /metrics (faz-13/03a); off unless METRICS=true. */
@@ -86,6 +89,11 @@ export const SETTINGS: readonly Setting[] = [
     about: 'role for unknown users (one tenant only); else refused',
   },
   { env: 'PASSWORD_LOGIN', default: 'true', about: 'false: provider sign-in only' },
+  {
+    env: 'SECRET_KEY',
+    default: '-',
+    about: '32 characters or more: people can turn on a second step; keep it apart from backups',
+  },
   { env: 'METRICS', default: 'false', about: 'true: Prometheus metrics at GET /metrics' },
   { env: 'METRICS_TOKEN', default: '-', about: 'bearer token the scraper must send' },
   {
@@ -175,6 +183,11 @@ export function serveConfig(
     return { error: `invalid PASSWORD_LOGIN '${pw}' (true or false)` };
   if (pw === 'false' && issuer === undefined)
     return { error: 'PASSWORD_LOGIN=false needs OIDC_ISSUER, or nobody can sign in' };
+  const secretKey = pick(undefined, 'SECRET_KEY');
+  if (secretKey !== undefined && secretKey.length < SECRET_KEY_LENGTH)
+    return {
+      error: `SECRET_KEY needs ${SECRET_KEY_LENGTH} characters or more (openssl rand -base64 32)`,
+    };
 
   const backupDir = pick(undefined, 'BACKUP_DIR');
   const backupCron = pick(undefined, 'BACKUP_SCHEDULE') ?? '0 2 * * *';
@@ -235,6 +248,7 @@ export function serveConfig(
         }
       : {}),
     passwordLogin: pw !== 'false',
+    ...(secretKey !== undefined ? { secretKey } : {}),
     ...(metricsOn === 'true'
       ? { metrics: metricsToken !== undefined ? { token: metricsToken } : {} }
       : {}),
@@ -280,6 +294,7 @@ export function configText(c: ServeConfig): string {
     ['OIDC_NAME', c.oidc?.name ?? '-'],
     ['OIDC_AUTO_CREATE', c.oidc?.autoCreateRole ?? '-'],
     ['PASSWORD_LOGIN', String(c.passwordLogin)],
+    ['SECRET_KEY', c.secretKey ? '***' : '-'],
     ['METRICS', String(c.metrics !== undefined)],
     ['METRICS_TOKEN', c.metrics?.token ? '***' : '-'],
     ['OTEL_TRACES_URL', c.tracing?.url ?? '-'],

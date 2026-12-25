@@ -310,7 +310,10 @@ export function oidcRoutes(
         const tenants = await platform.tenantsOf(user.id);
         const tenant = tenants.find((t) => t.id === flow.tenant) ?? tenants[0];
         if (!tenant) throw new OidcError('AU010', `${email} belongs to no tenant`);
-        const issued = await platform.issueToken(tenant.id, user.id, { kind: 'session' });
+        const issued = await platform.issueToken(tenant.id, user.id, {
+          kind: 'session',
+          sso: true,
+        });
         return reply
           .header('set-cookie', [
             flowCookie('', 0, secure),

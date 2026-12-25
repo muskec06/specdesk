@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { ADMIN_ROLE, SESSION_TTL_SECONDS, type Platform, type RateStore } from '@specdesk/core';
+import {
+  ADMIN_ROLE,
+  SESSION_TTL_SECONDS,
+  type Platform,
+  type RateStore,
+  type SecondStep,
+} from '@specdesk/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { SESSION_COOKIE } from './constants.js';
 import { ApiError } from './errors.js';
+import { takeSecondStep } from './second-step.js';
 
 /** Failed logins allowed per email + IP within the window (D-039). */
 export const LOGIN_LIMIT = { attempts: 5, windowMs: 15 * 60 * 1000 } as const;
@@ -117,6 +124,8 @@ export function authRoutes(
   passwordLogin = true,
   /** Emails go out: `me.mail` tells the UI (faz-21/03). */
   mail = false,
+  /** Unset in a demo (faz-26/01). */
+  secondStep?: SecondStep,
 ): void {
   api.post('/_auth/login', async (req, reply: FastifyReply) => {
     if (!passwordLogin)
@@ -151,6 +160,9 @@ export function authRoutes(
           : `choose a tenant: ${tenants.map((t) => `${t.id} (${t.name})`).join(', ')}`,
       );
     }
+    // Asked after the password, so that nobody else learns who has it.
+    if (secondStep && (await secondStep.isOn(user.id)))
+      await takeSecondStep(secondStep, limiter, user.id, str(b['code']), reply);
     await limiter.clear(key);
     const issued = await platform.issueToken(tenant.id, user.id, { kind: 'session' });
     reply.header('set-cookie', cookie(req, issued.token, SESSION_TTL_SECONDS, secureCookies));
@@ -188,6 +200,15 @@ export function authRoutes(
           ? { studio: true }
           : {}),
         ...(req.ctx.roles?.includes(ADMIN_ROLE) ? { admin: true } : {}),
+        ...(secondStep && req.auth.kind === 'session'
+          ? {
+              second_step: {
+                available: secondStep.available,
+                on: await secondStep.isOn(req.ctx.userId!),
+                ...(req.auth.needsSecondStep ? { required: true } : {}),
+              },
+            }
+          : {}),
         ...(mail && req.auth.kind === 'session' ? { mail: true } : {}),
       },
     };

@@ -1044,6 +1044,10 @@ const AUTH_PATHS: Json = {
               properties: {
                 email: { type: 'string', format: 'email' },
                 password: { type: 'string' },
+                code: {
+                  type: 'string',
+                  description: 'second step: of the authenticator app, or a recovery code (AU015)',
+                },
                 tenant: {
                   type: 'string',
                   format: 'uuid',
@@ -1246,6 +1250,103 @@ const AUTH_PATHS: Json = {
         '200': json({ type: 'object', properties: { data: PERSON } }),
         ...ERRORS,
         '409': errorResponse('The last admin stays (PL030)'),
+      },
+    },
+  },
+  '/_auth/second-step': {
+    get: {
+      operationId: 'second_step',
+      tags: ['auth'],
+      summary: 'Your second step: available on this server, on, since, recovery_codes left',
+      responses: { '200': json({ type: 'object' }), '401': ERRORS['401'], '403': ERRORS['403'] },
+    },
+    post: {
+      operationId: 'begin_second_step',
+      tags: ['auth'],
+      summary: 'Start the set-up: a secret and otpauth URI for an authenticator app',
+      requestBody: bodyOf({ password: { type: 'string' } }, ['password']),
+      responses: {
+        '201': json({ type: 'object' }),
+        ...ERRORS,
+        '409': errorResponse('It is on already (PL045), or the server has no SECRET_KEY (PL044)'),
+      },
+    },
+  },
+  '/_auth/second-step/confirm': {
+    post: {
+      operationId: 'confirm_second_step',
+      tags: ['auth'],
+      summary: 'Turn it on with a first code; returns the recovery codes, shown only here',
+      requestBody: bodyOf({ code: { type: 'string' } }, ['code']),
+      responses: {
+        '200': json({ type: 'object' }),
+        ...ERRORS,
+        '409': errorResponse('No set-up is open (PL045)'),
+        '429': errorResponse('Too many wrong codes (Retry-After header)'),
+      },
+    },
+  },
+  '/_auth/second-step/recovery-codes': {
+    post: {
+      operationId: 'renew_recovery_codes',
+      tags: ['auth'],
+      summary: 'New recovery codes; the old ones stop working',
+      requestBody: bodyOf({ password: { type: 'string' }, code: { type: 'string' } }, [
+        'password',
+        'code',
+      ]),
+      responses: {
+        '200': json({ type: 'object' }),
+        ...ERRORS,
+        '429': errorResponse('Too many wrong tries (Retry-After header)'),
+      },
+    },
+  },
+  '/_auth/second-step/off': {
+    post: {
+      operationId: 'end_second_step',
+      tags: ['auth'],
+      summary: 'Turn your second step off, with your password and a code',
+      requestBody: bodyOf({ password: { type: 'string' }, code: { type: 'string' } }, [
+        'password',
+        'code',
+      ]),
+      responses: {
+        '204': { description: 'Off' },
+        ...ERRORS,
+        '429': errorResponse('Too many wrong tries (Retry-After header)'),
+      },
+    },
+  },
+  '/_admin/second-step': {
+    get: {
+      operationId: 'second_step_policy',
+      tags: ['auth'],
+      summary: "Roles that need a second step ('*' is everybody; admin role)",
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+    put: {
+      operationId: 'set_second_step_policy',
+      tags: ['auth'],
+      summary: 'Say who needs a second step; without one they can only set it up (admin role)',
+      requestBody: bodyOf({ roles: { type: 'array', items: { type: 'string' } } }, ['roles']),
+      responses: {
+        '200': json({ type: 'object' }),
+        ...ERRORS,
+        '409': errorResponse('The server has no SECRET_KEY (PL044)'),
+      },
+    },
+  },
+  '/_admin/people/{id}/second-step': {
+    parameters: [ID_PARAM],
+    delete: {
+      operationId: 'reset_second_step',
+      tags: ['auth'],
+      summary: 'Turn it off for somebody who lost their device (admin role, signed in)',
+      responses: {
+        '204': { description: 'Off' },
+        ...ERRORS,
+        '409': errorResponse('The account is used in another tenant too (PL029)'),
       },
     },
   },

@@ -60,4 +60,13 @@ export {
   type CalendarFeeds,
   type OpenFeed,
 } from './calendar-feeds.js';
+export {
+  EVERYBODY,
+  RECOVERY_CODES,
+  SECRET_KEY_LENGTH,
+  createSecondStep,
+  type CodeResult,
+  type SecondStep,
+  type SecondStepState,
+} from './second-step.js';
 export { createRateStore, type RateStore } from './limits.js';

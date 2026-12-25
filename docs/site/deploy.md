@@ -26,6 +26,7 @@ environment (D-119). A flag wins over its variable, which wins over the default.
 | `OIDC_NAME` | – | `SSO` | provider name on the sign-in button |
 | `OIDC_AUTO_CREATE` | – | – | role given to unknown users with a verified email (single-tenant servers); unset refuses them |
 | `PASSWORD_LOGIN` | – | `true` | `false` turns password sign-in off (needs `OIDC_ISSUER`) |
+| `SECRET_KEY` | – | – | 32 characters or more (`openssl rand -base64 32`); lets people turn on a [second step](sign-in.md#the-second-step); never printed |
 | `METRICS` | – | `false` | `true` serves Prometheus metrics at `GET /metrics` ([Monitoring](#monitoring)) |
 | `METRICS_TOKEN` | – | – | bearer token the scraper must send to `/metrics` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | – | – | OpenTelemetry collector (OTLP/HTTP); traces go to `<url>/v1/traces` ([Monitoring](#monitoring)) |

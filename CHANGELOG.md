@@ -371,6 +371,9 @@ Phase 25 (moving in):
   activity says who sent what to whom. `send: <print view>` on a transition opens the window after it.
   50 messages per person in 24 hours (`/<object>/<id>/_send`). Agents can propose a message (`operation: send`),
   a person sends it. Platform schema 24.
+- **A second step at sign-in**: time codes of an authenticator app and recovery codes
+  (`/_auth/second-step`), required by role or for everybody (`/_admin/second-step`), reset by an admin or
+  with `specdesk admin reset-second-step`; needs `SECRET_KEY`. Platform schema 25.
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -447,6 +450,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 22 | Phase 25 (unreleased) | files of report emails |
 | 23 | Phase 25 (unreleased) | details of the organisation |
 | 24 | Phase 25 (unreleased) | records sent by email |
+| 25 | Phase 26 (unreleased) | second step of the sign-in |
 
 ## 0.1.0 — 2026-12-15
 

@@ -60,6 +60,28 @@ Set `PASSWORD_LOGIN=false` to allow only the provider: the login page hides the 
 form and `POST /api/v1/_auth/login` answers `AU008`. API keys keep working, so scripts and
 integrations are not affected. Leave passwords on until provider sign-in works for an admin.
 
+## The second step
+
+With `SECRET_KEY` set, a person can protect their password sign-in with the six digits of an
+authenticator app (time codes, RFC 6238). They confirm their password, add the secret to the app
+and type a first code; then they get ten recovery codes, shown once, and their
+other sessions end. From then on
+`POST /api/v1/_auth/login` answers `AU015` until `code` is sent too: the digits, or a recovery code.
+
+- A code works once, for the half minute it is shown and the one before and after. After a few
+  wrong ones the person waits up to 15 minutes, wherever the tries came from (`AU004`).
+- An admin says who must have it: `PUT /api/v1/_admin/second-step` with `{"roles": ["admin"]}`, or
+  `["*"]` for everybody. It counts at once: who has none yet can only set it up (`AU017`). API keys go
+  on; whoever comes through the identity provider has that provider's second step.
+- Somebody who lost phone and codes asks an admin (`DELETE /api/v1/_admin/people/<id>/second-step`).
+  That is refused for an account another tenant uses too. When no admin can sign in, the
+  operator runs `specdesk admin reset-second-step <email>`.
+- Turning it on, off and resetting it are in the person's history.
+
+The secrets are stored encrypted with `SECRET_KEY`: a copy of the database gives no codes, so keep
+the key apart from the backups. After a changed or lost key the app codes do not work, but recovery
+codes do; people then turn the second step off and on again.
+
 ## What is checked
 
 The sign-in uses the authorization code flow with PKCE. specdesk keeps the state, nonce and

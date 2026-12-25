@@ -378,7 +378,22 @@ CREATE TABLE IF NOT EXISTS sd_core.sendings (
 );
 CREATE INDEX IF NOT EXISTS sendings_record_idx
   ON sd_core.sendings (tenant_id, app, object, record_id);
-CREATE INDEX IF NOT EXISTS sendings_user_idx ON sd_core.sendings (tenant_id, user_id, created_at);`;
+CREATE INDEX IF NOT EXISTS sendings_user_idx ON sd_core.sendings (tenant_id, user_id, created_at);
+ALTER TABLE sd_core.tenants ADD COLUMN IF NOT EXISTS second_step text[] NOT NULL DEFAULT '{}';
+ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS sso boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS sd_core.second_steps (
+  user_id uuid PRIMARY KEY REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  secret text NOT NULL,
+  confirmed_at timestamptz,
+  last_step bigint NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE TABLE IF NOT EXISTS sd_core.recovery_codes (
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  code_hash text NOT NULL,
+  used_at timestamptz,
+  PRIMARY KEY (user_id, code_hash)
+);`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
@@ -389,10 +404,10 @@ CREATE INDEX IF NOT EXISTS sendings_user_idx ON sd_core.sendings (tenant_id, use
  * 13: audit of restores (faz-21/02a); 14: report emails (faz-21/03);
  * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c);
  * 20: calendar addresses (faz-24/05);
- * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05). Raise it with every change to
+ * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05); 25: second step of the sign-in (faz-26/01a). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 24;
+export const PLATFORM_SCHEMA_VERSION = 25;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

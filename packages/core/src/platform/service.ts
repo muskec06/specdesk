@@ -56,6 +56,8 @@ export interface IssueOptions {
   rateLimit?: number;
   /** An agent key (faz-15/05a): it reads, and its writes become proposals. */
   agent?: boolean;
+  /** A session the identity provider opened; the second step is the provider's (faz-26/01). */
+  sso?: boolean;
 }
 
 /** Object limits of a key: `write` objects may also be read. */
@@ -155,6 +157,11 @@ export const PLATFORM_CODES = {
   PL040: { title: 'calendar address not found', hint: 'list yours (GET /_calendars)' },
   PL042: { title: 'message not accepted', hint: 'see the message for what fits' },
   PL043: { title: 'too many messages sent', hint: 'go on tomorrow' },
+  PL044: {
+    title: 'no second step on this server',
+    hint: 'the operator sets SECRET_KEY (docs: Sign-in, The second step)',
+  },
+  PL045: { title: 'second step not as expected', hint: 'see GET /_auth/second-step' },
   PL041: { title: 'organisation detail not accepted', hint: 'see the message for what fits' },
   PL037: {
     title: 'cannot repeat like this',
@@ -201,6 +208,8 @@ export function createPlatform(db: Db) {
         kind: TokenKind;
         rateLimit?: number;
         agent?: boolean;
+        /** The organisation wants a second step and the person has none yet (faz-26/01). */
+        needsSecondStep?: boolean;
       })
     | undefined
   > {
@@ -214,10 +223,16 @@ export function createPlatform(db: Db) {
       objects: ObjectLimits | null;
       rate_limit: number | null;
       agent: boolean;
+      needs_second_step: boolean;
     }>(sql`
         SELECT t.id, t.kind, t.user_id, t.tenant_id, t.roles, m.roles AS member_roles, t.objects,
-          t.rate_limit, t.agent
+          t.rate_limit, t.agent,
+          (t.kind = 'session' AND NOT t.sso AND u.password_hash IS NOT NULL
+            AND ('*' = ANY(tn.second_step) OR tn.second_step && m.roles)
+            AND NOT EXISTS (SELECT 1 FROM sd_core.second_steps s
+              WHERE s.user_id = t.user_id AND s.confirmed_at IS NOT NULL)) AS needs_second_step
         FROM sd_core.tokens t
+        JOIN sd_core.tenants tn ON tn.id = t.tenant_id
         JOIN sd_core.users u ON u.id = t.user_id AND u.active
         JOIN sd_core.memberships m ON m.tenant_id = t.tenant_id AND m.user_id = t.user_id
           AND m.active
@@ -235,6 +250,7 @@ export function createPlatform(db: Db) {
       ...(row.objects ? { limits: row.objects } : {}),
       ...(row.rate_limit ? { rateLimit: row.rate_limit } : {}),
       ...(row.agent ? { agent: true } : {}),
+      ...(row.needs_second_step ? { needsSecondStep: true } : {}),
     };
   }
 
@@ -388,10 +404,11 @@ export function createPlatform(db: Db) {
       const objects = opts.objects ? JSON.stringify(opts.objects) : null;
       await db.query(sql`INSERT INTO sd_core.tokens
           (id, token_hash, kind, user_id, tenant_id, roles, name, expires_at, objects, rate_limit,
-           agent)
+           agent, sso)
         VALUES (${id}, ${tokenHash(token)}, ${opts.kind}, ${userId}, ${tenantId},
                 ${opts.roles ?? null}::text[], ${opts.name ?? null}, ${expires}, ${objects}::jsonb,
-                ${opts.rateLimit ?? null}::integer, ${opts.agent === true})`);
+                ${opts.rateLimit ?? null}::integer, ${opts.agent === true},
+                ${opts.sso === true})`);
       return { id, token, expires_at: expires };
     },
 

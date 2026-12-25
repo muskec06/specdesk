@@ -174,6 +174,7 @@ describe('serve settings (D-119)', () => {
       'OIDC_NAME    -',
       'OIDC_AUTO_CREATE -',
       'PASSWORD_LOGIN true',
+      'SECRET_KEY   -',
       'METRICS      false',
       'METRICS_TOKEN -',
       'OTEL_TRACES_URL -',

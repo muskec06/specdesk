@@ -26,6 +26,14 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | GET | `/api/v1/_admin/people` | People of this tenant with roles, status and last use (admin role) |
 | POST | `/api/v1/_admin/people` | Add a person; `link` tells whether the invitation was emailed, or holds its path once |
 | PATCH | `/api/v1/_admin/people/{id}` | Change roles or active; deactivating ends sessions and keys at once |
+| GET | `/api/v1/_auth/second-step` | Your second step: available on this server, on, since, recovery_codes left |
+| POST | `/api/v1/_auth/second-step` | Start the set-up: a secret and otpauth URI for an authenticator app |
+| POST | `/api/v1/_auth/second-step/confirm` | Turn it on with a first code; returns the recovery codes, shown only here |
+| POST | `/api/v1/_auth/second-step/recovery-codes` | New recovery codes; the old ones stop working |
+| POST | `/api/v1/_auth/second-step/off` | Turn your second step off, with your password and a code |
+| GET | `/api/v1/_admin/second-step` | Roles that need a second step ('*' is everybody; admin role) |
+| PUT | `/api/v1/_admin/second-step` | Say who needs a second step; without one they can only set it up (admin role) |
+| DELETE | `/api/v1/_admin/people/{id}/second-step` | Turn it off for somebody who lost their device (admin role, signed in) |
 | POST | `/api/v1/_admin/people/{id}/link` | A new password link; older links stop working |
 | GET | `/api/v1/_admin/people/{id}/history` | What was changed about a person, by whom and when (admin role) |
 | GET | `/api/v1/_admin/integrations` | Integrations of this tenant with roles, limits and use (admin role) |

@@ -232,6 +232,7 @@ export async function serveCommand(
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,
       ...(config.oidc ? { oidc: { ...config.oidc, publicUrl: config.publicUrl! } } : {}),
       ...(config.passwordLogin ? {} : { passwordLogin: false }),
+      ...(config.secretKey ? { secretKey: config.secretKey } : {}),
       ...(config.metrics ? { metrics: config.metrics } : {}),
       ...(tracer ? { tracer } : {}),
       ...(opts.version ? { version: opts.version } : {}),

@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import {
   DataError,
   createPlatform,
+  createSecondStep,
   createRateStore,
   createRecordService,
   type Hooks,
@@ -99,6 +100,7 @@ import { studioRoutes, type StudioOptions } from './studio.js';
 import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { organisationRoutes } from './organisation.js';
 import { peopleRoutes } from './people.js';
+import { SET_UP_ROUTES, secondStepRoutes } from './second-step.js';
 import { repeatRoutes } from './repeats.js';
 import { sendingRoutes } from './sendings.js';
 import { reportMailRoutes } from './report-mails.js';
@@ -119,6 +121,8 @@ export interface ServerOptions {
   trustProxy?: boolean | number | string;
   /** Always mark the session cookie Secure (PUBLIC_URL is https). */
   secureCookies?: boolean;
+  /** Encrypts the secrets of authenticator apps (faz-26/01); unset: no second step. */
+  secretKey?: string;
   /** Version shown by /_health. */
   version?: string;
   /** Demo mode (D-123): one-click demo sign-in, write limit, upload cap, no keys. */
@@ -169,7 +173,7 @@ export function requestId(header: unknown): string {
 declare module 'fastify' {
   interface FastifyRequest {
     ctx: Ctx;
-    auth: { tokenId: string; kind: TokenKind };
+    auth: { tokenId: string; kind: TokenKind; needsSecondStep?: boolean };
   }
 }
 
@@ -551,6 +555,15 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
   const keyLimiter = opts.keyLimiter ?? new KeyRateLimiter(Date.now, rates);
   const oidc = opts.oidc ? new OidcClient(opts.oidc) : undefined;
   const limiter = opts.limiter ?? new LoginLimiter(LOGIN_LIMIT, Date.now, rates);
+  // With passwords only: whoever comes through a provider has its second step.
+  const secondStep =
+    opts.demo || opts.passwordLogin === false
+      ? undefined
+      : createSecondStep(db, {
+          key: opts.secretKey,
+          issuer: labelOf(model.app.label, 'en'),
+          app: model.app.name,
+        });
   const studioRole = opts.studio ? (opts.studio.role ?? ADMIN_ROLE) : undefined;
   await app.register(
     async (api) => {
@@ -594,7 +607,18 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           ...(ctx.limits ? { limits: ctx.limits } : {}),
           ...(ctx.agent ? { agent: true } : {}),
         };
-        req.auth = { tokenId: ctx.tokenId, kind: ctx.kind };
+        const needsSecondStep = ctx.needsSecondStep === true && secondStep?.available === true;
+        req.auth = {
+          tokenId: ctx.tokenId,
+          kind: ctx.kind,
+          ...(needsSecondStep ? { needsSecondStep } : {}),
+        };
+        // The organisation asks for a second step this person has not set up (faz-26/01).
+        if (
+          needsSecondStep &&
+          !SET_UP_ROUTES.has(req.routeOptions.url?.slice(API_PREFIX.length) ?? '')
+        )
+          throw new ApiError('second_step', 'AU017', 'the organisation asks for a second step');
         // An agent key reads; its only write is a proposal (faz-15/05a, D-176).
         if (
           ctx.agent &&
@@ -623,6 +647,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         opts.demo !== undefined,
         opts.passwordLogin ?? true,
         opts.emailOutbox ?? false,
+        secondStep,
       );
       if (oidc)
         oidcRoutes(
@@ -636,21 +661,19 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
       if (opts.studio) studioRoutes(api, opts.studio);
       integrationRoutes(api, db, opts.demo !== undefined);
       organisationRoutes(api, createOrganisations(db), opts.demo !== undefined);
-      peopleRoutes(
-        api,
-        createPeople(db, {
-          model,
-          mail: opts.emailLinks ?? false,
-          passwords: opts.passwordLogin ?? true,
-          extraRoles: studioRole === undefined ? [] : [studioRole],
-        }),
-        {
-          demo: opts.demo !== undefined,
-          passwordLogin: opts.passwordLogin ?? true,
-          limiter,
-          onError: (e) => app.log.error(e),
-        },
-      );
+      const people = createPeople(db, {
+        model,
+        mail: opts.emailLinks ?? false,
+        passwords: opts.passwordLogin ?? true,
+        extraRoles: studioRole === undefined ? [] : [studioRole],
+      });
+      if (secondStep) secondStepRoutes(api, secondStep, platform, people, limiter);
+      peopleRoutes(api, people, {
+        demo: opts.demo !== undefined,
+        passwordLogin: opts.passwordLogin ?? true,
+        limiter,
+        onError: (e) => app.log.error(e),
+      });
 
       // Liveness and readiness for containers (D-118): public, touches the database.
       const health = {
@@ -752,7 +775,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         const check = async () => {
           const now = await platform.contextOf(tokenId);
           if (raw.writableEnded) return;
-          if (!now) return end();
+          if (!now || (now.needsSecondStep && secondStep?.available)) return end();
           ctx = { ...ctx, roles: now.roles };
           raw.write(': ping\n\n');
         };

@@ -72,6 +72,21 @@ export const API_CODES = {
     title: 'only for a signed-in person',
     hint: 'sign in to the app; an API key may read the list but not change it',
   },
+  AU015: {
+    status: 401,
+    title: 'a code is needed too',
+    hint: 'send code: six digits of the authenticator app, or a recovery code',
+  },
+  AU016: {
+    status: 401,
+    title: 'the code does not work',
+    hint: 'a code works once and for a minute; check the clock of the phone, or use a recovery code',
+  },
+  AU017: {
+    status: 403,
+    title: 'set up the second step first',
+    hint: 'the organisation asks for it: POST /_auth/second-step, then /_auth/second-step/confirm',
+  },
   AP001: { status: 400, title: 'invalid request body', hint: 'send a JSON object' },
   AP002: {
     status: 428,
@@ -206,6 +221,8 @@ const PLATFORM_STATUS: Record<string, number> = {
   PL041: 422,
   PL042: 422,
   PL043: 429,
+  PL044: 409,
+  PL045: 409,
 };
 
 /** HTTP status and body for any error thrown while handling a request. */
