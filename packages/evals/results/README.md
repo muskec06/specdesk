@@ -627,3 +627,26 @@ File: `2026-12-25-haiku-subagent-choices.jsonl`.
 All three wrote the right condition and fields from one read of the reference. The errors are the ones of the
 last runs: a currency on the field, a role that app.yaml did not have yet, a link to an object written later.
 One rewrote app.yaml as a whole and lost the app's label with it, as runs before did.
+
+## 2026-12-25 — the training build again (faz-28/05)
+
+The one-page brief of faz-27/05, which now also asks for the emails, the seats and the list on the public form in the
+way of the spec. 22 checks, limit 120 calls. Tokens are the whole conversation, as then.
+File: `2026-12-25-training-build-phase28.jsonl`.
+
+| Model | checks | calls / tool errors | tokens | hooks (functions) |
+| --- | --- | --- | --- | --- |
+| Sonnet subagent, faz-27/05 | 22/22 | 113 / 28 | 107.5k | 7 |
+| Sonnet subagent, now | 22/22 | 112 / 28 | 103.8k | 4 |
+| Haiku subagent, faz-27/05 | 22/22 | 66 / 8 | 105.8k | 5 |
+| Haiku subagent, now | 22/22 | 55 / 15 | 112.0k | 1 |
+
+Neither wrote a hook for seats, prices, own sessions or emails: they used `count`, `fetch` over two links, a row rule
+over a link, `emails` and `offer`. Both public forms were tried over HTTP afterwards: the list holds only open
+sessions with places, a request is taken, another id is refused (DV013). The apps were not looked at in a browser.
+
+- What is left: a hook for "ends after it starts" (both); copies of the course's name for the public list, reports
+  and prints (both); three hooks that keep those copies fresh (Sonnet; Haiku left them stale and said so).
+- Calls and tokens are about the same: the work saved on hooks went into more data and screens. Most errors
+  are one error of app.yaml repeated at each write of another file until it is mended.
+- One run per model is few. The brief names what is wanted, so it does not show what they would think of alone.

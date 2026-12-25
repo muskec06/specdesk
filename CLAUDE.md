@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 28 — Daha az hook (dışarıdaki kişilere e-posta, bağlı kayıtlarda sayım ve kurallar, açık formda seçim, her yerde düz sözler).
+Faz 29 — Doğru kalan değerler (alanlar arası kurallar, kaynağını izleyen kopyalar, bağ üzerinden adlar).
