@@ -296,7 +296,7 @@ describe('computed expressions', () => {
       ),
     ).toEqual([
       "objects/doc.yaml:9 EX001 expected ')' at the end (col 17)\n  hint: fix the expression at the given column",
-      "objects/doc.yaml:10 EX002 unknown field 'totl' (col 1)\n  hint: known: id, record_name, created_by, updated_by, created_at, updated_at, lines, a",
+      "objects/doc.yaml:10 EX002 unknown field 'totl' (col 1)\n  hint: a text needs quotes: 'totl'; fields: lines, a, b, c, d, big, e, f, g",
       "objects/doc.yaml:11 EX003 'lines.amount' must be inside sum/min/max/avg of lines (col 1)\n  hint: wrap table values in sum/min/max/avg, count the rows with count(table)",
       "objects/doc.yaml:12 EX004 gives bool, but 'd' is money (col 1)\n  hint: use values of the type the operator or field needs",
       'objects/doc.yaml:14 EX005 cycle: e -> f -> e\n  hint: break the cycle: one of the fields must not read the other',

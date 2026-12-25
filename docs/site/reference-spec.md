@@ -98,6 +98,7 @@ object key workflow: field*, initial, final, locked, transitions*, amend
   expressions: as computed, plus $user (acting user id) and now()
   notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped
   send: <print view with send>: then opens its email, filled in, for a person to send; by itself: object emails {on: <transition>}
+  no hook for a rule between fields: object key checks: {<name>: {must: "status != 'open' or room != null", message, field}}, asked by transitions too
   no hook for a total or a limit over other records (seats, stock, budget): count or sum with min, see schema without a topic
   hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition
 run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers; .../_amend {version, values?}

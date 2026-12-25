@@ -1490,7 +1490,15 @@ export function createRecordService(
         ...keyed.issues,
         ...denied,
       ];
-      if (o.def.workflow) checked.values[o.def.workflow.field] = o.def.workflow.initial;
+      if (o.def.workflow) {
+        const { field, initial } = o.def.workflow;
+        checked.values[field] = initial;
+        // Required, and nobody but the platform can give it.
+        if (input[field] === undefined)
+          checked.issues = checked.issues.filter(
+            (i) => i.code !== 'DV001' || i.target !== `${object}.${field}`,
+          );
+      }
       for (const [field, where] of Object.entries(opts.offers ?? {}))
         for (const l of checked.links) if (l.target === `${object}.${field}`) l.offered = where;
       return db.transaction(async (tx) => {

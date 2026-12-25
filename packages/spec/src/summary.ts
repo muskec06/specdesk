@@ -131,6 +131,7 @@ export function workflowSummary(): string {
     '  expressions: as computed, plus $user (acting user id) and now()',
     '  notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped',
     '  send: <print view with send>: then opens its email, filled in, for a person to send; by itself: object emails {on: <transition>}',
+    '  no hook for a rule between fields: object key checks: {<name>: {must: "status != \'open\' or room != null", message, field}}, asked by transitions too',
     '  no hook for a total or a limit over other records (seats, stock, budget): count or sum with min, see schema without a topic',
     '  hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition',
     'run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers; .../_amend {version, values?}',
@@ -142,7 +143,8 @@ export function workflowSummary(): string {
 /** What a hook function can call: `specdesk schema hooks` (faz-17/04c1). */
 export function hooksSummary(): string {
   return [
-    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), emails to people outside (emails), rules between fields (checks), computed, fetch, totals of linked records and limits on them (count, sum, min); schema workflow: states, approval by several people (approvals), records locked in a state (locked), corrected copies (amend)',
+    'no hook for a rule between fields of one record: object key checks: {<name>: {must: ends_at >= starts_at, message: "It cannot end before it starts", field: ends_at}}, also status != \'open\' or room != null',
+    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), emails to people outside (emails), computed, fetch, totals of linked records and limits on them (count, sum, min); schema workflow: states, approval by several people (approvals), records locked in a state (locked), corrected copies (amend)',
     'object key hooks: {before_save|after_save|before_delete|after_delete|after_restore: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
     "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",
     '  export function <name>(ctx: HookContext, doc: HookDoc, prev?: HookDoc): void | Promise<void>',

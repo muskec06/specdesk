@@ -42,8 +42,9 @@ Types: text longtext int decimal money bool date datetime select link attachment
 ## Expressions and logic
 - computed: "qty * price", "sum(lines.amount)", "subtotal + tax_total" (stored, rounded)
 - fetch: item.last_price copies a value from a linked record when empty
-- hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops the write; ctx.records,
-  notify, attachPdf: read schema hooks before writing one
+- checks: {<name>: {must: a >= b, message}}, no hook
+- hooks: (ctx, doc, prev?) => void; ctx.fail(field, code, message) stops it: read
+  schema hooks first
 - workflow: field (readonly select), transitions {<name>: {from, to, roles, if, set, notify}}
   The state field changes only through transitions.
 

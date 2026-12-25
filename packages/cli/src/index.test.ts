@@ -162,7 +162,7 @@ describe('specdesk schema', () => {
       'ctx.fail',
     ])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(2270); // +120 what needs no hook (23/06)
+    expect(r.stdout.length).toBeLessThan(2440); // +120 what needs no hook (23/06)
   });
 
   it('describes the workflow language on request', async () => {
@@ -170,6 +170,6 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const k of ['transitions*', 'from*', 'to*', 'roles', 'require', 'set', '$user', 'now()'])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(1840); // +80 send (25/06), +50 emails (28/01)
+    expect(r.stdout.length).toBeLessThan(2000); // +80 send (25/06), +50 emails (28/01)
   });
 });

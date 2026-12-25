@@ -27,7 +27,7 @@ fields:
   room: text
   seats: { type: int, min: 1, max: 9 }
   least: { type: int, min: 1, max: 9, read: [office] }
-  state: { type: select, options: [draft, open], default: draft, readonly: true }
+  state: { type: select, options: [draft, open], required: true, readonly: true }
 permissions: { office: all, desk: all }
 workflow:
   field: state

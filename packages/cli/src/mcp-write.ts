@@ -475,6 +475,9 @@ export function registerWriteTools(
           stderr: '',
         });
       const r = await writeAndCheck(dir, file, code, dry_run ?? false);
+      // It only looks at the record it gets, and refuses it.
+      if (/\bctx\.fail\(/.test(code) && !/\bctx\.(records|roles|userId|notify)\b/.test(code))
+        r.stdout = `${r.stdout.trimEnd()}\nnote: a rule between fields needs no hook: checks in the object file, { <name>: { must: ends_at >= starts_at, message: .., field: .. } }`;
       return text(dry_run ? r : await pending(r));
     },
   );

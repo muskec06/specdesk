@@ -284,7 +284,11 @@ export function checkExpr(e: Expr, scope: ExprScope, inTable?: string): ExprType
           'EX002',
           col,
           `unknown field '${e.name}'`,
-          hintOf(e.name, [...scope.fields.keys()]),
+          hintOf(e.name, [...scope.fields.keys()], false) ??
+            `a text needs quotes: '${e.name}'; fields: ${[...scope.fields.keys()]
+              .filter((n) => !/^(id|record_name|(cre|upd)ated_(at|by))$/.test(n))
+              .slice(0, 12)
+              .join(', ')}`,
         );
       if (ft === 'table')
         throw new ExprError(
