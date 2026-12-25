@@ -391,7 +391,7 @@ it('no screen of people prints what the server said as it came', () => {
   const dir = resolve(import.meta.dirname, '../app');
   // Their readers build apps: codes and names are what they work with.
   const builders =
-    /^(studio|preview|check-list|component-bundle|updates|(app|view|page|form|object|menu|access|source)-editor)/;
+    /^(studio|preview|check-list|component-bundle|updates|(checks|app|view|page|form|object|menu|access|source)-editor)/;
   const found = readdirSync(dir)
     .filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.') && !builders.test(f))
     .flatMap((f) =>

@@ -99,10 +99,14 @@ try {
     await box.focus();
     await box.selectOption(option);
   };
-  const tick = async (label, on = true) => (
-    act(),
-    page.getByRole('checkbox', { name: label, exact: true }).setChecked(on)
-  );
+  // The box turns when the edit is checked, a moment after the click.
+  const tick = async (label, on = true) => {
+    act();
+    const box = (checked) => page.getByRole('checkbox', { name: label, exact: true, checked });
+    if (await box(on).count()) return;
+    await box(!on).click();
+    await box(on).waitFor();
+  };
   const open = async (group, name) => {
     await click(
       page
