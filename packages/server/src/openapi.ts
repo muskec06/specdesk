@@ -2582,9 +2582,15 @@ const FORM_PATHS: Json = {
     parameters: FORM_PARAMS,
     get: {
       operationId: 'get_form',
-      summary: 'What a public form asks: its texts and fields',
+      summary: 'What a public form asks: its texts and fields, and for a link the records on offer',
       security: [],
-      responses: { '200': json({ type: 'object' }), '404': ERRORS['404'] },
+      responses: {
+        '200': json({ type: 'object' }),
+        '404': ERRORS['404'],
+        '429': errorResponse(
+          'A form with a list was asked for too often (AP008, Retry-After header)',
+        ),
+      },
     },
     post: {
       operationId: 'send_form',

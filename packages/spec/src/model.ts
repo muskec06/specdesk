@@ -212,6 +212,11 @@ export interface AppDef {
 }
 
 /** `/f/<name>`: anybody makes a record of `object` as `role`, from `fields` and `set`. */
+export interface FormOffer {
+  where?: string;
+  show: string[];
+}
+
 export interface PublicFormDef {
   name: string;
   object: string;
@@ -224,6 +229,8 @@ export interface PublicFormDef {
   required: string[];
   /** Names of fields on this form only. */
   labels?: Record<string, I18nText>;
+  /** Link fields asked: the records on offer and the fields of them that are public (D-280). */
+  offer?: Record<string, FormOffer>;
   set: Record<string, string | number | boolean | string[]>;
 }
 

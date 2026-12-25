@@ -756,7 +756,10 @@ export function createRecordService(
       const readable = trusted
         ? undefined
         : rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId });
-      const kept = readable ? [...ids].filter((id) => stored.has(`${target}:${id}`)) : [];
+      const offered = new Set(links.flatMap((l) => (l.offered === undefined ? [] : [l.id])));
+      const kept = readable
+        ? [...ids].filter((id) => stored.has(`${target}:${id}`) || offered.has(id))
+        : [];
       const rows = await tx.query<{ id: string }>(
         sql`SELECT id FROM ${ref(t.table)} WHERE id = ANY(${[...ids]}::uuid[]) AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${readable ? sql` AND (${readable} OR id = ANY(${kept}::uuid[]))` : sql``}`,
       );
@@ -770,7 +773,7 @@ export function createRecordService(
     // Link filters (D-067): one query per target and filter, `{field}` filled in (D-194).
     const all = { ...before, ...checked.values };
     const filtered = new Map<string, { filter: string; refs: LinkRef[] }>();
-    for (const l of links)
+    for (const l of links.flatMap((l) => (l.offered ? [l, { ...l, filter: l.offered }] : [l])))
       if (l.filter !== undefined && found.has(`${l.object}:${l.id}`)) {
         const filter = fillFilter(l.filter, (n) =>
           l.row && Object.hasOwn(l.row, n) ? l.row[n] : all[n],
@@ -1470,6 +1473,8 @@ export function createRecordService(
         ...denied,
       ];
       if (o.def.workflow) checked.values[o.def.workflow.field] = o.def.workflow.initial;
+      for (const [field, where] of Object.entries(opts.offers ?? {}))
+        for (const l of checked.links) if (l.target === `${object}.${field}`) l.offered = where;
       return db.transaction(async (tx) => {
         const made = key === undefined ? undefined : await madeBefore(tx, ctx, o, key);
         const doc = made ?? (await create(tx, ctx, o, key ?? uuidv7(), checked, opts.now));

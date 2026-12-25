@@ -332,9 +332,9 @@ export const CODES = {
   },
   FM002: {
     title: 'field cannot be on a form',
-    hint: 'leave it out; a hook can fill it in before the record is saved',
+    hint: 'leave it out; for a link, offer some records or let a hook fill it in',
     explain:
-      "A stranger must not learn about other records from a form: links would list them, and a refused unique value would tell that it exists; so would a record name without a counter ({####}). Tables, readonly, hidden, computed and workflow fields, and fields the form's role may not write, cannot be asked either. `set` gives a fixed value to a field the form does not ask.\nExample: 'fields: [subject, customer]' with customer a link -> ask email, and let a before_save hook find the customer",
+      "A stranger must not learn about other records from a form. A link needs `offer`: which records are on the list (`where`) and which of their fields everybody may see (`show`; no links, long texts, tables, personal data or fields only some roles read). A refused unique value would tell that it exists; so would a record name without a counter ({####}). Tables, readonly, hidden, computed and workflow fields, and fields the form's role may not write, cannot be asked either. `set` gives a fixed value to a field the form does not ask.\nExample: forms: { book: { object: booking, role: website, fields: [session, attendee], offer: { session: { where: 'status=open&left[gt]=0', show: [title, starts_at, left] } } } }\nExample: 'fields: [subject, customer]' with customer a link -> ask email, and let a before_save hook find the customer",
   },
   FM003: {
     title: 'form cannot make a valid record',

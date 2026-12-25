@@ -122,7 +122,17 @@ const EDITED = new Set([
   ...under('field.multiselect.options', ['value', 'label', 'tone']),
   // Object and role are given when the form is made.
   ...under('app', ['forms']),
-  ...under('app.forms', ['object', 'role', 'fields', 'required', 'labels', 'set', ...FORM_TEXTS]),
+  ...under('app.forms', [
+    'object',
+    'role',
+    'fields',
+    'required',
+    'labels',
+    'set',
+    'offer',
+    ...FORM_TEXTS,
+  ]),
+  ...under('app.forms.offer', ['where', 'show']),
   ...under('page', ['type', 'label', 'blocks', 'header']),
   ...PAGE_SETTINGS.map((k) =>
     ['icon', 'columns', 'roles'].includes(k) ? `page.${k}` : `page.header.${k}`,

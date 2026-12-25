@@ -16,7 +16,15 @@ import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
 import { checkEmails } from './email-check.js';
 import { canonicalEmails } from './emails.js';
 import { parseWith } from './issues.js';
-import type { AppDef, Field, I18nText, ObjectDef, Permission, SpecModel } from './model.js';
+import type {
+  AppDef,
+  Field,
+  FormOffer,
+  I18nText,
+  ObjectDef,
+  Permission,
+  SpecModel,
+} from './model.js';
 import {
   FIELD_SCHEMAS,
   FIELD_TYPES,
@@ -221,7 +229,10 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   checkHooks(objects, hookExports);
   if (app) checkJobs(app, hookExports);
   if (app) checkWebhooks(app, objects);
-  if (app) checkForms(app, objects);
+  if (app)
+    checkForms(app, objects, (path, where, object) =>
+      checkRowRule(app.src, path, where, objectFields(objects.map(fieldsOf)).get(object)!),
+    );
   if (app) checkTheme(app);
   if (app) {
     checkDbNames(app, objects);
@@ -1627,6 +1638,9 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
       required: [...(f.required ?? [])],
       ...(f.labels !== undefined
         ? { labels: Object.fromEntries(Object.entries(f.labels).map(([k, v]) => [k, i18n(v, k)])) }
+        : {}),
+      ...(f.offer !== undefined
+        ? { offer: structuredClone(f.offer) as Record<string, FormOffer> }
         : {}),
       set: { ...f.set },
     }));

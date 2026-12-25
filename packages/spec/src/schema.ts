@@ -512,6 +512,13 @@ export const appSchema = z.strictObject({
         required: z.array(name).min(1).optional(),
         /** What this form calls a field, for visitors: "Your name" for `from_name`. */
         labels: z.record(name, label).optional(),
+        /** Link fields asked: which linked records a visitor may pick, and what of them they see. */
+        offer: z
+          .record(
+            name,
+            z.strictObject({ where: z.string().min(1).optional(), show: z.array(name).min(1) }),
+          )
+          .optional(),
         /** Values every record sent here gets. */
         set: z
           .record(name, z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]))

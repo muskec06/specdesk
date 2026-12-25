@@ -2,11 +2,20 @@
 /**
  * Forms for people without an account (faz-21/04a, D-232): checks of `forms` in app.yaml. A form
  * writes as a role that can do nothing else, asks only fields a stranger can fill in without
- * learning about other records, and must be able to make a valid record.
+ * learning about other records, and must be able to make a valid record. Of linked records it
+ * shows only those and only the fields its `offer` names (faz-28/03, D-280).
  */
 import { didYouMean } from './util.js';
-import { FORM_REFUSALS, formRefusal, namesClash, neededFields } from './form-fields.js';
+import {
+  FORM_REFUSALS,
+  formRefusal,
+  namesClash,
+  neededFields,
+  OFFER_REFUSALS,
+  offerRefusal,
+} from './form-fields.js';
 import type { ParsedField, ParsedObject } from './load.js';
+import { filterRefs } from './filter.js';
 import type { Field } from './model.js';
 import type { AppInput } from './schema.js';
 import type { PathSeg, SourceFile } from './source.js';
@@ -48,6 +57,7 @@ function fits(f: ParsedField, v: unknown): boolean {
 export function checkForms(
   app: { src: SourceFile; def: AppInput },
   objects: readonly ParsedObject[],
+  checkWhere: (path: PathSeg[], where: string, object: string) => void,
 ): void {
   const bad = (
     code: 'FM001' | 'FM002' | 'FM003' | 'FM004',
@@ -112,10 +122,24 @@ export function checkForms(
         return;
       }
       const why = fixed && f.def.type === 'attachment' ? 'files are uploaded' : undefined;
-      const no = formRefusal(defOf(f), form.role, o.def.workflow?.field === f.name);
+      const no = formRefusal(
+        defOf(f),
+        form.role,
+        o.def.workflow?.field === f.name,
+        !fixed && form.offer?.[n] !== undefined,
+      );
       const p =
         why ?? (no === 'role' ? `role ${form.role} may not write it` : no && FORM_REFUSALS[no]);
-      if (p) bad('FM002', path, `'${n}' cannot be ${fixed ? 'set' : 'on a form'}: ${p}`);
+      const { type, to } = defOf(f);
+      if (p)
+        bad(
+          'FM002',
+          path,
+          `'${n}' cannot be ${fixed ? 'set' : 'on a form'}: ${p}`,
+          !fixed && type === 'link' && to !== 'user' && !form.offer?.[n]
+            ? `say which ones everybody may see: offer: { ${n}: { where: <field>=<value>, show: [<fields of ${to}>] } }`
+            : undefined,
+        );
       else if (fixed && !fits(f, fixed.value))
         bad('FM002', path, `'${String(fixed.value)}' is no value for ${f.def.type} field '${n}'`);
     };
@@ -130,6 +154,47 @@ export function checkForms(
     for (const n of Object.keys(form.labels ?? {}))
       if (!form.fields.includes(n))
         bad('FM001', at('labels', n), `'${n}' is not in fields`, didYouMean(n, form.fields));
+    for (const [n, offer] of Object.entries(form.offer ?? {})) {
+      const link = byName.get(n);
+      const { type, to, filter } = link ? defOf(link) : {};
+      if (!form.fields.includes(n)) {
+        bad('FM001', at('offer', n), `'${n}' is not in fields`, didYouMean(n, form.fields));
+        continue;
+      }
+      if (type !== 'link') {
+        if (link) bad('FM002', at('offer', n), `'${n}' is no link: there is nothing to offer`);
+        continue;
+      }
+      const target = objects.find((x) => x.def.object === to);
+      if (!target) continue; // a link to people, or SD030
+      const needs = filterRefs(filter)[0];
+      if (needs)
+        bad(
+          'FM002',
+          at('offer', n),
+          `the filter of '${n}' needs '${needs}' of the record: a list for everybody cannot know it`,
+        );
+      const shown = new Map(target.fields.map((f) => [f.name, f]));
+      offer.show.forEach((s, i) => {
+        const f = shown.get(s);
+        const path = at('offer', n, 'show', i);
+        const no = f && offerRefusal(defOf(f));
+        if (!f) bad('FM001', path, `unknown field '${s}' of ${to!}`, didYouMean(s, shown.keys()));
+        else if (no)
+          bad(
+            'FM002',
+            path,
+            `'${s}' of ${to!} cannot be shown to everybody: ${OFFER_REFUSALS[no]}`,
+            no === 'link'
+              ? `give ${to!} a field with its text: { type: text, fetch: ${s}.<field> }`
+              : undefined,
+          );
+        else if (offer.show.indexOf(s) < i) bad('FM002', path, `'${s}' is listed twice`);
+      });
+      if (offer.where?.includes('$user'))
+        bad('FM002', at('offer', n, 'where'), 'a visitor is nobody: $user has no value');
+      else if (offer.where !== undefined) checkWhere(at('offer', n, 'where'), offer.where, to!);
+    }
     for (const [n, value] of Object.entries(form.set ?? {})) {
       check(n, at('set', n), { value });
       if (form.fields.includes(n)) bad('FM002', at('set', n), `'${n}' is asked and set`);

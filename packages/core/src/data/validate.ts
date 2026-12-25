@@ -113,6 +113,8 @@ export interface LinkRef {
   id: string;
   /** The link field's filter (D-058), enforced on save (D-067). */
   filter?: string;
+  /** On offer to anybody (D-280): found whoever asks, and must still meet this condition. */
+  offered?: string;
   /** The values written beside the link (a child row, else the record), for `{field}` (D-194). */
   row?: Record<string, unknown>;
 }
@@ -134,6 +136,8 @@ export interface WriteOptions {
   transition?: boolean;
   /** Update of a locked record (D-253), by the transition that needs these values. */
   unlock?: boolean;
+  /** Insert by a public form: links picked from its `offer`, with the condition of each ('' = all). */
+  offers?: Readonly<Record<string, string>>;
   /** Set by the file service: the only writer of attachment fields besides `system` (D-103). */
   files?: boolean;
 }

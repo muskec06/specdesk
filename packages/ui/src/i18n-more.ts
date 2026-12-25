@@ -161,6 +161,8 @@ const en = {
   'public.refused': 'This could not be accepted. Please check what you wrote.',
   'public.later': 'Too many were sent just now. Try again later; what you wrote stays here.',
   'public.failed': 'It was not sent. Try again; what you wrote stays here.',
+  'public.gone': 'This is no longer available. Please choose another one.',
+  'public.nothing': 'There is nothing to choose from right now.',
   'public.files': 'At most {n} files.',
   'public.bytes': 'The files are too large together: at most {max}.',
   'password.title': 'Choose a new password',
@@ -446,6 +448,8 @@ const tr: Record<MoreKey, string> = {
   'public.later':
     'Kısa sürede çok fazla gönderildi. Sonra yeniden deneyin; yazdıklarınız burada kalır.',
   'public.failed': 'Gönderilemedi. Yeniden deneyin; yazdıklarınız burada kalır.',
+  'public.gone': 'Bu seçenek artık yok. Lütfen başka birini seçin.',
+  'public.nothing': 'Şu anda seçilebilecek bir şey yok.',
   'public.files': 'En fazla {n} dosya.',
   'public.bytes': 'Dosyalar birlikte çok büyük: en fazla {max}.',
   'password.title': 'Yeni şifre belirleyin',

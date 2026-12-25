@@ -15,11 +15,20 @@ export const FORM_REFUSALS = {
 export type FormRefusal = keyof typeof FORM_REFUSALS;
 
 type Rules = Pick<Field, 'type'> &
-  Partial<Pick<Field, 'hidden' | 'readonly' | 'computed' | 'fetch' | 'unique' | 'read' | 'write'>>;
+  Partial<
+    Pick<Field, 'to' | 'hidden' | 'readonly' | 'computed' | 'fetch' | 'unique' | 'read' | 'write'>
+  >;
 
 /** Why a field cannot be on a form or in its `set`; undefined when it can. */
-export function formRefusal(f: Rules, role: string, isStatus: boolean): FormRefusal | undefined {
-  if (f.type === 'link') return 'link';
+export function formRefusal(
+  f: Rules,
+  role: string,
+  isStatus: boolean,
+  /** The form says which of the linked records are public (`offer`, D-280). */
+  offered = false,
+): FormRefusal | undefined {
+  // People are never on offer.
+  if (f.type === 'link' && (!offered || f.to === 'user')) return 'link';
   if (f.type === 'table') return 'table';
   if (f.hidden || f.readonly || isStatus) return 'untyped';
   if (f.computed !== undefined || f.fetch !== undefined) return 'computed';
@@ -27,6 +36,35 @@ export function formRefusal(f: Rules, role: string, isStatus: boolean): FormRefu
   if (!mayWriteField(f, [role])) return 'role';
   return undefined;
 }
+
+/** Why a field of a linked record cannot be shown to everybody. */
+export const OFFER_REFUSALS = {
+  link: 'it names another record',
+  long: 'it is too long for a choice',
+  table: 'it is no single value',
+  hidden: 'it is hidden',
+  personal: 'it is personal data',
+  limited: 'only some roles may read it',
+} as const;
+export type OfferRefusal = keyof typeof OFFER_REFUSALS;
+
+/** Why a field of a linked record cannot be in `offer.<link>.show`; undefined when it can. */
+export function offerRefusal(
+  f: Pick<Field, 'type'> & Partial<Pick<Field, 'hidden' | 'personal' | 'read'>>,
+): OfferRefusal | undefined {
+  if (f.type === 'link') return 'link';
+  if (f.type === 'longtext') return 'long';
+  if (f.type === 'table' || f.type === 'attachment') return 'table';
+  if (f.hidden) return 'hidden';
+  if (f.personal) return 'personal';
+  return f.read ? 'limited' : undefined;
+}
+
+/** What a new offer shows of a record: its title, else its first field that can be shown. */
+export const offerFirst = (def: Pick<ObjectDef, 'fields' | 'title_field'>): string | undefined => {
+  const can = def.fields.filter((f) => !offerRefusal(f));
+  return (can.find((f) => f.name === def.title_field) ?? can[0])?.name;
+};
 
 /** The `{...}` parts of a record number. */
 export const namingTokens = (naming: string | undefined): string[] =>

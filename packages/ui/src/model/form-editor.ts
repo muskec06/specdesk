@@ -7,6 +7,8 @@ import {
   formRefusal,
   namesClash,
   neededFields,
+  offerFirst,
+  offerRefusal,
   type Field,
   type FormRefusal,
   type ObjectDef,
@@ -34,6 +36,8 @@ export interface FormRow {
   required: string[];
   labels: Record<string, FormLabel>;
   set: Record<string, SetValue>;
+  /** Links asked: the condition of the records on the list, and the fields shown of them. */
+  offer: Record<string, { where: string; show: string[] }>;
   problems: StudioDiagnostic[];
 }
 
@@ -60,6 +64,7 @@ export function formRows(
     const f = isMap(p.value) ? p.value : undefined;
     const labels = f?.get('labels', true);
     const set = f?.get('set', true);
+    const offer = f?.get('offer', true);
     const last = starts[i + 1] === undefined ? end : starts[i + 1]! - 1;
     return {
       name: text(p.key),
@@ -74,6 +79,17 @@ export function formRows(
         ? Object.fromEntries(labels.items.map((l) => [text(l.key), formLabel(l.value, lang)]))
         : {},
       set: isMap(set) ? (set.toJSON() as Record<string, SetValue>) : {},
+      offer: isMap(offer)
+        ? Object.fromEntries(
+            offer.items.map((x) => {
+              const v = isMap(x.value) ? x.value : undefined;
+              return [
+                text(x.key),
+                { where: text(v?.get('where', true)), show: list(v?.get('show', true)) },
+              ];
+            }),
+          )
+        : {},
       problems: diagnostics.filter((d) => d.line >= starts[i]! && d.line <= last),
     };
   });
@@ -91,7 +107,7 @@ export const formTextOps = (f: FormRow, key: FormText, value: string, lang: Lang
     : labelOps(at(f, key), f.texts[key], value, lang);
 
 /** Ops that take `gone` out of a map of the form, and the map with its last entry. */
-function dropOps(f: FormRow, key: 'labels' | 'set', gone: string): PatchOp[] {
+function dropOps(f: FormRow, key: 'labels' | 'set' | 'offer', gone: string): PatchOp[] {
   const names = Object.keys(f[key]);
   if (!names.includes(gone)) return [];
   return [{ at: names.length > 1 ? at(f, `${key}.${gone}`) : at(f, key), remove: true }];
@@ -106,7 +122,12 @@ export function requiredOps(f: FormRow, required: string[]): PatchOp[] {
 }
 
 /** Other fields or another order; what the form says about a removed field goes with it. */
-export function fieldsOps(f: FormRow, fields: string[]): PatchOp[] | string {
+export function fieldsOps(
+  f: FormRow,
+  fields: string[],
+  /** What a new link shows of its records at first. */
+  shows: Record<string, string> = {},
+): PatchOp[] | string {
   if (!fields.length) return 'a form asks at least one field';
   const gone = f.fields.filter((x) => !fields.includes(x));
   let left = f;
@@ -116,6 +137,18 @@ export function fieldsOps(f: FormRow, fields: string[]): PatchOp[] | string {
     left = { ...left, labels: rest };
     return ops;
   });
+  left = f;
+  const offers = gone.flatMap((g) => {
+    const ops = dropOps(left, 'offer', g);
+    const rest = Object.fromEntries(Object.entries(left.offer).filter(([k]) => k !== g));
+    left = { ...left, offer: rest };
+    return ops;
+  });
+  const added = fields.flatMap((n) =>
+    shows[n] && !f.fields.includes(n)
+      ? [{ at: at(f, `offer.${n}`), set: { show: [shows[n]] } }]
+      : [],
+  );
   return [
     { at: at(f, 'fields'), set: fields },
     ...requiredOps(
@@ -123,7 +156,23 @@ export function fieldsOps(f: FormRow, fields: string[]): PatchOp[] | string {
       f.required.filter((x) => fields.includes(x)),
     ),
     ...labels,
+    ...offers,
+    ...added,
   ];
+}
+
+/** The fields everybody sees of the records on a list; at least one. */
+export const offerShowOps = (f: FormRow, link: string, show: string[]): PatchOp[] | string =>
+  show.length
+    ? [{ at: at(f, `offer.${link}.show`), set: show }]
+    : 'a list shows at least one field';
+
+/** Which records are on a list; '' means all of them. */
+export function offerWhereOps(f: FormRow, link: string, where: string): PatchOp[] {
+  const was = f.offer[link]?.where ?? '';
+  if (where === was) return [];
+  const key = at(f, `offer.${link}.where`);
+  return [where ? { at: key, set: where } : { at: key, remove: true }];
 }
 
 const NO_TEXT: FormLabel = {
@@ -174,9 +223,25 @@ export const removeFormOps = (forms: FormRow[], name: string): PatchOp[] => [
 export function askable(
   def: ObjectDef,
   role: string,
-): { fields: Field[]; refused: { name: string; why: FormRefusal }[] } {
-  const why = (f: Field) => formRefusal(f, role, def.workflow?.field === f.name);
+  /** For links: one without a field that can be shown is refused. */
+  objects: readonly ObjectDef[] = [],
+): {
+  fields: Field[];
+  refused: { name: string; why: FormRefusal }[];
+  /** What the list of a link shows at first. */ shows: Record<string, string>;
+} {
+  const first = (f: Field) => {
+    const target = f.type === 'link' ? objects.find((o) => o.name === f.to) : undefined;
+    return target && offerFirst(target);
+  };
+  const why = (f: Field) => formRefusal(f, role, def.workflow?.field === f.name, Boolean(first(f)));
   return {
+    shows: Object.fromEntries(
+      def.fields.flatMap((f) => {
+        const s = why(f) ? undefined : first(f);
+        return s ? [[f.name, s]] : [];
+      }),
+    ),
     fields: def.fields.filter((f) => !why(f)),
     refused: def.fields.flatMap((f) => {
       const no = why(f);
@@ -184,6 +249,10 @@ export function askable(
     }),
   };
 }
+
+/** The fields of a linked object a list may show. */
+export const showable = (target: ObjectDef): string[] =>
+  target.fields.filter((f) => !offerRefusal(f)).map((f) => f.name);
 
 /** Whether `role` creates records and does nothing else in the app. */
 function createsOnly(role: string, objects: readonly ObjectDef[]): boolean {
@@ -211,24 +280,43 @@ export interface FormStep {
 }
 
 /** Why an object cannot have a form. */
-export type FormProblem = { needs: { name: string; why: FormRefusal }[] } | { naming: string };
+export type FormProblem =
+  | { needs: { name: string; why: FormRefusal }[] }
+  | { naming: string }
+  /** Lists everybody would see, not agreed to yet. */
+  | { opens: { name: string; object: string; show: string }[] };
 
 /**
  * A new form: the role in app.yaml, its right to create, then the form, in this order, so that
  * the spec is valid after each step. Asks what the object needs, or else its first field.
  */
 export function newFormSteps(
-  form: { name: string; title: string; role: string; def: ObjectDef },
+  form: {
+    name: string;
+    title: string;
+    role: string;
+    def: ObjectDef;
+    objects?: readonly ObjectDef[];
+    /** The maker knows that the lists of its links are public. */
+    agreed?: boolean;
+  },
   app: string,
   lang: Lang,
 ): FormStep[] | FormProblem {
   const { name, title, role, def } = form;
   if (namesClash(def.naming)) return { naming: def.naming! };
-  const { fields, refused } = askable(def, role);
+  const { fields, refused, shows } = askable(def, role, form.objects);
   const needed = neededFields(def.fields, def.naming, def.workflow);
   const no = refused.filter((r) => needed.includes(r.name));
   if (no.length) return { needs: no };
-  const ask = needed.length ? needed : fields.slice(0, 1).map((f) => f.name);
+  const plain = fields.filter((f) => f.type !== 'link');
+  const ask = needed.length ? needed : plain.slice(0, 1).map((f) => f.name);
+  const opens = ask.flatMap((n) =>
+    shows[n]
+      ? [{ name: n, object: def.fields.find((f) => f.name === n)!.to!, show: shows[n] }]
+      : [],
+  );
+  if (opens.length && !form.agreed) return { opens };
   if (!ask.length) return { needs: refused };
   const roles = parseDocument(app).get('roles', true);
   const listed = list(roles);
@@ -250,7 +338,15 @@ export function newFormSteps(
       ops: [
         {
           at: `forms.${name}`,
-          set: { object: def.name, role, ...(label ? { label } : {}), fields: ask },
+          set: {
+            object: def.name,
+            role,
+            ...(label ? { label } : {}),
+            fields: ask,
+            ...(opens.length
+              ? { offer: Object.fromEntries(opens.map((x) => [x.name, { show: [x.show] }])) }
+              : {}),
+          },
         },
       ],
     },

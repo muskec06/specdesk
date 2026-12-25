@@ -1,0 +1,26 @@
+task: public-choice
+brief: |
+  We show flats to people. Add two objects for the role sales, which does everything with both.
+  - `flat`: a `title` (required), `rent` (money, in EUR), `state` (free or let, free when nobody says otherwise),
+    `owner_phone` and `notes`.
+  - `viewing`, numbered like V-0001: a `flat` (required), a `visitor` (required), an `email`.
+  People without an account ask for a viewing on a public form named `viewing`, with the heading "See a flat".
+  They choose the flat from those that are free and see its title and rent, and nothing else about any flat;
+  then they give their name and email. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: app.yaml
+    contains: ['forms:', 'offer:', 'state=free']
+  - render: /f/viewing
+    contains: ['See a flat', 'one of a list with Title, Rent']
+    absent: ['Owner', 'Notes', 'State']
+  - data: { op: insert, object: flat, values: { title: Attic, rent: 900 } }
+    match: 'state=free'
+    as: sales
+    save: f
+  - data: { op: insert, object: viewing, values: { flat: $f, visitor: Ann } }
+    match: 'V-0001'
+    as: sales

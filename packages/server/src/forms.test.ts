@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Forms for people without an account (faz-21/04a): what they may do and every misuse. */
-import { applyMigration, createPlatform, memoryStore, testDb, toPhysical } from '@specdesk/core';
-import type { Db, HookFn, Hooks } from '@specdesk/core';
+import {
+  applyMigration,
+  createPlatform,
+  createRecordService,
+  memoryStore,
+  testDb,
+  toPhysical,
+} from '@specdesk/core';
+import type { Db, HookFn, Hooks, RecordService } from '@specdesk/core';
 import { loadSpec } from '@specdesk/spec';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -323,6 +330,179 @@ describe('public forms', () => {
     const r = await send(good, { authorization: `Bearer ${staff}` });
     expect(r.statusCode).toBe(201);
     expect((await list())[0]).toMatchObject({ created_by: null });
+  });
+});
+
+describe('a form that offers linked records (faz-28/03)', () => {
+  const booking = loadSpec([
+    {
+      path: 'app.yaml',
+      text: `app: tr
+roles: [office, site]
+currency: EUR
+forms:
+  book:
+    object: booking
+    role: site
+    fields: [session, attendee, proof]
+    offer: { session: { where: 'status=open&left[gt]=0', show: [title, starts_on, left, price] } }
+`,
+    },
+    {
+      path: 'objects/session.yaml',
+      text: `object: session
+naming: 'S-{####}'
+title_field: title
+fields:
+  title: { type: text, required: true, unique: true }
+  starts_on: date
+  seats: { type: int, default: 2 }
+  price: money
+  status: { type: select, options: [open, closed], default: open }
+  secret: text
+  taken: { type: int, count: booking }
+  left: { type: int, computed: seats - taken, min: 0 }
+permissions: { office: all }
+`,
+    },
+    {
+      path: 'objects/booking.yaml',
+      text: `object: booking
+naming: 'B-{####}'
+fields:
+  session: { type: link, to: session, required: true, filter: 'seats[gt]=0' }
+  attendee: { type: text, required: true, max_length: 20 }
+  proof: attachment
+  paid: { type: money, fetch: session.price }
+permissions: { office: all, site: [create] }
+`,
+    },
+  ]);
+  if (!booking.model) throw new Error(JSON.stringify(booking.diagnostics));
+  const m = booking.model;
+  const BOOK = '/api/v1/_forms/book';
+  let one: Db;
+  let srv: FastifyInstance;
+  let records: RecordService;
+  let ctx: { tenantId: string };
+  const ids: Record<string, string> = {};
+  let n = 0;
+  const get = (remoteAddress = `10.1.0.${++n}`) => srv.inject({ url: BOOK, remoteAddress });
+  const book = (payload: object) =>
+    srv.inject({ method: 'POST', url: BOOK, payload, remoteAddress: `10.1.1.${++n}` });
+  const choices = async () =>
+    (await get())
+      .json<{ data: { fields: { choices?: { id: string; values: object }[] }[] } }>()
+      .data.fields[0]!.choices!.map((c) => c.values);
+  const gone = [{ target: 'session', code: 'DV013', message: 'this choice is no longer offered' }];
+
+  beforeAll(async () => {
+    one = await testDb();
+    await applyMigration(one, toPhysical(m));
+    const pf = createPlatform(one);
+    ctx = { tenantId: (await pf.createTenant('T')).id };
+    records = createRecordService(one, m);
+    for (const s of [
+      { title: 'Late', starts_on: '2027-03-01', price: '10' },
+      { title: 'Early', starts_on: '2027-01-01', seats: 1, secret: 'budget 900' },
+      { title: 'Closed', starts_on: '2027-02-01', status: 'closed' },
+      { title: 'None', starts_on: '2027-02-01', seats: 0 },
+      { title: 'Deleted', starts_on: '2027-02-01' },
+    ])
+      ids[s.title] = (await records.insert(ctx, 'session', s)).id;
+    await records.remove(ctx, 'session', ids['Deleted']!);
+    srv = await createServer({ model: m, db: one, files: memoryStore() });
+  });
+  afterAll(async () => {
+    await srv.close();
+    await one.close();
+  });
+
+  it('lists only what the condition meets, with the fields named, the next day first', async () => {
+    const r = await get();
+    const { fields } = r.json<{ data: { fields: Record<string, unknown>[] } }>().data;
+    expect(fields[0]).toMatchObject({ name: 'session', type: 'link', required: true });
+    expect((fields[0]!['show'] as { name: string }[]).map((f) => f.name)).toEqual([
+      'title',
+      'starts_on',
+      'left',
+      'price',
+    ]);
+    expect(fields[0]!['choices']).toEqual([
+      {
+        id: ids['Early'],
+        values: { title: 'Early', starts_on: '2027-01-01', left: 1, price: null },
+      },
+      {
+        id: ids['Late'],
+        values: { title: 'Late', starts_on: '2027-03-01', left: 2, price: '10.0000' },
+      },
+    ]);
+    // Neither the object, its other records and fields, nor the condition.
+    expect(r.body).not.toMatch(/Closed|None|Deleted|budget|secret|seats|S-000|status|"to"|where/);
+  });
+
+  it('refuses in the same words whatever was picked that is not on the list', async () => {
+    const other = (await records.insert(ctx, 'booking', { session: ids['Late'], attendee: 'x' }))
+      .id;
+    for (const session of [
+      ids['Closed'],
+      ids['None'],
+      ids['Deleted'],
+      other,
+      '0190a0a0-0000-7000-8000-000000000000',
+      'Closed',
+      'Nothing',
+      { title: 'Late' },
+      ['x'],
+      7,
+    ]) {
+      const r = await book({ session, attendee: 'Ann' });
+      expect([r.statusCode, r.json<{ errors: unknown }>().errors]).toEqual([
+        422,
+        gone.map((g) => expect.objectContaining(g) as unknown),
+      ]);
+    }
+    const none = await book({ attendee: 'Ann' });
+    expect(none.json()).toMatchObject({ errors: [{ target: 'session', code: 'DV001' }] });
+  });
+
+  it('gives the last place to one of those who ask at once, and takes it off the list', async () => {
+    const all = await Promise.all(
+      ['a', 'b', 'c', 'd'].map((attendee) => book({ session: ids['Early'], attendee })),
+    );
+    expect(all.map((r) => r.statusCode).sort()).toEqual([201, 422, 422, 422]);
+    const no = all.filter((r) => r.statusCode === 422);
+    for (const r of no) expect(r.json()).toMatchObject({ errors: gone });
+    expect(no.map((r) => r.body).join()).not.toMatch(/left|Early|S-000/);
+    expect(await choices()).toEqual([expect.objectContaining({ title: 'Late', left: 1 })]);
+  });
+
+  it('takes files with a pick, and fetches from the record picked', async () => {
+    const form = new FormData();
+    form.append(FORM_VALUES, JSON.stringify({ session: ids['Late'], attendee: 'Eve' }));
+    form.append('proof', new File(['x'], 'a.txt', { type: 'text/plain' }));
+    const body = new Response(form);
+    const r = await srv.inject({
+      method: 'POST',
+      url: BOOK,
+      payload: Buffer.from(await body.arrayBuffer()),
+      headers: { 'content-type': body.headers.get('content-type')! },
+    });
+    expect([r.statusCode, r.json()]).toEqual([201, { data: { sent: true } }]);
+    const { rows } = await records.list(ctx, 'booking', { filter: { attendee: 'Eve' } });
+    expect(rows[0]).toMatchObject({ session: ids['Late'], paid: '10.0000' });
+    expect(await choices()).toEqual([]);
+  });
+
+  it('counts readers of the list on their own', async () => {
+    const at = '10.9.9.9';
+    const codes = [];
+    for (let i = 0; i < 61; i++) codes.push((await get(at)).statusCode);
+    expect([codes[59], codes[60]]).toEqual([200, 429]);
+    // Sending is not used up by it.
+    const r = await srv.inject({ method: 'POST', url: BOOK, payload: {}, remoteAddress: at });
+    expect(r.statusCode).toBe(422);
   });
 });
 

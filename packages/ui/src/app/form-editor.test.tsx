@@ -13,6 +13,8 @@ import {
   formRows,
   formTextOps,
   newFormSteps,
+  offerShowOps,
+  offerWhereOps,
   removeFormOps,
   requiredOps,
   setOps,
@@ -91,6 +93,63 @@ label: X
       { at: 'forms.ask.fields', set: ['subject'] },
       { at: 'forms.ask.required', remove: true },
       { at: 'forms.ask.labels', remove: true },
+    ]);
+  });
+
+  it('offers a list with a link, and closes it with the link', () => {
+    expect(fieldsOps(form, ['subject', 'email', 'session'], { session: 'title' })).toEqual([
+      { at: 'forms.ask.fields', set: ['subject', 'email', 'session'] },
+      { at: 'forms.ask.offer.session', set: { show: ['title'] } },
+    ]);
+    const [f] = formRows(
+      'forms:\n  a:\n    object: b\n    fields: [t, s]\n    offer: { s: { where: status=open, show: [title, day] } }\n',
+    );
+    expect(f!.offer).toEqual({ s: { where: 'status=open', show: ['title', 'day'] } });
+    expect(fieldsOps(f!, ['t'])).toContainEqual({ at: 'forms.a.offer', remove: true });
+    expect(offerWhereOps(f!, 's', 'status=open')).toEqual([]);
+    expect(offerWhereOps(f!, 's', '')).toEqual([{ at: 'forms.a.offer.s.where', remove: true }]);
+    expect(offerShowOps(f!, 's', ['title'])).toEqual([
+      { at: 'forms.a.offer.s.show', set: ['title'] },
+    ]);
+    expect(offerShowOps(f!, 's', [])).toMatch(/at least one/);
+  });
+
+  it('asks before a new form opens a list to everybody', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: x\n' },
+      {
+        path: 'objects/s.yaml',
+        text: 'object: s\ntitle_field: t\nfields: { n: int, t: text }\npermissions: { a: all }\n',
+      },
+      {
+        path: 'objects/p.yaml',
+        text: 'object: p\nfields: { n: { type: text, personal: true } }\npermissions: { a: all }\n',
+      },
+      {
+        path: 'objects/b.yaml',
+        text: 'object: b\nfields:\n  s: { type: link, to: s, required: true }\n  p: { type: link, to: p }\n  u: { type: link, to: user }\npermissions: { a: all }\n',
+      },
+    ]);
+    const { objects } = r.model!;
+    const def = objects.find((o) => o.name === 'b')!;
+    const can = askable(def, 'website', objects);
+    // Nothing of p may be shown, and people never are.
+    expect([can.fields.map((f) => f.name), can.refused.map((x) => x.name)]).toEqual([
+      ['s'],
+      ['p', 'u'],
+    ]);
+    const make = (agreed: boolean) =>
+      newFormSteps(
+        { name: 'f', title: '', role: 'website', def, objects, agreed },
+        'app: x\n',
+        'en',
+      );
+    expect(make(false)).toEqual({ opens: [{ name: 's', object: 's', show: 't' }] });
+    expect((make(true) as { ops: unknown[] }[]).at(-1)!.ops).toEqual([
+      {
+        at: 'forms.f',
+        set: { object: 'b', role: 'website', fields: ['s'], offer: { s: { show: ['t'] } } },
+      },
     ]);
   });
 

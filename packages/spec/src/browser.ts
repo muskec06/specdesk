@@ -30,7 +30,14 @@ export {
   type Span,
 } from './filter.js';
 export type { FieldType, HookEvent, Operation } from './schema.js';
-export { formRefusal, namesClash, neededFields, type FormRefusal } from './form-fields.js';
+export {
+  formRefusal,
+  namesClash,
+  neededFields,
+  offerFirst,
+  offerRefusal,
+  type FormRefusal,
+} from './form-fields.js';
 export { walkPath, type LinkedField } from './linked.js';
 export { rollupsOf, rollupsOver, rollupText, type Rollup } from './rollup.js';
 export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';

@@ -19,17 +19,23 @@ import {
   formRows,
   formTextOps,
   newFormSteps,
+  offerShowOps,
+  offerWhereOps,
   removeFormOps,
   requiredOps,
   setOps,
+  showable,
   type FormRow,
 } from '../model/form-editor.js';
-import { nameFrom } from '../model/object-editor.js';
+import { condFields } from '../model/conditions.js';
+import { modelRows, nameFrom } from '../model/object-editor.js';
 import { SourceError } from '../model/source.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { CheckList } from './check-list.js';
+import { ConditionEditor } from './condition-editor.js';
 import { useApp } from './context.js';
 import { FieldList } from './field-list.js';
+import { useObjectNames } from './new-fields.js';
 import {
   StudioPreview,
   useSpecModel,
@@ -164,7 +170,8 @@ function Address({ name }: { name: string }) {
 /** The fields in order; each can be needed here and have its own name on the form. */
 function Asked({ d, form, def }: { d: StudioDraft; form: FormRow; def: ObjectDef }) {
   const { lang } = useApp();
-  const { fields, refused } = askable(def, form.role);
+  const model = useSpecModel();
+  const { fields, refused, shows } = askable(def, form.role, model.objects);
   const free = fields.map((f) => f.name).filter((n) => form.set[n] === undefined);
   return (
     <>
@@ -173,7 +180,7 @@ function Asked({ d, form, def }: { d: StudioDraft; form: FormRow; def: ObjectDef
         addLabel={t('studio.form.addField', lang)}
         items={form.fields}
         fields={free}
-        onChange={(items) => d.add(fieldsOps(form, items))}
+        onChange={(items) => d.add(fieldsOps(form, items, shows))}
         extra={(name) => {
           const f = def.fields.find((x) => x.name === name);
           return (
@@ -207,6 +214,12 @@ function Asked({ d, form, def }: { d: StudioDraft; form: FormRow; def: ObjectDef
           );
         }}
       />
+      {form.fields.map((name) => {
+        const target = model.objects.find(
+          (o) => form.offer[name] && o.name === def.fields.find((f) => f.name === name)?.to,
+        );
+        return target ? <Offer key={name} d={d} form={form} link={name} target={target} /> : null;
+      })}
       {refused.length ? (
         <details>
           <summary className="cursor-pointer text-muted">
@@ -223,6 +236,55 @@ function Asked({ d, form, def }: { d: StudioDraft; form: FormRow; def: ObjectDef
         </details>
       ) : null}
     </>
+  );
+}
+
+/** `offer` of a link: the records on its list and what everybody sees of them (faz-28/03). */
+function Offer({
+  d,
+  form,
+  link,
+  target,
+}: {
+  d: StudioDraft;
+  form: FormRow;
+  link: string;
+  target: ObjectDef;
+}) {
+  const { lang } = useApp();
+  const { where, show } = form.offer[link]!;
+  const title = t('studio.form.offer', lang, { field: link, object: label(target.label, lang) });
+  return (
+    <div
+      role="group"
+      aria-label={title}
+      className="flex flex-col gap-3 rounded-sd border border-border p-3"
+    >
+      <p className={HEAD}>{title}</p>
+      <p className="text-muted">
+        {t(where ? 'studio.form.offerSome' : 'studio.form.offerAll', lang, {
+          object: label(target.label, lang),
+        })}
+      </p>
+      <ConditionEditor
+        label={t('studio.form.offerWhere', lang)}
+        name={`${link} ${t('studio.form.offerWhere', lang)}`}
+        value={where}
+        fields={condFields(modelRows(target, lang), lang)}
+        like={false}
+        onChange={(v) => d.add(offerWhereOps(form, link, v))}
+      />
+      <FieldList
+        label={t('studio.form.offerShow', lang)}
+        name={`${link} ${t('studio.form.offerShow', lang)}`}
+        addLabel={`${link} ${t('studio.form.offerAdd', lang)}`}
+        addText={t('studio.form.offerAdd', lang)}
+        items={show}
+        fields={showable(target)}
+        itemPrefix={`${link} `}
+        onChange={(items) => d.add(offerShowOps(form, link, items))}
+      />
+    </div>
   );
 }
 
@@ -344,6 +406,10 @@ function NewForm({
   const [object, setObject] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Lists this form would open to everybody, until the maker agrees. */
+  const [opens, setOpens] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const objectName = useObjectNames();
   const def = objects.find((o) => o.name === object);
   const role = formRole(roles, model.objects);
   const name = nameFrom(title);
@@ -351,7 +417,22 @@ function NewForm({
   const create = async () => {
     if (!def) return;
     if (taken.includes(name)) return setError(t('studio.form.taken', lang, { name }));
-    const steps = newFormSteps({ name, title, role, def }, d.text ?? '', lang);
+    const steps = newFormSteps(
+      { name, title, role, def, objects: model.objects, agreed },
+      d.text ?? '',
+      lang,
+    );
+    if ('opens' in steps)
+      return setOpens(
+        steps.opens
+          .map((x) => {
+            const f = model.objects
+              .find((o) => o.name === x.object)
+              ?.fields.find((y) => y.name === x.show);
+            return `${objectName(x.object)} (${f ? label(f.label, lang) : x.show})`;
+          })
+          .join(', '),
+      );
     if ('naming' in steps) return setError(t('studio.form.naming', lang, steps));
     if ('needs' in steps)
       return setError(
@@ -410,6 +491,8 @@ function NewForm({
           onChange={(e) => {
             setObject(e.target.value);
             setError('');
+            setOpens('');
+            setAgreed(false);
           }}
           className="w-auto min-w-64"
         >
@@ -426,7 +509,21 @@ function NewForm({
           ? t('studio.form.saveFirst', lang)
           : t(known ? 'studio.form.roleKnown' : 'studio.form.role', lang, { role })}
       </p>
-      <Button type="submit" variant="primary" loading={busy} disabled={!name || !def || dirty}>
+      {opens ? (
+        <div role="group" className="flex flex-col gap-2">
+          <p role="alert">{t('studio.form.opens', lang, { list: opens })}</p>
+          <label className="flex items-center gap-2">
+            <Checkbox checked={agreed} onCheckedChange={(on) => setAgreed(on === true)} />
+            {t('studio.form.agree', lang)}
+          </label>
+        </div>
+      ) : null}
+      <Button
+        type="submit"
+        variant="primary"
+        loading={busy}
+        disabled={!name || !def || dirty || (opens !== '' && !agreed)}
+      >
         {t('studio.form.create', lang)}
       </Button>
       {error ? (

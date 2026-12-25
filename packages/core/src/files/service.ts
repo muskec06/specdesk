@@ -10,6 +10,7 @@ import {
 } from '@specdesk/spec';
 import { DataError } from '../data/errors.js';
 import type { Ctx, Doc, RecordService } from '../data/records.js';
+import type { WriteOptions } from '../data/validate.js';
 import { uuidv7 } from '../data/uuid.js';
 import type { FileStore } from './store.js';
 
@@ -30,6 +31,7 @@ export interface FileService {
     object: string,
     values: Record<string, unknown>,
     files: Readonly<Record<string, readonly Upload[]>>,
+    opts?: Pick<WriteOptions, 'offers'>,
   ): Promise<Doc>;
   /** Stores the file and writes it into the field (replaces a single file, appends to `multiple`). */
   upload(ctx: Ctx, object: string, id: string, field: string, file: Upload): Promise<Doc>;
@@ -139,7 +141,7 @@ export function createFileService(
   }
 
   return {
-    async insert(ctx, object, values, files) {
+    async insert(ctx, object, values, files, opts) {
       const all: { key: string; data: Uint8Array }[] = [];
       const input = { ...values };
       for (const [field, list] of Object.entries(files)) {
@@ -160,7 +162,7 @@ export function createFileService(
           throw new DataError(`${object}.${field}`, 'DA013', 'files are uploaded, not named');
       try {
         for (const x of all) await store.put(x.key, x.data);
-        return await records.insert(ctx, object, input, { files: true });
+        return await records.insert(ctx, object, input, { ...opts, files: true });
       } catch (e) {
         for (const x of all) await store.delete(x.key);
         throw e;

@@ -217,7 +217,13 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
     out.app = {
       ...model.app,
       forms: model.app.forms.filter(
-        (f) => ![...f.fields, ...Object.keys(f.set)].some((x) => names(f.object).no(x)),
+        (f) =>
+          ![...f.fields, ...Object.keys(f.set)].some((x) => names(f.object).no(x)) &&
+          !Object.entries(f.offer ?? {}).some(([link, x]) => {
+            const def = model.objects.find((o) => o.name === f.object);
+            const n = names(def?.fields.find((y) => y.name === link)?.to ?? '');
+            return n.noFilter(x.where) || x.show.some(n.no);
+          }),
       ),
     };
   if (views) out.views = views;

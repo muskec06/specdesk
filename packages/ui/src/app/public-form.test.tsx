@@ -66,11 +66,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const png = (name: string, size = 3) => new File(['x'.repeat(size)], name, { type: 'image/png' });
-function open(sent = vi.fn(), path = '/f/contact?tenant=t1') {
-  const source = fakeSource({ model, roles: ['agent'], form, sent });
+function open(sent = vi.fn(), path = '/f/contact?tenant=t1', asked = form) {
+  const source = fakeSource({ model, roles: ['agent'], form: asked, sent });
   const me = vi.spyOn(source, 'me');
   render(<App source={source} initialPath={path} />);
-  return { sent, me };
+  return { sent, me, source };
 }
 const fill = async () => {
   await userEvent.type(await screen.findByLabelText('subject'), 'Broken');
@@ -226,4 +226,73 @@ it('speaks the clock of the app, not of the browser', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Send' }));
   await waitFor(() => expect(sent).toHaveBeenCalled());
   expect(JSON.stringify(sent.mock.calls[0])).toContain('2026-12-31T22:30:00.000Z');
+});
+
+const session = (n: number): PublicForm => ({
+  ...form,
+  timezone: 'Europe/Istanbul',
+  currency: 'EUR',
+  fields: [
+    {
+      ...field('session', { type: 'link', required: true }),
+      show: [
+        field('title', { type: 'text' }),
+        field('starts', { type: 'datetime' }),
+        field('left', { type: 'int' }),
+        field('price', { type: 'money' }),
+      ],
+      choices: Array.from({ length: n }, (_, i) => ({
+        id: `id${i}`,
+        values: { title: `S${i}`, starts: '2027-01-05T06:00:00Z', left: 3, price: i ? null : '20' },
+      })),
+    },
+    field('name', { type: 'text' }),
+  ],
+});
+
+it('offers records to pick from, with what is shown of them in words', async () => {
+  const { sent } = open(vi.fn(), undefined, session(2));
+  const group = await screen.findByRole('radiogroup', { name: 'session' });
+  expect(group.textContent).toBe(
+    'S0Jan 5, 2027, 9:00 AM · left: 3 · €20.00S1Jan 5, 2027, 9:00 AM · left: 3',
+  );
+  await send();
+  expect(await screen.findByText('Please fill this in.')).toBeTruthy();
+  await waitFor(() => expect(document.activeElement).toBe(group));
+  await userEvent.click(screen.getByRole('radio', { name: /^S1/ }));
+  await send();
+  expect(await screen.findByText('We will answer.')).toBeTruthy();
+  expect(sent.mock.calls[0]![0]).toEqual({ session: 'id1' });
+});
+
+it('shows a long list as a select, and says when there is nothing', async () => {
+  const { sent } = open(vi.fn(), undefined, session(9));
+  const select = await screen.findByLabelText('session');
+  expect(select.tagName).toBe('SELECT');
+  await userEvent.selectOptions(select, 'S0 · Jan 5, 2027, 9:00 AM · left: 3 · €20.00');
+  await send();
+  expect(await screen.findByText('We will answer.')).toBeTruthy();
+  expect(sent.mock.calls[0]![0]).toEqual({ session: 'id0' });
+  document.body.innerHTML = '';
+  open(vi.fn(), undefined, session(0));
+  expect(await screen.findByText('There is nothing to choose from right now.')).toBeTruthy();
+});
+
+it('takes a pick off the list when somebody was faster, and keeps the rest', async () => {
+  const sent = vi.fn();
+  const { source } = open(sent, undefined, session(2));
+  await userEvent.click(await screen.findByRole('radio', { name: /^S1/ }));
+  await userEvent.type(screen.getByLabelText('name'), 'Ann');
+  sent.mockImplementationOnce(() => {
+    throw new SourceError(422, [{ target: 'session', code: 'DV013', message: 'x' }]);
+  });
+  source.form = () => Promise.resolve(session(1));
+  await send();
+  expect(await screen.findByText(/no longer available/)).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('radio', { name: /^S1/ })).toBeNull());
+  expect(screen.getByLabelText<HTMLInputElement>('name').value).toBe('Ann');
+  // The pick that is gone is not sent again.
+  await send();
+  expect(await screen.findByText('Please fill this in.')).toBeTruthy();
+  expect(sent).toHaveBeenCalledTimes(1);
 });

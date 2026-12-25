@@ -1,0 +1,41 @@
+- tool: spec_write
+  args:
+    path: objects/flat.yaml
+    yaml: |
+      object: flat
+      title_field: title
+      fields:
+        title: { type: text, required: true }
+        rent: money
+        state: { type: select, options: [free, let], default: free }
+        owner_phone: { type: text, format: phone }
+        notes: longtext
+      permissions:
+        sales: all
+- tool: spec_write
+  args:
+    path: objects/viewing.yaml
+    yaml: |
+      object: viewing
+      naming: V-{####}
+      fields:
+        flat: { type: link, to: flat, required: true }
+        visitor: { type: text, required: true }
+        email: { type: text, format: email }
+      permissions:
+        sales: all
+        website: [create]
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: roles, set: [sales, website] }
+      - { at: currency, set: EUR }
+      - at: forms.viewing
+        set:
+          object: viewing
+          role: website
+          label: See a flat
+          fields: [flat, visitor, email]
+          offer: { flat: { where: state=free, show: [title, rent] } }
+- tool: db_apply

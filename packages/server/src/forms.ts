@@ -3,11 +3,13 @@
  * Forms for people without an account (faz-21/04a, D-232): `GET /_forms/<name>` tells what to
  * ask, `POST /_forms/<name>` makes a record as the form's role. The answer says that it was sent
  * and nothing about the record or any other. No session is read, so a signed-in visitor sends as
- * a stranger too.
+ * a stranger too. A link is asked with a list (`offer`, D-280): the records its condition meets,
+ * with the fields it names, and the same condition holds when the form is sent.
  */
 import {
   DataError,
   HookFailure,
+  parseQuery,
   ValidationError,
   type Ctx,
   type FileService,
@@ -16,7 +18,7 @@ import {
   type RecordService,
   type Upload,
 } from '@specdesk/core';
-import type { Field, ObjectDef, PublicFormDef, SpecModel } from '@specdesk/spec';
+import type { Field, FormOffer, ObjectDef, PublicFormDef, SpecModel } from '@specdesk/spec';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { body } from './auth.js';
 import { ApiError, FormError, type ApiIssue } from './errors.js';
@@ -44,6 +46,7 @@ export const FORM_LIMITS: FormLimits = {
   files: 5,
   uploads: 20,
 };
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 /** Time to send a submission with files. */
 const UPLOAD_MS = 120_000;
 /** Text of a submission without files. */
@@ -94,11 +97,27 @@ export function formInfo(
   form: PublicFormDef,
   def: ObjectDef,
   limits: Pick<FormLimits, 'bytes' | 'files'> = FORM_LIMITS,
+  choices: Record<string, Choice[]> = {},
 ) {
   const fields = form.fields.map((n) => {
     const f = def.fields.find((x) => x.name === n)!;
     const own = form.labels?.[n];
-    return { ...shown(f, f.required || form.required.includes(n)), ...(own ? { label: own } : {}) };
+    const offer = form.offer?.[n];
+    const target = offer && model.objects.find((x) => x.name === f.to);
+    return {
+      ...shown(f, f.required || form.required.includes(n)),
+      ...(own ? { label: own } : {}),
+      ...(target
+        ? {
+            show: offer.show.map((s) => {
+              const x = target.fields.find((y) => y.name === s)!;
+              const { currency_field } = x;
+              return { ...shown(x, false), ...(currency_field ? { currency_field } : {}) };
+            }),
+            choices: choices[n] ?? [],
+          }
+        : {}),
+    };
   });
   const { bytes, files } = limits;
   return {
@@ -114,6 +133,20 @@ export function formInfo(
     ...(fields.some((f) => f.type === 'attachment') ? { limits: { bytes, files } } : {}),
   };
 }
+
+/** A linked record on offer: its id to send, and the values of the fields shown. */
+export interface Choice {
+  id: string;
+  values: Record<string, unknown>;
+}
+/** The longest list; one with more needs a narrower `where`. */
+export const MOST_CHOICES = 200;
+/** Lists are read more often than forms are sent. */
+const LIST_TIMES = { perAddress: 3, perForm: 10 };
+
+/** The condition a picked record must meet: the form's and the field's own. */
+const offerFilter = (def: ObjectDef, link: string, offer: FormOffer): string =>
+  [def.fields.find((f) => f.name === link)?.filter, offer.where].filter(Boolean).join('&');
 
 const empty = (v: unknown) =>
   v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
@@ -168,15 +201,52 @@ export function formRoutes(o: FormRouteOptions) {
     return 0;
   }
 
-  async function count(req: FastifyRequest, tenantId: string, name: string): Promise<number> {
+  async function count(
+    req: FastifyRequest,
+    tenantId: string,
+    name: string,
+    list = false,
+  ): Promise<number> {
     const t = now();
     const wait = async (key: string, l: { max: number; windowMs: number }) =>
       (await o.rates.hit(key, l.windowMs, t)) <= l.max
         ? 0
         : Math.ceil((l.windowMs - (t % l.windowMs)) / 1000);
     // An address over its limit does not use up the form's.
-    const own = await wait(`form:${addressKey(req.ip)}`, limits.perAddress);
-    return own || wait(`form-all:${tenantId}:${name}`, limits.perForm);
+    const key = list ? 'form-list' : 'form';
+    const times = (k: 'perAddress' | 'perForm') =>
+      list ? { ...limits[k], max: limits[k].max * LIST_TIMES[k] } : limits[k];
+    const own = await wait(`${key}:${addressKey(req.ip)}`, times('perAddress'));
+    return own || wait(`${key}-all:${tenantId}:${name}`, times('perForm'));
+  }
+
+  /** The records on offer for each link asked, by the first day shown or else the first field. */
+  async function choicesOf({ form, def, tenantId }: Asked): Promise<Record<string, Choice[]>> {
+    const lists = Object.entries(form.offer ?? {}).map(async ([link, offer]) => {
+      const to = def.fields.find((f) => f.name === link)!.to!;
+      const target = model.objects.find((x) => x.name === to)!;
+      const shownFields = offer.show.map((s) => target.fields.find((f) => f.name === s)!);
+      const day = shownFields.find((f) => f.type === 'date' || f.type === 'datetime');
+      const names = [
+        ...new Set(
+          shownFields.flatMap((f) => [f.name, ...(f.currency_field ? [f.currency_field] : [])]),
+        ),
+      ];
+      const query = parseQuery(target, new URLSearchParams(offerFilter(def, link, offer)));
+      if (Array.isArray(query)) throw new Error(`offer.${link}: ${query[0]!.message}`);
+      // Read as the app itself: the form's role may read nothing.
+      const { rows } = await o.records.list({ tenantId }, to, {
+        ...query,
+        sort: { field: (day ?? shownFields[0]!).name, dir: 'asc' },
+        limit: MOST_CHOICES,
+      });
+      const list = rows.map((r) => ({
+        id: r.id,
+        values: Object.fromEntries(names.map((n) => [n, r[n] ?? null])),
+      }));
+      return [link, list] as const;
+    });
+    return Object.fromEntries(await Promise.all(lists));
   }
 
   /** Values and files of a request, whichever way it was sent. */
@@ -220,6 +290,12 @@ export function formRoutes(o: FormRouteOptions) {
     return { values: values as Record<string, unknown>, files };
   }
 
+  const gone = (target: string): ApiIssue => ({
+    target,
+    code: 'DV013',
+    message: 'this choice is no longer offered',
+  });
+
   /** What the visitor may know of why a record was refused: only about the fields asked. */
   function refusal(req: FastifyRequest, form: PublicFormDef, e: unknown): Error {
     const field = (target: string) => {
@@ -232,9 +308,17 @@ export function formRoutes(o: FormRouteOptions) {
         : e instanceof HookFailure || (e instanceof DataError && e.code === 'DA013')
           ? [{ target: e.target, code: e.code, message: e.detail }]
           : [];
+    // One line per pick: how many conditions it missed would tell about it as well.
+    const picks = new Set<string>();
     const told = all.flatMap((i) => {
       const target = field(i.target);
-      return target === undefined ? [] : [{ target, code: i.code, message: i.message }];
+      if (target === undefined) return [];
+      // Why a pick is refused would tell about the record picked; what a hook says is meant for them.
+      if (!form.offer?.[target] || i.code === 'DV001' || e instanceof HookFailure)
+        return [{ target, code: i.code, message: i.message }];
+      if (picks.has(target)) return [];
+      picks.add(target);
+      return [gone(target)];
     });
     if (told.length) return new FormError(told);
     const refused =
@@ -259,9 +343,16 @@ export function formRoutes(o: FormRouteOptions) {
       api.getDefaultJsonParser('error', 'error'),
     );
 
-    api.get<Req>('/_forms/:name', async (req) => {
-      const { form, def } = await find(req.params.name, req.query.tenant);
-      return { data: formInfo(model, form, def, limits) };
+    api.get<Req>('/_forms/:name', async (req, reply) => {
+      const asked = await find(req.params.name, req.query.tenant);
+      const { form, def, tenantId } = asked;
+      if (!form.offer) return { data: formInfo(model, form, def, limits) };
+      const wait = await count(req, tenantId, form.name, true);
+      if (wait) {
+        reply.header('retry-after', String(wait));
+        throw new ApiError('form', 'AP008', `asked for too often; retry in ${wait} s`);
+      }
+      return { data: formInfo(model, form, def, limits, await choicesOf(asked)) };
     });
 
     api.post<Req>(
@@ -295,7 +386,10 @@ export function formRoutes(o: FormRouteOptions) {
         const issues: ApiIssue[] = [];
         for (const [n, v] of Object.entries(values)) {
           if (n === FORM_TRAP) continue;
-          if (asks(n, false)) input[n] = v;
+          // Only an id: a name to look up would tell whether there is such a record.
+          if (form.offer?.[n] && !empty(v) && !(typeof v === 'string' && UUID.test(v)))
+            issues.push(gone(n));
+          else if (asks(n, false)) input[n] = v;
           else issues.push({ target: n.slice(0, 64), code: 'AP001', message: 'not on this form' });
         }
         for (const [n, list] of Object.entries(files)) {
@@ -309,9 +403,13 @@ export function formRoutes(o: FormRouteOptions) {
             issues.push({ target: n, code: 'DV001', message: 'required' });
         if (issues.length) throw new FormError(issues.slice(0, 20));
         const ctx: Ctx = { tenantId, roles: [form.role] };
+        const offers = Object.fromEntries(
+          Object.entries(form.offer ?? {}).map(([n, x]) => [n, offerFilter(def, n, x)]),
+        );
         try {
-          if (!Object.keys(files).length) await o.records.insert(ctx, form.object, input);
-          else if (o.files) await o.files.insert(ctx, form.object, input, files);
+          if (!Object.keys(files).length)
+            await o.records.insert(ctx, form.object, input, { offers });
+          else if (o.files) await o.files.insert(ctx, form.object, input, files, { offers });
           else throw new Error('the server stores no files');
         } catch (e) {
           throw refusal(req, form, e);

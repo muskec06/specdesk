@@ -401,6 +401,17 @@ const en = {
   'studio.form.addField': 'Add field to ask…',
   'studio.form.needed': 'Needed',
   'studio.form.called': 'Name on the form',
+  'studio.form.offer': 'List for {field}: {object}',
+  'studio.form.offerSome':
+    'Everybody with the address sees the records that meet this condition, and only the fields below. It is checked again when the form is sent.',
+  'studio.form.offerAll':
+    'Everybody with the address sees ALL records of {object}, with the fields below. Add a condition to offer only some.',
+  'studio.form.offerWhere': 'On the list when',
+  'studio.form.offerShow': 'What visitors see',
+  'studio.form.offerAdd': 'Show another field…',
+  'studio.form.opens':
+    'This form needs a list to choose from. Everybody with the address sees all records of {list} as soon as it is made; you can limit them afterwards.',
+  'studio.form.agree': 'I agree that these are public',
   'studio.form.refused': 'Fields it cannot ask ({n})',
   'studio.form.set': 'Same in every record',
   'studio.form.addSet': 'Add fixed value…',
@@ -868,6 +879,17 @@ const tr: Record<StudioKey, string> = {
   'studio.form.addField': 'Sorulacak alan ekle…',
   'studio.form.needed': 'Gerekli',
   'studio.form.called': 'Formdaki adı',
+  'studio.form.offer': '{field} için liste: {object}',
+  'studio.form.offerSome':
+    'Adresi bilen herkes bu koşula uyan kayıtları ve yalnız aşağıdaki alanları görür. Form gönderilirken yeniden denetlenir.',
+  'studio.form.offerAll':
+    'Adresi bilen herkes {object} kayıtlarının TÜMÜNÜ aşağıdaki alanlarla görür. Yalnız bazılarını sunmak için koşul ekleyin.',
+  'studio.form.offerWhere': 'Listede olma koşulu',
+  'studio.form.offerShow': 'Ziyaretçinin gördükleri',
+  'studio.form.offerAdd': 'Bir alan daha göster…',
+  'studio.form.opens':
+    'Bu form, seçim yapılacak bir liste gerektirir. Form oluşur oluşmaz adresi bilen herkes şu kayıtların tümünü görür: {list}. Sonradan sınırlayabilirsiniz.',
+  'studio.form.agree': 'Bunların herkese açık olmasını kabul ediyorum',
   'studio.form.refused': 'Soramayacağı alanlar ({n})',
   'studio.form.set': 'Her kayıtta aynı',
   'studio.form.addSet': 'Sabit değer ekle…',

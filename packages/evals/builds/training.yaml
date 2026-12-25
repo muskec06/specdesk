@@ -15,9 +15,9 @@ brief: |
     the booking is confirmed.
   - Trainers see only their own sessions (those whose trainer is linked to them) and all courses, and
     change no prices. The office does everything else.
-  - People without an account can ask for a place on a public form `book` (attendee, email, phone,
-    company); it makes a requested booking. A form cannot offer a list of sessions: say how you
-    solved that.
+  - People without an account can ask for a place on a public form `book`: they choose one of the open
+    sessions with a seat left (they see its course, its start and the seats left, nothing else about any
+    session) and give attendee, email, phone and company; it makes a requested booking.
   - Attendee details are personal data; a cancelled booking is deleted a year after it was cancelled.
   - The office is reminded of an open session three days before it starts.
   - Views: a calendar of sessions; a board of bookings by status; sessions grouped by course; a report
@@ -42,7 +42,7 @@ accept:
   - file: objects/session.yaml
     contains: ['reminders:', $user, 'count: booking']
   - file: app.yaml
-    contains: ['forms:', 'role: website']
+    contains: ['forms:', 'role: website', 'offer:']
   - data:
       {
         op: insert,

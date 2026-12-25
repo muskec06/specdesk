@@ -41,6 +41,8 @@ Phase 28 (fewer hooks):
 
 - `fetch` and the `where` of a role go over links: `fetch: session.course.price`, `where: trainer.user=$user`, up
   to two links far ([Permissions](docs/site/concepts.md#permissions)).
+- Public forms can ask for a linked record: `offer: { session: { where: 'status=open&left[gt]=0', show: [title, left] } }`
+  says which records everybody may choose from and what of them is seen; checked again when the form is sent.
 - `count: booking` and `sum: booking.price` on a field, with `where`: of the records that link to this one, always
   right; `min: 0` on a formula of it refuses the one too many ([Fields](docs/site/concepts.md#objects-and-fields)).
 

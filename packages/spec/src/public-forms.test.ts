@@ -113,6 +113,73 @@ describe('public forms', () => {
     ]);
   });
 
+  it('offer linked records by a condition and show only what everybody may see', () => {
+    const f = (offer: string, fields = 'subject, firm') =>
+      `  a:\n    object: ticket\n    role: site\n    fields: [${fields}]\n    offer: ${offer}\n`;
+    const ok = load(f('{ firm: { where: name=Acme, show: [name] } }'));
+    expect(ok.diagnostics).toEqual([]);
+    expect(ok.model!.app.forms![0]!.offer).toEqual({
+      firm: { where: 'name=Acme', show: ['name'] },
+    });
+    // Who may not read the shown or tested fields of the linked object does not see the form.
+    expect(modelFor(ok.model!, ['staff']).app.forms).toHaveLength(1);
+    const no = [
+      [
+        '{ firm: { show: [nam, name, name] } }',
+        "FM001 unknown field 'nam' of firm",
+        "FM002 'name' is listed twice",
+      ],
+      ['{ firm: { where: nam=x, show: [name] } }', "SD047 unknown field 'nam'"],
+      [
+        '{ firm: { where: created_by=$user, show: [name] } }',
+        'FM002 a visitor is nobody: $user has no value',
+      ],
+      [
+        '{ subject: { show: [name] }, firm: { show: [name] } }',
+        "FM002 'subject' is no link: there is nothing to offer",
+      ],
+    ];
+    for (const [offer, ...want] of no) {
+      const got = codes(f(offer!));
+      expect(got).toHaveLength(want.length);
+      want.forEach((w, i) => expect(got[i]).toContain(w));
+    }
+    expect(codes(f('{ firm: { show: [name] } }', 'subject'))).toEqual([
+      "8 FM001 'firm' is not in fields",
+    ]);
+    expect(
+      load('  a: { object: ticket, role: site, fields: [subject, firm] }\n').diagnostics[0]!.hint,
+    ).toBe(
+      'say which ones everybody may see: offer: { firm: { where: <field>=<value>, show: [<fields of firm>] } }',
+    );
+  });
+
+  it('show no personal, limited, hidden or linked values of an offer', () => {
+    const r = loadSpec([
+      {
+        path: 'app.yaml',
+        text: 'app: x\nroles: [staff, site]\nforms:\n  a: { object: b, role: site, fields: [s, u], offer: { s: { show: [t, who, note, cost, off, boss] }, u: { show: [t] } } }\n',
+      },
+      {
+        path: 'objects/s.yaml',
+        text: 'object: s\nfields:\n  t: text\n  who: { type: text, personal: true }\n  note: longtext\n  cost: { type: int, read: [staff] }\n  off: { type: int, hidden: true }\n  boss: { type: link, to: s }\npermissions: { staff: all }\n',
+      },
+      {
+        path: 'objects/b.yaml',
+        text: "object: b\nfields:\n  t: text\n  s: { type: link, to: s, filter: 't={t}' }\n  u: { type: link, to: user }\npermissions: { staff: all, site: [create] }\n",
+      },
+    ]);
+    expect(r.diagnostics.map((d) => `${d.code} ${d.message}`)).toEqual([
+      "FM002 'u' cannot be on a form: a link would show other records",
+      "FM002 the filter of 's' needs 't' of the record: a list for everybody cannot know it",
+      "FM002 'who' of s cannot be shown to everybody: it is personal data",
+      "FM002 'note' of s cannot be shown to everybody: it is too long for a choice",
+      "FM002 'cost' of s cannot be shown to everybody: only some roles may read it",
+      "FM002 'off' of s cannot be shown to everybody: it is hidden",
+      "FM002 'boss' of s cannot be shown to everybody: it names another record",
+    ]);
+  });
+
   it('can make a valid record as a role that can do nothing else', () => {
     expect(codes('  a: { object: ticket, role: site, fields: [body] }\n')).toEqual([
       '4 FM003 ticket needs subject, which the form does not give',

@@ -386,7 +386,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | Code | Meaning | Hint |
 | --- | --- | --- |
 | FM001 | unknown name in a form | use an object, role and fields of the app |
-| FM002 | field cannot be on a form | leave it out; a hook can fill it in before the record is saved |
+| FM002 | field cannot be on a form | leave it out; for a link, offer some records or let a hook fill it in |
 | FM003 | form cannot make a valid record | ask the field, give it a value in set or a default, or make it optional in the object |
 | FM004 | role of a form is not create-only | make a role for forms that may only create |
 

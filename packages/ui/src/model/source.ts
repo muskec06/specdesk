@@ -348,18 +348,27 @@ export interface Session {
 }
 
 /** Demo mode of the server (D-123): roles with a one-click demo user, next data reset. */
+/** A field asked; a link comes with the records to pick from (faz-28/03). */
+export type AskedField = Field & {
+  /** The fields of a linked record that are shown. */
+  show?: Field[];
+  choices?: { id: string; values: Record<string, unknown> }[];
+};
+
 /** A form for people without an account, as the server describes it (faz-21/04b). */
 export interface PublicForm {
   name: string;
   label: I18nText;
   intro?: I18nText;
   thanks?: I18nText;
-  fields: Field[];
+  fields: AskedField[];
   /** Name of the field people do not see: only programs fill it in. */
   trap: string;
   languages?: string[];
   /** Whose clock its dates and times are on; unset = UTC. */
   timezone?: string;
+  /** Of the amounts a list shows. */
+  currency?: string;
   /** For all files together, and for the number of files in one field. */
   limits?: { bytes: number; files: number };
 }

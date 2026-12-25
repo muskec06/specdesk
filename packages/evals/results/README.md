@@ -613,3 +613,17 @@ The one that failed read only `schema workflow`, which did not name counts, and 
 it. The two others used the counts, but wrote a hook beside them against two confirmations at once. The
 reference says now that the limit holds for two at once, and the workflow and hook topics name counts. The
 errors left are a role and a currency that app.yaml did not have yet. Three runs each are few.
+
+## 2026-12-25 — choices on a public form (faz-28/03)
+
+New since the last run: `offer` on forms. New task: `public-choice` (two objects, a public form that lets a visitor
+choose one of the free flats and shows only title and rent). Same prompts and token measure, limit 14 calls.
+File: `2026-12-25-haiku-subagent-choices.jsonl`.
+
+| Haiku, task `public-choice` | calls / errors / tokens |
+| --- | --- |
+| three runs, all pass, no hook | 13 / 6 / 15.2k, 11 / 3 / 16.2k, 11 / 3 / 15.2k |
+
+All three wrote the right condition and fields from one read of the reference. The errors are the ones of the
+last runs: a currency on the field, a role that app.yaml did not have yet, a link to an object written later.
+One rewrote app.yaml as a whole and lost the app's label with it, as runs before did.

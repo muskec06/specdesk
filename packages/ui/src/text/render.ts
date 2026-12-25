@@ -238,7 +238,9 @@ export function renderPublicForm(form: PublicForm, lang: Lang): string {
   if (form.intro) lines.push(label(form.intro, lang));
   for (const f of form.fields) {
     const about = [
-      f.format ?? f.type,
+      f.show
+        ? `one of a list with ${f.show.map((s) => label(s.label, lang)).join(', ')}`
+        : (f.format ?? f.type),
       f.options?.map((o) => label(o.label, lang)).join(' | '),
       f.max_length === undefined ? '' : `max ${f.max_length}`,
       f.default === undefined ? '' : `default ${String(f.default)}`,

@@ -49,9 +49,9 @@ form.
 
 ## What a form can ask
 
-Text, numbers, dates, yes/no, choices and files. Not links, tables and unique fields: a list of
-customers, or "this number is taken", would tell a stranger what is in the app (FM002). Ask for the
-email instead and find the customer in a hook, as `fill_ticket` in the helpdesk does. A field the
+Text, numbers, dates, yes/no, choices and files, and links with a list you open to everybody (below).
+Not tables and unique fields: "this number is taken" would tell a stranger what is in the app
+(FM002). The same goes for a list of customers: ask for the email instead and find the customer in a hook, as `fill_ticket` in the helpdesk does. A field the
 object requires must be asked, set or have a default (FM003), and an object with `naming` needs a
 counter in it (`{####}`), as two records cannot have the same name.
 
@@ -60,6 +60,42 @@ Hooks, checks, workflow, webhooks and notifications run as for any new record. I
 reaches the visitor, so do not let it tell whether a record exists; a failure on any other field
 shows as "the form could not be accepted" with the reason in the server log. A hook that copies
 what was typed into a unique field gives the same thing away: the second record is refused.
+
+## Choosing a linked record
+
+A visitor who books a place must see the sessions there are. `offer` says which records of a link are on the
+list and which of their fields everybody may see:
+
+```yaml
+forms:
+  book:
+    object: booking
+    role: website
+    label: Book a place
+    fields: [session, attendee, email]
+    offer:
+      session:
+        where: status=open&left[gt]=0        # which ones; without it all of them
+        show: [course_name, starts_at, left] # what is seen, the first one as its name
+```
+
+- Only these values leave the server, with the id of the record, which also tells when it was made. The
+  other fields, the condition and the records it leaves out do not.
+- The condition, and the `filter` of the link itself, are checked again when the form is sent. A visitor
+  whose choice is gone reads that it is no longer available and gets the new list; what they typed stays.
+- **The last place:** a condition alone does not stop two visitors at the same moment. A limit does: with
+  `left: { type: int, computed: seats - taken, min: 0 }` and `taken` a [count](concepts.md) of the
+  bookings, one of them gets the place and the other one the message above. Count requested bookings too
+  if a request is to hold the place.
+- `where` is written like the `where` of a permission, without `$user`. `show` takes no links, long texts,
+  tables, hidden or personal fields, nor fields only some roles may read (FM002). For the name of a
+  linked record give the object a field that fetches it: `course_name: { type: text, fetch: course.name }`.
+- The list has at most 200 records, sorted by the first date shown, else by the first field.
+- Reading the list counts too, apart from sending: 60 times per address in 10 minutes and 5000 per form
+  in an hour, then 429 `AP008`.
+
+In the studio add the link to the fields of the form; its list appears below, with a condition and the
+fields that are seen. A new form for an object that needs a link asks first whether its list may be public.
 
 ## Sending without the page
 
@@ -80,7 +116,7 @@ The answer is always `{"data":{"sent":true}}`, without a number or id. With file
 | --- | --- |
 | Reading or changing records | The form's role can only create; the answer names no record |
 | Setting other fields | Only the fields asked are taken; anything else is refused with the same words, whether the field exists or not |
-| Finding out what exists | No links or unique fields; clashes and hook errors get one general answer |
+| Finding out what exists | No unique fields; of linked records only what `offer` names; clashes, hook errors and picks that are not on the list get one general answer |
 | Flooding | 20 tries per address (IPv6: per /64) in 10 minutes and 500 per form in an hour, refused ones included, then 429 `AP008`; each tenant has its own 500 |
 | Other sites sending for their visitors | Refused in browsers (403 `AU011`) |
 | Simple spam programs | The hidden field `_website`: when it is filled in, the record is dropped and the answer is the usual one |

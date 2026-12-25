@@ -10,9 +10,17 @@ import { useParams, useSearchParams } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
+import { NativeSelect } from '../components/fields.js';
 import { t } from '../i18n-more.js';
 import { appLangs, label, type Lang } from '../i18n.js';
-import { SourceError, type ApiIssue, type AppSource, type PublicForm } from '../model/source.js';
+import { choiceText } from '../model/form-choice.js';
+import {
+  SourceError,
+  type ApiIssue,
+  type AppSource,
+  type AskedField,
+  type PublicForm,
+} from '../model/source.js';
 import { AuthPage, useBrand } from './auth-page.js';
 import { loadPrefs } from './context.js';
 import { FilePicker, fileProblem } from './file-field.js';
@@ -50,6 +58,7 @@ const MESSAGES: Record<string, 'required' | 'format' | 'range'> = {
 
 /** A problem in the visitor's words; what a hook says is passed on as it is. */
 function message(i: ApiIssue, f: Field, lang: Lang): string {
+  if (i.code === 'DV013') return t('public.gone', lang);
   if (i.code === 'DV003') return t('public.long', lang, { n: f.max_length ?? '' });
   const known = MESSAGES[i.code];
   return known ? t(`public.${known}`, lang) : i.message;
@@ -78,6 +87,12 @@ export function PublicFormPage({ source }: { source: AppSource }) {
       live = false;
     };
   }, [source, name, tenant, round]);
+
+  /** The lists again, after somebody else may have taken a place; what was typed stays. */
+  const again = () => {
+    if (form?.fields.some((f) => f.choices))
+      source.form!(name, tenant).then(setForm, () => undefined);
+  };
 
   const title = form ? label(form.label, lang) : '';
   useEffect(() => {
@@ -113,6 +128,7 @@ export function PublicFormPage({ source }: { source: AppSource }) {
         title={t('public.sent', lang)}
         onSubmit={(e) => {
           e.preventDefault();
+          again();
           setSent(false);
         }}
       >
@@ -132,8 +148,103 @@ export function PublicFormPage({ source }: { source: AppSource }) {
         page={page}
         send={(values, files) => source.sendForm!(name, values, files, tenant)}
         onSent={() => setSent(true)}
+        onGone={again}
       />
     </ZoneContext>
+  );
+}
+
+/** What was picked, as long as it is still on the list. */
+const picked = (f: AskedField, value: unknown): string | undefined =>
+  f.choices?.find((c) => c.id === value)?.id;
+
+/** A few records stand side by side with all they show; a longer list is a select. */
+const cards = (f: AskedField) => f.choices!.length < 8;
+
+function Pick({
+  id,
+  field,
+  value,
+  error,
+  disabled,
+  form,
+  onChange,
+  lang,
+}: {
+  id: string;
+  field: AskedField;
+  value: string | undefined;
+  error: boolean;
+  disabled: boolean;
+  form: PublicForm;
+  onChange: (id: string | null) => void;
+  lang: Lang;
+}) {
+  const described = error ? `${id}-error` : undefined;
+  const list = field.choices!.map((c) => ({
+    id: c.id,
+    ...choiceText(field, c.values, {
+      lang,
+      ...(form.currency ? { currency: form.currency } : {}),
+      ...(form.timezone ? { timeZone: form.timezone } : {}),
+    }),
+  }));
+  if (!cards(field))
+    return (
+      <NativeSelect
+        id={id}
+        className="w-full"
+        value={value ?? ''}
+        disabled={disabled}
+        aria-required={field.required || undefined}
+        aria-invalid={error || undefined}
+        aria-describedby={described}
+        onChange={(e) => onChange(e.target.value || null)}
+      >
+        <option value="" />
+        {list.map((c) => (
+          <option key={c.id} value={c.id}>
+            {[c.title, c.more].filter(Boolean).join(' · ')}
+          </option>
+        ))}
+      </NativeSelect>
+    );
+  return (
+    <div
+      id={id}
+      role="radiogroup"
+      tabIndex={-1}
+      aria-labelledby={`${id}-label`}
+      aria-required={field.required || undefined}
+      aria-invalid={error || undefined}
+      aria-describedby={described}
+      className="flex flex-col gap-2 outline-none"
+    >
+      {list.map((c) => (
+        <label
+          key={c.id}
+          className={cn(
+            'flex min-h-11 cursor-pointer items-center gap-3 rounded-sd border bg-surface px-3 py-2',
+            'has-checked:border-accent has-checked:bg-accent-soft has-focus-visible:ring-2 has-focus-visible:ring-accent',
+            error ? 'border-danger' : 'border-border',
+          )}
+        >
+          <input
+            type="radio"
+            name={id}
+            className="accent-accent"
+            checked={value === c.id}
+            disabled={disabled}
+            onChange={() => onChange(c.id)}
+          />
+          <span className="flex min-w-0 flex-col">
+            <span className="font-medium">{c.title}</span>
+            {c.more ? <span className="text-sm text-muted">{c.more}</span> : null}
+          </span>
+        </label>
+      ))}
+      {list.length ? null : <p className="text-muted">{t('public.nothing', lang)}</p>}
+    </div>
   );
 }
 
@@ -142,11 +253,14 @@ function Ask({
   page,
   send,
   onSent,
+  onGone,
 }: {
   form: PublicForm;
   page: Omit<Parameters<typeof AuthPage>[0], 'title' | 'onSubmit' | 'children'>;
   send: (values: Values, files: Files) => Promise<void>;
   onSent: () => void;
+  /** A pick was refused: the list has changed. */
+  onGone: () => void;
 }) {
   const { lang } = page;
   const [values, setValues] = useState(() => first(form));
@@ -196,7 +310,10 @@ function Ask({
     const out: Values = {};
     const empty: Record<string, string> = {};
     for (const f of form.fields) {
-      const v = f.type === 'attachment' ? files[f.name]?.length : toApi(f.type, values[f.name]);
+      const v =
+        f.type === 'attachment'
+          ? files[f.name]?.length
+          : toApi(f.type, f.choices ? picked(f, values[f.name]) : values[f.name]);
       if (v && f.type !== 'attachment') out[f.name] = v;
       else if (v === 0 || v === false) out[f.name] = v;
       // Asked here too: a try counts at the server.
@@ -222,6 +339,7 @@ function Ask({
           return f ? [[f.name, message(i, f, lang)]] : [];
         }),
       );
+      if (issues.some((i) => i.code === 'DV013')) onGone();
       if (Object.keys(found).length) return show(found);
       const why = status === 429 ? 'later' : status === 422 ? 'refused' : 'failed';
       show({}, t(`public.${why}`, lang));
@@ -238,7 +356,8 @@ function Ask({
           const id = `f-${f.name}`;
           const text = label(f.label, lang);
           const error = errors[f.name];
-          const own = f.type !== 'attachment' && f.type !== 'multiselect';
+          const own =
+            f.type !== 'attachment' && f.type !== 'multiselect' && !(f.choices && cards(f));
           const chosen = files[f.name] ?? [];
           return (
             <div key={f.name} className="flex flex-col gap-1">
@@ -288,6 +407,20 @@ function Ask({
                     lang={lang}
                   />
                 </div>
+              ) : f.choices ? (
+                <Pick
+                  id={id}
+                  field={f}
+                  value={picked(f, values[f.name])}
+                  error={Boolean(error)}
+                  disabled={busy}
+                  form={form}
+                  onChange={(v) => {
+                    setValues((all) => ({ ...all, [f.name]: v }));
+                    clear(f.name);
+                  }}
+                  lang={lang}
+                />
               ) : (
                 <Widget
                   id={id}
