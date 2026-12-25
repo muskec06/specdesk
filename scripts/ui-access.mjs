@@ -121,6 +121,8 @@ try {
   await page.getByRole('navigation').first().waitFor();
   await tabTo((f) => f.href === '/supplier', 'the suppliers in the menu');
   await page.keyboard.press('Enter');
+  // Until the list is there the home page stays, and it has tables too.
+  await page.getByRole('searchbox').waitFor();
   await page.locator('tbody tr').nth(3).waitFor();
   await page.keyboard.press('/');
   must((await focused()).tag === 'input', '"/" goes to the search box');
@@ -134,7 +136,7 @@ try {
   await tabTo((f) => f.tag === 'tr', 'the row of the found record');
   await page.keyboard.press('Enter');
   await page.waitForURL(/\/supplier\/[0-9a-f-]{36}/, { timeout: 10_000 });
-  await page.getByLabel('Phone').waitFor();
+  await page.getByRole('textbox', { name: 'Phone' }).waitFor();
   await tabTo((f) => f.label === 'Phone', 'the phone field');
   await page.keyboard.press('Control+A');
   await page.keyboard.type('+90 212 000 00 00');

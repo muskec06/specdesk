@@ -8,7 +8,7 @@
 - `naming` without a counter: a warning when two records can get the same name.
 - A write names errors in other files in one line, apart from its own.
 - The start of the page is at 262 of 265 KB: move texts that only some screens need into later parts.
-- The nightly keyboard walk failed once at the phone field: find out, or make it say more.
+- The keyboard walk: `Phone` failed once in a nightly; faz-28/05 found one cause (it did not wait for the new screen). See whether it stays away.
 
 **Done when:** each has a test or a line why not.
 
