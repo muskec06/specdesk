@@ -30,14 +30,14 @@ it('says a problem in the words of the reader', () => {
 });
 
 it('names the field and the row in the box above a form', () => {
-  expect(sayErrorLine("order.lines[0].qty DV001 'qty' is required", def, 'en')).toBe(
+  expect(sayErrorLine("order.lines[0].qty DV001 'qty' is required", [def], 'en')).toBe(
     'Items, row 1, Quantity: Please fill this in.',
   );
-  expect(sayErrorLine("order.due DV001 'due' is required", def, 'tr')).toBe(
+  expect(sayErrorLine("order.due DV001 'due' is required", [def], 'tr')).toBe(
     'Termin: Lütfen doldurun.',
   );
-  expect(sayErrorLine('order PO001 closed', def, 'en')).toBe('closed');
-  expect(sayErrorLine('order DA016 no rate for USD', def, 'en')).toBe(
+  expect(sayErrorLine('order PO001 closed', [def], 'en')).toBe('closed');
+  expect(sayErrorLine('order DA016 no rate for USD', [def], 'en')).toBe(
     'order DA016 no rate for USD',
   );
 });

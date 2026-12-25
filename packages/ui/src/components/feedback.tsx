@@ -100,6 +100,9 @@ export interface ErrorStateProps {
   lang?: Lang;
 }
 
+/** `target CODE message`: what the studio shows its builders. */
+const CODED = /^\S+ [A-Z]{2}\d{3} /;
+
 export function ErrorState({ title, lines = [], onRetry, lang = 'en' }: ErrorStateProps) {
   // Nothing went wrong: the device is offline and has no copy of this.
   if (lines.includes(NOT_KEPT))
@@ -146,7 +149,7 @@ export function ErrorState({ title, lines = [], onRetry, lang = 'en' }: ErrorSta
     >
       <p className="font-medium text-danger">{title ?? t('state.error', lang)}</p>
       {lines.length ? (
-        <ul className="font-mono text-xs">
+        <ul className={lines.some((l) => CODED.test(l)) ? 'font-mono text-xs' : 'text-sm'}>
           {lines.map((l, i) => (
             <li key={i}>{l}</li>
           ))}

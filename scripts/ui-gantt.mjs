@@ -162,7 +162,7 @@ try {
       : r.continue(),
   );
   await draw(40, 5);
-  await page.getByRole('alert').getByText('DA004').waitFor();
+  await page.getByRole('alert').getByText('Somebody changed this meanwhile').waitFor();
   await until([day(2), day(22)]);
   assert.equal(await bar.getAttribute('aria-label'), was);
   await page.unroute(`**/purchase_order/${one.id}`);

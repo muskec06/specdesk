@@ -11,14 +11,11 @@ import { Badge, EmptyState, ErrorState, Spinner } from '../components/feedback.j
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { integrationsView } from '../model/integrations.js';
-import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
-
-const message = (e: unknown): string =>
-  e instanceof SourceError ? (e.issues[0]?.message ?? e.message) : String(e);
+import { sayProblem } from '../model/say-error.js';
 
 export function IntegrationsPage() {
-  const { source, me, lang } = useApp();
+  const { source, model, me, lang } = useApp();
   const client = useQueryClient();
   const [fresh, setFresh] = useState<{ name: string; token: string }>();
   const [revoking, setRevoking] = useState<string>();
@@ -32,7 +29,13 @@ export function IntegrationsPage() {
   if (!me.admin || !source.integrations) return <Navigate to="/" replace />;
   if (q.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (q.isError)
-    return <ErrorState lang={lang} lines={[message(q.error)]} onRetry={() => void q.refetch()} />;
+    return (
+      <ErrorState
+        lang={lang}
+        lines={[sayProblem(q.error, lang, model.objects)]}
+        onRetry={() => void q.refetch()}
+      />
+    );
   const vm = integrationsView(q.data, lang);
 
   const run = async (f: () => Promise<void>) => {
@@ -42,7 +45,7 @@ export function IntegrationsPage() {
       await f();
       await client.invalidateQueries({ queryKey: ['integrations'] });
     } catch (e) {
-      setError(message(e));
+      setError(sayProblem(e, lang, model.objects));
     } finally {
       setBusy(false);
     }

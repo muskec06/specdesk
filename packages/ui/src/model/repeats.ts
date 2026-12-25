@@ -13,6 +13,7 @@ import { label, type Lang } from '../i18n.js';
 import { formatValue } from './format.js';
 import type { DataSource, RepeatInput, RepeatItem } from './source.js';
 import { objectDef, type ViewOptions } from './views.js';
+import { sayStored } from './say-error.js';
 
 const DAY = { name: 'day', type: 'date', label: {}, required: false } as unknown as Field;
 export const repeatDate = (day: string, lang: Lang): string => formatValue(DAY, day, { lang });
@@ -106,7 +107,9 @@ export async function loadRepeats(
       ]
         .filter(Boolean)
         .join(' · '),
-      ...(r.problem ? { problem: t('repeat.problem', lang, { why: r.problem }) } : {}),
+      ...(r.problem
+        ? { problem: t('repeat.problem', lang, { why: sayStored(r.problem, lang, model.objects) }) }
+        : {}),
       ...(r.last_id ? { lastId: r.last_id } : {}),
     })),
     empty: t('repeat.empty', lang),

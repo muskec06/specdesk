@@ -118,7 +118,7 @@ describe('saved filters', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Filter name' }), 'Active');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
-      "filter.name PL002 a filter named 'Active' exists",
+      'There is one called “Active” already.',
     );
   });
 
@@ -154,7 +154,7 @@ describe('bulk actions', () => {
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain('1 done, 1 failed');
     expect(within(status).getByRole('listitem').textContent).toBe(
-      'Nut DA004 the record was changed by someone else',
+      'Nut: Somebody changed this meanwhile. Reload the page and try again.',
     );
     expect(source.writes.filter((w) => w.startsWith('update'))).toEqual([
       'update item i1 {"unit":"kg","version":1}',
@@ -225,7 +225,7 @@ describe('bulk actions', () => {
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain('1 done, 1 failed');
     expect(within(status).getByRole('listitem').textContent).toBe(
-      "PO2 DV015 'submit' runs from draft, not sent",
+      'PO2: Not possible while Status is Sent to supplier.',
     );
     expect(source.writes).toEqual([
       'transition purchase_order po1 submit 1',

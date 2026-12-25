@@ -5,6 +5,7 @@ import { label, t, type Lang } from '../i18n.js';
 import { formatValue, recordTitle } from './format.js';
 import { SourceError, type DataSource, type DocLike } from './source.js';
 import { fmtOf, loadListView, objectDef, type ViewOptions } from './views.js';
+import { sayIssueAt, sayProblems } from './say-error.js';
 
 const AT = { name: 'at', type: 'datetime', label: {}, required: false } as unknown as Field;
 const PAGE = 50;
@@ -99,14 +100,11 @@ export async function loadDeleted(
 }
 
 /** Why a record could not come back, one line per clash with what to do about it. */
-export function restoreProblems(def: ObjectDef, e: unknown, lang: Lang): string[] {
-  if (!(e instanceof SourceError)) return [e instanceof Error ? e.message : String(e)];
+export function restoreProblems(objects: readonly ObjectDef[], e: unknown, lang: Lang): string[] {
+  if (!(e instanceof SourceError) || e.unreachable || e.status >= 500)
+    return sayProblems(e, lang, objects);
   return e.issues.map((i) => {
-    const [, name, sub] = i.target.split('.');
-    const f = def.fields.find((x) => x.name === name);
-    const c = f?.fields?.find((x) => x.name === sub);
-    const at = [f, c].flatMap((x) => (x ? [label(x.label, lang)] : [])).join(' · ');
     const fix = i.code === 'DV023' || i.code === 'DV024' ? ` ${t(`trash.${i.code}`, lang)}` : '';
-    return `${at ? `${at}: ` : ''}${i.message}.${fix}`;
+    return `${sayIssueAt(i, lang, objects)}${fix}`;
   });
 }

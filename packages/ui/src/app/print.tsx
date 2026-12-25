@@ -10,8 +10,8 @@ import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { LANG_NAMES, label, t, type Lang } from '../i18n.js';
 import { loadPrintView, printViews, type PrintItem, type PrintViewModel } from '../model/print.js';
-import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
+import { sayProblems } from '../model/say-error.js';
 
 export type Paper = 'A4' | 'Letter';
 
@@ -74,7 +74,7 @@ export function PrintPage() {
     body = (
       <ErrorState
         lang={lang}
-        lines={q.error instanceof SourceError ? q.error.lines() : [String(q.error)]}
+        lines={sayProblems(q.error, lang, model.objects)}
         onRetry={() => void q.refetch()}
       />
     );

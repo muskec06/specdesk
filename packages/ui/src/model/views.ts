@@ -30,7 +30,6 @@ import { stateBadge, tonesOf, type StateBadge, type StateTone } from './workflow
 import { alignOf, formatValue, optionLabels, recordTitle, type FormatOptions } from './format.js';
 import { widgetText } from './components.js';
 import {
-  SourceError,
   type ApiIssue,
   type CommentItem,
   type AssignmentItem,
@@ -44,6 +43,8 @@ import {
 } from './source.js';
 
 import { activityModels, type ActivityModel } from './activity.js';
+import { sayIssue } from './say-error.js';
+import { roleLabel } from './role-label.js';
 
 /** Events per page of a record's activity (form and text render). */
 export const ACTIVITY_PAGE = 10;
@@ -202,11 +203,22 @@ export interface BulkResult {
  * Runs a bulk action one row at a time through the normal record API, so every row gets
  * its own permission, validation and version check; failures do not stop the rest.
  */
+/** The code the API gives each kind of blocker. */
+const BLOCKED = {
+  state: 'DV015',
+  role: 'PE001',
+  if: 'DV016',
+  require: 'DV017',
+  approval: 'DV027',
+} as const;
+
 export async function runBulk(
   source: DataSource,
   object: string,
   rows: { id: string; version: number; name: string }[],
   action: BulkAction,
+  /** The reason of a failure, in words. */
+  why: (e: unknown) => string,
 ): Promise<BulkResult> {
   const out: BulkResult = { done: 0, ok: [], failed: [] };
   for (const r of rows) {
@@ -218,10 +230,7 @@ export async function runBulk(
       out.done++;
       out.ok.push({ id: r.id, name: r.name });
     } catch (e) {
-      const i = e instanceof SourceError ? e.issues[0] : undefined;
-      out.failed.push(
-        `${r.name} ${i ? `${i.code} ${i.message}` : e instanceof Error ? e.message : String(e)}`,
-      );
+      out.failed.push(`${r.name}: ${why(e)}`);
     }
   }
   return out;
@@ -1087,13 +1096,22 @@ export function formView(
           sets: sets(t),
           ...(t.send ? { send: t.send } : {}),
         };
-        if (blockers.length) m.reason = blockers.map((b) => b.message).join('; ');
+        if (blockers.length)
+          m.reason = blockers
+            .map((b) =>
+              sayIssue(
+                { target: object, code: BLOCKED[b.kind], message: b.message },
+                o.lang,
+                model.objects,
+              ),
+            )
+            .join(' ');
         const state = extra.approvals?.get(t.name);
         if (state && m.allowed && state.blocked) {
           m.allowed = false;
           m.reason = state.mine
             ? tr('approval.mine', o.lang)
-            : tr('approval.waits', o.lang, { roles: state.missing.join(', ') });
+            : tr('approval.waits', o.lang, { roles: state.missing.map(roleLabel).join(', ') });
         }
         return m;
       });
@@ -1139,7 +1157,9 @@ function approvalText(s: ApprovalState, o: ViewOptions, fmt: ReturnType<typeof f
       (g) =>
         `${g.user.name ?? g.user.email}${g.for ? ` ${tr('approval.for', o.lang, { person: g.for.name ?? g.for.email })}` : ''} (${formatValue(at, g.at, fmt)})`,
     ),
-    ...(s.missing.length ? [tr('approval.waits', o.lang, { roles: s.missing.join(', ') })] : []),
+    ...(s.missing.length
+      ? [tr('approval.waits', o.lang, { roles: s.missing.map(roleLabel).join(', ') })]
+      : []),
   ].join(' · ');
 }
 

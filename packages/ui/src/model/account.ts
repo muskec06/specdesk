@@ -9,6 +9,7 @@ import {
   type AccountEvent,
   type SecondStepState,
 } from './source.js';
+import { sayProblem } from './say-error.js';
 
 export interface StepViewModel {
   title: string;
@@ -123,5 +124,5 @@ export function stepError(e: unknown, lang: Lang): string {
     return t('account.wrongPassword', lang);
   if (issue && (issue.code === 'AU016' || (issue.code === 'AP001' && issue.target === 'code')))
     return t('account.wrongCode', lang);
-  return issue?.message ?? (e instanceof Error ? e.message : String(e));
+  return sayProblem(e, lang);
 }

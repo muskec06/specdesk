@@ -9,8 +9,9 @@ import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { label, type Lang } from '../i18n.js';
 import { formatValue } from '../model/format.js';
-import { SourceError, type ReportMailInput, type ReportMailItem } from '../model/source.js';
+import { type ReportMailInput, type ReportMailItem } from '../model/source.js';
 import { useApp } from './context.js';
+import { sayProblem } from '../model/say-error.js';
 
 const DAY = { name: 'day', type: 'date', label: {}, required: false } as unknown as Field;
 const EVERY = ['day', 'week', 'month'] as const;
@@ -116,7 +117,7 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
           </label>
           {error ? (
             <p role="alert" className="text-danger">
-              {error instanceof SourceError ? error.lines().join(' ') : error.message}
+              {sayProblem(error, lang, model.objects)}
             </p>
           ) : null}
           {q.data?.length ? (

@@ -9,6 +9,7 @@ import { label, t, type Lang } from '../i18n.js';
 import { formatValue } from './format.js';
 import { SourceError, type ApiIssue, type AppSource, type DocLike, type Me } from './source.js';
 import { inZone } from './views.js';
+import { sayIssueAt } from './say-error.js';
 
 export interface Draft {
   /** The key it is sent under; becomes the id of the record. */
@@ -278,10 +279,7 @@ export function draftsView(
         title: d.title ? `${kind} · ${d.title}` : kind,
         at: formatValue(at, new Date(d.at).toISOString(), fmt),
         href: `/${d.object}/new?_draft=${d.id}`,
-        problems: (d.issues ?? []).map((i) => {
-          const f = def?.fields.find((x) => i.target.split('.')[1] === x.name);
-          return f ? `${label(f.label, o.lang)}: ${i.message}` : i.message;
-        }),
+        problems: (d.issues ?? []).map((i) => sayIssueAt(i, o.lang, model.objects)),
       };
     }),
   };

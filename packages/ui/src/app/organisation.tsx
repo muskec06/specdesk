@@ -11,16 +11,10 @@ import { ORGANISATION_FIELDS, organisationView } from '../model/organisation.js'
 import { SourceError, type Organisation, type OrganisationText } from '../model/source.js';
 import { useApp } from './context.js';
 import { TakeOut } from './take-out.js';
-
-const said = (e: unknown): string =>
-  e instanceof SourceError
-    ? (e.issues[0]?.message ?? e.message)
-    : e instanceof Error
-      ? e.message
-      : String(e);
+import { sayProblem } from '../model/say-error.js';
 
 export function OrganisationPage() {
-  const { source, me, lang, reload } = useApp();
+  const { source, model, me, lang, reload } = useApp();
   const client = useQueryClient();
   const allowed = Boolean(me.admin && source.organisation && source.saveOrganisation);
   const q = useQuery({
@@ -35,7 +29,13 @@ export function OrganisationPage() {
   if (!allowed) return <Navigate to="/" replace />;
   if (q.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (q.isError)
-    return <ErrorState lang={lang} lines={[said(q.error)]} onRetry={() => void q.refetch()} />;
+    return (
+      <ErrorState
+        lang={lang}
+        lines={[sayProblem(q.error, lang, model.objects)]}
+        onRetry={() => void q.refetch()}
+      />
+    );
   const org = q.data;
   const vm = organisationView(org, lang);
   const dirty = Object.keys(draft).length > 0;
@@ -54,7 +54,7 @@ export function OrganisationPage() {
     } catch (e) {
       setError({
         field: e instanceof SourceError ? (e.issues[0]?.target ?? '') : '',
-        text: said(e),
+        text: sayProblem(e, lang, model.objects),
       });
     } finally {
       setBusy(false);

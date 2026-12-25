@@ -8,6 +8,7 @@ import { ErrorState } from '../components/feedback.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { draftsView } from '../model/drafts.js';
+import { sayProblems } from '../model/say-error.js';
 import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
 import { useDrafts } from './offline.js';
@@ -28,8 +29,8 @@ export function DraftsPage() {
       await client.invalidateQueries();
     } catch (e) {
       // A refusal stands at the draft itself.
-      if (!(e instanceof SourceError)) setError([String(e)]);
-      else if (e.unreachable || e.status >= 500 || e.status === 429) setError(e.lines());
+      const here = e instanceof SourceError && !e.unreachable && e.status < 500 && e.status !== 429;
+      if (!here) setError(sayProblems(e, lang, model.objects));
     } finally {
       setBusy(undefined);
       setDropping(undefined);

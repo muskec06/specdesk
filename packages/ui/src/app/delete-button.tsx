@@ -5,8 +5,8 @@ import { useNavigate } from 'react-router';
 import { Button } from '../components/button.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-studio.js';
-import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
+import { sayProblem } from '../model/say-error.js';
 
 /** Deletes a thing of the spec after a question, then goes back to the studio's start. */
 export function DeleteButton({
@@ -34,7 +34,7 @@ export function DeleteButton({
       await reloadModel();
       await client.invalidateQueries({ queryKey: ['studio'] });
     } catch (e) {
-      setError(e instanceof SourceError ? (e.issues[0]?.message ?? e.message) : String(e));
+      setError(sayProblem(e, lang));
       setBusy(false);
     }
   };

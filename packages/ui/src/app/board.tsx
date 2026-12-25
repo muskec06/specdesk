@@ -18,17 +18,13 @@ import { useApp } from './context.js';
 import { FileThumb } from './file-field.js';
 import { CellText } from './cell-text.js';
 import { FilterBar, ViewTabs } from './list.js';
+import { sayProblem, sayProblems } from '../model/say-error.js';
 
 const without = (m: Record<string, string>, id: string): Record<string, string> =>
   Object.fromEntries(Object.entries(m).filter(([k]) => k !== id));
 
 /** A card being moved with the keyboard: where it came from and where it would land. */
 type Lifted = { id: string; from: string; to: string };
-
-const errorText = (e: unknown): string => {
-  const i = e instanceof SourceError ? e.issues[0] : undefined;
-  return i ? `${i.code} ${i.message}` : e instanceof Error ? e.message : String(e);
-};
 
 /**
  * Kanban board of a select field (D-057). Cards move by pointer drag or by keyboard
@@ -74,7 +70,7 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
     return (
       <ErrorState
         lang={lang}
-        lines={q.error instanceof SourceError ? q.error.lines() : [String(q.error)]}
+        lines={sayProblems(q.error, lang, model.objects)}
         onRetry={() => void q.refetch()}
       />
     );
@@ -122,7 +118,10 @@ export function BoardPage({ def, view }: { def: ObjectDef; view: string }) {
       await client.invalidateQueries({ queryKey: ['board', object] });
       await client.invalidateQueries({ queryKey: ['list', object] });
     } catch (e) {
-      const msg = t('board.returned', lang, { card: x.c.title, error: errorText(e) });
+      const msg = t('board.returned', lang, {
+        card: x.c.title,
+        error: sayProblem(e, lang, model.objects),
+      });
       setFailure(msg);
       setNotice(msg);
       if (e instanceof SourceError && e.status === 409)

@@ -118,8 +118,8 @@ it('takes back a selection and names what does not come back', async () => {
   await click('Undo');
   expect(await screen.findByText('2 records are back. 1 could not be restored.')).toBeTruthy();
   expect(
-    screen.getByText(/'C-1' is now used by Item 9\. Change that record first/).textContent,
-  ).toMatch(/– Code: 'C-1'/);
+    screen.getByText(/“C-1” is now used by Item 9\. Change that record first/).textContent,
+  ).toMatch(/– Code: “C-1”/);
   await click('Close');
   expect(screen.queryByText(/could not be restored/)).toBeNull();
 });

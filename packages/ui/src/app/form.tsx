@@ -18,7 +18,7 @@ import { Avatar, Badge, ErrorState } from '../components/feedback.js';
 import { Icon } from '../components/icon.js';
 import { Dialog, DropdownMenu } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
-import { sayError, sayErrorLine } from '../model/say-error.js';
+import { sayError, sayErrorLine, sayProblems } from '../model/say-error.js';
 import { currencyTrail } from '../model/activity.js';
 import { formatValue } from '../model/format.js';
 import { printViews } from '../model/print.js';
@@ -631,7 +631,7 @@ export function FormPage({
     return (
       <ErrorState
         lang={lang}
-        lines={e instanceof SourceError ? e.lines() : [e.message]}
+        lines={sayProblems(e, lang, model.objects)}
         onRetry={() => void data.refetch()}
       />
     );
@@ -792,7 +792,7 @@ export function FormPage({
         )}
         {f.error ? (
           <p id={`f-${f.name}-error`} className="text-xs text-danger">
-            {sayError(f.error, lang)}
+            {sayError(f.error, lang, model.objects, `${object}.${f.name}`)}
           </p>
         ) : null}
       </div>
@@ -1011,7 +1011,10 @@ export function FormPage({
                 </p>
               ) : null}
               {vm.errors.length ? (
-                <ErrorState lang={lang} lines={vm.errors.map((e) => sayErrorLine(e, def, lang))} />
+                <ErrorState
+                  lang={lang}
+                  lines={vm.errors.map((e) => sayErrorLine(e, model.objects, lang))}
+                />
               ) : null}
               <Sections vm={vm} field={field} tab={tab} onTab={setTab} />
               {vm.canSave && !vm.reading ? (

@@ -7,12 +7,9 @@ import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n.js';
 import { activityModels, type ActivityModel } from '../model/activity.js';
-import { SourceError } from '../model/source.js';
 import { ACTIVITY_PAGE } from '../model/views.js';
 import { useApp } from './context.js';
-
-const errorLines = (e: unknown) =>
-  e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)];
+import { sayProblems } from '../model/say-error.js';
 
 /** One event: who did what when, then field changes or the comment. */
 export function ActivityItem({
@@ -93,7 +90,9 @@ export function Activity({
     <section className="flex flex-col gap-3 sd-card p-4" aria-label={t('activity.title', lang)}>
       <h2 className="text-sm font-semibold">{t('activity.title', lang)}</h2>
       {pages.isPending ? <Spinner size="sm" label={t('activity.title', lang)} /> : null}
-      {pages.isError ? <ErrorState lang={lang} lines={errorLines(pages.error)} /> : null}
+      {pages.isError ? (
+        <ErrorState lang={lang} lines={sayProblems(pages.error, lang, model.objects)} />
+      ) : null}
       {pages.isSuccess && !events.length ? (
         <p className="text-sm text-muted">{t('activity.empty', lang)}</p>
       ) : null}

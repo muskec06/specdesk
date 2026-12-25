@@ -6,11 +6,11 @@ import { useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { label, t } from '../i18n.js';
-import { SourceError } from '../model/source.js';
 import { listViews, loadListView } from '../model/views.js';
 import { useApp } from './context.js';
 import { FormPage } from './form.js';
 import { FilterBar, ViewTabs } from './list.js';
+import { sayProblems } from '../model/say-error.js';
 
 /**
  * Master-detail view (D-058): the view's list on the left, the selected record's form on
@@ -69,7 +69,7 @@ export function MasterDetailPage({
     list = (
       <ErrorState
         lang={lang}
-        lines={q.error instanceof SourceError ? q.error.lines() : [String(q.error)]}
+        lines={sayProblems(q.error, lang, model.objects)}
         onRetry={() => void q.refetch()}
       />
     );

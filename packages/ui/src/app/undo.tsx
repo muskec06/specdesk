@@ -6,7 +6,6 @@ import { Button } from '../components/button.js';
 import { t } from '../i18n.js';
 import { liveKeys } from '../model/live.js';
 import { restoreProblems } from '../model/trash.js';
-import { objectDef } from '../model/views.js';
 import { useApp } from './context.js';
 
 export interface Named {
@@ -71,7 +70,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
           client.removeQueries({ queryKey: ['form', object, r.id], type: 'inactive' });
           back.push(r);
         } catch (e) {
-          const lines = restoreProblems(objectDef(model, object), e, lang);
+          const lines = restoreProblems(model.objects, e, lang);
           problems.push(...lines.map((l) => (items.length > 1 ? `${r.name} – ${l}` : l)));
         }
       setBusy(false);

@@ -74,7 +74,7 @@ describe('sending a record (faz-25/05)', () => {
       new SourceError(422, [{ target: 'to', code: 'PL042', message: 'not an email address' }]),
     );
     await userEvent.click(d.getByRole('button', { name: 'Send' }));
-    expect((await d.findByRole('alert')).textContent).toContain('not an email address');
+    expect((await d.findByRole('alert')).textContent).toContain('Give a valid email address.');
     await userEvent.click(d.getByRole('button', { name: 'Send' }));
     expect((await d.findByRole('status')).textContent).toBe(
       'Sent to sales@bolt.test, boss@bolt.test.',

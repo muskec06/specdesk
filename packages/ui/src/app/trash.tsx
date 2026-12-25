@@ -8,11 +8,11 @@ import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { label, t } from '../i18n.js';
 import { pageQuery } from '../model/filters.js';
-import { SourceError } from '../model/source.js';
 import { loadDeleted, type DeletedRow } from '../model/trash.js';
 import { useApp } from './context.js';
 import { SearchBox } from './list.js';
 import { useUndo } from './undo.js';
+import { sayProblems } from '../model/say-error.js';
 
 export function TrashPage() {
   const { source, model, me, lang } = useApp();
@@ -58,7 +58,7 @@ export function TrashPage() {
       {q.isError ? (
         <ErrorState
           lang={lang}
-          lines={q.error instanceof SourceError ? q.error.lines() : [q.error.message]}
+          lines={sayProblems(q.error, lang, model.objects)}
           onRetry={() => void q.refetch()}
         />
       ) : null}

@@ -7,8 +7,8 @@ import { ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n-more.js';
 import { label } from '../i18n.js';
 import { loadRepeats } from '../model/repeats.js';
-import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
+import { sayProblems } from '../model/say-error.js';
 
 export function RepeatsPage() {
   const { source, model, me, lang } = useApp();
@@ -45,7 +45,7 @@ export function RepeatsPage() {
       {error ? (
         <ErrorState
           lang={lang}
-          lines={error instanceof SourceError ? error.lines() : [error.message]}
+          lines={sayProblems(error, lang, model.objects)}
           onRetry={() => void q.refetch()}
         />
       ) : null}

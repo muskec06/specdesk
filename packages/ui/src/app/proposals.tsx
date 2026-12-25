@@ -13,17 +13,12 @@ import { Checkbox, Textarea } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n.js';
 import { loadProposals, type ProposalModel } from '../model/proposals.js';
-import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
-
-const errorLines = (e: unknown): string[] =>
-  e instanceof SourceError
-    ? e.issues.flatMap((i) => [`${i.target} ${i.code} ${i.message}`, ...(i.hint ? [i.hint] : [])])
-    : [e instanceof Error ? e.message : String(e)];
+import { sayProblems } from '../model/say-error.js';
 
 /** Approve and reject, refreshing what a decision changes. */
 export function useDecide() {
-  const { source } = useApp();
+  const { source, model, lang } = useApp();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string[]>();
@@ -34,7 +29,7 @@ export function useDecide() {
       await f();
       return true;
     } catch (e) {
-      setError(errorLines(e));
+      setError(sayProblems(e, lang, model.objects));
       return false;
     } finally {
       setBusy(false);
@@ -56,7 +51,7 @@ export function useDecide() {
         await f(p.id);
         done++;
       } catch (e) {
-        failed.push(`${p.title}: ${errorLines(e).join(' ')}`);
+        failed.push(`${p.title}: ${sayProblems(e, lang, model.objects).join(' ')}`);
       }
     }
     setBusy(false);
@@ -354,7 +349,9 @@ export function ProposalsPage() {
       ) : null}
       {d.error && !rejecting ? <ErrorState lang={lang} lines={d.error} /> : null}
       {q.isPending ? <Spinner label={t('state.loading', lang)} /> : null}
-      {q.isError ? <ErrorState lang={lang} lines={errorLines(q.error)} /> : null}
+      {q.isError ? (
+        <ErrorState lang={lang} lines={sayProblems(q.error, lang, model.objects)} />
+      ) : null}
       {q.isSuccess && !items.length ? <p className="text-sm text-muted">{q.data.empty}</p> : null}
       <ol className="flex flex-col gap-3" aria-label={t('proposals.title', lang)}>
         {items.map((p, i) => (

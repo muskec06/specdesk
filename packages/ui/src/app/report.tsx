@@ -13,12 +13,12 @@ import { DropdownMenu } from '../components/overlays.js';
 import { EmptyState, ErrorState, Spinner } from '../components/feedback.js';
 import { label, t } from '../i18n.js';
 import { loadReportView, reportCsv, type ReportViewModel } from '../model/report.js';
-import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
 import { Chart } from './charts.js';
 import { useApp } from './context.js';
 import { ReportMailButton } from './report-mail.js';
 import { FilterBar, ViewTabs } from './list.js';
+import { sayProblems } from '../model/say-error.js';
 
 export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
   const { model, source, me, lang } = useApp();
@@ -41,7 +41,7 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
     body = (
       <ErrorState
         lang={lang}
-        lines={q.error instanceof SourceError ? q.error.lines() : [String(q.error)]}
+        lines={sayProblems(q.error, lang, model.objects)}
         onRetry={() => void q.refetch()}
       />
     );

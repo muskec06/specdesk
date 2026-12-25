@@ -16,18 +16,13 @@ import {
   type CalendarEvent,
   type CalendarMode,
 } from '../model/calendar.js';
-import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
 import { markColor } from './charts.js';
 import { CalendarFeedButton } from './calendar-feed.js';
 import { useApp } from './context.js';
 import { FilterBar, ViewTabs } from './list.js';
 import { usePhone } from './phone.js';
-
-const errorText = (e: unknown): string => {
-  const i = e instanceof SourceError ? e.issues[0] : undefined;
-  return i ? `${i.code} ${i.message}` : e instanceof Error ? e.message : String(e);
-};
+import { sayProblem, sayProblems } from '../model/say-error.js';
 
 /** The filters of the address, without the month shown. */
 const filterOnly = (query: string): string => {
@@ -87,7 +82,7 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
     return (
       <ErrorState
         lang={lang}
-        lines={q.error instanceof SourceError ? q.error.lines() : [String(q.error)]}
+        lines={sayProblems(q.error, lang, model.objects)}
         onRetry={() => void q.refetch()}
       />
     );
@@ -124,7 +119,10 @@ export function CalendarPage({ def, view }: { def: ObjectDef; view: string }) {
       setNotice(t('cal.moved', lang, { title: e.title, day: fullDate(to) }));
       await client.invalidateQueries({ queryKey: ['calendar', object] });
     } catch (err) {
-      const msg = t('cal.returned', lang, { title: e.title, error: errorText(err) });
+      const msg = t('cal.returned', lang, {
+        title: e.title,
+        error: sayProblem(err, lang, model.objects),
+      });
       setFailure(msg);
       setNotice(msg);
     } finally {

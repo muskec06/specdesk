@@ -41,7 +41,7 @@ describe('sign in', () => {
     await userEvent.type(email, 'rita@acme.test');
     await userEvent.type(screen.getByLabelText('Password'), 'wrong');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText(/wrong email or password/)).toBeTruthy();
+    expect(await screen.findByText(/password is wrong/)).toBeTruthy();
 
     await userEvent.clear(screen.getByLabelText('Password'));
     await userEvent.type(screen.getByLabelText('Password'), 'secret');

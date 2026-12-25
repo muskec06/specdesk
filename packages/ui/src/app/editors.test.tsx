@@ -207,8 +207,8 @@ describe('child table editor', () => {
     source.update = () =>
       Promise.reject(
         new SourceError(422, [
-          { target: 'purchase_order.lines[0].qty', code: 'DV006', message: 'below the minimum 0' },
-          { target: 'purchase_order.lines[0].item', code: 'DA007', message: 'item not found' },
+          { target: 'purchase_order.lines[0].qty', code: 'DV004', message: "'qty' is -1, min 0" },
+          { target: 'purchase_order.lines[0].item', code: 'DV010', message: 'item i9 not found' },
         ]),
       );
     await userEvent.clear(screen.getByRole('textbox', { name: 'Quantity 1' }));
@@ -217,8 +217,8 @@ describe('child table editor', () => {
     const qty = screen.getByRole('textbox', { name: 'Quantity 1' });
     await waitFor(() => expect(qty.getAttribute('aria-invalid')).toBe('true'));
     const errorId = qty.getAttribute('aria-describedby')!;
-    expect(document.getElementById(errorId)?.textContent).toBe('DV006 below the minimum 0');
-    expect(screen.getByText('DA007 item not found')).toBeTruthy();
+    expect(document.getElementById(errorId)?.textContent).toBe('At least 0.');
+    expect(screen.getByText(/^The chosen record is not there any more/)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -108,8 +108,10 @@ describe('agent proposals in the UI (faz-15/05b)', () => {
     src.records['supplier']![0] = { ...acme, version: 2 };
     const upd = cards().find((li) => li.textContent?.includes('Tax ID: TX-9'))!;
     await userEvent.click(within(upd).getByRole('button', { name: 'Approve' }));
-    const alert = await screen.findByText(/PL026/);
-    expect(alert.closest('[role="alert"]')?.textContent).toMatch(/reject it and propose again/);
+    const alert = await screen.findByText(/changed after this was proposed/);
+    expect(alert.closest('[role="alert"]')?.textContent).toMatch(
+      /Reject it and have it proposed again/,
+    );
 
     // R on the focused card opens the note dialog
     upd.focus();
@@ -155,7 +157,7 @@ describe('agent proposals in the UI (faz-15/05b)', () => {
     await userEvent.click(within(bar).getByRole('button', { name: 'Approve 2' }));
     await screen.findByText('1 decided, 1 failed');
     expect(src.writes).toEqual(expect.arrayContaining(['approve p2', 'approve p1']));
-    expect(screen.getByText(/Supplier · Acme: .*PL026/)).toBeTruthy();
+    expect(screen.getByText(/Supplier · Acme: .*changed after this was proposed/)).toBeTruthy();
     await waitFor(() => expect(cards()).toHaveLength(2));
 
     // X selects the focused card; reject asks for one note for all.

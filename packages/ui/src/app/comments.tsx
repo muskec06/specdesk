@@ -13,12 +13,10 @@ import { Button } from '../components/button.js';
 import { Avatar, ErrorState, Spinner } from '../components/feedback.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n.js';
-import { SourceError, type Member } from '../model/source.js';
+import { type Member } from '../model/source.js';
 import { commentModels, inZone } from '../model/views.js';
 import { useApp } from './context.js';
-
-const errorLines = (e: unknown) =>
-  e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)];
+import { sayProblems } from '../model/say-error.js';
 
 /** The `@text` being typed right before the caret, if any. */
 export function mentionAt(text: string, caret: number): { start: number; query: string } | null {
@@ -199,7 +197,7 @@ export function Comments({
       await client.invalidateQueries({ queryKey: key });
       await client.invalidateQueries({ queryKey: ['activity', object, id] });
     } catch (e) {
-      setError(errorLines(e));
+      setError(sayProblems(e, lang, model.objects));
     } finally {
       setBusy(false);
     }
@@ -227,7 +225,9 @@ export function Comments({
         {items.length ? ` (${items.length})` : ''}
       </h2>
       {list.isPending ? <Spinner size="sm" label={t('comments.title', lang)} /> : null}
-      {list.isError ? <ErrorState lang={lang} lines={errorLines(list.error)} /> : null}
+      {list.isError ? (
+        <ErrorState lang={lang} lines={sayProblems(list.error, lang, model.objects)} />
+      ) : null}
       {list.isSuccess && !items.length ? (
         <p className="text-sm text-muted">{t('comments.empty', lang)}</p>
       ) : null}

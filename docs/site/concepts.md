@@ -493,6 +493,10 @@ rows, files, comments and history. A restore is refused, naming every reason at 
 unique value was taken since (DV023) or a record it links to was deleted after it (DV024). An
 `after_restore` hook can undo what `after_delete` did, or refuse with `ctx.fail`.
 
+People never see these codes: screens say every refusal in plain words, in English or Turkish, with the labels
+of your app. What a hook says with `ctx.fail` is shown as it is written, without its code, so write it for the
+people who use the app.
+
 On screen, the notice after a delete has "Undo", for one record or a selection. "Deleted" above a
 list opens `/<object>/_deleted`: what was deleted, by whom and when, with "Restore"; a clash is
 shown in words. `render --text /<object>/_deleted` prints it.

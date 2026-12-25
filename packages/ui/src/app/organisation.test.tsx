@@ -59,7 +59,7 @@ describe('organisation page (faz-25/04)', () => {
     // A wrong address keeps everything that was typed.
     form.getByLabelText<HTMLInputElement>('Email').type = 'text';
     await userEvent.click(save);
-    expect((await form.findByRole('alert')).textContent).toBe('not an email address');
+    expect((await form.findByRole('alert')).textContent).toBe('Give a valid email address.');
     expect(form.getByLabelText<HTMLInputElement>('Name').value).toBe('Acme Ltd');
     await userEvent.clear(form.getByLabelText('Email'));
     await userEvent.click(save);

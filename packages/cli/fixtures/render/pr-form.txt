@@ -10,7 +10,7 @@ Items*: 1 row(s)
 Estimated total = €620.00
 Attachments: —
 actions: save, copy, repeat
-transitions: submit -> submitted (blocked: 'needed_by' is required for 'submit')
+transitions: submit -> submitted (blocked: Needed by: please fill this in first.)
 >> Purchase Order (1) · by request · new
   | Number        | Supplier        | Status    |   Total |
   | PO-2027-00001 | Rijnmond Metals | 1/5 Draft | €453.60 |

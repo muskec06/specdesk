@@ -7,6 +7,7 @@ import { t } from '../i18n-more.js';
 import { type Lang, type MessageKey } from '../i18n.js';
 import { roleLabel } from './role-label.js';
 import { SourceError, type AuditEntry, type PeopleData, type PersonItem } from './source.js';
+import { sayProblem } from './say-error.js';
 
 export interface PersonRow {
   id: string;
@@ -133,8 +134,7 @@ const KNOWN = [
 
 /** What went wrong about a person or a link, in the user's language. */
 export function peopleError(e: unknown, lang: Lang): string {
-  if (!(e instanceof SourceError)) return String(e);
-  const i = e.issues[0];
+  const i = e instanceof SourceError ? e.issues[0] : undefined;
   if (i && KNOWN.includes(i.code)) return t(`people.error.${i.code}` as MessageKey, lang);
-  return i?.message ?? e.message;
+  return sayProblem(e, lang);
 }

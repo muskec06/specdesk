@@ -25,6 +25,7 @@ import { AuthPage, useBrand } from './auth-page.js';
 import { loadPrefs } from './context.js';
 import { FilePicker, fileProblem } from './file-field.js';
 import { labelClass, toApi, Widget } from './widgets.js';
+import { sayIssue } from '../model/say-error.js';
 
 type Values = Record<string, unknown>;
 type Files = Record<string, File[]>;
@@ -61,7 +62,7 @@ function message(i: ApiIssue, f: Field, lang: Lang): string {
   if (i.code === 'DV013') return t('public.gone', lang);
   if (i.code === 'DV003') return t('public.long', lang, { n: f.max_length ?? '' });
   const known = MESSAGES[i.code];
-  return known ? t(`public.${known}`, lang) : i.message;
+  return known ? t(`public.${known}`, lang) : sayIssue(i, lang);
 }
 
 export function PublicFormPage({ source }: { source: AppSource }) {

@@ -39,7 +39,7 @@ import {
   type FilterOp,
   withDefaults,
 } from '../model/filters.js';
-import { SourceError, type ViewColumn } from '../model/source.js';
+import { type ViewColumn } from '../model/source.js';
 import {
   fieldOf,
   copyHref,
@@ -64,6 +64,7 @@ import { RecordCards } from './record-cards.js';
 import { ColumnChooser, ResizeHandle } from './columns.js';
 import { typing } from './keys.js';
 import { BulkBar, SavedFilters } from './list-tools.js';
+import { sayProblems } from '../model/say-error.js';
 
 const ImportDialog = lazyPage(() => import('./import-dialog.js').then((m) => m.ImportDialog));
 
@@ -614,7 +615,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     body = (
       <ErrorState
         lang={lang}
-        lines={e instanceof SourceError ? e.lines() : [e.message]}
+        lines={sayProblems(e, lang, model.objects)}
         onRetry={() => void q.refetch()}
       />
     );

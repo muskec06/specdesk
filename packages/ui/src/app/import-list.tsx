@@ -8,9 +8,10 @@ import { Button } from '../components/button.js';
 import { t } from '../i18n-more.js';
 import { label } from '../i18n.js';
 import { formatValue } from '../model/format.js';
-import { SourceError, type ImportEntry } from '../model/source.js';
+import { type ImportEntry } from '../model/source.js';
 import { inZone } from '../model/views.js';
 import { useApp } from './context.js';
+import { sayIssue, sayProblem } from '../model/say-error.js';
 
 const AT = { name: 'at', type: 'datetime', label: {}, required: false } as unknown as Field;
 /** Entries shown before "Show all". */
@@ -101,7 +102,7 @@ export function ImportList({ def }: { def: ObjectDef }) {
       ) : null}
       {undo.error ? (
         <p role="alert" className="text-danger">
-          {undo.error instanceof SourceError ? undo.error.lines().join(' ') : undo.error.message}
+          {sayProblem(undo.error, lang, model.objects)}
         </p>
       ) : null}
       {undo.data?.ok ? (
@@ -119,7 +120,10 @@ export function ImportList({ def }: { def: ObjectDef }) {
                 <Link to={`/${def.name}/${p.id}`} className="underline">
                   {p.title}
                 </Link>{' '}
-                · {p.code === 'DA021' ? t('import.changed', lang) : `${p.code} ${p.message}`}
+                ·{' '}
+                {p.code === 'DA021'
+                  ? t('import.changed', lang)
+                  : sayIssue({ ...p, target: def.name }, lang, model.objects)}
               </li>
             ))}
           </ul>

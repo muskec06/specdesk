@@ -212,7 +212,7 @@ describe('kanban board', () => {
     fireEvent.dragOver(column('Litre'));
     fireEvent.drop(column('Litre'));
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Bolt could not move: DA004 the record was changed by someone else',
+      'Bolt could not move: Somebody changed this meanwhile. Reload the page and try again.',
     );
     expect(cardsIn('Litre')).toEqual([]);
     expect(cardsIn('Pieces')).toEqual(['Bolt', 'Nut']);

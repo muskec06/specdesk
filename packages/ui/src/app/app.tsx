@@ -35,6 +35,7 @@ import { Shell } from './shell.js';
 import { lazyPage } from './lazy-page.js';
 import { UndoProvider } from './undo.js';
 import { WorkPage } from './work.js';
+import { sayProblem } from '../model/say-error.js';
 
 const StudioPage = lazyPage(() => import('./studio.js').then((m) => m.StudioPage));
 const DraftsPage = lazyPage(() => import('./drafts.js').then((m) => m.DraftsPage));
@@ -102,7 +103,7 @@ function Root({ source }: { source: AppSource }) {
         speak(me?.lang);
         setStatus(me ? { kind: 'set-up', me } : { kind: 'out' });
       } else if (e instanceof SourceError && e.unreachable) setStatus({ kind: 'offline' });
-      else setStatus({ kind: 'out', notice: e instanceof Error ? e.message : String(e) });
+      else setStatus({ kind: 'out', notice: sayProblem(e, loadPrefs().lang) });
     }
   }, [source]);
 

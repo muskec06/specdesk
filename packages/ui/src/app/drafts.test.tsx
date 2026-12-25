@@ -89,15 +89,19 @@ it('shows what the server refused, to put right and send', async () => {
   source.insert = () =>
     Promise.reject(
       new SourceError(422, [
-        { target: 'supplier.supplier_name', code: 'DV006', message: 'already used' },
+        {
+          target: 'supplier.supplier_name',
+          code: 'DA014',
+          message: "value of 'supplier_name' is already used",
+        },
       ]),
     );
   start('/_drafts');
-  expect(await screen.findByText(/already used/)).toBeTruthy();
+  expect(await screen.findByText(/already has this value/)).toBeTruthy();
   const text = renderDrafts(draftsView(model, await waiting.all(), { lang: 'en' }));
   expect(text).toMatch(/^\[drafts\] Drafts · 1\n/);
   expect(text).toContain('Supplier · Cellar');
-  expect(text).toMatch(/! .*already used/);
+  expect(text).toMatch(/! .*already has this value/);
 
   const got: unknown[] = [];
   source.insert = (object, input, key) => {
@@ -106,7 +110,7 @@ it('shows what the server refused, to put right and send', async () => {
   };
   await userEvent.click(screen.getByRole('link', { name: /Cellar/ }));
   const field = await screen.findByDisplayValue('Cellar');
-  expect(screen.getByText(/already used/)).toBeTruthy();
+  expect(screen.getByText(/already has this value/)).toBeTruthy();
   await userEvent.type(field, ' Two');
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() =>

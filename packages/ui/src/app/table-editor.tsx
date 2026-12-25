@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { useContext } from 'react';
+import { AppContext } from './context.js';
 import { useZone } from './zone.js';
 import { defaultValue, type Field } from '@specdesk/spec/browser';
 import { clearedLinks } from '../model/filters.js';
@@ -9,6 +11,7 @@ import { t, type Lang } from '../i18n.js';
 import type { FormField } from '../model/views.js';
 import { usePhone } from './phone.js';
 import { Widget, editableField } from './widgets.js';
+import { sayError } from '../model/say-error.js';
 
 type Row = Record<string, unknown>;
 
@@ -49,6 +52,7 @@ export function TableEditor({
 }: TableEditorProps) {
   const phone = usePhone();
   const zone = useZone();
+  const objects = useContext(AppContext)?.model.objects;
   const cols = (def.fields ?? []).filter((c) => !c.hidden);
   const vmRows = field.table?.rows ?? [];
   const set = (i: number, name: string, v: unknown) =>
@@ -109,7 +113,7 @@ export function TableEditor({
         )}
         {error ? (
           <p id={`${id}-error`} className="px-1 text-xs text-danger">
-            {error}
+            {sayError(error, lang, objects)}
           </p>
         ) : null}
       </>

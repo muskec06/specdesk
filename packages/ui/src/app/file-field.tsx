@@ -11,8 +11,9 @@ import { useRef, useState, type DragEvent } from 'react';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { t, type Lang } from '../i18n.js';
-import { SourceError, type DocLike } from '../model/source.js';
+import { type DocLike } from '../model/source.js';
 import { useApp } from './context.js';
+import { sayProblem } from '../model/say-error.js';
 
 /** The files an attachment value holds. */
 export function filesOf(value: unknown): FileRef[] {
@@ -21,11 +22,6 @@ export function filesOf(value: unknown): FileRef[] {
 }
 
 const isImage = (r: FileRef) => r.type.startsWith('image/');
-
-const errorText = (e: unknown): string => {
-  const i = e instanceof SourceError ? e.issues[0] : undefined;
-  return i ? `${i.code} ${i.message}` : e instanceof Error ? e.message : String(e);
-};
 
 /** Why the server would refuse a file; undefined when it takes it. */
 export function fileProblem(field: Field, file: File, lang: Lang): string | undefined {
@@ -130,7 +126,7 @@ export function FileField({
   onSaved: (doc: DocLike) => void;
   lang: Lang;
 }) {
-  const { source } = useApp();
+  const { source, model } = useApp();
   const [busy, setBusy] = useState<string | undefined>();
   const [notice, setNotice] = useState<{ error: boolean; text: string } | undefined>();
   const files = filesOf(value);
@@ -151,7 +147,7 @@ export function FileField({
         onSaved(await source.uploadFile!(object, id!, field.name, file, file.name));
         setNotice({ error: false, text: t('file.uploaded', lang, { name: file.name }) });
       } catch (e) {
-        setNotice({ error: true, text: errorText(e) });
+        setNotice({ error: true, text: sayProblem(e, lang, model.objects) });
         return;
       } finally {
         setBusy(undefined);
@@ -166,7 +162,7 @@ export function FileField({
       onSaved(await source.removeFile(object, id!, field.name, field.multiple ? r.id : undefined));
       setNotice({ error: false, text: t('file.removed', lang, { name: r.name }) });
     } catch (e) {
-      setNotice({ error: true, text: errorText(e) });
+      setNotice({ error: true, text: sayProblem(e, lang, model.objects) });
     } finally {
       setBusy(undefined);
     }

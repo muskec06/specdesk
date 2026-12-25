@@ -153,7 +153,7 @@ describe('create', () => {
         new SourceError(422, [
           { target: 'item.item_code', code: 'DV001', message: "'item_code' is required" },
           { target: 'item.item_name', code: 'DV003', message: 'longer than 140' },
-          { target: 'item', code: 'DA005', message: 'item_code B-10 already exists' },
+          { target: 'item', code: 'IT001', message: 'B-10 already exists' },
         ]),
       );
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -161,9 +161,7 @@ describe('create', () => {
     expect(field('Code').getAttribute('aria-invalid')).toBe('true');
     expect(field('Code').getAttribute('aria-describedby')).toBe('f-item_code-error');
     expect(screen.getByText('Too long: at most 140 characters.')).toBeTruthy();
-    expect(
-      within(screen.getByRole('alert')).getByText('item_code B-10 already exists'),
-    ).toBeTruthy();
+    expect(within(screen.getByRole('alert')).getByText('B-10 already exists')).toBeTruthy();
   });
 });
 
@@ -326,7 +324,7 @@ describe('workflow', () => {
     wfSetup(['approver'], order({ grand_total: '0.00' }));
     const approve = await screen.findByRole('button', { name: 'Approve' });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
-    expect(approve.parentElement!.title).toBe("'approve' needs grand_total > 0");
+    expect(approve.parentElement!.title).toBe('Not possible yet. Look at: Total.');
   });
 
   it('leaves out transitions of other roles and runs plain ones at once', async () => {

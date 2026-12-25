@@ -5,12 +5,12 @@ import { Button } from '../components/button.js';
 import { ErrorState } from '../components/feedback.js';
 import { Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n.js';
-import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
+import { sayProblems } from '../model/say-error.js';
 
 /** Names who stands in for the user on some days, and says for whom they do (faz-24/03c). */
 export function Away({ away, standing }: { away: string | undefined; standing: string[] }) {
-  const { source, me, lang, offline } = useApp();
+  const { source, model, me, lang, offline } = useApp();
   const client = useQueryClient();
   const [who, setWho] = useState('');
   const [from, setFrom] = useState('');
@@ -30,7 +30,7 @@ export function Away({ away, standing }: { away: string | undefined; standing: s
       await client.invalidateQueries({ queryKey: ['work'] });
       setWho('');
     } catch (e) {
-      setError(e instanceof SourceError ? e.lines() : [String(e)]);
+      setError(sayProblems(e, lang, model.objects));
     } finally {
       setBusy(false);
     }

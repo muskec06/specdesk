@@ -291,7 +291,7 @@ describe('list states', () => {
     ]);
     const source = setup('/purchase_order?status=x', ['buyer'], { listError });
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText("status QL004 'x' is not valid for status")).toBeTruthy();
+    expect(within(alert).getByText(/^The filter does not work here/)).toBeTruthy();
     source.listError = undefined;
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('No rows match these filters')).toBeTruthy();

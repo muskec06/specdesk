@@ -6,14 +6,11 @@ import { Link } from 'react-router';
 import { Button } from '../components/button.js';
 import { Badge, ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n.js';
-import { SourceError } from '../model/source.js';
 import { loadWork, type WorkItem } from '../model/work.js';
 import { Away } from './away.js';
 import { useApp } from './context.js';
 import { ProposalActions, ProposalCard } from './proposals.js';
-
-const errorLines = (e: unknown) =>
-  e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)];
+import { sayProblems } from '../model/say-error.js';
 
 export function WorkPage() {
   const { source, model, lang } = useApp();
@@ -30,7 +27,7 @@ export function WorkPage() {
     try {
       await source.updateAssignment!(a.object, a.recordId, a.id, { done: true });
     } catch (e) {
-      setError(errorLines(e));
+      setError(sayProblems(e, lang, model.objects));
     } finally {
       setBusy(undefined);
       for (const key of [
@@ -47,7 +44,9 @@ export function WorkPage() {
     <section className="flex max-w-3xl flex-col gap-6">
       <h1 className="text-xl font-semibold">{t('work.title', lang)}</h1>
       {q.isPending ? <Spinner label={t('state.loading', lang)} /> : null}
-      {q.isError ? <ErrorState lang={lang} lines={errorLines(q.error)} /> : null}
+      {q.isError ? (
+        <ErrorState lang={lang} lines={sayProblems(q.error, lang, model.objects)} />
+      ) : null}
       {error ? <ErrorState lang={lang} lines={error} /> : null}
       {vm && !vm.assignments.length && !vm.proposals.length && !vm.approvals.length ? (
         <p className="text-sm text-muted">{vm.empty}</p>

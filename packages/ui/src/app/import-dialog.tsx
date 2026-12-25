@@ -9,10 +9,11 @@ import { NativeSelect } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { label, type Lang } from '../i18n.js';
-import { SourceError, type ImportResult } from '../model/source.js';
+import { type ImportResult } from '../model/source.js';
 import { useApp } from './context.js';
 import { ImportList } from './import-list.js';
 import { readImport, type ImportedFile } from './read-import.js';
+import { sayIssue, sayProblems } from '../model/say-error.js';
 
 /** Fields an upsert can find records by: the record number and unique fields. */
 export function importKeys(def: ObjectDef): string[] {
@@ -67,7 +68,7 @@ export function ImportDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { source, lang, me } = useApp();
+  const { source, model, lang, me } = useApp();
   const memory = `specdesk.import.${me.user.id}.${def.name}`;
   const client = useQueryClient();
   const [file, setFile] = useState<ImportedFile | undefined>();
@@ -117,7 +118,7 @@ export function ImportDialog({
     } catch (e) {
       if (mine !== turn.current) return;
       setCheck(undefined);
-      setError(e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)]);
+      setError(sayProblems(e, lang, model.objects));
     } finally {
       if (mine === turn.current) setBusy(false);
     }
@@ -253,6 +254,7 @@ function Check({
   onColumn: (header: string, field: string | null) => void;
   onValue: (field: string, text: string, option: string) => void;
 }) {
+  const { model } = useApp();
   const fields = def.fields.filter(
     (f) => !f.readonly && !f.computed && f.type !== 'table' && f.type !== 'attachment',
   );
@@ -352,7 +354,7 @@ function Check({
             {result.issues.map((s, i) => (
               <li key={i}>
                 {t('import.line', lang, { line: s.line })} · {fieldLabel(def, s.target, lang)} ·{' '}
-                <code>{s.code}</code> {s.message}
+                {sayIssue({ ...s, target: `${def.name}.${s.target}` }, lang, model.objects)}
               </li>
             ))}
           </ul>

@@ -83,11 +83,13 @@ it('makes a record come back, changes how and stops it', async () => {
   expect(d.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
   src.failures.set(
     'p1',
-    new SourceError(422, [{ target: 'repeat', code: 'PL037', message: 'step must be 1 to 99' }]),
+    new SourceError(422, [
+      { target: 'repeat', code: 'PL037', message: 'the next one on 2020-01-01 is not after today' },
+    ]),
   );
   await userEvent.click(d.getByRole('checkbox', { name: 'Reason' }));
   await userEvent.click(d.getByRole('button', { name: 'Save' }));
-  expect(await d.findByText(/PL037/)).toBeTruthy();
+  expect(await d.findByText(/That day is over/)).toBeTruthy();
   await userEvent.click(d.getByRole('button', { name: 'Stop' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(src.writes.at(-1)).toBe('no repeat purchase_request p1');
@@ -101,7 +103,7 @@ it('is offered only where the spec and the role allow it', async () => {
 });
 
 it('lists what repeats, with what went wrong, and stops it there', async () => {
-  const why = 'reason DV001 is required';
+  const why = "purchase_request.reason DV001 'reason' is required";
   const src = source(['requester'], [item({ problem: why, last_id: 'p9' })]);
   render(<App source={src} initialPath="/purchase_request" />);
   await userEvent.click(await screen.findByRole('link', { name: 'Repeating' }));
@@ -109,7 +111,7 @@ it('lists what repeats, with what went wrong, and stops it there', async () => {
   expect(
     await screen.findByText('Every 2 months · next on Jan 31, 2027 · until Dec 31, 2027'),
   ).toBeTruthy();
-  expect(screen.getByText(`Not made: ${why}`)).toBeTruthy();
+  expect(screen.getByText('Not made: Reason: Please fill this in.')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'last one made' }).getAttribute('href')).toBe(
     '/purchase_request/p9',
   );
@@ -121,7 +123,7 @@ it('lists what repeats, with what went wrong, and stops it there', async () => {
       '  Copy paper',
       '    2 ayda bir · sıradaki 31 Oca 2027 · bitiş 31 Ara 2027',
       '    Ayarlayan: Ann · boş bırakılan: Gerekçe',
-      `    ! Oluşturulamadı: ${why}`,
+      '    ! Oluşturulamadı: Gerekçe: Lütfen doldurun.',
     ].join('\n'),
   );
   await userEvent.click(screen.getByRole('button', { name: 'Stop Copy paper' }));

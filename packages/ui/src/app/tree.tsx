@@ -10,12 +10,12 @@ import { Icon } from '../components/icon.js';
 import { t } from '../i18n-more.js';
 import { label } from '../i18n.js';
 import { searchOf, setSearch } from '../model/filters.js';
-import { SourceError } from '../model/source.js';
 import { TREE_PAGE, loadTreeLevel, treeDef, type TreeLevel } from '../model/tree.js';
 import { listViews } from '../model/views.js';
 import { useApp } from './context.js';
 import { CellView, SearchBox, ViewTabs } from './list.js';
 import { usePhone } from './phone.js';
+import { sayProblems } from '../model/say-error.js';
 
 /** What was open in each tree, until the page is loaded again: back from a record finds it. */
 const opened = new Map<string, ReadonlySet<string>>();
@@ -65,8 +65,6 @@ function useLevel(tree: Omit<Tree, 'open'>, parent: string | undefined, offset: 
   });
 }
 
-const linesOf = (e: Error) => (e instanceof SourceError ? e.lines() : [e.message]);
-
 /** The rows of one level, a page after another; each open row is followed by its own level. */
 function Level({ parent, depth }: { parent?: string; depth: number }) {
   const [pages, setPages] = useState(1);
@@ -92,7 +90,7 @@ function LevelPage({
   offset: number;
   onMore?: () => void;
 }) {
-  const { lang } = useApp();
+  const { model, lang } = useApp();
   const q = useLevel(useTree(), parent, offset);
   const pad = { paddingLeft: `${0.75 + depth * 1.5}rem` };
   if (!q.data)
@@ -100,7 +98,11 @@ function LevelPage({
       <tr>
         <td colSpan={99} className="py-1.5" style={pad}>
           {q.isError ? (
-            <ErrorState lang={lang} lines={linesOf(q.error)} onRetry={() => void q.refetch()} />
+            <ErrorState
+              lang={lang}
+              lines={sayProblems(q.error, lang, model.objects)}
+              onRetry={() => void q.refetch()}
+            />
           ) : (
             <Spinner label={t('state.loading', lang)} />
           )}
@@ -318,7 +320,13 @@ export function TreePage({ def, view }: { def: ObjectDef; view: string }) {
 
   let body;
   if (top.isError)
-    body = <ErrorState lang={lang} lines={linesOf(top.error)} onRetry={() => void top.refetch()} />;
+    body = (
+      <ErrorState
+        lang={lang}
+        lines={sayProblems(top.error, lang, model.objects)}
+        onRetry={() => void top.refetch()}
+      />
+    );
   else if (!vm) body = <Spinner label={t('state.loading', lang)} />;
   else if (!vm.total)
     body = searchOf(query) ? (

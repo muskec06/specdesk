@@ -6,12 +6,9 @@ import { Avatar, Badge, ErrorState } from '../components/feedback.js';
 import { Input, NativeSelect } from '../components/fields.js';
 import { Dialog, DropdownMenu, type MenuItem } from '../components/overlays.js';
 import { t } from '../i18n.js';
-import { SourceError } from '../model/source.js';
 import { assignmentModels, inZone, type AssignmentModel } from '../model/views.js';
 import { useApp } from './context.js';
-
-const errorLines = (e: unknown) =>
-  e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)];
+import { sayProblems } from '../model/say-error.js';
 
 type Editing =
   | { kind: 'add'; user: string; due: string }
@@ -63,7 +60,7 @@ export function Assignees({
       await client.invalidateQueries({ queryKey: ['activity', object, id] });
       await client.invalidateQueries({ queryKey: ['work'] });
     } catch (e) {
-      setError(errorLines(e));
+      setError(sayProblems(e, lang, model.objects));
     } finally {
       setBusy(false);
     }
@@ -140,7 +137,9 @@ export function Assignees({
           </Button>
         ) : null}
       </header>
-      {list.isError ? <ErrorState lang={lang} lines={errorLines(list.error)} /> : null}
+      {list.isError ? (
+        <ErrorState lang={lang} lines={sayProblems(list.error, lang, model.objects)} />
+      ) : null}
       {list.isSuccess && !items.length ? (
         <span className="text-muted">{t('assign.none', lang)}</span>
       ) : null}

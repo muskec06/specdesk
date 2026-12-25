@@ -10,6 +10,7 @@ import { LANG_NAMES, label, t, type Lang } from '../i18n.js';
 import { addressesIn, loadMessage, sendViews } from '../model/send.js';
 import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
+import { sayProblems } from '../model/say-error.js';
 
 export function SendDialog(p: {
   object: string;
@@ -57,7 +58,7 @@ export function SendDialog(p: {
       if (e instanceof SourceError && e.issues.some((x) => x.code === 'DA004')) void q.refetch();
     },
   });
-  const lines = (e: Error) => (e instanceof SourceError ? e.lines() : [e.message]);
+  const lines = (e: Error) => sayProblems(e, lang, model.objects);
   const set = (key: keyof typeof edit, v: string) => setEdit({ ...edit, [key]: v });
 
   let content;

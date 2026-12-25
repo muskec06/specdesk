@@ -9,8 +9,8 @@ import { Input } from '../components/fields.js';
 import { Icon } from '../components/icon.js';
 import { t, type Lang } from '../i18n.js';
 import { recordTitle } from '../model/format.js';
-import { SourceError } from '../model/source.js';
 import { useApp } from './context.js';
+import { sayProblems } from '../model/say-error.js';
 
 export interface Picked {
   id: string;
@@ -185,14 +185,7 @@ export function LinkPicker({
         >
           {options.isError ? (
             <li className="p-2">
-              <ErrorState
-                lang={lang}
-                lines={
-                  options.error instanceof SourceError
-                    ? options.error.lines()
-                    : [options.error.message]
-                }
-              />
+              <ErrorState lang={lang} lines={sayProblems(options.error, lang, model.objects)} />
             </li>
           ) : options.isPending || query !== search ? (
             <li className="p-2 text-xs text-muted">{t('state.loading', lang)}</li>

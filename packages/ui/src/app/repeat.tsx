@@ -17,8 +17,9 @@ import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { label } from '../i18n.js';
 import { firstDays, repeatDate, rhythm, skippable } from '../model/repeats.js';
-import { SourceError, type RepeatInput } from '../model/source.js';
+import { type RepeatInput } from '../model/source.js';
 import { useApp } from './context.js';
+import { sayProblems, sayStored } from '../model/say-error.js';
 
 export function RepeatDialog(p: { def: ObjectDef; id: string; onClose: () => void }) {
   const { model, source, lang } = useApp();
@@ -90,7 +91,7 @@ export function RepeatDialog(p: { def: ObjectDef; id: string; onClose: () => voi
         {q.isPending ? <Spinner label={t('state.loading', lang)} /> : null}
         {saved?.problem ? (
           <p role="alert" className="text-danger">
-            {t('repeat.problem', lang, { why: saved.problem })}
+            {t('repeat.problem', lang, { why: sayStored(saved.problem, lang, model.objects) })}
           </p>
         ) : null}
         <div className="flex flex-wrap gap-3">
@@ -163,12 +164,7 @@ export function RepeatDialog(p: { def: ObjectDef; id: string; onClose: () => voi
             </div>
           </fieldset>
         ) : null}
-        {error ? (
-          <ErrorState
-            lang={lang}
-            lines={error instanceof SourceError ? error.lines() : [error.message]}
-          />
-        ) : null}
+        {error ? <ErrorState lang={lang} lines={sayProblems(error, lang, model.objects)} /> : null}
         <Link className="sd-tap text-accent hover:underline" to={`/${def.name}/_repeats`}>
           {t('repeat.all', lang)}
         </Link>

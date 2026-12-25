@@ -8,10 +8,11 @@ import { Dialog } from '../components/overlays.js';
 import { t } from '../i18n-more.js';
 import { label, type Lang } from '../i18n.js';
 import { formatValue } from '../model/format.js';
-import { SourceError, type CalendarAddress } from '../model/source.js';
+import { type CalendarAddress } from '../model/source.js';
 import { inZone } from '../model/views.js';
 import { useApp } from './context.js';
 import { usePhone } from './phone.js';
+import { sayProblem } from '../model/say-error.js';
 
 const AT = { name: 'at', type: 'datetime', label: {}, required: false } as unknown as Field;
 
@@ -95,7 +96,7 @@ export function CalendarFeedButton(p: { object: string; view: string; query: str
           ) : null}
           {error ? (
             <p role="alert" className="text-danger">
-              {error instanceof SourceError ? error.lines().join(' ') : error.message}
+              {sayProblem(error, lang, model.objects)}
             </p>
           ) : null}
           {q.data?.length ? (

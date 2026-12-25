@@ -137,7 +137,7 @@ function QuickEntry({ b, card }: { b: RecordBlockModel; card: string }) {
               />
               {f.error ? (
                 <p id={`${id}-error`} className="text-xs text-danger">
-                  {sayError(f.error, lang)}
+                  {sayError(f.error, lang, model.objects, `${b.object}.${f.name}`)}
                 </p>
               ) : null}
             </div>
@@ -145,7 +145,7 @@ function QuickEntry({ b, card }: { b: RecordBlockModel; card: string }) {
         })}
         {vm.errors.map((e) => (
           <p key={e} className="text-xs text-danger" role="alert">
-            {sayErrorLine(e, def, lang)}
+            {sayErrorLine(e, model.objects, lang)}
           </p>
         ))}
         <div className="flex items-center gap-2">

@@ -30,12 +30,12 @@ import {
   type GanttPart,
   type GanttViewModel,
 } from '../model/gantt.js';
-import { SourceError } from '../model/source.js';
 import { listViews } from '../model/views.js';
 import { markColor } from './charts.js';
 import { useApp } from './context.js';
 import { FilterBar, ViewTabs } from './list.js';
 import { usePhone } from './phone.js';
+import { sayProblem, sayProblems } from '../model/say-error.js';
 
 /** Width of the column with the names. */
 const NAMES = 208;
@@ -46,10 +46,6 @@ const HOLD = 400;
 /** Room for a finger at the end of a bar. */
 const FINGER = 24;
 
-const errorText = (e: unknown): string => {
-  const i = e instanceof SourceError ? e.issues[0] : undefined;
-  return i ? `${i.code} ${i.message}` : e instanceof Error ? e.message : String(e);
-};
 const dayText = (d: string, lang: Lang) =>
   new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
     timeZone: 'UTC',
@@ -485,7 +481,10 @@ export function GanttPage({ def, view }: { def: ObjectDef; view: string }) {
       setNotice(t('gantt.saved', lang, { title: bar.title, ...days }));
       await client.invalidateQueries({ queryKey: ['calendar', object] });
     } catch (e) {
-      const text = t('cal.returned', lang, { title: bar.title, error: errorText(e) });
+      const text = t('cal.returned', lang, {
+        title: bar.title,
+        error: sayProblem(e, lang, model.objects),
+      });
       setFailure(text);
       setNotice(text);
     } finally {
@@ -507,7 +506,7 @@ export function GanttPage({ def, view }: { def: ObjectDef; view: string }) {
     return (
       <ErrorState
         lang={lang}
-        lines={q.error instanceof SourceError ? q.error.lines() : [String(q.error)]}
+        lines={sayProblems(q.error, lang, model.objects)}
         onRetry={() => void q.refetch()}
       />
     );

@@ -16,7 +16,6 @@ import {
   type SectionModel,
   type TabsModel,
 } from '../model/dashboard.js';
-import { SourceError } from '../model/source.js';
 import { Chart, Trend } from './charts.js';
 import { ActivityItem } from './activity.js';
 import { CellText } from './cell-text.js';
@@ -26,6 +25,7 @@ import { RecordCards } from './record-cards.js';
 import { ComponentBlock } from './component-view.js';
 import { Markdown } from './markdown.js';
 import { RecordBlock } from './record-block.js';
+import { sayErrorLine, sayProblems } from '../model/say-error.js';
 
 // Static class names so Tailwind sees them (faz-12/02): phones 1 column, tablets 2, wide N.
 const GRID_MD = ['', 'md:grid-cols-1', 'md:grid-cols-2'];
@@ -264,7 +264,7 @@ function Note({ text }: { text: string | undefined }) {
 }
 
 function BlockView({ b }: { b: BlockModel }) {
-  const { lang } = useApp();
+  const { model, lang } = useApp();
   const phone = usePhone();
   const card = 'card' in b && b.card === false ? '' : CARD;
   switch (b.kind) {
@@ -385,7 +385,13 @@ function BlockView({ b }: { b: BlockModel }) {
         </nav>
       );
     case 'error':
-      return <ErrorState lang={lang} title={b.label} lines={b.lines} />;
+      return (
+        <ErrorState
+          lang={lang}
+          title={b.label}
+          lines={b.lines.map((l) => sayErrorLine(l, model.objects, lang))}
+        />
+      );
     case 'timeline':
       return (
         <section className={card} aria-label={b.label}>
@@ -579,7 +585,7 @@ export function DashboardPage({ page }: { page: PageDef }) {
     return (
       <ErrorState
         lang={lang}
-        lines={q.error instanceof SourceError ? q.error.lines() : [String(q.error)]}
+        lines={sayProblems(q.error, lang, model.objects)}
         onRetry={() => void q.refetch()}
       />
     );

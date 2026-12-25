@@ -8,7 +8,6 @@ import { Icon } from '../components/icon.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
 import { Dialog } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
-import { SourceError } from '../model/source.js';
 import {
   copyHref,
   savedKey,
@@ -21,9 +20,7 @@ import { keepText } from '../model/trash.js';
 import { useApp } from './context.js';
 import { useUndo } from './undo.js';
 import { Widget, toApi } from './widgets.js';
-
-const issueText = (e: unknown): string =>
-  e instanceof SourceError ? e.lines().join('\n') : e instanceof Error ? e.message : String(e);
+import { sayProblem } from '../model/say-error.js';
 
 /**
  * Saved filters (D-053): pick one to apply its query, save the current query under a name
@@ -46,7 +43,7 @@ export function SavedFilters({
   /** Drops the on-screen changes. */
   onReset?: () => void;
 }) {
-  const { source, lang } = useApp();
+  const { source, model, lang } = useApp();
   const client = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState('');
@@ -67,7 +64,7 @@ export function SavedFilters({
         onReset?.();
         return refresh();
       })
-      .catch((err: unknown) => setError(issueText(err)));
+      .catch((err: unknown) => setError(sayProblem(err, lang, model.objects)));
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -80,7 +77,7 @@ export function SavedFilters({
       setError(undefined);
       await refresh();
     } catch (err) {
-      setError(issueText(err));
+      setError(sayProblem(err, lang, model.objects));
     }
   }
 
@@ -217,7 +214,9 @@ export function BulkBar({
 
   async function run(action: Parameters<typeof runBulk>[3]) {
     setBusy(true);
-    const r = await runBulk(source, def.name, rows, action);
+    const r = await runBulk(source, def.name, rows, action, (e) =>
+      sayProblem(e, lang, model.objects),
+    );
     setBusy(false);
     setConfirm(false);
     // The notice with "Undo" says how many were deleted; here only what failed.

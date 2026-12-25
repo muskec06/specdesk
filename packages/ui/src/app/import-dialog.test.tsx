@@ -60,8 +60,10 @@ describe('import dialog', () => {
     expect(within(map).getAllByText('skipped (not writable)')).toHaveLength(1);
     const alert = within(dialog).getByRole('alert');
     expect(alert.textContent).toContain('2 problems; nothing will be written');
-    expect(alert.textContent).toContain('Line 1 · Colour · IM001');
-    expect(alert.textContent).toContain('Line 3 · Code · DV001');
+    expect(alert.textContent).toContain(
+      'Line 1 · Colour · The column “Colour” does not belong here.',
+    );
+    expect(alert.textContent).toContain('Line 3 · Code · Please fill this in.');
     expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Import' }).disabled).toBe(
       true,
     );

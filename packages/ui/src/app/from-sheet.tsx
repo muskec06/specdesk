@@ -22,19 +22,16 @@ import {
   type DraftObject,
   type SheetObject,
 } from '../model/sheet-objects.js';
-import { SourceError } from '../model/source.js';
 import { studioName } from '../model/studio-names.js';
 import { useApp } from './context.js';
 import { readImport, type ImportedFile } from './read-import.js';
 import { RolePicks } from './role-picks.js';
 import { useSpecRoles } from './studio-draft.js';
 import { CARD } from './studio-parts.js';
-
-const said = (e: unknown): string[] =>
-  e instanceof SourceError ? e.lines() : [e instanceof Error ? e.message : String(e)];
+import { sayIssue, sayProblems } from '../model/say-error.js';
 
 export function FromSheet() {
-  const { source, me, lang, reloadModel } = useApp();
+  const { source, model, me, lang, reloadModel } = useApp();
   const roles = useSpecRoles();
   const client = useQueryClient();
   const [files, setFiles] = useState<ImportedFile[]>([]);
@@ -67,7 +64,7 @@ export function FromSheet() {
       setFound(objects);
       setDrafts(draftObjects(objects));
     } catch (e) {
-      setErrors(said(e));
+      setErrors(sayProblems(e, lang, model.objects));
     } finally {
       setBusy(false);
     }
@@ -96,7 +93,10 @@ export function FromSheet() {
           t('studio.sheet.noRows', lang, { object: o.label }),
           ...r.issues
             .slice(0, 10)
-            .map((x) => `${t('import.line', lang, { line: x.line })} · ${x.target} · ${x.message}`),
+            .map(
+              (x) =>
+                `${t('import.line', lang, { line: x.line })} · ${x.target} · ${sayIssue(x, lang)}`,
+            ),
         ]);
         return;
       }
@@ -130,7 +130,7 @@ export function FromSheet() {
       await reloadModel();
       await bring(names);
     } catch (e) {
-      setErrors(said(e));
+      setErrors(sayProblems(e, lang, model.objects));
     } finally {
       await client.invalidateQueries();
       setBusy(false);

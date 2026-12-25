@@ -3,6 +3,7 @@
 import type { SpecModel } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import type { DataSource, NotificationItem } from './source.js';
+import { sayNotice } from './say-error.js';
 
 export const INBOX_SIZE = 20;
 
@@ -28,7 +29,7 @@ export function inboxView(model: SpecModel, notes: NotificationItem[], lang: Lan
     const item: InboxItem = {
       id: n.id,
       // Without a title: the record is gone or out of the reader's reach.
-      title: n.title || t('inbox.gone', lang),
+      title: n.title ? sayNotice(n.title, lang, model.objects) : t('inbox.gone', lang),
       object: def ? label(def.label, lang) : n.object,
       at: n.created_at,
       unread: n.read_at === null,

@@ -7,6 +7,7 @@ import { t, type Lang } from '../i18n.js';
 import { roleLabel } from '../model/role-label.js';
 import { SourceError, type AppSource, type DemoInfo, type Session } from '../model/source.js';
 import { AuthPage, useBrand } from './auth-page.js';
+import { sayProblems } from '../model/say-error.js';
 
 /** Tenants offered by an AU003 message: `choose a tenant: <id> (<name>), …` (our server's format). */
 export function tenantChoices(message: string): { id: string; name: string }[] {
@@ -82,7 +83,7 @@ export function LoginPage({ source, lang, notice, email: known, onSignedIn }: Lo
     try {
       onSignedIn(await source.demoLogin!(role));
     } catch (x) {
-      setError(x instanceof SourceError ? x.issues.map((i) => i.message) : [String(x)]);
+      setError(sayProblems(x, lang));
     } finally {
       setBusy(false);
     }
@@ -115,8 +116,8 @@ export function LoginPage({ source, lang, notice, email: known, onSignedIn }: Lo
         if (options.length) {
           setTenants(options);
           setTenant(options[0]!.id);
-        } else setError(x.issues.map((i) => i.message));
-      } else setError([String(x)]);
+        } else setError(sayProblems(x, lang));
+      } else setError(sayProblems(x, lang));
     } finally {
       setBusy(false);
     }
@@ -130,8 +131,7 @@ export function LoginPage({ source, lang, notice, email: known, onSignedIn }: Lo
       await source.forgotPassword!(email);
       setForgot('sent');
     } catch (x) {
-      const late = x instanceof SourceError && x.issues.some((i) => i.code === 'AU004');
-      setError([late ? t('people.error.AU004', lang) : x instanceof Error ? x.message : String(x)]);
+      setError(sayProblems(x, lang));
     } finally {
       setBusy(false);
     }
