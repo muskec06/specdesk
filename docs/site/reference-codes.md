@@ -42,6 +42,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD052 | personal data is copied to an unmarked field (warning) | personal: true on the copy as well |
 | SD053 | keeping time cannot work | keep: { after: \<date field or created_at\>, for: 10 years, then: erase\|delete, where: \<filter\> } |
 | SD054 | email cannot work | emails: {\<name\>: {on: create\|\<transition\>, to: \<email field\>, subject, text, print: \<print view\>}} |
+| SD055 | count or sum cannot work | count: \<object\> on an int, sum: \<object\>.\<field\>; where: \<filter\>; via: \<its link here\> |
 
 ## EX — Expressions
 
@@ -151,6 +152,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV025 | record under itself | pick a parent that is not below this record (a tree view uses the field) |
 | DV026 | another correction since | delete the corrected record that took its place first |
 | DV027 | waits for others | somebody else has to approve it, see _transitions |
+| DV028 | over a limit of a linked record | free a place there, raise its limit, or link to another record |
 
 ## DA — Data
 
@@ -220,6 +222,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | MG004 | app rename is not supported | keep the app name; renaming the database schema is not automated yet |
 | MG010 | migration statement failed | fix the data or the spec, then plan again; nothing was changed |
 | MG011 | recompute needs the spec | apply with the spec model (specdesk db apply does); nothing was changed |
+| MG012 | a record breaks the new limit | correct that record, or change min, max, gt or lt; nothing was changed |
 
 ## PL — Platform
 

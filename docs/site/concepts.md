@@ -24,6 +24,25 @@ Fields can be `required`, have a `default`, be `computed` from an expression
 (`fetch: course.price`), also over a second link (`fetch: session.course.price`). A fetched value is copied
 when the field is empty on save; it does not follow later changes of the linked record.
 
+An `int` can count the records that link here and an `int`, `decimal` or `money` can sum one of their fields:
+
+```yaml
+# objects/session.yaml, where booking has a link `session`
+seats_taken: { type: int, count: booking, where: status=confirmed }
+seats_left: { type: int, computed: seats - seats_taken, min: 0 }
+income: { type: money, sum: booking.price, where: status=confirmed }
+```
+
+The platform keeps these right after every change, transition, delete, restore, import and correction, also when
+a link moves to another record; lists sort and filter by them. `via` names the link when a booking links to
+sessions more than once. A limit on the formula (`min: 0`) refuses the booking that is one too many (DV028),
+also when two people take the last seat at the same moment. Some limits:
+
+- `where` reads the counted record only, without `$user`, `$now` or `$today`, as the value is stored.
+- A count does not run over another count, and money in several currencies is not summed: a report converts it.
+- A new count makes no new version of the record, no history entry, webhook or hook call; open screens show it at once.
+- The migration fills the counts of old records. It stops when a record breaks a limit and names it.
+
 A `multiselect` holds several of its `options` (`tags: { type: multiselect, options: [login, email] }`),
 shown as badges and picked with checkboxes. It is a list in the API (`["login"]`) and `login, email` in
 CSV and text. `tags[has]=login,email` finds records with any of them, `tags[null]=true` those with none;

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { rollupsOf } from '@specdesk/spec';
+import { recount, recountRecords } from './rollups.js';
 import {
   amendBlocker,
   amendValues,
@@ -1077,7 +1079,7 @@ export function createRecordService(
     for (const f of def.fields) {
       if (JSON.stringify(doc[f.name]) === JSON.stringify(was[f.name])) continue;
       if (f.type === 'table') changed[f.name] = hookRows(f, doc[f.name]);
-      else if (f.computed === undefined) changed[f.name] = hookValue(f, doc[f.name]);
+      else if (f.computed === undefined && !f.rollup) changed[f.name] = hookValue(f, doc[f.name]);
     }
     const checked = validateRecord(def, changed, 'update', { system: true, transition: true, now });
     // Rows the hook left alone stay as they are: an old value or link in them must not stop it.
@@ -1263,6 +1265,17 @@ export function createRecordService(
     return new DataError(o.def.name, 'DA018', `replaced by ${r?.name ?? 'a corrected record'}`);
   }
 
+  /** Whether the object has fields that count others. */
+  const counted = (def: ObjectDef): boolean => rollupsOf(def).length > 0;
+  /** Counts again where the record links to (D-279). */
+  const recounts = (
+    tx: Db,
+    ctx: Ctx,
+    object: string,
+    before: Row | undefined,
+    after: Row | undefined,
+  ): Promise<void> => recount(tx, model, physical, ctx.tenantId, object, [{ before, after }]);
+
   /**
    * Points a record at the corrected one that takes its place (`to` null: it is gone again). What
    * comes back on a rhythm goes along: the next one is a copy of the record that counts.
@@ -1285,6 +1298,8 @@ export function createRecordService(
           AND replaced_by IS NOT DISTINCT FROM ${from}::uuid${at} RETURNING *`),
     );
     if (!row) return false;
+    // Only one of the two counts.
+    await recounts(tx, ctx, object, to ? row : undefined, to ? undefined : row);
     await audit(tx, ctx, object, id, 'amend', { ...row, replaced_by: from }, visible(row));
     if (o.def.repeat)
       await tx.query(sql`UPDATE sd_core.repeats SET record_id = ${to ?? id}
@@ -1331,6 +1346,7 @@ export function createRecordService(
     await checkLinks(tx, ctx, o.def, checked, undefined, at);
     await fillFetched(tx, ctx, o.def, checked.values, undefined);
     const now = at ?? new Date();
+    for (const f of rollupsOf(o.def)) checked.values[f.name] = 0; // nothing links to it yet
     if (hasComputed(o.def)) withComputed(o.def, checked.values, undefined, now);
     await beforeSave(tx, ctx, o.def, checked.values, undefined, now);
     const { cols, children } = split(object, o, checked.values);
@@ -1369,6 +1385,7 @@ export function createRecordService(
     await checkRowRule(tx, ctx, o, id, 'create');
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
     const doc = (await read(tx, ctx, object, id))!;
+    await recounts(tx, ctx, object, undefined, doc);
     await audit(tx, ctx, object, id, 'insert', undefined, doc);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc));
     // A thousand imported rows are no thousand new customers to write to.
@@ -1426,7 +1443,11 @@ export function createRecordService(
     // A transition is governed by its roles and may move the record out of the caller's rows.
     if (transition === undefined) await checkRowRule(tx, ctx, o, id, 'update');
     for (const [t, rows] of children) await writeChildren(tx, ctx, object, id, t, rows);
+    // A hook before the save may have made or changed records that count here.
+    if (counted(o.def) && opts.hooks?.get(object))
+      await recountRecords(tx, model, physical, ctx.tenantId, o.def, [id], object);
     const doc = (await read(tx, ctx, object, id))!;
+    await recounts(tx, ctx, object, before, doc);
     await audit(tx, ctx, object, id, transition ? 'transition' : 'update', before, doc, transition);
     await runHooks(tx, ctx, object, 'after_save', structuredClone(doc), before);
     return doc;
@@ -1482,7 +1503,8 @@ export function createRecordService(
       return db.transaction(async (tx) => {
         // Waits for whoever is saving the record, then writes over what they saved.
         // No stronger lock: saves that only link to the record go on (they would deadlock).
-        if (opts.latest)
+        // One with counts is held as well: they may change without a new version.
+        if (opts.latest || counted(o.def))
           await guard(o.table, object, () =>
             tx.query(sql`SELECT id FROM ${ref(o.table)}
               WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`),
@@ -1545,7 +1567,7 @@ export function createRecordService(
         });
       return db.transaction(async (tx) => {
         // Two people who approve at once: the second one sees the first one's.
-        if (t.approvals && ctx.roles)
+        if ((t.approvals && ctx.roles) || counted(o.def))
           await tx.query(sql`SELECT id FROM ${ref(o.table)}
             WHERE id = ${id} AND tenant_id = ${ctx.tenantId} FOR NO KEY UPDATE`);
         const before = await read(tx, ctx, object, id, scope);
@@ -1769,6 +1791,7 @@ export function createRecordService(
           await missingOrConflict(tx, ctx, ref(o.table), object, id, version, scope);
         if (isReplaced(done[0]!)) throw await replacedError(tx, ctx, o, done[0]!['replaced_by']);
         refuseLocked(ctx, o, done[0]!);
+        await recounts(tx, ctx, object, done[0], undefined);
         await audit(tx, ctx, object, id, 'delete', undefined, undefined, undefined, done[0]);
         // The record this one corrected counts again.
         if (amends(o) && typeof done[0]!['amends'] === 'string')
@@ -1798,6 +1821,7 @@ export function createRecordService(
               updated_at = now(), updated_by = ${ctx.userId ?? null} WHERE id = ${id}`),
         );
         const doc = (await read(tx, ctx, object, id))!;
+        await recounts(tx, ctx, object, undefined, doc);
         await audit(tx, ctx, object, id, 'restore', doc, doc);
         await runHooks(tx, ctx, object, 'after_restore', structuredClone(doc));
         return shownTo(ctx, o.def)(doc);

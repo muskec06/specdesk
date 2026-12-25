@@ -96,6 +96,15 @@ const numRange = {
   gt: z.number().optional(),
   lt: z.number().optional(),
 };
+/** Counts or sums the records of another object that link here (D-279). */
+const over = {
+  sum: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/)
+    .optional(),
+  via: name.optional(),
+  where: z.string().min(1).optional(),
+};
 /** Values sample data takes in turn (`serve --demo`, `render`); never a default. */
 const sampleText = z.array(z.string().min(1)).min(1).optional();
 const sampleNumber = z.array(z.number()).min(1).optional();
@@ -133,6 +142,8 @@ export const FIELD_SCHEMAS = {
     max: z.number().int().optional(),
     gt: z.number().int().optional(),
     lt: z.number().int().optional(),
+    count: name.optional(),
+    ...over,
     sample: z.array(z.number().int()).min(1).optional(),
   }),
   decimal: z.strictObject({
@@ -142,6 +153,7 @@ export const FIELD_SCHEMAS = {
     ...numRange,
     precision: z.number().int().min(1).max(38).optional(),
     scale: z.number().int().min(0).max(38).optional(),
+    ...over,
     sample: sampleNumber,
   }),
   money: z.strictObject({
@@ -151,6 +163,7 @@ export const FIELD_SCHEMAS = {
     ...numRange,
     /** Of an object with `currency`: this amount is in the app's currency all the same. */
     currency: z.literal('app').optional(),
+    ...over,
     sample: sampleNumber,
   }),
   bool: z.strictObject({ type: z.literal('bool'), ...base, default: z.boolean().optional() }),

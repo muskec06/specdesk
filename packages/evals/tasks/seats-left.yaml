@@ -1,0 +1,37 @@
+task: seats-left
+brief: |
+  We give courses. Add two objects for the role desk, which does everything with both.
+  - `session`: a `name` (required), `seats` (a whole number, 10 when nobody says otherwise), `seats_taken` (how many
+    of its confirmed bookings there are), `seats_left`, and `income` (the prices of its confirmed bookings together).
+    Nobody types the last three, and lists can be sorted by them.
+  - `booking`, numbered like B-0001: a `session` (required), a `guest` (required), a `price` (money, in EUR), and a `status`:
+    requested -> confirmed, and requested or confirmed -> cancelled.
+  A booking cannot be confirmed when the session has no seat left, also when two people confirm at once. When a
+  booking is cancelled its seat is free again. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: insert, object: session, values: { name: First aid, seats: 1 } }
+    match: 'seats_left'
+    as: desk
+    save: s
+  - data: { op: insert, object: booking, values: { session: $s, guest: Ann, price: 80 } }
+    as: desk
+    save: ann
+  - data: { op: insert, object: booking, values: { session: $s, guest: Bo, price: 70 } }
+    as: desk
+    save: bo
+  - data: { op: transition, object: booking, id: $ann, from: requested, to: confirmed }
+    as: desk
+  - data: { op: transition, object: booking, id: $bo, from: requested, to: confirmed }
+    as: desk
+    expect: error
+  - render: /session/@1
+    as: desk
+    contains: ['Seats Taken = 1', 'Seats Left = 0', '80.00']
+  - data: { op: transition, object: booking, id: $ann, from: confirmed, to: cancelled }
+    as: desk
+  - data: { op: transition, object: booking, id: $bo, from: requested, to: confirmed }
+    as: desk

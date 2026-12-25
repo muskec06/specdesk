@@ -45,6 +45,7 @@ label: text | {en: Text, tr: Metin}; omitted -> humanized name; icon: users, tic
 naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"
 permissions: <role>: all | [read, create, update, delete] | {ops, only: own, where: <filter>} (own: rows they created; where also over links: trainer.user=$user; both hide the other rows); roles from app.yaml if declared; a field's read, write: [roles] limit it further
 links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> (or <link>.<link>.<field>) fills an empty value on save
+count: <object> (int) or sum: <object>.<field> (int, decimal, money), where: <filter>, via: <its link, if several>: of the records that link here; left: {type: int, computed: seats - taken, min: 0} then refuses the save or transition that is one too many, also of two at once: no hook
 views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow
 hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks
 query: f=v | f[ne|gt|gte|lt|lte]=v | f[in]=a,b | multiselect f[has]=a,b (any) | f[like]=x (no case, * wildcard) | f[null]=true|false; v: also $user, $now-4h, $today+7d (h|d|w); q=words; sort=-a,b; limit<=500; offset
@@ -96,6 +97,7 @@ object key workflow: field*, initial, final, locked, transitions*, amend
   expressions: as computed, plus $user (acting user id) and now()
   notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped
   send: <print view with send>: then opens its email, filled in, for a person to send; by itself: object emails {on: <transition>}
+  no hook for a total or a limit over other records (seats, stock, budget): count or sum with min, see schema without a topic
   hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition
 run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers; .../_amend {version, values?}
 app.yaml jobs: {<name>: {cron: "m h dom mon dow", hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant

@@ -579,7 +579,10 @@ export function FormPage({
     return live.on((e) => {
       if (e.kind !== 'record' || e.object !== object || e.id !== id) return;
       if (e.by !== null && e.by === me.user.id) return;
-      if (e.action === 'delete') setRemote({ by: e.by, deleted: true });
+      // Only its counts changed (D-279): what the user typed can still be saved.
+      if (e.action === 'recount') {
+        if (!dirtyRef.current) void refetchForm();
+      } else if (e.action === 'delete') setRemote({ by: e.by, deleted: true });
       else if (dirtyRef.current) setRemote({ by: e.by });
       else {
         setRemote({ by: e.by, applied: true });

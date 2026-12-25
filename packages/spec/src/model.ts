@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Rollup } from './rollup.js';
 import type { LinkedField } from './linked.js';
 import type { EmailRule } from './emails.js';
 import type { Keep } from './keep.js';
@@ -35,6 +36,8 @@ export interface Field {
   computed?: string;
   /** `<link>.<field>`: copied from the linked record on save when empty (D-067). */
   fetch?: string;
+  /** Counts or sums the records that link here (D-279); such a field is always readonly. */
+  rollup?: Rollup;
   /** Previous name; makes a migration rename instead of drop + add. */
   renamed_from?: string;
   max_length?: number;

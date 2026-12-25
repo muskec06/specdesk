@@ -4,6 +4,7 @@ import { checkExpr, ExprError, exprTypeOf, parseExpr, type ExprScope } from './e
 import { AMEND_FIELDS } from './filter.js';
 import type { ParsedField, ParsedObject } from './load.js';
 import type { I18nText, Transition, Workflow } from './model.js';
+import { isRollup } from './rollup.js';
 import type { PathSeg } from './source.js';
 import { didYouMean, humanize, isPlainObject } from './util.js';
 
@@ -131,7 +132,7 @@ export function checkWorkflow(o: ParsedObject, scope: ExprScope): void {
   };
   const field = (n: string, path: PathSeg[], forSet: boolean): ParsedField | undefined => {
     const f = byName.get(n);
-    const computed = f && (f.def as { computed?: string }).computed !== undefined;
+    const computed = f && ((f.def as { computed?: string }).computed !== undefined || isRollup(f));
     const bad = !f
       ? `'${n}' is not a field of ${o.def.object}`
       : computed

@@ -1,0 +1,35 @@
+- tool: spec_patch
+  args: { path: app.yaml, ops: [{ at: roles, set: [sales, desk] }, { at: currency, set: EUR }] }
+- tool: spec_write
+  args:
+    path: objects/booking.yaml
+    yaml: |
+      object: booking
+      naming: B-{####}
+      fields:
+        session: { type: link, to: session, required: true }
+        guest: { type: text, required: true }
+        price: money
+        status: { type: select, options: [requested, confirmed, cancelled], default: requested, readonly: true }
+      permissions:
+        desk: all
+      workflow:
+        field: status
+        transitions:
+          confirm: { from: requested, to: confirmed, roles: [desk] }
+          cancel: { from: [requested, confirmed], to: cancelled, roles: [desk] }
+- tool: spec_write
+  args:
+    path: objects/session.yaml
+    yaml: |
+      object: session
+      title_field: name
+      fields:
+        name: { type: text, required: true }
+        seats: { type: int, default: 10, min: 0 }
+        seats_taken: { type: int, count: booking, where: status=confirmed }
+        seats_left: { type: int, computed: seats - seats_taken, min: 0 }
+        income: { type: money, sum: booking.price, where: status=confirmed }
+      permissions:
+        desk: all
+- tool: db_apply

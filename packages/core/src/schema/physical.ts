@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createHash } from 'node:crypto';
-import { AMEND_FIELDS, type Field, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  AMEND_FIELDS,
+  type Field,
+  type ObjectDef,
+  rollupText,
+  type SpecModel,
+} from '@specdesk/spec';
 
 /**
  * Physical schema: the tables, columns and indexes derived from a spec (D-018, D-019).
@@ -161,6 +167,7 @@ function fieldColumn(table: string, f: Field, zone: string | undefined): Column 
   if (f.type === 'multiselect') col.list = (f.options ?? []).map((o) => o.value);
   if (f.renamed_from !== undefined) col.renamedFrom = f.renamed_from;
   if (f.computed !== undefined) col.computed = f.computed;
+  if (f.rollup) col.computed = rollupText(f.rollup);
   const fill = fillValue(f, zone);
   if (fill !== undefined && !col.nullable) col.fill = fill;
   const expr = checkExpr(f);

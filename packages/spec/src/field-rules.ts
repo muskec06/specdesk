@@ -10,6 +10,7 @@ import { filterRefs, filterTerms } from './filter.js';
 import type { ParsedField, ParsedObject } from './load.js';
 import { walkFields } from './linked.js';
 import type { Field } from './model.js';
+import { isRollup, rollupInput, rollupParts } from './rollup.js';
 import type { PathSeg } from './source.js';
 import type { Operation } from './schema.js';
 import { didYouMean } from './util.js';
@@ -97,6 +98,27 @@ export function checkFieldRules(
             `shows '${ref}' to ${who.join(', ')}, who cannot read it`,
             `give '${f.name}' the same read roles`,
           );
+      }
+      if (isRollup(f)) {
+        const {
+          object,
+          field: sum,
+          fields,
+        } = rollupParts(f, o.def.object, (n) => byName.get(n)?.fields ?? []);
+        const where = filterTerms(rollupInput(f).where ?? '').flatMap((t) =>
+          t.key === undefined ? [] : [t.field],
+        );
+        for (const name of new Set([sum, ...where])) {
+          const from = fields.find((x) => x.name === name);
+          const who = leaks(f, from);
+          if (from && who.length)
+            bad(
+              f,
+              [name === sum ? 'sum' : 'where'],
+              `tells about ${object}.${name} to ${who.join(', ')}, who cannot read it`,
+              `give '${f.name}' the same read roles`,
+            );
+        }
       }
       const siblings = (x: ParsedField) => (f.children.includes(x) ? f.children : o.fields);
       for (const x of [f, ...f.children]) {

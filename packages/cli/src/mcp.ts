@@ -3,6 +3,7 @@
  * `specdesk mcp <dir>`: the app as MCP tools over stdio (D-081). Tools return the same short
  * text as the CLI, so agents and people read one format; errors are tool results, not traces.
  */
+import { rollupText } from '@specdesk/spec';
 import { sheetIn } from './scaffold-sheet.js';
 import { parseArgs } from 'node:util';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -43,6 +44,7 @@ function fieldText(f: Field): string {
   if (f.options) s += `(${f.options.map((o) => o.value).join('|')})`;
   if (f.required) s += '*';
   if (f.computed) s += ` = ${f.computed}`;
+  if (f.rollup) s += ` = ${rollupText(f.rollup)}`;
   if (f.read) s += ` read:${f.read.join(',')}`;
   if (f.write) s += ` write:${f.write.join(',')}`;
   if (f.fetch) s += ` <- ${f.fetch}`;

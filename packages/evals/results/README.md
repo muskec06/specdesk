@@ -597,3 +597,19 @@ that was not in app.yaml yet and a status that was not `readonly`. Two said that
 dated one is written: the line in `specdesk schema` names the kind of each value now, and the route
 that shows a written email. The brief names what is wanted, so it does not show that a model thinks
 of `emails` in a long brief; the training build checks that now. Three runs are few.
+
+## 2026-12-25 — counts of linked records (faz-28/02b)
+
+New since the last run: `count` and `sum` on fields, with a limit on a formula of them. New task: `seats-left`
+(seats taken and left, income, no confirmation too many). Same prompts and token measure as phase 26, limit
+14 calls. File: `2026-12-25-haiku-subagent-counts.jsonl`, rounds 1–3 with the first wording, 4–6 with the second.
+
+| Haiku, task `seats-left` | calls / errors / tokens | hooks written |
+| --- | --- | --- |
+| first wording | pass 14 / 6 / 24.4k, pass 14 / 4 / 21.0k, FAIL 9 / 3 / 14.3k | 1, 1, 1 |
+| second wording | pass 12 / 2 / 16.4k, pass 9 / 4 / 15.2k, pass 7 / 3 / 15.5k | 0, 0, 0 |
+
+The one that failed read only `schema workflow`, which did not name counts, and wrote a hook with a mistake in
+it. The two others used the counts, but wrote a hook beside them against two confirmations at once. The
+reference says now that the limit holds for two at once, and the workflow and hook topics name counts. The
+errors left are a role and a currency that app.yaml did not have yet. Three runs each are few.

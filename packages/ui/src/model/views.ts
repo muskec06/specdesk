@@ -906,7 +906,9 @@ export function formView(
           ? extra.prefill[f.name]
           : def.workflow?.field === f.name
             ? def.workflow.initial // what the server stores on insert (faz-9/08b)
-            : defaultValue(f, now, def.timezone);
+            : f.rollup
+              ? 0 // nothing links to a new record yet (D-279)
+              : defaultValue(f, now, def.timezone);
 
   // Live computed values (D-066) while creating or editing: the server stores the same.
   const editing = !doc || (extra.values !== undefined && Object.keys(extra.values).length > 0);
@@ -954,7 +956,7 @@ export function formView(
       const { badges, tone } = objectCell(def, f, value, fmt);
       if (badges) ff.badges = badges;
       if (tone) ff.tone = tone;
-      if (f.computed !== undefined) ff.computed = true;
+      if (f.computed !== undefined || f.rollup) ff.computed = true;
       const err = issueAt(`${object}.${f.name}`);
       if (err) ff.error = err;
       if (f.options)

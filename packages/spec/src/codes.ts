@@ -144,6 +144,12 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has a main currency, set in app.yaml. Records may have their own (object key currency); sums then convert with the app's rates, without a hook.\nExample: 'currency: TRY'",
   },
+  SD055: {
+    title: 'count or sum cannot work',
+    hint: 'count: <object> on an int, sum: <object>.<field>; where: <filter>; via: <its link here>',
+    explain:
+      "A field can count the records of another object that link here, or sum one of their number fields. The platform keeps the value right and nobody types it, so it takes no default, formula or write roles. It is stored: where has no $user, $now or $today, and it does not count over another count. With several links here, via names one. A limit goes on a formula: min on it refuses the record that would break it.\nExample: 'seats_taken: { type: int, count: booking, where: status=confirmed }' and 'seats_left: { type: int, computed: seats - seats_taken, min: 0 }'",
+  },
   SD054: {
     title: 'email cannot work',
     hint: 'emails: {<name>: {on: create|<transition>, to: <email field>, subject, text, print: <print view>}}',

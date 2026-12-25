@@ -95,16 +95,20 @@ try {
     });
   /** Tab until the wanted element has the focus; every stop must be in sight. */
   const tabTo = async (want, what, max = 80) => {
+    const stops = [];
     for (let i = 0; i < max; i++) {
       await page.keyboard.press('Tab');
       const f = await focused();
       if (f.tag === 'body') continue;
       const name = `${f.tag} "${f.label || f.name}"`;
+      stops.push(name);
       if (!f.seen) problems.push(`keyboard: ${name} has the focus out of sight (${what})`);
       if (!f.drawn) problems.push(`keyboard: ${name} does not show the focus (${what})`);
       if (want(f)) return f;
     }
-    throw new Error(`access: ${what} cannot be reached with Tab`);
+    throw new Error(
+      `access: ${what} cannot be reached with Tab on ${page.url()}: ${stops.slice(-40).join(', ')}`,
+    );
   };
   step('sign in and change a record with the keyboard only');
   await page.goto(base);
@@ -129,6 +133,7 @@ try {
   );
   await tabTo((f) => f.tag === 'tr', 'the row of the found record');
   await page.keyboard.press('Enter');
+  await page.waitForURL(/\/supplier\/[0-9a-f-]{36}/, { timeout: 10_000 });
   await page.getByLabel('Phone').waitFor();
   await tabTo((f) => f.label === 'Phone', 'the phone field');
   await page.keyboard.press('Control+A');

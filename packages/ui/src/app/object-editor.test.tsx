@@ -28,6 +28,8 @@ import {
   settingOps,
   optionListOps,
   renameOptionOps,
+  countable,
+  countOps,
   fetchable,
 } from '../model/object-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
@@ -202,6 +204,24 @@ describe('object editor settings model', () => {
     expect(fetchable(via[1]!, via, model.objects)).toEqual(
       expect.arrayContaining(['item.item_code', 'item.default_supplier.supplier_name']),
     );
+    // What a field can count or sum of the records that link here (D-279).
+    const item = model.objects.find((o) => o.name === 'item')!;
+    const counted = countable(row('last_price'), 'supplier', model.objects);
+    expect(counted.count).toContain('item');
+    expect(counted.sum).toContain('item.last_price');
+    expect(countable(row('last_price'), 'item', [item]).sum).toEqual([]);
+    const seats = objectFields('fields: { n: { type: int, count: a, via: b, where: c=1 } }')
+      .rows[0]!;
+    expect(countOps(seats, 'sum', 'x.y')).toEqual([
+      { at: 'fields.n.sum', set: 'x.y' },
+      { at: 'fields.n.count', remove: true },
+      { at: 'fields.n.via', remove: true },
+      { at: 'fields.n.where', remove: true },
+    ]);
+    expect(countOps(seats, 'sum', 'a.y').map((o) => o.at)).toEqual([
+      'fields.n.sum',
+      'fields.n.count',
+    ]);
     expect(settingOps(row('item_code'), 'max_length', '60')).toEqual([
       { at: 'fields.item_code.max_length', set: 60 },
     ]);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { studioName } from '../model/studio-names.js';
 import { CARD, HEAD, NAME, RowButton, STACK } from './studio-parts.js';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { cn } from '../cn.js';
 import { Button, IconButton } from '../components/button.js';
 import { Icon } from '../components/icon.js';
@@ -42,6 +42,8 @@ import {
   optionValue,
   renameOptionOps,
   savedNames,
+  countable,
+  countOps,
   fetchable,
   settingsOf,
   wasSaved,
@@ -285,6 +287,7 @@ export function ObjectEditor({
           <h3 className="text-sm font-semibold">{t('studio.fields', lang)}</h3>
           <FieldsTable
             rows={rows}
+            object={extend ?? path.replace(/^.*\/|\.ya?ml$/g, '')}
             version={d.version}
             saved={saved}
             targets={targets}
@@ -321,6 +324,7 @@ export function ObjectEditor({
 function FieldsTable({
   rows,
   outer = [],
+  object,
   table,
   version,
   saved,
@@ -332,6 +336,7 @@ function FieldsTable({
   rows: FieldRow[];
   /** Fields of the record a child table is in. */
   outer?: FieldRow[];
+  object: string;
   table?: FieldRow;
   version: string;
   /** Fields and options in the saved file (`savedNames`): renaming a field keeps its data. */
@@ -387,6 +392,7 @@ function FieldsTable({
               key={`${r.name}/${version}`}
               row={r}
               siblings={siblings}
+              object={object}
               targets={targets}
               savedOptions={r.optionItems
                 .map(optionValue)
@@ -405,6 +411,7 @@ function FieldsTable({
                   <FieldsTable
                     rows={r.children}
                     outer={rows}
+                    object={object}
                     table={r}
                     version={version}
                     saved={saved}
@@ -697,6 +704,7 @@ function DefaultValue({
 function FieldLine({
   row,
   siblings,
+  object,
   targets,
   savedOptions,
   open,
@@ -709,6 +717,8 @@ function FieldLine({
   row: FieldRow;
   /** Fields a link filter can refer to: of the row, then of the record. */
   siblings: FieldRow[];
+  /** The object of the file. */
+  object: string;
   /** Objects a link may point at. */
   targets: string[];
   /** Options of the field in the saved file. */
@@ -744,13 +754,20 @@ function FieldLine({
   const to = row.settings['to'];
   const linked = model.objects.find((o) => o.name === to);
   const target = linked ? condFields(modelRows(linked, lang), lang) : [];
+  // Counts and sums of the records that link here; only where there are some.
+  const over = countable(row, object, model.objects);
+  const counted = over.counted ? condFields(modelRows(over.counted, lang), lang) : [];
   // The link filter has its own editor where the linked object is known; users take none.
   const shownSettings = settingsOf(row.type, row.ref !== row.name).filter(
     (k) =>
       !['options', 'read', 'write', 'accept', 'sample'].includes(k) &&
+      (!(k === 'count' || k === 'sum') || over[k].length || row.settings[k]) &&
+      (k !== 'via' || over.via.length > 1 || row.settings[k]) &&
+      (k !== 'where' || (row.settings[k] && !counted.length)) &&
       (k !== 'currency' || model.app.currencies || row.settings[k]) &&
       (k !== 'filter' || !(target.length || (to === 'user' && !row.settings['filter']))),
   );
+  const lastOver = shownSettings.filter((k) => k === 'count' || k === 'sum' || k === 'via').at(-1);
   const types: string[] = FIELD_TYPES.includes(row.type as (typeof FIELD_TYPES)[number])
     ? [...FIELD_TYPES]
     : [row.type, ...FIELD_TYPES];
@@ -855,70 +872,93 @@ function FieldLine({
                 />
               ) : null}
               {shownSettings.map((k) => (
-                <label key={k} className={STACK}>
-                  {t(`studio.set.${k}` as MessageKey, lang)}
-                  {FLAG_SETTINGS.has(k) ? (
-                    <NativeSelect
-                      aria-label={setting(k)}
-                      value={row.settings[k] ?? ''}
-                      onChange={(e) => onOps(settingOps(row, k, e.target.value))}
-                    >
-                      <option value="">—</option>
-                      <option value="true">{t('value.yes', lang)}</option>
-                      <option value="false">{t('value.no', lang)}</option>
-                    </NativeSelect>
-                  ) : k === 'currency' ? (
-                    <Choice
-                      name={setting(k)}
-                      value={row.settings[k] ?? ''}
-                      options={['app']}
-                      empty={t('studio.set.ofRecord', lang)}
-                      show={() => t('studio.set.ofApp', lang)}
-                      onChange={(v) => onOps(settingOps(row, k, v))}
+                <Fragment key={k}>
+                  <label className={STACK}>
+                    {t(`studio.set.${k}` as MessageKey, lang)}
+                    {FLAG_SETTINGS.has(k) ? (
+                      <NativeSelect
+                        aria-label={setting(k)}
+                        value={row.settings[k] ?? ''}
+                        onChange={(e) => onOps(settingOps(row, k, e.target.value))}
+                      >
+                        <option value="">—</option>
+                        <option value="true">{t('value.yes', lang)}</option>
+                        <option value="false">{t('value.no', lang)}</option>
+                      </NativeSelect>
+                    ) : k === 'currency' ? (
+                      <Choice
+                        name={setting(k)}
+                        value={row.settings[k] ?? ''}
+                        options={['app']}
+                        empty={t('studio.set.ofRecord', lang)}
+                        show={() => t('studio.set.ofApp', lang)}
+                        onChange={(v) => onOps(settingOps(row, k, v))}
+                      />
+                    ) : k === 'count' || k === 'sum' || k === 'via' ? (
+                      <Choice
+                        name={setting(k)}
+                        value={row.settings[k] ?? ''}
+                        options={over[k]}
+                        {...(k === 'count' ? { show: objectName } : {})}
+                        empty="—"
+                        onChange={(v) =>
+                          onOps(k === 'via' ? settingOps(row, k, v) : countOps(row, k, v))
+                        }
+                      />
+                    ) : k === 'fetch' || k === 'widget' ? (
+                      <Choice
+                        name={setting(k)}
+                        value={row.settings[k] ?? ''}
+                        options={
+                          k === 'fetch'
+                            ? fetchable(row, siblings, model.objects)
+                            : (model.components ?? []).filter((c) => c.view).map((c) => c.name)
+                        }
+                        empty="—"
+                        onChange={(v) => onOps(settingOps(row, k, v))}
+                      />
+                    ) : k === 'format' || k === 'to' ? (
+                      <NativeSelect
+                        aria-label={setting(k)}
+                        value={row.settings[k] ?? ''}
+                        onChange={(e) => onOps(settingOps(row, k, e.target.value))}
+                      >
+                        <option value="">—</option>
+                        {[
+                          ...new Set([
+                            ...(k === 'to' ? targets : TEXT_FORMATS),
+                            row.settings[k] ?? '',
+                          ]),
+                        ]
+                          .filter(Boolean)
+                          .map((x) => (
+                            <option key={x} value={x}>
+                              {k === 'to' ? objectName(x) : studioName('type', x, lang)}
+                            </option>
+                          ))}
+                      </NativeSelect>
+                    ) : (
+                      <Input
+                        aria-label={setting(k)}
+                        data-text={FIELD_TEXT_FORMS[k]}
+                        defaultValue={row.settings[k] ?? ''}
+                        placeholder={PLACEHOLDERS[k] ?? ''}
+                        onBlur={(e) => onOps(settingOps(row, k, e.target.value))}
+                        className={WIDE.has(k) ? 'w-64' : 'w-28'}
+                      />
+                    )}
+                  </label>
+                  {k === lastOver && counted.length ? (
+                    <ConditionEditor
+                      label={t('studio.set.where', lang)}
+                      name={setting('where')}
+                      value={row.settings['where'] ?? ''}
+                      fields={counted}
+                      placeholder="status=confirmed"
+                      onChange={(v) => onOps(settingOps(row, 'where', v))}
                     />
-                  ) : k === 'fetch' || k === 'widget' ? (
-                    <Choice
-                      name={setting(k)}
-                      value={row.settings[k] ?? ''}
-                      options={
-                        k === 'fetch'
-                          ? fetchable(row, siblings, model.objects)
-                          : (model.components ?? []).filter((c) => c.view).map((c) => c.name)
-                      }
-                      empty="—"
-                      onChange={(v) => onOps(settingOps(row, k, v))}
-                    />
-                  ) : k === 'format' || k === 'to' ? (
-                    <NativeSelect
-                      aria-label={setting(k)}
-                      value={row.settings[k] ?? ''}
-                      onChange={(e) => onOps(settingOps(row, k, e.target.value))}
-                    >
-                      <option value="">—</option>
-                      {[
-                        ...new Set([
-                          ...(k === 'to' ? targets : TEXT_FORMATS),
-                          row.settings[k] ?? '',
-                        ]),
-                      ]
-                        .filter(Boolean)
-                        .map((x) => (
-                          <option key={x} value={x}>
-                            {k === 'to' ? objectName(x) : studioName('type', x, lang)}
-                          </option>
-                        ))}
-                    </NativeSelect>
-                  ) : (
-                    <Input
-                      aria-label={setting(k)}
-                      data-text={FIELD_TEXT_FORMS[k]}
-                      defaultValue={row.settings[k] ?? ''}
-                      placeholder={PLACEHOLDERS[k] ?? ''}
-                      onBlur={(e) => onOps(settingOps(row, k, e.target.value))}
-                      className={WIDE.has(k) ? 'w-64' : 'w-28'}
-                    />
-                  )}
-                </label>
+                  ) : null}
+                </Fragment>
               ))}
               {row.renamedFrom ? (
                 <p className="text-muted">

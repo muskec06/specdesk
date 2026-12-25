@@ -49,6 +49,7 @@ import {
   type FilterOp,
 } from './filter.js';
 import { linkedFields, walkFields, walkPath } from './linked.js';
+import { countBehind, isRollup, rollupInput, rollupParts, type Rollup } from './rollup.js';
 import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkNotify, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
@@ -429,7 +430,7 @@ function checkLinkFilter(
     const d = from.def as FieldInput & { to?: string; fetch?: string; computed?: string };
     const to = name === 'id' ? def.to : f.to;
     if (from === link) bad(`'${refName}' is the link itself`, 'refer to another field');
-    else if (d.computed !== undefined || d.fetch !== undefined)
+    else if (d.computed !== undefined || d.fetch !== undefined || isRollup(from))
       bad(
         `'${refName}' is ${d.fetch === undefined ? 'computed' : 'fetched'} on save`,
         'refer to a field the user fills',
@@ -621,6 +622,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     checkReminders(o, fieldMap.get(o.def.object)!);
     checkKeep(o, fieldMap.get(o.def.object)!);
     checkFetch(o, byName);
+    checkRollups(o, byName, fieldMap);
     if (o.def.naming !== undefined) checkNaming(o);
     const title = o.def.title_field;
     const titleRaw = title === undefined ? undefined : o.def.fields[title];
@@ -791,6 +793,98 @@ function checkFetch(o: ParsedObject, byName: Map<string, ParsedObject>): void {
     }
   };
   scan(o.fields);
+}
+
+/** SD055: `count: <object>` and `sum: <object>.<field>` (D-279). */
+function checkRollups(
+  o: ParsedObject,
+  byName: Map<string, ParsedObject>,
+  all: ReturnType<typeof objectFields>,
+): void {
+  const self = o.def.object;
+  for (const f of [...o.fields, ...o.fields.flatMap((x) => x.children)]) {
+    const d = rollupInput(f) as ReturnType<typeof rollupInput> & Record<string, unknown>;
+    const key = d.sum === undefined ? 'count' : 'sum';
+    const bad = (at: string, msg: string, hint?: string) =>
+      (f.src ?? o.src).diag('SD055', [...f.path, at], msg, { hint });
+    if (!isRollup(f)) {
+      for (const k of ['via', 'where'])
+        if (d[k] !== undefined) bad(k, `'${k}' goes with count or sum`);
+      continue;
+    }
+    if (!o.fields.includes(f)) {
+      bad(key, `a table row has no records that link to it`, `put '${f.name}' on ${self}`);
+      continue;
+    }
+    if (d.count !== undefined && d.sum !== undefined) {
+      bad('count', `'${f.name}' counts and sums`, 'make two fields');
+      continue;
+    }
+    for (const k of ['computed', 'fetch', 'default', 'required', 'unique', 'write'])
+      if (d[k] !== undefined && d[k] !== false)
+        bad(k, `'${f.name}' is always worked out from ${key}`, `remove ${k}`);
+    const { object, field, fields, links, link } = rollupParts(
+      f,
+      self,
+      (n) => byName.get(n)?.fields ?? [],
+    );
+    if (!byName.has(object)) {
+      bad(key, `object '${object}' not found`, didYouMean(object, [...byName.keys()]));
+      continue;
+    }
+    if (!links.length) {
+      bad(
+        key,
+        `${object} has no link field to ${self}`,
+        `give it one: { type: link, to: ${self} }`,
+      );
+      continue;
+    }
+    if (link === undefined || !links.includes(link)) {
+      bad(
+        d.via === undefined ? key : 'via',
+        d.via === undefined
+          ? `${object} links to ${self} more than once`
+          : `'${d.via}' is not a link of ${object} to ${self}`,
+        `via: ${links.join(' | ')}`,
+      );
+      continue;
+    }
+    /** One step only: a count that follows another one would have to go round. */
+    const follows = (name: string, at: string) => {
+      const count = countBehind(fields, name);
+      if (count === undefined) return;
+      const what =
+        count === name ? `counts records itself` : `is computed from the count '${count}'`;
+      bad(at, `${object}.${name} ${what}`, 'count or sum a field the record has by itself');
+    };
+    if (field !== undefined) {
+      const from = fields.find((x) => x.name === field);
+      const fit = d.type === 'decimal' ? ['decimal', 'int'] : [d.type];
+      if (!from || !fit.includes(from.def.type))
+        bad(
+          'sum',
+          from
+            ? `${object}.${field} is ${from.def.type}, '${f.name}' is ${d.type}`
+            : `'${field}' is not a field of ${object}`,
+          from
+            ? undefined
+            : didYouMean(
+                field,
+                fields.filter((x) => fit.includes(x.def.type)).map((x) => x.name),
+              ),
+        );
+      else follows(field, 'sum');
+    }
+    if (d.where !== undefined) {
+      const src = f.src ?? o.src;
+      const at = [...f.path, 'where'];
+      if (/\$(user|now|today)\b/.test(d.where))
+        bad('where', 'the value is stored: it cannot depend on who looks or when');
+      else checkRowRule(src, at, d.where, all.get(object)!);
+      for (const t of filterTerms(d.where)) if (t.key !== undefined) follows(t.field, 'where');
+    }
+  }
 }
 
 const HOOK_FILE = /(?:^|[\\/])hooks[\\/]([A-Za-z0-9_]+)\.ts$/;
@@ -1242,6 +1336,25 @@ function checkCurrencies(app: { src: SourceFile; def: AppInput }, objects: Parse
       bad(o.src, ['currency', 'date'], `'${cur.date}' is not a date field`);
   }
 
+  // Amounts in several currencies are no sum.
+  for (const o of objects)
+    for (const f of o.fields) {
+      const sum = f.def.type === 'money' ? rollupInput(f).sum : undefined;
+      if (sum === undefined) continue;
+      const [name, field] = sum.split('.');
+      const from = objects.find((x) => x.def.object === name);
+      const theirs = from?.fields.find((x) => x.name === field);
+      const mixed = (x: ParsedObject | undefined, y: ParsedField | undefined) =>
+        y?.def.type === 'money' && y.def.currency !== 'app' && x?.def.currency !== undefined;
+      if (mixed(o, f) || mixed(from, theirs))
+        bad(
+          f.src ?? o.src,
+          [...f.path, 'sum'],
+          `'${f.name}' may add amounts in several currencies`,
+          'sum amounts of the app currency (currency: app), or use a report: it converts',
+        );
+    }
+
   // A copied amount keeps its number, so both ends must be in one currency.
   const holds = (o: ParsedObject, f: ParsedField | undefined) =>
     f?.def.type === 'money' && f.def.currency !== 'app' ? o.def.currency?.field : undefined;
@@ -1329,20 +1442,35 @@ const FIELD_KEYS = [
   'sample',
 ] as const;
 
-function canonicalField(f: ParsedField, currency?: string): Field {
+function rollupIn(f: ParsedField, self: string, objects: ParsedObject[]): Rollup | undefined {
+  if (!isRollup(f)) return undefined;
+  const of = (n: string) => objects.find((x) => x.def.object === n)?.fields ?? [];
+  const { object, field, link } = rollupParts(f, self, of);
+  const { where } = rollupInput(f);
+  if (link === undefined) return undefined;
+  return {
+    object,
+    link,
+    ...(field === undefined ? {} : { field }),
+    ...(where === undefined ? {} : { where }),
+  };
+}
+
+function canonicalField(f: ParsedField, currency?: string, rollup?: Rollup): Field {
   const d = f.def as Record<string, unknown> & FieldInput;
   const out: Field = {
     name: f.name,
     type: d.type,
     label: i18n(d.label, f.name),
     required: d.required ?? false,
-    readonly: d.readonly ?? false,
+    readonly: d.readonly ?? rollup !== undefined,
     hidden: d.hidden ?? false,
     unique: 'unique' in d && d.unique === true,
     index: 'index' in d && d.index === true,
   };
   const target = out as unknown as Record<string, unknown>;
   for (const k of FIELD_KEYS) if (d[k] !== undefined) target[k] = d[k];
+  if (rollup) Object.assign(out, { readonly: true, rollup });
   if (d.personal === true) out.personal = true;
   if (d.type === 'money' && currency !== undefined && d.currency !== 'app')
     out.currency_field = currency;
@@ -1385,7 +1513,9 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
         name: o.def.object,
         ...(o.pkg !== undefined ? { package: o.pkg } : {}),
         label: i18n(o.def.label, o.def.object),
-        fields: o.fields.map((f) => canonicalField(f, o.def.currency?.field)),
+        fields: o.fields.map((f) =>
+          canonicalField(f, o.def.currency?.field, rollupIn(f, o.def.object, objects)),
+        ),
         permissions,
       };
       if (o.def.description !== undefined) def.description = o.def.description;

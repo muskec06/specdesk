@@ -4,7 +4,7 @@ import { ensurePlatformSchema } from '../platform/schema.js';
 import type { Db } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
 import type { SpecModel } from '@specdesk/spec';
-import { recomputeObject } from './recompute.js';
+import { LimitError, recomputeObject } from './recompute.js';
 import { createSearchIndexes, dropSearchIndexes, type SearchIndexChange } from './search-index.js';
 import {
   diffSchemas,
@@ -110,7 +110,12 @@ export async function applyMigration(
         throw new MigrationError([
           { target: op.summary!, code: 'MG011', message: 'recomputing needs the spec model' },
         ]);
-      await recomputeObject(tx, opts.model, next, op.recompute);
+      try {
+        await recomputeObject(tx, opts.model, next, op.recompute);
+      } catch (e) {
+        if (!(e instanceof LimitError)) throw e;
+        throw new MigrationError([{ target: op.summary!, code: 'MG012', message: e.message }]);
+      }
     }
     await tx.query(sql`
       INSERT INTO sd_meta.schema_snapshot (schema_name, snapshot) VALUES (${next.schema}, ${snapshotOf(next)})

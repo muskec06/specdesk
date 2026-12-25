@@ -32,6 +32,9 @@ const COMMON = [
   'write',
 ];
 
+/** Said in a line of their own. */
+const ROLLUP = ['count', 'sum', 'via', 'where'];
+
 /** Keys of a strict object schema; required ones end with '*'. */
 function keys(schema: z.ZodObject, skip: readonly string[] = []): string {
   return Object.entries(schema.shape)
@@ -50,7 +53,7 @@ export const QUERY_SYNTAX =
 
 export function schemaSummary(): string {
   const types = FIELD_TYPES.map((t) => {
-    const extra = keys(FIELD_SCHEMAS[t], COMMON);
+    const extra = keys(FIELD_SCHEMAS[t], [...COMMON, ...ROLLUP]);
     return `  ${t}${extra ? `: ${extra}` : ''}`;
   });
   return [
@@ -80,6 +83,7 @@ export function schemaSummary(): string {
     'naming: tokens {YYYY} {YY} {MM} {DD} {####} {<field>}, e.g. "PO-{YYYY}-{####}"',
     `permissions: <role>: all | [${OPERATIONS.join(', ')}] | {ops, only: own, where: <filter>} (own: rows they created; where also over links: trainer.user=$user; both hide the other rows); roles from app.yaml if declared; a field's read, write: [roles] limit it further`,
     'links: to: <object> or user (tenant users); filter: <query on target> limits picks, v: also {<field of this record>}; fetch: <link>.<field> (or <link>.<link>.<field>) fills an empty value on save',
+    'count: <object> (int) or sum: <object>.<field> (int, decimal, money), where: <filter>, via: <its link, if several>: of the records that link here; left: {type: int, computed: seats - taken, min: 0} then refuses the save or transition that is one too many, also of two at once: no hook',
     'views (views/*.yaml) and workflow (state machine on a select): specdesk schema views|workflow',
     'hooks: {before_save|after_save|before_delete|after_delete|after_restore: name}: name in hooks/<object>.ts; ctx API: schema hooks',
     QUERY_SYNTAX,
@@ -126,6 +130,7 @@ export function workflowSummary(): string {
     '  expressions: as computed, plus $user (acting user id) and now()',
     '  notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped',
     '  send: <print view with send>: then opens its email, filled in, for a person to send; by itself: object emails {on: <transition>}',
+    '  no hook for a total or a limit over other records (seats, stock, budget): count or sum with min, see schema without a topic',
     '  hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition',
     'run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers; .../_amend {version, values?}',
     'app.yaml jobs: {<name>: {cron: "m h dom mon dow", hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant',
@@ -136,7 +141,7 @@ export function workflowSummary(): string {
 /** What a hook function can call: `specdesk schema hooks` (faz-17/04c1). */
 export function hooksSummary(): string {
   return [
-    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), emails to people outside (emails), computed, fetch; schema workflow: states, approval by several people (approvals), records locked in a state (locked), corrected copies (amend)',
+    'no hook or job for these, the platform does them (read schema without a topic first): sums over several currencies (app.yaml currencies, rates; object currency), records that come back (repeat: true), notices before or after a date (reminders), emails to people outside (emails), computed, fetch, totals of linked records and limits on them (count, sum, min); schema workflow: states, approval by several people (approvals), records locked in a state (locked), corrected copies (amend)',
     'object key hooks: {before_save|after_save|before_delete|after_delete|after_restore: <name> | [<names>]}; workflow transitions and app.yaml jobs: hook: <name>',
     "hooks/<object>.ts: import type { HookContext, HookDoc } from '@specdesk/core'",
     '  export function <name>(ctx: HookContext, doc: HookDoc, prev?: HookDoc): void | Promise<void>',

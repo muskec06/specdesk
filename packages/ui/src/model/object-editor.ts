@@ -19,13 +19,15 @@ export interface PatchOp {
   move?: number;
 }
 
+/** Of a field that counts or sums linked records (D-279), beside `count`. */
+const ROLLUP = ['sum', 'via', 'where'] as const;
 /** Type settings the editor shows, by field type; `computed` and `fetch` apply to all but table. */
 export const TYPE_SETTINGS: Record<string, readonly string[]> = {
   text: ['max_length', 'format', 'sample'],
   longtext: ['sample'],
-  int: ['min', 'max', 'gt', 'lt', 'sample'],
-  decimal: ['min', 'max', 'gt', 'lt', 'precision', 'scale', 'sample'],
-  money: ['min', 'max', 'gt', 'lt', 'currency', 'sample'],
+  int: ['count', ...ROLLUP, 'min', 'max', 'gt', 'lt', 'sample'],
+  decimal: [...ROLLUP, 'min', 'max', 'gt', 'lt', 'precision', 'scale', 'sample'],
+  money: [...ROLLUP, 'min', 'max', 'gt', 'lt', 'currency', 'sample'],
   select: ['options'],
   multiselect: ['options'],
   link: ['to', 'filter'],
@@ -46,6 +48,7 @@ export const FIELD_TEXT_FORMS: Record<string, string> = {
   naming: 'naming',
   // Only where the linked object is not known (faz-21/05).
   filter: 'condition',
+  where: 'condition',
 };
 /** Settings that are true or false. */
 export const FLAG_SETTINGS = new Set(['multiple', 'readonly', 'hidden', 'index', 'personal']);
@@ -59,7 +62,9 @@ export const hasColumn = (type: string, key: 'unique' | 'default'): boolean =>
 /** Settings keys of a field type, in display order. */
 export const settingsOf = (type: string, column = false): string[] =>
   // Components show top-level fields only.
-  allSettings(type).filter((k) => !(column && k === 'widget'));
+  allSettings(type).filter(
+    (k) => !(column && ['widget', 'count', 'sum', 'via', 'where'].includes(k)),
+  );
 const allSettings = (type: string): string[] =>
   type === 'table'
     ? [...SHOW_SETTINGS, ...ROLE_SETTINGS]
@@ -343,6 +348,47 @@ export function fetchable(row: FieldRow, siblings: FieldRow[], objects: ObjectDe
         ...(next ?? []).flatMap((f) => fits(f.to, `${l.name}.${f.name}`)),
       ];
     });
+}
+
+/** What a field of `object` can count or sum, and the links that lead here (D-279). */
+export function countable(
+  row: FieldRow,
+  object: string,
+  objects: ObjectDef[],
+): { count: string[]; sum: string[]; via: string[]; counted?: ObjectDef } {
+  const linksOf = (o: ObjectDef) => o.fields.filter((f) => f.type === 'link' && f.to === object);
+  const near = objects.filter((o) => linksOf(o).length);
+  const fits = row.type === 'decimal' ? ['decimal', 'int'] : [row.type];
+  const name = (row.settings['sum'] || row.settings['count'] || '').split('.')[0];
+  const counted = objects.find((o) => o.name === name);
+  return {
+    count: near.map((o) => o.name),
+    sum: near.flatMap((o) =>
+      o.fields
+        .filter(
+          (f) => fits.includes(f.type) && !f.rollup && !(o.name === object && f.name === row.name),
+        )
+        .map((f) => `${o.name}.${f.name}`),
+    ),
+    via: counted ? linksOf(counted).map((f) => f.name) : [],
+    ...(counted ? { counted } : {}),
+  };
+}
+
+/** Ops for `count` or `sum`: one goes instead of the other, and what belonged to the old one. */
+export function countOps(row: FieldRow, key: 'count' | 'sum', value: string): PatchOp[] {
+  const ops = settingOps(row, key, value);
+  if (!ops.length) return [];
+  const drop = (k: string): PatchOp[] =>
+    row.settings[k] ? [{ at: `${row.path}.${k}`, remove: true }] : [];
+  const other = key === 'count' ? 'sum' : 'count';
+  const old = (row.settings['sum'] || row.settings['count'] || '').split('.')[0];
+  const same = old === value.split('.')[0];
+  return [
+    ...ops,
+    ...(value ? drop(other) : []),
+    ...(same ? [] : [...drop('via'), ...drop('where')]),
+  ];
 }
 
 /** A default typed for the field's type: numbers and booleans stay numbers and booleans. */

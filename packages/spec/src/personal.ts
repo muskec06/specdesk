@@ -56,6 +56,9 @@ export function checkPersonalCopies(
         );
         if (from) warn(path, `'${f.name}' is computed from personal data ('${from}')`, hint);
       }
+      const { object = '', field: summed } = f.rollup ?? {};
+      if (summed !== undefined && marks.get(object)?.has(summed))
+        warn(path, `'${f.name}' sums personal data ('${object}.${summed}')`, hint);
       if (f.fetch !== undefined) {
         const { hops, field } = walkPath(
           f.fetch,

@@ -60,6 +60,7 @@ export {
 } from './schema.js';
 export { COMPANY_TEXT, SEND_REF, SEND_TO_MAX } from './company-text.js';
 export { walkPath, type LinkedField } from './linked.js';
+export { rollupsOf, rollupsOver, rollupText, type Rollup } from './rollup.js';
 export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';
 export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
 export { defaultValue } from './defaults.js';

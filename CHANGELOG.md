@@ -41,6 +41,8 @@ Phase 28 (fewer hooks):
 
 - `fetch` and the `where` of a role go over links: `fetch: session.course.price`, `where: trainer.user=$user`, up
   to two links far ([Permissions](docs/site/concepts.md#permissions)).
+- `count: booking` and `sum: booking.price` on a field, with `where`: of the records that link to this one, always
+  right; `min: 0` on a formula of it refuses the one too many ([Fields](docs/site/concepts.md#objects-and-fields)).
 
 Phase 27 (ready for 0.3):
 

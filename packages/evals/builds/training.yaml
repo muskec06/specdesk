@@ -40,7 +40,7 @@ accept:
   - file: objects/booking.yaml
     contains: ['personal: true', 'keep:', 'emails:', 'to: attendee_email']
   - file: objects/session.yaml
-    contains: ['reminders:', $user]
+    contains: ['reminders:', $user, 'count: booking']
   - file: app.yaml
     contains: ['forms:', 'role: website']
   - data:

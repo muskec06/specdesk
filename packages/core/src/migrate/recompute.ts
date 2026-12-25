@@ -3,12 +3,33 @@
  * Backfill of stored computed values (D-069): every row of an object, all tenants, in
  * batches of 500, inside the migration transaction. No version bump, no audit rows.
  */
-import { computeRows, computeTop, computePlan, type SpecModel } from '@specdesk/spec';
+import {
+  computeRows,
+  computeTop,
+  computePlan,
+  rollupsOf,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { ident, join, sql } from '../db/sql.js';
+import { brokenLimit, countsOf, nameOf } from '../data/rollups.js';
 import type { Db, Row } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
 
 const BATCH = 500;
+
+/** A record the new formula or count does not fit. */
+export class LimitError extends Error {
+  constructor(
+    def: ObjectDef,
+    row: Row,
+    { field, rule }: NonNullable<ReturnType<typeof brokenLimit>>,
+  ) {
+    super(
+      `${nameOf(def, row)}: '${field.name}' must be ${rule}; correct the record or the limit first`,
+    );
+  }
+}
 
 /** Recomputes the stored computed fields of one object; returns the rows updated. */
 export async function recomputeObject(
@@ -24,6 +45,7 @@ export async function recomputeObject(
   const plan = computePlan(def);
   const children = schema.tables.filter((t) => t.object === object && t.parent);
   const S = schema.schema;
+  const counted = rollupsOf(def).length > 0;
   let last: string | undefined;
   let n = 0;
   for (;;) {
@@ -33,6 +55,7 @@ export async function recomputeObject(
     if (!rows.length) break;
     last = rows[rows.length - 1]!['id'] as string;
     const ids = rows.map((r) => r['id'] as string);
+    const counts = counted ? await countsOf(tx, model, schema, def, ids) : undefined;
     const kids = new Map<string, Map<string, Row[]>>();
     for (const c of children) {
       const field = c.parent!.field;
@@ -55,11 +78,14 @@ export async function recomputeObject(
           );
       }
     }
-    if (plan.top.length)
+    if (plan.top.length || counts)
       for (const r of rows) {
-        const doc: Record<string, unknown> = { ...r };
+        const own = counts?.get(r['id'] as string);
+        const doc: Record<string, unknown> = { ...r, ...own };
         for (const [field, byParent] of kids) doc[field] = byParent.get(r['id'] as string) ?? [];
-        const values = computeTop(def, doc, now);
+        const values = { ...own, ...computeTop(def, doc, now) };
+        const broken = brokenLimit(def, values);
+        if (broken) throw new LimitError(def, r, broken);
         await tx.query(
           sql`UPDATE ${ident(S, main.name)} SET ${join(Object.entries(values).map(([k, v]) => sql`${ident(k)} = ${v ?? null}`))} WHERE id = ${r['id'] as string}`,
         );

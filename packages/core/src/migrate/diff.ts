@@ -40,6 +40,10 @@ export const MIGRATION_CODES = {
     title: 'migration statement failed',
     hint: 'fix the data or the spec, then plan again; nothing was changed',
   },
+  MG012: {
+    title: 'a record breaks the new limit',
+    hint: 'correct that record, or change min, max, gt or lt; nothing was changed',
+  },
   MG011: {
     title: 'recompute needs the spec',
     hint: 'apply with the spec model (specdesk db apply does); nothing was changed',

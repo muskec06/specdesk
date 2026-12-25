@@ -4,6 +4,7 @@
  * and can be restored; with `keep_deleted: <days>` in app.yaml a daily job removes the ones
  * deleted longer ago, with their files.
  */
+import { recount } from './rollups.js';
 import type { SpecModel } from '@specdesk/spec';
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
@@ -69,6 +70,18 @@ export async function purgeBatch(
     await tx.query(sql`DELETE FROM sd_core.proposals WHERE app = ${app} AND object = ${object}
       AND (record_id = ANY(${ids}::uuid[]) OR result_id = ANY(${ids}::uuid[]))`);
     await tx.query(sql`UPDATE sd_core.audit SET changes = '{}'::jsonb WHERE ${of}`);
+    // Those of the trash counted no more; a time of keeping takes others too (D-279).
+    for (const tenant of new Set(gone.map((r) => r.tenant_id)))
+      await recount(
+        tx,
+        model,
+        physicalOf(model),
+        tenant,
+        object,
+        gone
+          .filter((r) => r.tenant_id === tenant && r['deleted_at'] === null)
+          .map((before) => ({ before })),
+      );
     await o.after?.(tx, gone);
     return gone;
   });

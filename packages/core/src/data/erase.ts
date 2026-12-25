@@ -5,6 +5,7 @@
  * What repeats the values goes too: history, comments, emails, notifications, waiting messages,
  * proposals and files. A preview does the same work and takes it back, so its numbers are exact.
  */
+import { recount } from './rollups.js';
 import {
   personalFields,
   type Field,
@@ -354,6 +355,8 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
         // An open form must not write the name back; approvals given so far still count.
         const [after] = await tx.query<Doc>(sql`UPDATE ${table} SET version = version + 1,
           updated_at = now(), updated_by = ${userId} WHERE id = ${id} RETURNING *`);
+        if (after!['deleted_at'] === null)
+          await recount(tx, model, physicalOf(model), tenantId, object, [{ before, after }]);
         await tx.query(sql`UPDATE sd_core.approvals SET version = ${after!.version}
           WHERE ${of} AND version = ${before.version}`);
         if (after!['deleted_at'] === null) {
