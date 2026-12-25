@@ -24,6 +24,7 @@ const CASES: [string, string][] = [
   ['in-by-item', '/stock_move/views/stock_in_by_item'],
   ['places', '/warehouse/views/places'],
   ['balance', '/stock_move/views/stock_balance'],
+  ['move-studio', '/studio/object/stock_move'],
 ];
 
 describe('examples/inventory', () => {

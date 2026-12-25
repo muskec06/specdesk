@@ -26,7 +26,7 @@ import { RolePicks } from './role-picks.js';
 import { useApp } from './context.js';
 import { NewFields } from './new-fields.js';
 import { FormEditor } from './form-editor.js';
-import { FromSheet } from './from-sheet.js';
+import { lazyPage } from './lazy-page.js';
 import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor, PackageFields } from './object-editor.js';
 import { PageEditor } from './page-editor.js';
@@ -34,6 +34,8 @@ import { SourceEditor } from './source-editor.js';
 import { ThemeEditor } from './theme-editor.js';
 import { FirstViews, ViewEditor } from './view-editor.js';
 
+/** Only for people who bring sheets along. */
+const FromSheet = lazyPage(() => import('./from-sheet.js').then((m) => m.FromSheet));
 const KINDS: StudioKind[] = ['object', 'view', 'page', 'app'];
 
 /** Studio shell (D-091): objects, views and pages of the spec, and the check results. */

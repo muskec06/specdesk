@@ -54,6 +54,7 @@ import {
   remindersOf,
 } from '../model/object-editor.js';
 import { emailsOf, followEmails } from '../model/email-editor.js';
+import { followRules, rulesOf } from '../model/check-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { condFields, refFields } from '../model/conditions.js';
 import { Choice } from './choice.js';
@@ -65,6 +66,7 @@ import { NewFields, TEXT_FORMATS, useObjectNames, useTargets } from './new-field
 import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
 import { KeepEditor } from './keep-editor.js';
 import { EmailsEditor } from './emails-editor.js';
+import { ChecksEditor } from './checks-editor.js';
 import { RemindersEditor } from './reminders-editor.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
@@ -136,6 +138,8 @@ export function ObjectEditor({
   // Kept here: a line starts over with every change, its open settings should not close.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const targets = useTargets();
+  // Rules that went with their field, until the file is saved.
+  const [lost, setLost] = useState<{ tag: string; names: string[] }>({ tag: '', names: [] });
 
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
@@ -296,12 +300,28 @@ export function ObjectEditor({
             onOps={(ops) => {
               const text = d.text ?? '';
               const all = withTitle(head, ops, remindersOf(text), keepOf(text));
-              add(typeof all === 'string' ? all : [...all, ...followEmails(emailsOf(text), all)]);
+              if (typeof all === 'string') return add(all);
+              const rules = followRules(rulesOf(text), all);
+              const tag = d.file.data?.tag ?? '';
+              if (rules.lost.length)
+                setLost((x) => ({
+                  tag,
+                  names: [...(x.tag === tag ? x.names : []), ...rules.lost],
+                }));
+              add([...all, ...followEmails(emailsOf(text), all), ...rules.ops]);
             }}
           />
         </div>
       </section>
       {extend ? <PackageFields object={extend} skip={rows.map((r) => r.name)} /> : null}
+      {extend ? null : (
+        <ChecksEditor
+          d={d}
+          path={path}
+          fields={rows}
+          lost={d.file.data.tag === lost.tag ? lost.names : []}
+        />
+      )}
       <PermissionsEditor d={d} fields={every} />
       {extend ? null : <WorkflowEditor d={d} object={objectName} fields={rows} />}
       {extend ? null : <RemindersEditor d={d} fields={rows} />}

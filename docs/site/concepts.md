@@ -67,6 +67,9 @@ The form says it while somebody types; the API, imports, transitions, hooks and 
 - A day and a time compare by the day in the app's time zone.
 - A rule may read a field that not everybody may read. The server asks it for everybody, so the refusal tells
   them something about that value; its message is then not put at the hidden field.
+- The studio has them under "Rules between fields" of an object: two fields and a comparison to pick, or a formula.
+  It tells how many records of your organisation break a rule before you save it (it looks at the newest 20,000).
+  A rule follows a renamed field and goes with a deleted one.
 - For limits over other records use a count with `min`, for a value on its own `min`, `max` or `required`.
 
 A `multiselect` holds several of its `options` (`tags: { type: multiselect, options: [login, email] }`),

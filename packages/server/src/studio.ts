@@ -127,6 +127,12 @@ export interface StudioBackend {
   deleteObject(name: string): Promise<{ deleted: string[] }>;
   /** Migration plan of the files on disk against the database; unset without a database. */
   plan?(): Promise<StudioPlan>;
+  /** Records of `tenant` that break a rule of the object file with `ops` applied (faz-29/01b). */
+  broken?(
+    path: string,
+    ops: PatchOp[],
+    tenant: string,
+  ): Promise<{ check: string; count: number; example: string; more?: boolean }[]>;
   /** Applies the plan; destructive steps only with `allowDestructive` (D-097). */
   apply?(opts: { allowDestructive: boolean }): Promise<StudioPlan>;
 }
@@ -295,6 +301,14 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
     s.get('/_studio/plan', async () => {
       if (!b.plan) throw noDb();
       return { data: await b.plan() };
+    });
+    s.post('/_studio/broken', async (req) => {
+      if (!b.broken) throw noDb();
+      const bd = body(req);
+      const ops = bd['ops'] ?? [];
+      if (!Array.isArray(ops)) throw new ApiError('ops', 'AP001', "'ops' must be a list");
+      const path = str(bd, 'path');
+      return { data: await b.broken(path, ops as PatchOp[], req.ctx.tenantId).catch(asApi) };
     });
     s.post('/_studio/apply', async (req) => {
       if (!b.apply) throw noDb();

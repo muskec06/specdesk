@@ -34,6 +34,15 @@ export interface StudioPlan {
   summary: string;
 }
 
+/** Records of the organisation that break a rule between fields; `example` is the number of one. */
+export interface BrokenRule {
+  check: string;
+  count: number;
+  example: string;
+  /** At least so many: the newest records were looked at. */
+  more?: boolean;
+}
+
 export interface StudioFileText {
   path: string;
   text: string;

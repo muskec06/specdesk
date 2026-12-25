@@ -24,7 +24,7 @@ export interface StudioDraft {
   text: string | undefined;
   /** Check messages of this file for `text`. */
   diagnostics: StudioDiagnostic[];
-  /** Changes whenever `text` changes: key editors on it so inputs reset. */
+  /** Changes with `text`, not before it: key editors on it so inputs reset. */
   version: string;
   dryRun: StudioWriteResult | undefined;
   pendingCheck: boolean;
@@ -259,13 +259,22 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
   };
   /** Takes the file on disk; `keep` re-applies the unsaved edits on top of it. */
   const reload = async (keep: boolean) => {
-    if (!keep) setOps([]);
+    if (!keep) discard();
     setConflict(false);
     setNotice(null);
     await client.invalidateQueries({ queryKey: ['studio'] });
   };
 
-  const version = `${tag ?? ''}/${ops.length}`;
+  const text = dryRun?.text ?? file.data?.text;
+  // Boxes drawn before the new text is here would show the old one, and keep it (faz-29/01b).
+  const [drawn, setDrawn] = useState({ text, n: 0 });
+  if (drawn.text !== text) setDrawn({ text, n: drawn.n + 1 });
+  const version = `${path}/${drawn.n}`;
+  /** Also what is typed in a box and not in the text, such as an edit the server refused. */
+  const discard = () => {
+    setOps([]);
+    setDrawn((x) => ({ ...x, n: x.n + 1 }));
+  };
   useKeptFocus(version, preview.isFetching);
 
   const bar = (
@@ -287,7 +296,7 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
           </p>
         ) : null}
         <span className="flex-1" />
-        <Button variant="ghost" disabled={!ops.length || saving} onClick={() => setOps([])}>
+        <Button variant="ghost" disabled={!ops.length || saving} onClick={discard}>
           {t('studio.discard', lang)}
         </Button>
         <Button
@@ -321,8 +330,8 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
     file,
     ops,
     add,
-    discard: () => setOps([]),
-    text: dryRun?.text ?? file.data?.text,
+    discard,
+    text,
     diagnostics: dryRun ? dryRun.diagnostics.filter((d) => d.file === path) : checked,
     version,
     dryRun,

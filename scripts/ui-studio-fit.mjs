@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -29,6 +29,16 @@ const cli = (...args) =>
 mkdirSync(out, { recursive: true });
 // A copy: the studio can write.
 cpSync(process.argv[3] ?? 'examples/purchasing', app, { recursive: true });
+// The app has no rule between fields; the longest forms of one belong in the pictures.
+const order = join(app, 'objects', 'purchase_order.yaml');
+if (existsSync(order))
+  appendFileSync(
+    order,
+    `checks:
+  delivery_after_order: { must: delivery_date >= order_date, message: { en: The delivery cannot be before the order, tr: Teslimat siparişten önce olamaz } }
+  notes_when_dear: { must: grand_total < 100000 or notes != null, message: { en: Say why this order is so large, tr: Siparişin neden bu kadar büyük olduğunu yazın }, field: notes }
+`,
+  );
 cli('db', 'apply', app);
 const tenant = cli('admin', 'create-tenant', 'Workshop').split(' ')[1];
 cli('admin', 'create-user', 'olga@example.com', '--name', 'Olga Owner');

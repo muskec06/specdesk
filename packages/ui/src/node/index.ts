@@ -196,6 +196,7 @@ export {
   type TransitionEdit,
   type Workflow,
 } from '../model/access-editor.js';
+export { renderRules, rulesOf } from '../model/check-editor.js';
 export {
   BLOCK_KINDS,
   BLOCK_SETTINGS,

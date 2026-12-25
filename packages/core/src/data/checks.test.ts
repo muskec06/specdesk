@@ -4,6 +4,7 @@ import { loadSpec } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ident, sql } from '../db/sql.js';
 import { testDb } from '../db/testing.js';
+import { uuidv7 } from './uuid.js';
 import type { Db } from '../db/types.js';
 import { applyMigration, countBrokenChecks } from '../migrate/index.js';
 import { createPlatform } from '../platform/service.js';
@@ -107,6 +108,13 @@ describe('rules between fields', () => {
     expect(await countBrokenChecks(db, model, toPhysical(model))).toEqual([
       { object: 'session', check: 'end_after_start', count: 1, example: s.record_name },
     ]);
+    // The studio asks for one object and its own organisation, and for the newest records only.
+    const ask = (only: Parameters<typeof countBrokenChecks>[3]) =>
+      countBrokenChecks(db, model, toPhysical(model), only);
+    expect(await ask({ object: 'session', tenantId: ctx.tenantId, max: 20_000 })).toHaveLength(1);
+    expect(await ask({ tenantId: uuidv7() })).toEqual([]);
+    expect(await ask({ object: 'other' })).toEqual([]);
+    expect(await ask({ max: 1 })).toMatchObject([{ count: 1, more: true }]);
     expect(await issues(svc.update(ctx, 'session', s.id, { room: 'B', version: 1 }))).toBe('saved');
     expect(await issues(svc.update(ctx, 'session', s.id, { ends_at: at(6), version: 2 }))).toEqual([
       'session.ends_at DV029 Başlamadan bitemez',

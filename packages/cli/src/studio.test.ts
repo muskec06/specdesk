@@ -2,7 +2,15 @@
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { applyMigration, createPlatform, testDb, toPhysical, type Db } from '@specdesk/core';
+import {
+  applyMigration,
+  createPlatform,
+  createRecordService,
+  testDb,
+  toPhysical,
+  uuidv7,
+  type Db,
+} from '@specdesk/core';
 import { createServer } from '@specdesk/server';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
@@ -98,6 +106,52 @@ async function call(method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown,
   };
   return { status: r.statusCode, data: json.data, error: json.errors?.[0] };
 }
+
+it('counts the records that break a rule of the draft, of the own organisation (faz-29/01b)', async () => {
+  const model = (await loadSpecDir(APP)).model!;
+  const pf = createPlatform(db);
+  const svc = createRecordService(db, model);
+  const person = async (name: string) => {
+    const t = await pf.createTenant(name);
+    const u = await pf.createUser({ email: `${name}@rules.test` });
+    await pf.addMember(t.id, u.id, ['designer', 'buyer']);
+    const { token } = await pf.issueToken(t.id, u.id, { kind: 'session' });
+    return { ctx: { tenantId: t.id, userId: u.id, roles: ['designer', 'buyer'] }, token };
+  };
+  const [mine, theirs] = [await person('mine'), await person('theirs')];
+  for (const { ctx } of [mine, theirs, theirs])
+    await svc.insert(ctx, 'item', { item_code: `R-${uuidv7()}`, item_name: 'Bolt' });
+  const ops = [
+    {
+      at: 'checks',
+      set: { two_names: { must: 'item_code = item_name', message: 'Not the same' } },
+    },
+  ];
+  tokens['mine'] = mine.token;
+  tokens['theirs'] = theirs.token;
+  const studio = { backend: createStudioBackend(dir, { db }), role: 'designer' };
+  const served = await createServer({ db, model, studio });
+  onTestFinished(() => served.close());
+  const ask = async (as: string, more = ops as unknown[]) => {
+    const r = await served.inject({
+      method: 'POST',
+      url: '/api/v1/_studio/broken',
+      headers: { authorization: `Bearer ${tokens[as]}` },
+      payload: { path: 'objects/item.yaml', ops: more },
+    });
+    return { status: r.statusCode, data: r.json<{ data?: unknown }>().data };
+  };
+  expect((await ask('mine')).data).toMatchObject([{ check: 'two_names', count: 1 }]);
+  expect((await ask('theirs')).data).toMatchObject([{ check: 'two_names', count: 2 }]);
+  // A mistake in the rule: the check tells it, there is nothing to count.
+  const wrong = [{ at: 'checks', set: { x: { must: 'item_code >', message: 'x' } } }];
+  expect((await ask('mine', wrong)).data).toEqual([]);
+  expect((await ask('buyer')).status).toBe(403);
+  // Without a database there is nothing to count.
+  const body = { path: 'objects/item.yaml', ops };
+  expect((await call('POST', '/broken', body)).status).toBe(404);
+  expect(read('objects/item.yaml')).not.toContain('checks');
+});
 
 const read = (p: string) => readFileSync(join(dir, p), 'utf8');
 

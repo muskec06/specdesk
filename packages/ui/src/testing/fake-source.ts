@@ -77,6 +77,8 @@ export interface FakeOptions {
   sent?: (values: Record<string, unknown>, files: Record<string, File[]>, tenant?: string) => void;
   /** Migration plan the studio shows; apply turns it into the result and clears it. */
   studioPlan?: StudioPlan;
+  /** What the records say about the rules of a draft. */
+  studioBroken?: AppSource['studioBroken'];
   /** Model served after an apply (default: the same model). */
   appliedModel?: SpecModel;
   /** The language saved on the user (D-116). */
@@ -708,6 +710,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
           organisationLogoUrl: (tag: string) => `/logo/${tag}`,
         }
       : {}),
+    ...(o.studioBroken ? { studioBroken: o.studioBroken } : {}),
     ...(o.studioPlan
       ? {
           studioPlan: () => Promise.resolve(plan!),

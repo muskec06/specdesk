@@ -2,7 +2,13 @@
 import type { SheetObject, SheetSpec } from './sheet-objects.js';
 import type { Drafts } from './drafts.js';
 import type { PatchOp } from './object-editor.js';
-import type { StudioCheck, StudioFileText, StudioPlan, StudioWriteResult } from './studio.js';
+import type {
+  BrokenRule,
+  StudioCheck,
+  StudioFileText,
+  StudioPlan,
+  StudioWriteResult,
+} from './studio.js';
 import type {
   EmailRule,
   Field,
@@ -1095,6 +1101,8 @@ export interface AppSource extends DataSource {
   studioModel?(): Promise<SpecModel | null>;
   /** Migration plan of the spec files (GET /_studio/plan); 404 without a database. */
   studioPlan?(): Promise<StudioPlan>;
+  /** Records that break a rule of the patched object file (POST /_studio/broken, faz-29/01b). */
+  studioBroken?(path: string, ops: PatchOp[]): Promise<BrokenRule[]>;
   /** Migrate the database to the spec files (POST /_studio/apply). */
   studioApply?(allowDestructive: boolean): Promise<StudioPlan>;
   /** Spec files with their tags (GET /_studio/files). */
@@ -1775,6 +1783,9 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async studioPlan() {
       return (await call<{ data: StudioPlan }>('GET', '/_studio/plan')).data;
+    },
+    async studioBroken(path, ops) {
+      return (await call<{ data: BrokenRule[] }>('POST', '/_studio/broken', { path, ops })).data;
     },
     async studioApply(allowDestructive) {
       return (

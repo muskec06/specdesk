@@ -15,18 +15,25 @@ export interface BrokenCheck {
   object: string;
   check: string;
   count: number;
-  /** One of them, by its number. */
+  /** The newest of them, by its number. */
   example: string;
+  /** There can be more: only the newest `max` records were looked at. */
+  more?: boolean;
 }
 
-/** All tenants together; before a migration a column that is still to come counts as empty. */
+/**
+ * All tenants together, or one; before a migration a column that is still to come counts as empty
+ * and a renamed one is read under its old name.
+ */
 export async function countBrokenChecks(
   db: Db,
   model: SpecModel,
   schema: PhysicalSchema,
+  only: { object?: string; tenantId?: string; max?: number } = {},
 ): Promise<BrokenCheck[]> {
   const out: BrokenCheck[] = [];
   for (const object of model.objects) {
+    if (only.object && object.name !== only.object) continue;
     const checks = (object.checks ?? []).filter((c) => !timed(c.must));
     const main = schema.tables.find((t) => t.object === object.name && !t.parent);
     if (!checks.length || !main) continue;
@@ -43,13 +50,20 @@ export async function countBrokenChecks(
     const def = { ...object, checks };
     const found = new Map<string, BrokenCheck>();
     let last: string | undefined;
+    let seen = 0;
+    let more = false;
     for (;;) {
+      if (only.max !== undefined && seen >= only.max) {
+        more = true;
+        break;
+      }
       const rows = await db.query(
         sql`SELECT * FROM ${ident(schema.schema, main.name)} WHERE deleted_at IS NULL${
-          last ? sql` AND id > ${last}` : sql``
-        } ORDER BY id LIMIT ${BATCH}`,
+          only.tenantId ? sql` AND tenant_id = ${only.tenantId}` : sql``
+        }${last ? sql` AND id < ${last}` : sql``} ORDER BY id DESC LIMIT ${BATCH}`,
       );
       if (!rows.length) break;
+      seen += rows.length;
       last = rows.at(-1)!['id'] as string;
       const byId = new Map<string, Row>(rows.map((r) => [r['id'] as string, { ...r }]));
       for (const c of children) {
@@ -60,6 +74,13 @@ export async function countBrokenChecks(
         ))
           (byId.get(r['parent_id'] as string)![c.parent!.field] as Row[]).push(r);
       }
+      for (const t of [main, ...children])
+        for (const c of t.columns) {
+          if (!c.renamedFrom) continue;
+          const at = t.parent?.field;
+          for (const r of byId.values())
+            for (const x of at ? (r[at] as Row[]) : [r]) x[c.name] ??= x[c.renamedFrom];
+        }
       for (const r of byId.values())
         for (const c of brokenChecks(def, r, undefined, new Date())) {
           const one = found.get(c.name);
@@ -73,7 +94,7 @@ export async function countBrokenChecks(
             });
         }
     }
-    out.push(...found.values());
+    out.push(...[...found.values()].map((x) => (more ? { ...x, more } : x)));
   }
   return out;
 }

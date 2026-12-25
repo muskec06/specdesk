@@ -88,7 +88,9 @@ import {
   type ViewOptions,
   objectFields,
   renderObjectFields,
+  renderRules,
   renderStudio,
+  rulesOf,
   studioModel,
   hiddenOf,
   menuChoices,
@@ -240,6 +242,7 @@ export async function renderCommand(
       out.push(error ?? renderObjectFields(rows));
       if (!error)
         out.push(
+          ...[renderRules(rulesOf(src), lang)].filter(Boolean),
           renderAccess(permissionRows(src, model.app.roles, own), workflowOf(src, lang, own)),
         );
     }

@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APP_SETTINGS, APP_TEXT_FORMS, COMPANY_SETTINGS } from '../model/app-editor.js';
 import { EMAIL_SETTINGS } from '../model/email-editor.js';
+import { RULE_SETTINGS } from '../model/check-editor.js';
 import { FORM_TEXTS } from '../model/form-editor.js';
 import {
   FIELD_TEXT_FORMS,
@@ -86,8 +87,10 @@ const EDITED = new Set([
     'reminders',
     'keep',
     'emails',
+    'checks',
   ]),
   ...under('object.keep', KEEP_SETTINGS),
+  ...under('object.checks', RULE_SETTINGS),
   ...under('object.emails', EMAIL_SETTINGS),
   ...under('object.reminders', REMINDER_SETTINGS),
   ...under('object.reminders.notify', ['to', 'title']),
@@ -180,9 +183,7 @@ const YAML_ONLY: Record<string, string> = {
 };
 
 /** Gets an editor in the step named here. */
-const PLANNED: Record<string, string> = {
-  'object.checks': 'faz-29/01b',
-};
+const PLANNED: Record<string, string> = {};
 
 const covers = (list: Record<string, string>, key: string) =>
   Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));
@@ -248,6 +249,8 @@ const PLAIN_INPUTS: Record<string, number> = {
   'page-editor.tsx': 5,
   'keep-editor.tsx': 1,
   'reminders-editor.tsx': 1,
+  // The name of a rule and its message.
+  'checks-editor.tsx': 2,
   'studio.tsx': 2,
   'view-editor.tsx': 7,
   'view-forms.tsx': 2,

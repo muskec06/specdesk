@@ -35,6 +35,9 @@ Phase 29 (values that stay right):
 
 - Rules between fields: `checks: { end_after_start: { must: ends_at >= starts_at, message: … } }` in an object file. The
   form says it while typing, every way into the data asks it (DV029), `db plan` counts the old records that break it.
+- The studio makes and changes them, with the number of records that break a rule before it is saved.
+- Fixed: a text box of the studio showed its old value again after an edit, until the next one. What was saved was
+  right.
 - Formulas compare a day with a time by the day in the app's time zone, and two times by the moment, also when they
   are written differently (`08:00:00Z` and `08:00:00.000Z`).
 

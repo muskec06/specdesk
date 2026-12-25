@@ -1,0 +1,29 @@
+[studio inventory] object stock_move
+objects: contact [contacts@1.0.0, extend], item, stock_move, warehouse
+views: contact, item, stock_move, warehouse
+pages: overview
+app: settings, menu, theme, forms
+file: objects/stock_move.yaml
+check: ok inventory: 4 objects, 24 fields, 5 views, 1 page
+fields:
+  date: date required default=today
+  kind: select required options=receipt|issue|transfer
+  from_warehouse: link to=warehouse
+  to_warehouse: link to=warehouse
+  supplier: link to=contact
+  note: longtext sample=Weekly delivery.|For production line 2.|Moved to free up space.
+  status: select options=draft|submitted|done readonly=true
+  lines: table
+    item: link required to=item
+    quantity: decimal required gt=0 sample=10|200|4|25|60|12
+  total_qty: decimal computed=sum(lines.quantity) readonly=true
+rules:
+  destination: kind = 'issue' or to_warehouse != null at to_warehouse — A receipt or transfer needs a destination warehouse.
+  source: kind = 'receipt' or from_warehouse != null at from_warehouse — An issue or transfer needs a source warehouse.
+  two_places: kind != 'transfer' or from_warehouse != to_warehouse at to_warehouse — Source and destination must differ.
+permissions:
+  storekeeper: read, create, update
+  manager: all
+workflow on status (initial draft; final done):
+  submit: draft -> submitted [storekeeper, manager] notify manager
+  approve: submitted -> done [manager]

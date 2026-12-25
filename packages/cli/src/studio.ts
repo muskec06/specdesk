@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import {
   MigrationError,
   applyMigration,
+  countBrokenChecks,
   formatMigrationIssue,
   planMigration,
   planText,
@@ -106,7 +107,26 @@ export function createStudioBackend(
       summary: `spec has ${n} error${n === 1 ? '' : 's'}; fix them before migrating`,
     } satisfies StudioPlan;
   };
-  const migration = (db: Db): Pick<StudioBackend, 'plan' | 'apply'> => ({
+  const migration = (db: Db): Pick<StudioBackend, 'plan' | 'apply' | 'broken'> => ({
+    async broken(path, ops, tenantId) {
+      const { file, next } = await unsaved(path, ops);
+      const { model } = await loadSpecDir(dir, { [file]: next });
+      const object = /^objects\/(\w+)\.ya?ml$/.exec(path)?.[1];
+      // While the file has a mistake there is no rule to ask.
+      if (!model || !object) return [];
+      const found = await countBrokenChecks(db, model, toPhysical(model), {
+        object,
+        tenantId,
+        // Asked again with every change of a rule.
+        max: 20_000,
+      });
+      return found.map(({ check, count, example, more }) => ({
+        check,
+        count,
+        example,
+        ...(more ? { more } : {}),
+      }));
+    },
     async plan() {
       const model = await loadModel();
       if ('ok' in model) return model;
