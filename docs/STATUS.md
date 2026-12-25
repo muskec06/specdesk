@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05a-take-everything-out
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05b-take-out-screen
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-26-ara.md](reports/2026-12-25-faz-26-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
 
@@ -50,11 +50,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-personal-data](steps/faz-26/03a-personal-data.md) | done | 094e97b |
 | [03b-erase-personal-data](steps/faz-26/03b-erase-personal-data.md) | done | d114589 |
 | [04-keeping-times](steps/faz-26/04-keeping-times.md) | done | 6591b61 |
-| [05a-take-everything-out](steps/faz-26/05a-take-everything-out.md) | pending | |
+| [05a-take-everything-out](steps/faz-26/05a-take-everything-out.md) | done | 202eb58 |
 | [05b-take-out-screen](steps/faz-26/05b-take-out-screen.md) | pending | |
 | [06-phase-26-close](steps/faz-26/06-phase-26-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-26/05a — done (202eb58)
+
+- What exists: core backup/organisation.ts (`takeOrganisationOut(db, model, tenantId, out, {files, app})`, `restoreFolderFiles`), spec app-files.ts (`appFiles(dir)`), zip64 in xlsx/zip.ts; `specdesk admin take-out | restore | set-password`.
+- For the next step: `takeOrganisationOut` writes to any stream and takes an AbortSignal; a new sd_core table must be named in ORGANISATION_TABLES or ORGANISATION_LEFT_OUT.
+- Run: `npx vitest run packages/core/src/backup`
+- Decision: D-271. Fixed on the way: restored backups had lost their name counters.
+- Open: a ZIP entry that starts beyond 4 GB was not tried; restore reads the whole backup into memory.
 
 ### faz-26/04 — done (6591b61)
 
@@ -71,14 +79,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/erase.test.ts packages/server/src/personal.test.ts`
 - Decision: D-269.
 - Open: accounts are not erased (deactivated on the people screen only); a field renamed more than once keeps older history keys; emails without a record (invitations, reports) and saved filters are not searched.
-
-### faz-26/03a — done (094e97b)
-
-- There: `personal: true` on fields (spec, studio, reference); core data/personal.ts (`createPersonalData`: fields, find, takeOut; `personalFields`), server/personal.ts (`/_admin/personal`, `/find`, `/take-out`), ui app/personal.tsx (`/admin/personal`); marks in examples/helpdesk.
-- For the next step: `find` tells where each hit is (`record`, `history`, `comments`, `messages`); `PERSONAL_AUDIT` rows name no person; files of a record: `filesOf`/`fileKey`, see data/trash.ts for all tables that hold a record's texts.
-- Run: `npx vitest run packages/core/src/data/personal.test.ts packages/server/src/personal.test.ts packages/ui/src/app/personal.test.tsx`
-- Decision: D-268.
-- Open: proposals, notifications and emails without a record (reports, invitations) are not searched; 03b has to look at them. purchasing, inventory and quotes have no marks yet.
 
 ## Tried and dropped
 - (none)
