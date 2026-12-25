@@ -8,6 +8,8 @@ import { applyMigration } from '../migrate/store.js';
 import { toPhysical } from '../schema/physical.js';
 import { DataError } from './errors.js';
 import { exportRows } from './export.js';
+import { createImports } from './imports.js';
+import { createTimeline } from './timeline.js';
 import { formatImport, importRows, parseCsv, type CsvRow } from './import.js';
 import { createRecordService, type Ctx } from './records.js';
 import { uuidv7 } from './uuid.js';
@@ -230,5 +232,88 @@ describe('importRows', () => {
       'skipped (not writable): last_price, image',
       'ok: 3 row(s), 0 inserted, 3 updated',
     ]);
+  });
+});
+
+describe('taking an import back (faz-25/02b)', () => {
+  const imports = () => createImports(db, model, service);
+  const run = (text: string, file: string) =>
+    importRows(db, model, service, ctx, 'item', csv(text), { key: 'item_code', file });
+  const byCode = async (code: string) => (await items()).find((r) => r['item_code'] === code);
+
+  it('deletes the new records and gives the changed ones their values from before', async () => {
+    const old = await service(db).insert(ctx, 'item', {
+      item_code: 'U-1',
+      item_name: 'Old',
+      unit: 'kg',
+    });
+    // The same record twice in a file: the first values are the ones from before.
+    const r = await run('Code,Name,Unit\nU-1,A,pcs\nU-2,New,pcs\nU-1,B,pcs\n', 'march.csv');
+    expect(r).toMatchObject({ ok: true, inserted: 1, updated: 2 });
+    expect((await imports().list(ctx, 'item'))[0]).toMatchObject({
+      id: r.id,
+      file: 'march.csv',
+      inserted: 1,
+      updated: 2,
+      undone_at: null,
+    });
+    expect(await imports().undo(ctx, 'item', r.id!)).toEqual({
+      ok: true,
+      deleted: 1,
+      reset: 1,
+      problems: [],
+    });
+    expect(await byCode('U-1')).toMatchObject({ item_name: 'Old', unit: 'kg' });
+    expect(await byCode('U-2')).toBeUndefined();
+    expect((await imports().list(ctx, 'item'))[0]!.undone_at).toBeTruthy();
+    const story = await createTimeline(db, model).record(ctx, 'item', old.id);
+    expect(story.data.map((e) => [e.kind, e.import])).toEqual([
+      ['update', 'march.csv'],
+      ['update', 'march.csv'],
+      ['update', 'march.csv'],
+      ['create', undefined],
+    ]);
+    await expect(imports().undo(ctx, 'item', r.id!)).rejects.toMatchObject({ code: 'DA021' });
+  });
+
+  it('is refused with the names of the records changed since; nothing is written', async () => {
+    const r = await run('Code,Name,Unit\nU-1,A,pcs\nU-3,New,pcs\nU-4,Gone,pcs\n', 'april.csv');
+    const three = (await byCode('U-3'))!;
+    await service(db).update(ctx, 'item', three.id, { item_name: 'Mine', version: three.version });
+    // Deleted by hand already: that one is not in the way.
+    await service(db).remove(ctx, 'item', (await byCode('U-4'))!.id);
+    expect(await imports().undo(ctx, 'item', r.id!)).toEqual({
+      ok: false,
+      deleted: 0,
+      reset: 0,
+      problems: [
+        { id: three.id, title: 'Mine', code: 'DA021', message: 'was changed after the import' },
+      ],
+    });
+    expect(await byCode('U-1')).toMatchObject({ item_name: 'A' });
+    expect((await imports().list(ctx, 'item'))[0]!.undone_at).toBeNull();
+  });
+
+  it('needs the rights to delete and update; a dry run and a refused file leave no entry', async () => {
+    const before = (await imports().list(ctx, 'item')).length;
+    const rows = csv('Code,Name,Unit\nU-9,A,pcs\n');
+    await importRows(db, model, service, ctx, 'item', rows, { dryRun: true });
+    await importRows(db, model, service, ctx, 'item', csv('Code,Unit\nU-9,pcs\n'));
+    expect(await imports().list(ctx, 'item')).toHaveLength(before);
+    const real = await importRows(db, model, service, ctx, 'item', rows);
+    const strict = structuredClone(model);
+    for (const p of Object.values(strict.objects.find((o) => o.name === 'item')!.permissions))
+      p.ops = p.ops.filter((o) => o !== 'delete');
+    const weak = createImports(db, strict, (tx) => createRecordService(tx, strict));
+    expect(await weak.undo(ctx, 'item', real.id!)).toMatchObject({
+      ok: false,
+      problems: [{ title: 'A', code: 'PE001' }],
+    });
+    const other = { ...ctx, tenantId: uuidv7() };
+    await expect(imports().undo(other, 'item', real.id!)).rejects.toMatchObject({ code: 'DA003' });
+    await expect(imports().undo(ctx, 'item', 'x')).rejects.toMatchObject({ code: 'DA003' });
+    await expect(imports().list({ ...ctx, roles: ['requester'] }, 'item')).rejects.toMatchObject({
+      code: 'PE001',
+    });
   });
 });

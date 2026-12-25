@@ -16,6 +16,7 @@ import {
   createAssignments,
   createProposals,
   createCalendarFeeds,
+  createImports,
   createStandIns,
   myApprovals,
   myWork,
@@ -1063,6 +1064,20 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         api.get('/:object/:id/pdf/:view', printPdf);
       }
 
+      const writing = (tx: Db) =>
+        createRecordService(tx, model, opts.hooks ? { hooks: opts.hooks, notifier } : { notifier });
+      // Imports as one thing, to take back (faz-25/02b).
+      const imports = createImports(db, model, writing);
+      api.get<{ Params: { object: string } }>('/:object/_imports', async (req) => ({
+        data: await imports.list(req.ctx, object(req.params.object).name),
+      }));
+      api.post<{ Params: { object: string; id: string } }>(
+        '/:object/_imports/:id/_undo',
+        async (req) => ({
+          data: await imports.undo(req.ctx, object(req.params.object).name, req.params.id),
+        }),
+      );
+
       // CSV import (D-106): the body is the file; the answer is the report, written or not.
       api.register(async (csv) => {
         csv.addContentTypeParser(
@@ -1085,24 +1100,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           const { text, ...choices } = importBody(req.body);
           const table = parseCsv(text);
           if (table instanceof DataError) throw table;
-          const result = await importRows(
-            db,
-            model,
-            (tx) =>
-              createRecordService(
-                tx,
-                model,
-                opts.hooks ? { hooks: opts.hooks, notifier } : { notifier },
-              ),
-            req.ctx,
-            def.name,
-            table,
-            {
-              dryRun: req.query.dry_run === 'true',
-              ...(req.query.upsert ? { key: req.query.upsert } : {}),
-              ...choices,
-            },
-          );
+          const result = await importRows(db, model, writing, req.ctx, def.name, table, {
+            dryRun: req.query.dry_run === 'true',
+            ...(req.query.upsert ? { key: req.query.upsert } : {}),
+            ...(req.query.file ? { file: req.query.file } : {}),
+            ...choices,
+          });
           return {
             data: { ...result, text: formatImport(result, req.query.file ?? 'import.csv') },
           };

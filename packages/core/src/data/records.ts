@@ -108,6 +108,8 @@ export interface Ctx {
   behalf?: string;
   /** Set while a proposal is applied: the audit entry names it (faz-15/05a). */
   proposal?: string;
+  /** Set while an import writes or is taken back (faz-25/02b). */
+  import?: string;
 }
 
 /** A record as returned: columns plus one array per table field (child rows by idx). */
@@ -307,6 +309,7 @@ export function createRecordService(
       ...(transition === undefined ? {} : { transition }),
       ...(ctx.proposal ? { proposalId: ctx.proposal } : {}),
       ...(ctx.behalf ? { behalfOf: ctx.behalf } : {}),
+      ...(ctx.import ? { importId: ctx.import } : {}),
       changes: diffRecords(info(object).def, before, after),
     });
     // An approval is not the transition it is for.

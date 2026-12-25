@@ -30,6 +30,10 @@ export const DATA_CODES = {
     title: 'key used before',
     hint: 'the record it made was deleted or is not yours; send a new Idempotency-Key',
   },
+  DA021: {
+    title: 'import cannot be taken back',
+    hint: 'its records must be as the import left them; correct the ones that changed by hand',
+  },
   DA011: { title: 'value required', hint: 'give a value for the field' },
   DA012: {
     title: 'linked record not found',

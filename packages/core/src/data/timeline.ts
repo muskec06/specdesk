@@ -60,6 +60,8 @@ export interface TimelineEvent {
   transition?: string;
   /** Who the user stood in for (faz-24/03c). */
   behalf_of?: TimelineUser;
+  /** The file of the import that did it, or that was taken back (faz-25/02b). */
+  import?: string;
   /** Field → [old, new] of the fields the reader may see (create, update, transition). */
   changes?: Changes;
   /** Comment text as it reads now (kind 'comment'). */
@@ -107,6 +109,7 @@ type Row = {
   b_id: string | null;
   b_email: string | null;
   b_name: string | null;
+  file: string | null;
   due_date: string | Date | null;
   proposal: TimelineProposal | string | null;
 };
@@ -209,12 +212,15 @@ export function createTimeline(db: Db, model: SpecModel) {
       SELECT ev.id, ev.us::text AS us, ev.at, ev.record_id, ev.kind, ev.user_id, ev.transition,
         ev.changes, ev.body, ev.assignee_id, ev.due_date, ev.proposal, u.email, u.full_name,
         w.email AS a_email, w.full_name AS a_name,
-        b.id AS b_id, b.email AS b_email, b.full_name AS b_name
+        b.id AS b_id, b.email AS b_email, b.full_name AS b_name,
+        i.file
       FROM ev
       LEFT JOIN sd_core.users u ON u.id = ev.user_id
       LEFT JOIN sd_core.users w ON w.id = ev.assignee_id
-      LEFT JOIN sd_core.audit x ON ev.kind IN ('transition', 'approval') AND x.id::text = ev.id
-      LEFT JOIN sd_core.users b ON b.id = x.behalf_of${cursor}
+      LEFT JOIN sd_core.audit x ON x.id = CASE
+        WHEN ev.kind IN ('insert', 'update', 'delete', 'transition', 'approval') THEN ev.id::uuid END
+      LEFT JOIN sd_core.users b ON b.id = x.behalf_of
+      LEFT JOIN sd_core.imports i ON i.id = x.import_id${cursor}
       ORDER BY ev.us DESC, ev.id DESC LIMIT ${limit + 1}`);
     const seen = modelFor(model, ctx.roles).objects.find((o) => o.name === def.name)!;
     const more = rows.length > limit;
@@ -238,6 +244,7 @@ export function createTimeline(db: Db, model: SpecModel) {
       user: user(r.user_id, r.email, r.full_name),
     };
     if (r.transition) e.transition = r.transition;
+    if (r.file) e.import = r.file;
     if (r.b_id && r.b_email) e.behalf_of = { id: r.b_id, email: r.b_email, name: r.b_name };
     if (kind === 'create' || kind === 'update' || kind === 'transition' || kind === 'amend') {
       const raw = typeof r.changes === 'string' ? (JSON.parse(r.changes) as Changes) : r.changes;

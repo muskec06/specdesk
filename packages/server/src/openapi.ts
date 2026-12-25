@@ -674,6 +674,36 @@ function repeatPaths(o: ObjectDef, label: string, tag: string[]): [string, Json]
   };
   return [
     [
+      `/${o.name}/_imports`,
+      {
+        get: {
+          operationId: `list_${o.name}_imports`,
+          tags: [o.name],
+          summary: 'The latest imports, for who may create records',
+          responses: { '200': json({ type: 'object' }), ...ERRORS },
+        },
+      },
+    ],
+    [
+      `/${o.name}/_imports/{id}/_undo`,
+      {
+        parameters: [ID_PARAM],
+        post: {
+          operationId: `undo_${o.name}_import`,
+          tags: [o.name],
+          summary: 'Take an import back while nobody changed its records: all or nothing',
+          responses: {
+            '200': json(
+              { type: 'object' },
+              '{ ok, deleted, reset, problems: [{ id, title, code, message }] }',
+            ),
+            ...ERRORS,
+            '409': errorResponse('Taken back before (DA021)'),
+          },
+        },
+      },
+    ],
+    [
       `/${o.name}/_repeats`,
       {
         get: {
@@ -1996,6 +2026,7 @@ export function toOpenApi(model: SpecModel): Json {
         user: { oneOf: [ref('TimelineUser'), { type: 'null' }] },
         transition: { type: 'string' },
         behalf_of: { allOf: [ref('TimelineUser')], description: 'who the user stood in for' },
+        import: { type: 'string', description: 'file of the import that did it or was taken back' },
         changes: {
           type: 'object',
           description: 'field → [old, new]; hidden fields left out',

@@ -93,6 +93,13 @@ export {
   type ExportOptions,
 } from './export.js';
 export {
+  IMPORTS_LISTED,
+  createImports,
+  type ImportEntry,
+  type Imports,
+  type UndoResult,
+} from './imports.js';
+export {
   IMPORT_MAX_ISSUES,
   formatImport,
   importRows,

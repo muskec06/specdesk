@@ -350,6 +350,8 @@ Phase 25 (moving in):
   people choose the field of a column and the option of a text in the window, and the choices are
   remembered. `_import` also takes `{ csv, columns, values }`. An amount like `1.250` is now refused as
   unclear; it was read as 1.25.
+- **Imports can be taken back** as a whole while nobody changed their records since; the window lists the
+  earlier ones and the activity of a record names the file (`/<object>/_imports`). Platform schema 21.
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -422,6 +424,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 18 | Phase 24 (unreleased) | approvals given by several people, and their entries in the audit log |
 | 19 | Phase 24 (unreleased) | stand-ins; on whose behalf something was done |
 | 20 | Phase 24 (unreleased) | addresses of calendars for other programs |
+| 21 | Phase 25 (unreleased) | imports, and the import an audit entry belongs to |
 
 ## 0.1.0 — 2026-12-15
 

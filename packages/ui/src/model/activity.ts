@@ -206,7 +206,8 @@ export async function activityModels(
     who: e.user ? (e.user.name ?? e.user.email) : t('activity.system', o.lang),
     what:
       what(e) +
-      (e.behalf_of ? ` ${t('approval.for', o.lang, { person: person(e.behalf_of) })}` : ''),
+      (e.behalf_of ? ` ${t('approval.for', o.lang, { person: person(e.behalf_of) })}` : '') +
+      (e.import ? ` · ${t('activity.import', o.lang, { file: e.import })}` : ''),
     changes:
       e.kind === 'proposed'
         ? [

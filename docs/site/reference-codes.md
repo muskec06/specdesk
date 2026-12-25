@@ -169,6 +169,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DA018 | replaced record | work on the corrected record that took its place |
 | DA019 | locked record | workflow.locked names this state: run a transition out of it, or correct the record with '_amend' |
 | DA020 | key used before | the record it made was deleted or is not yours; send a new Idempotency-Key |
+| DA021 | import cannot be taken back | its records must be as the import left them; correct the ones that changed by hand |
 
 ## IM — Import
 

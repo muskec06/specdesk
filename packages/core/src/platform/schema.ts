@@ -319,6 +319,22 @@ CREATE TABLE IF NOT EXISTS sd_core.calendar_feeds (
   last_read_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS calendar_feeds_user_idx ON sd_core.calendar_feeds (tenant_id, user_id);
+CREATE TABLE IF NOT EXISTS sd_core.imports (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL,
+  user_id uuid,
+  app text NOT NULL,
+  object text NOT NULL,
+  file text NOT NULL,
+  inserted integer NOT NULL DEFAULT 0,
+  updated integer NOT NULL DEFAULT 0,
+  at timestamptz NOT NULL DEFAULT now(),
+  undone_at timestamptz,
+  undone_by uuid
+);
+CREATE INDEX IF NOT EXISTS imports_object_idx ON sd_core.imports (tenant_id, app, object, at);
+ALTER TABLE sd_core.audit ADD COLUMN IF NOT EXISTS import_id uuid;
+CREATE INDEX IF NOT EXISTS audit_import_idx ON sd_core.audit (import_id) WHERE import_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS sd_core.reminders (
   tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
   app text NOT NULL,
@@ -337,10 +353,11 @@ CREATE TABLE IF NOT EXISTS sd_core.reminders (
  * 12: deactivated members and password links (faz-20/02a);
  * 13: audit of restores (faz-21/02a); 14: report emails (faz-21/03);
  * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c);
- * 20: calendar addresses (faz-24/05). Raise it with every change to
+ * 20: calendar addresses (faz-24/05);
+ * 21: imports (faz-25/02b). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 20;
+export const PLATFORM_SCHEMA_VERSION = 21;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

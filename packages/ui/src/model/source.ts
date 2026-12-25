@@ -273,6 +273,8 @@ export interface TimelineEvent {
   transition?: string;
   /** Who the user stood in for. */
   behalf_of?: NamedUser;
+  /** The file of the import that did it, or that was taken back (faz-25/02b). */
+  import?: string;
   /** Field → [old, new] (fields hidden in the spec are left out). */
   changes?: Record<string, [unknown, unknown]>;
   body?: string;
@@ -691,6 +693,25 @@ export interface ImportChoices {
   values?: Record<string, Record<string, string>>;
 }
 
+export interface ImportEntry {
+  id: string;
+  file: string;
+  inserted: number;
+  updated: number;
+  at: string;
+  by: { id: string; name: string } | null;
+  undone_at: string | null;
+  undone_by: { id: string; name: string } | null;
+}
+export interface UndoImportResult {
+  ok: boolean;
+  deleted: number;
+  /** Changed records that have their values from before. */
+  reset: number;
+  /** What stands in the way; nothing was written then. */
+  problems: { id: string; title: string; code: string; message: string }[];
+}
+
 /** Result of POST /<object>/_import (core `ImportResult` plus its text, D-106). */
 export interface ImportResult {
   ok: boolean;
@@ -727,6 +748,9 @@ export interface AppSource extends DataSource {
     csv: string,
     opts: { dryRun: boolean; upsert?: string; file?: string } & ImportChoices,
   ): Promise<ImportResult>;
+  /** The latest imports into an object (GET /<object>/_imports, faz-25/02b); absent: not offered. */
+  imports?(object: string): Promise<ImportEntry[]>;
+  undoImport?(object: string, id: string): Promise<UndoImportResult>;
   /** Stores a file in an attachment field (POST /<object>/<id>/files/<field>, D-103). */
   uploadFile?(
     object: string,
@@ -951,6 +975,16 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
         );
       return json.data;
     },
+    imports: async (object) =>
+      (await call<{ data: ImportEntry[] }>('GET', `/${enc(object)}/_imports`)).data,
+    undoImport: async (object, id) =>
+      (
+        await call<{ data: UndoImportResult }>(
+          'POST',
+          `/${enc(object)}/_imports/${enc(id)}/_undo`,
+          {},
+        )
+      ).data,
     async importCsv(object, csv, o) {
       const q = new URLSearchParams();
       if (o.dryRun) q.set('dry_run', 'true');

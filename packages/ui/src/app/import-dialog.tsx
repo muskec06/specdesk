@@ -10,6 +10,7 @@ import { Dialog } from '../components/overlays.js';
 import { label, t, type Lang } from '../i18n.js';
 import { SourceError, type ImportResult } from '../model/source.js';
 import { useApp } from './context.js';
+import { ImportList } from './import-list.js';
 
 const readText = (file: Blob): Promise<string> =>
   typeof file.text === 'function'
@@ -215,6 +216,7 @@ export function ImportDialog({
             ))}
           </NativeSelect>
         </label>
+        {!file && source.imports && source.undoImport ? <ImportList def={def} /> : null}
         {busy && !check ? <p className="text-muted">{t('import.checking', lang)}</p> : null}
         {error.length ? (
           <ul role="alert" className="text-danger">
@@ -238,6 +240,7 @@ export function ImportDialog({
             {t('import.done', lang, { i: done.inserted, u: done.updated })}
           </p>
         ) : null}
+        {done && source.imports && source.undoImport ? <ImportList def={def} /> : null}
       </div>
     </Dialog>
   );

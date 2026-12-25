@@ -10,6 +10,7 @@ import {
 import type { Db } from '../db/index.js';
 import { HookError, HookFailure } from '../hooks/types.js';
 import { DATA_CODES, DataError } from './errors.js';
+import { finishImport, startImport } from './imports.js';
 import { LIST_LIMIT } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 import { isUuid } from './uuid.js';
@@ -123,6 +124,8 @@ export interface ImportResult {
   /** Texts of select cells that are no option (50 at most), for `values`. */
   unmatched: { field: string; value: string }[];
   issues: ImportIssue[];
+  /** The entry of the import, with which it can be taken back (faz-25/02b). */
+  id?: string;
 }
 
 /** Issues kept before the import stops looking (the output stays short). */
@@ -332,6 +335,10 @@ export async function importRows(
   try {
     await db.transaction(async (tx) => {
       const svc = service(tx);
+      const id = result.dryRun
+        ? undefined
+        : await startImport(tx, ctx, model.app.name, object, opts.file ?? 'import.csv');
+      const writes: Ctx = id ? { ...ctx, import: id } : ctx;
       const links = new Map<string, Map<string, string[]>>();
       for (const row of data) {
         if (result.issues.length >= IMPORT_MAX_ISSUES) break;
@@ -378,12 +385,15 @@ export async function importRows(
               ).rows;
               if (found[0]) {
                 const patch = Object.fromEntries(Object.entries(values).filter(([k]) => k !== kn));
-                await svc.update(ctx, object, found[0].id, { ...patch, version: found[0].version });
+                await svc.update(writes, object, found[0].id, {
+                  ...patch,
+                  version: found[0].version,
+                });
                 result.updated++;
                 return;
               }
             }
-            await svc.insert(ctx, object, values);
+            await svc.insert(writes, object, values);
             result.inserted++;
           });
         } catch (e) {
@@ -392,7 +402,9 @@ export async function importRows(
       }
       result.ok = result.issues.length === 0;
       if (!result.ok) result.inserted = result.updated = 0;
-      if (!result.ok || result.dryRun) throw new Rollback();
+      if (!result.ok || !id) throw new Rollback();
+      await finishImport(tx, id, result);
+      result.id = id;
     });
   } catch (e) {
     if (!(e instanceof Rollback)) throw e;

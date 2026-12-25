@@ -418,7 +418,7 @@ async function dataCall(
             ctx,
             o.name,
             table,
-            { dryRun: a.dry_run ?? false, ...(a.upsert ? { key: a.upsert } : {}) },
+            { dryRun: a.dry_run ?? false, file: 'csv', ...(a.upsert ? { key: a.upsert } : {}) },
           );
           return { code: r.ok ? 0 : 1, stdout: formatImport(r, 'csv'), stderr: '' };
         }

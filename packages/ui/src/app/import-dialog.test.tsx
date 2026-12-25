@@ -145,6 +145,46 @@ describe('import dialog', () => {
     expect(within(dialog).getByText(/1 row ready/)).toBeTruthy();
   });
 
+  it('lists earlier imports and takes one back, or names what is in the way', async () => {
+    const source = setup();
+    const one = (id: string, file: string) => ({
+      id,
+      file,
+      inserted: 1,
+      updated: 0,
+      at: '2026-12-24T10:00:00.000Z',
+      by: { id: 'u1', name: 'Ada' },
+      undone_at: null,
+      undone_by: null,
+    });
+    source.importEntries['item'] = [one('m1', 'march.csv'), one('m2', 'april.csv')];
+    source.undoAnswer = {
+      ok: false,
+      deleted: 0,
+      reset: 0,
+      problems: [{ id: 'i1', title: 'Bolt', code: 'DA021', message: 'was changed' }],
+    };
+    const dialog = await open();
+    const back = async () => {
+      await userEvent.click(
+        await within(dialog).findByRole('button', { name: 'Take back march.csv' }),
+      );
+      const ask = within(dialog).getByRole('group', { name: 'Take back march.csv?' });
+      await userEvent.click(within(ask).getByRole('button', { name: 'Take back' }));
+    };
+    await back();
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toContain('Bolt · changed after the import');
+    expect(within(alert).getByRole('link', { name: 'Bolt' }).getAttribute('href')).toBe('/item/i1');
+    source.undoAnswer = undefined;
+    await back();
+    await within(dialog).findByText('Taken back: 1 deleted, 0 as before');
+    await within(dialog).findByText(/^Taken back by Test/);
+    expect(within(dialog).queryByRole('button', { name: 'Take back march.csv' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Take back april.csv' })).toBeTruthy();
+    expect(source.writes).toEqual(['undo import item m1', 'undo import item m1']);
+  });
+
   it('speaks Turkish', async () => {
     localStorage.setItem('specdesk.prefs', JSON.stringify({ lang: 'tr' }));
     setup();

@@ -146,6 +146,17 @@ describe('export', () => {
       data: { updated: number };
     };
     expect(up.data.updated).toBe(1);
+    // The last one is taken back (faz-25/02b).
+    const call = (method: 'GET' | 'POST', url: string, who = 'buyer') =>
+      app.inject({ method, url, headers: { authorization: `Bearer ${tokens[who]}` } });
+    const list = (await call('GET', '/api/v1/item/_imports')).json() as {
+      data: { id: string; updated: number }[];
+    };
+    expect(list.data).toMatchObject([{ updated: 1 }, { file: 'import.csv', inserted: 1 }]);
+    const undo = `/api/v1/item/_imports/${list.data[0]!.id}/_undo`;
+    expect((await call('POST', undo, 'requester')).statusCode).toBe(403);
+    expect((await call('POST', undo)).json()).toMatchObject({ data: { ok: true, reset: 1 } });
+    expect((await call('POST', undo)).statusCode).toBe(409);
     // With chosen columns and values (faz-25/02a).
     const chosen = async (payload: object) =>
       app.inject({

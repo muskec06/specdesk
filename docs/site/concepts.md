@@ -270,6 +270,10 @@ is written: rules, hooks and rights hold as for a form.
 - The API takes the same: `POST /<object>/_import` with the file as `text/csv`, or as JSON
   `{ csv, columns: { "Shelf": null, "What": "item_name" }, values: { "unit": { "boxes": "pcs" } } }`;
   `?dry_run=true` only checks.
+- The window lists the earlier imports of the object, and "Take back" undoes one as a whole: what it added
+  is deleted (and can be restored), what it updated gets its values from before. Rights and hooks hold as
+  for a form. If a record was changed since, nothing is written and the record is named. Over the API:
+  `GET /<object>/_imports`, `POST /<object>/_imports/<id>/_undo`. A record's activity names the file.
 
 ## Calendars in other programs
 

@@ -149,7 +149,11 @@ export async function dataCommand(
         ctx,
         def.name,
         table,
-        { dryRun: v['dry-run'] ?? false, ...(v.upsert ? { key: v.upsert } : {}) },
+        {
+          dryRun: v['dry-run'] ?? false,
+          file: basename(csvFile!),
+          ...(v.upsert ? { key: v.upsert } : {}),
+        },
       );
       return { code: r.ok ? 0 : 1, stdout: formatImport(r, basename(csvFile!)), stderr: '' };
     }

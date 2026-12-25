@@ -9264,6 +9264,99 @@
         }
       }
     },
+    "/purchase_request/_imports": {
+      "get": {
+        "operationId": "list_purchase_request_imports",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "The latest imports, for who may create records",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
+    "/purchase_request/_imports/{id}/_undo": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "undo_purchase_request_import",
+        "tags": [
+          "purchase_request"
+        ],
+        "summary": "Take an import back while nobody changed its records: all or nothing",
+        "responses": {
+          "200": {
+            "description": "{ ok, deleted, reset, problems: [{ id, title, code, message }] }",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Taken back before (DA021)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Errors"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/purchase_request/_repeats": {
       "get": {
         "operationId": "repeats_purchase_request",
@@ -13094,6 +13187,10 @@
               }
             ],
             "description": "who the user stood in for"
+          },
+          "import": {
+            "type": "string",
+            "description": "file of the import that did it or was taken back"
           },
           "changes": {
             "type": "object",

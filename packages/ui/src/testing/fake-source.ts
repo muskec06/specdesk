@@ -34,7 +34,9 @@ import {
   type RepeatItem,
   type ReportMailItem,
   type ImportChoices,
+  type ImportEntry,
   type ImportResult,
+  type UndoImportResult,
   type Me,
   type IntegrationItem,
   type NotificationItem,
@@ -123,6 +125,9 @@ export type FakeSource = AppSource & {
   failures: Map<string, SourceError>;
   /** Deleted records, last first. */
   trash: { object: string; doc: DocLike }[];
+  /** Earlier imports by object, and what taking one back answers (absent: it works). */
+  importEntries: Record<string, ImportEntry[]>;
+  undoAnswer: UndoImportResult | undefined;
   /** The signed-in user's notifications. */
   notes: NotificationItem[];
 };
@@ -618,6 +623,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
     saved: [],
     failures: new Map(),
     trash: [],
+    importEntries: {},
+    undoAnswer: undefined,
     notes: [],
     me: () => (src.signedIn ? Promise.resolve(me()) : Promise.reject(unauthorized())),
     spec: () => Promise.resolve(applied && o.appliedModel ? o.appliedModel : o.model),
@@ -986,6 +993,18 @@ export function fakeSource(o: FakeOptions): FakeSource {
         `import ${object}${x.dryRun ? ' dry' : ''}${x.upsert ? ` by ${x.upsert}` : ''}`,
       );
       return Promise.resolve(fakeImport(o.model, records, object, csv, x, () => ++seq));
+    },
+    imports: (object) => Promise.resolve((src.importEntries[object] ?? []).map((i) => ({ ...i }))),
+    undoImport(object, id) {
+      src.writes.push(`undo import ${object} ${id}`);
+      const answer = src.undoAnswer ?? { ok: true, deleted: 1, reset: 0, problems: [] };
+      const entry = src.importEntries[object]?.find((i) => i.id === id);
+      if (entry && answer.ok)
+        Object.assign(entry, {
+          undone_at: '2026-12-25T10:00:00.000Z',
+          undone_by: { id: fakeUser.id, name: 'Test' },
+        });
+      return Promise.resolve(answer);
     },
     exportUrl: (object, query, x) =>
       `/export/${object}?${[query, `format=${x.format}`, x.columns ? `columns=${x.columns.join(',')}` : '', x.lang ? `lang=${x.lang}` : ''].filter(Boolean).join('&')}`,
