@@ -263,6 +263,9 @@ CREATE TABLE IF NOT EXISTS sd_core.report_mails (
 );
 CREATE INDEX IF NOT EXISTS report_mails_due_idx ON sd_core.report_mails (app, next_run_at);
 ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS html text;
+ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS file bytea;
+ALTER TABLE sd_core.outbox ADD COLUMN IF NOT EXISTS file_name text;
+ALTER TABLE sd_core.report_mails ADD COLUMN IF NOT EXISTS attach boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS sd_core.repeats (
   id uuid PRIMARY KEY,
   tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
@@ -354,10 +357,10 @@ CREATE TABLE IF NOT EXISTS sd_core.reminders (
  * 13: audit of restores (faz-21/02a); 14: report emails (faz-21/03);
  * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c);
  * 20: calendar addresses (faz-24/05);
- * 21: imports (faz-25/02b). Raise it with every change to
+ * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 21;
+export const PLATFORM_SCHEMA_VERSION = 22;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

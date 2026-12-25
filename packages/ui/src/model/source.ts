@@ -592,6 +592,8 @@ export interface ReportMailInput {
   query: string;
   every: 'day' | 'week' | 'month';
   skip_empty: boolean;
+  /** With the report as an Excel file (faz-25/01b). */
+  attach?: boolean;
 }
 export interface ReportMailItem extends ReportMailInput {
   id: string;
@@ -775,6 +777,8 @@ export interface AppSource extends DataSource {
     query: string,
     opts: { format: 'csv' | 'json' | 'xlsx'; columns?: string[]; lang?: string },
   ): string;
+  /** Download address of a report as an Excel file (GET /_reports/<object>/<view>?format=xlsx). */
+  reportUrl?(object: string, view: string, query: string, lang: string): string;
   /** Address of a stored file (download link, image source). */
   fileUrl?(object: string, id: string, field: string, fileId?: string): string;
   /** URL of a record's PDF (GET /<object>/<id>/pdf[/<view>], D-114). */
@@ -1045,6 +1049,12 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       if (o.columns?.length) q.set('columns', o.columns.join(','));
       if (o.lang) q.set('lang', o.lang);
       return `${base}/${enc(object)}?${q.toString()}`;
+    },
+    reportUrl(object, view, query, lang) {
+      const q = new URLSearchParams(query.replace(/^\?/, ''));
+      q.set('format', 'xlsx');
+      q.set('lang', lang);
+      return `${base}/_reports/${enc(object)}/${enc(view)}?${q.toString()}`;
     },
     pdfUrl(object, id, o) {
       const q = new URLSearchParams({ lang: o.lang, paper: o.paper });

@@ -85,8 +85,12 @@ describe('reports by email (faz-21/03)', () => {
     const save = within(box).getByRole('button', { name: 'Save' });
     expect(save).toHaveProperty('disabled', true);
     await userEvent.selectOptions(within(box).getByRole('combobox', { name: 'When' }), 'month');
+    await userEvent.click(
+      within(box).getByRole('checkbox', { name: 'Attach it as an Excel file' }),
+    );
     await userEvent.click(save);
     await within(mine).findByText(/On the first of every month/);
+    expect((await source.reportMails!())[0]).toMatchObject({ attach: true });
     expect(within(mine).getAllByRole('listitem')).toHaveLength(1);
     await userEvent.click(within(mine).getByRole('button', { name: 'Stop Spend by supplier' }));
     await waitFor(() => expect(within(box).queryByRole('region')).toBeNull());
@@ -260,7 +264,11 @@ describe('report screen', () => {
       ]),
     );
     expect(source.calls).toContain('_reports/purchase_order/spend?status=cancelled');
-    const csv = screen.getByRole('link', { name: 'Export CSV' });
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    expect(
+      (await screen.findByRole('menuitem', { name: 'Excel (.xlsx)' })).getAttribute('href'),
+    ).toBe('/report/purchase_order/spend?status=cancelled&format=xlsx&lang=en');
+    const csv = screen.getByRole('menuitem', { name: 'CSV' });
     expect(csv.getAttribute('download')).toBe('purchase_order-spend.csv');
     expect(decodeURIComponent(csv.getAttribute('href')!)).toContain('Bolt Co,Jan 2027,1');
   });

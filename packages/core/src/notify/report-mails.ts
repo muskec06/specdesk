@@ -31,6 +31,8 @@ export type ReportMailInput = {
   every: ReportEvery;
   /** No email when the report has no rows. */
   skip_empty: boolean;
+  /** With the report as an Excel file (faz-25/01b). */
+  attach?: boolean;
 };
 
 export type ReportMail = ReportMailInput & {
@@ -43,7 +45,8 @@ export type ReportMail = ReportMailInput & {
 
 const following = (every: ReportEvery, now: Date, zone?: string) =>
   nextRun(parseCron(CRON[every]), now, zone).toISOString();
-const COLS = sql`id, object, view, query, every, skip_empty, next_run_at, last_sent_at, problem`;
+const COLS = sql`id, object, view, query, every, skip_empty, attach, next_run_at,
+  last_sent_at, problem`;
 
 /** A person's own report emails. The caller checks that the report can be read. */
 export function createReportMails(
@@ -67,7 +70,8 @@ export function createReportMails(
           WHERE tenant_id = ${ctx.tenantId} AND user_id = ${ctx.userId!} FOR UPDATE`);
         const next = following(i.every, clock(), timezone);
         const [changed] = await tx.query<ReportMail>(sql`UPDATE sd_core.report_mails
-          SET every = ${i.every}, skip_empty = ${i.skip_empty}, next_run_at = ${next}, problem = NULL
+          SET every = ${i.every}, skip_empty = ${i.skip_empty}, attach = ${i.attach ?? false},
+            next_run_at = ${next}, problem = NULL
           WHERE ${mine(ctx)} AND object = ${i.object} AND view = ${i.view} AND query = ${i.query}
           RETURNING ${COLS}`);
         if (changed) return changed;
@@ -77,9 +81,9 @@ export function createReportMails(
         if (n!.n >= REPORT_MAILS_MAX)
           throw new PlatformError('report', 'PL035', `${REPORT_MAILS_MAX} report emails at most`);
         const [r] = await tx.query<ReportMail>(sql`INSERT INTO sd_core.report_mails
-          (id, tenant_id, user_id, app, object, view, query, every, skip_empty, next_run_at)
+          (id, tenant_id, user_id, app, object, view, query, every, skip_empty, attach, next_run_at)
           VALUES (${uuidv7()}, ${ctx.tenantId}, ${ctx.userId!}, ${app}, ${i.object}, ${i.view},
-            ${i.query}, ${i.every}, ${i.skip_empty}, ${next}) RETURNING ${COLS}`);
+            ${i.query}, ${i.every}, ${i.skip_empty}, ${i.attach ?? false}, ${next}) RETURNING ${COLS}`);
         return r!;
       }),
 
@@ -97,7 +101,14 @@ export type ReportMails = ReturnType<typeof createReportMails>;
 
 /** A report as an email, or why it cannot be made (shown to the person, tried again next time). */
 export type BuiltReport =
-  { subject: string; text: string; html: string; empty: boolean } | { problem: string };
+  | {
+      subject: string;
+      text: string;
+      html: string;
+      empty: boolean;
+      file?: { name: string; content: Buffer };
+    }
+  | { problem: string };
 export type BuildReport = (
   ctx: Ctx,
   mail: ReportMailInput,
@@ -164,9 +175,10 @@ export async function queueReportMails(
         if (!mine || !mail) return;
         const link = `/${r.object}/views/${r.view}${r.query ? `?${r.query}` : ''}`;
         await tx.query(sql`INSERT INTO sd_core.outbox
-          (id, tenant_id, channel, recipient, subject, body, html, link, lang)
+          (id, tenant_id, channel, recipient, subject, body, html, link, lang, file, file_name)
           VALUES (${uuidv7()}, ${r.tenant_id}, 'email', ${r.email}, ${mail.subject}, ${mail.text},
-            ${mail.html}, ${link}, ${r.lang})`);
+            ${mail.html}, ${link}, ${r.lang}, ${mail.file?.content ?? null},
+            ${mail.file?.name ?? null})`);
         queued++;
       });
     } catch (e) {

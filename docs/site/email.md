@@ -30,7 +30,8 @@ server offers it. Without `SMTP_URL` no email is queued and only in-app notifica
 A report has an "Email me" button when a mail server is set: every morning, every Monday or on
 the first of the month, with the filter as it is set at that moment, and if you like not when the
 report is empty. The same window lists your own report emails, with when the next one comes and
-why the last one was not sent; stop one there.
+why the last one was not sent; stop one there. "Attach it as an Excel file" sends the whole report along,
+with numbers as numbers; the file leaves the queue once the email is sent.
 
 - They are made at 05:00 in the app's [time zone](concepts.md#time-zone). After a server was down, one email comes, not one per missed day.
 - The report is built when it is sent, with the rights its reader has then: two people get only

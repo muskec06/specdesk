@@ -353,6 +353,8 @@ Phase 25 (moving in):
 - **Excel files**: lists export as .xlsx with typed cells, and imports read them; formulas, macros, links to
   other files and files that unpack too large are refused. A time without an offset is now read on the
   app's clock.
+- **Reports as Excel files**, from the screen (`/_reports/<object>/<view>?format=xlsx`) and, if its person
+  wants, with the report email. Platform schema 22.
 - **Imports can be taken back** as a whole while nobody changed their records since; the window lists the
   earlier ones and the activity of a record names the file (`/<object>/_imports`). Platform schema 21.
 
@@ -428,6 +430,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 19 | Phase 24 (unreleased) | stand-ins; on whose behalf something was done |
 | 20 | Phase 24 (unreleased) | addresses of calendars for other programs |
 | 21 | Phase 25 (unreleased) | imports, and the import an audit entry belongs to |
+| 22 | Phase 25 (unreleased) | files of report emails |
 
 ## 0.1.0 — 2026-12-15
 

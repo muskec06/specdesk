@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
+import { DropdownMenu } from '../components/overlays.js';
 import { EmptyState, ErrorState, Spinner } from '../components/feedback.js';
 import { label, t } from '../i18n.js';
 import { loadReportView, reportCsv, type ReportViewModel } from '../model/report.js';
@@ -74,14 +75,28 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
             <ReportMailButton object={object} view={view} query={query} />
           ) : null}
           {vm?.rows.length ? (
-            <Button asChild size="sm" variant="secondary">
-              <a
-                href={`data:text/csv;charset=utf-8,${encodeURIComponent(reportCsv(vm))}`}
-                download={`${object}-${view}.csv`}
-              >
-                {t('report.export', lang)}
-              </a>
-            </Button>
+            <DropdownMenu
+              trigger={
+                <Button size="sm" variant="secondary" icon="download">
+                  {t('list.export', lang)}
+                </Button>
+              }
+              items={[
+                ...(source.reportUrl
+                  ? [
+                      {
+                        label: t('export.xlsx', lang),
+                        href: source.reportUrl(object, view, query, lang),
+                      },
+                    ]
+                  : []),
+                {
+                  label: t('export.csv', lang),
+                  href: `data:text/csv;charset=utf-8,${encodeURIComponent(reportCsv(vm))}`,
+                  download: `${object}-${view}.csv`,
+                },
+              ]}
+            />
           ) : null}
         </div>
       </header>

@@ -48,6 +48,8 @@ export interface MenuItem {
   onSelect?: () => void;
   /** A file to download. */
   href?: string;
+  /** Its name, where the address does not give one. */
+  download?: string;
   danger?: boolean;
   disabled?: boolean;
 }
@@ -73,7 +75,7 @@ export function DropdownMenu({ trigger, items }: { trigger: ReactElement; items:
               )}
             >
               {i.href ? (
-                <a href={i.href} download>
+                <a href={i.href} download={i.download ?? true}>
                   {i.label}
                 </a>
               ) : (

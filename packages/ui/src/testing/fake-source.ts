@@ -1010,6 +1010,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
     },
     exportUrl: (object, query, x) =>
       `/export/${object}?${[query, `format=${x.format}`, x.columns ? `columns=${x.columns.join(',')}` : '', x.lang ? `lang=${x.lang}` : ''].filter(Boolean).join('&')}`,
+    reportUrl: (object, view, query, lang) =>
+      `/report/${object}/${view}?${query}&format=xlsx&lang=${lang}`,
     pdfUrl: (object, id, o) =>
       `/pdf/${object}/${id}${o.view ? `/${o.view}` : ''}?lang=${o.lang}&paper=${o.paper}`,
     assetUrl: (path) => `/_app-assets/${path.replace(/^assets\//, '')}`,

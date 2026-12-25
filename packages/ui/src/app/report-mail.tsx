@@ -24,13 +24,20 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
   const { model, source, lang } = useApp();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<Partial<Pick<ReportMailInput, 'every' | 'skip_empty'>>>({});
+  const [draft, setDraft] = useState<
+    Partial<Pick<ReportMailInput, 'every' | 'skip_empty' | 'attach'>>
+  >({});
   const key = ['report-mails'];
   const q = useQuery({ queryKey: key, queryFn: () => source.reportMails!(), enabled: open });
   const mine = q.data?.find(
     (m) => m.object === p.object && m.view === p.view && m.query === p.query,
   );
-  const now = { every: mine?.every ?? 'week', skip_empty: mine?.skip_empty ?? false, ...draft };
+  const now = {
+    every: mine?.every ?? 'week',
+    skip_empty: mine?.skip_empty ?? false,
+    attach: mine?.attach ?? false,
+    ...draft,
+  };
   const done = () => {
     setDraft({});
     return client.invalidateQueries({ queryKey: key });
@@ -98,6 +105,13 @@ export function ReportMailButton(p: { object: string; view: string; query: strin
               onCheckedChange={(on) => setDraft({ ...draft, skip_empty: on })}
             />
             {t('reportMail.skip', lang)}
+          </label>
+          <label className="flex items-center gap-2 touch:min-h-11">
+            <Checkbox
+              checked={now.attach}
+              onCheckedChange={(on) => setDraft({ ...draft, attach: on })}
+            />
+            {t('reportMail.attach', lang)}
           </label>
           {error ? (
             <p role="alert" className="text-danger">

@@ -1502,6 +1502,7 @@ const NOTIFICATION_PATHS: Json = {
           query: { type: 'string', description: 'filters, as in the report address' },
           every: { type: 'string', enum: ['day', 'week', 'month'] },
           skip_empty: { type: 'boolean', description: 'no email when it has no rows' },
+          attach: { type: 'boolean', description: 'with the report as an Excel file' },
         },
         ['object', 'view', 'every'],
       ),

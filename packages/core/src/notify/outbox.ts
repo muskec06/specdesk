@@ -15,6 +15,7 @@ export interface MailMessage {
   text: string;
   /** The same as HTML (reports). */
   html?: string;
+  attachments?: { filename: string; content: Buffer }[];
 }
 
 /** Sends one message; throws on failure (the row is retried). */
@@ -30,6 +31,9 @@ export type OutboxRow = {
   subject: string;
   body: string;
   html: string | null;
+  /** An attached file, until it is sent. */
+  file: Uint8Array | null;
+  file_name: string | null;
   link: string | null;
   lang: string | null;
   status: OutboxStatus;
@@ -135,7 +139,7 @@ export async function drainChannel(
           -- The secret of a password link is kept no longer than the email needs it.
           link = CASE WHEN link LIKE ${`${LINK_ROUTE}#%`} THEN NULL ELSE link END,
           -- Nor are the numbers of a report.
-          body = CASE WHEN html IS NULL THEN body ELSE '' END, html = NULL
+          body = CASE WHEN html IS NULL THEN body ELSE '' END, html = NULL, file = NULL
         WHERE id = ${r.id}`);
       out.sent++;
       return undefined;
@@ -168,6 +172,9 @@ export function drainOutbox(db: Db, send: SendMail, opts: DrainOptions = {}): Pr
         subject: r.subject,
         text: mailText(r, opts.publicUrl),
         ...(html === undefined ? {} : { html }),
+        ...(r.file
+          ? { attachments: [{ filename: r.file_name ?? 'file', content: Buffer.from(r.file) }] }
+          : {}),
       });
       return undefined;
     },
@@ -179,9 +186,11 @@ export function drainOutbox(db: Db, send: SendMail, opts: DrainOptions = {}): Pr
 export async function listOutbox(
   db: Db,
   opts: { status?: OutboxStatus; channel?: string; limit?: number } = {},
-): Promise<OutboxRow[]> {
+): Promise<Omit<OutboxRow, 'file'>[]> {
   const limit = opts.limit ?? 50;
-  return db.query<OutboxRow>(sql`SELECT * FROM sd_core.outbox
+  return db.query<Omit<OutboxRow, 'file'>>(sql`SELECT id, tenant_id, channel, recipient, subject,
+      body, html, file_name, link, lang, status, attempts, next_attempt_at, last_error, response,
+      created_at, sent_at FROM sd_core.outbox
     WHERE (${opts.status ?? null}::text IS NULL OR status = ${opts.status ?? null})
       AND (${opts.channel ?? null}::text IS NULL OR channel = ${opts.channel ?? null})
     ORDER BY created_at DESC, id DESC LIMIT ${limit}`);

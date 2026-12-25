@@ -8,6 +8,7 @@ import {
   drainOutbox,
   listOutbox,
   queueReportMails,
+  readXlsx,
   sql,
   testDb,
   toPhysical,
@@ -19,7 +20,7 @@ import { createServer } from '@specdesk/server';
 import { loadSpec, type SpecModel } from '@specdesk/spec';
 import { MAIL_ROWS, reportMail } from '@specdesk/ui/node';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { reportBuilder } from './report-mails.js';
+import { reportBuilder, reportFile } from './report-mails.js';
 
 const spec = (extra = '') =>
   loadSpec([
@@ -67,7 +68,13 @@ beforeAll(async () => {
   const records = createRecordService(db, model);
   await records.insert(boss, 'deal', { name: 'A', region: 'North <1>', amount: '100' });
   await records.insert(rep, 'deal', { name: 'B', region: 'South', amount: '7.5' });
-  app = await createServer({ db, model, emailOutbox: true, logLevel: 'silent' });
+  app = await createServer({
+    db,
+    model,
+    emailOutbox: true,
+    reportFile: reportFile(() => model),
+    logLevel: 'silent',
+  });
   for (const who of ['boss', 'rep']) {
     const r = await call('POST', '/_auth/login', undefined, {
       email: `${who}@x.io`,
@@ -141,6 +148,40 @@ it('sends two people the same report, each with only their rows, in their langua
   expect(r!.text).toContain('Aç: https://');
   // Once sent, the queue keeps no numbers.
   for (const row of await listOutbox(db)) expect([row.body, row.html]).toEqual(['', null]);
+});
+
+it('downloads a report as an Excel file with numbers, a total and only the rows one may read', async () => {
+  const get = (who: string, q: string) => call('GET', `/_reports/deal/by_region?${q}`, tokens[who]);
+  const res = await get('boss', 'format=xlsx&lang=tr&amount[gt]=1');
+  expect(res.headers['content-disposition']).toMatch(/deal-by_region-\d{4}-\d\d-\d\d\.xlsx"$/);
+  const { rows, problems } = readXlsx(res.rawPayload);
+  expect(problems).toEqual([]);
+  expect(rows.map((r) => r.cells)).toEqual([
+    ['Bölgeye göre'],
+    ['Region', expect.any(String), expect.any(String)],
+    ['North <1>', '1', '100'],
+    ['South', '1', '7.5'],
+    ['Toplam', '2', '107.5'],
+  ]);
+  expect([...rows[4]!.numbers]).toEqual([1, 2]);
+  expect(readXlsx((await get('rep', 'format=xlsx')).rawPayload).rows).toHaveLength(4);
+  expect((await get('boss', 'format=pdf')).statusCode).toBe(400);
+  expect((await get('boss', 'format=xlsx&nope=1')).statusCode).toBe(422);
+});
+
+it('attaches the Excel file when asked to, and keeps it no longer than the email needs', async () => {
+  await mails().save(boss, { ...daily, attach: true });
+  await mails().save(boss, { ...daily, query: 'region=West', attach: true });
+  await mails().save(rep, daily);
+  expect(await queue(at('2026-12-24'))).toBe(3);
+  const all = await sent();
+  const files = all.flatMap((m) => m.attachments ?? []);
+  // Not for the empty one, nor for who did not ask.
+  expect(files.map((f) => f.filename)).toEqual(['deal-by_region-2026-12-24.xlsx']);
+  expect(readXlsx(files[0]!.content).rows.at(-1)!.cells).toEqual(['Total', '2', '107.5']);
+  const left = await db.query(sql`SELECT id FROM sd_core.outbox WHERE file IS NOT NULL`);
+  expect(left).toEqual([]);
+  expect((await mails().list(boss)).map((m) => m.attach)).toEqual([true, true]);
 });
 
 it('sends one email for several missed days, and none twice', async () => {

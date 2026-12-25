@@ -42,7 +42,7 @@ import { createPdfRenderer } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { configText, redactUrl, serveConfig } from './config.js';
 import { smtpSender, startLoop, startMailer } from './mail.js';
-import { reportBuilder } from './report-mails.js';
+import { reportBuilder, reportFile } from './report-mails.js';
 import { serveDemo } from './demo.js';
 import { serveComponents } from './component-build.js';
 import { createStudioBackend } from './studio.js';
@@ -224,6 +224,7 @@ export async function serveCommand(
       hooks,
       files,
       pdf: createPdfRenderer(served, dir),
+      reportFile: reportFile(() => served),
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
       emailOutbox: config.mail !== undefined,

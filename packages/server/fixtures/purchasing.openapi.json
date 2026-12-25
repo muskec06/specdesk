@@ -2312,6 +2312,10 @@
                   "skip_empty": {
                     "type": "boolean",
                     "description": "no email when it has no rows"
+                  },
+                  "attach": {
+                    "type": "boolean",
+                    "description": "with the report as an Excel file"
                   }
                 }
               }

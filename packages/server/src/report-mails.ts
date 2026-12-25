@@ -33,14 +33,16 @@ export function reportMailRoutes(
     };
     if (!REPORT_EVERY.includes(b['every'] as ReportEvery))
       throw new ApiError('every', 'AP001', `every must be one of ${REPORT_EVERY.join(', ')}`);
-    if (typeof (b['skip_empty'] ?? false) !== 'boolean')
-      throw new ApiError('skip_empty', 'AP001', 'skip_empty must be true or false');
+    for (const k of ['skip_empty', 'attach'])
+      if (typeof (b[k] ?? false) !== 'boolean')
+        throw new ApiError(k, 'AP001', `${k} must be true or false`);
     const input: ReportMailInput = {
       object: text('object'),
       view: text('view'),
       query: text('query', b['query'] ?? '').replace(/^\?/, ''),
       every: b['every'] as ReportEvery,
       skip_empty: b['skip_empty'] === true,
+      attach: b['attach'] === true,
     };
     await run(ctx, input.object, input.view, new URLSearchParams(input.query));
     return { data: await mails.save(ctx, input) };

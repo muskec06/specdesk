@@ -167,4 +167,6 @@ export {
   type RepeatOptions,
   type Repeats,
 } from './repeats.js';
+export { readXlsx, type SheetRow } from '../xlsx/read.js';
+export { xlsxBuffer, type Sheet, type SheetColumn, type SheetValue } from '../xlsx/write.js';
 export { REMINDERS_JOB, reminderDays, remindersJob, sendReminders } from './reminders.js';

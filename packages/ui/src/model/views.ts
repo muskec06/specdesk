@@ -101,6 +101,10 @@ export interface Column {
   align: 'left' | 'right';
   /** Pixels, from a saved view (faz-16/03a). */
   width?: number;
+  /** Of a report: decimals of a measure, a percentage, a date grouped by week, month, ... */
+  scale?: number;
+  share?: true;
+  period?: true;
 }
 
 export interface Cell {

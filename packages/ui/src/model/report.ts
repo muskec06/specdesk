@@ -40,6 +40,8 @@ export interface ReportViewModel {
   /** With two or more groups: rows under each first-level group, with its subtotal. */
   sections?: ReportSection[];
   totals?: string[];
+  /** The same as numbers. */
+  totalValues?: (number | null)[];
   /** The chart of the first measure over the first-level groups (`chart:` set). */
   chartModel?: ChartModel;
   /** What its amounts are in, when they were converted (D-248). */
@@ -232,12 +234,19 @@ export async function loadReportView(
         label: label(g.field.label, o.lang),
         type: g.field.type,
         align: 'left',
+        ...(g.by ? { period: true as const } : {}),
       })),
       ...measures.map((m, i): Column => ({
         field: v.measures[i]!.measure,
         label: m.label,
         type: m.field.type,
         align: 'right',
+        ...(m.field === COUNT_FIELD
+          ? { scale: 0 }
+          : m.field.type === 'int'
+            ? {}
+            : { scale: m.field.scale ?? 2 }),
+        ...(m.field === SHARE_FIELD ? { share: true as const } : {}),
       })),
     ],
     groups: groups.length,
@@ -252,7 +261,10 @@ export async function loadReportView(
   };
   const note = measures.find((m) => m.note)?.note;
   if (note) vm.note = note;
-  if (data.totals) vm.totals = data.totals.map((x, i) => valueText(i, x));
+  if (data.totals) {
+    vm.totals = data.totals.map((x, i) => valueText(i, x));
+    vm.totalValues = data.totals.map((x) => (x === null ? null : Number(x)));
+  }
   if (groups.length > 1) {
     const by = new Map<string | null, number[]>();
     vm.rows.forEach((r, i) => by.set(r.keys[0]!, [...(by.get(r.keys[0]!) ?? []), i]));
