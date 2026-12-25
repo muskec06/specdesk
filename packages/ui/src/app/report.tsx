@@ -79,7 +79,7 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
                 href={`data:text/csv;charset=utf-8,${encodeURIComponent(reportCsv(vm))}`}
                 download={`${object}-${view}.csv`}
               >
-                {t('list.export', lang)}
+                {t('report.export', lang)}
               </a>
             </Button>
           ) : null}

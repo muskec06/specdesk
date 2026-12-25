@@ -693,6 +693,14 @@ export interface ImportChoices {
   values?: Record<string, Record<string, string>>;
 }
 
+const base64 = (file: Blob): Promise<string> =>
+  new Promise((done, fail) => {
+    const r = new FileReader();
+    r.onload = () => done(String(r.result).replace(/^[^,]*,/, ''));
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(file);
+  });
+
 export interface ImportEntry {
   id: string;
   file: string;
@@ -742,10 +750,10 @@ export interface AppSource extends DataSource {
   drafts?: Drafts;
   /** Saves the user's UI language on the server (PATCH /_auth/me, D-116). */
   setLang?(lang: string): Promise<void>;
-  /** Imports CSV text into an object, all or nothing (POST /<object>/_import, D-106). */
-  importCsv?(
+  /** Imports CSV text or an Excel file, all or nothing (POST /<object>/_import, D-106, D-261). */
+  importFile?(
     object: string,
-    csv: string,
+    file: string | Blob,
     opts: { dryRun: boolean; upsert?: string; file?: string } & ImportChoices,
   ): Promise<ImportResult>;
   /** The latest imports into an object (GET /<object>/_imports, faz-25/02b); absent: not offered. */
@@ -765,7 +773,7 @@ export interface AppSource extends DataSource {
   exportUrl?(
     object: string,
     query: string,
-    opts: { format: 'csv' | 'json'; columns?: string[]; lang?: string },
+    opts: { format: 'csv' | 'json' | 'xlsx'; columns?: string[]; lang?: string },
   ): string;
   /** Address of a stored file (download link, image source). */
   fileUrl?(object: string, id: string, field: string, fileId?: string): string;
@@ -985,14 +993,19 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
           {},
         )
       ).data,
-    async importCsv(object, csv, o) {
+    async importFile(object, file, o) {
       const q = new URLSearchParams();
       if (o.dryRun) q.set('dry_run', 'true');
       if (o.upsert) q.set('upsert', o.upsert);
       if (o.file) q.set('file', o.file);
       const headers: Record<string, string> = {
         accept: 'application/json',
-        'content-type': o.columns || o.values ? 'application/json' : 'text/csv; charset=utf-8',
+        'content-type':
+          o.columns || o.values
+            ? 'application/json'
+            : typeof file === 'string'
+              ? 'text/csv; charset=utf-8'
+              : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       };
       if (opts.token) headers['authorization'] = `Bearer ${opts.token}`;
       const res = await doFetch(`${base}/${enc(object)}/_import?${q.toString()}`, {
@@ -1001,8 +1014,12 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
         credentials: 'same-origin',
         body:
           o.columns || o.values
-            ? JSON.stringify({ csv, columns: o.columns, values: o.values })
-            : csv,
+            ? JSON.stringify({
+                ...(typeof file === 'string' ? { csv: file } : { xlsx: await base64(file) }),
+                columns: o.columns,
+                values: o.values,
+              })
+            : file,
       });
       const json = (await res.json().catch(() => ({}))) as {
         data?: ImportResult;

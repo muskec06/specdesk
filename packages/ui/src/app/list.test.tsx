@@ -115,7 +115,10 @@ describe('list view', () => {
 
   it('exports the filtered list with its visible columns', async () => {
     setup('/supplier?active=true&sort=supplier_name&offset=50');
-    const link = await screen.findByRole('link', { name: 'Export CSV' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Export' }));
+    const excel = await screen.findByRole('menuitem', { name: 'Excel (.xlsx)' });
+    expect(excel.getAttribute('href')).toMatch(/^\/export\/supplier\?.*format=xlsx&/);
+    const link = screen.getByRole('menuitem', { name: 'CSV' });
     const href = link.getAttribute('href')!;
     expect(href).toMatch(/^\/export\/supplier\?/);
     expect(href).toContain('active=true');

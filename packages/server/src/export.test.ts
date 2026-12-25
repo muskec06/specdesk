@@ -116,7 +116,7 @@ describe('export', () => {
     expect(mine[0]!.lines).toBeUndefined();
     const anonymous = await app.inject({ method: 'GET', url: '/api/v1/item?format=csv' });
     expect(anonymous.statusCode).toBe(401);
-    expect((await get('buyer', '/item?format=xlsx')).statusCode).toBe(400);
+    expect((await get('buyer', '/item?format=ods')).statusCode).toBe(400);
     const bad = await get('buyer', '/item?format=csv&columns=nope');
     expect(bad.statusCode).toBe(422);
     expect(bad.body).toContain('DA002');
@@ -183,6 +183,38 @@ describe('export', () => {
     expect((denied.json() as { data: { text: string } }).data.text).toMatch(
       /^import\.csv:2 item PE001/,
     );
+  });
+
+  it('sends an Excel file and takes it back, with chosen columns too', async () => {
+    const res = await app.inject({
+      url: '/api/v1/item?format=xlsx&columns=item_code,item_name,unit&headers=names',
+      headers: { authorization: `Bearer ${tokens['buyer']}` },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-disposition']).toMatch(/item-.*\.xlsx"$/);
+    const type = String(res.headers['content-type']);
+    expect(type).toContain('spreadsheetml.sheet');
+    const send = (contentType: string, payload: Buffer | string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/item/_import?dry_run=true&upsert=item_code&file=a.xlsx',
+        headers: { authorization: `Bearer ${tokens['buyer']}`, 'content-type': contentType },
+        payload,
+      });
+    const raw = await send(type, res.rawPayload);
+    expect(raw.json()).toMatchObject({ data: { ok: true, inserted: 0 } });
+    const chosen = await send(
+      'application/json',
+      JSON.stringify({ xlsx: res.rawPayload.toString('base64'), columns: { item_name: null } }),
+    );
+    expect(chosen.json()).toMatchObject({
+      data: { ok: true, columns: [{}, {}, { left: true }, {}] },
+    });
+    expect((await send(type, Buffer.from('PKxx'))).json()).toMatchObject({
+      data: { ok: false, issues: [{ target: 'file', code: 'IM008' }] },
+    });
+    const denied = await get('requester', '/purchase_order?format=xlsx&columns=nope');
+    expect(denied.statusCode).toBe(422);
   });
 
   it('streams 10 000 rows page by page', async () => {

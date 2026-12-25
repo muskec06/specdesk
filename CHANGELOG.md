@@ -350,6 +350,9 @@ Phase 25 (moving in):
   people choose the field of a column and the option of a text in the window, and the choices are
   remembered. `_import` also takes `{ csv, columns, values }`. An amount like `1.250` is now refused as
   unclear; it was read as 1.25.
+- **Excel files**: lists export as .xlsx with typed cells, and imports read them; formulas, macros, links to
+  other files and files that unpack too large are refused. A time without an offset is now read on the
+  app's clock.
 - **Imports can be taken back** as a whole while nobody changed their records since; the window lists the
   earlier ones and the activity of a record names the file (`/<object>/_imports`). Platform schema 21.
 

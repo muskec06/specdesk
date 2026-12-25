@@ -141,9 +141,9 @@ try {
 
   // CSV import on the supplier list: dry run on file choice, then Import.
   await page.goto(`${base}/supplier`);
-  await page.getByRole('button', { name: 'Import CSV' }).click();
+  await page.getByRole('button', { name: 'Import' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('CSV file').setInputFiles({
+  await dialog.getByLabel('Excel or CSV file').setInputFiles({
     name: 'suppliers.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(

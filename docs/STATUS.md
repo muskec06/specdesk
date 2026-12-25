@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-excel-files
+**Next step:** 01a-excel-files
 **Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-24-faz-24-faz-sonu.md](reports/2026-12-24-faz-24-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
@@ -43,7 +43,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-excel-files](steps/faz-25/01-excel-files.md) | open: adding the Excel library needs the user's permission | |
+| [01a-excel-files](steps/faz-25/01a-excel-files.md) | pending | |
+| [01b-excel-reports](steps/faz-25/01b-excel-reports.md) | pending | |
 | [02a-chosen-columns](steps/faz-25/02a-chosen-columns.md) | done | c0a17fa |
 | [02b-taking-an-import-back](steps/faz-25/02b-taking-an-import-back.md) | done | e3fe0f7 |
 | [03-app-from-a-sheet](steps/faz-25/03-app-from-a-sheet.md) | pending | |

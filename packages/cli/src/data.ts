@@ -2,6 +2,7 @@
 import { createWriteStream, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { once } from 'node:events';
+import { pipeline } from 'node:stream/promises';
 import { parseArgs } from 'node:util';
 import {
   createPgDb,
@@ -12,26 +13,25 @@ import {
   ensurePlatformSchema,
   EXPORT_FORMATS,
   exportRows,
+  exportXlsx,
   formatImport,
   formatQueryIssue,
-  importRows,
+  importFile,
   loadHooks,
-  parseCsv,
   parseQuery,
   seedBulk,
   type Ctx,
   type Db,
-  type ExportFormat,
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import type { CliResult } from './index.js';
 
 export const DATA_USAGE = [
-  'usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--format csv|json]',
+  'usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--format csv|json|xlsx]',
   '         [--columns a,b] [--names] [--lang tr] [--out <file>] [--pglite <path>]',
   '  export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");',
   '  CSV headers are field labels (--names: field names); without --out the rows go to stdout',
-  '       specdesk data import <dir> <object> <file.csv> --user <email> [--upsert <field>] [--dry-run]',
+  '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--dry-run]',
   '  import: columns by field name or label; all rows or none (problems as file:line field CODE)',
   '       specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]',
   '  seed: n generated records written in bulk (performance checks; no hooks, audit or naming)',
@@ -79,7 +79,7 @@ export async function dataCommand(
   if (dir === undefined || object === undefined || extra.length || (sub === 'import' && !csvFile))
     return usage(
       sub === 'import'
-        ? 'data import needs an app directory, an object and a CSV file'
+        ? 'data import needs an app directory, an object and a CSV or Excel file'
         : 'data export needs an app directory and an object',
     );
   const v = parsed.values;
@@ -89,6 +89,7 @@ export async function dataCommand(
   const format = v.format ?? 'csv';
   if (!(EXPORT_FORMATS as readonly string[]).includes(format))
     return usage(`unknown format '${format}'`);
+  if (format === 'xlsx' && !v.out) return usage('data export --format xlsx needs --out <file>');
   if (!v.user) return usage(`pass --user <email>: the ${sub} acts as that user`);
   const url = env['DATABASE_URL'];
   if (v.pglite === undefined && !url)
@@ -133,22 +134,20 @@ export async function dataCommand(
       };
     }
     if (sub === 'import') {
-      let text: string;
+      let bytes: Buffer;
       try {
-        text = readFileSync(csvFile!, 'utf8');
+        bytes = readFileSync(csvFile!);
       } catch {
         return fail(`${csvFile} IM006 cannot read the file`);
       }
-      const table = parseCsv(text);
-      if (table instanceof DataError) return fail(`${basename(csvFile!)}:${table.format()}`);
       const hooks = await loadHooks(dir, model);
-      const r = await importRows(
+      const r = await importFile(
         db,
         model,
         (tx) => createRecordService(tx, model, { hooks }),
         ctx,
         def.name,
-        table,
+        bytes,
         {
           dryRun: v['dry-run'] ?? false,
           file: basename(csvFile!),
@@ -160,11 +159,20 @@ export async function dataCommand(
     const query = { ...q };
     delete query.limit;
     delete query.offset;
-    const rows = exportRows(createRecordService(db, model), model, ctx, def.name, query, {
-      format: format as ExportFormat,
+    const how = {
       headers: v.names ? 'names' : 'labels',
       lang: v.lang ?? 'en',
       ...(v.columns ? { columns: v.columns.split(',').filter(Boolean) } : {}),
+    } as const;
+    const records = createRecordService(db, model);
+    if (format === 'xlsx') {
+      const file = await exportXlsx(records, model, ctx, def.name, query, how);
+      await pipeline(file, createWriteStream(v.out!));
+      return { code: 0, stdout: `wrote ${v.out}`, stderr: '' };
+    }
+    const rows = exportRows(records, model, ctx, def.name, query, {
+      ...how,
+      format: format === 'json' ? 'json' : 'csv',
     });
     if (!v.out) {
       let text = '';

@@ -15,6 +15,7 @@ import {
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
+import { DropdownMenu } from '../components/overlays.js';
 import { Badge, EmptyState, ErrorState } from '../components/feedback.js';
 import { Icon } from '../components/icon.js';
 import { Checkbox, Input, NativeSelect } from '../components/fields.js';
@@ -913,21 +914,24 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
             />
           ) : null}
           {vm && source.exportUrl ? (
-            <Button asChild size="sm" variant="ghost">
-              <a
-                href={source.exportUrl(object, listQuery(model, object, query, view), {
-                  format: 'csv',
+            <DropdownMenu
+              trigger={
+                <Button size="sm" variant="ghost">
+                  <Icon name="download" />
+                  {t('list.export', lang)}
+                </Button>
+              }
+              items={(['xlsx', 'csv'] as const).map((format) => ({
+                label: t(`export.${format}`, lang),
+                href: source.exportUrl!(object, listQuery(model, object, query, view), {
+                  format,
                   columns: vm.columns
                     .map((c) => c.field)
                     .filter((n) => def.fields.some((f) => f.name === n && f.type !== 'table')),
                   lang,
-                })}
-                download
-              >
-                <Icon name="download" />
-                {t('list.export', lang)}
-              </a>
-            </Button>
+                }),
+              }))}
+            />
           ) : null}
           {source.repeats && def.repeat ? (
             <Button asChild size="sm" variant="ghost">
@@ -945,7 +949,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               </Link>
             </Button>
           ) : null}
-          {canCreate && source.importCsv ? (
+          {canCreate && source.importFile ? (
             <>
               <Button size="sm" variant="ghost" icon="upload" onClick={() => setImporting(true)}>
                 {t('import.open', lang)}

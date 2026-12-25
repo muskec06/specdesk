@@ -33,7 +33,7 @@ function setup(roles = ['buyer']): FakeSource {
 const csv = (text: string, name = 'items.csv') => new File([text], name, { type: 'text/csv' });
 
 async function open() {
-  await userEvent.click(await screen.findByRole('button', { name: 'Import CSV' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Import' }));
   // Its script loads with the first click.
   return screen.findByRole('dialog', { name: 'Import into Item' });
 }
@@ -42,14 +42,14 @@ describe('import dialog', () => {
   it('is offered only to roles that can create', async () => {
     setup(['requester']);
     await screen.findByRole('table');
-    expect(screen.queryByRole('button', { name: 'Import CSV' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
   });
 
   it('shows the column mapping and located problems; Import stays off', async () => {
     const source = setup();
     const dialog = await open();
     await userEvent.upload(
-      within(dialog).getByLabelText('CSV file'),
+      within(dialog).getByLabelText('Excel or CSV file'),
       csv('Code,Name,Colour,Last price\nNUT,Nut,red,3\n,Washer,blue,1\n'),
     );
     const map = await within(dialog).findByRole('table', { name: 'Field' });
@@ -76,7 +76,7 @@ describe('import dialog', () => {
       'item_code',
     );
     await userEvent.upload(
-      within(dialog).getByLabelText('CSV file'),
+      within(dialog).getByLabelText('Excel or CSV file'),
       csv('item_code,item_name\nBOLT,Hex bolt\nNUT,Nut\n'),
     );
     expect((await within(dialog).findByRole('status')).textContent).toBe(
@@ -97,7 +97,7 @@ describe('import dialog', () => {
     const source = setup();
     let dialog = await open();
     const file = csv('item_code,item_name (long),Colour,unit\nNUT,Nut,red,box of ten\n');
-    await userEvent.upload(within(dialog).getByLabelText('CSV file'), file);
+    await userEvent.upload(within(dialog).getByLabelText('Excel or CSV file'), file);
     const field = (name: string) =>
       within(dialog).findByRole<HTMLSelectElement>('combobox', { name: `Field of ${name}` });
     expect((await field('item_name (long)')).value).toBe('item_name');
@@ -115,7 +115,7 @@ describe('import dialog', () => {
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     dialog = await open();
-    await userEvent.upload(within(dialog).getByLabelText('CSV file'), file);
+    await userEvent.upload(within(dialog).getByLabelText('Excel or CSV file'), file);
     expect((await within(dialog).findByRole('status')).textContent).toContain('1 row ready');
     // What was chosen can be changed again.
     expect((await field('Colour')).value).toBe('-');
@@ -126,13 +126,13 @@ describe('import dialog', () => {
     const source = setup();
     const dialog = await open();
     await userEvent.upload(
-      within(dialog).getByLabelText('CSV file'),
+      within(dialog).getByLabelText('Excel or CSV file'),
       csv('item_code,Colour,item_name\nNUT,red,Nut\n'),
     );
     const colour = await within(dialog).findByRole('combobox', { name: 'Field of Colour' });
-    const ask = source.importCsv!.bind(source);
+    const ask = source.importFile!.bind(source);
     let late = () => {};
-    source.importCsv = async (...a) => {
+    source.importFile = async (...a) => {
       const r = await ask(...a);
       if (a[2].columns?.['Colour']) await new Promise<void>((done) => (late = done));
       return r;
@@ -188,7 +188,7 @@ describe('import dialog', () => {
   it('speaks Turkish', async () => {
     localStorage.setItem('specdesk.prefs', JSON.stringify({ lang: 'tr' }));
     setup();
-    await userEvent.click(await screen.findByRole('button', { name: 'CSV içe aktar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'İçe aktar' }));
     const dialog = screen.getByRole('dialog', { name: 'Malzeme içine aktar' });
     expect(within(dialog).getByRole('option', { name: 'Kod eşleşirse güncelle' })).toBeTruthy();
   });

@@ -21,6 +21,7 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@e965/xlsx": "0.20.3",
     "@types/pg": "^8.23.1"
   }
 }

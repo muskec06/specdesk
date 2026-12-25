@@ -259,7 +259,7 @@ On those days that person may run workflow transitions for them:
 
 ## Files from other programs
 
-"Import CSV" on a list reads a file with commas, semicolons or tabs and checks every row before anything
+"Import" on a list reads an Excel file or a CSV with commas, semicolons or tabs and checks every row before anything
 is written: rules, hooks and rights hold as for a form.
 
 - A column goes to the field with its name or label. A name that is close is taken over and shown; for the
@@ -267,13 +267,18 @@ is written: rules, hooks and rights hold as for a form.
   same window. The choices are remembered on the device for the next file.
 - Amounts may be written `1234.56` or `1.234,56`, days `2026-12-24` or `24.12.2026`. What may mean two
   things (`1,234`, `1.250` in an amount, `12/24/2026`) is a problem of its line, never a guess.
-- The API takes the same: `POST /<object>/_import` with the file as `text/csv`, or as JSON
+- Of an Excel file the first sheet is read, plain values only: a formula, a macro, a password or a link to
+  another file is refused with its cell. 15 MB and 100 000 rows at most.
+- The API takes the same: `POST /<object>/_import` with the file as `text/csv` or `.xlsx`, or as JSON
   `{ csv, columns: { "Shelf": null, "What": "item_name" }, values: { "unit": { "boxes": "pcs" } } }`;
-  `?dry_run=true` only checks.
+  `?dry_run=true` only checks. An Excel file goes into `xlsx` as base64 in place of `csv`.
 - The window lists the earlier imports of the object, and "Take back" undoes one as a whole: what it added
   is deleted (and can be restored), what it updated gets its values from before. Rights and hooks hold as
   for a form. If a record was changed since, nothing is written and the record is named. Over the API:
   `GET /<object>/_imports`, `POST /<object>/_imports/<id>/_undo`. A record's activity names the file.
+
+"Export" writes the list as it is filtered, as Excel or CSV (`GET /<object>?format=xlsx`). In Excel amounts
+and days are numbers and dates, times stand on the app's clock, and an import reads the file back.
 
 ## Calendars in other programs
 

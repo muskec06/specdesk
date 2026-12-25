@@ -115,7 +115,7 @@ describe('createHttpSource', () => {
     ]);
     const s = createHttpSource({ fetch, token: 't' });
     expect(
-      await s.importCsv!('item', 'a\n1', { dryRun: true, upsert: 'item_code', file: 'x.csv' }),
+      await s.importFile!('item', 'a\n1', { dryRun: true, upsert: 'item_code', file: 'x.csv' }),
     ).toEqual(result);
     expect(seen[0]).toMatchObject({
       url: '/api/v1/item/_import?dry_run=true&upsert=item_code&file=x.csv',
@@ -123,6 +123,6 @@ describe('createHttpSource', () => {
       body: 'a\n1',
       headers: { 'content-type': 'text/csv; charset=utf-8', authorization: 'Bearer t' },
     });
-    await expect(s.importCsv!('item', '"', { dryRun: false })).rejects.toBeInstanceOf(SourceError);
+    await expect(s.importFile!('item', '"', { dryRun: false })).rejects.toBeInstanceOf(SourceError);
   });
 });

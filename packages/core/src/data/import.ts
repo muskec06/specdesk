@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  fromWallClock,
   didYouMean,
   modelFor,
   placesOf,
@@ -9,6 +10,8 @@ import {
 } from '@specdesk/spec';
 import type { Db } from '../db/index.js';
 import { HookError, HookFailure } from '../hooks/types.js';
+import { readXlsx } from '../xlsx/read.js';
+import { SHEET_TEXT_MAX } from '../xlsx/write.js';
 import { DATA_CODES, DataError } from './errors.js';
 import { finishImport, startImport } from './imports.js';
 import { LIST_LIMIT } from './query.js';
@@ -20,6 +23,8 @@ import { ValidationError } from './validate.js';
 export interface CsvRow {
   line: number;
   cells: string[];
+  /** Columns whose cell is a number in an Excel file: its dot is the decimal point. */
+  numbers?: Set<number>;
 }
 
 /** What separates the cells: the most frequent of , ; and tab in the header row. */
@@ -94,6 +99,8 @@ export interface ImportOptions {
   columns?: Record<string, string | null>;
   /** Field → text of a cell → option of a select. */
   values?: Record<string, Record<string, string>>;
+  /** The rows come from an Excel file: a quote before a text is part of it. */
+  exact?: boolean;
 }
 
 export interface ImportIssue {
@@ -263,7 +270,9 @@ export async function importRows(
   const taken = new Set(
     head.cells.map(fieldOf).flatMap((f) => (f ? [f === 'record_name' ? f : f.name] : [])),
   );
-  const cols: (Field | 'record_name' | undefined)[] = head.cells.map((h) => {
+  const cols: (Field | 'record_name' | undefined)[] = head.cells.map((h, i) => {
+    // An empty column between or after the others, as sheets often have.
+    if (!h.trim() && data.every((r) => !r.cells[i]?.trim())) return undefined;
     if (chosen.get(norm(h)) === null) {
       result.columns.push({ header: h, left: true });
       return undefined;
@@ -316,7 +325,7 @@ export async function importRows(
       f !== undefined &&
       f !== 'record_name' &&
       (f.type === 'money' || f.type === 'decimal') &&
-      commaNumbers(data.map((r) => r.cells[c] ?? '')),
+      commaNumbers(data.map((r) => (r.numbers?.has(c) ? '' : (r.cells[c] ?? '')))),
   );
   const choices = new Map(
     Object.entries(opts.values ?? {}).map(([f, m]) => [
@@ -358,7 +367,10 @@ export async function importRows(
           const raw = row.cells[c]!;
           if (!f || f === 'record_name' || raw.trim() === '') continue;
           const v = await convert(svc, ctx, model, f, raw, links, {
-            comma: commas[c]!,
+            comma: commas[c]! && !row.numbers?.has(c),
+            number: row.numbers?.has(c) ?? false,
+            exact: opts.exact ?? false,
+            zone: def.timezone,
             options: choices.get(f.name),
             unmatched,
           });
@@ -412,6 +424,47 @@ export async function importRows(
   return result;
 }
 
+/**
+ * Imports a file as it was sent: an Excel file (its first sheet, D-261) or CSV text. What an Excel
+ * file holds that is not a plain value is listed like any other problem, and nothing is written.
+ */
+export async function importFile(
+  db: Db,
+  model: SpecModel,
+  service: (tx: Db) => RecordService,
+  ctx: Ctx,
+  object: string,
+  file: string | Buffer,
+  opts: ImportOptions = {},
+): Promise<ImportResult> {
+  if (typeof file === 'string' || file.subarray(0, 2).toString('latin1') !== 'PK') {
+    const table = parseCsv(file.toString('utf8'));
+    if (table instanceof DataError) throw table;
+    return importRows(db, model, service, ctx, object, table, opts);
+  }
+  // Who may not import learns nothing about the file.
+  const def = modelFor(model, ctx.roles).objects.find((o) => o.name === object);
+  if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
+  const { rows, problems } = readXlsx(file);
+  if (!problems.length)
+    return importRows(db, model, service, ctx, object, rows, { ...opts, exact: true });
+  return {
+    ok: false,
+    dryRun: opts.dryRun ?? false,
+    rows: Math.max(0, rows.length - 1),
+    inserted: 0,
+    updated: 0,
+    columns: [],
+    unmatched: [],
+    issues: problems.map((p) => ({
+      line: p.line,
+      target: p.at,
+      code: 'IM008',
+      message: p.message,
+    })),
+  };
+}
+
 /** Problems of one row's write, at field names. */
 function rowIssues(
   e: unknown,
@@ -437,12 +490,19 @@ async function convert(
   how: {
     /** 1.234,56 */
     comma: boolean;
+    /** The cell is a number, not the text of one. */
+    number: boolean;
+    /** From an Excel file. */
+    exact: boolean;
+    zone: string | undefined;
     options: Map<string, string> | undefined;
     unmatched: (field: string, value: string) => void;
   },
 ): Promise<unknown> {
   // Export guards text that starts like a formula with a quote: take it off again.
-  const v = /^'[=+\-@]/.test(raw) ? raw.slice(1) : raw;
+  const v = !how.exact && /^'[=+\-@]/.test(raw) ? raw.slice(1) : raw;
+  if (how.exact && v.length === SHEET_TEXT_MAX && v.endsWith('…'))
+    return new DataError(f.name, 'IM003', 'the text was cut when the file was written');
   const bad = (what: string) => new DataError(f.name, 'IM003', `'${v}' is not ${what}`);
   switch (f.type) {
     case 'bool': {
@@ -457,7 +517,7 @@ async function convert(
       const n = how.comma ? s.replace(/\./g, '').replace(',', '.') : s;
       // 1.250 is 1250 for many people: with fewer places than that, nobody writes 1.25 so.
       const places = placesOf(f) ?? 0;
-      if (!how.comma && places < 3 && /^-?\d{1,3}\.\d{3}$/.test(n))
+      if (!how.comma && !how.number && places < 3 && /^-?\d{1,3}\.\d{3}$/.test(n))
         return new DataError(
           f.name,
           'IM003',
@@ -489,6 +549,12 @@ async function convert(
       // 24.12.2026: with dots the day comes first everywhere. With / it may be the month.
       const d = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v.trim());
       return d ? `${d[3]}-${d[2]!.padStart(2, '0')}-${d[1]!.padStart(2, '0')}` : v;
+    }
+    case 'datetime': {
+      // Without an offset it is the time on the app's clock.
+      const wall = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d)?))?$/.exec(v.trim());
+      const at = wall && new Date(`${wall[1]!}T${wall[2] ?? '00:00'}Z`);
+      return at && !Number.isNaN(at.getTime()) ? fromWallClock(at, how.zone).toISOString() : v;
     }
     case 'link':
       return resolveLink(svc, ctx, model, f, v.trim(), links);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** CSV import from the list (D-107): dry run first, import only when it is clean. */
+/** Import from the list (D-107): CSV or Excel;: dry run first, import only when it is clean. */
 import type { ObjectDef } from '@specdesk/spec/browser';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -11,6 +11,9 @@ import { label, t, type Lang } from '../i18n.js';
 import { SourceError, type ImportResult } from '../model/source.js';
 import { useApp } from './context.js';
 import { ImportList } from './import-list.js';
+
+/** CSV as text, an Excel file as it is. */
+type ImportedFile = { name: string; data: string | Blob };
 
 const readText = (file: Blob): Promise<string> =>
   typeof file.text === 'function'
@@ -78,7 +81,7 @@ export function ImportDialog({
   const { source, lang, me } = useApp();
   const memory = `specdesk.import.${me.user.id}.${def.name}`;
   const client = useQueryClient();
-  const [file, setFile] = useState<{ name: string; text: string } | undefined>();
+  const [file, setFile] = useState<ImportedFile | undefined>();
   const [key, setKey] = useState('');
   const [choices, setChoices] = useState<Choices>(NONE);
   const [check, setCheck] = useState<ImportResult | undefined>();
@@ -88,7 +91,7 @@ export function ImportDialog({
   const turn = useRef(0);
 
   const run = async (
-    f: { name: string; text: string },
+    f: ImportedFile,
     k: string,
     dryRun: boolean,
     using: Choices = choices,
@@ -98,7 +101,7 @@ export function ImportDialog({
     setBusy(true);
     setError([]);
     try {
-      const r = await source.importCsv!(def.name, f.text, {
+      const r = await source.importFile!(def.name, f.data, {
         dryRun,
         file: f.name,
         ...(k ? { upsert: k } : {}),
@@ -135,7 +138,10 @@ export function ImportDialog({
     setDone(undefined);
     setCheck(undefined);
     if (!picked) return setFile(undefined);
-    const f = { name: picked.name, text: await readText(picked) };
+    const f = {
+      name: picked.name,
+      data: /\.xlsx$/i.test(picked.name) ? picked : await readText(picked),
+    };
     setFile(f);
     const before = remembered(memory);
     setChoices(before);
@@ -200,7 +206,7 @@ export function ImportDialog({
           <span className="font-medium">{t('import.file', lang)}</span>
           <input
             type="file"
-            accept=".csv,text/csv"
+            accept=".xlsx,.csv,text/csv"
             className="text-sm"
             onChange={(e) => void choose(e.target.files?.[0])}
           />

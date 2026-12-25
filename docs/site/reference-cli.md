@@ -116,11 +116,11 @@ usage: specdesk print <dir> <object> <id|@n> --out <file.pdf> [--view <name>] [-
 ## data
 
 ```text
-usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--format csv|json]
+usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--format csv|json|xlsx]
          [--columns a,b] [--names] [--lang tr] [--out <file>] [--pglite <path>]
   export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");
   CSV headers are field labels (--names: field names); without --out the rows go to stdout
-       specdesk data import <dir> <object> <file.csv> --user <email> [--upsert <field>] [--dry-run]
+       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--dry-run]
   import: columns by field name or label; all rows or none (problems as file:line field CODE)
        specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]
   seed: n generated records written in bulk (performance checks; no hooks, audit or naming)

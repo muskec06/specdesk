@@ -34,6 +34,10 @@ export const DATA_CODES = {
     title: 'import cannot be taken back',
     hint: 'its records must be as the import left them; correct the ones that changed by hand',
   },
+  DA022: {
+    title: 'too many rows for Excel',
+    hint: 'filter the list, or export it as CSV',
+  },
   DA011: { title: 'value required', hint: 'give a value for the field' },
   DA012: {
     title: 'linked record not found',
@@ -63,6 +67,10 @@ export const DATA_CODES = {
   IM006: {
     title: 'bad CSV',
     hint: 'one header row, then one row per record; quote cells with , or "',
+  },
+  IM008: {
+    title: 'Excel file not taken',
+    hint: 'plain values on the first sheet of an .xlsx file: no formulas, macros or links to files',
   },
   IM007: {
     title: 'bad upsert key',

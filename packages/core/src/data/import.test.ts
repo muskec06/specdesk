@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { fileURLToPath } from 'node:url';
+import { read, utils, write } from '@e965/xlsx';
 import { loadSpec, loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb } from '../db/testing.js';
@@ -7,10 +8,10 @@ import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/store.js';
 import { toPhysical } from '../schema/physical.js';
 import { DataError } from './errors.js';
-import { exportRows } from './export.js';
+import { exportRows, exportXlsx } from './export.js';
 import { createImports } from './imports.js';
 import { createTimeline } from './timeline.js';
-import { formatImport, importRows, parseCsv, type CsvRow } from './import.js';
+import { formatImport, importFile, importRows, parseCsv, type CsvRow } from './import.js';
 import { createRecordService, type Ctx } from './records.js';
 import { uuidv7 } from './uuid.js';
 
@@ -315,5 +316,100 @@ describe('taking an import back (faz-25/02b)', () => {
     await expect(imports().list({ ...ctx, roles: ['requester'] }, 'item')).rejects.toMatchObject({
       code: 'PE001',
     });
+  });
+});
+
+describe('Excel files (faz-25/01a)', () => {
+  // With an amount that people may write.
+  const open = () => {
+    const m = structuredClone(model);
+    const price = m.objects
+      .find((o) => o.name === 'item')!
+      .fields.find((f) => f.name === 'last_price')!;
+    price.readonly = false;
+    return m;
+  };
+  const svc = (tx: Db) => createRecordService(tx, open());
+  const load = (f: Buffer, opts: object = {}) =>
+    importFile(db, open(), svc, ctx, 'item', f, { key: 'item_code', file: 'a.xlsx', ...opts });
+  const exported = async (columns?: string[]) => {
+    const out: Buffer[] = [];
+    const file = await exportXlsx(
+      service(db),
+      model,
+      ctx,
+      'item',
+      { filter: { item_code: 'E-1' } },
+      {
+        lang: 'tr',
+        ...(columns ? { columns } : {}),
+      },
+    );
+    for await (const c of file) out.push(c);
+    return Buffer.concat(out);
+  };
+
+  it('goes out, is changed by a spreadsheet library and comes back', async () => {
+    await svc(db).insert(ctx, 'item', {
+      item_code: 'E-1',
+      item_name: "'=Vida",
+      unit: 'pcs',
+      last_price: '1.12',
+    });
+    const b = read(await exported(['item_code', 'item_name', 'unit', 'last_price']));
+    const s = b.Sheets[b.SheetNames[0]!]!;
+    const rows = utils.sheet_to_json<unknown[]>(s, { header: 1 });
+    expect(rows[0]!.slice(1)).toHaveLength(4);
+    expect(rows[1]!.slice(1)).toEqual(['E-1', "'=Vida", 'Adet', 1.12]);
+    s['E2'] = { t: 'n', v: 1.125 };
+    utils.sheet_add_aoa(s, [['', 'E-2', '=Somun', 'KG', 1250.5]], { origin: 'A3' });
+    // 1.125 is a number of the file: nothing is unclear, as it would be in a CSV.
+    const good = await load(write(b, { type: 'buffer', bookType: 'xlsx' }) as Buffer);
+    expect(good).toMatchObject({ ok: true, inserted: 1, updated: 1 });
+    const all = await items();
+    expect(all.find((r) => r['item_code'] === 'E-1')).toMatchObject({
+      item_name: "'=Vida",
+      last_price: '1.1250',
+    });
+    expect(all.find((r) => r['item_code'] === 'E-2')).toMatchObject({
+      item_name: '=Somun',
+      unit: 'kg',
+    });
+  });
+
+  it('names what an Excel file holds that is no plain value, and still reads CSV', async () => {
+    const b = read(await exported());
+    b.Sheets[b.SheetNames[0]!]!['B2'] = { t: 'n', v: 2, f: '1+1' };
+    const r = await load(write(b, { type: 'buffer', bookType: 'xlsx' }) as Buffer);
+    expect(formatImport(r, 'a.xlsx')).toContain('a.xlsx:2 B2 IM008 holds a formula');
+    expect(r.ok).toBe(false);
+    const text = Buffer.from('Code,Name,Unit\nE-1,Text,pcs\n');
+    expect(await load(text, { dryRun: true })).toMatchObject({ ok: true, updated: 1 });
+  });
+
+  it('passes over columns that are empty, not over one that lost its header', async () => {
+    const file = (extra: string) =>
+      importRows(
+        db,
+        model,
+        service,
+        ctx,
+        'item',
+        csv(`Code,,Name,Unit,\nG-1,${extra},Gap,pcs,\n`),
+        {
+          dryRun: true,
+        },
+      );
+    const r = await file('');
+    expect([r.ok, r.columns.length]).toEqual([true, 3]);
+    expect((await file('x')).issues).toMatchObject([{ target: '(empty)', code: 'IM001' }]);
+  });
+
+  it('writes no more rows than a sheet has', async () => {
+    const many = { ...service(db), list: () => Promise.resolve({ rows: [], total: 1_048_576 }) };
+    await expect(exportXlsx(many, model, ctx, 'item', {})).rejects.toMatchObject({ code: 'DA022' });
+    await expect(
+      exportXlsx(service(db), model, { ...ctx, roles: ['nobody'] }, 'item', {}),
+    ).rejects.toMatchObject({ code: expect.stringMatching(/^(DA001|PE001)$/) as string });
   });
 });

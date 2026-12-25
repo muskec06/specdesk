@@ -45,7 +45,9 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
 
 export interface MenuItem {
   label: string;
-  onSelect: () => void;
+  onSelect?: () => void;
+  /** A file to download. */
+  href?: string;
   danger?: boolean;
   disabled?: boolean;
 }
@@ -62,14 +64,21 @@ export function DropdownMenu({ trigger, items }: { trigger: ReactElement; items:
           {items.map((i) => (
             <MenuPrimitive.Item
               key={i.label}
-              onSelect={i.onSelect}
+              {...(i.onSelect ? { onSelect: i.onSelect } : {})}
+              {...(i.href ? { asChild: true } : {})}
               {...(i.disabled ? { disabled: true } : {})}
               className={cn(
-                'cursor-default rounded-sd-sm px-2 py-1.5 text-sm outline-none touch:flex touch:min-h-11 touch:items-center data-[highlighted]:bg-surface-2',
+                'block cursor-default rounded-sd-sm px-2 py-1.5 text-sm outline-none touch:flex touch:min-h-11 touch:items-center data-[highlighted]:bg-surface-2',
                 i.danger && 'text-danger',
               )}
             >
-              {i.label}
+              {i.href ? (
+                <a href={i.href} download>
+                  {i.label}
+                </a>
+              ) : (
+                i.label
+              )}
             </MenuPrimitive.Item>
           ))}
         </MenuPrimitive.Content>

@@ -36,8 +36,8 @@ import {
   runReport,
   parseQuery,
   exportRows,
-  importRows,
-  parseCsv,
+  exportXlsx,
+  importFile,
   type ImportOptions,
   formatImport,
   EXPORT_FORMATS,
@@ -249,12 +249,27 @@ function sendDoc(reply: FastifyReply, doc: Doc, status = 200): FastifyReply {
 
 /** A Fastify app serving one app spec as a REST API (D-032). */
 /** The file of an import, alone or with the fields and options chosen for its columns and cells. */
-function importBody(body: unknown): { text: string } & Pick<ImportOptions, 'columns' | 'values'> {
-  if (typeof body === 'string') return { text: body };
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const EXPORT_TYPES: Record<ExportFormat, string> = {
+  csv: 'text/csv; charset=utf-8',
+  json: 'application/json; charset=utf-8',
+  xlsx: XLSX,
+};
+
+/** The file of an import: as it is, or in JSON with the chosen columns and values. */
+function importBody(
+  body: unknown,
+): { data: string | Buffer } & Pick<ImportOptions, 'columns' | 'values'> {
+  if (typeof body === 'string' || Buffer.isBuffer(body)) return { data: body };
   const map = (v: unknown): v is Record<string, unknown> =>
     typeof v === 'object' && v !== null && !Array.isArray(v);
-  if (!map(body) || typeof body['csv'] !== 'string')
-    throw new ApiError('body', 'AP001', 'send the CSV as text/csv, or { csv, columns, values }');
+  const file = map(body) ? (body['xlsx'] ?? body['csv']) : undefined;
+  if (!map(body) || typeof file !== 'string')
+    throw new ApiError(
+      'body',
+      'AP001',
+      'send the file (text/csv or .xlsx), or { csv | xlsx (base64), columns, values }',
+    );
   const { columns, values } = body;
   if (
     columns !== undefined &&
@@ -272,7 +287,7 @@ function importBody(body: unknown): { text: string } & Pick<ImportOptions, 'colu
   )
     throw new ApiError('values', 'AP001', 'values: { <field>: { <text>: <option> } }');
   return {
-    text: body['csv'],
+    data: body['xlsx'] === undefined ? file : Buffer.from(file, 'base64'),
     ...(columns ? { columns: columns as Record<string, string | null> } : {}),
     ...(values ? { values: values as Record<string, Record<string, string>> } : {}),
   };
@@ -911,7 +926,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         },
       );
 
-      /** `GET /<object>?format=csv|json` (D-105): every matching row, streamed. */
+      /** `GET /<object>?format=csv|json|xlsx` (D-105, D-261): every matching row, streamed. */
       const sendExport = async (
         req: FastifyRequest,
         reply: FastifyReply,
@@ -931,12 +946,14 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         for (const k of ['format', 'headers', 'lang', 'columns', 'limit', 'offset']) qs.delete(k);
         const q = parseQuery(def, qs, req.ctx);
         if (Array.isArray(q)) throw new QueryError(q);
-        const rows = exportRows(records, model, req.ctx, def.name, q, {
-          format: format as ExportFormat,
-          headers,
-          lang,
-          ...(columns?.length ? { columns } : {}),
-        });
+        const how = { headers, lang, ...(columns?.length ? { columns } : {}) } as const;
+        const rows: AsyncGenerator<string | Buffer> =
+          format === 'xlsx'
+            ? await exportXlsx(records, model, req.ctx, def.name, q, how)
+            : exportRows(records, model, req.ctx, def.name, q, {
+                ...how,
+                format: format === 'json' ? 'json' : 'csv',
+              });
         // The first chunk runs the permission check and the first query, so errors still
         // answer with a status and a body instead of a cut-off download.
         const head = await rows.next();
@@ -948,10 +965,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         );
         const stamp = localDate(new Date(), def.timezone);
         return reply
-          .header(
-            'content-type',
-            format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8',
-          )
+          .header('content-type', EXPORT_TYPES[format as ExportFormat])
           .header('content-disposition', `attachment; filename="${def.name}-${stamp}.${format}"`)
           .header('cache-control', 'no-store')
           .send(stream);
@@ -1085,6 +1099,11 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           { parseAs: 'string', bodyLimit: 20 * 1024 * 1024 },
           (_req, body, done) => done(null, body),
         );
+        csv.addContentTypeParser(
+          XLSX,
+          { parseAs: 'buffer', bodyLimit: 15 * 1024 * 1024 },
+          (_req, body, done) => done(null, body),
+        );
         // With chosen columns and values: { csv, columns, values } (faz-25/02a).
         csv.removeContentTypeParser('application/json');
         csv.addContentTypeParser(
@@ -1097,10 +1116,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           Querystring: { dry_run?: string; upsert?: string; file?: string };
         }>('/:object/_import', async (req) => {
           const def = object(req.params.object);
-          const { text, ...choices } = importBody(req.body);
-          const table = parseCsv(text);
-          if (table instanceof DataError) throw table;
-          const result = await importRows(db, model, writing, req.ctx, def.name, table, {
+          const { data, ...choices } = importBody(req.body);
+          const result = await importFile(db, model, writing, req.ctx, def.name, data, {
             dryRun: req.query.dry_run === 'true',
             ...(req.query.upsert ? { key: req.query.upsert } : {}),
             ...(req.query.file ? { file: req.query.file } : {}),
