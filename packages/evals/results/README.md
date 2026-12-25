@@ -650,3 +650,19 @@ sessions with places, a request is taken, another id is refused (DV013). The app
 - Calls and tokens are about the same: the work saved on hooks went into more data and screens. Most errors
   are one error of app.yaml repeated at each write of another file until it is mended.
 - One run per model is few. The brief names what is wanted, so it does not show what they would think of alone.
+
+## 2026-12-25 — rules between fields (faz-29/01a)
+
+New since the last run: `checks`. New task: `rules-between-fields` (one object with a workflow and three rules in words:
+ends after it starts, no more people than places, done needs an end). Limit 12 calls.
+File: `2026-12-25-haiku-subagent-rules.jsonl`; rounds 1–3 are the first wording, 4–6 the second.
+
+| Haiku, task `rules-between-fields` | calls / errors / tokens | hooks |
+| --- | --- | --- |
+| first wording | pass 10 / 2 / 15.0k, FAIL, pass 12 / 2 / 13.9k | 0, 1, 1 |
+| second wording, all pass | 11 / 2 / 14.6k, 10 / 3 / 15.1k, 11 / 2 / 15.7k | 0, 0, 0 |
+
+Two of the first three read the hook topic, which named `checks` only at the end of a long list, and wrote a hook. The
+hook and workflow topics start with the rule now, the guide shows it, and `hook_write` says so for a hook that only
+refuses. The one that failed had made its workflow field `required`, which no insert could then meet; the platform
+sets the first state now. Three runs each are few.
