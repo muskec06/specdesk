@@ -47,3 +47,11 @@
 - Fixed on the way: `model/say-error.ts` (forms speak plain EN/TR instead of `DV001 …`), arrows enter a list from the page, `page:home` not twice in the menu, hints for a two-link `fetch` and a linked field in a row rule.
 - Text output and the API keep the codes; only screens say it differently.
 - Open: messages in calendar, Gantt and file fields still show codes; wishes of both models are in the report.
+
+### faz-27/06 — done (70ba83e)
+
+- What: version 0.3.0 everywhere (release candidate), docs/RELEASE.md with five decisions and a recommendation each, phase report, steps of Phase 28.
+- For the next step: `packages/evals/builds/training.yaml` is the measure of Phase 28: the app should need fewer hooks.
+- Run: Actions → release (dry run on main); `scripts/e2e-release.sh` where Docker is.
+- Decision: D-276.
+- Open: the release decisions and trials outside → user.

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02a-reaching-linked-records
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02b-counting-linked-records
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-27-faz-sonu.md](reports/2026-12-25-faz-27-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
 
@@ -48,13 +48,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01a-messages-by-themselves](steps/faz-28/01a-messages-by-themselves.md) | done | 920c5e4 |
 | [01b-messages-in-the-studio](steps/faz-28/01b-messages-in-the-studio.md) | done | 4c6e8e5 |
-| [02a-reaching-linked-records](steps/faz-28/02a-reaching-linked-records.md) | pending | |
+| [02a-reaching-linked-records](steps/faz-28/02a-reaching-linked-records.md) | done | cefcbd9 |
 | [02b-counting-linked-records](steps/faz-28/02b-counting-linked-records.md) | pending | |
 | [03-public-choices](steps/faz-28/03-public-choices.md) | pending | |
 | [04-plain-words](steps/faz-28/04-plain-words.md) | pending | |
 | [05-phase-28-close](steps/faz-28/05-phase-28-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-28/02a — done (cefcbd9)
+
+- What: spec/linked.ts (`walkPath`, `ObjectDef.linked` resolved by the loader), core/data/linked.ts (`linkedCondition` as SQL, `withLinked` and `covers` for one record); `fetch` over two links in records.ts and form.tsx; the studio offers both (`fetchable`, `linkedCondFields`).
+- For the next step: a check on one record goes through `covers`, never bare `allows`; `rowOf`, `mayUpdate` and `seesHistory` take the database now.
+- Run: `pnpm vitest run packages/core/src/data/linked.test.ts`
+- Decision: D-278 (two links at most, the linked value is never copied, not loaded means no).
+- Open: open screens do not hear when the linked record changes (in the docs); rules of reminders, emails and `keep` stay on one object. 02 was split: counts are 02b.
 
 ### faz-28/01b — done (4c6e8e5)
 
@@ -72,14 +80,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-277 (an admin turns each on, a changed one stops, 100 an hour, the others wait).
 - Open: emails go in the app's first language only; on a public form `on: create` writes to any address typed there (said in the docs).
 - Nightly: red twice, only the bench of the list of keeping times (209–238 ms, target 200) on runners where every measure was about 1.5 times slower; the version before and this one measure the same side by side (148 and 146 ms). That measure has little room: make it quicker in 28/05 if it stays red.
-
-### faz-27/06 — done (70ba83e)
-
-- What: version 0.3.0 everywhere (release candidate), docs/RELEASE.md with five decisions and a recommendation each, phase report, steps of Phase 28.
-- For the next step: `packages/evals/builds/training.yaml` is the measure of Phase 28: the app should need fewer hooks.
-- Run: Actions → release (dry run on main); `scripts/e2e-release.sh` where Docker is.
-- Decision: D-276.
-- Open: the release decisions and trials outside → user.
 
 ## Tried and dropped
 - (none)
