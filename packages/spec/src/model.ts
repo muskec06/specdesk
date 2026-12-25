@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Keep } from './keep.js';
 import type { FieldType, HookEvent, Operation } from './schema.js';
 import type { IconName } from './icons.js';
 import type { ThemeDef } from './theme.js';
@@ -92,6 +93,8 @@ export interface ObjectDef {
   repeat?: true;
   /** Notices from its dates (D-252). */
   reminders?: Reminder[];
+  /** How long records are kept, and what happens then (D-270). */
+  keep?: Keep;
   /** Fields `q=` searches as written in the spec (faz-16/01); see `searchFields`. */
   search?: string[];
 }

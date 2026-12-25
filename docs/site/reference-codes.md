@@ -40,6 +40,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD050 | currency setup is incomplete | app.yaml: currencies + rates; the object: currency: { field: \<select\>, date: \<date\> } |
 | SD051 | reminder cannot work | reminders: {\<name\>: {date: \<date field\>, before: \<days\> or after: \<days\>, notify: [{to, title}]}} |
 | SD052 | personal data is copied to an unmarked field (warning) | personal: true on the copy as well |
+| SD053 | keeping time cannot work | keep: { after: \<date field or created_at\>, for: 10 years, then: erase\|delete, where: \<filter\> } |
 
 ## EX — Expressions
 
@@ -268,6 +269,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL043 | too many messages sent | go on tomorrow |
 | PL044 | no second step on this server | the operator sets SECRET_KEY (docs: Sign-in, The second step) |
 | PL045 | second step not as expected | see GET /_auth/second-step |
+| PL046 | keeping time not as expected | look at GET /_admin/keeping again |
 
 ## AU — Authentication
 

@@ -12,6 +12,7 @@ import { label, t as uiText } from '../i18n.js';
 import { stepError } from '../model/account.js';
 import type { Erased, PersonalFound, PersonalHit, PersonalRef } from '../model/source.js';
 import { useApp } from './context.js';
+import { KeepingTimes } from './keeping.js';
 
 const refOf = (r: PersonalHit): PersonalRef => ({
   object: r.object,
@@ -231,6 +232,7 @@ export function PersonalPage() {
           ) : null}
         </div>
       ) : null}
+      <KeepingTimes api={api} />
       <Dialog
         open={plan !== undefined}
         onOpenChange={(o) => {

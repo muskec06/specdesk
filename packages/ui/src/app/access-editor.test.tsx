@@ -20,7 +20,13 @@ import {
   workflowDiagram,
   workflowOf,
 } from '../model/access-editor.js';
-import { objectHead, remindersOf, withTitle, type PatchOp } from '../model/object-editor.js';
+import {
+  keepOf,
+  objectHead,
+  remindersOf,
+  withTitle,
+  type PatchOp,
+} from '../model/object-editor.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
@@ -314,6 +320,45 @@ describe('permission and workflow screen', () => {
     await free();
     await save();
     expect(files['objects/purchase_request.yaml']).not.toContain('reminders');
+  });
+
+  it('sets how long records are kept', async () => {
+    const files = { 'objects/purchase_request.yaml': prYaml };
+    setup(files, 'purchase_request');
+    const part = await screen.findByRole('region', { name: 'Keeping time' });
+    const saved = () => keepOf(files['objects/purchase_request.yaml']);
+    const save = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true),
+      );
+    };
+    await userEvent.click(within(part).getByRole('button', { name: 'Set a keeping time' }));
+    const free = () =>
+      waitFor(() =>
+        expect(within(part).getByLabelText('Kept for').closest('fieldset')).toHaveProperty(
+          'disabled',
+          false,
+        ),
+      );
+    await free();
+    const count = within(part).getByLabelText('Kept for');
+    await userEvent.clear(count);
+    await userEvent.type(count, '1');
+    await userEvent.tab();
+    await free();
+    await save();
+    expect(saved()).toMatchObject({ count: 1, unit: 'years', then: 'delete', where: '' });
+    expect(files['objects/purchase_request.yaml']).toContain('for: 1 year');
+    const text = files['objects/purchase_request.yaml'];
+    const after = saved()!.after;
+    expect(
+      withTitle(objectHead(text), [{ at: `fields.${after}`, remove: true }], [], saved()),
+    ).toContainEqual({ at: 'keep', remove: true });
+    await userEvent.click(within(part).getByRole('button', { name: 'Keeping time Remove' }));
+    await within(part).findByRole('button', { name: 'Set a keeping time' });
+    await save();
+    expect(saved()).toBeUndefined();
   });
 
   it('starts a workflow on a select field', async () => {

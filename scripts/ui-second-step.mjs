@@ -287,6 +287,16 @@ try {
   await look(olga, 'personal-erase');
   await ask.getByRole('button', { name: 'Erase for good' }).click();
   await olga.getByText('Nothing found.').waitFor();
+
+  step('and turns a keeping time on after seeing the list');
+  const keeping = olga.getByRole('region', { name: 'Keeping times' });
+  await keeping.getByText('Personal data is erased 2 years after').waitFor();
+  await keeping.scrollIntoViewIfNeeded();
+  await look(olga, 'keeping');
+  await keeping.getByRole('button', { name: 'Turn on' }).click();
+  await look(olga, 'keeping-ask');
+  await olga.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click();
+  await keeping.getByRole('button', { name: 'Turn off' }).waitFor();
   assert.deepEqual(errors, []);
   step('ok');
 } finally {

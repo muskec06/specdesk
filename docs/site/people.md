@@ -126,5 +126,34 @@ long you keep backups.
 `specdesk check` warns (SD052) when a computed or fetched field or the record name copies a marked
 field and is not marked itself.
 
-API keys, and so agents, cannot search, take out or erase personal data. Which fields are personal is the
+### Keeping times
+
+`keep` in an object file says how long its records are kept, counted from one of their dates:
+
+```yaml
+keep: { after: resolved_at, for: 2 years, then: erase, where: status=closed }
+```
+
+- `after`: a date or datetime field, or `created_at`. A record without that date stays.
+- `for`: `90 days`, `18 months`, `10 years`. The day is that of the app's clock (`timezone`).
+- `then`: `erase` empties the marked fields as **Erase** does, whoever they name, and leaves the rest;
+  `delete` removes the record for good with its files, comments, emails and the values in its history.
+- `where` (optional): only these records, as in a row rule.
+
+**Nothing goes until an admin turns it on.** **Personal data** lists the keeping times of the app: how
+many records are past their time, how many follow within 30 days, and the first of them. After **Turn
+on** the server works every night at 03:10 UTC, in small steps. When the app changes the rule, it stops
+until an admin has looked again. The history notes who turned it on or off. For the operator,
+`specdesk admin keeping <app-dir>` prints the same list for every organisation and changes nothing.
+
+- Closed (locked) and deleted records go like the others; no hooks run.
+- A record that another record links to is not deleted; it stays, marked in the list, until the last
+  link is gone. When both are due, both go in the same night.
+- Of a deleted record the history keeps that it was there and when it went, without values. A webhook
+  that listens to `delete` is called; for an erased record, `update`.
+- An erased record that somebody changes later is erased again the next night.
+- Backups made before still hold the records. Records cannot be held back one by one; turn the rule
+  off, or leave them out with `where`.
+
+API keys, and so agents, cannot search, take out or erase personal data, nor turn keeping times on. Which fields are personal is the
 decision of whoever builds the app; specdesk gives no legal advice.

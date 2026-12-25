@@ -473,7 +473,8 @@ shown in words. `render --text /<object>/_deleted` prints it.
 By default deleted records stay for ever. `keep_deleted: 90` in app.yaml removes them for good
 after 90 days, once a day at 02:40: the record, its files, comments, assignments and
 proposals. The audit log keeps who did what and when, without the values. A deleted record that
-another record still links to stays until that link is gone.
+another record still links to stays until that link is gone. Records that must not be kept for ever,
+deleted or not: [`keep`](people.md#keeping-times).
 
 ## Agents
 

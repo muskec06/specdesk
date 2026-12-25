@@ -17,6 +17,8 @@ import {
   retryOutbox,
   createIntegrations,
   createSecondStep,
+  createKeeping,
+  KEEPING_AHEAD,
   type IssuedToken,
   type Db,
   type OutboxStatus,
@@ -32,6 +34,7 @@ export const ADMIN_USAGE = [
   '  backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file',
   '  restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)',
   '  backups [<dir>]                                 backup files (default BACKUP_DIR), newest first',
+  '  keeping <app-dir>                               records past their keeping time, and what is on',
   '  create-tenant <name>',
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
   '  add-member <tenant-id> <email> <role,role> [--shared]   shared: an account of another tenant',
@@ -50,6 +53,7 @@ const COMMANDS: Record<string, number> = {
   backup: 1,
   restore: 2,
   backups: -1,
+  keeping: 1,
   'create-tenant': 1,
   'create-user': 1,
   'add-member': 3,
@@ -159,7 +163,7 @@ export async function adminCommand(
     return usage('backup needs --out <file>');
   if (cmd === 'init' && parsed.values.email === undefined)
     return usage('init needs --email <address>');
-  if (cmd === 'init' || cmd === 'backup' || cmd === 'restore') {
+  if (cmd === 'init' || cmd === 'backup' || cmd === 'restore' || cmd === 'keeping') {
     const loaded = await loadSpecDir(pos[0]!);
     const diagnostics = loaded.diagnostics;
     model = loaded.model;
@@ -229,6 +233,31 @@ export async function adminCommand(
         await pf.addMember(t.id, u.id, roles);
         const lines = [`tenant ${t.id} ${t.name}`, `admin ${u.email} roles ${roles.join(',')}`];
         if (given === undefined) lines.push(`password ${password}`, '(shown once; store it now)');
+        return { code: 0, stdout: lines.join('\n'), stderr: '' };
+      }
+      case 'keeping': {
+        const keeping = createKeeping(db, model!);
+        const tenants = await db.query<{ id: string; name: string }>(
+          sql`SELECT id, name FROM sd_core.tenants ORDER BY name, id`,
+        );
+        const lines: string[] = [];
+        for (const x of tenants)
+          for (const r of await keeping.list(x.id)) {
+            const { after, then, where } = r.keep;
+            const state = r.on ? 'on' : r.changed ? 'off (the rule changed)' : 'off';
+            lines.push(
+              `${x.name}: ${r.object} ${then} ${r.keep.for} after ${after}${where ? ` where ${where}` : ''}: ${state}; ${r.due} past the time${r.linked ? ` (${r.linked} linked, stay)` : ''}, ${r.soon} more in ${KEEPING_AHEAD} days`,
+              ...r.rows.map(
+                (d) =>
+                  `  ${d.date} ${d.id} ${d.title}${d.deleted ? ' (deleted)' : ''}${d.linked ? ' (linked)' : ''}`,
+              ),
+            );
+          }
+        lines.push(
+          lines.length
+            ? 'an admin turns them on at /admin/personal'
+            : 'no object with a keeping time (keep in the object file)',
+        );
         return { code: 0, stdout: lines.join('\n'), stderr: '' };
       }
       case 'create-tenant': {

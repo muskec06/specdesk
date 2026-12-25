@@ -27,6 +27,7 @@ import {
   remindersJob,
   repeatsJob,
   assignmentReminders,
+  keepingJob,
   purgeJob,
   alignReportMails,
   reportMailsJob,
@@ -278,6 +279,12 @@ export async function serveCommand(
         notifier: createNotifier(config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel]),
       }),
       ...(purge ? [purge] : []),
+      // Records whose keeping time is over, where an admin turned it on (faz-26/04).
+      keepingJob(workDb, () => served, {
+        files,
+        onDone: (n) =>
+          console.log(`keeping: ${n.erased} record(s) erased, ${n.deleted} deleted for good`),
+      }),
       // Records that come back (faz-23/03).
       repeatsJob(
         workDb,

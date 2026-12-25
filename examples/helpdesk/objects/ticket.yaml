@@ -37,6 +37,8 @@ permissions:
   agent: [ read, create, update ]
   lead: all
   website: [ create ]
+# Two years after the answer nobody needs to know who asked (an admin turns it on).
+keep: { after: resolved_at, for: 2 years, then: erase, where: status=closed }
 hooks:
   before_save: fill_ticket
   after_save: announce_ticket

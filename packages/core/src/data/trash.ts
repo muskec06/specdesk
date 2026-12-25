@@ -5,17 +5,83 @@
  * deleted longer ago, with their files.
  */
 import type { SpecModel } from '@specdesk/spec';
-import { ident, join, sql } from '../db/sql.js';
-import type { Db, Row } from '../db/types.js';
+import { ident, join, sql, type Sql } from '../db/sql.js';
+import type { Db } from '../db/types.js';
 import { fileKey, filesOf } from '../files/service.js';
 import type { FileStore } from '../files/store.js';
 import type { SystemJob } from '../jobs/runner.js';
-import { physicalOf } from './records.js';
+import { physicalOf, type Doc } from './records.js';
 
 export const PURGE_JOB = 'sd:purge-deleted';
 /** Records removed in one transaction. */
 const BATCH = 200;
 const DAY = 86_400_000;
+
+/** Whether another record links to the row `d` of an object (a deleted one too, it may come back). */
+export function linkedFrom(model: SpecModel, object: string): Sql {
+  const { schema, tables } = physicalOf(model);
+  const links = tables.flatMap((t) =>
+    t.columns
+      .filter((c) => !c.system && c.references?.table === object && !c.references.schema)
+      .map(
+        (c) =>
+          sql`EXISTS (SELECT 1 FROM ${ident(schema, t.name)} r WHERE r.tenant_id = d.tenant_id
+            AND r.${ident(c.name)} = d.id)`,
+      ),
+  );
+  return links.length ? sql`(${join(links, ' OR ')})` : sql`false`;
+}
+
+/**
+ * Removes a few records for good with all that is stored about them, except those another record
+ * links to; `which` is a condition on the row `d`, asked for in the transaction. Returns how many.
+ */
+export async function purgeBatch(
+  db: Db,
+  model: SpecModel,
+  object: string,
+  which: (tx: Db) => Promise<Sql>,
+  o: { files?: FileStore; after?: (tx: Db, gone: Doc[]) => Promise<void> } = {},
+): Promise<number> {
+  const app = model.app.name;
+  const table = sql`${ident(physicalOf(model).schema, object)}`;
+  const rows = await db.transaction(async (tx) => {
+    const gone = await tx.query<Doc & { tenant_id: string }>(
+      sql`DELETE FROM ${table} WHERE id IN (SELECT d.id FROM ${table} d
+        WHERE ${await which(tx)} AND NOT ${linkedFrom(model, object)}
+        ORDER BY d.deleted_at, d.id LIMIT ${BATCH} FOR UPDATE SKIP LOCKED) RETURNING *`,
+    );
+    if (!gone.length) return gone;
+    const ids = gone.map((r) => r.id);
+    const of = sql`app = ${app} AND object = ${object} AND record_id = ANY(${ids}::uuid[])`;
+    await tx.query(sql`DELETE FROM sd_core.comments WHERE ${of}`);
+    await tx.query(sql`DELETE FROM sd_core.assignments WHERE ${of}`);
+    // Emails and webhook calls about them that have left or failed; a waiting one still goes.
+    await tx.query(sql`DELETE FROM sd_core.outbox WHERE status <> 'queued' AND (
+      id IN (SELECT outbox_id FROM sd_core.sendings WHERE ${of})
+      OR link = ANY(${ids.map((id) => `/${object}/${id}`)}::text[])
+      OR (channel = 'webhook' AND substring(body from '"record_id":"([0-9a-f-]{36})"') = ANY(${ids}::text[])))`);
+    await tx.query(sql`DELETE FROM sd_core.sendings WHERE ${of}`);
+    await tx.query(sql`DELETE FROM sd_core.repeats WHERE ${of}`);
+    await tx.query(sql`DELETE FROM sd_core.reminders WHERE ${of}`);
+    await tx.query(sql`DELETE FROM sd_core.approvals WHERE ${of}`);
+    await tx.query(sql`DELETE FROM sd_core.notifications WHERE ${of}`);
+    await tx.query(sql`DELETE FROM sd_core.proposals WHERE app = ${app} AND object = ${object}
+      AND (record_id = ANY(${ids}::uuid[]) OR result_id = ANY(${ids}::uuid[]))`);
+    await tx.query(sql`UPDATE sd_core.audit SET changes = '{}'::jsonb WHERE ${of}`);
+    await o.after?.(tx, gone);
+    return gone;
+  });
+  // After the commit: a file without a record is only waste, a record without its file a loss.
+  const fields = model.objects.find((x) => x.name === object)!.fields;
+  if (o.files)
+    for (const r of rows)
+      for (const f of fields)
+        if (f.type === 'attachment')
+          for (const x of filesOf(r[f.name]))
+            await o.files.delete(fileKey({ tenantId: r.tenant_id }, object, x.id));
+  return rows.length;
+}
 
 /**
  * Removes the records deleted before `before`, in every tenant: rows, child rows, comments,
@@ -29,52 +95,13 @@ export async function purgeDeleted(
   before: Date,
   files?: FileStore,
 ): Promise<number> {
-  const { schema, tables } = physicalOf(model);
-  const app = model.app.name;
   const cutoff = before.toISOString();
   let total = 0;
 
-  const batch = async (object: string): Promise<number> => {
-    const table = sql`${ident(schema, object)}`;
-    const unused = tables.flatMap((t) =>
-      t.columns
-        .filter((c) => !c.system && c.references?.table === object && !c.references.schema)
-        .map(
-          (c) =>
-            sql` AND NOT EXISTS (SELECT 1 FROM ${ident(schema, t.name)} r WHERE r.tenant_id = d.tenant_id AND r.${ident(c.name)} = d.id)`,
-        ),
-    );
-    const rows = await db.transaction(async (tx) => {
-      const gone = await tx.query<Row & { id: string; tenant_id: string }>(
-        sql`DELETE FROM ${table} WHERE id IN (SELECT d.id FROM ${table} d
-          WHERE d.deleted_at < ${cutoff}${unused.length ? join(unused, '') : sql``}
-          ORDER BY d.deleted_at LIMIT ${BATCH} FOR UPDATE SKIP LOCKED) RETURNING *`,
-      );
-      if (!gone.length) return gone;
-      const ids = gone.map((r) => r.id);
-      const of = sql`app = ${app} AND object = ${object} AND record_id = ANY(${ids}::uuid[])`;
-      await tx.query(sql`DELETE FROM sd_core.comments WHERE ${of}`);
-      await tx.query(sql`DELETE FROM sd_core.assignments WHERE ${of}`);
-      await tx.query(sql`DELETE FROM sd_core.sendings WHERE ${of}`);
-      await tx.query(sql`DELETE FROM sd_core.repeats WHERE ${of}`);
-      await tx.query(sql`DELETE FROM sd_core.reminders WHERE ${of}`);
-      await tx.query(sql`DELETE FROM sd_core.approvals WHERE ${of}`);
-      await tx.query(sql`DELETE FROM sd_core.notifications WHERE ${of}`);
-      await tx.query(sql`DELETE FROM sd_core.proposals WHERE app = ${app} AND object = ${object}
-        AND (record_id = ANY(${ids}::uuid[]) OR result_id = ANY(${ids}::uuid[]))`);
-      await tx.query(sql`UPDATE sd_core.audit SET changes = '{}'::jsonb WHERE ${of}`);
-      return gone;
+  const batch = (object: string) =>
+    purgeBatch(db, model, object, async () => sql`d.deleted_at < ${cutoff}`, {
+      ...(files ? { files } : {}),
     });
-    // After the commit: a file without a record is only waste, a record without its file a loss.
-    const fields = model.objects.find((o) => o.name === object)!.fields;
-    if (files)
-      for (const r of rows)
-        for (const f of fields)
-          if (f.type === 'attachment')
-            for (const x of filesOf(r[f.name]))
-              await files.delete(fileKey({ tenantId: r.tenant_id }, object, x.id));
-    return rows.length;
-  };
 
   // Removing an order may free its supplier: go round until nothing more goes.
   for (let round = -1; round !== total;) {

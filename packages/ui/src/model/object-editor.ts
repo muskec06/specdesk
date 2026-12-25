@@ -643,6 +643,49 @@ export function reminderOps(all: ReminderRow[], name: string, next?: ReminderRow
   ];
 }
 
+/** How long records are kept (D-270), as the studio edits it. */
+export interface KeepRow {
+  count: number;
+  unit: 'days' | 'months' | 'years';
+  after: string;
+  then: 'erase' | 'delete';
+  where: string;
+}
+export const KEEP_SETTINGS = ['after', 'for', 'then', 'where'] as const;
+export const KEEP_UNIT_NAMES = ['days', 'months', 'years'] as const;
+export const KEEP_THEN = ['erase', 'delete'] as const;
+
+export function keepOf(text: string): KeepRow | undefined {
+  const map = parseDocument(text).get('keep', true);
+  if (!isMap(map)) return undefined;
+  const k = map.toJSON() as Record<string, unknown>;
+  const [n = '', unit = ''] = String(k['for'] ?? '').split(' ');
+  return {
+    count: Number(n) || 1,
+    unit: KEEP_UNIT_NAMES.find((u) => u.startsWith(unit.replace(/s$/, '') || '-')) ?? 'years',
+    after: String(k['after'] ?? ''),
+    then: k['then'] === 'erase' ? 'erase' : 'delete',
+    where: String(k['where'] ?? ''),
+  };
+}
+
+/** Ops for the keeping time; without `next` it goes. */
+export function keepOps(next?: KeepRow): PatchOp[] {
+  if (!next) return [{ at: 'keep', remove: true }];
+  const where = next.where.trim();
+  return [
+    {
+      at: 'keep',
+      set: {
+        after: next.after,
+        for: `${next.count} ${next.count === 1 ? next.unit.slice(0, -1) : next.unit}`,
+        then: next.then,
+        ...(where ? { where } : {}),
+      },
+    },
+  ];
+}
+
 /** A new reminder: a week before the first date, to the first role. */
 export function newReminder(all: ReminderRow[], date: string, to: string): ReminderRow {
   let name = `${date}_soon`;
@@ -677,6 +720,7 @@ export function withTitle(
   head: ObjectHead,
   ops: PatchOp[] | string,
   reminders: ReminderRow[] = [],
+  keep?: KeepRow,
 ): PatchOp[] | string {
   if (typeof ops === 'string') return ops;
   const named: [field: string, at: string, gone: string][] = [
@@ -685,6 +729,7 @@ export function withTitle(
     ...(head.currency.field
       ? [[head.currency.date, 'currency.date', 'currency.date'] as [string, string, string]]
       : []),
+    ...(keep ? [[keep.after, 'keep.after', 'keep'] as [string, string, string]] : []),
     ...reminders.map((r): [string, string, string] => [
       r.date,
       `reminders.${r.name}.date`,

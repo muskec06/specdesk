@@ -200,6 +200,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       // Reminders are the server's business, and name fields hidden here.
       const seen = { ...o };
       delete seen.reminders;
+      delete seen.keep;
       return {
         ...seen,
         fields: o.fields

@@ -189,3 +189,12 @@ export {
   type PersonalRef,
 } from './personal.js';
 export { createEraser, type Erased, type Eraser } from './erase.js';
+export {
+  KEEPING_AHEAD,
+  KEEPING_JOB,
+  createKeeping,
+  keepingJob,
+  type Keeping,
+  type KeepingRow,
+  type KeepingRule,
+} from './keeping.js';

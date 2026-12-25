@@ -163,6 +163,10 @@ export const PLATFORM_CODES = {
     title: 'no second step on this server',
     hint: 'the operator sets SECRET_KEY (docs: Sign-in, The second step)',
   },
+  PL046: {
+    title: 'keeping time not as expected',
+    hint: 'look at GET /_admin/keeping again',
+  },
   PL045: { title: 'second step not as expected', hint: 'see GET /_auth/second-step' },
   PL041: { title: 'organisation detail not accepted', hint: 'see the message for what fits' },
   PL037: {

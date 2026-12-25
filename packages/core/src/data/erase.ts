@@ -121,13 +121,15 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
 
   async function erase(
     tx: Db,
-    who: { tenantId: string; userId: string },
-    q: string,
+    who: { tenantId: string; userId?: string },
+    /** The words that name the person; without them all marked fields go, whoever they name. */
+    q: string | undefined,
     picked: readonly PersonalRef[],
     keys: string[],
   ): Promise<Erased> {
-    const { tenantId, userId } = who;
-    const words = [personalPattern(q)];
+    const { tenantId } = who;
+    const userId = who.userId ?? null;
+    const words = q === undefined ? [] : [personalPattern(q)];
     const out: Erased = {
       records: 0,
       fields: 0,
@@ -232,14 +234,17 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
         def.fields,
         marked.filter((m) => m.row === undefined),
       );
-      const [hit] = top.length
-        ? await tx.query(
-            sql`SELECT 1 FROM ${table} d WHERE d.id = ${id} AND (${naming(
-              sql`d`,
-              top.map((f) => f.name),
-            )})`,
-          )
-        : [];
+      const hit =
+        top.length > 0 &&
+        (q === undefined ||
+          (
+            await tx.query(
+              sql`SELECT 1 FROM ${table} d WHERE d.id = ${id} AND (${naming(
+                sql`d`,
+                top.map((f) => f.name),
+              )})`,
+            )
+          ).length > 0);
       if (hit) {
         const had = out.fields;
         also(await overwrite(def, table, top, before, sql``));
@@ -254,10 +259,14 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
         if (!cols.length) continue;
         const child = sql`${ident(schema, tables.find((t) => t.name === `${object}__${f.name}`)!.name)}`;
         const rows = await tx.query(sql`SELECT * FROM ${child} d WHERE d.tenant_id = ${tenantId}
-          AND d.parent_id = ${id} AND (${naming(
-            sql`d`,
-            cols.map((c) => c.name),
-          )})`);
+          AND d.parent_id = ${id} ${
+            q === undefined
+              ? sql``
+              : sql`AND (${naming(
+                  sql`d`,
+                  cols.map((c) => c.name),
+                )})`
+          }`);
         const had = out.fields;
         for (const r of rows) also(await overwrite(def, child, cols, r, sql``));
         if (out.fields > had) erased.push(f.name);
@@ -274,7 +283,7 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
             WHERE ${of} AND e.key = ANY(${was}::text[]) AND ${holds(sql`e.value::text`, words)}
             LIMIT 1`)
         : [];
-      if (old.length && (named || erased.length)) {
+      if (old.length && (named || erased.length || q === undefined)) {
         for (const a of old)
           for (const f of top)
             for (const key of [f.name, f.renamed_from ?? '']) {
@@ -360,10 +369,10 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
           }
         }
       }
-      if (erased.length || named || comments || sent.length)
+      if (erased.length || named || comments || sent.length || q === undefined)
         await writeAudit(tx, {
           tenantId,
-          userId,
+          userId: who.userId,
           app,
           object,
           recordId: id,
@@ -376,6 +385,26 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
   }
 
   return {
+    /**
+     * All marked fields of one record, as the platform, when its keeping time is over. `still`
+     * asks in the transaction, with the record locked, whether that is so; else nothing happens.
+     */
+    async eraseRecord(
+      tenantId: string,
+      object: string,
+      id: string,
+      still: (tx: Db) => Promise<boolean>,
+    ): Promise<boolean> {
+      const keys: string[] = [];
+      const done = await db.transaction(async (tx) => {
+        if (!(await still(tx))) return false;
+        await erase(tx, { tenantId }, undefined, [{ object, id }], keys);
+        return true;
+      });
+      if (files) for (const key of new Set(keys)) await files.delete(key);
+      return done;
+    },
+
     /**
      * Erases the person the words name from the picked records; with `preview` nothing is
      * written and the numbers tell what would go.

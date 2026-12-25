@@ -13,7 +13,7 @@ const tokens: Record<string, string> = {};
 const made: Record<string, string> = {};
 
 async function call(
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   token: string,
   body?: unknown,
@@ -154,6 +154,22 @@ describe('personal data (faz-26/03a)', () => {
     const log = await call('GET', `/contact/${made['jonas']}/_timeline`, tokens['olga']!);
     expect(log.data.map((e: { kind: string }) => e.kind)).toEqual(['erase', 'create']);
     expect(JSON.stringify(log.data)).not.toContain('onas');
+  });
+
+  it('lists keeping times and turns on the one that was seen', async () => {
+    const get = (token: string) => call('GET', '/_admin/keeping', tokens[token]!);
+    expect((await get('ann')).error).toBe('403 AU006');
+    expect((await get('key')).error).toBe('403 AU014');
+    const [rule] = (await get('olga')).data;
+    expect(rule).toMatchObject({ object: 'ticket', on: false, due: 0, rows: [] });
+    const put = (body: unknown, object = 'ticket') =>
+      call('PUT', `/_admin/keeping/${object}`, tokens['olga']!, body);
+    expect((await put({ on: true })).error).toBe('400 AP001');
+    expect((await put({ on: true, rule: 'another' })).error).toBe('409 PL046');
+    expect((await put({ on: false }, 'contact')).error).toBe('409 PL046');
+    expect((await put({ on: true, rule: rule.rule })).data[0].on).toBe(true);
+    expect((await get('eve')).data[0].on).toBe(false);
+    expect((await put({ on: false })).data[0].on).toBe(false);
   });
 
   it('is for signed-in admins, in their own organisation', async () => {

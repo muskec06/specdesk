@@ -144,6 +144,12 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has a main currency, set in app.yaml. Records may have their own (object key currency); sums then convert with the app's rates, without a hook.\nExample: 'currency: TRY'",
   },
+  SD053: {
+    title: 'keeping time cannot work',
+    hint: 'keep: { after: <date field or created_at>, for: 10 years, then: erase|delete, where: <filter> }',
+    explain:
+      'Records are kept for a time that starts at one of their dates; then their personal fields are erased, or they are deleted for good. Erasing needs a field with `personal: true`. The platform does it at night, so there is no $user in where, and only after an admin turned it on at /admin/personal.\nExample: keep: { after: closed_at, for: 2 years, then: erase, where: status=closed }',
+  },
   SD052: {
     title: 'personal data is copied to an unmarked field (warning)',
     hint: 'personal: true on the copy as well',

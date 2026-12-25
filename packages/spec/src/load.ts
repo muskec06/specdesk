@@ -614,6 +614,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     visit(o.fields);
     checkWorkflow(o, checkComputed(o));
     checkReminders(o, fieldMap.get(o.def.object)!);
+    checkKeep(o, fieldMap.get(o.def.object)!);
     checkFetch(o, byName);
     if (o.def.naming !== undefined) checkNaming(o);
     const title = o.def.title_field;
@@ -958,6 +959,39 @@ function checkWebhooks(app: { src: SourceFile; def: AppInput }, objects: ParsedO
           hint: `events of ${obj}: ${events.join(', ')}`,
         });
     });
+  }
+}
+
+/** SD053 and the filter codes of `keep` (D-270). */
+function checkKeep(
+  o: ParsedObject,
+  fields: NonNullable<ReturnType<ReturnType<typeof objectFields>['get']>>,
+): void {
+  const k = o.def.keep;
+  if (!k) return;
+  const dates = [
+    'created_at',
+    ...o.fields
+      .filter((f) => f.def.type === 'date' || f.def.type === 'datetime')
+      .map((f) => f.name),
+  ];
+  if (!dates.includes(k.after))
+    o.src.diag('SD053', ['keep', 'after'], `'${k.after}' is not a date field of ${o.def.object}`, {
+      hint: didYouMean(k.after, dates),
+    });
+  const marked = o.fields.some(
+    (f) =>
+      (f.def as { personal?: boolean }).personal ||
+      f.children.some((c) => (c.def as { personal?: boolean }).personal),
+  );
+  if (k.then === 'erase' && !marked)
+    o.src.diag('SD053', ['keep', 'then'], `${o.def.object} has no personal fields to erase`, {
+      hint: 'mark them with personal: true, or then: delete',
+    });
+  if (k.where !== undefined) {
+    if (/\$user\b/.test(k.where))
+      o.src.diag('SD053', ['keep', 'where'], 'nobody is signed in when the time is over');
+    checkRowRule(o.src, ['keep', 'where'], k.where, fields);
   }
 }
 
@@ -1352,6 +1386,10 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
           ...(r.where !== undefined ? { where: r.where } : {}),
           notify: r.notify.map((n) => ({ to: n.to, title: n.title })),
         }));
+      if (o.def.keep) {
+        const { where, ...keep } = o.def.keep;
+        def.keep = where === undefined ? keep : { ...keep, where };
+      }
       if (o.def.search !== undefined) def.search = [...o.def.search];
       return def;
     });

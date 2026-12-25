@@ -4,7 +4,7 @@ import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PersonalSource } from '../model/source.js';
+import type { KeepingRule, PersonalSource } from '../model/source.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
@@ -52,6 +52,8 @@ describe('personal data (faz-26/03a)', () => {
       })),
       takeOut: vi.fn<PersonalSource['takeOut']>(async () => ({ records: [] })),
       erase: vi.fn<PersonalSource['erase']>(async () => PLAN),
+      keeping: async () => [],
+      setKeeping: async () => [],
     };
     URL.createObjectURL = vi.fn(() => 'blob:x');
     URL.revokeObjectURL = vi.fn();
@@ -94,6 +96,8 @@ describe('personal data (faz-26/03a)', () => {
         accounts: [],
       }),
       takeOut: async () => ({}),
+      keeping: async () => [],
+      setKeeping: async () => [],
       erase: vi.fn<PersonalSource['erase']>(async (_q, _r, again) => {
         gone = again !== undefined;
         return PLAN;
@@ -131,6 +135,53 @@ describe('personal data (faz-26/03a)', () => {
     expect(personal.erase).toHaveBeenLastCalledWith('jonas', ref, 'jonas');
     expect(screen.getByText('Nothing found.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows what a keeping time would take before it is turned on', async () => {
+    const rule = (on: boolean): KeepingRule => ({
+      object: 'purchase_order',
+      keep: { after: 'created_at', for: '10 years', then: 'delete', where: 'status=closed' },
+      rule: 'R1',
+      on,
+      changed: false,
+      due: 3,
+      linked: 1,
+      soon: 2,
+      rows: [
+        { id: 'p1', title: 'PO-1', date: '2014-02-03', deleted: false, linked: false },
+        { id: 'p2', title: 'PO-2', date: '2014-02-04', deleted: true, linked: true },
+      ],
+    });
+    const personal: PersonalSource = {
+      fields: async () => [],
+      find: async () => ({ records: [], more: false, accounts: [] }),
+      takeOut: async () => ({}),
+      erase: async () => PLAN,
+      keeping: async () => [rule(false)],
+      setKeeping: vi.fn<PersonalSource['setKeeping']>(async (_o, on) => [rule(on)]),
+    };
+    render(
+      <App
+        source={fakeSource({ model, roles: ['admin'], signedIn: true, people: [], personal })}
+        initialPath="/admin/personal"
+      />,
+    );
+    const part = await screen.findByRole('region', { name: 'Keeping times' });
+    expect(part.textContent).toContain('Records are deleted for good 10 years after “Created at”');
+    expect(part.textContent).toContain('3 records past the time · 2 more in the next 30 days');
+    expect(part.textContent).toContain('1 of them stays: other records link to them.');
+    expect(part.textContent).toContain('2014-02-04PO-2');
+    await userEvent.click(within(part).getByRole('button', { name: 'Turn on' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('2 records are due in the coming night.');
+    expect(personal.setKeeping).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));
+    await userEvent.click(await within(part).findByRole('button', { name: 'Turn off' }));
+    expect(await within(part).findByRole('button', { name: 'Turn on' })).toBeTruthy();
+    expect(vi.mocked(personal.setKeeping).mock.calls).toEqual([
+      ['purchase_order', true, 'R1'],
+      ['purchase_order', false, 'R1'],
+    ]);
   });
 
   it('is not there for others', async () => {

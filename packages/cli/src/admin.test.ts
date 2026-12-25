@@ -9,6 +9,38 @@ import { adminCommand } from './admin.js';
 import { run } from './index.js';
 
 describe('specdesk admin', () => {
+  it('lists what a keeping time would take and changes nothing (faz-26/04)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'specdesk-keeping-'));
+    const app = join(dir, 'app');
+    mkdirSync(join(app, 'objects'), { recursive: true });
+    writeFileSync(join(app, 'app.yaml'), 'app: keepcli\nroles: [clerk]\n');
+    const note = (keep: string) =>
+      writeFileSync(
+        join(app, 'objects/note.yaml'),
+        `object: note\ntitle_field: name\n${keep}fields:\n  name: { type: text }\n  day: { type: date }\npermissions:\n  clerk: all\n`,
+      );
+    const data = ['--pglite', join(dir, 'pg')];
+    const list = () => run(['admin', 'keeping', app, ...data]);
+    note('');
+    await run(['admin', 'create-tenant', 'Acme', ...data]);
+    expect((await list()).stdout).toBe('no object with a keeping time (keep in the object file)');
+    note('keep: { after: day, for: 1 year, then: delete }\n');
+    expect((await run(['db', 'apply', app, ...data])).code).toBe(0);
+    const db = await createPgliteDb(data[1]!);
+    await db.exec(`INSERT INTO app_keepcli.note (id, tenant_id, record_name, name, day)
+      SELECT ('0193a000-0000-7000-8000-00000000000' || n)::uuid, t.id, 'N' || n, 'N' || n, d::date
+      FROM sd_core.tenants t, (VALUES (1, '2001-02-03'), (2, '2999-01-01')) v (n, d)`);
+    await db.close();
+    for (let i = 0; i < 2; i++)
+      expect((await list()).stdout).toBe(
+        [
+          'Acme: note delete 1 year after day: off; 1 past the time, 0 more in 30 days',
+          '  2001-02-03 0193a000-0000-7000-8000-000000000001 N1',
+          'an admin turns them on at /admin/personal',
+        ].join('\n'),
+      );
+  });
+
   it('sets up a tenant, a user, a membership and an API key', async () => {
     const data = join(mkdtempSync(join(tmpdir(), 'specdesk-admin-')), 'pg');
     const db = ['--pglite', data];

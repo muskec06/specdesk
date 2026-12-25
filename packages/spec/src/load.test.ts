@@ -530,6 +530,29 @@ describe('workflow', () => {
     expect(rw.diagnostics.map((d) => `${d.line} ${d.code}`)).toEqual(['3 WF006']);
   });
 
+  it('SD053 of keeping times', () => {
+    const check = (keep: string, more = '') =>
+      loadSpec([
+        { path: 'app.yaml', text: 'app: x\n' },
+        {
+          path: 'objects/doc.yaml',
+          text: `object: doc\nkeep: ${keep}\nfields:\n  closed: {type: date}\n  name: {type: text${more}}\n`,
+        },
+      ]);
+    const codes = (keep: string, more?: string) =>
+      check(keep, more).diagnostics.map((d) => `${d.line} ${d.code} ${d.message}`);
+    const ok = check('{after: closed, for: 2 years, then: erase}', ', personal: true');
+    expect(ok.model?.objects[0]?.keep).toEqual({ after: 'closed', for: '2 years', then: 'erase' });
+    expect(codes('{after: created_at, for: 1 day, then: delete, where: name=x}')).toEqual([]);
+    expect(codes('{after: name, for: 90 days, then: erase, where: name=$user}')).toEqual([
+      "2 SD053 'name' is not a date field of doc",
+      '2 SD053 doc has no personal fields to erase',
+      '2 SD053 nobody is signed in when the time is over',
+    ]);
+    for (const bad of ['2 weeks', '0 days', '5'])
+      expect(codes(`{after: closed, for: ${bad}, then: delete}`)).toHaveLength(1);
+  });
+
   it('SD052 warns about copies of personal data that are not marked', () => {
     const doc = (more: string) => `object: doc
 naming: 'D-{email}'

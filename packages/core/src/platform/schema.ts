@@ -407,6 +407,15 @@ CREATE TABLE IF NOT EXISTS sd_core.recovery_codes (
   code_hash text NOT NULL,
   used_at timestamptz,
   PRIMARY KEY (user_id, code_hash)
+);
+CREATE TABLE IF NOT EXISTS sd_core.keeping (
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  object text NOT NULL,
+  rule text NOT NULL,
+  user_id uuid REFERENCES sd_core.users (id) ON DELETE SET NULL,
+  at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (tenant_id, app, object)
 );`;
 
 /**
@@ -419,10 +428,10 @@ CREATE TABLE IF NOT EXISTS sd_core.recovery_codes (
  * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c);
  * 20: calendar addresses (faz-24/05);
  * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05); 25: second step of the sign-in (faz-26/01a);
- * 26: sessions and sign-ins (faz-26/02); 27: erased personal data in the history (faz-26/03b). Raise it with every change to
+ * 26: sessions and sign-ins (faz-26/02); 27: erased personal data in the history (faz-26/03b); 28: keeping times (faz-26/04). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 27;
+export const PLATFORM_SCHEMA_VERSION = 28;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

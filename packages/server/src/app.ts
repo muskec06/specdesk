@@ -7,6 +7,7 @@ import {
   createSecondStep,
   createSessions,
   createEraser,
+  createKeeping,
   createPersonalData,
   createRateStore,
   createRecordService,
@@ -103,6 +104,7 @@ import { studioRoutes, type StudioOptions } from './studio.js';
 import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { organisationRoutes } from './organisation.js';
 import { peopleRoutes } from './people.js';
+import { keepingRoutes } from './keeping.js';
 import { personalRoutes } from './personal.js';
 import { accountRoutes } from './account.js';
 import { SET_UP_ROUTES, secondStepRoutes } from './second-step.js';
@@ -682,6 +684,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         createEraser(db, model, opts.files),
         opts.demo !== undefined,
       );
+      keepingRoutes(api, createKeeping(db, model, opts.files), opts.demo !== undefined);
       organisationRoutes(api, createOrganisations(db), opts.demo !== undefined);
       const people = createPeople(db, {
         model,

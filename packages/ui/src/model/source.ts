@@ -167,6 +167,20 @@ export interface Erased {
   kept: { object: string; field: string }[];
 }
 
+/** A keeping time of the spec and what would go now (GET /_admin/keeping, faz-26/04). */
+export interface KeepingRule {
+  object: string;
+  keep: { after: string; for: string; then: 'erase' | 'delete'; where?: string };
+  /** Sent back to turn it on. */
+  rule: string;
+  on: boolean;
+  changed: boolean;
+  due: number;
+  linked: number;
+  soon: number;
+  rows: { id: string; title: string; date: string; deleted: boolean; linked: boolean }[];
+}
+
 /** What is stored about somebody (faz-26/03); admins only. */
 export interface PersonalSource {
   /** The marked fields per object. */
@@ -175,6 +189,8 @@ export interface PersonalSource {
   takeOut(q: string, records: PersonalRef[]): Promise<unknown>;
   /** Without `again` (the words once more) it only tells what would go. */
   erase(q: string, records: PersonalRef[], again?: string): Promise<Erased>;
+  keeping(): Promise<KeepingRule[]>;
+  setKeeping(object: string, on: boolean, rule: string): Promise<KeepingRule[]>;
 }
 
 /** The person's own second step (GET /_auth/second-step). */
@@ -1483,6 +1499,14 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
         (await call<{ data: PersonalFound }>('POST', '/_admin/personal/find', { q })).data,
       takeOut: async (q, records) =>
         (await call<{ data: unknown }>('POST', '/_admin/personal/take-out', { q, records })).data,
+      keeping: async () => (await call<{ data: KeepingRule[] }>('GET', '/_admin/keeping')).data,
+      setKeeping: async (object, on, rule) =>
+        (
+          await call<{ data: KeepingRule[] }>('PUT', `/_admin/keeping/${object}`, {
+            on,
+            ...(on ? { rule } : {}),
+          })
+        ).data,
       erase: async (q, records, again) =>
         (
           await call<{ data: Erased }>('POST', '/_admin/personal/erase', {

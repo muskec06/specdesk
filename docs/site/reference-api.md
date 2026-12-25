@@ -35,6 +35,8 @@ Every app gets the same routes for each object; `specdesk openapi <app-dir>` pri
 | POST | `/api/v1/_admin/personal/find` | Records, comments, sent emails and accounts that name somebody (admin role) |
 | POST | `/api/v1/_admin/personal/take-out` | What is stored about somebody in the picked records (admin role) |
 | POST | `/api/v1/_admin/personal/erase` | Erase somebody from the picked records; without `again` tells what would go (admin role) |
+| GET | `/api/v1/_admin/keeping` | Keeping times of the spec (`keep`) with the records that would go (admin role) |
+| PUT | `/api/v1/_admin/keeping/{object}` | Turn the keeping time of an object on or off (admin role) |
 | GET | `/api/v1/_auth/account` | Your open sessions, your sign-ins and refused tries, and whether you have a password |
 | DELETE | `/api/v1/_auth/sessions` | End all your sessions but this one |
 | DELETE | `/api/v1/_auth/sessions/{id}` | End one of your sessions |

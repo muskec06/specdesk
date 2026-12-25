@@ -1364,6 +1364,34 @@ const AUTH_PATHS: Json = {
       responses: { '200': json({ type: 'object' }), ...ERRORS },
     },
   },
+  '/_admin/keeping': {
+    get: {
+      operationId: 'keeping_times',
+      tags: ['auth'],
+      summary: 'Keeping times of the spec (`keep`) with the records that would go (admin role)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
+  '/_admin/keeping/{object}': {
+    put: {
+      operationId: 'set_keeping_time',
+      tags: ['auth'],
+      summary: 'Turn the keeping time of an object on or off (admin role)',
+      parameters: [{ name: 'object', in: 'path', required: true, schema: { type: 'string' } }],
+      requestBody: bodyOf(
+        {
+          on: { type: 'boolean' },
+          rule: { type: 'string', description: 'Needed to turn it on: the rule as listed' },
+        },
+        ['on'],
+      ),
+      responses: {
+        '200': json({ type: 'object' }),
+        ...ERRORS,
+        '409': errorResponse('The rule is another now, or there is none (PL046)'),
+      },
+    },
+  },
   '/_auth/account': {
     get: {
       operationId: 'own_account',

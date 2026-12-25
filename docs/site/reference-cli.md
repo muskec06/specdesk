@@ -85,6 +85,7 @@ usage: specdesk admin <command> [--pglite <path>] (or DATABASE_URL)
   backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file
   restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)
   backups [<dir>]                                 backup files (default BACKUP_DIR), newest first
+  keeping <app-dir>                               records past their keeping time, and what is on
   create-tenant <name>
   create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password
   add-member <tenant-id> <email> <role,role> [--shared]   shared: an account of another tenant

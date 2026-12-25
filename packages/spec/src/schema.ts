@@ -10,6 +10,7 @@ import {
   THEME_SIDEBARS,
 } from './theme.js';
 import { z } from 'zod';
+import { keepSchema } from './keep.js';
 import { NAME_MAX, NAME_RE } from './util.js';
 
 export const FIELD_TYPES = [
@@ -349,6 +350,8 @@ export const objectSchema = z.strictObject({
   repeat: z.boolean().optional(),
   /** Notices from its dates (D-252), sent once a day. */
   reminders: z.record(name, reminderSchema).optional(),
+  /** How long records are kept (D-270); an admin turns it on. */
+  keep: keepSchema.optional(),
   /** Fields `q=` searches (faz-16/01); default: record name, title and text fields. */
   search: z.array(z.string()).min(1).optional(),
 });
