@@ -70,6 +70,7 @@ export const ORGANISATION_LEFT_OUT = [
   'report_mails',
   'second_steps',
   'sign_ins',
+  'take_outs',
   'tokens',
 ] as const;
 

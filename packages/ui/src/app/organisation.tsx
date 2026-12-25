@@ -10,6 +10,7 @@ import { t } from '../i18n.js';
 import { ORGANISATION_FIELDS, organisationView } from '../model/organisation.js';
 import { SourceError, type Organisation, type OrganisationText } from '../model/source.js';
 import { useApp } from './context.js';
+import { TakeOut } from './take-out.js';
 
 const said = (e: unknown): string =>
   e instanceof SourceError
@@ -169,6 +170,7 @@ export function OrganisationPage() {
           {problem('logo')}
         </section>
       ) : null}
+      {source.takeOut ? <TakeOut api={source.takeOut} /> : null}
     </section>
   );
 }

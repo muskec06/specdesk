@@ -388,7 +388,9 @@ Phase 25 (moving in):
   `specdesk admin keeping <app>`); then the server does it every night. Platform schema 28.
 - **Taking an organisation out**: `specdesk admin take-out <app> --out <file.zip>` writes the app, a CSV
   file per object, comments, attachments and a backup of one organisation; `admin restore` builds it
-  again from the unpacked folder. `admin set-password <email>` sets a password as the operator.
+  again from the unpacked folder. An admin gets the same file on the organisation screen
+  (`/_admin/take-out`): made in the background, kept for two days, given for the password only.
+  Platform schema 29. `admin set-password <email>` sets a password as the operator.
 - **Fixed:** a restored backup lost the counters of record names, so that the next numbered record was
   refused (DA014). Backups hold them now; from an older backup they are counted again.
 
@@ -471,6 +473,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 26 | Phase 26 (unreleased) | sessions and sign-ins |
 | 27 | Phase 26 (unreleased) | erased personal data in the history |
 | 28 | Phase 26 (unreleased) | keeping times that are on |
+| 29 | Phase 26 (unreleased) | files with everything of an organisation |
 
 ## 0.1.0 — 2026-12-15
 

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 /**
  * Where file contents live (D-103). Keys are `<tenant>/<object>/<file id>`, built by the
@@ -12,9 +15,16 @@ export interface FileStore {
   get(key: string): Promise<Uint8Array | undefined>;
   /** No error when the key holds nothing. */
   delete(key: string): Promise<void>;
-  /** Every key, sorted (backups, D-120). */
+  /** Every key of a record's file, sorted (backups, D-120). */
   list(): Promise<string[]>;
+  /** For files too large for the memory: there once all of it came. Returns its size. */
+  putStream(key: string, data: AsyncIterable<Uint8Array>): Promise<number>;
+  getStream(key: string): Promise<{ stream: Readable; bytes: number } | undefined>;
 }
+
+/** In place of an object: files made for somebody to fetch (faz-26/05b); in no backup. */
+export const TAKE_OUT_FOLDER = '_take_out';
+const listed = (key: string) => key.split('/')[1] !== TAKE_OUT_FOLDER;
 
 const KEY_RE = /^[a-z0-9-]+\/[a-z0-9_]+\/[a-z0-9-]+$/;
 
@@ -42,6 +52,8 @@ export function diskStore(dir: string): FileStore {
     },
     async delete(key) {
       await rm(at(key), { force: true });
+      // Left by a server that ended while writing.
+      await rm(`${at(key)}.partial`, { force: true });
     },
     async list() {
       // Keys are tenant/object/id: three levels of folders and files.
@@ -62,7 +74,29 @@ export function diskStore(dir: string): FileStore {
         }
         return out;
       };
-      return (await walk('', 0)).sort();
+      return (await walk('', 0)).filter(listed).sort();
+    },
+    async putStream(key, data) {
+      const p = at(key);
+      await mkdir(dirname(p), { recursive: true });
+      const partial = `${p}.partial`;
+      try {
+        await pipeline(Readable.from(data), createWriteStream(partial, { mode: 0o600 }));
+        await rename(partial, p);
+      } catch (e) {
+        await rm(partial, { force: true });
+        throw e;
+      }
+      return (await stat(p)).size;
+    },
+    async getStream(key) {
+      try {
+        const { size } = await stat(at(key));
+        return { stream: createReadStream(at(key)), bytes: size };
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+        throw e;
+      }
     },
   };
 }
@@ -81,7 +115,18 @@ export function memoryStore(): FileStore & { keys(): string[] } {
       m.delete(checkKey(key));
     },
     async list() {
-      return [...m.keys()].sort();
+      return [...m.keys()].filter(listed).sort();
+    },
+    async putStream(key, data) {
+      const all: Uint8Array[] = [];
+      for await (const c of data) all.push(c);
+      const bytes = new Uint8Array(Buffer.concat(all));
+      m.set(checkKey(key), bytes);
+      return bytes.byteLength;
+    },
+    async getStream(key) {
+      const data = m.get(checkKey(key));
+      return data && { stream: Readable.from([Buffer.from(data)]), bytes: data.byteLength };
     },
     keys: () => [...m.keys()].sort(),
   };

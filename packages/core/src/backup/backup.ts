@@ -77,6 +77,8 @@ const SKIP = new Set([
   'sd_core.rate_windows',
   'sd_core.login_failures',
   'sd_core.password_links',
+  // Their files are in no backup.
+  'sd_core.take_outs',
 ]);
 
 /** Where the numbers of record names stand; a migration makes it. */

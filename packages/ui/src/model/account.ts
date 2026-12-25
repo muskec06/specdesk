@@ -45,7 +45,7 @@ export interface AccountViewOptions {
 }
 
 /** `2026-12-16 09:30` on the app's clock. */
-const when = (iso: string, zone: string | undefined): string =>
+export const when = (iso: string, zone: string | undefined): string =>
   `${clockText(iso, zone).replace('T', ' ')}${zone ? '' : ' UTC'}`;
 
 export function stepView(s: SecondStepState, lang: Lang): StepViewModel {

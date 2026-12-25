@@ -416,7 +416,23 @@ CREATE TABLE IF NOT EXISTS sd_core.keeping (
   user_id uuid REFERENCES sd_core.users (id) ON DELETE SET NULL,
   at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (tenant_id, app, object)
-);`;
+);
+CREATE TABLE IF NOT EXISTS sd_core.take_outs (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES sd_core.tenants (id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES sd_core.users (id) ON DELETE CASCADE,
+  app text NOT NULL,
+  status text NOT NULL CHECK (status IN ('running', 'ready', 'failed')),
+  asked_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  alive_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  expires_at timestamptz,
+  bytes bigint,
+  files integer,
+  missing integer,
+  ticket_hash text,
+  ticket_until timestamptz
+);
+CREATE INDEX IF NOT EXISTS take_outs_tenant_idx ON sd_core.take_outs (tenant_id, user_id);`;
 
 /**
  * Version of the platform tables (D-120), kept in sd_core.meta. 1: before users.lang
@@ -428,10 +444,10 @@ CREATE TABLE IF NOT EXISTS sd_core.keeping (
  * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c);
  * 20: calendar addresses (faz-24/05);
  * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05); 25: second step of the sign-in (faz-26/01a);
- * 26: sessions and sign-ins (faz-26/02); 27: erased personal data in the history (faz-26/03b); 28: keeping times (faz-26/04). Raise it with every change to
+ * 26: sessions and sign-ins (faz-26/02); 27: erased personal data in the history (faz-26/03b); 28: keeping times (faz-26/04); 29: files with everything of an organisation (faz-26/05b). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 28;
+export const PLATFORM_SCHEMA_VERSION = 29;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

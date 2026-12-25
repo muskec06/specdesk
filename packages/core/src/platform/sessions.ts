@@ -222,6 +222,13 @@ export function createSessions(db: Db, opts: SessionsOptions) {
     },
 
     /** Ends every session of the person but the one that asks; how many there were. */
+    /** Whether the person signed in less than so many minutes ago. */
+    async isFresh(tokenId: string, minutes: number): Promise<boolean> {
+      const rows = await db.query(sql`SELECT 1 FROM sd_core.tokens WHERE id = ${tokenId}
+        AND kind = 'session' AND created_at > now() - make_interval(mins => ${minutes})`);
+      return rows.length > 0;
+    },
+
     async endOthers(userId: string, keep: string): Promise<number> {
       const done = await db.query(sql`UPDATE sd_core.tokens SET revoked_at = now()
         WHERE user_id = ${userId} AND kind = 'session' AND id <> ${keep} AND revoked_at IS NULL

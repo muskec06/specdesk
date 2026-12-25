@@ -145,7 +145,7 @@ export function secondStepRoutes(
 }
 
 /** Somebody signed in who mistypes a code stays signed in: a 401 would end the session. */
-async function wrongCode<T>(run: () => Promise<T>): Promise<T> {
+export async function wrongCode<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (e) {

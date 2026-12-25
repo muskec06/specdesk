@@ -1,0 +1,23 @@
+task: personal-keeping
+brief: |
+  We hire people and want to keep applications no longer than allowed. Add an object `application`
+  for the role recruiter: the applicant's name (required), an email address, a phone number, a date
+  `applied_on` (required), a free text `notes`, and a `status`: open, hired, rejected (open when
+  nothing is said). The name, the email address, the phone number and the notes are about a person:
+  mark them, so that an admin finds somebody by them and can erase them. A rejected application is no
+  longer needed two years after the day somebody applied: what is about the person goes then, the
+  record itself stays for our counts. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 12 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: objects/application.yaml
+    contains:
+      ['personal: true', 'keep:', 'after: applied_on', '2 years', 'erase', 'status=rejected']
+  - data:
+      op: insert
+      object: application
+      values: { name: Ann Berg, email: ann@berg.test, applied_on: '2030-05-01' }
+    match: 'open'
+    as: recruiter

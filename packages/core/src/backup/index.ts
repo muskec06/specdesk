@@ -28,3 +28,12 @@ export {
   type BackupListing,
   type ScheduledBackupOptions,
 } from './schedule.js';
+export {
+  TAKE_OUT_HOURS,
+  TAKE_OUT_JOB,
+  createTakeOuts,
+  takeOutsJob,
+  type TakeOut,
+  type TakeOutOptions,
+  type TakeOuts,
+} from './take-outs.js';

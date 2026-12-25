@@ -1,0 +1,19 @@
+- tool: spec_patch
+  args: { path: app.yaml, ops: [{ at: roles.-, set: recruiter }] }
+- tool: spec_write
+  args:
+    path: objects/application.yaml
+    yaml: |
+      object: application
+      title_field: name
+      fields:
+        name: { type: text, required: true, personal: true }
+        email: { type: text, personal: true }
+        phone: { type: text, personal: true }
+        applied_on: { type: date, required: true }
+        notes: { type: text, personal: true }
+        status: { type: select, options: [open, hired, rejected], default: open }
+      permissions:
+        recruiter: all
+      keep: { after: applied_on, for: 2 years, then: erase, where: status=rejected }
+- tool: db_apply

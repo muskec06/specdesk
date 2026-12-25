@@ -8,6 +8,8 @@ import {
   createSessions,
   createEraser,
   createKeeping,
+  createTakeOuts,
+  type TakeOutOptions,
   createPersonalData,
   createRateStore,
   createRecordService,
@@ -105,6 +107,7 @@ import { KeyRateLimiter, integrationRoutes } from './integrations.js';
 import { organisationRoutes } from './organisation.js';
 import { peopleRoutes } from './people.js';
 import { keepingRoutes } from './keeping.js';
+import { takeOutRoutes } from './take-outs.js';
 import { personalRoutes } from './personal.js';
 import { accountRoutes } from './account.js';
 import { SET_UP_ROUTES, secondStepRoutes } from './second-step.js';
@@ -146,6 +149,8 @@ export interface ServerOptions {
   studio?: StudioOptions;
   /** Where attachment files are stored (D-103); the file routes are off when unset. */
   files?: FileStore;
+  /** Lets admins take everything out as a file (D-272); needs `files`. */
+  takeOut?: Pick<TakeOutOptions, 'app' | 'specdesk'>;
   /** Renders print formats as PDF (D-113); `GET /<object>/<id>/pdf` and hook attachPdf are off when unset. */
   pdf?: PdfRenderer;
   /** A report as an Excel file; `GET /_reports/<object>/<view>?format=xlsx` is off when unset. */
@@ -693,6 +698,20 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         extraRoles: studioRole === undefined ? [] : [studioRole],
       });
       if (secondStep) secondStepRoutes(api, secondStep, platform, people, limiter);
+      if (sessions && opts.files && opts.takeOut)
+        takeOutRoutes(api, {
+          takeOuts: createTakeOuts(db, model, {
+            files: opts.files,
+            ...opts.takeOut,
+            onError: (e) => app.log.error(e),
+          }),
+          platform,
+          sessions,
+          secondStep,
+          limiter,
+          passwordLogin: opts.passwordLogin ?? true,
+          app: model.app.name,
+        });
       if (sessions)
         accountRoutes(api, sessions, platform, people, {
           passwordLogin: opts.passwordLogin ?? true,

@@ -28,6 +28,7 @@ import {
   repeatsJob,
   assignmentReminders,
   keepingJob,
+  takeOutsJob,
   purgeJob,
   alignReportMails,
   reportMailsJob,
@@ -38,7 +39,8 @@ import {
   type Db,
 } from '@specdesk/core';
 import { Tracer, createAppHost, createServer } from '@specdesk/server';
-import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
+import { appFiles, formatDiagnostic, loadSpecDir } from '@specdesk/spec';
+import { cliVersion } from './version.js';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import type { CliResult } from './index.js';
 import { configText, redactUrl, serveConfig } from './config.js';
@@ -224,6 +226,7 @@ export async function serveCommand(
       model: served,
       hooks,
       files,
+      takeOut: { app: () => appFiles(dir), specdesk: cliVersion() },
       pdf: createPdfRenderer(served, dir),
       reportFile: reportFile(() => served),
       logLevel: config.logLevel,
@@ -279,6 +282,8 @@ export async function serveCommand(
         notifier: createNotifier(config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel]),
       }),
       ...(purge ? [purge] : []),
+      // Files with everything of an organisation, after their two days (faz-26/05b).
+      takeOutsJob(workDb, model.app.name, files),
       // Records whose keeping time is over, where an admin turned it on (faz-26/04).
       keepingJob(workDb, () => served, {
         files,

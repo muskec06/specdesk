@@ -3,8 +3,13 @@ import { resolve } from 'node:path';
 import { loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Organisation } from '../model/source.js';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  SourceError,
+  type Organisation,
+  type TakeOutFile,
+  type TakeOutSource,
+} from '../model/source.js';
 import { fakeSource } from '../testing/fake-source.js';
 import { App } from './app.js';
 
@@ -79,5 +84,66 @@ describe('organisation page (faz-25/04)', () => {
     open(false);
     await screen.findByRole('heading', { name: 'Home', level: 1 });
     expect(screen.queryByRole('link', { name: 'Organisation' })).toBeNull();
+  });
+
+  it('makes a file with everything and asks for the password to fetch it (faz-26/05b)', async () => {
+    let file: TakeOutFile | null = null;
+    const takeOut = {
+      state: async () => ({ asks: { password: true, code: true }, file }),
+      ask: vi.fn(async () => {
+        file = {
+          id: 'f1',
+          status: 'ready',
+          asked_at: '2026-12-25T10:00:00Z',
+          expires_at: '2026-12-27T10:00:00Z',
+          bytes: 12_340_000,
+          files: 3,
+          missing: 1,
+        };
+      }),
+      link: vi.fn<TakeOutSource['link']>(async (_id, given) => {
+        if (given.password !== 'right')
+          throw new SourceError(400, [
+            { target: 'password', code: 'AP001', message: 'the password is wrong' },
+          ]);
+        return '#file';
+      }),
+      remove: vi.fn(async () => {
+        file = null;
+      }),
+    };
+    render(
+      <App
+        source={fakeSource({
+          model,
+          roles: ['admin'],
+          signedIn: true,
+          organisation: blank,
+          people: [],
+          takeOut,
+        })}
+        initialPath="/admin/organisation"
+      />,
+    );
+    const part = within(await screen.findByRole('region', { name: 'Take everything out' }));
+    await userEvent.click(part.getByRole('button', { name: 'Make the file' }));
+    expect((await part.findByText(/The file is ready/)).textContent).toBe(
+      'The file is ready (12.3 MB)',
+    );
+    expect(part.getByText('It is deleted at 2026-12-27 10:00 UTC.')).toBeTruthy();
+    expect(part.getByText(/^1 attachment is missing/)).toBeTruthy();
+    await userEvent.type(part.getByLabelText('Your password'), 'wrong');
+    await userEvent.type(part.getByLabelText('Six digits, or a recovery code'), ' 123456 ');
+    await userEvent.click(part.getByRole('button', { name: 'Download' }));
+    expect(await part.findByText('The password is wrong.')).toBeTruthy();
+    await userEvent.clear(part.getByLabelText('Your password'));
+    await userEvent.type(part.getByLabelText('Your password'), 'right');
+    await userEvent.click(part.getByRole('button', { name: 'Download' }));
+    await waitFor(() =>
+      expect(part.getByLabelText<HTMLInputElement>('Your password').value).toBe(''),
+    );
+    expect(takeOut.link).toHaveBeenLastCalledWith('f1', { password: 'right', code: '123456' });
+    await userEvent.click(part.getByRole('button', { name: 'Delete the file' }));
+    expect(await part.findByRole('button', { name: 'Make the file' })).toBeTruthy();
   });
 });

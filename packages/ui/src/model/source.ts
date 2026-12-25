@@ -167,6 +167,24 @@ export interface Erased {
   kept: { object: string; field: string }[];
 }
 
+/** A file with everything of the organisation (GET /_admin/take-out, faz-26/05b). */
+export interface TakeOutFile {
+  id: string;
+  status: 'running' | 'ready' | 'failed';
+  asked_at: string;
+  expires_at: string | null;
+  bytes: number | null;
+  files: number | null;
+  missing: number | null;
+}
+export interface TakeOutSource {
+  state(): Promise<{ asks: { password: boolean; code: boolean }; file: TakeOutFile | null }>;
+  ask(): Promise<void>;
+  /** Where the browser fetches the file, once. */
+  link(id: string, given: { password?: string; code?: string }): Promise<string>;
+  remove(id: string): Promise<void>;
+}
+
 /** A keeping time of the spec and what would go now (GET /_admin/keeping, faz-26/04). */
 export interface KeepingRule {
   object: string;
@@ -981,6 +999,7 @@ export interface AppSource extends DataSource {
   secondStep?: SecondStepSource;
   account?: AccountSource;
   personal?: PersonalSource;
+  takeOut?: TakeOutSource;
   /** Where the browser starts provider sign-in (GET /_auth/oidc/start); `next` is the path after it. */
   ssoUrl?(next: string): string;
   /** What a public form asks (GET /_forms/<name>, faz-21/04b); no sign-in needed. */
@@ -1486,6 +1505,29 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     },
     async clearDefaultFilter(object) {
       await call('DELETE', `/_views/default?object=${enc(object)}`);
+    },
+    takeOut: {
+      state: async () =>
+        (
+          await call<{ data: Awaited<ReturnType<TakeOutSource['state']>> }>(
+            'GET',
+            '/_admin/take-out',
+          )
+        ).data,
+      ask: async () => {
+        await call('POST', '/_admin/take-out');
+      },
+      link: async (id, given) => {
+        const { data } = await call<{ data: { ticket: string } }>(
+          'POST',
+          `/_admin/take-out/${enc(id)}/ticket`,
+          given,
+        );
+        return `${base}/_admin/take-out/${enc(id)}/file?ticket=${enc(data.ticket)}`;
+      },
+      remove: async (id) => {
+        await call('DELETE', `/_admin/take-out/${enc(id)}`);
+      },
     },
     personal: {
       fields: async () =>

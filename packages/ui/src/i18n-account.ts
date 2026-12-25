@@ -143,6 +143,20 @@ const en = {
   'keeping.ask': 'Turn on the keeping time of {name}?',
   'keeping.tonight': '{n} {n|record is|records are} due in the coming night.',
   'keeping.warn': 'This cannot be undone. Backups made before still hold the records.',
+  'takeOut.title': 'Take everything out',
+  'takeOut.text':
+    'One file with the app, all records as tables, comments, attachments and history, from which the same app can be built elsewhere. It has no passwords in it. The other admins are told.',
+  'takeOut.ask': 'Make the file',
+  'takeOut.stop': 'Stop',
+  'takeOut.running':
+    'The file is being made. You can leave this page; a notification tells when it is ready.',
+  'takeOut.failed': 'The file could not be made. Try again, or ask whoever runs the server.',
+  'takeOut.ready': 'The file is ready ({size})',
+  'takeOut.until': 'It is deleted at {when}.',
+  'takeOut.missing':
+    '{n} {n|attachment is|attachments are} missing on the server; missing.txt in the file names them.',
+  'takeOut.fetch': 'Download',
+  'takeOut.remove': 'Delete the file',
 };
 
 export type AccountKey = keyof typeof en;
@@ -285,6 +299,18 @@ const tr: Record<AccountKey, string> = {
   'keeping.ask': '{name} için saklama süresi açılsın mı?',
   'keeping.tonight': 'Bu gece {n} kayıt işlenir.',
   'keeping.warn': 'Bu işlem geri alınamaz. Önceden alınmış yedeklerde kayıtlar durur.',
+  'takeOut.title': 'Her şeyi dışarı al',
+  'takeOut.text':
+    'Uygulamayı, tablo hâlinde bütün kayıtları, yorumları, ekleri ve geçmişi içeren tek dosya. Aynı uygulama ondan başka bir yerde kurulabilir. İçinde parola yoktur. Diğer yöneticilere haber verilir.',
+  'takeOut.ask': 'Dosyayı hazırla',
+  'takeOut.stop': 'Durdur',
+  'takeOut.running': 'Dosya hazırlanıyor. Bu sayfadan çıkabilirsiniz; hazır olunca bildirim gelir.',
+  'takeOut.failed': 'Dosya hazırlanamadı. Yeniden deneyin ya da sunucuyu yönetene sorun.',
+  'takeOut.ready': 'Dosya hazır ({size})',
+  'takeOut.until': '{when} tarihinde silinir.',
+  'takeOut.missing': '{n} ek sunucuda bulunamadı; dosyadaki missing.txt adlarını yazar.',
+  'takeOut.fetch': 'İndir',
+  'takeOut.remove': 'Dosyayı sil',
 };
 
 export const ACCOUNT_MESSAGES: Record<Lang, Record<AccountKey, string>> = { en, tr };

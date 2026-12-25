@@ -297,6 +297,26 @@ try {
   await look(olga, 'keeping-ask');
   await olga.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click();
   await keeping.getByRole('button', { name: 'Turn off' }).waitFor();
+
+  step('takes everything out with the password');
+  await olga.goto(`${base}/admin/organisation`);
+  const all = olga.getByRole('region', { name: 'Take everything out' });
+  await all.getByRole('button', { name: 'Make the file' }).click();
+  await all.getByText(/The file is ready/).waitFor({ timeout: 30_000 });
+  await all.scrollIntoViewIfNeeded();
+  await look(olga, 'take-out');
+  const zip = olga.waitForEvent('download');
+  await all.getByLabel('Your password').fill(`${PASSWORD} two`);
+  const digits = all.getByLabel('Six digits, or a recovery code');
+  if (await digits.count()) await digits.fill(await codeOf(secret));
+  await all.getByRole('button', { name: 'Download' }).click();
+  assert.match((await zip).suggestedFilename(), /^helpdesk-\d{4}-\d\d-\d\d\.zip$/);
+  assert.equal(
+    readFileSync(await (await zip).path())
+      .subarray(0, 2)
+      .toString(),
+    'PK',
+  );
   assert.deepEqual(errors, []);
   step('ok');
 } finally {

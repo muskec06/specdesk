@@ -1364,6 +1364,64 @@ const AUTH_PATHS: Json = {
       responses: { '200': json({ type: 'object' }), ...ERRORS },
     },
   },
+  '/_admin/take-out': {
+    get: {
+      operationId: 'take_out',
+      tags: ['auth'],
+      summary:
+        'Your latest file with everything of the organisation, and what is asked to fetch it (admin role)',
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+    post: {
+      operationId: 'ask_take_out',
+      tags: ['auth'],
+      summary: 'Make a file with everything of the organisation in the background (admin role)',
+      responses: {
+        '202': json({ type: 'object' }),
+        ...ERRORS,
+        '409': errorResponse('One is being made (PL047)'),
+      },
+    },
+  },
+  '/_admin/take-out/{id}/ticket': {
+    post: {
+      operationId: 'take_out_ticket',
+      tags: ['auth'],
+      summary: 'A ticket that opens the file once within a minute, for the password (admin role)',
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+      requestBody: bodyOf({ password: { type: 'string' }, code: { type: 'string' } }, []),
+      responses: {
+        '200': json({ type: 'object' }),
+        ...ERRORS,
+        '404': errorResponse('No file is ready (PL048)'),
+      },
+    },
+  },
+  '/_admin/take-out/{id}/file': {
+    get: {
+      operationId: 'take_out_file',
+      tags: ['auth'],
+      summary: 'The file (ZIP); only for the admin who asked, with a ticket',
+      parameters: [
+        { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        { name: 'ticket', in: 'query', required: true, schema: { type: 'string' } },
+      ],
+      responses: {
+        '200': { description: 'The file', content: { 'application/zip': {} } },
+        ...ERRORS,
+        '404': errorResponse('No file, or the ticket was used (PL048)'),
+      },
+    },
+  },
+  '/_admin/take-out/{id}': {
+    delete: {
+      operationId: 'delete_take_out',
+      tags: ['auth'],
+      summary: 'Delete the file, or stop making it (admin role)',
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+      responses: { '204': { description: 'Gone' }, ...ERRORS },
+    },
+  },
   '/_admin/keeping': {
     get: {
       operationId: 'keeping_times',

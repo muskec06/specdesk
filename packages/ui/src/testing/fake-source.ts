@@ -20,6 +20,7 @@ import type {
 import {
   type AccountData,
   type PersonalSource,
+  type TakeOutSource,
   type SignInRules,
   type Organisation,
   SourceError,
@@ -93,6 +94,8 @@ export interface FakeOptions {
   secondStep?: { on: boolean; codes?: number };
   /** Turns on the personal data screen (faz-26/03a), with an account page. */
   personal?: PersonalSource;
+  /** Everything of the organisation as a file (faz-26/05b), on its page. */
+  takeOut?: TakeOutSource;
   /** Turns on the account page; the first session is the caller's. */
   account?: AccountData;
   signInRules?: SignInRules;
@@ -731,6 +734,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     ...(o.people ? peopleFake(o.people, o) : {}),
     ...(o.studioFiles ? studioFake(o.studioFiles, o.studioDiagnose, o.studioRender) : {}),
     ...(o.personal ? { personal: o.personal } : {}),
+    ...(o.takeOut ? { takeOut: o.takeOut } : {}),
     ...(account
       ? {
           account: {

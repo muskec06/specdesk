@@ -163,6 +163,11 @@ export const PLATFORM_CODES = {
     title: 'no second step on this server',
     hint: 'the operator sets SECRET_KEY (docs: Sign-in, The second step)',
   },
+  PL047: { title: 'one is being made already', hint: 'wait until it is ready' },
+  PL048: {
+    title: 'no file to fetch',
+    hint: 'ask for a new one; a ticket works once, for a minute',
+  },
   PL046: {
     title: 'keeping time not as expected',
     hint: 'look at GET /_admin/keeping again',

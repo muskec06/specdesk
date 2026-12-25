@@ -270,6 +270,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | PL044 | no second step on this server | the operator sets SECRET_KEY (docs: Sign-in, The second step) |
 | PL045 | second step not as expected | see GET /_auth/second-step |
 | PL046 | keeping time not as expected | look at GET /_admin/keeping again |
+| PL047 | one is being made already | wait until it is ready |
+| PL048 | no file to fetch | ask for a new one; a ticket works once, for a minute |
 
 ## AU — Authentication
 
