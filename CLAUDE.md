@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 26 — Güvenli ve kişisel (iki adımlı giriş, kendi oturumları, kişisel verinin bulunması ve silinmesi, saklama süreleri, her şeyi dışarı alma).
+Faz 27 — 0.3'e hazırlık (veriyle yükseltme, büyük veride hız, belgeler ve API açıklaması, güvenlik ve erişilebilirlik, kabul denemeleri).
