@@ -43,7 +43,8 @@ order_print:
 ```
 
 The record gets a **Send** button. Its window shows the addresses, the subject, the message and the
-PDF; everything can be changed before it goes. `{field}`, `{link.field}` and `{company.name}` are filled
+PDF; everything can be changed before it goes. `{field}`, `{link.field}`,
+`{link.link.field}` and `{company.name}` are filled
 with what the person may see. `send: order_print` on a transition opens the window right after it.
 
 - **Who:** a signed-in person who may update the record. API keys cannot send. An agent can only

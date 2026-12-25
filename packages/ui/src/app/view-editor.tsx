@@ -148,7 +148,6 @@ export function ViewEditor({
   if (d.file.isPending) return <Spinner label={t('state.loading', lang)} />;
   if (d.file.isError) return <p className="text-sm text-danger">{String(d.file.error)}</p>;
   const fields = rows.map((r) => r.name);
-  const shown = ['record_name', ...fields, 'created_at'];
   const nameOf = (r: FieldRow) => r.label || r.labelFallback || humanize(r.name);
   const texts = new Map(allRows(rows).map((r) => [r.ref, nameOf(r)]));
   const far = farRows(
@@ -159,6 +158,7 @@ export function ViewEditor({
     lang,
   );
   for (const f of far) texts.set(f.ref, f.text);
+  const shown = ['record_name', ...fields, 'created_at', ...far.map((f) => f.ref)];
   const names = (f: string) => texts.get(f) ?? studioName('field', f, lang);
   const selects = rows.filter((r) => r.type === 'select');
   const formKey = current ? `${current.name}/${d.version}` : '';
@@ -288,6 +288,7 @@ export function ViewEditor({
                         current.name,
                       )}
                       rows={rows}
+                      shown={shown}
                       onOps={d.add}
                     />
                   ) : current.type === 'print' ? (

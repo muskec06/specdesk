@@ -351,8 +351,8 @@ export function FilterBar({
   );
 }
 
-/** A list of values has no order (the API refuses it too). */
-const sortable = (c: Column) => c.type !== 'multiselect';
+/** A list of values has no order, and one over links is not the record's (the API refuses both). */
+const sortable = (c: Column) => c.type !== 'multiselect' && !c.field.includes('.');
 
 export function CellView({
   column,
@@ -914,6 +914,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           {vm ? (
             <ColumnChooser
               def={def}
+              view={view}
               columns={layout()}
               density={draft.density ?? vm.density}
               onChange={(d) => setDraft(d)}
@@ -943,7 +944,11 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                   format,
                   columns: vm.columns
                     .map((c) => c.field)
-                    .filter((n) => def.fields.some((f) => f.name === n && f.type !== 'table')),
+                    .filter(
+                      (n) =>
+                        n.includes('.') ||
+                        def.fields.some((f) => f.name === n && f.type !== 'table'),
+                    ),
                   lang,
                 }),
               }))}

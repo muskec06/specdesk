@@ -85,11 +85,13 @@ export {
   type SampleOptions,
 } from './sample.js';
 export { seedBulk, type SeedOptions, type SeedResult } from './seed.js';
+export { readFar } from './far.js';
 export {
   EXPORT_FORMATS,
   exportFields,
   exportRows,
   exportXlsx,
+  rowTexts,
   type ExportFormat,
   type ExportOptions,
 } from './export.js';

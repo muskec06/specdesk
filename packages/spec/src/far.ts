@@ -2,6 +2,7 @@
 /** Fields of linked records in views and forms, by path: `course.name`, `session.course.name` (D-285). */
 import { walkPath } from './linked.js';
 import type { Field, ObjectDef } from './model.js';
+import { optionTones } from './tone.js';
 
 export interface FarField {
   /** The field as the view shows it: named by its path, with a label that says what it is. */
@@ -34,9 +35,20 @@ export function farField(
   // The name of a course is "Course" here, not "Name"; any other field says itself.
   const label = field.name === target.title_field && link ? link.label : field.label;
   const way = path.slice(0, path.lastIndexOf('.'));
+  // A component of the field needs the record it is on; the colours of its states go along.
+  const { widget: _, ...plain } = field;
+  const tones = field.options && optionTones(field, target.workflow);
   return {
     field: {
-      ...field,
+      ...plain,
+      ...(tones
+        ? {
+            options: field.options!.map((x) => {
+              const tone = tones[x.value];
+              return tone ? { ...x, tone } : x;
+            }),
+          }
+        : {}),
       name: path,
       label,
       ...(field.currency_field ? { currency_field: `${way}.${field.currency_field}` } : {}),

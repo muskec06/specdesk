@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { access, hiddenFields, modelFor, type ObjectDef, type SpecModel } from '@specdesk/spec';
+import {
+  access,
+  farField,
+  hiddenFields,
+  modelFor,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { ident, join, sql, unsafeRaw, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { PlatformError } from '../platform/service.js';
@@ -256,15 +263,13 @@ export function createTimeline(db: Db, model: SpecModel) {
     /** Whether the reader may see where the addresses of an email of the spec come from. */
     const seesTo = (rule: string): boolean =>
       (def.emails?.find((e) => e.name === rule)?.to ?? []).every((ref) => {
-        const [first, second] = ref.split('.');
-        const f = seen.fields.find((x) => x.name === first);
-        if (second === undefined) return f !== undefined;
-        const target = mine.find((o) => o.name === f?.to);
+        if (!ref.includes('.')) return seen.fields.some((x) => x.name === ref);
         return (
-          target !== undefined &&
-          // Some of its records only: this one may not be among them.
-          access(target, ctx.roles, 'read') === 'all' &&
-          target.fields.some((x) => x.name === second)
+          farField(mine, seen, ref)?.links.every(({ to }) => {
+            const target = mine.find((o) => o.name === to);
+            // Some of its records only: this one may not be among them.
+            return target !== undefined && access(target, ctx.roles, 'read') === 'all';
+          }) ?? false
         );
       });
     const more = rows.length > limit;

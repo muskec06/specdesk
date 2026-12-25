@@ -52,6 +52,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-copies-that-follow](steps/faz-29/02-copies-that-follow.md) | done | 1150e45 |
 | [03a-values-over-links](steps/faz-29/03a-values-over-links.md) | done | b5d483b |
 | [03b-names-in-lists](steps/faz-29/03b-names-in-lists.md) | pending | |
+| [03c-lists-in-groups](steps/faz-29/03c-lists-in-groups.md) | pending | |
 | [04-loose-ends](steps/faz-29/04-loose-ends.md) | pending | |
 | [05-phase-29-close](steps/faz-29/05-phase-29-close.md) | pending | |
 

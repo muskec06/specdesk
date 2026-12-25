@@ -15,11 +15,10 @@ import { formatValue, measured, recordTitle } from './format.js';
 import type { DataSource, DocLike, ListPage } from './source.js';
 import {
   cell,
-  fieldOf,
+  fieldAt,
   findView,
   fmtOf,
-  linkTargets,
-  loadTitles,
+  loadShown,
   objectCell,
   objectDef,
   type Cell,
@@ -121,7 +120,7 @@ export function boardView(
   // The color mark already says its field's value.
   const cardFields = (v.card ?? [])
     .filter((n) => n !== colorField?.name)
-    .map((n) => fieldOf(def, n, o.lang));
+    .map((n) => fieldAt(model, def, n, o.lang));
   const workflow = def.workflow?.field === group.name;
   const now = o.now ?? new Date();
   const card = (d: DocLike): BoardCard => {
@@ -165,7 +164,8 @@ export function boardView(
     return c;
   });
   const byValue = new Map(columns.map((c) => [c.value, c]));
-  const money = cardFields.find((f) => f.type === 'money');
+  // A price over links belongs to the other record: many cards may show the same one.
+  const money = cardFields.find((f) => f.type === 'money' && !f.name.includes('.'));
   const sums = new Map<BoardColumn, number>();
   // Amounts in two currencies do not add up: such a column has no sum.
   const codes = new Map<BoardColumn, string>();
@@ -229,17 +229,9 @@ export async function loadBoardView(
 ): Promise<BoardViewModel> {
   const def = objectDef(model, object);
   const v = boardDef(model, object, view);
-  const page = await source.list(object, boardQuery(model, object, query, view));
-  const shown = new Set(v.card ?? []);
-  const titles = await loadTitles(
-    source,
-    model,
-    linkTargets(
-      def,
-      page.rows,
-      def.fields.filter((f) => shown.has(f.name)),
-    ),
-  );
+  const read = await source.list(object, boardQuery(model, object, query, view));
+  const { rows, titles } = await loadShown(source, model, def, read.rows, v.card ?? []);
+  const page = { ...read, rows };
   const vm = boardView(model, object, view, query, page, o, titles);
   const money = (v.card ?? [])
     .map((n) => def.fields.find((f) => f.name === n))

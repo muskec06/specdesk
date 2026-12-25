@@ -11,7 +11,7 @@ import { Input, NativeSelect } from '../components/fields.js';
 import { label as labelText, type Lang } from '../i18n.js';
 import { t } from '../i18n-studio.js';
 import { blockObject, condFields } from '../model/conditions.js';
-import { modelRows, type PatchOp } from '../model/object-editor.js';
+import { farRows, modelRows, type PatchOp } from '../model/object-editor.js';
 import {
   BLOCK_KINDS,
   BLOCK_SETTINGS,
@@ -445,13 +445,26 @@ function BlockSetting({
   const objectName = useObjectNames();
   const about = blockObject(block.settings, model.objects);
   const filterFields = about ? condFields(modelRows(about, lang), lang) : [];
+  const far =
+    key === 'group' && block.kind === 'chart' && about
+      ? farRows(
+          about.fields.flatMap((f) =>
+            f.type === 'link' && f.to
+              ? [{ name: f.name, to: f.to, text: labelText(f.label, lang) }]
+              : [],
+          ),
+          model.objects,
+          lang,
+        )
+      : [];
   const numbers = filterFields.filter((f) => NUMBER_TYPES.includes(f.type)).map((f) => f.name);
   const label = `${owner} ${studioName('set', key, lang)}`;
   const value = block.settings[key] ?? '';
   const onSet = (v: string) => ed.add(blockOps(ed.page, block, key, v, lang));
   const fieldName = (f: string) => {
     const own = about?.fields.find((x) => x.name === f);
-    return own ? labelText(own.label, lang) : studioName('field', f, lang);
+    if (own) return labelText(own.label, lang);
+    return far.find((x) => x.ref === f)?.text ?? studioName('field', f, lang);
   };
   const setting = (children: ReactNode, as?: 'div', className?: string) => (
     <Setting name={key} lang={lang} {...(as ? { as } : {})} {...(className ? { className } : {})}>
@@ -598,7 +611,11 @@ function BlockSetting({
             }
           : fieldTypes
             ? {
-                options: filterFields.filter((f) => fieldTypes.includes(f.type)).map((f) => f.name),
+                options: [
+                  ...filterFields.filter((f) => fieldTypes.includes(f.type)).map((f) => f.name),
+                  // A chart also stands in groups of what is behind a link (D-285).
+                  ...far.filter((f) => fieldTypes.includes(f.field.type)).map((f) => f.ref),
+                ],
                 show: fieldName,
               }
             : key === 'name' && block.kind === 'component'

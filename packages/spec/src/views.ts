@@ -130,6 +130,7 @@ export const VIEW_SCHEMAS = {
     date_field: z.string(),
     end_field: z.string().optional(),
     color_by: z.string().optional(),
+    show: fieldList.optional(),
     filter: query.optional(),
   }),
   gantt: z.strictObject({
@@ -738,7 +739,7 @@ function checkView(
   switch (v['type'] as ViewType) {
     case 'list':
     case 'master_detail':
-      fieldRefs(src, [...at, 'columns'], v['columns'] as string[] | undefined, fields);
+      farRefs(src, [...at, 'columns'], v['columns'] as string[] | undefined, fields, objects);
       q('sort', 'sort');
       q('filter', 'filter');
       return {
@@ -758,7 +759,7 @@ function checkView(
           `'${String(v['parent'])}' links to ${parent.to}, not ${object}`,
           { hint: `a tree needs a link of ${object} to itself` },
         );
-      fieldRefs(src, [...at, 'columns'], v['columns'] as string[] | undefined, fields);
+      farRefs(src, [...at, 'columns'], v['columns'] as string[] | undefined, fields, objects);
       q('sort', 'sort');
       q('filter', 'filter');
       return {
@@ -823,7 +824,7 @@ function checkView(
             [...p, 'link_field'],
             `'${r.link_field}' links to ${link.to}, not ${object}`,
           );
-        fieldRefs(src, [...p, 'columns'], r.columns, other);
+        farRefs(src, [...p, 'columns'], r.columns, other, objects);
         checkQuery(src, [...p, 'sort'], r.sort, 'sort', other);
       });
       const out: ViewDef = { ...base, type: 'form' };
@@ -849,7 +850,7 @@ function checkView(
           types: ['select'],
           what: 'colors come from a select field',
         });
-      fieldRefs(src, [...at, 'card'], v['card'] as string[] | undefined, fields);
+      farRefs(src, [...at, 'card'], v['card'] as string[] | undefined, fields, objects);
       q('filter', 'filter');
       return {
         ...base,
@@ -869,11 +870,12 @@ function checkView(
           types: ['select'],
           what: 'colors come from a select field',
         });
+      farRefs(src, [...at, 'show'], v['show'] as string[] | undefined, fields, objects);
       q('filter', 'filter');
       return {
         ...base,
         type: 'calendar',
-        ...copy(['date_field', 'end_field', 'color_by', 'filter']),
+        ...copy(['date_field', 'end_field', 'color_by', 'show', 'filter']),
       } as ViewDef;
     }
     case 'gantt': {
@@ -912,36 +914,11 @@ export function companyRef(src: SourceFile, path: PathSeg[], key: string): void 
     });
 }
 
-/** `field`, or `link.field`: a field of the record the link names. */
-export function linkedRef(
-  src: SourceFile,
-  path: PathSeg[],
-  ref: string,
-  fields: Map<string, FieldInfo>,
-  objects: ObjectFields,
-): FieldInfo | undefined {
-  const dot = ref.indexOf('.');
-  if (dot < 0) return fieldRef(src, path, ref, fields);
-  const link = fieldRef(src, path, ref.slice(0, dot), fields, {
-    types: ['link'],
-    what: 'a dot leads through a link',
-  });
-  if (!link) return undefined;
-  const target = objects.get(link.to ?? '');
-  if (!target) {
-    src.diag('VW003', path, `'${ref}' leads to ${link.to}, which has no fields here`, {
-      hint: 'use a link to an object of the app',
-    });
-    return undefined;
-  }
-  return fieldRef(src, path, ref.slice(dot + 1), target);
-}
-
 /** Two links are the most, as for `fetch` (D-278). */
 const FAR_LINKS = 2;
 
 /** A field of the record, or of a linked one over one or two links (D-285). */
-function farRef(
+export function farRef(
   src: SourceFile,
   path: readonly PathSeg[],
   ref: string,
@@ -1050,7 +1027,7 @@ function checkPrint(
     const to = typeof send.to === 'string' ? [send.to] : send.to;
     to.forEach((r, i) => {
       const p = [...at, 'send', 'to', ...(typeof send.to === 'string' ? [] : [i])];
-      const info = linkedRef(src, p, r, fields, objects);
+      const info = farRef(src, p, r, fields, objects);
       if (info && info.type !== 'text')
         src.diag('VW003', p, `'${r}' is ${info.type}; an address comes from a text field`, {
           hint: 'use a field of type text, or one of a link: supplier.email',
@@ -1064,7 +1041,7 @@ function checkPrint(
         for (const [, ref] of text.matchAll(SEND_REF)) {
           const p = [...at, 'send', key];
           if (ref!.startsWith('company.')) companyRef(src, p, ref!.slice(8));
-          else linkedRef(src, p, ref!, fields, objects);
+          else farRef(src, p, ref!, fields, objects);
         }
     }
   }
@@ -1629,8 +1606,17 @@ function checkBlock(
     checkMeasure(src, [...p, 'measure'], measure, fields);
     out['measure'] = measure;
   }
-  if (kind === 'chart' && o['by'] !== undefined) dateRef('group');
-  else if (kind === 'chart') fieldRef(src, [...p, 'group'], o['group'], fields);
+  if (kind === 'chart' && typeof o['group'] === 'string')
+    farRef(
+      src,
+      [...p, 'group'],
+      o['group'],
+      fields,
+      objects,
+      o['by'] === undefined
+        ? undefined
+        : { types: ['date', 'datetime'], what: `'by' needs a date field` },
+    );
   if (
     kind === 'list' &&
     o['view'] !== undefined &&

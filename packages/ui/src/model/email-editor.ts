@@ -2,7 +2,7 @@
 /** Studio: emails to people outside that go by themselves (`emails`, D-277), as rows and ops. */
 import type { SpecModel } from '@specdesk/spec/browser';
 import { isMap, parseDocument } from 'yaml';
-import { nameFrom, type FieldRow, type PatchOp } from './object-editor.js';
+import { farRows, nameFrom, type FieldRow, type PatchOp } from './object-editor.js';
 
 /** `when`: `create`, `before` or `after` a date, or `on` a transition. */
 export interface EmailRow {
@@ -113,13 +113,15 @@ export function addressFields(
   model: SpecModel,
 ): string[] {
   const own = rows.filter((r) => r.type === 'text').map((r) => r.name);
-  const linked = rows
-    .filter((r) => r.type === 'link')
-    .flatMap((r) =>
-      (model.objects.find((o) => o.name === r.settings['to'])?.fields ?? [])
-        .filter((f) => f.type === 'text')
-        .map((f) => `${r.name}.${f.name}`),
-    );
+  const linked = farRows(
+    rows
+      .filter((r) => r.type === 'link')
+      .map((r) => ({ name: r.name, to: r.settings['to'] ?? '', text: '' })),
+    model.objects,
+    'en',
+  )
+    .filter((f) => f.field.type === 'text')
+    .map((f) => f.ref);
   return [...own, ...linked].sort((a, b) => Number(/mail/.test(b)) - Number(/mail/.test(a)));
 }
 

@@ -27,13 +27,13 @@ export function EmailsPage() {
 
   const defOf = (r: EmailRuleRow) => model.objects.find((o) => o.name === r.object);
   const fieldName = (r: EmailRuleRow, ref: string) => {
-    const [first, second] = ref.split('.');
-    const f = defOf(r)?.fields.find((x) => x.name === first);
-    if (!f) return ref;
-    if (second === undefined) return label(f.label, lang);
-    const inner = f.fields ?? model.objects.find((o) => o.name === f.to)?.fields;
-    const g = inner?.find((x) => x.name === second);
-    return `${label(f.label, lang)} · ${g ? label(g.label, lang) : second}`;
+    let fields = defOf(r)?.fields;
+    const names = ref.split('.').map((name) => {
+      const f = fields?.find((x) => x.name === name);
+      fields = f?.fields ?? model.objects.find((o) => o.name === f?.to)?.fields;
+      return f ? label(f.label, lang) : name;
+    });
+    return names.join(' · ');
   };
   const printName = (r: EmailRuleRow) => {
     const v = model.views?.find((x) => x.object === r.object && x.name === r.rule.print);

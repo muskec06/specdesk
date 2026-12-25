@@ -17,6 +17,18 @@ const model = loadSpec([
 fields:
   title: text
   state: { type: select, options: [open, done] }
+  book: { type: link, to: book }
+permissions:
+  editor: all
+  viewer: [read]
+`,
+  },
+  {
+    path: 'objects/book.yaml',
+    text: `object: book
+fields:
+  name: text
+  cost: { type: int, read: [editor] }
 permissions:
   editor: all
   viewer: [read]
@@ -132,6 +144,23 @@ describe('saved filters', () => {
     await sf.setDefault(ben, team.id);
     await sf.remove(ann, team.id); // deleting a view drops it as anyone's default
     expect((await sf.list(ben, 'note')).some((f) => f.default)).toBe(false);
+  });
+
+  it('keeps columns over links, as far as the reader may read them (faz-29/03b)', async () => {
+    const v = await sf.create(ann, {
+      object: 'note',
+      name: 'Far',
+      query: '',
+      shared: true,
+      columns: ['title', 'book.name', 'book.cost'],
+    });
+    expect(v.columns!.map((c) => c.field)).toEqual(['title', 'book.name', 'book.cost']);
+    const seen = (await sf.list(ben, 'note')).find((x) => x.name === 'Far')!;
+    expect(seen.columns!.map((c) => c.field)).toEqual(['title', 'book.name']);
+    expect(seen.dropped).toBeUndefined();
+    for (const columns of [['book.nope'], ['title.name']])
+      expect(await code(sf.update(ann, v.id, { columns }))).toBe('PL008');
+    await sf.remove(ann, v.id);
   });
 
   it('drops columns the spec no longer has and says which', async () => {

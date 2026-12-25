@@ -629,6 +629,8 @@ export interface CalendarSettings {
   colorBy: string;
   /** Of a time line only. */
   groupBy?: string;
+  /** Of a calendar only: what an entry says. */
+  show?: string[];
   filter: string;
 }
 
@@ -664,6 +666,7 @@ export function calendarSettings(source: string, view: string): CalendarSettings
     date: get('date_field'),
     end: get('end_field'),
     colorBy: get('color_by'),
+    show: isMap(v) ? names(v.get('show', true)) : [],
     filter: get('filter'),
   };
 }
@@ -676,6 +679,7 @@ export const calendarOps = (
   ...(next.date ? keyOps(view, 'date_field', cur.date, next.date) : []),
   ...keyOps(view, 'end_field', cur.end, next.end),
   ...keyOps(view, 'color_by', cur.colorBy, next.colorBy),
+  ...namesOps(view, 'show', cur.show ?? [], next.show),
   ...keyOps(view, 'filter', cur.filter, next.filter),
 ];
 

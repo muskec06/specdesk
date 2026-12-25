@@ -24,7 +24,8 @@ Fields can be `required`, have a `default`, be `computed` from an expression
 (`fetch: course.price`), also over a second link (`fetch: session.course.price`). A fetched value is copied
 when the field is empty on save and stays as it is, as a price must when the course gets dearer.
 
-With `live: true` the copy follows its source, as a name should:
+To only show a name, no copy is needed: views take `session.course.name` as it is ([Views](#views)). For a filter, a
+search or a formula it takes a field. With `live: true` that copy follows its source:
 
 ```yaml
 # objects/booking.yaml
@@ -206,24 +207,29 @@ name adds a tab at `/<object>/views/<name>`:
 | `list` | columns, sort, filter, page size |
 | `form` | sections and tabs, show/require rules, related lists (records that link here, or with `match` those that share a link) |
 | `kanban` | cards grouped by a select field; `color_by` marks them by another one |
-| `calendar` | records on their dates |
+| `calendar` | records on their dates; `show` lists what an entry says in place of its title |
 | `gantt` | records from a start to an end on one time line, in groups |
 | `tree` | records under each other, by a link of the object to itself |
 | `master_detail` | a list with the selected record beside it |
 | `report` | groups, measures (counts, sums, averages, shares), totals and a chart |
 | `print` | a print format, also as PDF |
 
-Reports and prints name fields of linked records by their path, over one or two links, without a copy on the
-record:
+Views name fields of linked records by their path, over one or two links, without a copy on the record. That goes for
+columns of lists and trees, cards, entries of a calendar (`show`), groups of reports and of charts on pages, prints, and
+`{session.course.name}` in the texts of emails:
 
 ```yaml
 views:
+  list: { type: list, columns: [record_name, session.course.name, session.starts_at, status] }
+  board: { type: kanban, group_by: status, card: [session.course.name, total] }
+  plan: { type: calendar, date_field: follow_up, show: [session.course.name, attendee_name] }
   sales: { type: report, group_by: [session.course.category, 'session.starts_at:month'], measures: [count] }
   slip: { type: print, header: [session.course.name, session.starts_at] }
 ```
 
 - What a reader may not open there stays empty: in a report those records count under "(none)". A view with a
   field that a role may not read is not shown to that role, as with the record's own fields.
+- A list is not sorted or filtered by them. Its file for Excel has them, and people may move or hide such a column.
 - They show what the linked record says now. For what must stay as it was, such as a price, or for text that a
   record keeps when it is closed, use `fetch`.
 - Measures and filters read the record's own fields only, so such a group leads to no list of its records.

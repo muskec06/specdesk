@@ -6,7 +6,7 @@ import type { ParsedObject } from './load.js';
 import type { ViewDef } from './model.js';
 import type { PathSeg } from './source.js';
 import { didYouMean } from './util.js';
-import { companyRef, linkedRef, type ObjectFields } from './views.js';
+import { companyRef, farRef, type ObjectFields } from './views.js';
 
 /** SD054 and the reference codes of `emails`; `where` is checked by the caller. */
 export function checkEmails(
@@ -57,7 +57,7 @@ export function checkEmails(
     }
     [e.to].flat().forEach((r, i) => {
       const p = [...path, 'to', ...(typeof e.to === 'string' ? [] : [i])];
-      const info = linkedRef(o.src, p, r, fields, objects);
+      const info = farRef(o.src, p, r, fields, objects);
       if (info && info.type !== 'text')
         o.src.diag('VW003', p, `'${r}' is ${info.type}; an address comes from a text field`, {
           hint: 'use a field of type text, or one of a link: customer.email',
@@ -66,7 +66,7 @@ export function checkEmails(
     for (const key of ['subject', 'text'] as const)
       for (const [, r] of e[key].matchAll(SEND_REF)) {
         if (r!.startsWith('company.')) companyRef(o.src, [...path, key], r!.slice(8));
-        else linkedRef(o.src, [...path, key], r!, fields, objects);
+        else farRef(o.src, [...path, key], r!, fields, objects);
       }
     if (e.print !== undefined) {
       const prints = views.filter((v) => v.object === o.def.object && v.type === 'print');

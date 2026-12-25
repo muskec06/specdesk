@@ -2,6 +2,7 @@
 import {
   isFileRef,
   modelFor,
+  nearOrFar,
   wallClock,
   zonedIso,
   type Field,
@@ -10,6 +11,7 @@ import {
 } from '@specdesk/spec';
 import { SHEET_ROWS_MAX, xlsxFile, type SheetColumn, type SheetValue } from '../xlsx/write.js';
 import { DataError } from './errors.js';
+import { readFar } from './far.js';
 import { LIST_LIMIT, type ListQuery } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
 
@@ -55,21 +57,23 @@ function chosen(
   ctx: Ctx,
   object: string,
   columns: string[] | undefined,
-): { def: ObjectDef; fields: Field[] } {
-  const def = modelFor(model, ctx.roles).objects.find((o) => o.name === object);
+): { def: ObjectDef; fields: Field[]; far: string[] } {
+  const { objects } = modelFor(model, ctx.roles);
+  const def = objects.find((o) => o.name === object);
   if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
   const all = exportFields(def);
   const fields = columns
     ? columns.map((c) => {
-        const f = all.find((x) => x.name === c);
-        if (!f)
+        // What a list shows over links (`session.course.name`) goes out with it.
+        const f = c.includes('.') ? nearOrFar(objects, def, c) : all.find((x) => x.name === c);
+        if (!f || f.hidden || (c.includes('.') && ['table', 'attachment'].includes(f.type)))
           throw new DataError(`${object}.${c}`, 'DA002', `'${c}' cannot be exported`, {
             hint: `fields: ${all.map((x) => x.name).join(', ')}`,
           });
         return f;
       })
     : all;
-  return { def, fields };
+  return { def, fields, far: fields.flatMap((f) => (f.name.includes('.') ? [f.name] : [])) };
 }
 
 const heading = (f: Field, o: Pick<ExportOptions, 'headers' | 'lang'>): string =>
@@ -90,7 +94,7 @@ export async function* exportRows(
   query: Omit<ListQuery, 'limit' | 'offset'>,
   opts: ExportOptions,
 ): AsyncGenerator<string> {
-  const { def, fields } = chosen(model, ctx, object, opts.columns);
+  const { def, fields, far } = chosen(model, ctx, object, opts.columns);
   const batch = Math.min(Math.max(1, opts.batch ?? LIST_LIMIT.max), LIST_LIMIT.max);
   const csv = opts.format !== 'json';
 
@@ -101,8 +105,9 @@ export async function* exportRows(
 
   let first = true;
   for (let offset = 0; ; offset += batch) {
-    const { rows } = await records.list(ctx, object, { ...query, limit: batch, offset });
-    if (!rows.length) break;
+    const page = await records.list(ctx, object, { ...query, limit: batch, offset });
+    if (!page.rows.length) break;
+    const rows = await readFar(records, model, ctx, def, page.rows, far);
     if (csv) {
       const titles = await linkTitles(records, model, ctx, fields, rows);
       let out = '';
@@ -145,6 +150,52 @@ export function csvText(
   if (f.type === 'multiselect' && Array.isArray(v)) return v.join(', ');
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);
+}
+
+/**
+ * What `columns` say of each record, in words: choices by their label, links by their title,
+ * times on the app's clock. Columns the caller may not read are left out.
+ */
+export async function rowTexts(
+  records: RecordService,
+  model: SpecModel,
+  ctx: Ctx,
+  object: string,
+  columns: readonly string[],
+  rows: readonly Doc[],
+  lang: string,
+): Promise<Map<string, string[]>> {
+  const { objects } = modelFor(model, ctx.roles);
+  const def = objects.find((o) => o.name === object)!;
+  const fields = columns.flatMap((c) => nearOrFar(objects, def, c) ?? []);
+  const full = await readFar(
+    records,
+    model,
+    ctx,
+    def,
+    rows,
+    columns.filter((c) => c.includes('.')),
+  );
+  const titles = await linkTitles(records, model, ctx, fields, full);
+  const word = (f: Field, v: unknown): string => {
+    const option = (x: unknown) => {
+      const l = f.options?.find((o) => o.value === x)?.label;
+      return l?.[lang] ?? l?.['en'] ?? String(x);
+    };
+    if (v === null || v === undefined) return '';
+    if (f.type === 'select') return option(v);
+    if (f.type === 'multiselect' && Array.isArray(v)) return v.map(option).join(', ');
+    if (f.type === 'money') return Number(v).toFixed(f.scale ?? 2);
+    if (f.type === 'datetime')
+      return wallClock(new Date(v as string), def.timezone)
+        .toISOString()
+        .slice(0, 16)
+        .replace('T', ' ');
+    return csvText(f, v, titles, def.timezone);
+  };
+  return new Map(
+    full.map((d) => [d.id, fields.map((f) => word(f, d[f.name])).filter((x) => x !== '')]),
+  );
 }
 
 /** Titles of the records the link fields of `rows` point at (those the caller can read). */
@@ -217,7 +268,7 @@ export async function exportXlsx(
   query: Omit<ListQuery, 'limit' | 'offset'>,
   opts: Omit<ExportOptions, 'format'> = {},
 ): Promise<AsyncGenerator<Buffer>> {
-  const { def, fields } = chosen(model, ctx, object, opts.columns);
+  const { def, fields, far } = chosen(model, ctx, object, opts.columns);
   const batch = Math.min(Math.max(1, opts.batch ?? LIST_LIMIT.max), LIST_LIMIT.max);
   // Read before the file begins, so that a refusal is an answer and not half a file.
   const first = await records.list(ctx, object, { ...query, limit: batch, offset: 0 });
@@ -236,6 +287,7 @@ export async function exportXlsx(
   const rows = async function* (): AsyncGenerator<SheetValue[]> {
     let page = first.rows;
     for (let offset = batch; page.length; offset += batch) {
+      page = await readFar(records, model, ctx, def, page, far);
       const titles = await linkTitles(records, model, ctx, fields, page);
       for (const r of page)
         yield [

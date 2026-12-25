@@ -67,6 +67,7 @@ export function CalendarForm({
   gantt = false,
   settings,
   rows,
+  shown,
   onOps,
 }: {
   view: string;
@@ -74,6 +75,8 @@ export function CalendarForm({
   gantt?: boolean;
   settings: CalendarSettings;
   rows: FieldRow[];
+  /** What an entry can say, also over links. */
+  shown: string[];
   onOps: OnOps;
 }) {
   const { lang } = useApp();
@@ -112,6 +115,15 @@ export function CalendarForm({
         optional
         onChange={(colorBy) => edit({ colorBy })}
       />
+      {gantt ? null : (
+        <FieldList
+          label={t('studio.entry', lang)}
+          addLabel={t('studio.addEntry', lang)}
+          items={settings.show ?? []}
+          fields={shown}
+          onChange={(show) => edit({ show })}
+        />
+      )}
       <ConditionEditor
         label={t('studio.filter', lang)}
         value={settings.filter}

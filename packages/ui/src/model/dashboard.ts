@@ -39,6 +39,7 @@ import {
 import {
   cell as valueCell,
   defaultColumns,
+  fieldAt,
   fieldOf,
   fmtOf,
   formView,
@@ -467,7 +468,7 @@ async function chart(
     m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD,
     fmtOf(model, o, new Map()),
   );
-  const group = fieldOf(def, b.group, o.lang);
+  const group = fieldAt(model, def, b.group, o.lang);
   const q = [b.filter, `group=${b.group}`, b.by ? `by=${b.by}` : '', m.param]
     .filter(Boolean)
     .join('&');
@@ -484,7 +485,7 @@ async function chart(
     targets.set(group.to, new Set(rows.flatMap((r) => (r.key ? [r.key] : []))));
   const titles = await loadTitles(source, model, targets);
   const fmt = fmtOf(model, o, titles);
-  const tones = tonesOf(def, b.group);
+  const tones = tonesOf(def, group);
   const keyLabel = (key: string | null): string => {
     if (key === null) return t('dash.none', o.lang);
     if (b.by) return periodLabel(key, b.by, o.lang);

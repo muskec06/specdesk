@@ -5,6 +5,8 @@ import {
   applyMigration,
   createPlatform,
   createRecordService,
+  exportRows,
+  rowTexts,
   testDb,
   toPhysical,
   type Ctx,
@@ -12,8 +14,13 @@ import {
 } from '@specdesk/core';
 import { loadSpec, modelFor, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadBoardView } from '../model/board.js';
+import { loadCalendarView } from '../model/calendar.js';
+import { loadDashboard } from '../model/dashboard.js';
 import { loadPrintView } from '../model/print.js';
 import { loadReportView } from '../model/report.js';
+import { fillMessage } from '../model/send.js';
+import { loadListView } from '../model/views.js';
 import { renderReport } from '../text/render.js';
 import { createRecordSource } from './record-source.js';
 
@@ -42,7 +49,7 @@ permissions: { office: all, plain: all, some: { ops: [read], where: open=true } 
     },
     {
       path: 'objects/booking.yaml',
-      text: 'object: booking\nfields:\n  session: { type: link, to: session }\n  who: text\n  seats: int\n  lines: { type: table, fields: { note: text, n: int } }\npermissions: { office: all, some: all, none: all, plain: all }\n',
+      text: 'object: booking\nfields:\n  session: { type: link, to: session }\n  who: text\n  day: { type: date, default: today }\n  state: { type: select, options: [new, done], default: new }\n  seats: int\n  lines: { type: table, fields: { note: text, n: int } }\npermissions: { office: all, some: all, none: all, plain: all }\n',
     },
     {
       path: 'views/booking.yaml',
@@ -54,7 +61,20 @@ views:
   down: { type: report, group_by: [session.course.kind], measures: [count], sort: -session.course.kind }
   notes: { type: report, group_by: [session.course.name, lines.note], measures: ['sum:lines.n'] }
   levels: { type: report, group_by: [session.course.level], measures: [count] }
+  list: { type: list, columns: [who, session.course.name, session.course.kind, session.course.level, session.course] }
+  board: { type: kanban, group_by: state, card: [session.course.name, session.course.price] }
+  days: { type: calendar, date_field: day, show: [session.course.name, who, session.course.kind] }
   paper: { type: print, header: [session.course.name, session.starts_at], sections: [{ fields: [who, session.course, session.course.price, session.course.level] }] }
+`,
+    },
+    {
+      path: 'views/_app.yaml',
+      text: `pages:
+  home:
+    type: dashboard
+    blocks:
+      - chart: { object: booking, chart: bar, group: session.starts_at, by: month, measure: 'sum:seats' }
+      - chart: { object: booking, chart: donut, group: session.course.kind }
 `,
     },
   ]);
@@ -222,5 +242,122 @@ describe('a print with values over links', () => {
     ]);
     expect((await paper('none'))[0]).toBe('Course: ');
     expect((await paper('office', 'Ed'))[0]).toBe('Course: ');
+  });
+});
+
+describe('lists, boards, calendars, charts and messages with values over links', () => {
+  const open = (role: string) => {
+    const seen = modelFor(model, [role]);
+    return {
+      seen,
+      source: createRecordSource(db, seen, as(role)),
+      o: { lang: 'en' as const, roles: [role] },
+    };
+  };
+  const list = async (role: string) => {
+    const { seen, source, o } = open(role);
+    const vm = await loadListView(source, seen, 'booking', 'sort=who&limit=3', o);
+    return [vm.columns.map((c) => c.label), ...vm.rows.map((r) => r.cells.map((c) => c.text))].map(
+      (r) => r.join(' | '),
+    );
+  };
+
+  it('a list has them as columns, with what the reader may read', async () => {
+    expect(await list('office')).toEqual([
+      'Who | Course | Kind | Level | Course',
+      'Ann | Fire | Safety | 3 | Fire',
+      'Bo | Fire | Safety | 3 | Fire',
+      'Cy | Thai | Language |  | Thai',
+    ]);
+    expect((await list('plain')).slice(0, 2)).toEqual([
+      'Who | Course | Kind | Course',
+      'Ann | Fire | Safety | Fire',
+    ]);
+    // Of the closed course nothing but that there is one.
+    expect((await list('some'))[3]).toMatch(/^Cy \|  \|  \| /);
+    expect(JSON.stringify([await list('some'), await list('none')])).not.toContain('Thai');
+  });
+
+  it('a board shows them on its cards and adds up no price of another record', async () => {
+    const { seen, source, o } = open('office');
+    const vm = await loadBoardView(source, seen, 'booking', 'board', '', o);
+    const col = vm.columns.find((c) => c.value === 'new')!;
+    expect(
+      col.cards.find((c) => c.title === 'Ann' || c.fields.some((f) => f.text === 'Fire')),
+    ).toBeDefined();
+    expect(JSON.stringify(col.cards)).toContain('€90.00');
+    expect(JSON.stringify(vm)).not.toContain('€220.00');
+  });
+
+  it('an entry of a calendar says what its view names', async () => {
+    const titles = async (role: string) => {
+      const { seen, source, o } = open(role);
+      const vm = await loadCalendarView(source, seen, 'booking', 'days', '', o);
+      return [...new Set(vm.days.flatMap((d) => d.events).map((e) => e.title))].sort();
+    };
+    const all = await titles('office');
+    expect(all).toContain('Fire · Ann · Safety');
+    expect(all).toContain('Ed');
+    expect(await titles('some')).toContain('Cy');
+  });
+
+  it('a chart on a page groups by them, in the clock of the app', async () => {
+    const { seen, source, o } = open('office');
+    const { blocks } = await loadDashboard(source, seen, seen.pages![0]!, o);
+    const text = JSON.stringify(blocks);
+    expect(text).toContain('Feb 2027');
+    expect(text).toContain('Safety');
+    expect(text).not.toContain('"error"');
+  });
+
+  it('a message fills them in', async () => {
+    const send = {
+      to: ['who'],
+      subject: '{session.course.name}',
+      text: '{session.starts_at} {session.course.kind}',
+    };
+    const said = async (role: string) => {
+      const { seen, source, o } = open(role);
+      const m = await fillMessage(source, seen, 'booking', ids['Cy']!, send, o);
+      return `${m!.subject}: ${m!.text}`;
+    };
+    expect(await said('office')).toBe('Thai: Jan 10, 2027, 11:00 AM Language');
+    expect(await said('some')).toBe(': Jan 10, 2027, 11:00 AM');
+  });
+
+  it('an export has the columns of the list, and refuses what may not be read', async () => {
+    const csv = async (role: string, columns: string[]) => {
+      let out = '';
+      for await (const part of exportRows(
+        svc,
+        model,
+        as(role),
+        'booking',
+        { sort: [{ field: 'who', dir: 'asc' }] },
+        { columns, lang: 'en' },
+      ))
+        out += part;
+      return out
+        .split('\r\n')
+        .slice(0, 3)
+        .map((l) => l.split(',').slice(1).join());
+    };
+    const columns = ['who', 'session.course.name', 'session.course.kind'];
+    expect(await csv('office', columns)).toEqual([
+      'Who,Course,Kind',
+      'Ann,Fire,safety',
+      'Bo,Fire,safety',
+    ]);
+    await expect(csv('plain', ['session.course.level'])).rejects.toThrow(/cannot be exported/);
+    await expect(csv('office', ['session.nope'])).rejects.toThrow(/cannot be exported/);
+    const rows = (await svc.list(as('some'), 'booking', {})).rows;
+    const texts = await rowTexts(svc, model, as('some'), 'booking', columns, rows, 'en');
+    expect([...texts.values()].map((t) => t.join('/')).sort()).toEqual([
+      'Ann/Fire/Safety',
+      'Bo/Fire/Safety',
+      'Cy',
+      'Di',
+      'Ed',
+    ]);
   });
 });

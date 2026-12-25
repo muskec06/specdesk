@@ -63,6 +63,7 @@ import {
   type TokenKind,
   createLiveHub,
   maySee,
+  rowTexts,
   type LiveHub,
 } from '@specdesk/core';
 import { localDate, modelFor, type ObjectDef, type SpecModel } from '@specdesk/spec';
@@ -957,12 +958,17 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
               }
             }
             const lang = f.lang ?? 'en';
+            const docs = [...rows.values()];
+            const says = view.show
+              ? await rowTexts(records, model, ctx, def.name, view.show, docs, lang)
+              : undefined;
             return toIcs(
               `${labelOf(model.app.label, lang)} · ${labelOf(view.label, lang)}`,
-              feedEntries(def, view, [...rows.values()], {
+              feedEntries(def, view, docs, {
                 app: model.app.name,
                 zone: model.app.timezone,
                 url: (id) => `${req.protocol}://${req.host}/${def.name}/${id}`,
+                says: (d) => says?.get(d.id)?.join(' · '),
               }),
             );
           },
@@ -998,7 +1004,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
 
       api.get<{ Params: { object: string } }>('/:object/_aggregate', async (req) => {
         const def = seenObject(req.ctx, req.params.object);
-        const q = parseAggregate(def, new URLSearchParams(req.url.split('?')[1] ?? ''), req.ctx);
+        const q = parseAggregate(
+          def,
+          new URLSearchParams(req.url.split('?')[1] ?? ''),
+          req.ctx,
+          modelFor(model, req.ctx.roles).objects,
+        );
         if (Array.isArray(q)) throw new QueryError(q);
         return { data: await records.aggregate(req.ctx, def.name, q) };
       });

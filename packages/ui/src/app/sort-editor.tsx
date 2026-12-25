@@ -65,7 +65,7 @@ export function SortEditor({
         className="w-auto min-w-56 self-start"
       >
         <option value="">{t('studio.addSort', lang)}</option>
-        {[...(system ? ['record_name', 'created_at', 'updated_at'] : []), ...fields]
+        {[...new Set([...(system ? ['record_name', 'created_at', 'updated_at'] : []), ...fields])]
           .filter((f) => !sort.some((k) => k.field === f))
           .map((f) => (
             <option key={f} value={f}>

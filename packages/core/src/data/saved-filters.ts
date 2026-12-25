@@ -4,6 +4,7 @@ import {
   filterTerms,
   hiddenFields,
   modelFor,
+  nearOrFar,
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec';
@@ -64,8 +65,11 @@ const COLUMNS_MAX = 30;
 const WIDTH = { min: 40, max: 800 } as const;
 
 /** Whether a list can show the column. */
-function isColumn(def: ObjectDef, name: string): boolean {
-  return SYSTEM_COLUMNS.has(name) || def.fields.some((f) => f.name === name && f.type !== 'table');
+function isColumn(objects: readonly ObjectDef[], def: ObjectDef, name: string): boolean {
+  if (SYSTEM_COLUMNS.has(name)) return true;
+  // Also one over links (`session.course.name`, D-285), when they may read all of it.
+  const type = nearOrFar(objects, def, name)?.type;
+  return type !== undefined && type !== 'table' && (type !== 'attachment' || !name.includes('.'));
 }
 
 const NAME_MAX = 80;
@@ -89,6 +93,7 @@ export function createSavedFilters(db: Db, model: SpecModel) {
     if (!ctx.userId) throw new PlatformError('filter', 'PL008', 'saved filters need a user');
     return ctx.userId;
   };
+  const seen = (ctx: Ctx) => modelFor(model, ctx.roles).objects;
   const clean = (ctx: Ctx, object: string, input: Partial<SavedFilterInput>) => {
     const def = objectOf(ctx, object);
     const out: {
@@ -98,7 +103,7 @@ export function createSavedFilters(db: Db, model: SpecModel) {
       columns?: ViewColumn[] | null;
       density?: Density | null;
     } = {};
-    if (input.columns !== undefined) out.columns = cleanColumns(def, input.columns);
+    if (input.columns !== undefined) out.columns = cleanColumns(seen(ctx), def, input.columns);
     if (input.density !== undefined) {
       if (input.density !== null && !(DENSITIES as readonly unknown[]).includes(input.density))
         throw new PlatformError(
@@ -158,17 +163,14 @@ export function createSavedFilters(db: Db, model: SpecModel) {
       mine: r.user_id === me,
       default: r.is_default === true,
     };
-    const def = modelFor(model, ctx.roles).objects.find((o) => o.name === r.object);
+    const def = seen(ctx).find((o) => o.name === r.object);
     if (r.columns && def) {
       // A spec change may drop a column: the view keeps the rest and says what went.
-      const kept = r.columns.filter((c) => isColumn(def, c.field));
+      const kept = r.columns.filter((c) => isColumn(seen(ctx), def, c.field));
       // One the caller may not read is left out without a word.
-      const hidden = hiddenFields(
-        model.objects.find((o) => o.name === r.object)!,
-        ctx.roles,
-      );
+      const all = model.objects.find((o) => o.name === r.object)!;
       const dropped = r.columns
-        .filter((c) => !isColumn(def, c.field) && !hidden.includes(c.field))
+        .filter((c) => !isColumn(seen(ctx), def, c.field) && !isColumn(model.objects, all, c.field))
         .map((c) => c.field);
       if (kept.length) out.columns = kept;
       if (dropped.length) out.dropped = dropped;
@@ -306,7 +308,11 @@ export function createSavedFilters(db: Db, model: SpecModel) {
 }
 
 /** Columns as given: known list columns, no repeats, widths in range. */
-function cleanColumns(def: ObjectDef, cols: unknown): ViewColumn[] | null {
+function cleanColumns(
+  objects: readonly ObjectDef[],
+  def: ObjectDef,
+  cols: unknown,
+): ViewColumn[] | null {
   if (cols === null) return null;
   const bad = (m: string): never => {
     throw new PlatformError('filter.columns', 'PL008', m);
@@ -317,7 +323,7 @@ function cleanColumns(def: ObjectDef, cols: unknown): ViewColumn[] | null {
   for (const c of cols as unknown[]) {
     const col = typeof c === 'string' ? { field: c } : (c as Partial<ViewColumn> | null);
     const field = col?.field;
-    if (typeof field !== 'string' || !isColumn(def, field))
+    if (typeof field !== 'string' || !isColumn(objects, def, field))
       bad(`'${String(field)}' is not a column of ${def.name}`);
     if (out.some((x) => x.field === field)) bad(`column '${String(field)}' is listed twice`);
     const width = col?.width;

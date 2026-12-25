@@ -116,7 +116,13 @@ export function feedEntries(
   def: ObjectDef,
   view: CalendarViewDef,
   rows: Doc[],
-  o: { app: string; zone: string | undefined; url: (id: string) => string | undefined },
+  o: {
+    app: string;
+    zone: string | undefined;
+    url: (id: string) => string | undefined;
+    /** What the view's `show` says of a record, when it has one. */
+    says?: (d: Doc) => string | undefined;
+  },
 ): FeedEntry[] {
   return rows.flatMap((d): FeedEntry[] => {
     const start = d[view.date_field];
@@ -130,7 +136,8 @@ export function feedEntries(
         uid: `${d.id}@${o.app}`,
         version: d.version,
         updated: String(d['updated_at']),
-        title: String((def.title_field && d[def.title_field]) || d.record_name || d.id),
+        title:
+          o.says?.(d) || String((def.title_field && d[def.title_field]) || d.record_name || d.id),
         start: mixed ? day(start) : start,
         end: typeof raw === 'string' ? (mixed ? day(raw) : raw) : undefined,
         url: o.url(d.id),

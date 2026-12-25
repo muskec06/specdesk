@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { FilterContext, ObjectDef } from '@specdesk/spec';
-import { didYouMean } from '@specdesk/spec';
+import { didYouMean, farField } from '@specdesk/spec';
 import {
   parseQuery,
   queryableFields,
@@ -68,8 +68,14 @@ export function parseAggregate(
   object: ObjectDef,
   params: URLSearchParams,
   ctx: FilterContext = {},
+  /** The app as the caller sees it, for a group over links (`session.course.name`, D-285). */
+  objects: readonly ObjectDef[] = [],
 ): AggregateQuery | QueryIssue[] {
   const fields = queryableFields(object);
+  const typeOf = (name: string): string | undefined => {
+    const far = farField(objects, object, name)?.field.type;
+    return far === 'link' ? 'uuid' : (far ?? fields.get(name));
+  };
   const issues: QueryIssue[] = [];
   const bad = (target: string, message: string, hint?: string) =>
     issues.push({ target, code: 'QL006', message, hint: hint ?? QUERY_CODES.QL006.hint });
@@ -82,7 +88,7 @@ export function parseAggregate(
       continue;
     }
     if (k === 'group') {
-      const t = fields.get(v);
+      const t = typeOf(v);
       if (!t) bad('group', `unknown field '${v}'`, didYouMean(v, [...fields.keys()]));
       else if (!GROUPABLE.has(t)) bad('group', `cannot group by a ${t} field`);
       else q.group = { ...q.group, field: v };
@@ -99,7 +105,7 @@ export function parseAggregate(
     }
   }
   if (q.group?.by && !q.group.field) bad('by', 'by needs group=<date field>');
-  else if (q.group?.by && !['date', 'datetime'].includes(fields.get(q.group.field) ?? ''))
+  else if (q.group?.by && !['date', 'datetime'].includes(typeOf(q.group.field) ?? ''))
     bad('by', `'${q.group.field}' is not a date field`);
   if (!q.measures.length) q.measures.push({ fn: 'count' });
   const list = parseQuery(object, rest, ctx);

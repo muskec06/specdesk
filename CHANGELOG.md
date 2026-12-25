@@ -39,8 +39,9 @@ Phase 29 (values that stay right):
   same save, on ten thousand bookings in about a second and a half, with the formulas and sums that read it. Without
   `live` a copy stays as it was ([Fields](docs/site/concepts.md#objects-and-fields)). A changed formula now also
   works out the sums of other objects over it in the migration.
-- Names over links: reports group by `session.course.name` or `session.starts_at:month`, prints show such fields, and
-  a public form offers `show: [course.name, starts_at]`, without copies. Everybody sees only what they may read of
+- Names over links: lists have `session.course.name` as a column, also in their Excel file, boards show it on cards,
+  calendars in their entries (new: `show`), emails in their texts and addresses. Reports and charts on pages group by
+  it or by `session.starts_at:month`, prints show such fields, and a public form offers `show: [course.name, starts_at]`, without copies. Everybody sees only what they may read of
   the linked records ([Views](docs/site/concepts.md#views)).
 - Fixed: a list, report or print with a link to an object that the reader's role may not read did not open. It opens
   now, without the name.

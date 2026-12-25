@@ -111,7 +111,16 @@ describe('board, calendar and print settings', () => {
 
   it('edits a calendar', () => {
     const cur = calendarSettings(poViews, 'schedule');
-    expect(cur).toEqual({ date: 'order_date', end: '', colorBy: 'status', filter: '' });
+    expect(cur).toEqual({
+      date: 'order_date',
+      end: '',
+      colorBy: 'status',
+      show: [],
+      filter: '',
+    });
+    expect(calendarOps('schedule', cur, { show: ['supplier.name'] })).toEqual([
+      { at: 'views.schedule.show', set: ['supplier.name'] },
+    ]);
     expect(calendarOps('schedule', cur, { end: 'delivery_date', colorBy: '' })).toEqual([
       { at: 'views.schedule.end_field', set: 'delivery_date' },
       { at: 'views.schedule.color_by', remove: true },

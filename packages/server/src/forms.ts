@@ -10,6 +10,7 @@ import {
   DataError,
   HookFailure,
   parseQuery,
+  readFar,
   ValidationError,
   type Ctx,
   type FileService,
@@ -19,7 +20,6 @@ import {
   type Upload,
 } from '@specdesk/core';
 import {
-  fillFar,
   nearOrFar,
   readsOf,
   type Field,
@@ -264,18 +264,13 @@ export function formRoutes(o: FormRouteOptions) {
         ...(own ? { sort: { field: by, dir: 'asc' } } : {}),
         limit: MOST_CHOICES,
       });
-      const full: Record<string, unknown>[] = await fillFar(
-        model.objects,
+      const full: Record<string, unknown>[] = await readFar(
+        o.records,
+        model,
+        { tenantId },
         target,
         rows,
         offer.show,
-        async (object, ids) =>
-          (
-            await o.records.list({ tenantId }, object, {
-              where: [{ field: 'id', op: 'in', value: ids }],
-              limit: ids.length,
-            })
-          ).rows,
       );
       // The list cannot sort over a link (`session.starts_at`).
       if (!own) full.sort((a, b) => order(a[by], b[by]));

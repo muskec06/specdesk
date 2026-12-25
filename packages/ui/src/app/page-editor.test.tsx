@@ -363,6 +363,8 @@ describe('page editor screen', () => {
     await waitFor(() =>
       expect(within(blocks).getByLabelText('Preview').textContent).toContain('group=shelf'),
     );
+    await pick('Block 6 (Chart) One for each', 'Default supplier › Name');
+    await pick('Block 6 (Chart) One for each', 'shelf');
     await userEvent.click(within(blocks).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(files['views/_app.yaml']).toMatch(/group: shelf/));
     const saved = pageOf(files['views/_app.yaml'], 'home')!;

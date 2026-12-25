@@ -24,7 +24,9 @@ import {
   type IconName,
   localDate,
   brokenChecks,
+  farField,
   fillFar,
+  nearOrFar,
   checkText,
   readsOf,
   type CheckRule,
@@ -585,6 +587,10 @@ export function fieldOf(def: ObjectDef, name: string, lang: Lang): Field {
   return f;
 }
 
+/** The same, also over links (`session.course.name`, D-285). */
+export const fieldAt = (model: SpecModel, def: ObjectDef, name: string, lang: Lang): Field =>
+  farField(model.objects, def, name)?.field ?? fieldOf(def, name, lang);
+
 /** A configured view of an object by name (D-052). */
 export function findView(model: SpecModel, object: string, name: string): ViewDef | undefined {
   return model.views?.find((v) => v.object === object && v.name === name);
@@ -642,15 +648,22 @@ export interface ListDraft {
 const SYSTEM_COLUMNS = ['record_name', 'created_at', 'updated_at', 'created_by', 'updated_by'];
 
 /** Every column a list of the object can show, labelled, for the column chooser. */
-export function columnChoices(def: ObjectDef, lang: Lang): { field: string; label: string }[] {
+export function columnChoices(
+  model: SpecModel,
+  def: ObjectDef,
+  view: string,
+  lang: Lang,
+): { field: string; label: string }[] {
   const names = [
     ...(def.naming ? ['record_name'] : []),
     ...def.fields.filter((f) => f.type !== 'table' && !f.hidden).map((f) => f.name),
     ...SYSTEM_COLUMNS.filter((n) => n !== 'record_name' || !def.naming),
+    // Over links only what the app's builder put there: all of them would be too many.
+    ...listColumns(model, def.name, view).filter((n) => n.includes('.')),
   ];
   return [...new Set(names)].map((n) => ({
     field: n,
-    label: label(fieldOf(def, n, lang).label, lang),
+    label: label(fieldAt(model, def, n, lang).label, lang),
   }));
 }
 
@@ -662,7 +675,9 @@ export function listColumns(
   applied?: Pick<SavedFilter, 'columns'>,
 ): string[] {
   const def = objectDef(model, object);
-  const own = applied?.columns?.map((c) => c.field).filter((n) => fieldOf(def, n, 'en').name === n);
+  const own = applied?.columns
+    ?.map((c) => c.field)
+    .filter((n) => fieldAt(model, def, n, 'en').name === n);
   if (own?.length) return own;
   const v = findView(model, object, view);
   // The rows of a tree stand under their parent.
@@ -747,6 +762,19 @@ export async function loadTitles(
   return titles;
 }
 
+/** @internal What the named fields need besides the records: values over links, and titles. */
+export async function loadShown(
+  source: DataSource,
+  model: SpecModel,
+  def: ObjectDef,
+  docs: readonly DocLike[],
+  names: readonly string[],
+): Promise<{ rows: DocLike[]; titles: Map<string, string> }> {
+  const rows = await withFar(source, model, def, docs, names);
+  const fields = names.flatMap((n) => nearOrFar(model.objects, def, n) ?? []);
+  return { rows, titles: await loadTitles(source, model, linkTargets(def, rows, fields)) };
+}
+
 /** @internal Shared with the other view models. */
 /** @internal A cell of an object's field; select cells carry the tone of their value (D-203). */
 export function objectCell(
@@ -763,12 +791,12 @@ export function objectCell(
     c.widget = { name: f.widget!, record };
   }
   if (f.type === 'multiselect' && Array.isArray(v) && w === undefined) {
-    const tones = tonesOf(def, f.name);
+    const tones = tonesOf(def, f);
     const texts = optionLabels(f, v, fmt.lang);
     c.badges = v.map((x: string, i) => ({ text: texts[i]!, tone: tones?.[x] ?? 'neutral' }));
   }
   if (f.type === 'select' && typeof v === 'string') {
-    const tone = tonesOf(def, f.name)?.[v];
+    const tone = tonesOf(def, f)?.[v];
     if (tone) c.tone = tone;
   }
   return c;
@@ -825,7 +853,7 @@ export function listView(
   const applied = appliedView(saved, query);
   const shape = draft.columns ? { columns: draft.columns } : applied;
   const width = new Map(shape?.columns?.map((c) => [c.field, c.width]) ?? []);
-  const fields = listColumns(model, object, view, shape).map((n) => fieldOf(def, n, o.lang));
+  const fields = listColumns(model, object, view, shape).map((n) => fieldAt(model, def, n, o.lang));
   const density = draft.density ?? applied?.density;
   query = effectiveQuery(saved, query);
   const params = new URLSearchParams(
@@ -1231,19 +1259,9 @@ export async function loadListView(
             s,
           ] as const,
       );
-  const cols = new Set(
-    listColumns(model, object, view, draft.columns ? draft : appliedView(saved, query)),
-  );
-  const titles = await loadTitles(
-    source,
-    model,
-    linkTargets(
-      def,
-      page.rows,
-      def.fields.filter((f) => cols.has(f.name)),
-    ),
-  );
-  return listView(model, object, query, page, o, titles, view, saved, draft);
+  const cols = listColumns(model, object, view, draft.columns ? draft : appliedView(saved, query));
+  const { rows, titles } = await loadShown(source, model, def, page.rows, cols);
+  return listView(model, object, query, { ...page, rows }, o, titles, view, saved, draft);
 }
 
 /** Loads a record (or none, for create) with link titles, then builds the view model. */
@@ -1325,8 +1343,8 @@ export async function loadRelated(
       .join('&');
     const page = await source.list(r.object, q);
     const names = r.columns ?? defaultColumns(def).filter((n) => n !== r.link_field);
-    const fields = names.map((n) => fieldOf(def, n, o.lang));
-    const titles = await loadTitles(source, model, linkTargets(def, page.rows, fields));
+    const fields = names.map((n) => fieldAt(model, def, n, o.lang));
+    const { rows, titles } = await loadShown(source, model, def, page.rows, names);
     const fmt = fmtOf(model, o, titles);
     const rel: RelatedListModel = {
       object: r.object,
@@ -1338,7 +1356,7 @@ export async function loadRelated(
         type: f.type,
         align: alignOf(f),
       })),
-      rows: page.rows.map((d) => ({
+      rows: rows.map((d) => ({
         id: d.id,
         version: d.version,
         href: `/${r.object}/${d.id}`,

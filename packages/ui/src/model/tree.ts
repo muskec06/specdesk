@@ -9,7 +9,7 @@ import {
   listColumns,
   listQuery,
   listView,
-  loadTitles,
+  loadShown,
   objectDef,
   type ListViewModel,
   type ViewOptions,
@@ -54,17 +54,9 @@ export async function loadTreeLevel(
   const page = flat ? await source.list(object, q) : await source.tree!(object, parent, q, under);
   const own = listColumns(model, object, view);
   const columns = flat && !own.includes(parent) ? [own[0]!, parent, ...own.slice(1)] : own;
-  const titles = await loadTitles(
-    source,
-    model,
-    linkTargets(
-      def,
-      page.rows,
-      def.fields.filter((f) => columns.includes(f.name)),
-    ),
-  );
+  const { rows, titles } = await loadShown(source, model, def, page.rows, columns);
   const draft = { columns: columns.map((field) => ({ field })) };
-  const vm = listView(model, object, query, page, o, titles, view, [], draft);
+  const vm = listView(model, object, query, { ...page, rows }, o, titles, view, [], draft);
   return { ...vm, children: page.children ?? {}, loops: page.loops ?? [] };
 }
 

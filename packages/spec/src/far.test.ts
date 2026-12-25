@@ -48,7 +48,7 @@ permissions: { office: all, boss: all }
     },
     {
       path: 'objects/booking.yaml',
-      text: 'object: booking\nfields:\n  session: { type: link, to: session }\n  who: text\n  lines: { type: table, fields: { note: text } }\npermissions: { office: all, boss: all, site: [create] }\n',
+      text: 'object: booking\nfields:\n  session: { type: link, to: session }\n  who: text\n  day: date\n  state: { type: select, options: [new, done] }\n  lines: { type: table, fields: { note: text } }\npermissions: { office: all, boss: all, site: [create] }\n',
     },
     { path: 'views/booking.yaml', text: `object: booking\nviews:\n${views}` },
   ]);
@@ -60,6 +60,25 @@ const good = `  sales: { type: report, group_by: [session.course.kind, 'session.
   margins: { type: report, group_by: [session.course.margin], measures: [count] }
   paper: { type: print, header: [session.course.name, session.starts_at], sections: [{ fields: [who, session.course.margin] }] }
 `;
+
+describe('fields behind links in lists, boards, calendars, charts and emails', () => {
+  const check = (views: string) => said(load(good + views));
+
+  it('are taken over at most two links', () => {
+    expect(
+      check(`  list: { type: list, columns: [who, session.course.name] }
+  board: { type: kanban, group_by: state, card: [session.course.name] }
+  days: { type: calendar, date_field: day, show: [who, session.course.name] }
+`),
+    ).toEqual([]);
+  });
+
+  it('are refused when there is no such way', () => {
+    expect(check('  list: { type: list, columns: [who.name, session.nope] }\n').join()).toMatch(
+      /a dot leads through a link.*nope/s,
+    );
+  });
+});
 
 describe('fields behind links', () => {
   const r = load(good);

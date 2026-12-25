@@ -18,20 +18,22 @@ export const WIDTH = { min: 40, max: 800, step: 16 } as const;
 
 export function ColumnChooser({
   def,
+  view,
   columns,
   density,
   onChange,
 }: {
   def: ObjectDef;
+  view: string;
   /** The list's columns now, in order, with their widths. */
   columns: ViewColumn[];
   density: 'comfortable' | 'compact' | undefined;
   onChange: (draft: ListDraft) => void;
 }) {
-  const { lang } = useApp();
+  const { lang, model } = useApp();
   const [open, setOpen] = useState(false);
   const [dragged, setDragged] = useState<string>();
-  const choices = columnChoices(def, lang);
+  const choices = columnChoices(model, def, view, lang);
   const shown = new Set(columns.map((c) => c.field));
   const rows = [
     ...columns.flatMap((c) => choices.filter((x) => x.field === c.field)),

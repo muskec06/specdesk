@@ -331,6 +331,44 @@ it('shows an address of a linked record only to who reads all of those', async (
   expect(await to('seller')).toEqual([]);
 });
 
+it('the same over two links, each of which must be read whole (faz-29/03b)', async () => {
+  const rights = (buyer: string, visit: string) =>
+    loadSpec([
+      { path: 'app.yaml', text: 'app: shop2\nroles: [office, seller]\n' },
+      {
+        path: 'objects/buyer.yaml',
+        text: `object: buyer\nfields: { email: text, owner: { type: link, to: user } }\npermissions: { office: all, seller: ${buyer} }\n`,
+      },
+      {
+        path: 'objects/visit.yaml',
+        text: `object: visit\nfields: { buyer: { type: link, to: buyer }, owner: { type: link, to: user } }\npermissions: { office: all, seller: ${visit} }\n`,
+      },
+      {
+        path: 'objects/sale.yaml',
+        text: 'object: sale\nfields: { visit: { type: link, to: visit } }\npermissions: { office: all, seller: [read] }\nemails: { hello: { on: create, to: visit.buyer.email, subject: "{visit.buyer.email}", text: T } }\n',
+      },
+    ]).model!;
+  const some = '{ ops: [read], where: owner=$user }';
+  const model = rights('[read]', '[read]');
+  await applyMigration(db, toPhysical(model));
+  const svc = createRecordService(db, model);
+  const buyer = await svc.insert(ctx, 'buyer', { email: 'ann@out.test' });
+  const visit = await svc.insert(ctx, 'visit', { buyer: buyer.id });
+  const sale = await svc.insert(ctx, 'sale', { visit: visit.id });
+  await db.query(sql`INSERT INTO sd_core.sendings (id, tenant_id, app, object, record_id, rule,
+      view, recipients, subject, body, file_name, status, written_at)
+    VALUES (${sale.id}, ${ctx.tenantId}, 'shop2', 'sale', ${sale.id}, 'hello', '',
+      ARRAY['ann@out.test'], 'S', 'T', '', 'sent', now())`);
+  const to = async (m: typeof model) =>
+    (await createTimeline(db, m).record({ ...ctx, roles: ['seller'] }, 'sale', sale.id)).data.find(
+      (e) => e.kind === 'sent',
+    )?.sending?.to;
+  expect(await to(model)).toEqual(['ann@out.test']);
+  expect(await to(rights(some, '[read]'))).toEqual([]);
+  expect(await to(rights('[read]', some))).toEqual([]);
+  expect(await to(rights('[create]', '[read]'))).toEqual([]);
+});
+
 it('checks what is written in the spec', () => {
   const codes = (emails: string) =>
     loadSpec([

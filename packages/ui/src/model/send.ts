@@ -7,8 +7,8 @@ import { SEND_REF, SEND_TO_MAX, type PrintViewDef, type SpecModel } from '@specd
 import { label, type Lang } from '../i18n.js';
 import { formatValue } from './format.js';
 import { printViews } from './print.js';
-import type { DataSource, DocLike, Organisation } from './source.js';
-import { fieldOf, fmtOf, linkTargets, loadTitles, objectDef, type ViewOptions } from './views.js';
+import type { DataSource, Organisation } from './source.js';
+import { fieldAt, fmtOf, loadShown, objectDef, type ViewOptions } from './views.js';
 
 type SendView = PrintViewDef & { send: NonNullable<PrintViewDef['send']> };
 
@@ -84,29 +84,21 @@ export async function fillMessage(
       x ? [...x.matchAll(SEND_REF)].map((m) => m[1]!) : [],
     ),
   ];
-  // Records behind the links the templates go through; one the person cannot read stays empty.
-  const linked = new Map<string, DocLike | undefined>();
-  for (const name of new Set(refs.filter((r) => r.includes('.')).map((r) => r.split('.')[0]!))) {
-    const f = def.fields.find((x) => x.name === name);
-    const target = doc[name];
-    if (f?.to && typeof target === 'string')
-      linked.set(name, await source.get(f.to, target).catch(() => undefined));
-  }
+  // Values behind the links the templates go through; one the person cannot read stays empty.
+  const paths = refs.filter((r) => !r.startsWith('company.'));
+  const { rows, titles } = await loadShown(source, model, def, [doc], paths);
+  const full = rows[0]!;
   const own: Organisation | undefined = refs.some((r) => r.startsWith('company.'))
     ? await source.organisation?.()
     : undefined;
-  const fmt = fmtOf(model, o, await loadTitles(source, model, linkTargets(def, [doc])));
+  const fmt = fmtOf(model, o, titles);
   const value = (ref: string): string => {
-    const [first = '', field] = ref.split('.');
-    if (field === undefined) return formatValue(fieldOf(def, first, o.lang), doc[first], fmt, doc);
+    const [first, field = ''] = ref.split('.');
     if (first === 'company') {
       const from = (own?.filled ? own : model.app.company) as Record<string, unknown> | undefined;
       return String(from?.[field] ?? (field === 'name' ? own?.name : undefined) ?? '');
     }
-    const other = linked.get(first);
-    const to = def.fields.find((x) => x.name === first)?.to;
-    if (!other || !to) return '';
-    return formatValue(fieldOf(objectDef(model, to), field, o.lang), other[field], fmt, other);
+    return formatValue(fieldAt(model, def, ref, o.lang), full[ref], fmt, full);
   };
   const fill = (text: string) => text.replace(SEND_REF, (_, ref: string) => value(ref));
   return {

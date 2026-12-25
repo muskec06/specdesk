@@ -24,7 +24,7 @@ import {
   type Db,
 } from '@specdesk/core';
 import { QueryError, toHttp } from '@specdesk/server';
-import type { SpecModel } from '@specdesk/spec';
+import { modelFor, type SpecModel } from '@specdesk/spec';
 import { SourceError, type DataSource, type DocLike } from '../model/source.js';
 
 /**
@@ -160,7 +160,12 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
       }),
     aggregate: (object, query) =>
       wrap(async () => {
-        const q = parseAggregate(def(object), new URLSearchParams(query.replace(/^\?/, '')), who());
+        const q = parseAggregate(
+          def(object),
+          new URLSearchParams(query.replace(/^\?/, '')),
+          who(),
+          modelFor(model, ctx.roles).objects,
+        );
         if (Array.isArray(q)) throw new QueryError(q);
         return records.aggregate(ctx, object, q);
       }),

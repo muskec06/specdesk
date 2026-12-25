@@ -112,7 +112,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       }
       case 'calendar': {
         if (n.no(v.date_field) || n.noFilter(v.filter)) return undefined;
-        const out = { ...v };
+        const out = reduce(v.object, v, ['show']);
         if (n.no(v.end_field)) delete out.end_field;
         if (n.no(v.color_by)) delete out.color_by;
         return out;

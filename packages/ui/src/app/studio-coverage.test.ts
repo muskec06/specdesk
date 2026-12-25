@@ -155,7 +155,7 @@ const EDITED = new Set([
   ...under('view.form.related', ['object', 'link_field', 'match', 'columns', 'sort']),
   ...under('view.form.layout', ['section', 'tab', 'columns', 'fields']),
   ...under('view.kanban', ['group_by', 'color_by', 'card', 'filter', 'limits']),
-  ...under('view.calendar', ['date_field', 'end_field', 'color_by', 'filter']),
+  ...under('view.calendar', ['date_field', 'end_field', 'color_by', 'show', 'filter']),
   ...under('view.master_detail', ['columns', 'sort', 'filter']),
   ...under('view.tree', ['parent', 'columns', 'sort', 'filter']),
   ...under('view.gantt', ['start', 'end', 'group_by', 'color_by', 'filter']),

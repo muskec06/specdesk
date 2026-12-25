@@ -225,17 +225,18 @@ export function createEmailRules(db: Db, model: SpecModel, mail: boolean) {
         ...v.tables.flatMap((t) => [t.field, ...t.columns.map((c) => `${t.field}.${c}`)]),
         ...v.totals,
       );
-    const closed = (name: string): boolean => {
-      const [first, second] = name.split('.');
-      const f = def.fields.find((x) => x.name === first);
+    /** Whether a field on the way, or the last one, is not for everybody. */
+    const closed = (name: string, fields: readonly Field[] = def.fields): boolean => {
+      const [first, ...rest] = name.split('.');
+      const f = fields.find((x) => x.name === first);
       if (!f) return false;
       if (f.read) return true;
-      if (second === undefined) return false;
-      const inner: Field[] | undefined =
+      if (!rest.length) return false;
+      const inner =
         f.type === 'table' ? f.fields : model.objects.find((o) => o.name === f.to)?.fields;
-      return inner?.find((x) => x.name === second)?.read !== undefined;
+      return closed(rest.join('.'), inner ?? []);
     };
-    return [...new Set(names)].filter(closed);
+    return [...new Set(names)].filter((n) => closed(n));
   }
 
   async function list(tenantId: string): Promise<EmailRules> {

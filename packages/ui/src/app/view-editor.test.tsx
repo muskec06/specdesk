@@ -527,6 +527,31 @@ describe('view editor screen', () => {
     );
   });
 
+  it('takes them as columns, on cards and on entries of a calendar (faz-29/03b)', async () => {
+    const files = {
+      'views/item.yaml': `${viewsYaml.trimEnd()}\n  cards: { type: kanban, group_by: unit, card: [item_name] }\n  days: { type: calendar, date_field: created_at }\n`,
+      'objects/item.yaml': itemYaml,
+    };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    const add = async (tab: RegExp, group: string) => {
+      await userEvent.click(await within(views).findByRole('tab', { name: tab }));
+      const list = await within(views).findByRole('group', { name: group });
+      await userEvent.selectOptions(within(list).getByRole('combobox'), 'Default supplier › Name');
+    };
+    await add(/^Cards/, 'Card fields');
+    await ready(views, 'Color by');
+    await add(/^Days/, 'What an entry says');
+    await waitFor(() =>
+      expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    const text = files['views/item.yaml'];
+    expect(text).toMatch(/card: \[ ?item_name, default_supplier\.supplier_name ?\]/);
+    expect(text).toMatch(/show: ?\[? ?-?\s*default_supplier\.supplier_name/);
+  });
+
   it('writes a measure from its parts', () => {
     expect(measureText({ fn: 'sum', field: 'qty', where: 'kind=in', minus: 'kind=out' })).toBe(
       'sum:qty where kind=in minus kind=out',

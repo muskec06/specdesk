@@ -33,9 +33,14 @@ fields:
   until: { type: date }
   at: { type: datetime }
   open: { type: bool, default: true }
+  place: { type: link, to: place }
 permissions:
   staff: { ops: [create, read, update, delete], where: open=true }
 `,
+    },
+    {
+      path: 'objects/place.yaml',
+      text: 'object: place\nfields:\n  city: text\n  kind: { type: select, options: [{ value: hq, label: { en: Head office, tr: Merkez } }] }\npermissions: { staff: all }\n',
     },
     {
       path: 'views/visit.yaml',
@@ -47,6 +52,7 @@ views:
     date_field: day
     end_field: until
   times: { type: calendar, date_field: at }
+  said: { type: calendar, date_field: day, show: [place.city, name, at, place.kind] }
 `,
     },
   ]);
@@ -187,6 +193,19 @@ describe('calendar addresses', () => {
     // A filter of the screen goes along.
     const some = await subscribe('days', 'name=Trip');
     expect(parse((await read(some.path)).body).entries).toHaveLength(1);
+  });
+
+  it('says what the view names, also over links (faz-29/03b)', async () => {
+    const place = await svc.insert(ann(), 'place', { city: 'Oslo', kind: 'hq' });
+    await svc.insert(ann(), 'visit', {
+      name: 'Tour',
+      day: day(5),
+      at: '2027-01-04T10:00:00Z',
+      place: place.id,
+    });
+    const { path } = await subscribe('said', 'name=Tour');
+    const words = parse((await read(path)).body).entries[0]!['SUMMARY'];
+    expect(words).toMatch(/^Oslo · Tour · 2027-01-04 \d\d:00 · (Head office|Merkez)$/);
   });
 
   it('is made by somebody signed in, for a calendar they may read', async () => {

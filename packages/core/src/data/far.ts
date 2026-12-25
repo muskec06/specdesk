@@ -3,9 +3,37 @@
  * Groups over links (`session.course.name`, D-285): the linked records joined to a report. What
  * the caller may not read of them is as empty as a link that is not set, so the rows still count.
  */
-import { farField, type Field, type ObjectDef } from '@specdesk/spec';
+import {
+  farField,
+  fillFar,
+  modelFor,
+  type Field,
+  type ObjectDef,
+  type SpecModel,
+} from '@specdesk/spec';
 import { ident, join, sql, type Identifier, type Sql } from '../db/sql.js';
 import type { Table } from '../schema/physical.js';
+import { access, withinLimits } from './permissions.js';
+import type { Ctx, RecordService } from './records.js';
+
+/** Records with the values `paths` name over links, as far as the caller may read them. */
+export function readFar<T extends Readonly<Record<string, unknown>>>(
+  records: RecordService,
+  model: SpecModel,
+  ctx: Ctx,
+  def: ObjectDef,
+  rows: readonly T[],
+  paths: readonly string[],
+): Promise<T[]> {
+  const { objects } = modelFor(model, ctx.roles);
+  return fillFar(objects, def, rows, paths, async (object, ids) => {
+    const target = objects.find((o) => o.name === object)!;
+    if (!withinLimits(ctx, object, 'read') || access(target, ctx.roles, 'read') === 'none')
+      return [];
+    const where = [{ field: 'id', op: 'in' as const, value: ids }];
+    return (await records.list(ctx, object, { where, limit: ids.length })).rows;
+  });
+}
 
 export interface FarColumns {
   joins: Sql[];

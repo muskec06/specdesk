@@ -13,7 +13,15 @@ import {
 import { label, t, type Lang } from '../i18n.js';
 import { recordTitle } from './format.js';
 import type { DataSource, DocLike } from './source.js';
-import { findView, objectDef, type ViewOptions } from './views.js';
+import {
+  fieldAt,
+  findView,
+  fmtOf,
+  loadShown,
+  objectCell,
+  objectDef,
+  type ViewOptions,
+} from './views.js';
 import { tonesOf, type StateTone } from './workflow.js';
 
 export type CalendarMode = 'month' | 'week';
@@ -198,7 +206,9 @@ export async function loadCalendarView(
   );
   const seen = new Set<string>();
   const docs = pages.flatMap((p) => p.rows).filter((d) => !seen.has(d.id) && !!seen.add(d.id));
-  return calendarView(model, object, view, { mode, anchor, today, range }, docs, o);
+  const { show = [] } = calendarDef(model, object, view);
+  const { rows, titles } = await loadShown(source, model, objectDef(model, object), docs, show);
+  return calendarView(model, object, view, { mode, anchor, today, range }, rows, o, titles);
 }
 
 /** A stored value as its day and hour here; dates have no hour. */
@@ -260,13 +270,21 @@ export function calendarView(
   s: { mode: CalendarMode; anchor: string; today: string; range: { start: string; end: string } },
   docs: DocLike[],
   o: ViewOptions,
+  titles: Map<string, string> = new Map(),
 ): CalendarViewModel {
   const v = calendarDef(model, object, view);
   const def = objectDef(model, object);
   const field = def.fields.find((f) => f.name === v.date_field)!;
   const zone = model.app.timezone;
   const fields = { start: v.date_field, end: v.end_field, colorBy: v.color_by };
-  const events = docs.flatMap((d) => toEvent(def, d, fields, o.lang, zone) ?? []);
+  const shown = (v.show ?? []).map((n) => fieldAt(model, def, n, o.lang));
+  const words = fmtOf(model, o, titles);
+  const events = docs.flatMap((d) => {
+    const ev = toEvent(def, d, fields, o.lang, zone);
+    if (!ev) return [];
+    const said = shown.map((f) => objectCell(def, f, d[f.name], words, d).text).filter(Boolean);
+    return [said.length ? { ...ev, title: said.join(' · ') } : ev];
+  });
   const days: CalendarDay[] = [];
   const month = s.anchor.slice(0, 7);
   for (let d = s.range.start; d < s.range.end; d = addDays(d, 1))
