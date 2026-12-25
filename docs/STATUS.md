@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-acceptance
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-phase-27-close
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-27-ara.md](reports/2026-12-25-faz-27-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26
 
@@ -49,10 +49,17 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-speed-at-size](steps/faz-27/02-speed-at-size.md) | done | 911c85a |
 | [03-docs-and-api](steps/faz-27/03-docs-and-api.md) | done | 1678766 |
 | [04-security-and-access](steps/faz-27/04-security-and-access.md) | done | 89f3922 |
-| [05-acceptance](steps/faz-27/05-acceptance.md) | pending | |
+| [05-acceptance](steps/faz-27/05-acceptance.md) | done | b616eaf |
 | [06-phase-27-close](steps/faz-27/06-phase-27-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-27/05 — done (b616eaf)
+
+- What: a Sonnet and a Haiku subagent built `builds/training.yaml` (one page) from nothing: both 22/22 checks, 113 and 66 calls; both apps looked at in the browser. Numbers: docs/reports/2026-12-25-faz-27-acceptance.md.
+- Fixed on the way: `model/say-error.ts` (forms speak plain EN/TR instead of `DV001 …`), arrows enter a list from the page, `page:home` not twice in the menu, hints for a two-link `fetch` and a linked field in a row rule.
+- Text output and the API keep the codes; only screens say it differently.
+- Open: messages in calendar, Gantt and file fields still show codes; wishes of both models are in the report.
 
 ### faz-27/04 — done (89f3922)
 
@@ -68,13 +75,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Docs: privacy.md, REST API by example (each line was run), "Since 0.2.0 in short" and "Upgrading from 0.2.0" in the changelog.
 - An agent followed the tutorials with the docs alone: 18 findings, all fixed; one was a bug: the studio lost the first click after typing (`useHeldEdits`, `useKeptFocus` in studio-draft.tsx).
 - Not tried by it: Docker, forms with files.
-
-### faz-27/02 — done (911c85a)
-
-- What: every timeline source gives only its newest rows (`core/data/timeline.ts`), index `audit_newest_idx` (platform schema 30), keeping list counted in one pass, prefilter for the search in personal data.
-- Numbers (100 000 tickets, 500 000 history rows): activity of all tickets 246 → 9 ms, personal data 1147 → 329 ms, every other screen under 150 ms; table in docs/site/deploy.md.
-- `i18n-more.ts` holds the texts of screens opened later: start bundle 260 → 254 KB of 265.
-- Run: `BENCH_APP=helpdesk node scripts/bench.mjs` (nightly runs it too).
 
 ## Tried and dropped
 - (none)
