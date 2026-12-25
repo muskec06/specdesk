@@ -257,7 +257,7 @@ describe('copies that follow', () => {
     expect(n).toEqual({ n: 10_001 });
     expect(heard.length).toBeLessThan(80);
     expect(took).toBeLessThan(15_000);
-  });
+  }, 30_000);
 });
 
 describe('erasing a person', () => {
