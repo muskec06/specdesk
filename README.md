@@ -5,7 +5,8 @@ objects, permissions, views and workflows in plain data files, and get a databas
 an API and a polished web UI — built so that AI coding agents can create and change
 apps quickly, cheaply and correctly.
 
-> Status: early development (Phase 0). Nothing is usable yet.
+> Status: early, before a first public release. The apps in `examples/` run end to end; the spec
+> language may still change between versions ([CHANGELOG.md](CHANGELOG.md)).
 
 ## Why
 
@@ -14,15 +15,15 @@ apps quickly, cheaply and correctly.
 - specdesk keeps the whole app as validated files, gives compiler-style feedback
   (`file:line code message`), and can render any screen as text so it can be tested without a browser.
 
-## Planned pieces
+## Pieces
 
 | Package | Role |
 | --- | --- |
 | `packages/spec` | Spec language, loader, validator |
-| `packages/core` | Schema diff and migration, CRUD, hooks, workflow |
+| `packages/core` | Schema diff and migration, CRUD, hooks, workflow, reports, Excel and CSV files |
 | `packages/server` | REST/OpenAPI, auth, permissions, audit |
-| `packages/ui` | App shell and view interpreter (list, form, kanban, master-detail, dashboard) |
-| `packages/cli` | `specdesk check`, `explain`, `render --text`, `scaffold`, `dev` |
+| `packages/ui` | App shell, studio and every view (list, form, kanban, calendar, Gantt, tree, reports, prints) |
+| `packages/cli` | `specdesk check`, `explain`, `render --text`, `scaffold`, `serve`, `mcp` |
 | `examples/purchasing` | Reference app |
 | `examples/quotes` | Small app: records in several currencies |
 

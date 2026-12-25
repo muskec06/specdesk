@@ -139,7 +139,14 @@ describe('studio flow over HTTP', () => {
   }, 120_000);
 
   it('makes two linked objects with their rows from two sheets (faz-25/03b)', async () => {
-    render(<App source={browser()} initialPath="/studio" />);
+    // A slow model: the links to the new objects must wait for it.
+    const source = browser();
+    const spec = source.spec.bind(source);
+    source.spec = async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      return spec();
+    };
+    render(<App source={source} initialPath="/studio" />);
     await userEvent.type(await screen.findByLabelText('Email'), 'sam@example.com');
     await userEvent.type(screen.getByLabelText('Password'), PASSWORD);
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));

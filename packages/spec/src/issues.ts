@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { COMPANY_KEYS } from './company-text.js';
 import type { z } from 'zod';
 import type { PathSeg, SourceFile } from './source.js';
 import { UNION_HINTS } from './schema.js';
@@ -83,6 +84,15 @@ function synonym(key: string, allowed: readonly string[]): string | undefined {
   return s && allowed.includes(s) ? `did you mean '${s}'?` : undefined;
 }
 
+/** Details app.yaml does not have because each organisation keeps its own (faz-25/06). */
+const ORGANISATION_KEYS = new Map(
+  COMPANY_KEYS.map((k) => [
+    `company.${k}`,
+    'an admin fills this in at /admin/organisation; leave it out, prints read it as {company.' +
+      `${k}}`,
+  ]),
+);
+
 function report(
   src: SourceFile,
   issues: readonly z.core.$ZodIssue[],
@@ -102,6 +112,7 @@ function report(
           src.diag('SD010', [...path, k], `unknown key '${k}'`, {
             key: true,
             hint:
+              ORGANISATION_KEYS.get(`${rel.join('.')}.${k}`) ??
               synonym(k, keysAt(rel)) ??
               didYouMean(k, keysAt(rel)) ??
               `allowed: ${keysAt(rel).join(', ')}`,

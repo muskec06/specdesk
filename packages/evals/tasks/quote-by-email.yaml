@@ -1,0 +1,33 @@
+task: quote-by-email
+brief: |
+  We send quotes to customers. Add an object `customer` (name, required, and an email address) and an
+  object `quote`: a customer (required), a date `valid_until`, lines with a description, a quantity and
+  a price, a `total` that is the sum of quantity x price, and a `status`: draft -> sent. A quote can be
+  printed: customer, date, lines and total, and the footer shows our own organisation's name and tax
+  number, which an admin keeps in the app. Sales people send that print to the customer's email
+  address from the quote; the message is in English and names the quote, the customer and the total.
+  When a quote is marked as sent, the email should be ready to go. Money is in euros. Everything is
+  done by the role sales. Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 16 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - file: views/quote.yaml
+    contains: ['send:', '{company.name}', '{company.tax']
+  - file: objects/quote.yaml
+    contains: ['send:']
+  - data: { op: insert, object: customer, values: { name: Harbour Ltd, email: ann@harbour.test } }
+    save: ann
+    as: sales
+  - data:
+      op: insert
+      object: quote
+      values:
+        customer: $ann
+        valid_until: '2030-05-01'
+        lines: [{ description: Crane, quantity: 2, price: 150 }]
+    match: '300'
+    as: sales
+  - render: /quote/@1/send
+    contains: ['ann@harbour.test', 'Harbour Ltd', '300']

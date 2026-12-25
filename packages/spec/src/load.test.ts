@@ -718,6 +718,15 @@ describe('theme (faz-12/01)', () => {
       logo: 'assets/logo.svg',
     });
   });
+  it('says who keeps the details of an organisation', () => {
+    const r = loadSpec([
+      { path: 'app.yaml', text: 'app: shop\ncompany:\n  name: Acme\n  tax_no: 12\n' },
+      { path: 'objects/task.yaml', text: 'object: task\nfields:\n  title: text\n' },
+    ]);
+    expect(r.diagnostics.map((d) => [d.code, d.hint])).toEqual([
+      ['SD010', expect.stringMatching(/admin .* \/admin\/organisation.*\{company\.tax_no\}/)],
+    ]);
+  });
   it('reports bad colors, low contrast and unknown keys', () => {
     const lines = (t: string) => load(t).diagnostics.map((d) => formatDiagnostic(d).split('\n')[0]);
     expect(lines('  accent: tael\n')).toEqual(["app.yaml:3 TH001 'tael' is not a color"]);

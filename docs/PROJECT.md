@@ -135,7 +135,10 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   states; a small model builds an app with them at the first try. The Excel files moved to Phase 25.
 - **Phase 25 — Moving in (D-258):** what an organisation needs to start with its own data and paper: Excel
   files, imports from other programs that can be taken back, an app from a sheet, its own letterhead,
-  sending an order to a supplier. Still a candidate: release 0.3 (once docs/RELEASE.md decisions are made).
+  sending an order to a supplier. Result: all of it built, without a new library in what ships.
+- **Phase 26 — Safe and private (D-265):** a second step at sign-in, own sessions, finding and erasing
+  what an app keeps about somebody, keeping times, taking everything out. Still a candidate: release
+  0.3 (once docs/RELEASE.md decisions are made).
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

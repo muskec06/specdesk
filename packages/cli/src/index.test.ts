@@ -139,7 +139,7 @@ describe('specdesk schema', () => {
     // → 3060 for the sidebar of the theme (faz-21/01b).
     // → 3160 for keep_deleted and after_restore (faz-21/02a).
     // → 3340 for forms (faz-21/04a) → 3370 for their labels (04d) → 3460 for timezone (faz-22/01a) → 3740 for currencies (23/02a) → 3920 for repeat, rates and hidden rows (23/06) → 4130 for reminders (24/02).
-    expect(r.stdout.length).toBeLessThan(4130);
+    expect(r.stdout.length).toBeLessThan(4310);
   });
 
   it('describes the view language on request', async () => {
@@ -147,7 +147,7 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const t of ['list', 'form', 'kanban', 'calendar', 'master_detail', 'dashboard'])
       expect(r.stdout).toContain(t);
-    expect(r.stdout.length).toBeLessThan(3205); // +90 sending a print (25/05a), +35 organisation in a print (25/04), +90 gantt (22/05), +90 tree (22/04), +30 better (21/01d), +30 has (20/04), +20 roles of menu and pages (20/03), +10 icon (18/02c), +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a), +50 hidden and home (17/04c1), +40 share (18/01)
+    expect(r.stdout.length).toBeLessThan(3260); // +145 sending and sections of a print (25/05a, 25/06), +35 organisation in a print (25/04), +90 gantt (22/05), +90 tree (22/04), +30 better (21/01d), +30 has (20/04), +20 roles of menu and pages (20/03), +10 icon (18/02c), +250 page layout (12/02), +150 data blocks (12/03a), +150 pictures (12/03b), +100 record (12/03c), +130 components (12/04a), +50 widgets (12/04b), -50 compacted (12/06), +50 q= (16/01a), +70 dynamic values and match (17/04a), +50 hidden and home (17/04c1), +40 share (18/01)
   });
 
   it('describes what a hook can call', async () => {
@@ -169,6 +169,6 @@ describe('specdesk schema', () => {
     expect(r.code).toBe(0);
     for (const k of ['transitions*', 'from*', 'to*', 'roles', 'require', 'set', '$user', 'now()'])
       expect(r.stdout).toContain(k);
-    expect(r.stdout.length).toBeLessThan(1600);
+    expect(r.stdout.length).toBeLessThan(1680); // +80 send (25/06)
   });
 });

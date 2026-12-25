@@ -126,12 +126,13 @@ export function FromSheet() {
         const r = await source.studioApply!(false);
         if (!r.applied) return setErrors([t('studio.applyFailed', lang), ...r.lines]);
       }
-      await bring(names);
+      // First the model, then the rows: a link shows with its rows and must have a page by then.
       await reloadModel();
+      await bring(names);
     } catch (e) {
       setErrors(said(e));
     } finally {
-      await client.invalidateQueries({ queryKey: ['studio'] });
+      await client.invalidateQueries();
       setBusy(false);
     }
   };

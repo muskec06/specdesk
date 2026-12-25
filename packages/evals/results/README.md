@@ -520,3 +520,22 @@ Neither run of the new task wrote a hook, a job or a counter field: the lines of
 what needs none (faz-23/06, 24/02, 24/03) are enough. Both put `currency: EUR` on the money field after
 the app had none; the hint of that error now says that the currency of app.yaml is used. Four runs are
 few: they show that the texts can be followed, not how often.
+
+## 2026-12-25 — after phase 25 (faz-25/06)
+
+New since the last run: `send` on prints and transitions, details of the organisation, `scaffold … from`
+a sheet. Same prompts, limits and token measure. New task: `quote-by-email` (a print with the
+organisation's name and tax number, sent to the customer after a transition). Cells: calls / tool
+errors / tokens. File: `2026-12-25-haiku-subagent-phase25.jsonl` (round 2 after the change of the texts).
+
+| Haiku, task | earlier | faz-25/06 |
+| --- | --- | --- |
+| workflow-notify | pass 7 / 1 / 16.8k (24/06) | pass 10 / 0 / 27.8k |
+| app-from-sheets | first run with Haiku | pass 13 / 1 / 21.9k |
+| quote-by-email (new), first texts | | FAIL 16 / 6 / 48.4k, FAIL 15 / 3 / 35.0k |
+| after the change | | pass 16 / 8 / 32.9k, pass 14 / 2 / 38.9k |
+
+Both failed runs built an object `organisation` of their own, one with a hook to link every quote to
+it: that the platform keeps these details stood only at the end of the line on prints. `schema` now has
+a line for it, `schema views` shows how sections look, `schema workflow` says what `send` does. One run
+still tried `company.tax_no` in app.yaml; the hint of that error now names the page. Six runs are few.

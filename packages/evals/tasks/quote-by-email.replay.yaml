@@ -1,0 +1,60 @@
+- tool: spec_patch
+  args: { path: app.yaml, ops: [{ at: currency, set: EUR }] }
+- tool: spec_write
+  args:
+    path: objects/customer.yaml
+    yaml: |
+      object: customer
+      title_field: name
+      fields:
+        name: { type: text, required: true }
+        email: text
+      permissions:
+        sales: all
+- tool: spec_write
+  args:
+    path: objects/quote.yaml
+    yaml: |
+      object: quote
+      naming: Q-{####}
+      fields:
+        customer: { type: link, to: customer, required: true }
+        valid_until: date
+        lines:
+          type: table
+          fields:
+            description: text
+            quantity: int
+            price: money
+        total: { type: money, computed: sum(lines.quantity * lines.price) }
+        status: { type: select, options: [draft, sent], default: draft, readonly: true }
+      permissions:
+        sales: all
+      workflow:
+        field: status
+        transitions:
+          mark_sent: { from: draft, to: sent, roles: [sales] }
+- tool: spec_write
+  args:
+    path: views/quote.yaml
+    yaml: |
+      object: quote
+      views:
+        quote_print:
+          type: print
+          header: [customer, valid_until]
+          tables: { lines: [description, quantity, price] }
+          totals: [total]
+          footer: '{company.name} · {company.tax_no}'
+          send:
+            to: customer.email
+            subject: Quote {record_name}
+            text: |
+              Dear {customer.name},
+
+              please find our quote {record_name} over {total} attached.
+- tool: spec_patch
+  args:
+    path: objects/quote.yaml
+    ops: [{ at: workflow.transitions.mark_sent.send, set: quote_print }]
+- tool: db_apply

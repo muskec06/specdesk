@@ -15,6 +15,7 @@ app.yaml currencies: [EUR, USD], rates: <object with currency (select), date, ra
 app.yaml keep_deleted: <days until deleted records go; default never>
 object repeat: true: people set a rhythm (days, weeks, months, years) on a record and the platform makes the copies; no job needed
 object reminders: {<name>: {date: <date field>, before|after: <days>, where: status=active, notify: [{to: role | user link field | $creator, title: "{name} ends on {ends_on}"}]}}: sent once per record; no job needed
+the organisation using the app (name, address, tax_no, phone, email, website, logo): an admin keeps it at /admin/organisation; no object for it, prints have it as {company.name}
 app.yaml forms (no account needed): {<name>: {object*, role* (own one, create only), fields*: [..], required, set: {<field>: value}, labels: {<field>: text}, label, intro, thanks}}; no links, tables, unique
 app.yaml theme: {accent: preset|#rrggbb, neutral: gray|slate|stone|zinc, radius: none|small|medium|large, density: compact, sidebar: light, font: system|inter|serif|mono, logo, logo_dark, icon}; offline: true|{days} (opened records readable without network)
 object file: object*, label, description, icon, naming, title_field, renamed_from, currency, fields*, permissions, hooks, workflow, comments, repeat, reminders, search
@@ -65,7 +66,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
   form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]
   kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object
-  print tables: {<table field>: [columns]} at /<object>/<id>/print/<view>; app.yaml company: {name, address, logo}; footer: text with {company.tax_no}; send: {to: supplier.email, subject, text: "Dear {supplier.name}"} emails its PDF
+  print sections: [{label, fields: [..]}]; tables: {<table field>: [columns]}; at /<object>/<id>/print/<view>; footer: text with {company.name} {company.tax_no} (address, phone, email, website); send: {to: supplier.email, subject, text: "Dear {supplier.name}"}: a person emails its PDF
   report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label}]; table.field: child rows; sort: group|measure
 views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, blocks: [..]}} at /p/<name>; page home is the start screen
   blocks: one kind key each, every setting inside it: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period, better: up|down} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, sort, limit} | links: [{label, to}]
@@ -92,6 +93,7 @@ object key workflow: field*, initial, final, locked, transitions*, amend
   approvals: 2 | each (one of every role) | {need: 2, if: total > 50000}: runs once so many people ran it, no hook or counter field; a change to the record takes their approvals back
   expressions: as computed, plus $user (acting user id) and now()
   notify: [{to: role | user link field | $creator, title: "text {field}"}]; the actor is skipped
+  send: <print view with send>: then opens its email, filled in, for a person to send
   hook: export function name(ctx, doc, prev) in hooks/<object>.ts, runs inside the transition
 run: POST /api/v1/<object>/<id>/_transition/<name> {version}; GET .../_transitions lists them with blockers; .../_amend {version, values?}
 app.yaml jobs: {<name>: {cron: "m h dom mon dow", hook}}: export async function hook(ctx) in hooks/_jobs.ts, once per tenant
