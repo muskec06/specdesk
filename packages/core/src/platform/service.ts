@@ -379,6 +379,18 @@ export function createPlatform(db: Db) {
       );
     },
 
+    /** A new password from the operator; sessions and open password links end. */
+    async setPassword(userId: string, password: string): Promise<void> {
+      const hash = await hashPassword(password);
+      await db.transaction(async (tx) => {
+        await tx.query(sql`UPDATE sd_core.users SET password_hash = ${hash} WHERE id = ${userId}`);
+        await tx.query(sql`UPDATE sd_core.password_links SET revoked_at = now()
+          WHERE user_id = ${userId} AND used_at IS NULL AND revoked_at IS NULL`);
+        await tx.query(sql`UPDATE sd_core.tokens SET revoked_at = now()
+          WHERE user_id = ${userId} AND kind = 'session' AND revoked_at IS NULL`);
+      });
+    },
+
     /** The user when email and password match an active account. */
     async checkPassword(email: string, password: string): Promise<User | undefined> {
       const [row] = await db.query<User & { password_hash: string | null }>(

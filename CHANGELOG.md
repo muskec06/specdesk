@@ -386,6 +386,11 @@ Phase 25 (moving in):
 - **Keeping times**: `keep: { after: closed_at, for: 2 years, then: erase|delete, where: … }` in an
   object file. An admin sees what would go and turns it on (`/admin/personal`, `/_admin/keeping`,
   `specdesk admin keeping <app>`); then the server does it every night. Platform schema 28.
+- **Taking an organisation out**: `specdesk admin take-out <app> --out <file.zip>` writes the app, a CSV
+  file per object, comments, attachments and a backup of one organisation; `admin restore` builds it
+  again from the unpacked folder. `admin set-password <email>` sets a password as the operator.
+- **Fixed:** a restored backup lost the counters of record names, so that the next numbered record was
+  refused (DA014). Backups hold them now; from an older backup they are counted again.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

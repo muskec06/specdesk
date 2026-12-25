@@ -340,6 +340,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | BK003 | backup of another app | restore it with the app directory it came from |
 | BK004 | database not empty | restore into a new database; restore never merges into existing data |
 | BK005 | backup cut short | the file is incomplete; take the backup again |
+| BK006 | nothing to take out | give the id of an organisation in this database; specdesk db apply comes first |
 
 ## DC — Docs site
 

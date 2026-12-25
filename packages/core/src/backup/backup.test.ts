@@ -80,6 +80,28 @@ describe('backup and restore (D-120)', () => {
     expect(await createPlatform(fresh).checkPassword('ann@acme.test', 'pw-ann-123')).toMatchObject({
       id: u.id,
     });
+    // The numbers go on where they were; also from a backup made before the counters were in it.
+    const more = await svc2.insert(ctx, 'purchase_order', {
+      supplier: s.id,
+      order_date: '2026-12-12',
+      lines: [{ item: i.id, qty: '1', price: '1' }],
+    });
+    expect(more.record_name).toBe(String(po.record_name).replace(/1$/, '2'));
+    const old = await testDb();
+    const lines = gunzipSync(readFileSync(file)).toString().split('\n');
+    const cut = lines.findIndex((l) => l.startsWith('{"table":"sd_meta.series"'));
+    expect(cut).toBeGreaterThan(0);
+    const until = lines.findIndex((l, n) => n > cut && /^\{"(table|file|end)":/.test(l));
+    lines.splice(cut, until - cut);
+    writeFileSync(file, gzipSync(lines.join('\n')));
+    await restoreDb(old, model, file);
+    const again = await createRecordService(old, model).insert(ctx, 'purchase_order', {
+      supplier: s.id,
+      order_date: '2026-12-12',
+      lines: [{ item: i.id, qty: '1', price: '1' }],
+    });
+    expect(again.record_name).toBe(more.record_name);
+    await old.close();
     // A second restore into the same database is refused.
     await expect(restoreDb(fresh, model, file)).rejects.toThrow(/^BK004 the database has tenants/);
     await fresh.close();

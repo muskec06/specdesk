@@ -12,6 +12,12 @@ export {
   type RestoreResult,
 } from './backup.js';
 export {
+  ORGANISATION_DATA,
+  restoreFolderFiles,
+  takeOrganisationOut,
+  type OrganisationSummary,
+} from './organisation.js';
+export {
   BACKUP_EXT,
   BACKUP_JOB,
   backupName,

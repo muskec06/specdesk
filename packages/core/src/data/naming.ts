@@ -78,6 +78,30 @@ export function seriesCounter(tx: Db, tenantId: string): NextValue {
   };
 }
 
+/** The counter a name was made with: `PO-2026-0007` of `PO-{YYYY}-{####}`; undefined when none fits. */
+export function countOf(
+  object: Pick<ObjectDef, 'name' | 'naming'>,
+  recordName: string,
+): { key: string; value: number } | undefined {
+  const parts = (object.naming ?? '').split(/(\{[^{}]*\})/);
+  const at = parts.findIndex((p) => COUNTER.test(p.slice(1, -1)) && p.startsWith('{'));
+  if (at < 0) return undefined;
+  const DATE: Record<string, string> = { YYYY: '\\d{4}', YY: '\\d\\d', MM: '\\d\\d', DD: '\\d\\d' };
+  const text = (list: string[]) =>
+    list
+      .map((p) =>
+        p.startsWith('{')
+          ? (DATE[p.slice(1, -1)] ?? (COUNTER.test(p.slice(1, -1)) ? '\\d+' : '[^]+?'))
+          : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      )
+      .join('');
+  const m = new RegExp(`^(${text(parts.slice(0, at))})(\\d+)(${text(parts.slice(at + 1))})$`).exec(
+    recordName,
+  );
+  if (!m) return undefined;
+  return { key: `${object.name}:${m[1]}${parts[at]}${m[3]}`, value: Number(m[2]) };
+}
+
 /** Name of a corrected record (D-250): PO-7 -> PO-7-1 -> PO-7-2, the first that is not `taken`. */
 export async function correctedName(
   old: Record<string, unknown>,

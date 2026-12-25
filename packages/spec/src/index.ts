@@ -113,3 +113,4 @@ export {
   type CopyMove,
   type RepeatEvery,
 } from './copy.js';
+export { appFiles, type AppFile } from './app-files.js';

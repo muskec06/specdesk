@@ -6,7 +6,7 @@ import { testDb } from '../db/testing.js';
 import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/store.js';
 import { toPhysical } from '../schema/physical.js';
-import { renderName } from './naming.js';
+import { countOf, renderName } from './naming.js';
 import { createRecordService, type Ctx, type RecordService } from './records.js';
 import { uuidv7 } from './uuid.js';
 import { ValidationError } from './validate.js';
@@ -125,5 +125,24 @@ describe('naming in the record service', () => {
     ).rejects.toThrow(/DA002/);
     const ok = await svc.insert(T, 'purchase_request', { subject: 'ok', lines: l });
     expect(ok.record_name).toMatch(/-00001$/);
+  });
+});
+
+describe('countOf', () => {
+  it.each([
+    ['PO-{YYYY}-{####}', 'PO-2026-0007', 'x:PO-2026-{####}', 7],
+    ['PO-{YYYY}-{####}', 'PO-2026-12345', 'x:PO-2026-{####}', 12345],
+    ['{##}/{dept}.', '03/R&D (a).', 'x:{##}/R&D (a).', 3],
+    ['{city}-{###}-{MM}', 'New-York-012-05', 'x:New-York-{###}-05', 12],
+  ])('%s made %s', async (naming, name, key, value) => {
+    expect(countOf({ name: 'x', naming }, name)).toEqual({ key, value });
+  });
+
+  it('knows nothing of other names', () => {
+    // A corrected record and one from before the pattern changed.
+    for (const name of ['PO-2026-0007-1', 'P-1', ''])
+      expect(countOf({ name: 'x', naming: 'PO-{YYYY}-{####}' }, name)).toBeUndefined();
+    expect(countOf({ name: 'x', naming: '{name}' }, 'A1')).toBeUndefined();
+    expect(countOf({ name: 'x' }, 'A1')).toBeUndefined();
   });
 });

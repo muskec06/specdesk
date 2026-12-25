@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { randomBytes } from 'node:crypto';
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   PlatformError,
@@ -18,12 +20,15 @@ import {
   createIntegrations,
   createSecondStep,
   createKeeping,
+  ORGANISATION_DATA,
+  restoreFolderFiles,
+  takeOrganisationOut,
   KEEPING_AHEAD,
   type IssuedToken,
   type Db,
   type OutboxStatus,
 } from '@specdesk/core';
-import { formatDiagnostic, loadSpecDir, type SpecModel } from '@specdesk/spec';
+import { appFiles, formatDiagnostic, loadSpecDir, type SpecModel } from '@specdesk/spec';
 import { fileStoreFor } from './serve.js';
 import { cliVersion } from './version.js';
 import type { CliResult } from './index.js';
@@ -33,10 +38,12 @@ export const ADMIN_USAGE = [
   '  init <app-dir> --email <e> [--tenant <name>]   first run: tenant + admin with every app role',
   '  backup <app-dir> --out <file> [--files <dir>]   database + attachments in one file',
   '  restore <app-dir> <file> [--files <dir>]        into an empty database (files: FILES_DIR)',
+  '  take-out <app-dir> --out <file.zip> [--tenant <id>]   everything of one organisation',
   '  backups [<dir>]                                 backup files (default BACKUP_DIR), newest first',
   '  keeping <app-dir>                               records past their keeping time, and what is on',
   '  create-tenant <name>',
   '  create-user <email> [--name <full name>]   password from SPECDESK_PASSWORD or --password',
+  '  set-password <email>                       from SPECDESK_PASSWORD or --password, else a new one',
   '  add-member <tenant-id> <email> <role,role> [--shared]   shared: an account of another tenant',
   '  reset-second-step <email>                  for an admin without device and recovery codes',
   '  create-key <tenant-id> <email> [--roles a,b] [--key-name <n>] [--days <n>] [--agent]',
@@ -52,6 +59,8 @@ const COMMANDS: Record<string, number> = {
   init: 1,
   backup: 1,
   restore: 2,
+  'take-out': 1,
+  'set-password': 1,
   backups: -1,
   keeping: 1,
   'create-tenant': 1,
@@ -159,11 +168,11 @@ export async function adminCommand(
   }
   let roles: string[] = [];
   let model: SpecModel | undefined;
-  if (cmd === 'backup' && parsed.values.out === undefined)
-    return usage('backup needs --out <file>');
+  if ((cmd === 'backup' || cmd === 'take-out') && parsed.values.out === undefined)
+    return usage(`${cmd} needs --out <file>`);
   if (cmd === 'init' && parsed.values.email === undefined)
     return usage('init needs --email <address>');
-  if (cmd === 'init' || cmd === 'backup' || cmd === 'restore' || cmd === 'keeping') {
+  if (['init', 'backup', 'restore', 'keeping', 'take-out'].includes(cmd!)) {
     const loaded = await loadSpecDir(pos[0]!);
     const diagnostics = loaded.diagnostics;
     model = loaded.model;
@@ -185,7 +194,7 @@ export async function adminCommand(
       ? await createPgliteDb(parsed.values.pglite)
       : createPgDb(url!);
   try {
-    if (cmd === 'backup' || cmd === 'restore') {
+    if (cmd === 'backup' || cmd === 'restore' || cmd === 'take-out') {
       const files = fileStoreFor(parsed.values.files ?? env['FILES_DIR'], parsed.values.pglite);
       if (cmd === 'backup') {
         const r = await backupDb(db, model!, parsed.values.out!, { files, specdesk: cliVersion() });
@@ -195,8 +204,37 @@ export async function adminCommand(
           stderr: '',
         };
       }
+      if (cmd === 'take-out') {
+        const tenants = await db.query<{ id: string; name: string }>(
+          sql`SELECT id, name FROM sd_core.tenants ORDER BY name, id`,
+        );
+        const id = parsed.values.tenant ?? (tenants.length === 1 ? tenants[0]!.id : undefined);
+        if (id === undefined)
+          return fail(
+            [
+              `${tenants.length} organisations; name one with --tenant <id>`,
+              ...tenants.map((t) => `  ${t.id} ${t.name}`),
+            ].join('\n'),
+          );
+        const out = parsed.values.out!;
+        const r = await takeOrganisationOut(db, model!, id, out, {
+          files,
+          app: () => appFiles(pos[0]!),
+          specdesk: cliVersion(),
+        });
+        return {
+          code: 0,
+          stdout: `take-out ${out}: ${r.rows} rows, ${r.files} files${r.missing ? `, ${r.missing} files missing (missing.txt)` : ''}\nit holds everything of the organisation; keep it safe`,
+          stderr: '',
+        };
+      }
       try {
-        const r = await restoreDb(db, model!, pos[1]!, { files });
+        // The folder of an unpacked take-out holds the backup and the files beside it.
+        const folder = statSync(pos[1]!, { throwIfNoEntry: false })?.isDirectory() === true;
+        const from = folder ? join(pos[1]!, ORGANISATION_DATA) : pos[1]!;
+        const r = await restoreDb(db, model!, from, { files });
+        if (folder)
+          for (const t of r.tenants) r.files += await restoreFolderFiles(pos[1]!, model!, t, files);
         const lines = [
           `restored ${pos[1]} (${r.header.app}, ${r.header.created_at}): ${r.tables} tables, ${r.rows} rows, ${r.files} files`,
         ];
@@ -273,6 +311,15 @@ export async function adminCommand(
         });
         const note = password === undefined ? ' (no password: API keys only)' : '';
         return { code: 0, stdout: `user ${u.id} ${u.email}${note}`, stderr: '' };
+      }
+      case 'set-password': {
+        const u = await user(pos[0]!);
+        const given = parsed.values.password ?? env['SPECDESK_PASSWORD'];
+        const password = given ?? randomBytes(12).toString('base64url');
+        await pf.setPassword(u.id, password);
+        const lines = [`password of ${u.email} is set; their sessions have ended`];
+        if (given === undefined) lines.push(`password ${password}`, '(shown once; store it now)');
+        return { code: 0, stdout: lines.join('\n'), stderr: '' };
       }
       case 'outbox': {
         const rows = await listOutbox(db, {

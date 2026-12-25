@@ -206,6 +206,35 @@ and uploads to 1 MB (`AP006`). Nothing a visitor does survives a reset or a rest
 docker compose exec specdesk node /opt/specdesk/bin/specdesk.js admin backup /app --out /data/app.sdbackup
 ```
 
+### Taking an organisation out
+
+`specdesk admin take-out <app-dir> --out acme.zip [--tenant <id>]` writes everything of one
+organisation into one file, from one moment, while the server runs (PostgreSQL). Its `README.txt`
+says what is in it:
+
+| In the file | What |
+| --- | --- |
+| `spec/` | the app: objects, views, hooks, components, pictures, and the packages it uses |
+| `records/<object>.csv`, `records/<object>.<table>.csv` | the records for people and other programs, hidden fields too, without deleted ones |
+| `comments.csv` | the comments with their author |
+| `files/<object>/<file id>/<name>` | the attachments; `missing.txt` names those the store does not have |
+| `data.sdbackup` | every row as stored, with deleted records, history, the numbers of names and the people |
+
+Unpacked, the folder builds the same app with the same records in an empty database:
+
+```sh
+unzip acme.zip -d acme && cd acme
+specdesk admin restore spec . --pglite ../data/acme      # or DATABASE_URL, and --files <dir>
+specdesk admin set-password ann@acme.test --pglite ../data/acme
+specdesk serve spec --pglite ../data/acme
+```
+
+Left out, to be set up again: passwords, second steps, sessions, API keys, calendar addresses, waiting
+emails, report emails, and [keeping times](people.md#keeping-times) that were on. People who left are
+in it when a record, comment or the history still names them. The file holds personal data: keep it
+safe and delete it when it has done its work. A package is copied with the app; what the code
+imports from `node_modules` is not.
+
 ## Upgrading
 
 The platform tables carry a version in `sd_core.meta` (the list is in `CHANGELOG.md`). A newer

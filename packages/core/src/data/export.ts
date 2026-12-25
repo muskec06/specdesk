@@ -35,12 +35,19 @@ export function exportFields(def: ObjectDef): Field[] {
 }
 
 /** CSV cell: quoted when needed; text that a spreadsheet would run as a formula gets a `'`. */
-function csvCell(v: string, text: boolean): string {
+export function csvCell(v: string, text: boolean): string {
   const safe = text && /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-const TEXT_TYPES = new Set(['text', 'longtext', 'link', 'attachment', 'select', 'multiselect']);
+export const TEXT_TYPES = new Set([
+  'text',
+  'longtext',
+  'link',
+  'attachment',
+  'select',
+  'multiselect',
+]);
 
 /** The object as the caller's roles see it, and the fields to write. */
 function chosen(
@@ -121,7 +128,7 @@ export async function* exportRows(
   if (!csv) yield first ? ']\n' : '\n]\n';
 }
 
-function csvText(
+export function csvText(
   f: Field,
   v: unknown,
   titles: Map<string, string>,
@@ -141,7 +148,7 @@ function csvText(
 }
 
 /** Titles of the records the link fields of `rows` point at (those the caller can read). */
-async function linkTitles(
+export async function linkTitles(
   records: RecordService,
   model: SpecModel,
   ctx: Ctx,

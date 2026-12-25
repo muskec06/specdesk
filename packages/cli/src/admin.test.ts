@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createPgliteDb, sql } from '@specdesk/core';
+import { createPgliteDb, createPlatform, sql } from '@specdesk/core';
 import { describe, expect, it } from 'vitest';
 import { adminCommand } from './admin.js';
 import { run } from './index.js';
@@ -150,6 +151,47 @@ describe('specdesk admin', () => {
     expect((await adminCommand(['backup', app, ...src], {})).stderr).toMatch(
       /^cli backup needs --out/,
     );
+  }, 60_000);
+
+  it('takes an organisation out and builds it again from the file (faz-26/05)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'specdesk-takeout-'));
+    const app = fileURLToPath(new URL('../../../examples/inventory', import.meta.url));
+    const db = ['--pglite', join(dir, 'pg')];
+    await adminCommand(['init', app, '--email', 'ann@acme.test', '--tenant', 'Acme', ...db], {
+      SPECDESK_PASSWORD: 'a long password',
+    });
+    expect((await run(['db', 'apply', app, ...db])).code).toBe(0);
+    await run(['admin', 'create-tenant', 'Other', ...db]);
+    const zip = join(dir, 'acme.zip');
+    const many = await run(['admin', 'take-out', app, '--out', zip, ...db]);
+    expect(many.stderr).toMatch(
+      /^2 organisations; name one with --tenant <id>\n {2}[0-9a-f-]{36} Acme/,
+    );
+    const tenant = many.stderr.split('\n')[1]!.trim().split(' ')[0]!;
+    const made = await run(['admin', 'take-out', app, '--out', zip, '--tenant', tenant, ...db]);
+    expect(made.stdout).toMatch(/: \d+ rows, 0 files\nit holds everything of the organisation/);
+    const out = join(dir, 'out');
+    execFileSync('unzip', ['-q', zip, '-d', out]);
+
+    // As README.txt in the file says; the packages came along.
+    const spec = join(out, 'spec');
+    expect((await run(['check', spec])).code).toBe(0);
+    expect(existsSync(join(spec, 'packages/contacts/specdesk.yaml'))).toBe(true);
+    const fresh = ['--pglite', join(dir, 'fresh')];
+    expect((await run(['admin', 'restore', spec, out, ...fresh])).stdout).toMatch(/^restored /);
+    const login = async () => {
+      const x = await createPgliteDb(fresh[1]!);
+      const u = await createPlatform(x).checkPassword('ann@acme.test', 'a long password');
+      await x.close();
+      return u?.email;
+    };
+    expect(await login()).toBeUndefined();
+    const set = await adminCommand(['set-password', 'ann@acme.test', ...fresh], {
+      SPECDESK_PASSWORD: 'a long password',
+    });
+    expect(set.stdout).toBe('password of ann@acme.test is set; their sessions have ended');
+    expect(await login()).toBe('ann@acme.test');
+    rmSync(dir, { recursive: true, force: true });
   }, 60_000);
 
   it('lists backup files without a database (faz-13/02)', async () => {

@@ -11,6 +11,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
 import type { SpecModel } from '@specdesk/spec';
+import { countOf } from '../data/naming.js';
 import { ident, sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import type { FileStore } from '../files/store.js';
@@ -60,6 +61,10 @@ export const BACKUP_CODES = {
     title: 'database not empty',
     hint: 'restore into a new database; restore never merges into existing data',
   },
+  BK006: {
+    title: 'nothing to take out',
+    hint: 'give the id of an organisation in this database; specdesk db apply comes first',
+  },
   BK005: { title: 'backup cut short', hint: 'the file is incomplete; take the backup again' },
 } as const;
 
@@ -74,12 +79,18 @@ const SKIP = new Set([
   'sd_core.password_links',
 ]);
 
+/** Where the numbers of record names stand; a migration makes it. */
+export const SERIES = 'sd_meta.series';
+
 async function tablesOf(db: Db, schemas: string[]): Promise<string[]> {
   const rows = await db.query<{ t: string }>(sql`
     SELECT table_schema || '.' || table_name AS t FROM information_schema.tables
     WHERE table_type = 'BASE TABLE' AND table_schema = ANY(${schemas})
     ORDER BY table_schema, table_name`);
-  return rows.map((r) => r.t).filter((t) => !SKIP.has(t));
+  const [series] = await db.query<{ has: boolean }>(
+    sql`SELECT to_regclass(${SERIES}) IS NOT NULL AS has`,
+  );
+  return [...rows.map((r) => r.t).filter((t) => !SKIP.has(t)), ...(series!.has ? [SERIES] : [])];
 }
 
 const qualified = (t: string) => {
@@ -196,8 +207,34 @@ async function insertOrder(db: Db, tables: string[]): Promise<string[]> {
 
 export interface RestoreResult extends BackupSummary {
   header: BackupHeader;
+  /** The organisations in it. */
+  tenants: string[];
   /** Columns in the backup that the current spec no longer has (not restored). */
   dropped: string[];
+}
+
+/**
+ * Backups made before faz-26/05 have no counters: they go on after the highest number a record
+ * has, else the next record would ask for a number that is taken.
+ */
+async function countAgain(db: Db, model: SpecModel): Promise<void> {
+  const { schema } = toPhysical(model);
+  for (const def of model.objects) {
+    if (def.naming === undefined) continue;
+    const highest = new Map<string, { tenant: string; key: string; value: number }>();
+    for (const r of await db.query<{ tenant_id: string; record_name: string }>(
+      sql`SELECT tenant_id, record_name FROM ${ident(schema, def.name)}`,
+    )) {
+      const c = countOf(def, r.record_name);
+      if (!c) continue;
+      const at = `${r.tenant_id} ${c.key}`;
+      if (c.value > (highest.get(at)?.value ?? 0)) highest.set(at, { tenant: r.tenant_id, ...c });
+    }
+    for (const c of highest.values())
+      await db.query(sql`INSERT INTO sd_meta.series (tenant_id, key, value)
+        VALUES (${c.tenant}, ${c.key}, ${c.value}) ON CONFLICT (tenant_id, key) DO UPDATE
+        SET value = greatest(sd_meta.series.value, excluded.value)`);
+  }
 }
 
 /**
@@ -252,7 +289,10 @@ export async function restoreDb(
 
   const existing = new Set(await tablesOf(db, ['sd_core', physical.schema]));
   const dropped: string[] = [];
-  const result: RestoreResult = { header, tables: 0, rows: 0, files: 0, dropped };
+  const tenants = (data.get('sd_core.tenants') ?? []).map(
+    (j) => (JSON.parse(j) as { id: string }).id,
+  );
+  const result: RestoreResult = { header, tenants, tables: 0, rows: 0, files: 0, dropped };
   await db.transaction(async (tx) => {
     for (const t of await insertOrder(
       tx,
@@ -286,6 +326,7 @@ export async function restoreDb(
     }
     for (const t of data.keys()) if (!existing.has(t)) dropped.push(t);
   });
+  if (!data.has(SERIES)) await countAgain(db, model);
   if (opts.files) {
     for (const [key, b64] of files)
       await opts.files.put(key, new Uint8Array(Buffer.from(b64, 'base64')));
