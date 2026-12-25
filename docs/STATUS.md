@@ -62,6 +62,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm vitest run packages/cli/src/emails.test.ts packages/core/src/notify/emails.test.ts`
 - Decision: D-277 (an admin turns each on, a changed one stops, 100 an hour, the others wait).
 - Open: emails go in the app's first language only; on a public form `on: create` writes to any address typed there (said in the docs).
+- Nightly: red twice, only the bench of the list of keeping times (209–238 ms, target 200) on runners where every measure was about 1.5 times slower; the version before and this one measure the same side by side (148 and 146 ms). That measure has little room: make it quicker in 28/05 if it stays red.
 
 ### faz-27/06 — done (70ba83e)
 
