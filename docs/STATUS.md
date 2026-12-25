@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-two-step-sign-in
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-own-sessions
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-25-faz-sonu.md](reports/2026-12-25-faz-25-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
 
@@ -44,7 +44,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-two-step-sign-in](steps/faz-26/01-two-step-sign-in.md) | pending | |
+| [01a-two-step-sign-in](steps/faz-26/01a-two-step-sign-in.md) | done | 0ff2279 |
+| [01b-two-step-screens](steps/faz-26/01b-two-step-screens.md) | done | 80b2c3c |
 | [02-own-sessions](steps/faz-26/02-own-sessions.md) | pending | |
 | [03-personal-data](steps/faz-26/03-personal-data.md) | pending | |
 | [04-keeping-times](steps/faz-26/04-keeping-times.md) | pending | |
@@ -52,6 +53,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06-phase-26-close](steps/faz-26/06-phase-26-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-26/01a, 01b — done (80b2c3c)
+
+- There: core platform/second-step.ts (`createSecondStep`), server/second-step.ts (`/_auth/second-step`, `/_admin/second-step`, AU015–AU017), ui `/_account`, set-up alone on the screen when asked for, code at sign-in, rules on the people screen; model/qr.ts draws the QR picture in the browser.
+- For the next step: `lookup` in service.ts knows a session (`tokens.sso`); texts of the account page in i18n-account.ts, loaded on demand.
+- Run: `node scripts/ui-second-step.mjs` (nightly)
+- Decision: D-266. The sign-in page now starts in the browser's language.
+- Open: not tried with a real authenticator app on a phone (codes checked by a second implementation, the picture by two readers).
 
 ### faz-25/06 — done (e7eabd7)
 
@@ -68,14 +77,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/send.test.ts packages/ui/src/app/{proposals,studio-coverage}.test.*`
 - Decision: the approver sends as themselves, with their rights and daily limit.
 - Open: a proposal says nothing about an address that changed since it was made; the person reads it.
-
-### faz-25/05a — done (b381df5)
-
-- There: `send: {to, subject, text}` on print views and `send: <print>` on transitions (WF012), `core/notify/sendings.ts` (`createSendings().send`, `checkMessage`; table `sd_core.sendings`, schema 24), `POST /<object>/<id>/_send`, `ui/app/send.tsx` (`SendDialog`), timeline entry `sent`, `render --text …/send`.
-- For the next step: `services.sendings`, `proposedMessage`, `sendViews` (ui/model/send.ts).
-- Run: `npx vitest run packages/cli/src/send.test.ts packages/ui/src/app/send.test.tsx`
-- Decision: D-264 (a signed-in person who read it; 5 addresses, 50 messages a day; API keys cannot).
-- Open: a transition with `send` runs before the window: closing it leaves the state changed; not tried with a real mail provider.
 
 ## Tried and dropped
 - (none)

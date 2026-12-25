@@ -71,3 +71,11 @@
 - Run: `npx vitest run packages/ui/src/node/organisation.test.ts packages/ui/src/app/organisation.test.tsx`
 - Decision: D-263 (data of the tenant, replaces `company` of app.yaml as a whole, PNG or JPEG only).
 - Open: prints carry the details of today, also for old records; the name of a tenant with SSO is changed here too.
+
+### faz-25/05a — done (b381df5)
+
+- There: `send: {to, subject, text}` on print views and `send: <print>` on transitions (WF012), `core/notify/sendings.ts` (`createSendings().send`, `checkMessage`; table `sd_core.sendings`, schema 24), `POST /<object>/<id>/_send`, `ui/app/send.tsx` (`SendDialog`), timeline entry `sent`, `render --text …/send`.
+- For the next step: `services.sendings`, `proposedMessage`, `sendViews` (ui/model/send.ts).
+- Run: `npx vitest run packages/cli/src/send.test.ts packages/ui/src/app/send.test.tsx`
+- Decision: D-264 (a signed-in person who read it; 5 addresses, 50 messages a day; API keys cannot).
+- Open: a transition with `send` runs before the window: closing it leaves the state changed; not tried with a real mail provider.
