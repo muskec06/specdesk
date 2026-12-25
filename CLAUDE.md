@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 27 — 0.3'e hazırlık (veriyle yükseltme, büyük veride hız, belgeler ve API açıklaması, güvenlik ve erişilebilirlik, kabul denemeleri).
+Faz 28 — Daha az hook (dışarıdaki kişilere e-posta, bağlı kayıtlarda sayım ve kurallar, açık formda seçim, her yerde düz sözler).

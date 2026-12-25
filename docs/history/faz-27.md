@@ -14,3 +14,21 @@
 - Numbers (100 000 tickets, 500 000 history rows): activity of all tickets 246 → 9 ms, personal data 1147 → 329 ms, every other screen under 150 ms; table in docs/site/deploy.md.
 - `i18n-more.ts` holds the texts of screens opened later: start bundle 260 → 254 KB of 265.
 - Run: `BENCH_APP=helpdesk node scripts/bench.mjs` (nightly runs it too).
+
+## Phase 27 — Ready for 0.3
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-upgrade-with-data](../steps/faz-27/01-upgrade-with-data.md) | done | 4cefa60 |
+| [02-speed-at-size](../steps/faz-27/02-speed-at-size.md) | done | 911c85a |
+| [03-docs-and-api](../steps/faz-27/03-docs-and-api.md) | done | 1678766 |
+| [04-security-and-access](../steps/faz-27/04-security-and-access.md) | done | 89f3922 |
+| [05-acceptance](../steps/faz-27/05-acceptance.md) | done | b616eaf |
+| [06-phase-27-close](../steps/faz-27/06-phase-27-close.md) | done | 70ba83e |
+
+### faz-27/03 — done (1678766)
+
+- What: 11 routes were missing in the OpenAPI description; `api-routes.test.ts` names any that is missing or dead.
+- Docs: privacy.md, REST API by example (each line was run), "Since 0.2.0 in short" and "Upgrading from 0.2.0" in the changelog.
+- An agent followed the tutorials with the docs alone: 18 findings, all fixed; one was a bug: the studio lost the first click after typing (`useHeldEdits`, `useKeptFocus` in studio-draft.tsx).
+- Not tried by it: Docker, forms with files.

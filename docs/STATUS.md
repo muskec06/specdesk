@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-phase-27-close
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-25-faz-27-ara.md](reports/2026-12-25-faz-27-ara.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26
+**Next step:** 01-messages-to-people-outside
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-25-faz-27-faz-sonu.md](reports/2026-12-25-faz-27-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
 
 ## Phases
 
@@ -39,20 +39,28 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 24 | Deadlines and approvals | done |
 | 25 | Moving in | done |
 | 26 | Safe and private | done |
-| 27 | Ready for 0.3 | active |
+| 27 | Ready for 0.3 | done |
+| 28 | Fewer hooks | active |
 
-## Phase 27 — Ready for 0.3
+## Phase 28 — Fewer hooks
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-upgrade-with-data](steps/faz-27/01-upgrade-with-data.md) | done | 4cefa60 |
-| [02-speed-at-size](steps/faz-27/02-speed-at-size.md) | done | 911c85a |
-| [03-docs-and-api](steps/faz-27/03-docs-and-api.md) | done | 1678766 |
-| [04-security-and-access](steps/faz-27/04-security-and-access.md) | done | 89f3922 |
-| [05-acceptance](steps/faz-27/05-acceptance.md) | done | b616eaf |
-| [06-phase-27-close](steps/faz-27/06-phase-27-close.md) | pending | |
+| [01-messages-to-people-outside](steps/faz-28/01-messages-to-people-outside.md) | pending | |
+| [02-linked-records](steps/faz-28/02-linked-records.md) | pending | |
+| [03-public-choices](steps/faz-28/03-public-choices.md) | pending | |
+| [04-plain-words](steps/faz-28/04-plain-words.md) | pending | |
+| [05-phase-28-close](steps/faz-28/05-phase-28-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-27/06 — done (70ba83e)
+
+- What: version 0.3.0 everywhere (release candidate), docs/RELEASE.md with five decisions and a recommendation each, phase report, steps of Phase 28.
+- For the next step: `packages/evals/builds/training.yaml` is the measure of Phase 28: the app should need fewer hooks.
+- Run: Actions → release (dry run on main); `scripts/e2e-release.sh` where Docker is.
+- Decision: D-276.
+- Open: the release decisions and trials outside → user.
 
 ### faz-27/05 — done (b616eaf)
 
@@ -68,13 +76,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Fixed: a closed dialog gives the focus back, the print page has a `main` landmark.
 - `pnpm audit --prod`: no known holes; licences by scripts/licenses.mjs.
 - Open: a test by somebody outside, a real screen reader.
-
-### faz-27/03 — done (1678766)
-
-- What: 11 routes were missing in the OpenAPI description; `api-routes.test.ts` names any that is missing or dead.
-- Docs: privacy.md, REST API by example (each line was run), "Since 0.2.0 in short" and "Upgrading from 0.2.0" in the changelog.
-- An agent followed the tutorials with the docs alone: 18 findings, all fixed; one was a bug: the studio lost the first click after typing (`useHeldEdits`, `useKeptFocus` in studio-draft.tsx).
-- Not tried by it: Docker, forms with files.
 
 ## Tried and dropped
 - (none)
