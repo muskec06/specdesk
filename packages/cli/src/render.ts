@@ -12,6 +12,7 @@ import {
   createIntegrations,
   createOrganisations,
   createPeople,
+  createSecondStep,
   createRecordService,
   ensurePlatformSchema,
   inAppChannel,
@@ -61,7 +62,9 @@ import {
   renderIntegrations,
   loadMessage,
   renderMessage,
+  accountView,
   organisationView,
+  renderAccount,
   renderOrganisation,
   renderPeople,
   renderProposals,
@@ -115,7 +118,7 @@ const usage = (message: string): CliResult => ({
 });
 
 const ROUTES =
-  '/ /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /admin/organisation /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/_repeats /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>] | /send[/<view>]] /<object>/views/<name>[/<id|@n>]';
+  '/ /_account /_inbox /_work /_proposals[?decided] /_search?q=<words> /admin/integrations /admin/people /admin/organisation /studio[/<kind>/<name>] /p/<page> /f/<form> /<object> /<object>/_deleted /<object>/_repeats /<object>/<id|@n|new[?_copy=<id|@n>]>[/print[/<view>] | /send[/<view>]] /<object>/views/<name>[/<id|@n>]';
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Sample database: in-memory PGlite, migrated, filled by sampleData (D-046). */
@@ -369,6 +372,13 @@ export async function renderCommand(
     if (object === 'admin' && id === 'organisation' && !more.length) {
       const own = await createOrganisations(db).get(ctx.tenantId!);
       return { code: 0, stdout: renderOrganisation(organisationView(own, lang)), stderr: '' };
+    }
+    if (object === '_account' && id === undefined) {
+      const own = createSecondStep(db, { issuer: model.app.name });
+      const user = (await source.members()).find((m) => m.id === ctx.userId)!;
+      // This command does not know the server's SECRET_KEY: shown as a server with one shows it.
+      const state = { ...(await own.state(ctx.userId!)), available: true };
+      return { code: 0, stdout: renderAccount(accountView(user, state, lang)), stderr: '' };
     }
     if (object === '_work' && id === undefined)
       return { code: 0, stdout: renderWork(await loadWork(source, model, o)), stderr: '' };

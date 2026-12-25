@@ -14,6 +14,8 @@ export interface PersonRow {
   roles: string;
   status: PersonItem['status'];
   statusText: string;
+  /** Has a second step at sign-in. */
+  secondStep?: string;
   /** What is left of the invitation or reset link. */
   link?: string;
   lastSeen: string;
@@ -54,6 +56,7 @@ export function peopleView(data: PeopleData, lang: Lang): PeopleViewModel {
         roles: p.roles.map(roleLabel).join(', '),
         status: p.status,
         statusText: t(`people.status.${p.status}`, lang),
+        ...(p.second_step ? { secondStep: t('people.secondStep', lang) } : {}),
         ...(link ? { link } : {}),
         lastSeen: p.last_seen_at ? when(p.last_seen_at) : t('people.never', lang),
       };
@@ -91,6 +94,15 @@ export function personHistory(
     if (key === 'active')
       return t(to ? 'people.event.activated' : 'people.event.deactivated', lang);
     if (key === 'link') return t('people.event.link', lang);
+    if (key === 'second_step')
+      return t(
+        to === 'on'
+          ? 'people.event.stepOn'
+          : to === 'off'
+            ? 'people.event.stepOff'
+            : 'people.event.stepCodes',
+        lang,
+      );
     if (key === 'password') return t('people.event.password', lang);
     return undefined;
   };

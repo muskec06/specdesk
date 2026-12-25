@@ -45,6 +45,8 @@ const IntegrationsPage = lazyPage(() =>
 const OrganisationPage = lazyPage(() =>
   import('./organisation.js').then((m) => m.OrganisationPage),
 );
+const AccountPage = lazyPage(() => import('./second-step.js').then((m) => m.AccountPage));
+const SecondStepWall = lazyPage(() => import('./second-step.js').then((m) => m.SecondStepWall));
 const PeoplePage = lazyPage(() => import('./people.js').then((m) => m.PeoplePage));
 const RepeatsPage = lazyPage(() => import('./repeats.js').then((m) => m.RepeatsPage));
 const TrashPage = lazyPage(() => import('./trash.js').then((m) => m.TrashPage));
@@ -63,13 +65,23 @@ type Status =
   | { kind: 'loading' }
   | { kind: 'offline' }
   | { kind: 'out'; notice?: string; email?: string }
+  /** The organisation asks for a second step this person has not set up (faz-26/01b). */
+  | { kind: 'set-up'; me: Me }
   | { kind: 'in'; me: Me; model: SpecModel; demo: DemoInfo | null };
+
+/** Refused because the organisation asks for a second step first (AU017). */
+const needsSetUp = (e: unknown): boolean =>
+  e instanceof SourceError && e.issues.some((i) => i.code === 'AU017');
 
 function Root({ source }: { source: AppSource }) {
   const [status, setStatus] = useState<Status>({ kind: 'loading' });
   const [prefs, setPrefs] = useState(loadPrefs);
 
   const load = useCallback(async () => {
+    const speak = (saved?: string | null) => {
+      if (saved && (LANGS as readonly string[]).includes(saved))
+        setPrefs((p) => ({ ...p, lang: saved as Lang }));
+    };
     try {
       const [me, model, demo] = await Promise.all([
         source.me(),
@@ -77,14 +89,16 @@ function Root({ source }: { source: AppSource }) {
         source.demo ? source.demo().catch(() => null) : Promise.resolve(null),
       ]);
       // The language saved on the user wins over this browser's last choice (D-116).
-      const saved = me.lang;
+      speak(me.lang);
       await loadComponentBundle(model);
-      if (saved && (LANGS as readonly string[]).includes(saved))
-        setPrefs((p) => ({ ...p, lang: saved as Lang }));
       setStatus({ kind: 'in', me, model, demo });
     } catch (e) {
       if (e instanceof SourceError && e.status === 401) setStatus({ kind: 'out' });
-      else if (e instanceof SourceError && e.unreachable) setStatus({ kind: 'offline' });
+      else if (needsSetUp(e)) {
+        const me = await source.me().catch(() => undefined);
+        speak(me?.lang);
+        setStatus(me ? { kind: 'set-up', me } : { kind: 'out' });
+      } else if (e instanceof SourceError && e.unreachable) setStatus({ kind: 'offline' });
       else setStatus({ kind: 'out', notice: e instanceof Error ? e.message : String(e) });
     }
   }, [source]);
@@ -113,11 +127,11 @@ function Root({ source }: { source: AppSource }) {
           onError: (e) => {
             if (e instanceof SourceError && e.status === 401) {
               setStatus({ kind: 'out', notice: t('session.expired', loadPrefs().lang) });
-            }
+            } else if (needsSetUp(e)) void load();
           },
         }),
       }),
-    [],
+    [load],
   );
 
   useAppTheme(status.kind === 'in' ? status.model.app.theme : undefined);
@@ -238,6 +252,23 @@ function Root({ source }: { source: AppSource }) {
     );
   }
 
+  if (status.kind === 'set-up') {
+    const signOut = async () => {
+      await source.logout().catch(() => undefined);
+      client.clear();
+      setStatus({ kind: 'out' });
+    };
+    return (
+      <SecondStepWall
+        source={source}
+        me={status.me}
+        lang={prefs.lang}
+        onDone={retry}
+        onSignOut={() => void signOut()}
+      />
+    );
+  }
+
   const langs = appLangs(status.model);
   const state: AppState = {
     model: model ?? status.model,
@@ -299,6 +330,7 @@ function ShellRoutes() {
           <Route path="/admin/integrations" element={<IntegrationsPage />} />
           <Route path="/admin/organisation" element={<OrganisationPage />} />
           <Route path="/admin/people" element={<PeoplePage />} />
+          <Route path="/_account" element={<AccountPage />} />
           <Route path="/_work" element={<WorkPage />} />
           <Route path="/_drafts" element={<DraftsPage />} />
           <Route path="/_proposals" element={<ProposalsPage />} />

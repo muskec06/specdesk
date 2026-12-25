@@ -50,6 +50,9 @@ export function LoginPage({ source, lang, notice, email: known, onSignedIn }: Lo
     const m = ssoError(globalThis.location?.search ?? '', lang);
     return m ? [m] : [];
   });
+  /** The password was right and the account has a second step (faz-26/01b). */
+  const [asking, setAsking] = useState(false);
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState<DemoInfo | null>(null);
   const brand = useBrand(source);
@@ -90,9 +93,23 @@ export function LoginPage({ source, lang, notice, email: known, onSignedIn }: Lo
     setBusy(true);
     setError([]);
     try {
-      onSignedIn(await source.login(email, password, tenant || undefined));
+      const at = tenant || undefined;
+      onSignedIn(
+        await (asking
+          ? source.login(email, password, at, code)
+          : source.login(email, password, at)),
+      );
     } catch (x) {
       if (x instanceof SourceError) {
+        const first = x.issues[0];
+        if (first?.code === 'AU015') {
+          setCode('');
+          return setAsking(true);
+        }
+        if (asking && first?.code === 'AU016') {
+          setCode('');
+          return setError([t('login.wrongCode', lang)]);
+        }
         const choice = x.issues.find((i) => i.code === 'AU003');
         const options = choice ? tenantChoices(choice.message) : [];
         if (options.length) {
@@ -164,6 +181,50 @@ export function LoginPage({ source, lang, notice, email: known, onSignedIn }: Lo
           }}
         >
           {t('password.toSignIn', lang)}
+        </Button>
+      </AuthPage>
+    );
+
+  if (asking)
+    return (
+      <AuthPage
+        source={source}
+        lang={lang}
+        brand={brand}
+        title={t('login.title', lang)}
+        onSubmit={(e) => void submit(e)}
+      >
+        <p className="text-sm text-muted">{email}</p>
+        <label className="flex flex-col gap-1 text-sm">
+          {t('login.code', lang)}
+          <Input
+            autoComplete="one-time-code"
+            required
+            autoFocus
+            spellCheck={false}
+            aria-describedby="code-hint"
+            className="font-mono tracking-widest"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        </label>
+        <p id="code-hint" className="-mt-2 text-xs text-muted">
+          {t('login.codeHint', lang)}
+        </p>
+        {error.length ? <ErrorState lang={lang} lines={error} /> : null}
+        <Button type="submit" variant="primary" loading={busy}>
+          {t('action.signIn', lang)}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            setError([]);
+            setAsking(false);
+            setPassword('');
+          }}
+        >
+          {t('login.otherAccount', lang)}
         </Button>
       </AuthPage>
     );

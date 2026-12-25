@@ -104,9 +104,18 @@ export function secondStepRoutes(
     return user;
   };
 
-  api.get('/_auth/second-step', async (req) => ({
-    data: { available: secondStep.available, ...(await secondStep.state(me(req).userId)) },
-  }));
+  api.get('/_auth/second-step', async (req) => {
+    const who = me(req);
+    const asked = await secondStep.policy(who.tenantId);
+    const required = asked.some((r) => r === EVERYBODY || req.ctx.roles?.includes(r));
+    return {
+      data: {
+        available: secondStep.available,
+        ...(await secondStep.state(who.userId)),
+        ...(required ? { required } : {}),
+      },
+    };
+  });
   api.post('/_auth/second-step', async (req, reply) => {
     me(req);
     const user = await password(req, reply);

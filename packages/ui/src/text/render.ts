@@ -6,6 +6,7 @@ import type { PublicForm } from '../model/source.js';
 import { activityLines } from '../model/activity.js';
 import type { InboxViewModel } from '../model/inbox.js';
 import type { IntegrationsViewModel } from '../model/integrations.js';
+import type { AccountViewModel } from '../model/account.js';
 import type { OrganisationViewModel } from '../model/organisation.js';
 import type { MessageDraft } from '../model/send.js';
 import type { PeopleViewModel } from '../model/people.js';
@@ -626,7 +627,9 @@ export function renderPeople(vm: PeopleViewModel): string {
     r.name,
     r.email,
     r.roles,
-    r.link ? `${r.statusText} (${r.link})` : r.statusText,
+    [r.link ? `${r.statusText} (${r.link})` : r.statusText, r.secondStep]
+      .filter(Boolean)
+      .join(' · '),
     r.lastSeen,
   ]);
   const actions = ['add person', 'roles', ...(vm.links ? ['new link'] : []), 'history'];
@@ -645,6 +648,18 @@ export function renderMessage(vm: MessageDraft): string {
     `subject: ${vm.subject}`,
     `attached: ${vm.file}`,
     ...(vm.text ? ['', vm.text] : []),
+  ].join('\n');
+}
+
+/** The person's own account (faz-26/01b); never a secret or a code. */
+export function renderAccount(vm: AccountViewModel): string {
+  const { step } = vm;
+  return [
+    `[account] ${vm.title}`,
+    vm.person,
+    `${step.title}: ${[step.state, step.codes].filter(Boolean).join(' · ')}`,
+    ...(step.note ? [step.note] : []),
+    ...(step.actions.length ? [`actions: ${step.actions.join(', ')}`] : []),
   ].join('\n');
 }
 

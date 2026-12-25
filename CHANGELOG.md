@@ -373,7 +373,8 @@ Phase 25 (moving in):
   a person sends it. Platform schema 24.
 - **A second step at sign-in**: time codes of an authenticator app and recovery codes
   (`/_auth/second-step`), required by role or for everybody (`/_admin/second-step`), reset by an admin or
-  with `specdesk admin reset-second-step`; needs `SECRET_KEY`. Platform schema 25.
+  with `specdesk admin reset-second-step`; needs `SECRET_KEY`. Platform schema 25. People turn it on
+  on their own account page (`/_account`); the sign-in page starts in the browser's language.
 
 ## 0.2.0 — release candidate (not tagged yet)
 

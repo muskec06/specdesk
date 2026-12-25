@@ -51,7 +51,9 @@ export function loadPrefs(): { lang: Lang; theme: Theme } {
       lang?: string;
       theme?: string;
     };
-    return { lang: p.lang === 'tr' ? 'tr' : 'en', theme: p.theme === 'dark' ? 'dark' : 'light' };
+    // Before anybody chose one: the browser's language.
+    const lang = p.lang ?? globalThis.navigator?.language ?? 'en';
+    return { lang: /^tr\b/.test(lang) ? 'tr' : 'en', theme: p.theme === 'dark' ? 'dark' : 'light' };
   } catch {
     return { lang: 'en', theme: 'light' };
   }

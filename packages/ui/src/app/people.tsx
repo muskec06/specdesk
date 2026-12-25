@@ -17,6 +17,7 @@ import { roleLabel } from '../model/role-label.js';
 import type { LinkResult, PersonItem } from '../model/source.js';
 import { useApp } from './context.js';
 import { usePhone } from './phone.js';
+import { SecondStepPolicy } from './second-step-policy.js';
 
 const TONE: Record<PersonItem['status'], Tone> = {
   active: 'success',
@@ -36,7 +37,9 @@ export function PeoplePage() {
   const client = useQueryClient();
   const phone = usePhone();
   const [fresh, setFresh] = useState<Fresh>();
-  const [open, setOpen] = useState<{ what: 'roles' | 'off' | 'history'; id: string } | 'add'>();
+  const [open, setOpen] = useState<
+    { what: 'roles' | 'off' | 'step' | 'history'; id: string } | 'add'
+  >();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const q = useQuery({
@@ -106,6 +109,15 @@ export function PeoplePage() {
           ]
         : []),
       { label: t('people.history', lang), onSelect: () => show({ what: 'history', id: r.id }) },
+      ...(r.secondStep && source.secondStep
+        ? [
+            {
+              label: t('people.resetStep', lang),
+              onSelect: () => show({ what: 'step', id: r.id }),
+              danger: true,
+            },
+          ]
+        : []),
       r.status === 'deactivated'
         ? {
             label: t('people.activate', lang),
@@ -139,6 +151,12 @@ export function PeoplePage() {
   const status = (r: PersonRow) => (
     <>
       <Badge tone={TONE[r.status]}>{r.statusText}</Badge>
+      {r.secondStep ? (
+        <>
+          {' '}
+          <Badge>{r.secondStep}</Badge>
+        </>
+      ) : null}
       {r.link ? <span className="block pt-0.5 text-xs text-muted">{r.link}</span> : null}
     </>
   );
@@ -147,9 +165,14 @@ export function PeoplePage() {
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">{vm.title}</h1>
-        <Button variant="primary" icon="plus" onClick={() => show('add')}>
-          {t('people.add', lang)}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {me.second_step?.available && source.secondStep ? (
+            <SecondStepPolicy roles={data.roles} />
+          ) : null}
+          <Button variant="primary" icon="plus" onClick={() => show('add')}>
+            {t('people.add', lang)}
+          </Button>
+        </div>
       </div>
       {error && !open ? <ErrorState lang={lang} lines={[error]} /> : null}
       {fresh ? <FreshLink fresh={fresh} lang={lang} onClose={() => setFresh(undefined)} /> : null}
@@ -238,6 +261,28 @@ export function PeoplePage() {
           onClose={() => show(undefined)}
         />
       ) : null}
+      <Dialog
+        open={chosen !== undefined && typeof open === 'object' && open.what === 'step'}
+        onOpenChange={(o) => {
+          if (!o) show(undefined);
+        }}
+        title={t('people.resetStepTitle', lang, { name: chosen ? nameOf(chosen) : '' })}
+        description={t('people.resetStepText', lang)}
+        footer={
+          <>
+            <Button onClick={() => show(undefined)}>{t('action.cancel', lang)}</Button>
+            <Button
+              variant="danger"
+              loading={busy}
+              onClick={() => void run(() => source.secondStep!.reset(chosen!.id))}
+            >
+              {t('people.resetStep', lang)}
+            </Button>
+          </>
+        }
+      >
+        {error ? <ErrorState lang={lang} lines={[error]} /> : null}
+      </Dialog>
       <Dialog
         open={chosen !== undefined && typeof open === 'object' && open.what === 'off'}
         onOpenChange={(o) => {

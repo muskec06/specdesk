@@ -86,6 +86,10 @@ export interface FakeOptions {
   integrations?: IntegrationItem[];
   /** People of the tenant; turns on `me.admin` (faz-20/02b). Links read `sdl_fake<n>`. */
   people?: PersonItem[];
+  /** The caller's second step (faz-26/01b); the code is 123456, a recovery code `aaaa-1`. */
+  secondStep?: { on: boolean; codes?: number };
+  /** Roles that need a second step. */
+  secondStepRoles?: string[];
   /** Links are emailed instead of shown; also turns on "Forgot password?". */
   peopleMail?: boolean;
   /** Details of the organisation (faz-25/04); with `people` or `integrations` its page too. */
@@ -456,6 +460,12 @@ export function fakeSource(o: FakeOptions): FakeSource {
     return def ? searchFields(def) : [];
   };
   let org = o.organisation;
+  let step = o.secondStep;
+  let stepRoles = o.secondStepRoles ?? [];
+  const stepRequired = () => stepRoles.some((r) => r === '*' || o.roles.includes(r));
+  const refuse = (status: number, target: string, code: string) =>
+    Promise.reject(new SourceError(status, [{ target, code, message: `${target} refused` }]));
+  const recovery = (n: number) => Array.from({ length: n }, (_, i) => `aaaa-${i + 1}`);
   const me = (): Me => ({
     user: fakeUser,
     tenant_id: 't1',
@@ -465,6 +475,15 @@ export function fakeSource(o: FakeOptions): FakeSource {
     ...(o.studio ? { studio: true } : {}),
     ...(o.reportMails ? { mail: true } : {}),
     ...(o.integrations || o.people ? { admin: true } : {}),
+    ...(step
+      ? {
+          second_step: {
+            available: true,
+            on: step.on,
+            ...(stepRequired() ? { required: true } : {}),
+          },
+        }
+      : {}),
   });
   let seq = 0;
   let plan = o.studioPlan;
@@ -631,7 +650,10 @@ export function fakeSource(o: FakeOptions): FakeSource {
     undoAnswer: undefined,
     notes: [],
     me: () => (src.signedIn ? Promise.resolve(me()) : Promise.reject(unauthorized())),
-    spec: () => Promise.resolve(applied && o.appliedModel ? o.appliedModel : o.model),
+    spec: () =>
+      stepRequired() && !step?.on
+        ? refuse(403, 'sign-in', 'AU017')
+        : Promise.resolve(applied && o.appliedModel ? o.appliedModel : o.model),
     brand: () =>
       Promise.resolve({
         label: o.model.app.label,
@@ -695,7 +717,55 @@ export function fakeSource(o: FakeOptions): FakeSource {
     ...(o.integrations ? integrationsFake(o.integrations) : {}),
     ...(o.people ? peopleFake(o.people, o) : {}),
     ...(o.studioFiles ? studioFake(o.studioFiles, o.studioDiagnose, o.studioRender) : {}),
-    login(email, password) {
+    ...(step
+      ? {
+          secondStep: {
+            state: () =>
+              Promise.resolve({
+                available: true,
+                on: step!.on,
+                since: step!.on ? '2026-12-01T00:00:00.000Z' : null,
+                recovery_codes: step!.codes ?? 0,
+                ...(stepRequired() ? { required: true } : {}),
+              }),
+            begin: (password: string) =>
+              password === 'secret'
+                ? Promise.resolve({
+                    secret: 'JBSWY3DPEHPK3PXP',
+                    uri: 'otpauth://totp/Acme:rita?secret=JBSWY3DPEHPK3PXP&issuer=Acme',
+                  })
+                : refuse(422, 'password', 'AP001'),
+            confirm(code: string) {
+              if (code !== '123456') return refuse(422, 'code', 'AP001');
+              step = { on: true, codes: 10 };
+              return Promise.resolve(recovery(10));
+            },
+            renewCodes(password: string, code: string) {
+              if (password !== 'secret') return refuse(422, 'password', 'AP001');
+              if (code !== '123456') return refuse(422, 'code', 'AP001');
+              step = { on: true, codes: 10 };
+              return Promise.resolve(recovery(10));
+            },
+            turnOff(password: string, code: string) {
+              if (password !== 'secret') return refuse(422, 'password', 'AP001');
+              if (code !== '123456') return refuse(422, 'code', 'AP001');
+              step = { on: false };
+              return Promise.resolve();
+            },
+            policy: () => Promise.resolve({ available: true, roles: [...stepRoles] }),
+            setPolicy(roles: string[]) {
+              stepRoles = roles;
+              return Promise.resolve();
+            },
+            reset(id: string) {
+              const p = o.people?.find((x) => x.id === id);
+              if (p) delete p.second_step;
+              return Promise.resolve();
+            },
+          },
+        }
+      : {}),
+    login(email, password, _tenant, code) {
       if (password !== 'secret') {
         return Promise.reject(
           new SourceError(401, [
@@ -703,6 +773,8 @@ export function fakeSource(o: FakeOptions): FakeSource {
           ]),
         );
       }
+      if (step?.on && !code) return refuse(401, 'code', 'AU015');
+      if (step?.on && code !== '123456') return refuse(401, 'code', 'AU016');
       src.signedIn = true;
       const session: Session = {
         token: 'x',

@@ -34,6 +34,8 @@ export interface Person {
   /** `invited`: never signed in and no password yet. */
   status: PersonStatus;
   last_seen_at: string | null;
+  /** Has a second step at sign-in (faz-26/01). */
+  second_step?: boolean;
   /** The live link, without its secret. */
   link: { kind: LinkKind; expires_at: string } | null;
 }
@@ -94,6 +96,7 @@ type PersonRow = {
   roles: string[];
   active: boolean;
   has_password: boolean;
+  second_step: boolean;
   last_seen_at: string | null;
   link_kind: LinkKind | null;
   link_expires_at: string | null;
@@ -110,6 +113,7 @@ const toPerson = (r: PersonRow): Person => ({
       ? 'active'
       : 'invited',
   last_seen_at: r.last_seen_at,
+  ...(r.second_step ? { second_step: true } : {}),
   link: r.link_kind ? { kind: r.link_kind, expires_at: r.link_expires_at! } : null,
 });
 
@@ -131,6 +135,8 @@ export function createPeople(db: Db, opts: PeopleOptions) {
     tx.query<PersonRow>(sql`
       SELECT u.id, u.email, u.full_name, m.roles, (u.active AND m.active) AS active,
         u.password_hash IS NOT NULL AS has_password,
+        EXISTS (SELECT 1 FROM sd_core.second_steps s
+          WHERE s.user_id = u.id AND s.confirmed_at IS NOT NULL) AS second_step,
         (SELECT max(t.last_used_at) FROM sd_core.tokens t
           WHERE t.user_id = u.id AND t.tenant_id = m.tenant_id) AS last_seen_at,
         l.kind AS link_kind, l.expires_at AS link_expires_at

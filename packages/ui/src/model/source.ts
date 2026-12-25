@@ -52,6 +52,8 @@ export interface Me {
   admin?: boolean;
   /** The server sends email: reports can come by email (faz-21/03). */
   mail?: boolean;
+  /** The second step of a password sign-in (faz-26/01); absent where there is none. */
+  second_step?: { available: boolean; on: boolean; required?: boolean };
   /** The user's saved UI language (D-116); null or absent when none. */
   lang?: string | null;
 }
@@ -70,6 +72,34 @@ export interface IntegrationItem {
   use_count: number;
 }
 
+type Codes = { data: { recovery_codes: string[] } };
+
+/** The person's own second step (GET /_auth/second-step). */
+export interface SecondStepState {
+  /** The server has a SECRET_KEY: people can turn it on. */
+  available: boolean;
+  on: boolean;
+  since: string | null;
+  recovery_codes: number;
+  /** The organisation asks for it. */
+  required?: boolean;
+}
+
+export interface SecondStepSource {
+  state(): Promise<SecondStepState>;
+  /** Starts the set-up; the secret is returned only here. */
+  begin(password: string): Promise<{ secret: string; uri: string }>;
+  /** Turns it on; returns the recovery codes, which are shown only here. */
+  confirm(code: string): Promise<string[]>;
+  renewCodes(password: string, code: string): Promise<string[]>;
+  turnOff(password: string, code: string): Promise<void>;
+  /** Roles that need it, `*` for everybody; admins only. */
+  policy(): Promise<{ available: boolean; roles: string[] }>;
+  setPolicy(roles: string[]): Promise<void>;
+  /** Turns it off for somebody who lost their device; admins only. */
+  reset(personId: string): Promise<void>;
+}
+
 /** A person of the tenant as its admins see them (GET /_admin/people, faz-20/02a). */
 export interface PersonItem {
   id: string;
@@ -78,6 +108,8 @@ export interface PersonItem {
   roles: string[];
   status: 'invited' | 'active' | 'deactivated';
   last_seen_at: string | null;
+  /** Has a second step at sign-in (faz-26/01). */
+  second_step?: boolean;
   /** The live password link, without its secret. */
   link: { kind: 'invite' | 'reset'; expires_at: string } | null;
 }
@@ -824,7 +856,8 @@ export interface AppSource extends DataSource {
   saveOrganisation?(texts: Partial<Record<OrganisationText, string>>): Promise<Organisation>;
   /** Uploads the logo, or takes it out with null. */
   setOrganisationLogo?(file: Blob | null): Promise<Organisation>;
-  login(email: string, password: string, tenant?: string): Promise<Session>;
+  login(email: string, password: string, tenant?: string, code?: string): Promise<Session>;
+  secondStep?: SecondStepSource;
   /** Where the browser starts provider sign-in (GET /_auth/oidc/start); `next` is the path after it. */
   ssoUrl?(next: string): string;
   /** What a public form asks (GET /_forms/<name>, faz-21/04b); no sign-in needed. */
@@ -1331,8 +1364,38 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async clearDefaultFilter(object) {
       await call('DELETE', `/_views/default?object=${enc(object)}`);
     },
-    async login(email, password, tenant) {
-      const body = tenant ? { email, password, tenant } : { email, password };
+    secondStep: {
+      state: async () => (await call<{ data: SecondStepState }>('GET', '/_auth/second-step')).data,
+      begin: async (password) =>
+        (
+          await call<{ data: { secret: string; uri: string } }>('POST', '/_auth/second-step', {
+            password,
+          })
+        ).data,
+      confirm: async (code) =>
+        (await call<Codes>('POST', '/_auth/second-step/confirm', { code })).data.recovery_codes,
+      renewCodes: async (password, code) =>
+        (await call<Codes>('POST', '/_auth/second-step/recovery-codes', { password, code })).data
+          .recovery_codes,
+      async turnOff(password, code) {
+        await call('POST', '/_auth/second-step/off', { password, code });
+      },
+      policy: async () =>
+        (
+          await call<{ data: { available: boolean; roles: string[] } }>(
+            'GET',
+            '/_admin/second-step',
+          )
+        ).data,
+      async setPolicy(roles) {
+        await call('PUT', '/_admin/second-step', { roles });
+      },
+      async reset(id) {
+        await call('DELETE', `/_admin/people/${enc(id)}/second-step`);
+      },
+    },
+    async login(email, password, tenant, code) {
+      const body = { email, password, ...(tenant ? { tenant } : {}), ...(code ? { code } : {}) };
       return (await call<{ data: Session }>('POST', '/_auth/login', body)).data;
     },
     ssoUrl(next) {
