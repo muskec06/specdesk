@@ -216,7 +216,7 @@ export async function prepareApp(
     const r = await run(['scaffold', 'app', dir]);
     if (r.code) throw new Error(`scaffold failed: ${r.stderr}`);
   } else
-    for (const p of ['app.yaml', 'objects', 'views', 'hooks', 'components', 'packages'])
+    for (const p of ['app.yaml', 'objects', 'views', 'hooks', 'components', 'packages', 'sheets'])
       if (existsSync(join(repoRoot, task.start, p)))
         cpSync(join(repoRoot, task.start, p), join(dir, p), {
           recursive: true,

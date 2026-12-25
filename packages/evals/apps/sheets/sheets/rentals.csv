@@ -1,0 +1,61 @@
+Rental no;Equipment;Customer;From day;Days;Status;Paid
+R-001;Trencher;Demir A.Ş.;21.01.2026;2;Returned;yes
+R-002;Trencher;Kaya İnşaat;02.02.2026;7;Returned;no
+R-003;Plate compactor;Yapı Ltd;18.07.2026;1;Returned;yes
+R-004;Concrete mixer;Demir A.Ş.;02.04.2026;1;Returned;yes
+R-005;Generator 20 kVA;Kaya İnşaat;18.02.2026;10;Late;no
+R-006;Tower light;Kaya İnşaat;12.02.2026;9;Returned;yes
+R-007;Mini excavator;Demir A.Ş.;22.09.2026;7;Returned;no
+R-008;Water pump;Ege Peyzaj;10.04.2026;13;Late;yes
+R-009;Concrete mixer;Ege Peyzaj;17.08.2026;6;Returned;no
+R-010;Generator 20 kVA;Yapı Ltd;17.07.2026;3;Returned;no
+R-011;Tower light;Demir A.Ş.;02.11.2026;2;Late;no
+R-012;Trencher;Demir A.Ş.;19.08.2026;2;Out;yes
+R-013;Generator 20 kVA;Yapı Ltd;02.12.2026;12;Late;no
+R-014;Water pump;Demir A.Ş.;22.06.2026;1;Out;no
+R-015;Trencher;Yapı Ltd;16.01.2026;4;Returned;no
+R-016;Tower light;Demir A.Ş.;13.08.2026;2;Returned;yes
+R-017;Water pump;Ege Peyzaj;05.07.2026;14;Late;no
+R-018;Floor saw;Demir A.Ş.;08.03.2026;2;Out;yes
+R-019;Tower light;Kaya İnşaat;01.08.2026;14;Returned;yes
+R-020;Generator 20 kVA;Yapı Ltd;05.07.2026;9;Out;no
+R-021;Trencher;Yapı Ltd;15.11.2026;13;Returned;no
+R-022;Floor saw;Demir A.Ş.;04.08.2026;11;Late;no
+R-023;Mini excavator;Yapı Ltd;07.08.2026;3;Returned;yes
+R-024;Trencher;Yapı Ltd;01.10.2026;3;Returned;yes
+R-025;Trencher;Yapı Ltd;28.04.2026;10;Returned;no
+R-026;Tower light;Ege Peyzaj;20.06.2026;8;Out;yes
+R-027;Plate compactor;Demir A.Ş.;16.08.2026;5;Late;yes
+R-028;Tower light;Ege Peyzaj;24.05.2026;8;Returned;yes
+R-029;Mini excavator;Ege Peyzaj;05.12.2026;9;Returned;yes
+R-030;Generator 20 kVA;Ege Peyzaj;17.06.2026;3;Returned;no
+R-031;Concrete mixer;Kaya İnşaat;20.04.2026;13;Out;yes
+R-032;Floor saw;Kaya İnşaat;17.08.2026;6;Returned;yes
+R-033;Mini excavator;Demir A.Ş.;09.04.2026;12;Out;no
+R-034;Water pump;Ege Peyzaj;03.04.2026;2;Out;yes
+R-035;Water pump;Ege Peyzaj;07.08.2026;10;Returned;yes
+R-036;Water pump;Yapı Ltd;27.11.2026;2;Out;no
+R-037;Concrete mixer;Kaya İnşaat;14.11.2026;6;Late;yes
+R-038;Floor saw;Demir A.Ş.;24.02.2026;12;Late;yes
+R-039;Tower light;Yapı Ltd;05.10.2026;8;Returned;yes
+R-040;Water pump;Kaya İnşaat;18.09.2026;3;Out;yes
+R-041;Mini excavator;Kaya İnşaat;14.04.2026;14;Returned;yes
+R-042;Mini excavator;Kaya İnşaat;10.09.2026;4;Out;no
+R-043;Generator 20 kVA;Kaya İnşaat;02.12.2026;6;Late;no
+R-044;Floor saw;Kaya İnşaat;17.09.2026;1;Returned;no
+R-045;Tower light;Kaya İnşaat;06.03.2026;8;Returned;yes
+R-046;Mini excavator;Demir A.Ş.;26.02.2026;9;Out;yes
+R-047;Concrete mixer;Ege Peyzaj;02.02.2026;9;Returned;no
+R-048;Mini excavator;Demir A.Ş.;11.10.2026;9;Returned;yes
+R-049;Generator 20 kVA;Demir A.Ş.;17.04.2026;12;Late;no
+R-050;Concrete mixer;Kaya İnşaat;14.02.2026;7;Late;no
+R-051;Trencher;Kaya İnşaat;14.02.2026;4;Returned;no
+R-052;Plate compactor;Ege Peyzaj;05.05.2026;3;Returned;no
+R-053;Concrete mixer;Demir A.Ş.;16.03.2026;11;Returned;yes
+R-054;Tower light;Demir A.Ş.;11.07.2026;4;Late;no
+R-055;Trencher;Ege Peyzaj;01.06.2026;9;Returned;no
+R-056;Water pump;Demir A.Ş.;11.09.2026;10;Returned;no
+R-057;Plate compactor;Kaya İnşaat;04.02.2026;5;Returned;no
+R-058;Mini excavator;Ege Peyzaj;25.03.2026;14;Returned;no
+R-059;Generator 20 kVA;Kaya İnşaat;18.09.2026;10;Late;no
+R-060;Trencher;Ege Peyzaj;02.12.2026;3;Returned;no

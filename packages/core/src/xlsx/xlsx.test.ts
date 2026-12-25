@@ -97,6 +97,15 @@ describe('reading an Excel file', () => {
     ]);
   });
 
+  it('reads the sheet asked for and names them all', () => {
+    const b = book([['A']]);
+    utils.book_append_sheet(b, utils.aoa_to_sheet([['B & C']]), 'Two & more');
+    const two = readXlsx(bytes(b), { sheet: 'Two & more' });
+    expect(two.rows[0]!.cells).toEqual(['B & C']);
+    expect(two.sheets).toEqual(['One', 'Two & more']);
+    expect(refused(bytes(b), { sheet: 'x' })).toBe("no sheet 'x' (One, Two & more)");
+  });
+
   it('refuses formulas and error cells by their place', () => {
     const b = book([
       ['A', 'B'],

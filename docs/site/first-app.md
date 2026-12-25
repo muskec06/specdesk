@@ -16,6 +16,45 @@ and a menu entry in `views/_app.yaml`. In the field syntax `!` means required,
 `>book` links to another object and `=a|b` lists the options of a select field.
 `specdesk scaffold object` without arguments prints the whole syntax.
 
+### From a sheet you have
+
+If the lists live in CSV or Excel files, start from those. Say `books.csv` holds
+
+```csv
+Title,Author,Pages
+Fjord,Ann Lie,120
+Cedar,Bo Ek,310
+```
+
+and `loans.csv` holds
+
+```csv
+Book,Member name,Due
+Fjord,Mia,24.12.2026
+Fjord,Tom,02.01.2027
+```
+
+One command makes an app of both:
+
+```bash
+specdesk scaffold app shelf --from books.csv --from loans.csv --roles librarian,member
+```
+
+```text
+created shelf
+books: title:text!, author:text, pages:int! (2 rows)
+loans: book:link>books, member_name:text!, due:date! (2 rows)
+...
+```
+
+Every sheet becomes an object: types, options, required and unique fields are proposed from the
+cells, and a column that names records of another sheet becomes a link. The output ends with the
+commands that import the rows once the database is there. For an app you have,
+`specdesk scaffold object <dir> --from <file> --dry-run` shows the proposal and writes nothing.
+It is made from the rows of today: read the YAML before you go on.
+
+This tutorial goes on with `library`.
+
 ## 2. Check it
 
 ```bash

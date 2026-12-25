@@ -31,7 +31,7 @@ export const DATA_USAGE = [
   '         [--columns a,b] [--names] [--lang tr] [--out <file>] [--pglite <path>]',
   '  export: every row the user may read (filter: list query, e.g. "status=draft&sort=-order_date");',
   '  CSV headers are field labels (--names: field names); without --out the rows go to stdout',
-  '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--dry-run]',
+  '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--dry-run]',
   '  import: columns by field name or label; all rows or none (problems as file:line field CODE)',
   '       specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]',
   '  seed: n generated records written in bulk (performance checks; no hooks, audit or naming)',
@@ -64,6 +64,7 @@ export async function dataCommand(
         lang: { type: 'string' },
         out: { type: 'string' },
         upsert: { type: 'string' },
+        sheet: { type: 'string' },
         'dry-run': { type: 'boolean' },
         count: { type: 'string' },
         pool: { type: 'string' },
@@ -152,6 +153,7 @@ export async function dataCommand(
           dryRun: v['dry-run'] ?? false,
           file: basename(csvFile!),
           ...(v.upsert ? { key: v.upsert } : {}),
+          ...(v.sheet ? { sheet: v.sheet } : {}),
         },
       );
       return { code: r.ok ? 0 : 1, stdout: formatImport(r, basename(csvFile!)), stderr: '' };

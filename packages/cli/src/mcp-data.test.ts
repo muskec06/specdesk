@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -188,6 +188,20 @@ describe('specdesk mcp (database and data tools)', () => {
     const desks = 'name,owner\nE,agent@example.com\n';
     const imported = await call('data', { op: 'import', object: 'desk', csv: desks });
     expect(imported.error).toBe(false);
+    // Files in the folder of the app, and no others (faz-25/03a).
+    writeFileSync(join(dir, 'chairs.csv'), 'Label;Desk;Price\nA;D;1.250,50\nB;E;10,00\n');
+    const chair = await call('scaffold', { kind: 'object', object: 'chair', from: 'chairs.csv' });
+    expect(chair.text).toMatch(/^chair: label:text, desk:link>desk, price:money! \(2 rows\)/);
+    expect((await call('db_apply')).error).toBe(false);
+    const rows = { op: 'import', object: 'chair' };
+    expect((await call('data', { ...rows, csv: 'chairs.csv' })).text).toMatch(/^ok: 2 row/);
+    for (const csv of ['../x.csv', '/etc/hosts.csv'])
+      expect((await call('data', { ...rows, csv })).text).toContain(
+        "not a .csv or .xlsx file in the app's folder",
+      );
+    expect((await call('data', { ...rows, csv: 'none.csv' })).text).toContain('no file');
+    const passwd = { kind: 'object', object: 'p', from: '/etc/passwd' };
+    expect((await call('scaffold', passwd)).error).toBe(true);
     const nobody = { name: 'F', owner: 'no@example.com' };
     expect((await call('data', { op: 'insert', object: 'desk', values: nobody })).text).toMatch(
       /^desk\.owner DV019 no user 'no@example\.com'/,

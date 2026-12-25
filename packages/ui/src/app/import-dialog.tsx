@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Import from the list (D-107): CSV or Excel;: dry run first, import only when it is clean. */
+/** Import from the list (D-107): CSV or Excel: dry run first, import only when it is clean. */
 import type { ObjectDef } from '@specdesk/spec/browser';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -11,19 +11,7 @@ import { label, t, type Lang } from '../i18n.js';
 import { SourceError, type ImportResult } from '../model/source.js';
 import { useApp } from './context.js';
 import { ImportList } from './import-list.js';
-
-/** CSV as text, an Excel file as it is. */
-type ImportedFile = { name: string; data: string | Blob };
-
-const readText = (file: Blob): Promise<string> =>
-  typeof file.text === 'function'
-    ? file.text()
-    : new Promise((done, fail) => {
-        const r = new FileReader();
-        r.onload = () => done(String(r.result));
-        r.onerror = () => fail(r.error);
-        r.readAsText(file);
-      });
+import { readImport, type ImportedFile } from './read-import.js';
 
 /** Fields an upsert can find records by: the record number and unique fields. */
 export function importKeys(def: ObjectDef): string[] {
@@ -138,10 +126,7 @@ export function ImportDialog({
     setDone(undefined);
     setCheck(undefined);
     if (!picked) return setFile(undefined);
-    const f = {
-      name: picked.name,
-      data: /\.xlsx$/i.test(picked.name) ? picked : await readText(picked),
-    };
+    const f = await readImport(picked);
     setFile(f);
     const before = remembered(memory);
     setChoices(before);

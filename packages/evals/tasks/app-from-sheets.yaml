@@ -1,0 +1,18 @@
+task: app-from-sheets
+brief: |
+  A rental shop kept two sheets: sheets/equipment.csv and sheets/rentals.csv in the folder of this app.
+  Turn them into the objects `equipment` and `rental`, each rental linked to its equipment, then
+  set up the database and import all rows of both.
+start: packages/evals/apps/sheets
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data: { op: list, object: equipment }
+    match: '^8 total'
+  - data: { op: list, object: rental }
+    match: '^60 total'
+  - data: { op: list, object: equipment, query: 'q=excavator' }
+    match: '2450'
+  - render: /rental
+    contains: ['60', 'Status']

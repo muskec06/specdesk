@@ -1142,7 +1142,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         );
         csv.post<{
           Params: { object: string };
-          Querystring: { dry_run?: string; upsert?: string; file?: string };
+          Querystring: { dry_run?: string; upsert?: string; file?: string; sheet?: string };
         }>('/:object/_import', async (req) => {
           const def = object(req.params.object);
           const { data, ...choices } = importBody(req.body);
@@ -1150,6 +1150,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
             dryRun: req.query.dry_run === 'true',
             ...(req.query.upsert ? { key: req.query.upsert } : {}),
             ...(req.query.file ? { file: req.query.file } : {}),
+            ...(req.query.sheet ? { sheet: req.query.sheet } : {}),
             ...choices,
           });
           return {

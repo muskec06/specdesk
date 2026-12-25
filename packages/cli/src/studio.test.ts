@@ -121,6 +121,60 @@ describe('studio API', () => {
     expect((await call('GET', '/file?path=objects/nope.yaml')).status).toBe(404);
   });
 
+  it('proposes objects from sheets and writes all of them or none (faz-25/03b)', async () => {
+    const files = [
+      { name: 'visits.csv', csv: 'No;Supplier;Shed\nV1;A;North\nV2;B;South\n' },
+      { name: 'sheds.csv', csv: 'Name\nNorth\nSouth\n' },
+    ];
+    const r = await call('POST', '/propose', { files });
+    const found = r.data as unknown as { name: string; file: number; fields: object[] }[];
+    expect(found.map((o) => [o.name, o.file])).toEqual([
+      ['sheds', 1],
+      ['visits', 0],
+    ]);
+    // `supplier` is in the app already.
+    expect(found[1]!.fields).toMatchObject([{ name: 'no' }, { to: 'supplier' }, { to: 'sheds' }]);
+    expect(existsSync(join(dir, 'objects/sheds.yaml'))).toBe(false);
+    expect(
+      (await call('POST', '/propose', { files: [{ name: 'x.xlsx', xlsx: 'UEs=' }] })).status,
+    ).toBe(400);
+    expect((await call('POST', '/propose', { files }, 'buyer')).status).toBe(403);
+
+    const menu = read('views/_app.yaml');
+    const access = { change: ['buyer'], read: ['requester'] };
+    const one = {
+      name: 'sheds',
+      label: 'Sheds',
+      fields: [{ name: 'a', label: 'A', type: 'text' }],
+    };
+    const refused = async (objects: unknown, how: unknown = access) => {
+      const x = await call('POST', '/objects', { objects, access: how });
+      expect(x.status).toBe(400);
+      expect(existsSync(join(dir, 'objects/sheds.yaml'))).toBe(false);
+      expect(read('views/_app.yaml')).toBe(menu);
+      return x.error!.message;
+    };
+    const link = { name: 'b', label: 'B', type: 'link', to: 'nowhere' };
+    expect(await refused([one, { ...one, name: 'two', fields: [link] }])).toContain("'nowhere'");
+    expect(existsSync(join(dir, 'objects/two.yaml'))).toBe(false);
+    expect(await refused([{ ...one, name: '../x' }])).toContain('lower_snake_case');
+    expect(await refused([one, { ...one, name: 'item' }])).toContain('already exists');
+    expect(await refused([one], { change: ['nobody'], read: [] })).toContain("no role 'nobody'");
+    expect(await refused([{ ...one, hooks: {} }])).toMatch(/hooks/);
+    // A text of the sheet is a value, never YAML of its own.
+    const odd = 'x }\npermissions: { buyer: all';
+    const made = await call('POST', '/objects', {
+      objects: [{ ...one, label: odd, fields: [{ ...one.fields[0], label: odd }] }],
+      access,
+    });
+    expect(made.data).toEqual({ names: ['sheds'] });
+    const def = (await loadSpecDir(dir)).model!.objects.find((o) => o.name === 'sheds')!;
+    expect([def.label['en'], def.fields[0]!.label['en']]).toEqual([odd, odd]);
+    expect(def.permissions['requester']!.ops).toEqual(['read']);
+    rmSync(join(dir, 'objects/sheds.yaml'));
+    writeFileSync(join(dir, 'views/_app.yaml'), menu);
+  });
+
   it('patches with dry run, base tag and check results', async () => {
     const before = read('objects/item.yaml');
     const op = { at: 'fields.weight', set: { type: 'decimal', min: 0 } };

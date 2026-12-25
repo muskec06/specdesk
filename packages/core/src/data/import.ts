@@ -12,6 +12,7 @@ import type { Db } from '../db/index.js';
 import { HookError, HookFailure } from '../hooks/types.js';
 import { readXlsx } from '../xlsx/read.js';
 import { SHEET_TEXT_MAX } from '../xlsx/write.js';
+import { FALSE, TRUE, commaNumbers, plain, readDay, slashOrder, type SlashOrder } from './cells.js';
 import { DATA_CODES, DataError } from './errors.js';
 import { finishImport, startImport } from './imports.js';
 import { LIST_LIMIT } from './query.js';
@@ -101,6 +102,8 @@ export interface ImportOptions {
   values?: Record<string, Record<string, string>>;
   /** The rows come from an Excel file: a quote before a text is part of it. */
   exact?: boolean;
+  /** Of an Excel file: the name of the sheet (default the first). */
+  sheet?: string;
 }
 
 export interface ImportIssue {
@@ -138,9 +141,6 @@ export interface ImportResult {
 /** Issues kept before the import stops looking (the output stays short). */
 export const IMPORT_MAX_ISSUES = 50;
 
-const TRUE = new Set(['true', 'yes', 'y', '1', 'evet', 'e', 'x']);
-const FALSE = new Set(['false', 'no', 'n', '0', 'hayır', 'hayir', 'h']);
-
 /** `file:line target CODE message` lines plus a summary. */
 export function formatImport(r: ImportResult, file = 'import.csv'): string {
   const lines = r.issues.map((i) => `${file}:${i.line} ${i.target} ${i.code} ${i.message}`);
@@ -163,14 +163,6 @@ export function formatImport(r: ImportResult, file = 'import.csv'): string {
 class Rollback extends Error {}
 
 const norm = (s: string) => s.trim().toLowerCase();
-
-/** Letters and digits only, without accents: `Müşteri No.` → `musterino`. */
-const plain = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/ı/g, 'i')
-    .replace(/[^\p{L}\p{N}]/gu, '');
 
 /** A field people may mean by a header: the same without accents and signs, or nearly so. */
 function closeField(def: ObjectDef, header: string, taken: Set<string>): string | undefined {
@@ -198,19 +190,6 @@ function closeField(def: ObjectDef, header: string, taken: Set<string>): string 
 }
 
 const writable = (f: Field) => f.computed === undefined && !f.readonly;
-
-const COMMA_NUMBER = /^-?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/;
-/**
- * Whether a column writes numbers as 1.234,56. Only when a cell leaves no doubt: `1,234` alone may
- * be either, and stays a problem of its line.
- */
-function commaNumbers(cells: string[]): boolean {
-  const all = cells.map((c) => c.replace(/\s/g, '')).filter(Boolean);
-  return (
-    all.every((c) => COMMA_NUMBER.test(c)) &&
-    all.some((c) => /,(\d{1,2}|\d{4,})$/.test(c) || /\..*,/.test(c) || /\..*\./.test(c))
-  );
-}
 
 /** Header cell → field: the field name, else a label in any language (case ignored). */
 function columnField(def: ObjectDef, header: string): Field | 'record_name' | undefined {
@@ -327,6 +306,11 @@ export async function importRows(
       (f.type === 'money' || f.type === 'decimal') &&
       commaNumbers(data.map((r) => (r.numbers?.has(c) ? '' : (r.cells[c] ?? '')))),
   );
+  const orders = cols.map((f, c) =>
+    f !== undefined && f !== 'record_name' && (f.type === 'date' || f.type === 'datetime')
+      ? slashOrder(data.map((r) => r.cells[c] ?? ''))
+      : undefined,
+  );
   const choices = new Map(
     Object.entries(opts.values ?? {}).map(([f, m]) => [
       f,
@@ -369,6 +353,7 @@ export async function importRows(
           const v = await convert(svc, ctx, model, f, raw, links, {
             comma: commas[c]! && !row.numbers?.has(c),
             number: row.numbers?.has(c) ?? false,
+            order: orders[c],
             exact: opts.exact ?? false,
             zone: def.timezone,
             options: choices.get(f.name),
@@ -445,7 +430,7 @@ export async function importFile(
   // Who may not import learns nothing about the file.
   const def = modelFor(model, ctx.roles).objects.find((o) => o.name === object);
   if (!def) throw new DataError(object, 'DA001', `object '${object}' is not in the spec`);
-  const { rows, problems } = readXlsx(file);
+  const { rows, problems } = readXlsx(file, opts.sheet === undefined ? {} : { sheet: opts.sheet });
   if (!problems.length)
     return importRows(db, model, service, ctx, object, rows, { ...opts, exact: true });
   return {
@@ -492,6 +477,8 @@ async function convert(
     comma: boolean;
     /** The cell is a number, not the text of one. */
     number: boolean;
+    /** How the column writes days with slashes. */
+    order: SlashOrder | undefined;
     /** From an Excel file. */
     exact: boolean;
     zone: string | undefined;
@@ -545,14 +532,13 @@ async function convert(
         .map(one);
       return all.find((x) => x instanceof DataError) ?? all;
     }
-    case 'date': {
-      // 24.12.2026: with dots the day comes first everywhere. With / it may be the month.
-      const d = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v.trim());
-      return d ? `${d[3]}-${d[2]!.padStart(2, '0')}-${d[1]!.padStart(2, '0')}` : v;
-    }
+    case 'date':
+      // 04/12/2026 may be two days: the column decides, or it stays a problem of its line.
+      return readDay(v, how.order) ?? v;
     case 'datetime': {
       // Without an offset it is the time on the app's clock.
-      const wall = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d)?))?$/.exec(v.trim());
+      const day = readDay(v, how.order) ?? v.trim();
+      const wall = /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d)?))?$/.exec(day);
       const at = wall && new Date(`${wall[1]!}T${wall[2] ?? '00:00'}Z`);
       return at && !Number.isNaN(at.getTime()) ? fromWallClock(at, how.zone).toISOString() : v;
     }

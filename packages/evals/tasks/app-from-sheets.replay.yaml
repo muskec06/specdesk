@@ -1,0 +1,9 @@
+- tool: scaffold
+  args: { kind: object, object: equipment, from: sheets/equipment.csv }
+- tool: scaffold
+  args: { kind: object, object: rental, from: sheets/rentals.csv }
+- tool: db_apply
+- tool: data
+  args: { op: import, object: equipment, csv: sheets/equipment.csv }
+- tool: data
+  args: { op: import, object: rental, csv: sheets/rentals.csv }

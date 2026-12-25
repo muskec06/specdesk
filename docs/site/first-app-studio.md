@@ -42,6 +42,11 @@ stay ticked. For the loan staff may change it too; press **Create object** to op
 A loan has no name of its own: write `Equipment` over `Name` in the first line, and give the
 loan a record number such as `L-{YYYY}-{####}` when it opens.
 
+If your lists are in CSV or Excel files, choose them under **From a sheet** on the same page. The
+studio shows an object for each sheet with the type of every column, and a link where a column
+names the records of another sheet. Leave out what you do not need, tick the roles and press the
+button: it writes the objects, migrates the database and brings all rows in.
+
 ## 4. Say who may do what
 
 You chose who changes and who reads each object when you made it. **Permissions** has the

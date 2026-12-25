@@ -137,4 +137,39 @@ describe('studio flow over HTTP', () => {
     const card = await screen.findByRole('link', { name: /^Books/ });
     expect(card.textContent).toBe('Books1');
   }, 120_000);
+
+  it('makes two linked objects with their rows from two sheets (faz-25/03b)', async () => {
+    render(<App source={browser()} initialPath="/studio" />);
+    await userEvent.type(await screen.findByLabelText('Email'), 'sam@example.com');
+    await userEvent.type(screen.getByLabelText('Password'), PASSWORD);
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    const form = await screen.findByRole('form', { name: 'From a sheet' });
+    const sheet = (name: string, text: string) => new File([text], name, { type: 'text/csv' });
+    await userEvent.upload(within(form).getByLabelText(/^From a sheet/), [
+      sheet(
+        'visits.csv',
+        'Visit no;Place;Day;Hours;Memo\nV1;Oslo;24.12.2026;2;x\nV2;Bergen;1.1.2027;3;\n',
+      ),
+      sheet('places.csv', 'Name;Fee\nOslo;1.250,50\nBergen;90,00\nMolde;10,00\n'),
+    ]);
+    const places = await within(form).findByRole('table', { name: 'Places' });
+    expect(within(places).getByLabelText<HTMLSelectElement>('Fee Type').value).toBe('money');
+    const visits = within(form).getByRole('table', { name: 'Visits' });
+    expect(within(visits).getByLabelText('Place Type').textContent).toContain('→ Places');
+    await userEvent.click(within(visits).getByRole('checkbox', { name: 'Take Memo' }));
+    await userEvent.selectOptions(within(visits).getByLabelText('Hours Type'), 'decimal');
+    // The link follows the new name.
+    const label = within(form).getAllByRole('textbox', { name: 'Object name' })[0]!;
+    await userEvent.clear(label);
+    await userEvent.type(label, 'Town');
+    const create = () => within(form).getByRole('button', { name: 'Create 2 objects with 5 rows' });
+    expect(create()).toHaveProperty('disabled', true);
+    for (const box of within(form).getAllByRole('checkbox', { name: /^May change it/ }))
+      await userEvent.click(box);
+    await userEvent.click(create());
+    expect((await within(form).findByRole('status')).textContent).toMatch(/^Done/);
+    await userEvent.click(within(form).getByRole('link', { name: 'Visits' }));
+    expect(await screen.findByRole('link', { name: 'Oslo' })).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: /Memo/ })).toBeNull();
+  }, 60_000);
 });

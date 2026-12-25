@@ -3,6 +3,8 @@
  * MCP database and data tools (faz-6/02b, D-084): db_plan, db_apply and `data`. Records go
  * through the record service with the app's hooks, as a real user, so permissions apply.
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
   createPgDb,
@@ -18,8 +20,7 @@ import {
   PlatformError,
   PLATFORM_CODES,
   formatImport,
-  importRows,
-  parseCsv,
+  importFile,
   HookFailure,
   ensurePlatformSchema,
   loadHooks,
@@ -35,6 +36,7 @@ import {
 import { decText, loadSpecDir, placesOf, toDec, type Field, type SpecModel } from '@specdesk/spec';
 import { z } from 'zod';
 import type { CliResult } from './index.js';
+import { sheetIn } from './scaffold-sheet.js';
 import { toolText } from './mcp-write.js';
 
 /** The user the tools act as when the server starts with --pglite and no --user. */
@@ -177,7 +179,7 @@ export function registerDataTools(
   server.registerTool(
     'db_plan',
     {
-      description: 'Migration plan: database to spec.',
+      description: 'Plan of db_apply.',
       inputSchema: { allow_destructive: z.boolean().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -195,7 +197,7 @@ export function registerDataTools(
     'data',
     {
       description:
-        'As user (or as=<role>): list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, amend (corrected copy), comment (values.body), import (csv); id/key; real DB: proposals (+reason).',
+        'As user (or as=<role>): list (query a=b&sort=-x&q=words; object *: all; user), get, insert, update (+version), transition, amend (corrected copy), comment (values.body), import (csv or file); id/key; real DB: proposals (+reason).',
       inputSchema: {
         op: z.enum(['list', 'get', 'insert', 'update', 'transition', 'amend', 'comment', 'import']),
         object: z.string(),
@@ -409,18 +411,23 @@ async function dataCall(
           return ok(`comment ${c.id} on ${o.name} ${a.id!}`);
         }
         case 'import': {
-          const table = parseCsv(a.csv!);
-          if (table instanceof DataError) return errorText(table);
-          const r = await importRows(
+          // One line that ends like a file is one; rows need a header and a line below it.
+          const named = /^[^\n]+\.(csv|xlsx)$/i.test(a.csv!.trim());
+          const path = named ? sheetIn(opts.dir, a.csv!.trim()) : undefined;
+          if (typeof path === 'object') return path;
+          if (path !== undefined && !existsSync(path))
+            return fail(`no file '${a.csv!.trim()}'`, 'a path in the folder of the app');
+          const file = path === undefined ? 'csv' : basename(path);
+          const r = await importFile(
             db,
             model,
             (tx) => createRecordService(tx, model, { hooks }),
             ctx,
             o.name,
-            table,
-            { dryRun: a.dry_run ?? false, file: 'csv', ...(a.upsert ? { key: a.upsert } : {}) },
+            path === undefined ? a.csv! : readFileSync(path),
+            { dryRun: a.dry_run ?? false, file, ...(a.upsert ? { key: a.upsert } : {}) },
           );
-          return { code: r.ok ? 0 : 1, stdout: formatImport(r, 'csv'), stderr: '' };
+          return { code: r.ok ? 0 : 1, stdout: formatImport(r, file), stderr: '' };
         }
       }
     } catch (e) {

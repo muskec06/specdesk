@@ -24,13 +24,15 @@ import {
   type StudioPlan,
   type StudioWriteResult,
 } from '@specdesk/server';
-import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
+import { FIELD_TYPES, formatDiagnostic, loadSpecDir } from '@specdesk/spec';
+import { z } from 'zod';
 import { countLine, planLines } from './db.js';
 import { checkDir } from './index.js';
 import { appFile, dropObjectRefs, patchYaml, SPEC_PATH } from './mcp-write.js';
 import { renderCommand } from './render.js';
 import { createSandboxes } from './sandbox.js';
-import { appRoles, scaffoldObject } from './scaffold.js';
+import { accessProblem, appRoles, scaffoldObject } from './scaffold.js';
+import { propose, readTables, writeObjects, type SheetSpec } from './scaffold-sheet.js';
 
 /** The one file an app can lack and still be edited: menu and pages start in it (faz-19/04). */
 const APP_VIEWS = 'views/_app.yaml';
@@ -38,6 +40,38 @@ const APP_VIEWS = 'views/_app.yaml';
 /** Short content tag of a file text. */
 export const tagOf = (text: string): string =>
   createHash('sha256').update(text).digest('hex').slice(0, 12);
+
+/** Objects as the studio sends them back; what they may hold is up to `check`. */
+const NAME = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/, 'lower_snake_case, starting with a letter');
+const SHEET_OBJECTS = z
+  .array(
+    z.strictObject({
+      name: NAME,
+      label: z.string().min(1).max(200),
+      title_field: NAME.optional(),
+      fields: z
+        .array(
+          z.strictObject({
+            name: NAME,
+            label: z.string().min(1).max(200),
+            type: z.enum(FIELD_TYPES),
+            required: z.literal(true).optional(),
+            unique: z.literal(true).optional(),
+            format: z.enum(['email', 'url']).optional(),
+            to: NAME.optional(),
+            options: z
+              .array(z.strictObject({ value: z.string().min(1), label: z.string().min(1) }))
+              .min(1)
+              .optional(),
+            scale: z.number().int().min(0).max(6).optional(),
+          }),
+        )
+        .min(1)
+        .max(200),
+    }),
+  )
+  .min(1)
+  .max(50);
 
 interface CheckJson {
   ok: boolean;
@@ -272,6 +306,48 @@ export function createStudioBackend(
         name,
         `'${name}' is still needed: ${broken.file}:${broken.line} ${broken.message}`,
       );
+    },
+    async propose(files) {
+      const read = readTables(files);
+      if (typeof read === 'string') throw new StudioError('ST001', 'files', read);
+      return (await propose(dir, read)).map(({ object: o, source }) => ({
+        name: o.name,
+        label: o.label,
+        ...(o.title_field ? { title_field: o.title_field } : {}),
+        fields: o.fields,
+        left: o.left,
+        rows: o.rows,
+        ...source,
+      }));
+    },
+    async createObjects(sent, access) {
+      const parsed = SHEET_OBJECTS.safeParse(sent);
+      if (!parsed.success) {
+        const i = parsed.error.issues[0]!;
+        throw new StudioError('ST001', ['objects', ...i.path].join('.'), i.message);
+      }
+      const objects = parsed.data;
+      const roles = (await appRoles(dir)) ?? [];
+      const wrong = accessProblem(roles, access);
+      if (wrong) throw new StudioError('ST001', 'access', wrong);
+      const there = objects.find((o) => existsSync(join(dir, 'objects', `${o.name}.yaml`)));
+      if (there)
+        throw new StudioError('ST001', there.name, `object '${there.name}' already exists`);
+      const before = new Set((await check()).diagnostics.map((d) => `${d.file} ${d.message}`));
+      const { undo } = await writeObjects(dir, objects as SheetSpec[], roles, {
+        views: false,
+        access,
+      });
+      const broken = (await check()).diagnostics.find((d) => !before.has(`${d.file} ${d.message}`));
+      if (broken) {
+        await undo();
+        throw new StudioError(
+          'ST001',
+          broken.file,
+          `${broken.file}:${broken.line} ${broken.message}`,
+        );
+      }
+      return { names: objects.map((o) => o.name) };
     },
     async createObject(name, fields, access) {
       const r = await scaffoldObject(dir, name, fields, {

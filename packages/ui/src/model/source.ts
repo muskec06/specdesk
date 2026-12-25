@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { SheetObject, SheetSpec } from './sheet-objects.js';
 import type { Drafts } from './drafts.js';
 import type { PatchOp } from './object-editor.js';
 import type { StudioCheck, StudioFileText, StudioPlan, StudioWriteResult } from './studio.js';
@@ -756,7 +757,7 @@ export interface AppSource extends DataSource {
   importFile?(
     object: string,
     file: string | Blob,
-    opts: { dryRun: boolean; upsert?: string; file?: string } & ImportChoices,
+    opts: { dryRun: boolean; upsert?: string; file?: string; sheet?: string } & ImportChoices,
   ): Promise<ImportResult>;
   /** The latest imports into an object (GET /<object>/_imports, faz-25/02b); absent: not offered. */
   imports?(object: string): Promise<ImportEntry[]>;
@@ -840,6 +841,10 @@ export interface AppSource extends DataSource {
     fields: string,
     access?: ObjectAccess,
   ): Promise<StudioWriteResult>;
+  /** Objects proposed from sheets, nothing written (POST /_studio/propose, faz-25/03b). */
+  studioPropose?(files: { name: string; data: string | Blob }[]): Promise<SheetObject[]>;
+  /** Writes them, all or none (POST /_studio/objects). */
+  studioCreateObjects?(objects: SheetSpec[], access: ObjectAccess): Promise<{ names: string[] }>;
   /** Deletes an object, its views and menu entries (DELETE /_studio/object/<name>). */
   studioDeleteObject?(name: string): Promise<{ deleted: string[] }>;
   /** `render --text` of a route with the patched file and sample data (POST /_studio/preview). */
@@ -1002,6 +1007,7 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
       if (o.dryRun) q.set('dry_run', 'true');
       if (o.upsert) q.set('upsert', o.upsert);
       if (o.file) q.set('file', o.file);
+      if (o.sheet) q.set('sheet', o.sheet);
       const headers: Record<string, string> = {
         accept: 'application/json',
         'content-type':
@@ -1376,6 +1382,21 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
     async studioCreateObject(name, fields, access) {
       return (
         await call<{ data: StudioWriteResult }>('POST', '/_studio/object', { name, fields, access })
+      ).data;
+    },
+    async studioPropose(files) {
+      const sent = await Promise.all(
+        files.map(async ({ name, data }) => ({
+          name,
+          ...(typeof data === 'string' ? { csv: data } : { xlsx: await base64(data) }),
+        })),
+      );
+      return (await call<{ data: SheetObject[] }>('POST', '/_studio/propose', { files: sent }))
+        .data;
+    },
+    async studioCreateObjects(objects, access) {
+      return (
+        await call<{ data: { names: string[] } }>('POST', '/_studio/objects', { objects, access })
       ).data;
     },
     async studioDeleteObject(name) {

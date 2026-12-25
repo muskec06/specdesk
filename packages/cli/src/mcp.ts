@@ -3,6 +3,7 @@
  * `specdesk mcp <dir>`: the app as MCP tools over stdio (D-081). Tools return the same short
  * text as the CLI, so agents and people read one format; errors are tool results, not traces.
  */
+import { sheetIn } from './scaffold-sheet.js';
 import { parseArgs } from 'node:util';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -172,7 +173,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'render',
     {
-      description: 'A screen as text, e.g. /order/@1 or /order/new.',
+      description: 'A screen as text: /order/@1, /order/new.',
       inputSchema: {
         route: z.string(),
         as: z.string().optional(),
@@ -203,7 +204,7 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'explain',
     {
-      description: 'Explain a code and fix (none: list all).',
+      description: 'Explain a code (none: list all).',
       inputSchema: { code: z.string().optional() },
       annotations: { readOnlyHint: true },
     },
@@ -212,26 +213,33 @@ export function createMcpServer(opts: McpOptions, run: Run, version: string): Mc
   server.registerTool(
     'scaffold',
     {
-      description: 'Add an object (fields "a:text!,b:link>x,c:select=p|q"), hook stub or workflow.',
+      description:
+        'Add an object (fields "a:text!,b:link>x,c:select=p|q", or from=file.csv), hook, workflow.',
       inputSchema: {
         kind: z.enum(['object', 'hook', 'workflow']),
         object: z.string(),
         fields: z.string().optional(),
+        from: z.string().optional(),
         event: z.enum(HOOK_EVENTS).optional(),
         name: z.string().optional(),
         states: z.string().optional(),
       },
     },
-    async ({ kind, object, fields, event, name, states }) =>
-      text(
+    async ({ kind, object, fields, from, event, name, states }) => {
+      const sheet = from === undefined ? undefined : sheetIn(dir, from);
+      if (typeof sheet === 'object') return text(sheet);
+      return text(
         await run(
           kind === 'object'
-            ? ['scaffold', 'object', dir, object, '--fields', fields ?? '']
+            ? sheet !== undefined
+              ? ['scaffold', 'object', dir, object, '--from', sheet]
+              : ['scaffold', 'object', dir, object, '--fields', fields ?? '']
             : kind === 'hook'
               ? ['scaffold', 'hook', dir, object, event ?? '', name ?? '']
               : ['scaffold', 'workflow', dir, object, '--states', states ?? ''],
         ),
-      ),
+      );
+    },
   );
   server.registerTool(
     'add_package',

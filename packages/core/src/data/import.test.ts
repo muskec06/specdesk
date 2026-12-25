@@ -120,7 +120,10 @@ permissions: { buyer: all }
     ]);
     const doubt = await run('weight\n"1,234"\n');
     expect(doubt.issues).toMatchObject([{ line: 2, target: 'weight', code: 'IM003' }]);
-    expect((await run('day\n12/24/2026\n')).ok).toBe(false);
+    // With slashes a column that leaves no doubt is read, 04/12 alone is not.
+    expect((await run('day\n04/12/2026\n')).ok).toBe(false);
+    expect((await run('day\n24/12/2026\n12/24/2026\n')).ok).toBe(false);
+    expect(await run('day\n04/12/2026\n24/12/2026\n1 Ağustos 2026\n')).toMatchObject({ ok: true });
     // Three digits after a dot are not cents: refused, not read as one lira.
     expect((await run('total\n1.250\n')).issues[0]!.message).toBe("'1.250' may be 1250 or 1.25");
   });

@@ -2,7 +2,7 @@
 /**
  * The first-app tutorial as a test (faz-9/08c): every bash block of docs/site/first-app.md
  * runs in order in an empty folder, a `text` block right after a command is its expected
- * output ("..." ends a prefix), the `ts` block fills in the hook, and `serve` must answer.
+ * output ("..." ends a prefix), a `csv` block is the file named before it, the `ts` block fills in the hook, and `serve` must answer.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +20,8 @@ interface Block {
   body: string;
   /** Only blank lines between this block and the one before it. */
   adjacent: boolean;
+  /** The file named last in the text before a `csv` block, which holds its rows. */
+  file?: string | undefined;
 }
 
 function blocks(md: string): Block[] {
@@ -27,7 +29,9 @@ function blocks(md: string): Block[] {
   const re = /```(\w*)\n([\s\S]*?)```/g;
   let last = 0;
   for (let m = re.exec(md); m; m = re.exec(md)) {
-    out.push({ lang: m[1]!, body: m[2]!, adjacent: md.slice(last, m.index).trim() === '' });
+    const before = md.slice(last, m.index);
+    const file = [...before.matchAll(/`(\w+\.csv)`/g)].at(-1)?.[1];
+    out.push({ lang: m[1]!, body: m[2]!, adjacent: before.trim() === '', file });
     last = m.index + m[0].length;
   }
   return out;
@@ -63,6 +67,8 @@ describe('docs/site/first-app.md', () => {
         const cut = want.indexOf('...');
         const got = lastOut.split('\n');
         expect(cut < 0 ? got : got.slice(0, cut)).toEqual(cut < 0 ? want : want.slice(0, cut));
+      } else if (b.lang === 'csv') {
+        writeFileSync(join(dir, b.file!), b.body);
       } else if (b.lang === 'ts') {
         writeFileSync(join(dir, 'library/hooks/loan.ts'), b.body);
         const r = spawnSync('node', [BIN, 'check', 'library'], { cwd: dir, encoding: 'utf8' });

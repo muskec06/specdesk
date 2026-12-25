@@ -4,6 +4,7 @@
  * The server only routes and guards; the file work is a `StudioBackend` the CLI provides, so
  * the studio and the MCP tools share one YAML writer and one check.
  */
+import type { ProposedObject } from '@specdesk/core';
 import type { SpecModel } from '@specdesk/spec';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { signedIn } from './auth.js';
@@ -115,12 +116,33 @@ export interface StudioBackend {
     fields: string,
     access?: { change: string[]; read: string[] },
   ): Promise<StudioWriteResult>;
+  /** Objects proposed from sheets (faz-25/03b); nothing is written. */
+  propose?(files: SheetFile[]): Promise<SheetObject[]>;
+  /** Writes objects people looked through, all of them or none. */
+  createObjects?(
+    objects: unknown,
+    access: { change: string[]; read: string[] },
+  ): Promise<{ names: string[] }>;
   /** Deletes an object with its views and menu entries; refused while something needs it. */
   deleteObject(name: string): Promise<{ deleted: string[] }>;
   /** Migration plan of the files on disk against the database; unset without a database. */
   plan?(): Promise<StudioPlan>;
   /** Applies the plan; destructive steps only with `allowDestructive` (D-097). */
   apply?(opts: { allowDestructive: boolean }): Promise<StudioPlan>;
+}
+
+/** A sheet as it was chosen: CSV text or the bytes of an Excel file. */
+export interface SheetFile {
+  name: string;
+  data: string | Buffer;
+}
+
+/** A proposed object and the sheet its rows are in. */
+export interface SheetObject extends Omit<ProposedObject, 'table'> {
+  /** Position in the files sent. */
+  file: number;
+  /** Name of the sheet in an Excel file with several. */
+  sheet?: string;
 }
 
 /** An answer of a preview's app, passed on as it is. */
@@ -286,17 +308,38 @@ export function studioRoutes(api: FastifyInstance, opts: StudioOptions): void {
       await opts.onWritten?.();
       return { data: r };
     });
+    const accessOf = (v: unknown) => {
+      if (typeof v !== 'object' || !v)
+        throw new ApiError('access', 'AP001', "'access' must be { change: [..], read: [..] }");
+      const names = (key: string): string[] => {
+        const roles = (v as Record<string, unknown>)[key] ?? [];
+        if (!Array.isArray(roles) || !roles.every((r) => typeof r === 'string'))
+          throw new ApiError(`access.${key}`, 'AP001', `'access.${key}' must be a list of roles`);
+        return roles;
+      };
+      return { change: names('change'), read: names('read') };
+    };
+    // Sheets come as base64, like in `_import`.
+    s.post('/_studio/propose', { bodyLimit: 22 * 1024 * 1024 }, async (req) => {
+      const files = body(req)['files'];
+      if (!b.propose || !Array.isArray(files) || !files.length || files.length > 20)
+        throw new ApiError('files', 'AP001', 'files: 1 to 20 of { name, csv | xlsx (base64) }');
+      const sheets = (files as Record<string, unknown>[]).map((f) => ({
+        name: str(f ?? {}, 'name'),
+        data: f['xlsx'] === undefined ? str(f, 'csv') : Buffer.from(str(f, 'xlsx'), 'base64'),
+      }));
+      return { data: await b.propose(sheets).catch(asApi) };
+    });
+    s.post('/_studio/objects', async (req) => {
+      const bd = body(req);
+      if (!b.createObjects) throw new ApiError('objects', 'ST004', 'not offered here');
+      const r = await b.createObjects(bd['objects'], accessOf(bd['access'])).catch(asApi);
+      await opts.onWritten?.();
+      return { data: r };
+    });
     s.post('/_studio/object', async (req) => {
       const bd = body(req);
-      const names = (key: string): string[] => {
-        const v = (bd['access'] as Record<string, unknown>)[key] ?? [];
-        if (!Array.isArray(v) || !v.every((r) => typeof r === 'string'))
-          throw new ApiError(`access.${key}`, 'AP001', `'access.${key}' must be a list of roles`);
-        return v;
-      };
-      if (bd['access'] !== undefined && (typeof bd['access'] !== 'object' || !bd['access']))
-        throw new ApiError('access', 'AP001', "'access' must be { change: [..], read: [..] }");
-      const access = bd['access'] ? { change: names('change'), read: names('read') } : undefined;
+      const access = bd['access'] === undefined ? undefined : accessOf(bd['access']);
       return {
         data: await written(
           await b.createObject(str(bd, 'name'), str(bd, 'fields'), access).catch(asApi),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Reads the first sheet of an Excel file as rows of text (D-261). The file comes from anywhere, so
+ * Reads one sheet of an Excel file as rows of text (D-261). The file comes from anywhere, so
  * only plain cells are taken: a formula, a macro or a link to another file is refused, and what
  * the file unpacks to is limited.
  */
@@ -29,6 +29,8 @@ export interface ReadOptions {
   /** Rows (default 100 000) and columns (500) at most. */
   rows?: number;
   columns?: number;
+  /** Name of the sheet to read (default: the first). */
+  sheet?: string;
 }
 
 const DAY = 86_400_000;
@@ -179,14 +181,16 @@ function columnOf(ref: string): number {
   return n - 1;
 }
 
-/** The rows of the first sheet that hold something, or why the file is not taken. */
+/** The rows of a sheet that hold something, or why the file is not taken. */
 export function readXlsx(
   file: Buffer,
   opts: ReadOptions = {},
-): { rows: SheetRow[]; problems: SheetProblem[] } {
+): { rows: SheetRow[]; problems: SheetProblem[]; sheets: string[] } {
   const maxRows = opts.rows ?? 100_000;
   const maxColumns = opts.columns ?? 500;
   const problems: SheetProblem[] = [];
+  /** The names of all sheets, in the order Excel shows them. */
+  const sheets: string[] = [];
   try {
     const zip = openZip(file, opts.budget ?? 100 * 1024 * 1024);
     const has = (re: RegExp) => zip.names.some((n) => re.test(n));
@@ -197,16 +201,21 @@ export function readXlsx(
 
     const book = zip.read('xl/workbook.xml');
     if (book === undefined) throw new ZipError('this is not an Excel file (.xlsx)');
-    let first: string | undefined;
+    let wanted: string | undefined;
     let from1904 = false;
     for (const t of tags(book)) {
       if (!t.open) continue;
       if (t.name === 'workbookPr') from1904 = /^(1|true)$/.test(attr(t.attrs, 'date1904') ?? '');
-      if (t.name === 'sheet') first ??= attr(t.attrs, 'id');
+      if (t.name !== 'sheet') continue;
+      const name = attr(t.attrs, 'name') ?? '';
+      sheets.push(name);
+      if (opts.sheet === undefined || opts.sheet === name) wanted ??= attr(t.attrs, 'id');
     }
+    if (opts.sheet !== undefined && wanted === undefined)
+      throw new ZipError(`no sheet '${opts.sheet}' (${sheets.join(', ')})`);
     let path: string | undefined;
     for (const t of tags(zip.read('xl/_rels/workbook.xml.rels') ?? ''))
-      if (t.name === 'Relationship' && t.open && attr(t.attrs, 'Id') === first)
+      if (t.name === 'Relationship' && t.open && attr(t.attrs, 'Id') === wanted)
         path = attr(t.attrs, 'Target');
     const sheet =
       path === undefined
@@ -285,10 +294,10 @@ export function readXlsx(
       const own = trimmed(r.cells);
       r.cells = [...own, ...Array<string>(Math.max(0, wide.length - own.length)).fill('')];
     }
-    return { rows, problems };
+    return { rows, problems, sheets };
   } catch (e) {
     if (e instanceof ZipError)
-      return { rows: [], problems: [{ line: 1, at: 'file', message: e.message }] };
+      return { rows: [], problems: [{ line: 1, at: 'file', message: e.message }], sheets };
     throw e;
   }
 }

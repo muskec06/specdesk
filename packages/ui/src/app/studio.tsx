@@ -26,6 +26,7 @@ import { RolePicks } from './role-picks.js';
 import { useApp } from './context.js';
 import { NewFields } from './new-fields.js';
 import { FormEditor } from './form-editor.js';
+import { FromSheet } from './from-sheet.js';
 import { MenuEditor } from './menu-editor.js';
 import { ObjectEditor, PackageFields } from './object-editor.js';
 import { PageEditor } from './page-editor.js';
@@ -235,6 +236,9 @@ export function StudioPage() {
             <>
               <p className="text-sm text-muted">{t('studio.pick', lang)}</p>
               {source.studioCreateObject ? <NewObject /> : null}
+              {source.studioPropose && source.studioPlan && source.importFile ? (
+                <FromSheet />
+              ) : null}
               {app.data ? <NewPage text={app.data.text} tag={app.data.tag} /> : null}
             </>
           )}

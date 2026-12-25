@@ -358,6 +358,12 @@ Phase 25 (moving in):
 - **Imports can be taken back** as a whole while nobody changed their records since; the window lists the
   earlier ones and the activity of a record names the file (`/<object>/_imports`). Platform schema 21.
 
+- **An app from a sheet**: `specdesk scaffold app|object <dir> --from <file.csv|.xlsx>` proposes fields,
+  options and links from the columns (also MCP `scaffold` with `from`); the studio does the same under
+  "From a sheet" and brings the rows in (`/_studio/propose`, `/_studio/objects`); `data import --sheet` picks a
+  sheet; imports read `24 December 2026`, `24 Ara 2026` and days with slashes when the column leaves
+  no doubt.
+
 ## 0.2.0 — release candidate (not tagged yet)
 
 Phases 10–13 after 0.1.0: spec language v2, integrations, UI flexibility and production

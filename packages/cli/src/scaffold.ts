@@ -11,12 +11,15 @@ import { parseArgs } from 'node:util';
 import { FIELD_TYPES, HOOK_EVENTS, RESERVED_FIELD_NAMES } from '@specdesk/spec';
 import { isMap, isScalar, isSeq, parseDocument, YAMLSeq } from 'yaml';
 import { checkDir, type CliResult } from './index.js';
+import { readSheets, scaffoldSheets } from './scaffold-sheet.js';
 
 export const SCAFFOLD_USAGE = [
-  'usage: specdesk scaffold app <dir> [--roles a,b]',
+  'usage: specdesk scaffold app <dir> [--roles a,b] [--from <sheet.xlsx|.csv> ...]',
   '       specdesk scaffold object <dir> <name> --fields "<f>,<f>,..."',
   '  field: name:type  then  >target (link)  =a|b|c (select)  ! (required)',
   '  e.g. "code:text!,qty:decimal,supplier:link>supplier!,status:select=draft|done"',
+  '       specdesk scaffold object <dir> [<name>] --from <sheet.xlsx|.csv> ... [--dry-run]',
+  '  --from: fields, options and links are proposed from the columns, one object per sheet',
   '       specdesk scaffold hook <dir> <object> <event> <name>',
   '       specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]',
   '       specdesk scaffold component <dir> <name> [--widget]',
@@ -96,6 +99,20 @@ export interface ObjectAccess {
   read: readonly string[];
 }
 
+/** The lines below `permissions:`; without `access` every role gets every right. */
+export function permissionLines(roles: readonly string[], access?: ObjectAccess): string[] {
+  const may = (r: string) =>
+    !access || access.change.includes(r) ? 'all' : access.read.includes(r) ? '[read]' : undefined;
+  return roles.flatMap((r) => (may(r) ? [`  ${r}: ${may(r)}`] : []));
+}
+
+/** What is wrong with `access` for an app with these roles. */
+export function accessProblem(roles: readonly string[], access: ObjectAccess): string | undefined {
+  const unknown = [...access.change, ...access.read].find((r) => !roles.includes(r));
+  if (unknown !== undefined) return `no role '${unknown}'; roles: ${roles.join(', ')}`;
+  return access.change.length ? undefined : 'name a role that may change the records';
+}
+
 export function objectYaml(
   name: string,
   fields: readonly CompactField[],
@@ -114,9 +131,7 @@ export function objectYaml(
     if (f.required) keys.push('required: true');
     lines.push(`  ${f.name}: { ${keys.join(', ')} }`);
   }
-  const may = (r: string) =>
-    !access || access.change.includes(r) ? 'all' : access.read.includes(r) ? '[read]' : undefined;
-  lines.push('permissions:', ...roles.flatMap((r) => (may(r) ? [`  ${r}: ${may(r)}`] : [])));
+  lines.push('permissions:', ...permissionLines(roles, access));
   return `${lines.join('\n')}\n`;
 }
 
@@ -194,8 +209,17 @@ export function rolesIn(text: string): string[] | undefined {
   return Array.isArray(roles) ? roles.map(String) : undefined;
 }
 
-async function scaffoldApp(dir: string, roles: string[]): Promise<CliResult> {
+async function scaffoldApp(
+  dir: string,
+  roles: string[],
+  from: readonly string[] = [],
+): Promise<CliResult> {
   if (existsSync(dir) && readdirSync(dir).length) return usage(`'${dir}' is not empty`);
+  if (from.length) {
+    // A wrong file leaves no half an app.
+    const read = readSheets(from);
+    if (typeof read === 'string') return { code: 1, stdout: '', stderr: read };
+  }
   const name =
     basename(resolve(dir))
       .toLowerCase()
@@ -208,12 +232,17 @@ async function scaffoldApp(dir: string, roles: string[]): Promise<CliResult> {
     join(dir, 'app.yaml'),
     `app: ${name}\nroles: [${roles.join(', ')}]\ncurrency: EUR\n`,
   );
-  await writeFile(join(dir, 'views', '_app.yaml'), 'menu:\n  - items: [note]\n');
-  await writeFile(join(dir, 'objects', 'note.yaml'), sampleNote(roles));
   await writeFile(
     join(dir, 'package.json'),
     `${JSON.stringify({ name, private: true, type: 'module' }, null, 2)}\n`,
   );
+  if (from.length) {
+    await writeFile(join(dir, 'views', '_app.yaml'), 'menu:\n  - items: []\n');
+    const r = await scaffoldSheets(dir, from, {});
+    return { ...r, stdout: `created ${dir}\n${r.stdout}` };
+  }
+  await writeFile(join(dir, 'views', '_app.yaml'), 'menu:\n  - items: [note]\n');
+  await writeFile(join(dir, 'objects', 'note.yaml'), sampleNote(roles));
   const r = await checkDir(dir);
   return {
     ...r,
@@ -240,9 +269,8 @@ export async function scaffoldObject(
     return usage(`object '${name}' already exists; edit objects/${name}.yaml`);
   const { access } = opts;
   if (access) {
-    const unknown = [...access.change, ...access.read].find((r) => !roles.includes(r));
-    if (unknown !== undefined) return usage(`no role '${unknown}'; roles: ${roles.join(', ')}`);
-    if (!access.change.length) return usage('name a role that may change the records');
+    const wrong = accessProblem(roles, access);
+    if (wrong) return usage(wrong);
   }
   await mkdir(join(dir, 'objects'), { recursive: true });
   await writeFile(objFile, objectYaml(name, fields as CompactField[], roles, access));
@@ -448,6 +476,8 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
         states: { type: 'string' },
         field: { type: 'string' },
         widget: { type: 'boolean' },
+        from: { type: 'string', multiple: true },
+        'dry-run': { type: 'boolean' },
       },
     });
   } catch (e) {
@@ -457,7 +487,16 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
   if (p[0] === 'app' && p.length === 2) {
     const roles = (v.roles ?? 'admin,user').split(',').map((r) => r.trim());
     if (!roles.every((r) => NAME.test(r))) return usage('roles are lower_snake_case names');
-    return scaffoldApp(p[1]!, roles);
+    return scaffoldApp(p[1]!, roles, v.from);
+  }
+  if (p[0] === 'object' && v.from && (p.length === 2 || p.length === 3)) {
+    if (!(await appRoles(p[1]!))) return usage(`no app.yaml with roles in '${p[1]!}'`);
+    if (p[2] !== undefined && !NAME.test(p[2]))
+      return usage(`bad object name '${p[2]}' (lower_snake_case)`);
+    return scaffoldSheets(p[1]!, v.from, {
+      dryRun: v['dry-run'] ?? false,
+      ...(p[2] === undefined ? {} : { name: p[2] }),
+    });
   }
   if (p[0] === 'object' && p.length === 3) {
     if (!v.fields) return usage('object needs --fields');

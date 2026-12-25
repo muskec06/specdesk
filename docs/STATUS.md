@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-app-from-a-sheet
+**Next step:** 03a-app-from-a-sheet
 **Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-25-ara.md](reports/2026-12-25-faz-25-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
@@ -47,7 +47,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01b-excel-reports](steps/faz-25/01b-excel-reports.md) | done | 290910c |
 | [02a-chosen-columns](steps/faz-25/02a-chosen-columns.md) | done | c0a17fa |
 | [02b-taking-an-import-back](steps/faz-25/02b-taking-an-import-back.md) | done | e3fe0f7 |
-| [03-app-from-a-sheet](steps/faz-25/03-app-from-a-sheet.md) | pending | |
+| [03a-app-from-a-sheet](steps/faz-25/03a-app-from-a-sheet.md) | pending | |
+| [03b-from-a-sheet-in-the-studio](steps/faz-25/03b-from-a-sheet-in-the-studio.md) | pending | |
 | [04-own-organisation](steps/faz-25/04-own-organisation.md) | pending | |
 | [05-send-to-outside](steps/faz-25/05-send-to-outside.md) | pending | |
 | [06-phase-25-close](steps/faz-25/06-phase-25-close.md) | pending | |
