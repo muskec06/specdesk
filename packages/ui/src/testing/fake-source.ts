@@ -375,6 +375,7 @@ export function fakeSource(o: FakeOptions): FakeSource {
     transition: 'transition',
     amend: 'amend',
     approval: 'approval',
+    erase: 'erase',
   };
   /** Audit (for every record), comments and assignments of a record as timeline events. */
   const eventsOf = (object: string, id: string): TimelineEvent[] => [

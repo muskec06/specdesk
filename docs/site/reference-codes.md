@@ -39,6 +39,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD049 | multiselect option with a comma | write the option without commas and outer spaces; the label may have them |
 | SD050 | currency setup is incomplete | app.yaml: currencies + rates; the object: currency: { field: \<select\>, date: \<date\> } |
 | SD051 | reminder cannot work | reminders: {\<name\>: {date: \<date field\>, before: \<days\> or after: \<days\>, notify: [{to, title}]}} |
+| SD052 | personal data is copied to an unmarked field (warning) | personal: true on the copy as well |
 
 ## EX — Expressions
 

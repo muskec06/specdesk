@@ -128,7 +128,7 @@ export interface AccountSource {
   setRules(newDeviceMail: boolean): Promise<void>;
 }
 
-export type PersonalPlace = 'record' | 'history' | 'comments' | 'messages';
+export type PersonalPlace = 'record' | 'history' | 'comments' | 'messages' | 'proposals';
 
 /** A record that names somebody (POST /_admin/personal/find). */
 export interface PersonalHit {
@@ -137,6 +137,8 @@ export interface PersonalHit {
   title: string;
   record_name: string;
   deleted: boolean;
+  /** The id is of a proposal that made no record (yet). */
+  proposal?: true;
   in: PersonalPlace[];
 }
 
@@ -146,12 +148,33 @@ export interface PersonalFound {
   accounts: { id: string; email: string; full_name: string | null }[];
 }
 
+export interface PersonalRef {
+  object: string;
+  id: string;
+  proposal?: true;
+}
+
+/** What was erased, or would be. */
+export interface Erased {
+  records: number;
+  fields: number;
+  history: number;
+  comments: number;
+  messages: number;
+  notices: number;
+  proposals: number;
+  files: number;
+  kept: { object: string; field: string }[];
+}
+
 /** What is stored about somebody (faz-26/03); admins only. */
 export interface PersonalSource {
   /** The marked fields per object. */
   fields(): Promise<{ object: string; fields: { field: string; row?: string }[] }[]>;
   find(q: string): Promise<PersonalFound>;
-  takeOut(q: string, records: { object: string; id: string }[]): Promise<unknown>;
+  takeOut(q: string, records: PersonalRef[]): Promise<unknown>;
+  /** Without `again` (the words once more) it only tells what would go. */
+  erase(q: string, records: PersonalRef[], again?: string): Promise<Erased>;
 }
 
 /** The person's own second step (GET /_auth/second-step). */
@@ -291,7 +314,8 @@ export interface AuditEntry {
   id: string;
   at: string;
   user_id: string | null;
-  action: 'insert' | 'update' | 'delete' | 'restore' | 'transition' | 'amend' | 'approval';
+  action:
+    'insert' | 'update' | 'delete' | 'restore' | 'transition' | 'amend' | 'approval' | 'erase';
   /** Workflow transition name (action 'transition'). */
   transition?: string;
   changes: Record<string, [unknown, unknown]>;
@@ -374,6 +398,7 @@ export interface TimelineEvent {
     | 'transition'
     | 'amend'
     | 'approval'
+    | 'erase'
     | 'comment'
     | 'assigned'
     | 'assignment_done'
@@ -1458,6 +1483,14 @@ export function createHttpSource(opts: HttpSourceOptions = {}): AppSource {
         (await call<{ data: PersonalFound }>('POST', '/_admin/personal/find', { q })).data,
       takeOut: async (q, records) =>
         (await call<{ data: unknown }>('POST', '/_admin/personal/take-out', { q, records })).data,
+      erase: async (q, records, again) =>
+        (
+          await call<{ data: Erased }>('POST', '/_admin/personal/erase', {
+            q,
+            records,
+            ...(again === undefined ? {} : { again }),
+          })
+        ).data,
     },
     account: {
       get: async () => (await call<{ data: AccountData }>('GET', '/_auth/account')).data,

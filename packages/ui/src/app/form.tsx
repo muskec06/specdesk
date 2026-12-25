@@ -260,6 +260,9 @@ function History({ def, id, doc }: { def: ObjectDef; id: string; doc: object }) 
               )}
               {e.transition !== undefined ? ` ${transitionLabel(e.transition)}` : null}
             </p>
+            {e.action === 'erase' && Object.keys(e.changes).length ? (
+              <p className="ml-4 text-xs">{Object.keys(e.changes).map(nameOf).join(', ')}</p>
+            ) : null}
             {e.action === 'update' || e.action === 'transition' ? (
               <ul className="ml-4 list-disc text-xs">
                 {Object.entries(e.changes).map(([k, [a, b]]) => (

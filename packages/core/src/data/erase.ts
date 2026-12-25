@@ -1,0 +1,415 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Erases one person from the records an admin picked (faz-26/03b, D-269): the marked fields get
+ * nothing, or a value that fits where the spec asks for one; the records and their amounts stay.
+ * What repeats the values goes too: history, comments, emails, notifications, waiting messages,
+ * proposals and files. A preview does the same work and takes it back, so its numbers are exact.
+ */
+import {
+  personalFields,
+  type Field,
+  type ObjectDef,
+  type PersonalField,
+  type SpecModel,
+} from '@specdesk/spec';
+import { ident, join, sql, type Sql } from '../db/sql.js';
+import type { Db, Row } from '../db/types.js';
+import { fileKey, filesOf } from '../files/service.js';
+import type { FileStore } from '../files/store.js';
+import { publishLive, rowOf } from '../live/live.js';
+import { queueWebhooks } from '../notify/webhook.js';
+import { writeAudit } from './audit.js';
+import {
+  PERSONAL_AUDIT,
+  holds,
+  personalKeys,
+  personalPattern,
+  proposalHolds,
+  type PersonalRef,
+} from './personal.js';
+import { createRecordService, physicalOf, type Doc } from './records.js';
+import { isUuid, uuidv7 } from './uuid.js';
+
+const GONE = '[erased]';
+/** A shorter value names nobody: it would take comments that have nothing to do with it. */
+const WORD_MIN = 3;
+
+/** What was erased, or would be. */
+export interface Erased {
+  /** Records whose fields were overwritten. */
+  records: number;
+  /** Values overwritten in them. */
+  fields: number;
+  /** History entries that lost values. */
+  history: number;
+  comments: number;
+  /** Emails sent from the records. */
+  messages: number;
+  /** Notifications, and messages to people and programs, waiting or sent. */
+  notices: number;
+  proposals: number;
+  files: number;
+  /** Required links: they still name the linked record, which is erased on its own. */
+  kept: { object: string; field: string }[];
+}
+
+/**
+ * The value a marked field has once somebody is erased: nothing, or one the spec allows where it
+ * is required. Undefined: the field keeps its value (a required link).
+ */
+export function erasedValue(f: Field, seed: string): unknown {
+  if (!f.required || f.computed !== undefined) return null;
+  // Digits and letters of the row's id: the same for a row, different for each.
+  const tag = seed.replace(/-/g, '').slice(-10);
+  const n = parseInt(tag, 16);
+  switch (f.type) {
+    case 'text':
+    case 'longtext': {
+      const text =
+        f.format === 'email'
+          ? `${tag}@erased.invalid`
+          : f.format === 'url'
+            ? `https://erased.invalid/${tag}`
+            : f.format === 'phone'
+              ? f.unique
+                ? `000${String(n).padStart(13, '0')}`
+                : '0000'
+              : f.unique
+                ? `${tag} ${GONE}`
+                : GONE;
+      return f.max_length === undefined ? text : text.slice(0, f.max_length);
+    }
+    case 'int':
+    case 'decimal':
+    case 'money': {
+      const places = f.type === 'int' ? 0 : f.type === 'money' ? 2 : Math.min(f.scale ?? 6, 6);
+      const step = 10 ** -places;
+      const room = f.type === 'decimal' ? 10 ** ((f.precision ?? 18) - (f.scale ?? 6)) - 1 : 1e12;
+      const low = Math.max(f.min ?? -room, f.gt === undefined ? -room : f.gt + step);
+      const high = Math.min(f.max ?? room, f.lt === undefined ? room : f.lt - step);
+      const base = Math.min(Math.max(0, low), high);
+      const steps = Math.floor((high - base) / step);
+      return (base + (f.unique && steps > 0 ? (n % (steps + 1)) * step : 0)).toFixed(places);
+    }
+    case 'bool':
+      return false;
+    case 'date':
+    case 'datetime': {
+      const day = new Date(Date.UTC(1900, 0, 1 + (f.unique ? n % 30_000 : 0))).toISOString();
+      return f.type === 'date' ? day.slice(0, 10) : day;
+    }
+    case 'select':
+      return f.options?.[0]?.value ?? null;
+    case 'multiselect':
+      return f.options?.length ? [f.options[0]!.value] : [];
+    case 'attachment': {
+      // A name without a file behind it: the form shows it, a download finds nothing.
+      const none = { id: uuidv7(), name: 'erased', size: 0, type: 'application/octet-stream' };
+      return f.multiple ? [none] : none;
+    }
+    default:
+      return undefined;
+  }
+}
+
+class Preview extends Error {}
+
+export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
+  const { schema, tables } = physicalOf(model);
+  const app = model.app.name;
+  const count = async (tx: Db, q: Sql) => (await tx.query(q)).length;
+
+  async function erase(
+    tx: Db,
+    who: { tenantId: string; userId: string },
+    q: string,
+    picked: readonly PersonalRef[],
+    keys: string[],
+  ): Promise<Erased> {
+    const { tenantId, userId } = who;
+    const words = [personalPattern(q)];
+    const out: Erased = {
+      records: 0,
+      fields: 0,
+      history: 0,
+      comments: 0,
+      messages: 0,
+      notices: 0,
+      proposals: 0,
+      files: 0,
+      kept: [],
+    };
+
+    /** Overwrites the marked columns of one row; tells the values that went. */
+    const overwrite = async (
+      def: ObjectDef,
+      table: Sql,
+      fields: readonly Field[],
+      row: Row,
+      extra: Sql,
+    ): Promise<unknown[]> => {
+      const gone: unknown[] = [];
+      const set: Sql[] = [];
+      for (const f of fields) {
+        const v = row[f.name];
+        if (v === null || v === undefined) continue;
+        const next = erasedValue(f, String(row['id']));
+        if (next === undefined) {
+          if (!out.kept.some((k) => k.object === def.name && k.field === f.name))
+            out.kept.push({ object: def.name, field: f.name });
+          continue;
+        }
+        const json = f.type === 'attachment' || f.type === 'multiselect';
+        const value = next !== null && json ? sql`${JSON.stringify(next)}::jsonb` : sql`${next}`;
+        set.push(sql`${ident(f.name)} = ${value}`);
+        if (f.type === 'text') gone.push(v);
+        if (f.type === 'attachment')
+          for (const x of filesOf(v)) keys.push(fileKey({ tenantId }, def.name, x.id));
+        out.fields++;
+      }
+      if (set.length)
+        await tx.query(
+          sql`UPDATE ${table} SET ${join(set, ', ')}${extra} WHERE id = ${row['id'] as string}`,
+        );
+      return gone;
+    };
+
+    /** Takes the marked keys and the texts out of proposals; an open one is turned down. */
+    const proposals = async (def: ObjectDef, which: Sql, all: string[], patterns: string[]) => {
+      const marked = personalKeys(def);
+      out.proposals += await count(
+        tx,
+        sql`UPDATE sd_core.proposals p SET
+            "values" = CASE p.operation
+              WHEN 'comment' THEN jsonb_build_object('body', ${GONE}::text)
+              WHEN 'send' THEN p."values" || jsonb_build_object('to', '[]'::jsonb,
+                'subject', ${GONE}::text, 'text', ${GONE}::text)
+              ELSE p."values" - ${marked}::text[] END,
+            reason = CASE WHEN ${holds(sql`p.reason`, patterns)} THEN ${GONE} ELSE p.reason END,
+            note = CASE WHEN ${holds(sql`p.note`, patterns)} THEN ${GONE} ELSE p.note END,
+            decided_by = CASE WHEN p.status = 'open' THEN ${userId}::uuid ELSE p.decided_by END,
+            decided_at = CASE WHEN p.status = 'open' THEN clock_timestamp() ELSE p.decided_at END,
+            status = CASE WHEN p.status = 'open' THEN 'rejected' ELSE p.status END
+          WHERE p.tenant_id = ${tenantId} AND p.app = ${app} AND p.object = ${def.name} AND ${which}
+            AND (${proposalHolds(marked, patterns)}
+              OR (p.operation NOT IN ('comment', 'send') AND jsonb_exists_any(p."values", ${all}::text[])))
+          RETURNING p.id`,
+      );
+    };
+
+    for (const { object, id, proposal } of picked) {
+      const def = model.objects.find((o) => o.name === object);
+      if (!def || !isUuid(id)) continue;
+      if (proposal) {
+        await proposals(def, sql`p.id = ${id} AND p.result_id IS NULL`, [], words);
+        continue;
+      }
+      const table = sql`${ident(schema, object)}`;
+      const [before] = await tx.query<Doc>(
+        sql`SELECT * FROM ${table} WHERE id = ${id} AND tenant_id = ${tenantId} FOR UPDATE`,
+      );
+      if (!before) continue;
+      const of = sql`tenant_id = ${tenantId} AND app = ${app} AND object = ${object}
+        AND record_id = ${id}`;
+      const marked = personalFields(def);
+      const pick = (fields: readonly Field[], names: PersonalField[]) =>
+        fields.filter((f) => names.some((m) => (m.row ?? m.field) === f.name));
+      const naming = (alias: Sql, names: string[]) =>
+        join(
+          names.map((n) => holds(sql`${alias}.${ident(n)}::text`, words)),
+          ' OR ',
+        );
+      const patterns = [...words];
+      const also = (values: readonly unknown[]) => {
+        for (const v of values)
+          if (typeof v === 'string' && v.trim().length >= WORD_MIN)
+            patterns.push(personalPattern(v));
+      };
+      const erased: string[] = [];
+
+      // The record's own fields go together: a name without its address is still that person.
+      const top = pick(
+        def.fields,
+        marked.filter((m) => m.row === undefined),
+      );
+      const [hit] = top.length
+        ? await tx.query(
+            sql`SELECT 1 FROM ${table} d WHERE d.id = ${id} AND (${naming(
+              sql`d`,
+              top.map((f) => f.name),
+            )})`,
+          )
+        : [];
+      if (hit) {
+        const had = out.fields;
+        also(await overwrite(def, table, top, before, sql``));
+        if (out.fields > had) erased.push(...top.map((f) => f.name));
+      }
+      // Of the rows, those that name the person: the others are about somebody else.
+      for (const f of def.fields.filter((x) => x.type === 'table')) {
+        const cols = pick(
+          f.fields ?? [],
+          marked.filter((m) => m.field === f.name && m.row !== undefined),
+        );
+        if (!cols.length) continue;
+        const child = sql`${ident(schema, tables.find((t) => t.name === `${object}__${f.name}`)!.name)}`;
+        const rows = await tx.query(sql`SELECT * FROM ${child} d WHERE d.tenant_id = ${tenantId}
+          AND d.parent_id = ${id} AND (${naming(
+            sql`d`,
+            cols.map((c) => c.name),
+          )})`);
+        const had = out.fields;
+        for (const r of rows) also(await overwrite(def, child, cols, r, sql``));
+        if (out.fields > had) erased.push(f.name);
+      }
+
+      // The history loses the old values when they name the person or the record does no more.
+      // Of a table it holds counts only.
+      const was = top.flatMap((f) => [f.name, ...(f.renamed_from ? [f.renamed_from] : [])]);
+      const old = await tx.query<{ id: string; changes: Record<string, [unknown, unknown]> }>(sql`
+        SELECT a.id, a.changes FROM sd_core.audit a WHERE ${of} AND a.action <> 'erase'
+          AND jsonb_exists_any(a.changes, ${was}::text[]) ORDER BY a.at, a.id`);
+      const [named] = old.length
+        ? await tx.query(sql`SELECT 1 FROM sd_core.audit a, jsonb_each(a.changes) e
+            WHERE ${of} AND e.key = ANY(${was}::text[]) AND ${holds(sql`e.value::text`, words)}
+            LIMIT 1`)
+        : [];
+      if (old.length && (named || erased.length)) {
+        for (const a of old)
+          for (const f of top)
+            for (const key of [f.name, f.renamed_from ?? '']) {
+              const pair = a.changes[key] ?? [];
+              if (f.type === 'text') also(pair);
+              if (f.type === 'attachment')
+                for (const v of pair)
+                  // The file the record still has stays with it.
+                  for (const x of filesOf(v))
+                    if (hit || !filesOf(before[f.name]).some((y) => y.id === x.id))
+                      keys.push(fileKey({ tenantId }, object, x.id));
+            }
+        out.history += await count(
+          tx,
+          sql`UPDATE sd_core.audit SET changes = changes - ${was}::text[]
+            WHERE id = ANY(${old.map((a) => a.id)}::uuid[]) RETURNING id`,
+        );
+      }
+
+      const comments = await count(
+        tx,
+        sql`UPDATE sd_core.comments SET body = ${GONE}
+          WHERE ${of} AND ${holds(sql`body`, patterns)} RETURNING id`,
+      );
+      out.comments += comments;
+      const sent = await tx.query<{ outbox_id: string | null }>(sql`
+        UPDATE sd_core.sendings SET recipients = ARRAY[${GONE}], subject = ${GONE}, body = ${GONE},
+          status = CASE status WHEN 'queued' THEN 'failed' ELSE status END
+        WHERE ${of} AND (${holds(sql`array_to_string(recipients, ' ')`, patterns)}
+          OR ${holds(sql`subject`, patterns)} OR ${holds(sql`body`, patterns)})
+        RETURNING outbox_id`);
+      out.messages += sent.length;
+      out.notices += await count(
+        tx,
+        sql`DELETE FROM sd_core.notifications
+          WHERE ${of} AND ${holds(sql`title`, patterns)} RETURNING id`,
+      );
+      // Emails and webhook calls about the record. One that waits is not sent any more.
+      const boxes = sent.flatMap((s) => (s.outbox_id ? [s.outbox_id] : []));
+      await tx.query(sql`DELETE FROM sd_core.outbox WHERE id = ANY(${boxes}::uuid[])`);
+      out.notices += await count(
+        tx,
+        sql`DELETE FROM sd_core.outbox WHERE tenant_id = ${tenantId}
+          AND (strpos(coalesce(link, ''), ${id}) > 0 OR strpos(body, ${id}) > 0)
+          AND (${holds(sql`subject`, patterns)} OR ${holds(sql`body`, patterns)}
+            OR ${holds(sql`response`, patterns)}) RETURNING id`,
+      );
+      await proposals(
+        def,
+        sql`coalesce(p.record_id, p.result_id) = ${id}`,
+        hit ? personalKeys(def) : [],
+        patterns,
+      );
+
+      if (erased.length) {
+        out.records++;
+        // An open form must not write the name back; approvals given so far still count.
+        const [after] = await tx.query<Doc>(sql`UPDATE ${table} SET version = version + 1,
+          updated_at = now(), updated_by = ${userId} WHERE id = ${id} RETURNING *`);
+        await tx.query(sql`UPDATE sd_core.approvals SET version = ${after!.version}
+          WHERE ${of} AND version = ${before.version}`);
+        if (after!['deleted_at'] === null) {
+          await publishLive(tx, {
+            tenant: tenantId,
+            app,
+            object,
+            id,
+            kind: 'record',
+            action: 'update',
+            by: userId,
+            ...rowOf(def, [after, before]),
+          });
+          // Programs that follow the records have the name too: they learn that it went.
+          if (model.app.webhooks?.length) {
+            const record = await createRecordService(tx, model).get({ tenantId }, object, id);
+            await queueWebhooks(tx, model, {
+              tenantId,
+              object,
+              event: 'update',
+              id,
+              ...(record ? { record } : {}),
+            });
+          }
+        }
+      }
+      if (erased.length || named || comments || sent.length)
+        await writeAudit(tx, {
+          tenantId,
+          userId,
+          app,
+          object,
+          recordId: id,
+          action: 'erase',
+          changes: Object.fromEntries(erased.map((f) => [f, [null, null]])),
+        });
+    }
+    out.files = new Set(keys).size;
+    return out;
+  }
+
+  return {
+    /**
+     * Erases the person the words name from the picked records; with `preview` nothing is
+     * written and the numbers tell what would go.
+     */
+    async erase(
+      who: { tenantId: string; userId: string },
+      q: string,
+      picked: readonly PersonalRef[],
+      opts: { preview?: boolean } = {},
+    ): Promise<Erased> {
+      const keys: string[] = [];
+      let result: Erased | undefined;
+      try {
+        await db.transaction(async (tx) => {
+          result = await erase(tx, who, q, picked, keys);
+          if (opts.preview) throw new Preview();
+          await writeAudit(tx, {
+            tenantId: who.tenantId,
+            userId: who.userId,
+            app,
+            object: PERSONAL_AUDIT,
+            recordId: who.userId,
+            action: 'erase',
+            changes: { erased: [null, result.records] },
+          });
+        });
+      } catch (e) {
+        if (!(e instanceof Preview)) throw e;
+        return result!;
+      }
+      // After the commit, as in the trash: a file without a record is only waste.
+      if (files) for (const key of new Set(keys)) await files.delete(key);
+      return result!;
+    },
+  };
+}
+export type Eraser = ReturnType<typeof createEraser>;

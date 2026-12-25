@@ -239,10 +239,12 @@ export async function activityModels(
           ? [t('proposal.note', o.lang, { text: e.proposal.note })]
           : e.kind === 'create' || e.kind === 'amend'
             ? []
-            : Object.entries(e.changes ?? {}).map(
-                ([k, [a, b]]) =>
-                  `${nameOf(k)}: ${value(k, a, trails.get(e.id)?.[0])} → ${value(k, b, trails.get(e.id)?.[1])}`,
-              ),
+            : e.kind === 'erase'
+              ? Object.keys(e.changes ?? {}).map(nameOf)
+              : Object.entries(e.changes ?? {}).map(
+                  ([k, [a, b]]) =>
+                    `${nameOf(k)}: ${value(k, a, trails.get(e.id)?.[0])} → ${value(k, b, trails.get(e.id)?.[1])}`,
+                ),
     ...(e.body !== undefined ? { body: e.body } : {}),
     ...(e.kind === 'proposed' &&
     (e.proposal?.operation === 'comment' || e.proposal?.operation === 'send')

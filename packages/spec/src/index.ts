@@ -82,6 +82,7 @@ export {
   workflowSummary,
 } from './summary.js';
 export { didYouMean } from './util.js';
+export { personalFields, type PersonalField } from './personal.js';
 export { checkTranslations, textEntries, type TextEntry } from './i18n.js';
 export * from './approvals.js';
 export * from './transitions.js';

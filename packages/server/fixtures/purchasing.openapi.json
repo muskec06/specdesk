@@ -1444,6 +1444,71 @@
         }
       }
     },
+    "/_admin/personal/erase": {
+      "post": {
+        "operationId": "erase_personal",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Erase somebody from the picked records; without `again` tells what would go (admin role)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "q",
+                  "records"
+                ],
+                "properties": {
+                  "q": {
+                    "type": "string"
+                  },
+                  "records": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "again": {
+                    "type": "string",
+                    "description": "The words of `q` once more; cannot be undone"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/Unprocessable"
+          }
+        }
+      }
+    },
     "/_auth/account": {
       "get": {
         "operationId": "own_account",
@@ -14410,6 +14475,7 @@
               "transition",
               "amend",
               "approval",
+              "erase",
               "comment",
               "assigned",
               "assignment_done",
@@ -14805,7 +14871,8 @@
               "restore",
               "transition",
               "amend",
-              "approval"
+              "approval",
+              "erase"
             ]
           },
           "transition": {

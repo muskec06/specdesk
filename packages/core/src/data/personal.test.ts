@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { loadSpec, type SpecModel } from '@specdesk/spec';
+import { loadSpec, personalFields, type SpecModel } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPgDb } from '../db/pg.js';
 import { testDb } from '../db/testing.js';
@@ -7,7 +7,7 @@ import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/store.js';
 import { createPlatform } from '../platform/index.js';
 import { toPhysical } from '../schema/physical.js';
-import { createPersonalData, personalFields } from './personal.js';
+import { createPersonalData } from './personal.js';
 import { createRecordService, type Ctx } from './records.js';
 
 const spec = (): SpecModel => {

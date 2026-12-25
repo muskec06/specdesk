@@ -133,6 +133,29 @@ describe('personal data (faz-26/03a)', () => {
     expect(row!.changes).toEqual({ taken_out: [null, 2] });
   });
 
+  it('erases after the words were sent again', async () => {
+    const records = [
+      { object: 'contact', id: made['jonas'] },
+      { object: 'ticket', id: made['mail'] },
+    ];
+    const erase = (token: string, more = {}) =>
+      call('POST', '/_admin/personal/erase', tokens[token]!, { q: 'jonas', records, ...more });
+    expect((await erase('ann', { again: 'jonas' })).error).toBe('403 AU006');
+    expect((await erase('key', { again: 'jonas' })).error).toBe('403 AU014');
+    expect((await erase('olga', { again: 'jona' })).error).toBe('400 AP001');
+    const plan = await erase('olga');
+    expect(plan.data).toMatchObject({ records: 2, fields: 3 });
+    expect((await names('jonas'))['jonas']).toBe('record,history');
+    expect((await erase('eve', { again: 'jonas' })).data).toMatchObject({ records: 0 });
+    expect((await erase('olga', { again: 'jonas' })).data).toEqual(plan.data);
+    expect(Object.keys(await names('jonas')).sort()).toEqual(['gone', 'told', 'was']);
+    const { data } = await call('GET', `/contact/${made['jonas']}`, tokens['olga']!);
+    expect(data.name).toBe('[erased]');
+    const log = await call('GET', `/contact/${made['jonas']}/_timeline`, tokens['olga']!);
+    expect(log.data.map((e: { kind: string }) => e.kind)).toEqual(['erase', 'create']);
+    expect(JSON.stringify(log.data)).not.toContain('onas');
+  });
+
   it('is for signed-in admins, in their own organisation', async () => {
     expect((await find('jonas', tokens['ann'])).error).toBe('403 AU006');
     expect((await find('jonas', tokens['key'])).error).toBe('403 AU014');
@@ -143,7 +166,7 @@ describe('personal data (faz-26/03a)', () => {
     });
     const theirs = await call('POST', '/_admin/personal/take-out', tokens['eve']!, {
       q: 'jonas',
-      records: [{ object: 'contact', id: made['jonas'] }],
+      records: [{ object: 'ticket', id: made['told'] }],
     });
     expect(theirs.data.records).toEqual([]);
     expect((await find('jo')).error).toBe('400 AP001');

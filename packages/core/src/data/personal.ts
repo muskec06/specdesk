@@ -5,7 +5,7 @@
  * somebody and takes them out as one file. The search is wide on purpose (part of a word, deleted
  * records, history); a person picks which hits are the one who asked.
  */
-import type { Field, ObjectDef, SpecModel } from '@specdesk/spec';
+import { personalFields, type ObjectDef, type SpecModel } from '@specdesk/spec';
 import { ident, join, sql, type Sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
 import { writeAudit } from './audit.js';
@@ -20,26 +20,7 @@ export const PERSONAL_QUERY = { min: 3, max: 200 } as const;
 /** Hits shown and taken out at once. */
 export const PERSONAL_LIMIT = 200;
 
-export interface PersonalField {
-  field: string;
-  /** A field of the rows of this table field. */
-  row?: string;
-}
-
-/** The marked fields of an object; a mark on a table counts for its rows. */
-export function personalFields(def: ObjectDef): PersonalField[] {
-  const top = (f: Field): PersonalField[] =>
-    f.type === 'table'
-      ? (f.fields ?? [])
-          .filter((c) => f.personal || c.personal)
-          .map((c) => ({ field: f.name, row: c.name }))
-      : f.personal
-        ? [{ field: f.name }]
-        : [];
-  return def.fields.flatMap(top);
-}
-
-export type PersonalPlace = 'record' | 'history' | 'comments' | 'messages';
+export type PersonalPlace = 'record' | 'history' | 'comments' | 'messages' | 'proposals';
 
 export interface PersonalHit {
   object: string;
@@ -47,6 +28,8 @@ export interface PersonalHit {
   title: string;
   record_name: string;
   deleted: boolean;
+  /** The id is of a proposal that made no record (yet). */
+  proposal?: true;
   /** Where the words were found. */
   in: PersonalPlace[];
 }
@@ -62,27 +45,47 @@ export interface PersonalFound {
 export interface PersonalRef {
   object: string;
   id: string;
+  proposal?: boolean;
 }
+
+/** Both sides without the difference of i, ı, I and İ: AYDIN finds Aydın. */
+export const personalPattern = (q: string): string =>
+  `%${q
+    .trim()
+    .replace(/[İIı]/g, 'i')
+    .toLowerCase()
+    .replace(/[\\%_]/g, '\\$&')}%`;
+/** Whether a text holds one of the patterns. */
+export const holds = (text: Sql, patterns: readonly string[]): Sql =>
+  sql`coalesce(lower(translate(${text}, 'İIı', 'iii')) LIKE ANY(${[...patterns]}::text[]), false)`;
+
+/** Whether a proposal `p` holds one of the patterns in the keys, its own words or a message. */
+export const proposalHolds = (keys: readonly string[], patterns: readonly string[]): Sql =>
+  sql`(${holds(sql`p.reason`, patterns)} OR ${holds(sql`p.note`, patterns)}
+    OR EXISTS (SELECT 1 FROM jsonb_each(p."values") v WHERE
+      (v.key = ANY(${[...keys]}::text[]) OR p.operation IN ('comment', 'send'))
+      AND ${holds(sql`v.value::text`, patterns)}))`;
+
+/** Keys the history and proposals hold marked values under: today's names and the ones before. */
+export const personalKeys = (def: ObjectDef, tables = true): string[] => {
+  const names = new Set(personalFields(def).map((m) => m.field));
+  return def.fields
+    .filter((f) => names.has(f.name) && (tables || f.type !== 'table'))
+    .flatMap((f) => [f.name, ...(f.renamed_from ? [f.renamed_from] : [])]);
+};
 
 export function createPersonalData(db: Db, model: SpecModel) {
   const { schema, tables } = physicalOf(model);
   const app = model.app.name;
   const any = (parts: Sql[]) => join(parts, ' OR ');
-  // Both sides without the difference of i, ı, I and İ: AYDIN finds Aydın.
-  const pattern = (q: string) =>
-    `%${q
-      .trim()
-      .replace(/[İIı]/g, 'i')
-      .toLowerCase()
-      .replace(/[\\%_]/g, '\\$&')}%`;
   const childTable = (def: ObjectDef, field: string) =>
     ident(schema, tables.find((t) => t.name === `${def.name}__${field}`)!.name);
 
-  const accountsOf = (tenantId: string, like: string) =>
+  const accountsOf = (tenantId: string, like: string[]) =>
     db.query<{ id: string; email: string; full_name: string | null; created_at: string }>(sql`
       SELECT u.id, u.email, u.full_name, u.created_at FROM sd_core.users u
       JOIN sd_core.memberships m ON m.user_id = u.id AND m.tenant_id = ${tenantId}
-      WHERE NOT u.integration AND (lower(translate(u.email, 'İIı', 'iii')) LIKE ${like} OR lower(translate(u.full_name, 'İIı', 'iii')) LIKE ${like})
+      WHERE NOT u.integration AND (${holds(sql`u.email`, like)} OR ${holds(sql`u.full_name`, like)})
       ORDER BY u.email LIMIT 50`);
 
   return {
@@ -92,7 +95,7 @@ export function createPersonalData(db: Db, model: SpecModel) {
       .filter((x) => x.fields.length),
 
     async find(tenantId: string, q: string): Promise<PersonalFound> {
-      const like = pattern(q);
+      const like = [personalPattern(q)];
       const records: PersonalHit[] = [];
       let more = false;
       for (const def of model.objects) {
@@ -101,19 +104,17 @@ export function createPersonalData(db: Db, model: SpecModel) {
         const of = sql`tenant_id = ${tenantId} AND app = ${app} AND object = ${def.name}`;
         const own = marked
           .filter((m) => m.row === undefined)
-          .map((m) => sql`lower(translate(d.${ident(m.field)}::text, 'İIı', 'iii')) LIKE ${like}`);
+          .map((m) => holds(sql`d.${ident(m.field)}::text`, like));
         for (const name of new Set(marked.flatMap((m) => (m.row === undefined ? [] : [m.field]))))
           own.push(sql`EXISTS (SELECT 1 FROM ${childTable(def, name)} c
             WHERE c.tenant_id = d.tenant_id AND c.parent_id = d.id AND (${any(
               marked
                 .filter((m) => m.field === name && m.row !== undefined)
-                .map(
-                  (m) => sql`lower(translate(c.${ident(m.row!)}::text, 'İIı', 'iii')) LIKE ${like}`,
-                ),
+                .map((m) => holds(sql`c.${ident(m.row!)}::text`, like)),
             )}))`);
         const inRecord = own.length ? sql`(${any(own)})` : sql`false`;
         // Old values of the marked fields; other changes may name somebody by chance.
-        const keys = [...new Set(marked.map((m) => m.field))];
+        const keys = personalKeys(def);
         const rows = await db.query<
           Doc & {
             p_deleted: boolean;
@@ -121,20 +122,23 @@ export function createPersonalData(db: Db, model: SpecModel) {
             p_history: boolean;
             p_comments: boolean;
             p_messages: boolean;
+            p_proposals: boolean;
           }
         >(sql`
           SELECT * FROM (SELECT d.*, d.deleted_at IS NOT NULL AS p_deleted,
-            coalesce(${inRecord}, false) AS p_record,
+            ${inRecord} AS p_record,
             d.id IN (SELECT a.record_id FROM sd_core.audit a, jsonb_each(a.changes) e
-              WHERE ${of} AND e.key = ANY(${keys}::text[]) AND lower(translate(e.value::text, 'İIı', 'iii')) LIKE ${like})
+              WHERE ${of} AND e.key = ANY(${personalKeys(def, false)}::text[]) AND ${holds(sql`e.value::text`, like)})
               AS p_history,
             d.id IN (SELECT record_id FROM sd_core.comments
-              WHERE ${of} AND lower(translate(body, 'İIı', 'iii')) LIKE ${like}) AS p_comments,
+              WHERE ${of} AND ${holds(sql`body`, like)}) AS p_comments,
             d.id IN (SELECT record_id FROM sd_core.sendings
-              WHERE ${of} AND (lower(translate(array_to_string(recipients, ' '), 'İIı', 'iii')) LIKE ${like}
-                OR lower(translate(subject, 'İIı', 'iii')) LIKE ${like} OR lower(translate(body, 'İIı', 'iii')) LIKE ${like})) AS p_messages
+              WHERE ${of} AND (${holds(sql`array_to_string(recipients, ' ')`, like)}
+                OR ${holds(sql`subject`, like)} OR ${holds(sql`body`, like)})) AS p_messages,
+            d.id IN (SELECT coalesce(p.record_id, p.result_id) FROM sd_core.proposals p
+              WHERE ${of} AND ${proposalHolds(keys, like)}) AS p_proposals
             FROM ${table} d WHERE d.tenant_id = ${tenantId}) x
-          WHERE p_record OR p_history OR p_comments OR p_messages
+          WHERE p_record OR p_history OR p_comments OR p_messages OR p_proposals
           ORDER BY created_at DESC, id LIMIT ${PERSONAL_LIMIT + 1 - records.length}`);
         for (const r of rows) {
           if (records.length === PERSONAL_LIMIT) {
@@ -146,6 +150,7 @@ export function createPersonalData(db: Db, model: SpecModel) {
             ['history', r.p_history],
             ['comments', r.p_comments],
             ['messages', r.p_messages],
+            ['proposals', r.p_proposals],
           ];
           records.push({
             object: def.name,
@@ -154,6 +159,29 @@ export function createPersonalData(db: Db, model: SpecModel) {
             record_name: r.record_name,
             deleted: r.p_deleted,
             in: at.flatMap(([k, on]) => (on ? [k] : [])),
+          });
+        }
+        if (more) break;
+        // Proposed records that were never made.
+        const proposed = await db.query<{ id: string; values: Record<string, unknown> }>(sql`
+          SELECT p.id, p."values" FROM sd_core.proposals p
+          WHERE ${of} AND p.record_id IS NULL AND p.result_id IS NULL
+            AND ${proposalHolds(keys, like)}
+          ORDER BY p.created_at DESC, p.id LIMIT ${PERSONAL_LIMIT + 1 - records.length}`);
+        for (const p of proposed) {
+          if (records.length === PERSONAL_LIMIT) {
+            more = true;
+            break;
+          }
+          const title = def.title_field ? p.values[def.title_field] : undefined;
+          records.push({
+            object: def.name,
+            id: p.id,
+            title: typeof title === 'string' && title ? title : p.id,
+            record_name: '',
+            deleted: false,
+            proposal: true,
+            in: ['proposals'],
           });
         }
         if (more) break;
@@ -176,12 +204,21 @@ export function createPersonalData(db: Db, model: SpecModel) {
       q: string,
       picked: readonly PersonalRef[],
     ): Promise<Record<string, unknown>> {
-      const like = pattern(q);
+      const like = [personalPattern(q)];
       const { tenantId } = who;
       const records: Record<string, unknown>[] = [];
-      for (const { object, id } of picked) {
+      for (const { object, id, proposal } of picked) {
         const def = model.objects.find((o) => o.name === object);
         if (!def || !isUuid(id)) continue;
+        const proposals = (which: Sql) =>
+          db.query(sql`SELECT created_at, operation, status, "values", reason, note
+            FROM sd_core.proposals WHERE tenant_id = ${tenantId} AND app = ${app}
+              AND object = ${object} AND ${which} ORDER BY created_at, id`);
+        if (proposal) {
+          const found = await proposals(sql`id = ${id} AND result_id IS NULL`);
+          if (found.length) records.push({ object, proposals: found });
+          continue;
+        }
         const [row] = await db.query<{ doc: Record<string, unknown> }>(sql`
           SELECT to_jsonb(d) - 'tenant_id' AS doc FROM ${ident(schema, object)} d
           WHERE tenant_id = ${tenantId} AND id = ${id}`);
@@ -202,9 +239,10 @@ export function createPersonalData(db: Db, model: SpecModel) {
           history: await db.query(sql`SELECT at, action, changes FROM sd_core.audit
             WHERE ${of} ORDER BY at, id`),
           comments: await db.query(sql`SELECT created_at, body FROM sd_core.comments
-            WHERE ${of} AND lower(translate(body, 'İIı', 'iii')) LIKE ${like} ORDER BY created_at, id`),
+            WHERE ${of} AND ${holds(sql`body`, like)} ORDER BY created_at, id`),
           messages: await db.query(sql`SELECT created_at, recipients, subject, body, file_name
             FROM sd_core.sendings WHERE ${of} ORDER BY created_at, id`),
+          proposals: await proposals(sql`coalesce(record_id, result_id) = ${id}`),
         });
       }
       const accounts = await accountsOf(tenantId, like);

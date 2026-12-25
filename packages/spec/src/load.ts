@@ -52,6 +52,7 @@ import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 import { checkFieldRules } from './field-rules.js';
 import { checkTranslations } from './i18n.js';
+import { checkPersonalCopies } from './personal.js';
 import { COMPONENT_FILE, readComponents, type ComponentInfo } from './components.js';
 import { parseSize, validAccept } from './files.js';
 
@@ -266,6 +267,10 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
   const warnings = sortDiagnostics([
     ...views.unseen,
     ...(languages ? checkTranslations(files, languages) : []),
+    ...checkPersonalCopies(
+      model.objects,
+      (name) => objects.find((o) => o.def.object === name)?.src,
+    ),
   ]);
   return warnings.length ? { diagnostics, model, warnings } : { diagnostics, model };
 }

@@ -99,6 +99,27 @@ const en = {
   'personal.takeAccounts': 'Take out the accounts',
   'personal.taken':
     'The file was saved. Read it before you pass it on: a record can name others too. Files of the records are not in it.',
+  'personal.in.proposals': 'proposals',
+  'personal.erase': 'Erase {n}',
+  'personal.eraseTitle': 'Erase this person from {n} {n|record|records}?',
+  'personal.eraseText':
+    'This cannot be undone. Take the records out first if somebody still needs them.',
+  'personal.goes': 'What goes',
+  'personal.go.fields': '{n} {n|value|values} in {records} {records|record|records}',
+  'personal.go.history': 'old values in {n} history {n|entry|entries}',
+  'personal.go.comments': '{n} {n|comment|comments}',
+  'personal.go.messages': '{n} sent {n|email|emails}',
+  'personal.go.notices':
+    '{n} {n|notification or message|notifications and messages}, waiting ones are not sent',
+  'personal.go.proposals': '{n} {n|proposal|proposals}, open ones are turned down',
+  'personal.go.files': '{n} {n|file|files}',
+  'personal.go.nothing': 'Nothing in these records names the person.',
+  'personal.stays':
+    'What stays: the records with their other fields and amounts, texts in fields that are not marked, accounts (People), and backups made before.',
+  'personal.kept': 'Required links stay as well: {names}. Erase the linked record too.',
+  'personal.again': 'Type “{q}” to confirm',
+  'personal.eraseNow': 'Erase for good',
+  'personal.erased': 'Erased. Below is what the search still finds.',
 };
 
 export type AccountKey = keyof typeof en;
@@ -199,6 +220,25 @@ const tr: Record<AccountKey, string> = {
   'personal.takeAccounts': 'Hesapları dışarı al',
   'personal.taken':
     'Dosya kaydedildi. Vermeden önce okuyun: bir kayıtta başkalarının adı da geçebilir. Kayıtların dosyaları içinde değildir.',
+  'personal.in.proposals': 'öneriler',
+  'personal.erase': '{n} kayıttan sil',
+  'personal.eraseTitle': 'Bu kişi {n} kayıttan silinsin mi?',
+  'personal.eraseText': 'Bu işlem geri alınamaz. Kayıtlar birine hâlâ gerekliyse önce dışarı alın.',
+  'personal.goes': 'Silinecekler',
+  'personal.go.fields': '{records} kayıtta {n} değer',
+  'personal.go.history': '{n} geçmiş girdisindeki eski değerler',
+  'personal.go.comments': '{n} yorum',
+  'personal.go.messages': '{n} gönderilmiş e-posta',
+  'personal.go.notices': '{n} bildirim ve ileti; bekleyenler gönderilmez',
+  'personal.go.proposals': '{n} öneri; açık olanlar reddedilir',
+  'personal.go.files': '{n} dosya',
+  'personal.go.nothing': 'Bu kayıtlarda kişinin adı geçmiyor.',
+  'personal.stays':
+    'Kalacaklar: kayıtlar, diğer alanları ve tutarları, işaretlenmemiş alanlardaki metinler, hesaplar (Kişiler) ve önceden alınmış yedekler.',
+  'personal.kept': 'Zorunlu bağlantılar da kalır: {names}. Bağlı kaydı da silin.',
+  'personal.again': 'Onaylamak için “{q}” yazın',
+  'personal.eraseNow': 'Kalıcı olarak sil',
+  'personal.erased': 'Silindi. Aramanın hâlâ bulduğu kayıtlar aşağıda.',
 };
 
 export const ACCOUNT_MESSAGES: Record<Lang, Record<AccountKey, string>> = { en, tr };

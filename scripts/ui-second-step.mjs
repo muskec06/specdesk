@@ -56,7 +56,7 @@ async function codeOf(secret) {
 cli('db', 'apply', 'examples/helpdesk', '--pglite', db);
 const tenant = admin('create-tenant', 'Helpdesk').split(' ')[1];
 for (const [email, name, role] of [
-  ['olga@example.com', 'Olga Owner', 'admin'],
+  ['olga@example.com', 'Olga Owner', 'admin,lead'],
   ['ayse@example.com', 'Ayşe Demir', 'agent'],
 ]) {
   admin('create-user', email, '--name', name);
@@ -259,6 +259,34 @@ try {
     file.accounts.map((a) => a.email),
     ['ayse@example.com'],
   );
+
+  step('and erases it from a record');
+  await olga.evaluate(async () => {
+    const send = (url, body) =>
+      globalThis.fetch(`/api/v1${url}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const { data } = await (await send('/customer', { name: 'Weber Ltd' })).json();
+    const r = await send('/contact', {
+      name: 'Jonas Weber',
+      email: 'jonas@weber.test',
+      customer: data.id,
+    });
+    if (!r.ok) throw new Error(await r.text());
+  });
+  await olga.getByLabel('Name, email address or phone').fill('jonas');
+  await olga.keyboard.press('Enter');
+  await olga.getByRole('checkbox', { name: 'Jonas Weber' }).click();
+  await look(olga, 'personal-found');
+  await olga.getByRole('button', { name: 'Erase 1' }).click();
+  const ask = olga.getByRole('dialog');
+  await ask.getByText('2 values in 1 record').waitFor();
+  await ask.getByLabel('Type “jonas” to confirm').fill('jonas');
+  await look(olga, 'personal-erase');
+  await ask.getByRole('button', { name: 'Erase for good' }).click();
+  await olga.getByText('Nothing found.').waitFor();
   assert.deepEqual(errors, []);
   step('ok');
 } finally {

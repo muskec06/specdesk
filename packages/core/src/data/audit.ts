@@ -5,7 +5,7 @@ import type { Db, Row } from '../db/types.js';
 import { uuidv7 } from './uuid.js';
 
 export type AuditAction =
-  'insert' | 'update' | 'delete' | 'restore' | 'transition' | 'amend' | 'approval';
+  'insert' | 'update' | 'delete' | 'restore' | 'transition' | 'amend' | 'approval' | 'erase';
 
 /**
  * Field → [old, new]. Scalar fields carry their values; table fields carry row

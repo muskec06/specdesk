@@ -101,5 +101,30 @@ record and the accounts as one JSON file. Files are named in it, not included. R
 it on, as a record can name others too. The audit log notes who took out how many records, not about
 whom.
 
-API keys, and so agents, cannot search or take out personal data. Which fields are personal is the
+### Erase somebody
+
+**Erase** in the same place removes the person from the picked records. It first tells what will go and
+asks you to type the words again; it cannot be undone. What goes:
+
+- the marked fields of the record when one of them names the person, and of the rows that name them.
+  They become empty; a required field gets a value that fits: `[erased]`, an address at
+  `erased.invalid`, 1900-01-01, the first option, 0 or the nearest number allowed,
+- the old values of these fields in the history, and the files in marked attachment fields,
+- comments, sent emails and notifications of the record that hold the words or one of the erased
+  texts, emails and webhook calls about it (one still waiting is not sent), and what proposals held;
+  open proposals are turned down.
+
+What stays: the record with its number, amounts and other fields, texts in fields that are not marked,
+required links to other records (erase those records too), the account of the person (**People**),
+saved filters, and copies in other programs. Erasing works on closed and deleted records as well and
+runs no hooks. A webhook that listens to `update` gets the new state. The history shows who erased
+which fields, without the values.
+
+**Backups made before still hold the person.** After restoring one, erase the person again; decide how
+long you keep backups.
+
+`specdesk check` warns (SD052) when a computed or fetched field or the record name copies a marked
+field and is not marked itself.
+
+API keys, and so agents, cannot search, take out or erase personal data. Which fields are personal is the
 decision of whoever builds the app; specdesk gives no legal advice.

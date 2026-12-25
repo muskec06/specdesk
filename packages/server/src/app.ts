@@ -6,6 +6,7 @@ import {
   createPlatform,
   createSecondStep,
   createSessions,
+  createEraser,
   createPersonalData,
   createRateStore,
   createRecordService,
@@ -675,7 +676,12 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
         );
       if (opts.studio) studioRoutes(api, opts.studio);
       integrationRoutes(api, db, opts.demo !== undefined);
-      personalRoutes(api, createPersonalData(db, model), opts.demo !== undefined);
+      personalRoutes(
+        api,
+        createPersonalData(db, model),
+        createEraser(db, model, opts.files),
+        opts.demo !== undefined,
+      );
       organisationRoutes(api, createOrganisations(db), opts.demo !== undefined);
       const people = createPeople(db, {
         model,

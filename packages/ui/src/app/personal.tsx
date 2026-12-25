@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Personal data (faz-26/03a): an admin finds what names somebody and saves it as one file. */
+/** Personal data (faz-26/03): an admin finds what names somebody, saves it as one file and erases it. */
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import { Button } from '../components/button.js';
+import { Dialog } from '../components/overlays.js';
 import { Badge, ErrorState } from '../components/feedback.js';
 import { Checkbox, Input } from '../components/fields.js';
 import { t } from '../i18n-account.js';
-import { label } from '../i18n.js';
+import { label, t as uiText } from '../i18n.js';
 import { stepError } from '../model/account.js';
-import type { PersonalFound, PersonalHit } from '../model/source.js';
+import type { Erased, PersonalFound, PersonalHit, PersonalRef } from '../model/source.js';
 import { useApp } from './context.js';
+
+const refOf = (r: PersonalHit): PersonalRef => ({
+  object: r.object,
+  id: r.id,
+  ...(r.proposal ? { proposal: true } : {}),
+});
+const PARTS = ['history', 'comments', 'messages', 'notices', 'proposals', 'files'] as const;
 
 const keyOf = (r: PersonalHit) => `${r.object}/${r.id}`;
 
@@ -22,7 +30,10 @@ export function PersonalPage() {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [taken, setTaken] = useState(false);
+  const [done, setDone] = useState<'taken' | 'erased'>();
+  /** What erasing would do, while the dialog asks. */
+  const [plan, setPlan] = useState<Erased>();
+  const [again, setAgain] = useState('');
   const api = me.admin ? source.personal : undefined;
   const marked = useQuery({
     queryKey: ['personal-fields'],
@@ -39,7 +50,7 @@ export function PersonalPage() {
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
     setError(undefined);
-    setTaken(false);
+    setDone(undefined);
     try {
       await f();
     } catch (e) {
@@ -60,10 +71,7 @@ export function PersonalPage() {
   };
   const takeOut = () =>
     run(async () => {
-      const records = found!.records
-        .filter((r) => picked.has(keyOf(r)))
-        .map((r) => ({ object: r.object, id: r.id }));
-      const data = await api.takeOut(found!.q, records);
+      const data = await api.takeOut(found!.q, chosen());
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
       );
@@ -72,8 +80,25 @@ export function PersonalPage() {
       a.download = 'personal-data.json';
       a.click();
       URL.revokeObjectURL(url);
-      setTaken(true);
+      setDone('taken');
     });
+  const chosen = () => rows.filter((r) => picked.has(keyOf(r))).map(refOf);
+  const askErase = () =>
+    run(async () => {
+      setAgain('');
+      setPlan(await api.erase(found!.q, chosen()));
+    });
+  const erase = (e: FormEvent) => {
+    e.preventDefault();
+    if (again.trim() !== found!.q) return;
+    void run(async () => {
+      await api.erase(found!.q, chosen(), again.trim());
+      setPlan(undefined);
+      setFound({ q: found!.q, ...(await api.find(found!.q)) });
+      setPicked(new Set());
+      setDone('erased');
+    });
+  };
   const rows = found?.records ?? [];
   const nothing = found && !rows.length && !found.accounts.length;
 
@@ -106,9 +131,14 @@ export function PersonalPage() {
           {t('personal.find', lang)}
         </Button>
       </form>
-      {error ? <ErrorState lang={lang} lines={[error]} /> : null}
-      {nothing ? (
+      {error && !plan ? <ErrorState lang={lang} lines={[error]} /> : null}
+      {done === 'erased' ? (
         <p role="status" className="text-sm">
+          {t('personal.erased', lang)}
+        </p>
+      ) : null}
+      {nothing ? (
+        <p role={done ? undefined : 'status'} className="text-sm">
           {t('personal.nothing', lang)}
         </p>
       ) : null}
@@ -152,7 +182,7 @@ export function PersonalPage() {
                       }
                     />
                     <span className="min-w-0 flex-1">
-                      {r.deleted ? (
+                      {r.deleted || r.proposal ? (
                         r.title
                       ) : (
                         <Link to={`/${r.object}/${r.id}`} className="font-medium hover:underline">
@@ -174,13 +204,13 @@ export function PersonalPage() {
           </div>
         </>
       ) : null}
-      {taken ? (
+      {done === 'taken' ? (
         <p role="status" className="text-sm">
           {t('personal.taken', lang)}
         </p>
       ) : null}
       {found && !nothing ? (
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button
             loading={busy}
             disabled={!picked.size && !found.accounts.length}
@@ -190,8 +220,75 @@ export function PersonalPage() {
               ? t('personal.takeAccounts', lang)
               : t('personal.takeOut', lang, { n: picked.size })}
           </Button>
+          {rows.length ? (
+            <Button
+              variant="danger"
+              disabled={busy || !picked.size}
+              onClick={() => void askErase()}
+            >
+              {t('personal.erase', lang, { n: picked.size })}
+            </Button>
+          ) : null}
         </div>
       ) : null}
+      <Dialog
+        open={plan !== undefined}
+        onOpenChange={(o) => {
+          if (!o && !busy) setPlan(undefined);
+        }}
+        title={t('personal.eraseTitle', lang, { n: picked.size })}
+        description={t('personal.eraseText', lang)}
+        footer={
+          <>
+            <Button onClick={() => setPlan(undefined)} disabled={busy}>
+              {uiText('action.cancel', lang)}
+            </Button>
+            <Button
+              type="submit"
+              form={`${id}-erase`}
+              variant="danger"
+              loading={busy}
+              disabled={again.trim() !== found?.q}
+            >
+              {t('personal.eraseNow', lang)}
+            </Button>
+          </>
+        }
+      >
+        {plan ? (
+          <form id={`${id}-erase`} onSubmit={erase} className="flex flex-col gap-3 text-sm">
+            {error ? <ErrorState lang={lang} lines={[error]} /> : null}
+            <div>
+              <p className="font-medium">{t('personal.goes', lang)}</p>
+              <ul className="ml-4 list-disc">
+                {plan.fields ? (
+                  <li>
+                    {t('personal.go.fields', lang, { n: plan.fields, records: plan.records })}
+                  </li>
+                ) : null}
+                {PARTS.filter((k) => plan[k]).map((k) => (
+                  <li key={k}>{t(`personal.go.${k}`, lang, { n: plan[k] })}</li>
+                ))}
+                {!plan.fields && PARTS.every((k) => !plan[k]) ? (
+                  <li>{t('personal.go.nothing', lang)}</li>
+                ) : null}
+              </ul>
+            </div>
+            <p className="text-muted">{t('personal.stays', lang)}</p>
+            {plan.kept.length ? (
+              <p className="text-muted">
+                {t('personal.kept', lang, {
+                  names: plan.kept.map((k) => fieldName(k.object, k.field)).join(', '),
+                })}
+              </p>
+            ) : null}
+            <label className="flex flex-col gap-1">
+              {t('personal.again', lang, { q: found?.q ?? '' })}
+              <Input autoComplete="off" value={again} onChange={(e) => setAgain(e.target.value)} />
+            </label>
+          </form>
+        ) : null}
+      </Dialog>
     </section>
   );
 }

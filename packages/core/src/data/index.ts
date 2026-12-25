@@ -182,11 +182,10 @@ export {
   PERSONAL_LIMIT,
   PERSONAL_QUERY,
   createPersonalData,
-  personalFields,
   type PersonalData,
-  type PersonalField,
   type PersonalFound,
   type PersonalHit,
   type PersonalPlace,
   type PersonalRef,
 } from './personal.js';
+export { createEraser, type Erased, type Eraser } from './erase.js';

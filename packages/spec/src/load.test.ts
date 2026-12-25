@@ -530,6 +530,38 @@ describe('workflow', () => {
     expect(rw.diagnostics.map((d) => `${d.line} ${d.code}`)).toEqual(['3 WF006']);
   });
 
+  it('SD052 warns about copies of personal data that are not marked', () => {
+    const doc = (more: string) => `object: doc
+naming: 'D-{email}'
+fields:
+  person: {type: link, to: person}
+  email: {type: text, required: true, personal: true}
+  copy: {type: text, fetch: person.name${more}}
+  city: {type: text, fetch: person.city}
+  born: {type: date, personal: true}
+  adult: {type: bool, computed: 'born < today()'${more}}
+  rows: {type: table, fields: {fee: {type: int, personal: true}, two: {type: int, computed: 'fee * 2'${more}}}}
+`;
+    const check = (more: string) =>
+      loadSpec([
+        { path: 'app.yaml', text: 'app: x\n' },
+        {
+          path: 'objects/person.yaml',
+          text: 'object: person\nfields:\n  name: {type: text, personal: true}\n  city: {type: text}\n',
+        },
+        { path: 'objects/doc.yaml', text: doc(more) },
+      ]);
+    const r = check('');
+    expect(r.diagnostics).toEqual([]);
+    expect(r.warnings?.map((d) => `${d.line} ${d.code} ${d.message}`)).toEqual([
+      "2 SD052 the record name holds personal data ('email')",
+      "6 SD052 'copy' copies personal data ('person.name')",
+      "9 SD052 'adult' is computed from personal data ('born')",
+      "10 SD052 'two' is computed from personal data ('fee')",
+    ]);
+    expect(check(', personal: true').warnings).toHaveLength(1);
+  });
+
   it('SD051, SD047, WF008 and WF009 of reminders', () => {
     const doc = (reminders: string) =>
       loadSpec([

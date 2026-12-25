@@ -1347,6 +1347,23 @@ const AUTH_PATHS: Json = {
       responses: { '200': json({ type: 'object' }), ...ERRORS },
     },
   },
+  '/_admin/personal/erase': {
+    post: {
+      operationId: 'erase_personal',
+      tags: ['auth'],
+      summary:
+        'Erase somebody from the picked records; without `again` tells what would go (admin role)',
+      requestBody: bodyOf(
+        {
+          q: { type: 'string' },
+          records: { type: 'array', items: { type: 'object' } },
+          again: { type: 'string', description: 'The words of `q` once more; cannot be undone' },
+        },
+        ['q', 'records'],
+      ),
+      responses: { '200': json({ type: 'object' }), ...ERRORS },
+    },
+  },
   '/_auth/account': {
     get: {
       operationId: 'own_account',
@@ -2304,6 +2321,7 @@ export function toOpenApi(model: SpecModel): Json {
             'transition',
             'amend',
             'approval',
+            'erase',
             'comment',
             'assigned',
             'assignment_done',
@@ -2439,7 +2457,16 @@ export function toOpenApi(model: SpecModel): Json {
         user_id: { type: ['string', 'null'], format: 'uuid' },
         action: {
           type: 'string',
-          enum: ['insert', 'update', 'delete', 'restore', 'transition', 'amend', 'approval'],
+          enum: [
+            'insert',
+            'update',
+            'delete',
+            'restore',
+            'transition',
+            'amend',
+            'approval',
+            'erase',
+          ],
         },
         transition: { type: 'string', description: "workflow transition (action 'transition')" },
         changes: {

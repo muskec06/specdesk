@@ -144,6 +144,12 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has a main currency, set in app.yaml. Records may have their own (object key currency); sums then convert with the app's rates, without a hook.\nExample: 'currency: TRY'",
   },
+  SD052: {
+    title: 'personal data is copied to an unmarked field (warning)',
+    hint: 'personal: true on the copy as well',
+    explain:
+      'A field with `personal: true` is found, taken out and erased when somebody asks for it. A computed or fetched field that repeats it, or a record name built from it, is not: the name would stay there. Mark the copy too, or do not copy. This is a warning: the app still runs.\nExample: contact_email: { type: text, fetch: contact.email } -> contact_email: { type: text, fetch: contact.email, personal: true }',
+  },
   SD051: {
     title: 'reminder cannot work',
     hint: 'reminders: {<name>: {date: <date field>, before: <days> or after: <days>, notify: [{to, title}]}}',

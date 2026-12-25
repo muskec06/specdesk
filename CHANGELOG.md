@@ -381,7 +381,8 @@ Phase 25 (moving in):
 
 - **Personal data**: `personal: true` marks a field; an admin finds everything that names somebody
   (records, deleted ones, history, comments, sent emails, accounts) and saves the picked records as one
-  file (`/admin/personal`, `/_admin/personal/find`, `/_admin/personal/take-out`).
+  file (`/admin/personal`, `/_admin/personal/find`, `/_admin/personal/take-out`), or erases the person
+  from them for good (`/_admin/personal/erase`); `check` warns about unmarked copies (SD052).
 
 ## 0.2.0 — release candidate (not tagged yet)
 
@@ -460,6 +461,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 24 | Phase 25 (unreleased) | records sent by email |
 | 25 | Phase 26 (unreleased) | second step of the sign-in |
 | 26 | Phase 26 (unreleased) | sessions and sign-ins |
+| 27 | Phase 26 (unreleased) | erased personal data in the history |
 
 ## 0.1.0 — 2026-12-15
 

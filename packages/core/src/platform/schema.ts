@@ -63,11 +63,11 @@ ALTER TABLE sd_core.tokens ADD COLUMN IF NOT EXISTS agent boolean NOT NULL DEFAU
 ALTER TABLE sd_core.audit ADD COLUMN IF NOT EXISTS proposal_id uuid;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'audit_action_check'
-      AND pg_get_constraintdef(oid) LIKE '%approval%') THEN
+      AND pg_get_constraintdef(oid) LIKE '%erase%') THEN
     ALTER TABLE sd_core.audit DROP CONSTRAINT IF EXISTS audit_action_check;
     ALTER TABLE sd_core.audit ADD CONSTRAINT audit_action_check
       CHECK (action IN
-        ('insert', 'update', 'delete', 'restore', 'transition', 'amend', 'approval'));
+        ('insert', 'update', 'delete', 'restore', 'transition', 'amend', 'approval', 'erase'));
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS audit_record_idx ON sd_core.audit (tenant_id, app, object, record_id, at);
@@ -419,10 +419,10 @@ CREATE TABLE IF NOT EXISTS sd_core.recovery_codes (
  * 15: records that come back (faz-23/03); 16: corrected records (faz-23/05); 17: reminders sent (faz-24/02); 18: approvals (faz-24/03b); 19: stand-ins (faz-24/03c);
  * 20: calendar addresses (faz-24/05);
  * 21: imports (faz-25/02b); 22: files of report emails (faz-25/01b); 23: details of the organisation (faz-25/04); 24: records sent by email (faz-25/05); 25: second step of the sign-in (faz-26/01a);
- * 26: sessions and sign-ins (faz-26/02). Raise it with every change to
+ * 26: sessions and sign-ins (faz-26/02); 27: erased personal data in the history (faz-26/03b). Raise it with every change to
  * PLATFORM_DDL, add the version to CHANGELOG.md and keep migrate/upgrade.test.ts green.
  */
-export const PLATFORM_SCHEMA_VERSION = 26;
+export const PLATFORM_SCHEMA_VERSION = 27;
 
 /** A database written by a newer specdesk; this build must not touch it. */
 export class NewerDatabaseError extends Error {

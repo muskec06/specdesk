@@ -6,6 +6,7 @@ fields:
   full_name:
     {
       type: text,
+      personal: true,
       label: { en: Name, tr: Ad soyad },
       required: true,
       max_length: 140,
@@ -33,8 +34,8 @@ fields:
       max_length: 140,
       sample: [Account manager, Sales lead, Support engineer, Office manager, Logistics planner],
     }
-  email: { type: text, label: { en: Email, tr: E-posta }, format: email }
-  phone: { type: text, label: { en: Phone, tr: Telefon }, format: phone }
+  email: { type: text, personal: true, label: { en: Email, tr: E-posta }, format: email }
+  phone: { type: text, personal: true, label: { en: Phone, tr: Telefon }, format: phone }
   active: { type: bool, label: { en: Active, tr: Aktif }, default: true }
 hooks:
   before_save: normalize_email
