@@ -204,7 +204,7 @@ name adds a tab at `/<object>/views/<name>`:
 
 | Type | Shows |
 | --- | --- |
-| `list` | columns, sort, filter, page size |
+| `list` | columns, sort, filter, page size; `group_by` puts it in groups |
 | `form` | sections and tabs, show/require rules, related lists (records that link here, or with `match` those that share a link) |
 | `kanban` | cards grouped by a select field; `color_by` marks them by another one |
 | `calendar` | records on their dates; `show` lists what an entry says in place of its title |
@@ -215,7 +215,8 @@ name adds a tab at `/<object>/views/<name>`:
 | `print` | a print format, also as PDF |
 
 Views name fields of linked records by their path, over one or two links, without a copy on the record. That goes for
-columns of lists and trees, cards, entries of a calendar (`show`), groups of reports and of charts on pages, prints, and
+columns and groups of lists, columns of trees, fields of a form, cards, entries of a calendar (`show`), groups of reports
+and of charts on pages, prints, and
 `{session.course.name}` in the texts of emails:
 
 ```yaml
@@ -232,7 +233,24 @@ views:
 - A list is not sorted or filtered by them. Its file for Excel has them, and people may move or hide such a column.
 - They show what the linked record says now. For what must stay as it was, such as a price, or for text that a
   record keeps when it is closed, use `fetch`.
+- On a form they stand among the other fields, nobody types them, and they change as soon as another record is picked.
 - Measures and filters read the record's own fields only, so such a group leads to no list of its records.
+
+A list with `group_by` stands in groups, each under a heading with its number of records:
+
+```yaml
+views:
+  by_course: { type: list, columns: [record_name, attendee_name], group_by: session.course, sort: attendee_name }
+  by_month: { type: list, columns: [record_name, total], group_by: '-order_date:month' }
+```
+
+- It takes a choice, a link, yes or no, a text, a whole number, or a date with a unit (`day`, `week`, `month`, `quarter`,
+  `year`), of the record or over links. With `-` the last group comes first.
+- Choices stand in the order of the spec, links by the name of the record, and records without a value at the end.
+- `sort`, and the column a reader clicks, order the records inside a group.
+- The number counts all records of the group under the filters in use and the rights of the reader, also those on other
+  pages. A group that began on the page before says so.
+- The API has the same: `GET /api/v1/booking?_group=session.course` answers with `groups` beside the rows.
 
 A time line shows work with a start and an end:
 

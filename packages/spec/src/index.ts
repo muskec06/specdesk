@@ -60,7 +60,7 @@ export {
 } from './schema.js';
 export { COMPANY_TEXT, SEND_REF, SEND_TO_MAX } from './company-text.js';
 export { walkPath, type LinkedField } from './linked.js';
-export { farField, fillFar, nearOrFar, type FarField } from './far.js';
+export { farField, fillFar, nearOrFar, parseGroupBy, type FarField } from './far.js';
 export { copiesOver, liveCopies, type CopyGroup, type LiveCopy } from './copies.js';
 export { rollupsOf, rollupsOver, rollupText, type Rollup } from './rollup.js';
 export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';

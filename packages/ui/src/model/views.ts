@@ -26,6 +26,8 @@ import {
   brokenChecks,
   farField,
   fillFar,
+  parseGroupBy,
+  type DateUnit,
   nearOrFar,
   checkText,
   readsOf,
@@ -34,7 +36,14 @@ import {
 import { label, t, t as tr, type Lang } from '../i18n.js';
 import { matches, withDefaults } from './filters.js';
 import { stateBadge, tonesOf, type StateBadge, type StateTone } from './workflow.js';
-import { alignOf, formatValue, optionLabels, recordTitle, type FormatOptions } from './format.js';
+import {
+  alignOf,
+  formatValue,
+  optionLabels,
+  periodLabel,
+  recordTitle,
+  type FormatOptions,
+} from './format.js';
 import { widgetText } from './components.js';
 import {
   type ApiIssue,
@@ -161,6 +170,19 @@ export interface ListViewModel {
   draft?: boolean;
   /** Name of a configured list view other than the default `list`. */
   view?: string;
+  /** Headings over the rows (faz-29/03c). */
+  groups?: ListGroupModel[];
+}
+
+export interface ListGroupModel {
+  /** `Course: Fire`; `Course: (none)`. */
+  label: string;
+  /** All its records under these filters. */
+  count: number;
+  /** It began on the page before. */
+  goesOn?: true;
+  /** Index of its first row here. */
+  from: number;
 }
 
 const BULK_TYPES = new Set<Field['type']>(['select', 'bool', 'link', 'date']);
@@ -601,7 +623,8 @@ function listDef(
   model: SpecModel,
   object: string,
   name: string,
-): Partial<Pick<ListViewDef, 'columns' | 'sort' | 'filter' | 'page_size'>> | undefined {
+):
+  Partial<Pick<ListViewDef, 'columns' | 'sort' | 'filter' | 'page_size' | 'group_by'>> | undefined {
   const v = findView(model, object, name);
   return v?.type === 'list' || v?.type === 'master_detail' || v?.type === 'tree' ? v : undefined;
 }
@@ -642,6 +665,8 @@ export function listViews(model: SpecModel, object: string, lang: Lang): ViewTab
 export interface ListDraft {
   columns?: ViewColumn[];
   density?: 'comfortable' | 'compact';
+  /** Without the groups of the view: a few of its records elsewhere. */
+  flat?: true;
 }
 
 /** System columns a list may show besides the object's own fields (as core allows). */
@@ -836,6 +861,42 @@ export function fmtOf(
 }
 
 /** List screen data (D-042). */
+const listGroups = (
+  model: SpecModel,
+  def: ObjectDef,
+  by: string,
+  groups: NonNullable<ListPage['groups']>,
+  fmt: FormatOptions,
+  lang: Lang,
+): ListGroupModel[] => {
+  const g = parseGroupBy(by);
+  const f = fieldAt(model, def, g.field, lang);
+  let from = 0;
+  return groups.map((x) => {
+    const at = from;
+    from += x.rows;
+    return {
+      label: `${label(f.label, lang)}: ${groupText(f, x.key, g.by, fmt, lang)}`,
+      count: x.count,
+      from: at,
+      ...(x.at > 1 ? { goesOn: true as const } : {}),
+    };
+  });
+};
+
+/** The value of a group in words. */
+export function groupText(
+  f: Field,
+  key: string | null,
+  by: DateUnit | undefined,
+  fmt: FormatOptions,
+  lang: Lang,
+): string {
+  if (key === null) return t('dash.none', lang);
+  if (by) return periodLabel(key, by, lang);
+  return formatValue(f, f.type === 'bool' ? key === 'true' : key, fmt) || key;
+}
+
 export function listView(
   model: SpecModel,
   object: string,
@@ -918,7 +979,38 @@ export function listView(
     ...(density ? { density } : {}),
     ...(draft.columns || draft.density ? { draft: true } : {}),
     ...(view === 'list' ? {} : { view }),
+    ...(page.groups && v?.group_by
+      ? { groups: listGroups(model, def, v.group_by, page.groups, fmt, o.lang) }
+      : {}),
   };
+}
+
+const formDefOf = (model: SpecModel, object: string) => {
+  const v = findView(model, object, 'form');
+  return v?.type === 'form' ? v : undefined;
+};
+
+/** The fields behind links that the layout of the form names (faz-29/03c). */
+export const farOfForm = (model: SpecModel, object: string): string[] =>
+  (formDefOf(model, object)?.layout ?? []).flatMap((s) => s.fields.filter((n) => n.includes('.')));
+
+export interface FormFar {
+  /** The links as they were followed, and the values under their paths. */
+  doc: Record<string, unknown>;
+  titles: Map<string, string>;
+}
+
+/** Reads them for a form whose links have the values in `doc`. */
+export async function loadFormFar(
+  source: DataSource,
+  model: SpecModel,
+  object: string,
+  doc: Record<string, unknown>,
+): Promise<FormFar> {
+  const names = farOfForm(model, object);
+  const from = { id: '', record_name: '', version: 0, ...doc };
+  const { rows, titles } = await loadShown(source, model, objectDef(model, object), [from], names);
+  return { doc: rows[0]!, titles };
 }
 
 /** Form screen data; `doc` undefined = create mode; `values` = unsaved edits. */
@@ -940,6 +1032,8 @@ export function formView(
     approvals?: Map<string, GivenApprovals>;
     /** People the user may run a transition for, by its name (faz-24/03c). */
     behalf?: Map<string, NamedUser[]>;
+    /** What the layout names behind links (`loadFormFar`). */
+    far?: FormFar;
   } = {},
 ): FormViewModel {
   const def = objectDef(model, object);
@@ -1075,8 +1169,7 @@ export function formView(
     });
 
   // Form view (D-052): rules on the current values, then sections in layout order.
-  const fv = findView(model, object, 'form');
-  const formDef = fv?.type === 'form' ? fv : undefined;
+  const formDef = formDefOf(model, object);
   const vals: Record<string, unknown> = Object.fromEntries(fields.map((f) => [f.name, f.value]));
   const hidden = new Set<string>();
   const who = { userId: o.userId, now: o.now };
@@ -1087,6 +1180,30 @@ export function formView(
     if (r.require_if && matches(r.require_if, vals, def, who)) f.required = true;
   }
   const shown = fields.filter((f) => !hidden.has(f.name));
+  // Values behind links are only shown; those of a link that changed since are not its own.
+  for (const name of farOfForm(model, object)) {
+    const f = fieldAt(model, def, name, o.lang);
+    const first = name.split('.')[0]!;
+    const same = extra.far && extra.far.doc[first] === fields.find((x) => x.name === first)?.value;
+    const value = same ? extra.far!.doc[name] : undefined;
+    const c = cell(f, value, fmtOf(model, o, extra.far?.titles ?? new Map()), extra.far?.doc);
+    if (hidden.has(first)) continue;
+    shown.push({
+      name,
+      label: label(f.label, o.lang),
+      type: f.type,
+      required: false,
+      readonly: true,
+      computed: true,
+      value,
+      text: c.text,
+      ...(c.badges ? { badges: c.badges } : {}),
+      ...(c.tone ? { tone: c.tone } : {}),
+      ...(f.type === 'link' && f.to && typeof value === 'string'
+        ? { link: { object: f.to, ...(f.to === 'user' ? {} : { href: `/${f.to}/${value}` }) } }
+        : {}),
+    });
+  }
   let sections: FormSectionModel[] = [
     { kind: 'section', columns: 2, fields: shown.map((f) => f.name) },
   ];
@@ -1250,17 +1367,23 @@ export async function loadListView(
   // Saved filters are an extra: a list still shows when they cannot be read. With no
   // query a default view may set it, so they come first then (faz-16/03a).
   const filters = source.filters(object).catch((): SavedFilter[] => []);
+  const by = draft.flat ? undefined : listDef(model, object, view)?.group_by;
+  const ask = (q: string) =>
+    source.list(
+      object,
+      [listQuery(model, object, q, view), by && `_group=${by}`].filter(Boolean).join('&'),
+    );
   const [page, saved] = savedKey(query)
-    ? await Promise.all([source.list(object, listQuery(model, object, query, view)), filters])
-    : await filters.then(
-        async (s) =>
-          [
-            await source.list(object, listQuery(model, object, effectiveQuery(s, query), view)),
-            s,
-          ] as const,
-      );
+    ? await Promise.all([ask(query), filters])
+    : await filters.then(async (s) => [await ask(effectiveQuery(s, query)), s] as const);
   const cols = listColumns(model, object, view, draft.columns ? draft : appliedView(saved, query));
   const { rows, titles } = await loadShown(source, model, def, page.rows, cols);
+  const head = by === undefined ? undefined : fieldAt(model, def, parseGroupBy(by).field, o.lang);
+  if (head?.type === 'link' && head.to) {
+    const ids = new Set((page.groups ?? []).flatMap((g) => g.key ?? []));
+    for (const [k, v] of await loadTitles(source, model, new Map([[head.to, ids]])))
+      titles.set(k, v);
+  }
   return listView(model, object, query, { ...page, rows }, o, titles, view, saved, draft);
 }
 
@@ -1275,7 +1398,10 @@ export async function loadFormView(
 ): Promise<FormViewModel | undefined> {
   const data = await loadFormData(source, model, object, id, start, o.lang);
   if (!data) return undefined;
-  const vm = formView(model, object, data.doc, o, data);
+  const far = farOfForm(model, object).length
+    ? await loadFormFar(source, model, object, data.doc ?? data.prefill ?? {})
+    : undefined;
+  const vm = formView(model, object, data.doc, o, { ...data, ...(far ? { far } : {}) });
   if (data.doc) vm.related = await loadRelated(source, model, object, data.doc.id, o);
   if (data.doc && source.comments && objectDef(model, object).comments !== false)
     vm.comments = commentModels(await source.comments(object, data.doc.id), inZone(model, o));

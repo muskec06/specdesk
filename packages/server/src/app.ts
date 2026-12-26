@@ -1030,6 +1030,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           offset: q.offset ?? 0,
           ...(r.children ? { children: r.children } : {}),
           ...(r.loops?.length ? { loops: r.loops } : {}),
+          ...(r.groups ? { groups: r.groups } : {}),
         };
       };
       api.get<{ Params: { object: string } }>('/:object', async (req, reply) => {

@@ -63,7 +63,7 @@ export async function loadDeleted(
     },
   };
   const [vm, people] = await Promise.all([
-    loadListView(deleted, model, object, query, o),
+    loadListView(deleted, model, object, query, o, 'list', { flat: true }),
     source.members(true),
   ]);
   const fmt = fmtOf(model, o, new Map());

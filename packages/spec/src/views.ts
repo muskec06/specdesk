@@ -3,6 +3,7 @@
  * View files (D-052): `views/<object>.yaml` (`object:` + named `views:`) and `views/_app.yaml`
  * (`menu:`, `pages:`). Parsed with positions, checked against the objects, made canonical.
  */
+import { parseGroupBy } from './far.js';
 import { COMPANY_KEYS, COMPANY_TEXT, SEND_REF, SEND_TO_MAX } from './company-text.js';
 import {
   FILTER_OPS,
@@ -105,6 +106,7 @@ export const VIEW_SCHEMAS = {
     sort: query.optional(),
     filter: query.optional(),
     page_size: z.number().int().min(1).max(500).optional(),
+    group_by: z.string().optional(),
   }),
   form: z.strictObject({
     ...common,
@@ -742,10 +744,12 @@ function checkView(
       farRefs(src, [...at, 'columns'], v['columns'] as string[] | undefined, fields, objects);
       q('sort', 'sort');
       q('filter', 'filter');
+      if (v['group_by'] !== undefined)
+        listGroup(src, [...at, 'group_by'], v['group_by'] as string, fields, objects);
       return {
         ...base,
         type: v['type'],
-        ...copy(['columns', 'sort', 'filter', 'page_size']),
+        ...copy(['columns', 'sort', 'filter', 'page_size', 'group_by']),
       } as ViewDef;
     case 'tree': {
       const parent = fieldRef(src, [...at, 'parent'], v['parent'], fields, {
@@ -772,7 +776,7 @@ function checkView(
       const seen = new Set<string>();
       const layout = (v['layout'] as z.infer<typeof section>[] | undefined)?.map(
         (s, i): FormSection => {
-          fieldRefs(src, [...at, 'layout', i, 'fields'], s.fields, fields, seen);
+          farRefs(src, [...at, 'layout', i, 'fields'], s.fields, fields, objects, seen);
           const sec: FormSection = {
             kind: s.tab !== undefined ? 'tab' : 'section',
             columns: s.columns ?? 2,
@@ -956,6 +960,27 @@ export function farRef(
     return undefined;
   }
   return info;
+}
+
+/** What a list stands in groups by: one field, a date with its unit (faz-29/03c). */
+function listGroup(
+  src: SourceFile,
+  path: PathSeg[],
+  text: string,
+  fields: Map<string, FieldInfo>,
+  objects: ObjectFields,
+): void {
+  const { field, by } = parseGroupBy(text);
+  const info = farRef(src, path, field, fields, objects, {
+    types: ['select', 'link', 'bool', 'date', 'datetime', 'text', 'int'],
+    what: 'a list stands in groups by a single value',
+  });
+  if (!info) return;
+  const date = info.type === 'date' || info.type === 'datetime';
+  if (by !== undefined ? !date || !(DATE_UNITS as readonly string[]).includes(by) : date)
+    src.diag('VW003', path, date ? `'${text}' needs a unit` : `'${field}' is no date`, {
+      hint: date ? `${field}:month; units: ${DATE_UNITS.join(', ')}` : `group_by: ${field}`,
+    });
 }
 
 function farRefs(

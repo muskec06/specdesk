@@ -291,6 +291,13 @@ function listParams(o: ObjectDef): Json[] {
       description: 'me: only records with an open assignment of the caller',
       schema: { enum: ['me'] },
     },
+    {
+      name: '_group',
+      in: 'query',
+      description:
+        'In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]',
+      schema: { type: 'string' },
+    },
   ];
   for (const [name, kind] of fields) {
     const ops = FILTER_OPS.filter((x) => x !== 'eq' && x !== 'has').join(', ');
@@ -340,7 +347,7 @@ function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
           'group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text.',
         parameters: listParams(o).filter(
           (p) =>
-            !['sort', 'limit', 'offset', '_assigned'].includes(
+            !['sort', 'limit', 'offset', '_assigned', '_group'].includes(
               String((p as { name?: string }).name),
             ),
         ),

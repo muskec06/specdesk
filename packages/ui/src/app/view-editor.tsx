@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { humanize, parseMeasure } from '@specdesk/spec/browser';
+import { humanize, parseGroupBy, parseMeasure } from '@specdesk/spec/browser';
 import { cn } from '../cn.js';
 import { studioName } from '../model/studio-names.js';
 import { CARD, FieldNames, HEAD, RowButton, STACK, useFieldName } from './studio-parts.js';
@@ -252,6 +252,11 @@ export function ViewEditor({
                       settings={listSettings(d.text ?? '', current.name)}
                       columns={shown}
                       paged={current.type === 'list'}
+                      groups={[
+                        ...rows.map((r) => ({ name: r.name, type: r.type })),
+                        ...SYSTEM_DATES,
+                        ...far.map((f) => ({ name: f.ref, type: f.field.type })),
+                      ].filter((f) => GROUP_TYPES.includes(f.type))}
                       filterFields={condFields(rows, lang)}
                       onOps={d.add}
                     />
@@ -261,6 +266,7 @@ export function ViewEditor({
                         view={current.name}
                         layout={formLayout(d.text ?? '', current.name, lang)}
                         fields={fields}
+                        far={far.map((f) => f.ref)}
                         onOps={d.add}
                       />
                       <FormRules
@@ -351,6 +357,7 @@ function ListForm({
   settings,
   columns,
   paged,
+  groups,
   filterFields,
   onOps,
 }: {
@@ -360,11 +367,22 @@ function ListForm({
   columns: string[];
   /** Whether the view has a page size. */
   paged: boolean;
+  /** What the list can stand in groups by. */
+  groups: { name: string; type: string }[];
   /** What the filter can name. */
   filterFields: CondField[];
   onOps: (ops: ReturnType<typeof listOps>) => void;
 }) {
   const { lang } = useApp();
+  const group = parseGroupBy(settings.groupBy);
+  const unitOf = (f: string) =>
+    /^date/.test(groups.find((g) => g.name === f)?.type ?? '') ? 'month' : undefined;
+  const setGroup = (f: string, by?: string, desc?: boolean) =>
+    onOps(
+      listOps(view, settings, {
+        groupBy: f && `${desc ? '-' : ''}${f}${by ? `:${by}` : ''}`,
+      }),
+    );
   return (
     <div className="flex flex-col gap-3 text-sm">
       <FieldList
@@ -387,6 +405,42 @@ function ListForm({
           onChange={(filter) => onOps(listOps(view, settings, { filter }))}
         />
         {paged ? (
+          <FieldSelect
+            label={t('studio.groupBy', lang)}
+            value={group.field}
+            fields={groups.map((g) => g.name)}
+            optional
+            onChange={(f) => setGroup(f, unitOf(f), false)}
+          />
+        ) : null}
+        {paged && group.field ? (
+          <>
+            {group.by ? (
+              <label className={STACK}>
+                {t('studio.groupUnit', lang, { n: 1 })}
+                <NativeSelect
+                  value={group.by}
+                  onChange={(e) => setGroup(group.field, e.target.value, group.desc)}
+                  className="w-auto min-w-32"
+                >
+                  {UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {studioName('value', u, lang)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            ) : null}
+            <label className="flex items-center gap-2 self-end py-2">
+              <Checkbox
+                checked={!!group.desc}
+                onCheckedChange={(v) => setGroup(group.field, group.by, v === true)}
+              />
+              {t('studio.lastGroupFirst', lang)}
+            </label>
+          </>
+        ) : null}
+        {paged ? (
           <label className={STACK}>
             {t('studio.pageSize', lang)}
             <Input
@@ -401,16 +455,22 @@ function ListForm({
   );
 }
 
+/** What every record knows of itself, to group by. */
+const SYSTEM_DATES = ['created_at', 'updated_at'].map((name) => ({ name, type: 'datetime' }));
+
 /** Sections and tabs of a form view (Phase 7/04b). */
 function LayoutForm({
   view,
   layout,
   fields,
+  far,
   onOps,
 }: {
   view: string;
   layout: FormSection[] | undefined;
   fields: string[];
+  /** What can be shown of linked records. */
+  far: string[];
   onOps: (ops: PatchOp[] | string) => void;
 }) {
   const { lang } = useApp();
@@ -491,7 +551,7 @@ function LayoutForm({
               addLabel={`${name} ${t('studio.addFieldTo', lang)}`}
               addText={t('studio.addFieldTo', lang)}
               items={s.fields}
-              fields={fields.filter((f) => !placed.includes(f))}
+              fields={[...fields, ...far].filter((f) => !placed.includes(f))}
               onChange={(next) => edit({ fields: next })}
               extra={(f) =>
                 layout.length > 1 ? (

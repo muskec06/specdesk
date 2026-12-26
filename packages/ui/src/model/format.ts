@@ -4,6 +4,7 @@ import {
   formatSize,
   inAppCurrency,
   isFileRef,
+  type DateUnit,
   type Field,
   type ObjectDef,
 } from '@specdesk/spec/browser';
@@ -127,4 +128,23 @@ export function alignOf(field: Field): 'left' | 'right' {
   return field.type === 'int' || field.type === 'decimal' || field.type === 'money'
     ? 'right'
     : 'left';
+}
+
+/** The period that begins on the day `key`, as `Feb 2027`. */
+export function periodLabel(key: string, unit: DateUnit, lang: Lang): string {
+  const d = new Date(`${key}T00:00:00Z`);
+  const f = (o: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(LOCALES[lang], { timeZone: 'UTC', ...o }).format(d);
+  switch (unit) {
+    case 'year':
+      return String(d.getUTCFullYear());
+    case 'quarter':
+      return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}`;
+    case 'month':
+      return f({ month: 'short', year: 'numeric' });
+    case 'week':
+      return t('dash.week', lang, { day: f({ month: 'short', day: 'numeric', year: 'numeric' }) });
+    default:
+      return f({ month: 'short', day: 'numeric', year: 'numeric' });
+  }
 }

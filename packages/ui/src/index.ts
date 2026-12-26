@@ -40,7 +40,13 @@ export {
   type DialogProps,
   type MenuItem,
 } from './components/overlays.js';
-export { alignOf, formatValue, recordTitle, type FormatOptions } from './model/format.js';
+export {
+  alignOf,
+  formatValue,
+  periodLabel,
+  recordTitle,
+  type FormatOptions,
+} from './model/format.js';
 export {
   SourceError,
   createHttpSource,
@@ -103,7 +109,6 @@ export {
 export {
   addPeriods,
   loadDashboard,
-  periodLabel,
   periodStart,
   type BlockModel,
   type ChartModel,

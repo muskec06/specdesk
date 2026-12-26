@@ -19,6 +19,8 @@ export interface RecordCardsProps<R extends CardRow> {
   value?: (row: R, column: Column, cell: Cell) => ReactNode;
   /** Before the card's text, above its link: the selection checkbox. */
   lead?: (row: R) => ReactNode;
+  /** Over the card at an index: the heading of the group that begins there. */
+  heading?: (index: number) => ReactNode;
   className?: string;
 }
 
@@ -33,11 +35,13 @@ export function RecordCards<R extends CardRow>({
   label,
   value,
   lead,
+  heading,
   className,
 }: RecordCardsProps<R>) {
   return (
     <ul aria-label={label} className={cn('flex flex-col divide-y divide-border', className)}>
-      {rows.map((r) => {
+      {rows.flatMap((r, i) => {
+        const head = heading?.(i);
         const cells = columns
           .map((column, i) => ({ column, cell: r.cells[i]! }))
           .slice(1)
@@ -48,7 +52,17 @@ export function RecordCards<R extends CardRow>({
             (x.column.type === 'text' || x.column.type === 'link') && x.column.align !== 'right',
         );
         const rest = cells.filter((x) => x !== line && !badge(x));
-        return (
+        return [
+          ...(head
+            ? [
+                <li
+                  key={`group-${r.id}`}
+                  className="-mx-3 bg-surface-2 px-3 py-2 text-sm font-semibold"
+                >
+                  {head}
+                </li>,
+              ]
+            : []),
           <li key={r.id} className="relative flex gap-3 py-3">
             {lead ? <div className="relative z-10 pt-0.5">{lead(r)}</div> : null}
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
@@ -85,8 +99,8 @@ export function RecordCards<R extends CardRow>({
                 </dl>
               ) : null}
             </div>
-          </li>
-        );
+          </li>,
+        ];
       })}
     </ul>
   );

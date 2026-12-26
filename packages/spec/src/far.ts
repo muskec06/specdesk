@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Fields of linked records in views and forms, by path: `course.name`, `session.course.name` (D-285). */
 import { walkPath } from './linked.js';
-import type { Field, ObjectDef } from './model.js';
+import type { DateUnit, Field, ObjectDef } from './model.js';
 import { optionTones } from './tone.js';
 
 export interface FarField {
@@ -65,6 +65,16 @@ export const nearOrFar = (
   path: string,
 ): Field | undefined =>
   def.fields.find((f) => f.name === path) ?? farField(objects, def, path)?.field;
+
+/** `-starts_at:month` in its parts: the field, the unit of a date, and the last group first. */
+export function parseGroupBy(text: string): { field: string; by?: DateUnit; desc?: true } {
+  const [name = '', by] = text.replace(/^-/, '').split(':');
+  return {
+    field: name,
+    ...(by === undefined ? {} : { by: by as DateUnit }),
+    ...(text.startsWith('-') ? { desc: true } : {}),
+  };
+}
 
 type Doc = Readonly<Record<string, unknown>>;
 

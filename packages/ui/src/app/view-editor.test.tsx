@@ -62,6 +62,7 @@ describe('view editor model', () => {
       sort: [{ field: 'item_code', desc: false }],
       filter: '',
       pageSize: '',
+      groupBy: '',
     });
     expect(objectViews('views: [', 'en').error).toBeTruthy();
     expect(viewRoute('item', 'list')).toBe('/item');
@@ -550,6 +551,26 @@ describe('view editor screen', () => {
     const text = files['views/item.yaml'];
     expect(text).toMatch(/card: \[ ?item_name, default_supplier\.supplier_name ?\]/);
     expect(text).toMatch(/show: ?\[? ?-?\s*default_supplier\.supplier_name/);
+  });
+
+  it('puts a list in groups, and shows what is behind a link on the form (faz-29/03c)', async () => {
+    const files = { 'views/item.yaml': viewsYaml, 'objects/item.yaml': itemYaml };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    const box = (name: string | RegExp) => within(views).findByRole('combobox', { name });
+    await userEvent.selectOptions(await box('Group by'), 'created_at');
+    expect(await box('Date unit of group 1')).toHaveProperty('value', 'month');
+    await userEvent.click(within(views).getByRole('checkbox', { name: 'Last group first' }));
+    await userEvent.selectOptions(await box('Group by'), 'Default supplier › Name');
+    await userEvent.click(within(views).getByRole('tab', { name: /^Form/ }));
+    await userEvent.selectOptions(await box('Section 1 Add field…'), 'Default supplier › Name');
+    await waitFor(() =>
+      expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    expect(files['views/item.yaml']).toContain('group_by: default_supplier.supplier_name');
+    expect(files['views/item.yaml'].match(/default_supplier\.supplier_name/g)).toHaveLength(2);
   });
 
   it('writes a measure from its parts', () => {

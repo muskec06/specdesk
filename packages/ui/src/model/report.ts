@@ -15,7 +15,8 @@ import {
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue, measured, percentText } from './format.js';
-import { addPeriods, COUNT_FIELD, periodLabel, type ChartModel } from './dashboard.js';
+import { addPeriods, COUNT_FIELD, type ChartModel } from './dashboard.js';
+import { periodLabel } from './format.js';
 import type { DataSource } from './source.js';
 import {
   fieldOf,

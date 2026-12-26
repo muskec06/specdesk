@@ -43,6 +43,9 @@ Phase 29 (values that stay right):
   calendars in their entries (new: `show`), emails in their texts and addresses. Reports and charts on pages group by
   it or by `session.starts_at:month`, prints show such fields, and a public form offers `show: [course.name, starts_at]`, without copies. Everybody sees only what they may read of
   the linked records ([Views](docs/site/concepts.md#views)).
+- Lists in groups: `group_by: session.course` or `-order_date:month` puts headings with the number of records into a
+  list, also on a phone and over pages; in the API `_group=…`. A form's layout may name `session.course.name`: shown,
+  and new as soon as another session is picked.
 - Fixed: a list, report or print with a link to an object that the reader's role may not read did not open. It opens
   now, without the name.
 - The studio makes and changes rules, with the number of records that break a rule before it is saved.

@@ -27,7 +27,10 @@ import { rememberRecord } from '../model/recent.js';
 import { SourceError, type ApiIssue, type DocLike } from '../model/source.js';
 import {
   formView,
+  farOfForm,
+  fieldAt,
   loadFormData,
+  loadFormFar,
   loadRelated,
   formStart,
   type FormField,
@@ -362,6 +365,19 @@ export function FormPage({
   }, [dirty]);
 
   const doc = data.data?.doc;
+  /** What the layout shows behind links, new when another record is picked. */
+  const names = farOfForm(model, object);
+  const links = Object.fromEntries(
+    names.map((n) => {
+      const link = n.split('.')[0]!;
+      return [link, values[link] ?? (link in values ? null : (doc ?? data.data?.prefill)?.[link])];
+    }),
+  );
+  const far = useQuery({
+    queryKey: ['form', object, id ?? '', 'far', links],
+    queryFn: () => loadFormFar(source, model, object, links),
+    enabled: names.length > 0 && data.data != null,
+  }).data;
   const vm = data.data
     ? formView(
         model,
@@ -373,6 +389,7 @@ export function FormPage({
           issues,
           edit: !!id && editing === id,
           ...data.data,
+          ...(far ? { far } : {}),
           titles: new Map([...data.data.titles, ...picked]),
         },
       )
@@ -381,7 +398,8 @@ export function FormPage({
   useEffect(() => {
     if (id && recentTitle) rememberRecord(me.user.id, { object, id, title: recentTitle });
   }, [me.user.id, object, id, recentTitle]);
-  const defOf = (name: string) => def.fields.find((x) => x.name === name)!;
+  const defOf = (name: string) =>
+    def.fields.find((x) => x.name === name) ?? fieldAt(model, def, name, lang);
   const apiValue = (name: string, v: unknown) => {
     const fd = defOf(name);
     return fd.type === 'table' ? rowsToApi(fd, v) : toApi(fd.type, v);

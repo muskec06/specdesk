@@ -2,6 +2,7 @@
 /** Node-only entry (`@specdesk/ui/node`): never imported by the browser bundle. */
 export { createRecordSource } from './record-source.js';
 export { loadRepeats } from '../model/repeats.js';
+export { periodLabel } from '../model/format.js';
 export { loadDeleted } from '../model/trash.js';
 export { loadWork, type WorkViewModel } from '../model/work.js';
 export { loadProposals, type ProposalsViewModel } from '../model/proposals.js';
@@ -9,7 +10,6 @@ export { loadSearch, type SearchViewModel } from '../model/search.js';
 export {
   addPeriods,
   loadDashboard,
-  periodLabel,
   periodStart,
   type BlockModel,
   type ChartModel,

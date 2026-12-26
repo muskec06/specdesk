@@ -27,6 +27,8 @@ import {
   mayReadField,
   mayWriteField,
   modelFor,
+  nearOrFar,
+  systemFilterFields,
   localDate,
   EMAIL_ON_CREATE,
 } from '@specdesk/spec';
@@ -131,6 +133,19 @@ export interface ListResult {
   children?: Record<string, number>;
   /** Of the top of a tree: the rows that stand under themselves (data from before the tree). */
   loops?: string[];
+  /** The groups the rows stand in, in order (`_group`). */
+  groups?: ListGroup[];
+}
+
+export interface ListGroup {
+  /** Its value: an id for a link, the first day of a period; null: without one. */
+  key: string | null;
+  /** All its records, also those on other pages. */
+  count: number;
+  /** Which of them the first one here is, from 1. */
+  at: number;
+  /** How many stand here. */
+  rows: number;
 }
 
 export interface RecordService {
@@ -1506,6 +1521,66 @@ export function createRecordService(
     return doc;
   }
 
+  /** `session.course.name` (D-285): read from the linked records, as far as the caller may. */
+  const farOf = (ctx: Ctx, def: ObjectDef, paths: string[], objects: readonly ObjectDef[]) =>
+    joinFar(paths, def, {
+      objects,
+      tableOf: (to) => info(to).table,
+      ref,
+      tenant: ctx.tenantId,
+      scope: (to, colOf) => {
+        const t = info(to);
+        return rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId }, colOf);
+      },
+    });
+
+  /** The rows of a list by group (faz-29/03c): choices in their order, links by their name. */
+  function groupedList(
+    ctx: Ctx,
+    o: ObjectInfo,
+    def: ObjectDef,
+    g: NonNullable<ListQuery['group']>,
+    where: Sql[],
+    order: Sql[],
+  ): Sql {
+    const refuse = (why: string) => new DataError(`${o.def.name}.${g.field}`, 'DA005', why);
+    const { objects } = modelFor(model, ctx.roles);
+    const f = (nearOrFar(objects, def, g.field) ?? systemFilterFields(def)[g.field]) as
+      Field | undefined;
+    const date = f?.type === 'date' || f?.type === 'datetime';
+    if (!f || !['select', 'link', 'bool', 'text', 'int', 'date', 'datetime'].includes(f.type))
+      throw refuse(`cannot group by '${g.field}'`);
+    if (date !== (g.by !== undefined))
+      throw refuse(date ? `'${g.field}' needs a unit, as :month` : `'${g.field}' is no date`);
+    const target = objects.find((x) => f.type === 'link' && x.name === f.to);
+    const title = target && `${g.field}.${target.title_field ?? 'record_name'}`;
+    const named = objects.map((x) => ({
+      ...x,
+      fields: [...x.fields, { name: 'record_name', type: 'text' } as Field],
+    }));
+    const far = farOf(ctx, def, title ? [g.field, title] : [g.field], named);
+    const at = far.fields.get(g.field) ?? {
+      col: sql`${ident('sd_p', g.field)}`,
+      type: o.table.columns.find((c) => c.name === g.field)?.type ?? 'text',
+    };
+    const key = groupKey(at.col, at.type, g.by, o.def.timezone);
+    const rank = title
+      ? (far.fields.get(title)?.col ?? at.col)
+      : g.by
+        ? key
+        : f.type === 'select'
+          ? optionRank(f, at.col)
+          : at.col;
+    const dir = unsafeRaw(g.desc ? 'DESC' : 'ASC');
+    // The order inside a group is that of the list; its place is counted before the joins.
+    return sql`SELECT *, row_number() OVER (PARTITION BY sd_key ORDER BY sd_n) AS sd_at,
+        count(*) OVER (PARTITION BY sd_key) AS sd_of
+      FROM (SELECT sd_p.*, ${key} AS sd_key, ${rank} AS sd_rank
+        FROM (SELECT *, row_number() OVER (ORDER BY ${join(order)}) AS sd_n
+          FROM ${ref(o.table)} WHERE ${join(where, ' AND ')}) sd_p ${join(far.joins, ' ')}) sd_g
+      ORDER BY sd_rank ${dir} NULLS LAST, sd_key NULLS LAST, sd_n`;
+  }
+
   return {
     async insert(ctx, object, input, opts = {}) {
       const o = info(object);
@@ -2003,12 +2078,14 @@ export function createRecordService(
       const offset = Math.max(0, Math.trunc(query.offset ?? 0));
       // Page and count run as two queries in parallel: a count window over the page
       // query forces a full scan and sort before LIMIT applies (faz-9/07).
+      const page = query.group
+        ? groupedList(ctx, o, def, query.group, where, order)
+        : sql`SELECT * FROM ${ref(o.table)}
+            WHERE ${join(where, ' AND ')}
+            ORDER BY ${join(order)}`;
       const [rows, counted] = await guard(o.table, object, () =>
         Promise.all([
-          db.query(sql`SELECT * FROM ${ref(o.table)}
-            WHERE ${join(where, ' AND ')}
-            ORDER BY ${join(order)}
-            LIMIT ${limit} OFFSET ${offset}`),
+          db.query(sql`${page} LIMIT ${limit} OFFSET ${offset}`),
           db.query(
             sql`SELECT count(*)::int8 AS n FROM ${ref(o.table)} WHERE ${join(where, ' AND ')}`,
           ),
@@ -2019,7 +2096,19 @@ export function createRecordService(
       // A delete is the last write of a deleted record: who changed it last deleted it.
       const when = (r: Row): Row =>
         query.deleted ? { deleted_at: r['deleted_at'], deleted_by: r['updated_by'] } : {};
-      const out = { rows: rows.map((r) => shown({ ...visible(r), ...when(r) } as Doc)), total };
+      const groups: ListGroup[] = [];
+      if (query.group)
+        for (const r of rows) {
+          const key = (r['sd_key'] as string | null) ?? null;
+          const last = groups.at(-1);
+          if (last?.key === key) last.rows++;
+          else groups.push({ key, count: Number(r['sd_of']), at: Number(r['sd_at']), rows: 1 });
+        }
+      const out: ListResult = {
+        rows: rows.map((r) => shown({ ...visible(r, GROUP_COLUMNS), ...when(r) } as Doc)),
+        total,
+        ...(query.group ? { groups } : {}),
+      };
       if (!query.tree) return out;
       const up = ident(query.tree.field);
       const below = await db.query<{ id: string; n: number }>(
@@ -2068,20 +2157,11 @@ export function createRecordService(
         ]),
         ...(query.where ?? []).map((c) => c.field),
       ];
-      // `session.course.name` (D-285): read from the linked records, as far as they may be read.
-      const far = joinFar(
-        groups.flatMap((g) => (g.sides ? [] : [g.field])),
+      const far = farOf(
+        ctx,
         def,
-        {
-          objects: modelFor(model, ctx.roles).objects,
-          tableOf: (to) => info(to).table,
-          ref,
-          tenant: ctx.tenantId,
-          scope: (to, colOf) => {
-            const t = info(to);
-            return rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId }, colOf);
-          },
-        },
+        groups.flatMap((g) => (g.sides ? [] : [g.field])),
+        modelFor(model, ctx.roles).objects,
       );
       const dotted = named.filter((f) => f.includes('.') && !far.fields.has(f));
       const childName = dotted[0]?.split('.')[0];
@@ -2200,14 +2280,12 @@ export function createRecordService(
         const away = far.fields.get(g.field);
         if (!away && !known(g.field))
           throw new DataError(`${object}.${g.field}`, 'DA005', `cannot group by '${g.field}'`);
-        const value = away?.col ?? col(g.field);
-        return g.by
-          ? sql`to_char(date_trunc(${g.by}, ${
-              (away?.type ?? colType(g.field)).startsWith('timestamp')
-                ? sql`${value} AT TIME ZONE ${o.def.timezone ?? 'UTC'}`
-                : sql`${value}::timestamp`
-            }), 'YYYY-MM-DD')`
-          : sql`${value}::text`;
+        return groupKey(
+          away?.col ?? col(g.field),
+          away?.type ?? colType(g.field),
+          g.by,
+          o.def.timezone,
+        );
       });
       const near = childTable
         ? sql`${ref(childTable)} sd_c JOIN ${ref(o.table)} sd_p ON sd_c.parent_id = sd_p.id`
@@ -2281,6 +2359,17 @@ export function createRecordService(
     },
   };
 }
+
+/** What a list in groups adds to its rows. */
+const GROUP_COLUMNS = ['sd_n', 'sd_key', 'sd_rank', 'sd_at', 'sd_of'];
+
+/** The value of a group as text; a period is its first day on the clock of the app. */
+const groupKey = (value: Sql, type: string, by?: string, zone = 'UTC'): Sql =>
+  by
+    ? sql`to_char(date_trunc(${by}, ${
+        type.startsWith('timestamp') ? sql`${value} AT TIME ZONE ${zone}` : sql`${value}::timestamp`
+      }), 'YYYY-MM-DD')`
+    : sql`${value}::text`;
 
 /**
  * What a select sorts by (D-214): the place of its value among the options as written, so that

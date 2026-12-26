@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Which fields a caller may read and write (`read`/`write` roles of a field, D-196). */
 import { readsOf } from './checks.js';
+import { parseGroupBy } from './far.js';
 import { filterTerms } from './filter.js';
 import { parseMeasure, parseSides } from './measure.js';
 import type { Block, Field, MenuGroup, ObjectDef, SpecModel, ViewDef } from './model.js';
@@ -98,8 +99,13 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
     const n = names(v.object);
     switch (v.type) {
       case 'list':
-      case 'master_detail':
-        return n.noFilter(v.filter) ? undefined : reduce(v.object, v, ['columns']);
+      case 'master_detail': {
+        if (n.noFilter(v.filter)) return undefined;
+        const out = reduce(v.object, v, ['columns']);
+        if (out.type === 'list' && out.group_by && n.no(parseGroupBy(out.group_by).field))
+          delete out.group_by;
+        return out;
+      }
       case 'tree':
         return n.no(v.parent) || n.noFilter(v.filter)
           ? undefined

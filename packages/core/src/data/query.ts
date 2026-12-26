@@ -2,6 +2,8 @@
 import {
   FILTER_OPS,
   LIST_PARAMS,
+  parseGroupBy,
+  type DateUnit,
   systemFilterFields,
   didYouMean,
   filterField,
@@ -62,6 +64,8 @@ export interface ListQuery {
    * those that stand at the top: no parent, or one that this query does not show.
    */
   tree?: { field: string; under?: string };
+  /** In groups, each with its number of records (`_group=-starts_at:month`, faz-29/03c). */
+  group?: { field: string; by?: DateUnit; desc?: true };
 }
 
 export const LIST_LIMIT = { default: 50, max: 500 } as const;
@@ -112,7 +116,7 @@ export function queryableFields(object: ObjectDef): Map<string, ValueKind> {
 
 /**
  * Parses query string parameters (D-031): `field=v`, `field[op]=v`, `sort=-a,b`,
- * `limit`, `offset`, `_assigned=me`. `ctx` gives `$user` and `$now` their values (D-194).
+ * `limit`, `offset`, `_assigned=me`, `_group=status`. `ctx` gives `$user` and `$now` their values (D-194).
  * Returns the query, or every issue found.
  */
 export function parseQuery(
@@ -162,6 +166,19 @@ export function parseQuery(
     if (key === '_assigned') {
       if (raw === 'me') query.assignedToMe = true;
       else issue(key, 'QL004', `'${raw}' is not valid for _assigned`, 'use _assigned=me');
+      continue;
+    }
+    if (key === '_group') {
+      const g = parseGroupBy(raw);
+      if (/^-?[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,2}(:(day|week|month|quarter|year))?$/.test(raw))
+        query.group = g;
+      else
+        issue(
+          key,
+          'QL004',
+          `'${raw}' is not valid for _group`,
+          'use a field, or a date as due:month',
+        );
       continue;
     }
     if (RESERVED_PARAMS.has(key)) {

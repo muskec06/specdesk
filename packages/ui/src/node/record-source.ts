@@ -77,6 +77,7 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
         offset: q.offset ?? 0,
         ...(r.children ? { children: r.children } : {}),
         ...(r.loops?.length ? { loops: r.loops } : {}),
+        ...(r.groups ? { groups: r.groups } : {}),
       };
     });
   return {

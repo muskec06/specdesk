@@ -149,7 +149,7 @@ const EDITED = new Set([
   'block.section.blocks',
   ...under('block.tabs', ['label', 'blocks']),
   ...Object.keys(VIEW_SCHEMAS).flatMap((k) => under(`view.${k}`, ['type', 'label'])),
-  ...under('view.list', ['columns', 'sort', 'filter', 'page_size']),
+  ...under('view.list', ['columns', 'sort', 'filter', 'page_size', 'group_by']),
   ...under('view.form', ['layout', 'rules', 'related']),
   ...under('view.form.rules', ['show_if', 'require_if']),
   ...under('view.form.related', ['object', 'link_field', 'match', 'columns', 'sort']),

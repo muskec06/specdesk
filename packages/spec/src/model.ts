@@ -289,6 +289,8 @@ export interface ListViewDef extends ViewBase {
   /** Query-language filter, e.g. `status[ne]=cancelled`. */
   filter?: string;
   page_size?: number;
+  /** The list stands in groups: `status`, `course.kind`, `-starts_at:month` (faz-29/03c). */
+  group_by?: string;
 }
 
 export interface FormSection {

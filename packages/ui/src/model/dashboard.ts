@@ -40,6 +40,7 @@ import {
   cell as valueCell,
   defaultColumns,
   fieldAt,
+  groupText,
   fieldOf,
   fmtOf,
   formView,
@@ -358,24 +359,6 @@ const dayLabel = (key: string, lang: Lang): string =>
     day: 'numeric',
   }).format(new Date(`${key}T00:00:00Z`));
 
-export function periodLabel(key: string, unit: DateUnit, lang: Lang): string {
-  const d = new Date(`${key}T00:00:00Z`);
-  const f = (o: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(LOCALE[lang], { timeZone: 'UTC', ...o }).format(d);
-  switch (unit) {
-    case 'year':
-      return String(d.getUTCFullYear());
-    case 'quarter':
-      return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}`;
-    case 'month':
-      return f({ month: 'short', year: 'numeric' });
-    case 'week':
-      return t('dash.week', lang, { day: f({ month: 'short', day: 'numeric', year: 'numeric' }) });
-    default:
-      return f({ month: 'short', day: 'numeric', year: 'numeric' });
-  }
-}
-
 /** `count` or `sum:field` → the aggregate parameter and the field measured. */
 export function measureOf(measure: string): { param: string; fn: string; field?: string } {
   const [fn = 'count', field] = measure.split(':');
@@ -486,12 +469,7 @@ async function chart(
   const titles = await loadTitles(source, model, targets);
   const fmt = fmtOf(model, o, titles);
   const tones = tonesOf(def, group);
-  const keyLabel = (key: string | null): string => {
-    if (key === null) return t('dash.none', o.lang);
-    if (b.by) return periodLabel(key, b.by, o.lang);
-    const v = group.type === 'bool' ? key === 'true' : key;
-    return formatValue(group, v, fmt) || key;
-  };
+  const keyLabel = (key: string | null) => groupText(group, key, b.by, fmt, o.lang);
   return {
     kind: 'chart',
     ...cell(b),
@@ -1034,7 +1012,9 @@ export async function loadDashboard(
       if (b.kind === 'record') return await recordBlock(source, model, b, o, title);
       const shown = [b.filter, b.sort && `sort=${b.sort}`].filter(Boolean).join('&');
       const query = [shown, `limit=${b.limit ?? 5}`].filter(Boolean).join('&');
-      const list = await loadListView(source, model, b.object, query, o, b.view ?? 'list');
+      const list = await loadListView(source, model, b.object, query, o, b.view ?? 'list', {
+        flat: true,
+      });
       return {
         kind: 'list',
         ...cell(b),

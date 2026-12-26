@@ -50,6 +50,8 @@ export interface ListSettings {
   filter: string;
   /** Page size as text; '' when the default applies. */
   pageSize: string;
+  /** `status`, `-starts_at:month`; '' = in no groups. */
+  groupBy: string;
 }
 
 const NAME_RE = /^[a-z][a-z0-9_]*$/;
@@ -100,7 +102,7 @@ export function objectViews(
 export function listSettings(source: string, name: string): ListSettings {
   const doc = parseDocument(source);
   const v = doc.getIn(['views', name], true);
-  if (!isMap(v)) return { columns: [], sort: [], filter: '', pageSize: '' };
+  if (!isMap(v)) return { columns: [], sort: [], filter: '', pageSize: '', groupBy: '' };
   const cols = v.get('columns', true);
   const sort = text(v.get('sort', true));
   return {
@@ -108,6 +110,7 @@ export function listSettings(source: string, name: string): ListSettings {
     sort: sortKeys(sort),
     filter: text(v.get('filter', true)),
     pageSize: text(v.get('page_size', true)),
+    groupBy: text(v.get('group_by', true)),
   };
 }
 
@@ -139,6 +142,7 @@ export function listOps(view: string, cur: ListSettings, next: Partial<ListSetti
     if (s !== was)
       ops.push(s ? { at: at(view, 'sort'), set: s } : { at: at(view, 'sort'), remove: true });
   }
+  ops.push(...keyOps(view, 'group_by', cur.groupBy, next.groupBy));
   if (next.filter !== undefined && next.filter.trim() !== cur.filter)
     ops.push(
       next.filter.trim()

@@ -5721,6 +5721,14 @@
             }
           },
           {
+            "name": "_group",
+            "in": "query",
+            "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -6230,6 +6238,14 @@
               "enum": [
                 "me"
               ]
+            }
+          },
+          {
+            "name": "_group",
+            "in": "query",
+            "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -7672,6 +7688,14 @@
             }
           },
           {
+            "name": "_group",
+            "in": "query",
+            "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -8462,6 +8486,14 @@
               "enum": [
                 "me"
               ]
+            }
+          },
+          {
+            "name": "_group",
+            "in": "query",
+            "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -9960,6 +9992,14 @@
             }
           },
           {
+            "name": "_group",
+            "in": "query",
+            "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -10525,6 +10565,14 @@
               "enum": [
                 "me"
               ]
+            }
+          },
+          {
+            "name": "_group",
+            "in": "query",
+            "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -12382,6 +12430,14 @@
             }
           },
           {
+            "name": "_group",
+            "in": "query",
+            "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -13627,6 +13683,14 @@
               "enum": [
                 "me"
               ]
+            }
+          },
+          {
+            "name": "_group",
+            "in": "query",
+            "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -15256,6 +15320,14 @@
             }
           },
           {
+            "name": "_group",
+            "in": "query",
+            "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -15781,6 +15853,14 @@
               "enum": [
                 "me"
               ]
+            }
+          },
+          {
+            "name": "_group",
+            "in": "query",
+            "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
             }
           },
           {

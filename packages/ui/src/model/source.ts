@@ -36,6 +36,8 @@ export interface ListPage {
   children?: Record<string, number>;
   /** Rows of a tree that stand under themselves. */
   loops?: string[];
+  /** The groups the rows stand in (`_group`): all records of each, and where this page begins. */
+  groups?: { key: string | null; count: number; at: number; rows: number }[];
 }
 
 /** One error of the API error body (D-032). */

@@ -80,9 +80,12 @@ export function renderList(vm: ListViewModel): string {
   if (vm.rows.length === 0) lines.push('(no rows)');
   else
     lines.push(
-      ...table(
-        vm.columns,
-        vm.rows.map((r) => r.cells.map((c) => c.text)),
+      ...withHeadings(
+        vm.groups,
+        table(
+          vm.columns,
+          vm.rows.map((r) => r.cells.map((c) => c.text)),
+        ),
       ),
     );
   const actions = vm.canCreate ? ['new'] : [];
@@ -94,6 +97,15 @@ export function renderList(vm: ListViewModel): string {
   if (vm.rows.length && bulk.length) lines.push(`selection: ${bulk.join(', ')}`);
   return lines.join('\n');
 }
+
+/** Headings of the groups between the rows of a table, which has one line above them. */
+const withHeadings = (groups: ListViewModel['groups'], [head, ...rows]: string[]): string[] => [
+  head!,
+  ...rows.flatMap((r, i) => {
+    const g = groups?.find((x) => x.from === i);
+    return g ? [`-- ${g.label}${g.goesOn ? ' (continued)' : ''} (${g.count}) --`, r] : [r];
+  }),
+];
 
 /** Text form of a tree view (faz-22/04): opened three levels deep, `▸` marks what is closed. */
 export function renderTree(top: TreeLevel, nodes: TreeNode[]): string {

@@ -32,7 +32,8 @@ views:
     label: Unassigned queue
     columns: [record_name, subject, customer, priority, due_at]
     filter: assigned_to[null]=true&status[in]=new,open,waiting
-    sort: -priority,due_at
+    group_by: -priority
+    sort: due_at
   mine:
     type: list
     label: My open tickets

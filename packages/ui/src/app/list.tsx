@@ -5,12 +5,14 @@ import { useZone } from './zone.js';
 import { can, searchFields, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
@@ -47,6 +49,7 @@ import {
   listQuery,
   listViews,
   loadListView,
+  type ListGroupModel,
   type Cell,
   type Column,
   type ListDraft,
@@ -351,6 +354,20 @@ export function FilterBar({
   );
 }
 
+/** What a group of rows has in common, and how many there are on all pages. */
+function GroupHead({ group }: { group: ListGroupModel }) {
+  const { lang } = useApp();
+  return (
+    <>
+      {group.label}{' '}
+      <span className="font-normal text-muted">
+        {group.goesOn ? `${t('list.goesOn', lang)} ` : ''}
+        {group.count}
+      </span>
+    </>
+  );
+}
+
 /** A list of values has no order, and one over links is not the record's (the API refuses both). */
 const sortable = (c: Column) => c.type !== 'multiselect' && !c.field.includes('.');
 
@@ -513,6 +530,11 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     placeholderData: keepPreviousData,
   });
   const vm = q.data;
+  /** The heading over row `i`, when a group begins there. */
+  const heading = (i: number, show: (g: ListGroupModel) => ReactNode): ReactNode => {
+    const g = vm?.groups?.find((x) => x.from === i);
+    return g ? show(g) : null;
+  };
   const widthOf = (field: string): number | undefined =>
     draft.columns?.find((c) => c.field === field)?.width ??
     vm?.columns.find((c) => c.field === field)?.width;
@@ -661,6 +683,9 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           label={vm.title}
           columns={vm.columns}
           rows={vm.rows}
+          {...(vm.groups
+            ? { heading: (i: number) => heading(i, (g) => <GroupHead group={g} />) }
+            : {})}
           className={cn('sd-card px-3', q.isPlaceholderData && 'opacity-60')}
           lead={(r) => (
             <Checkbox
@@ -758,55 +783,68 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
               </thead>
               <tbody>
                 {vm.rows.map((r, i) => (
-                  <tr
-                    key={r.id}
-                    ref={(el) => {
-                      rowRefs.current[i] = el;
-                    }}
-                    tabIndex={i === focus ? 0 : -1}
-                    aria-selected={!!selection[r.id]}
-                    className="cursor-pointer border-t border-line hover:bg-surface-2 focus:bg-accent-soft focus:outline-none"
-                    onFocus={() => setFocus(i)}
-                    onKeyDown={(e) => onRowKey(e, i, r)}
-                    onClick={(e) => {
-                      if ((e.target as HTMLElement).closest('button, a, [role="checkbox"]')) return;
-                      void navigate(r.href);
-                    }}
-                  >
-                    <td className={cn('px-pad', pad)} onClick={(e) => e.stopPropagation()}>
-                      <Checkbox
-                        aria-label={t('list.selectRow', lang, { name: r.cells[0]?.text ?? '' })}
-                        checked={!!selection[r.id]}
-                        onCheckedChange={(v) => select(r.id, v)}
-                      />
-                    </td>
-                    {vm.columns.map((c, k) => {
-                      const width = widthOf(c.field);
-                      return (
-                        <td
-                          key={c.field}
-                          style={width ? { maxWidth: width } : undefined}
-                          className={cn(
-                            'px-pad whitespace-nowrap',
-                            pad,
-                            !!width && 'overflow-hidden text-ellipsis',
-                            c.align === 'right' && 'text-right tabular-nums',
-                            c.type === 'money' && 'font-medium',
-                            k > 0 && /^date/.test(c.type) && 'text-muted',
-                          )}
+                  <Fragment key={r.id}>
+                    {heading(i, (g) => (
+                      <tr className="border-t border-line bg-surface-2">
+                        <th
+                          colSpan={vm.columns.length + 1}
+                          scope="rowgroup"
+                          className="px-pad py-1.5 text-left font-semibold"
                         >
-                          <CellView
-                            column={c}
-                            cell={r.cells[k]!}
-                            first={k === 0}
-                            href={r.href}
-                            object={vm.object}
-                            id={r.id}
-                          />
-                        </td>
-                      );
-                    })}
-                  </tr>
+                          <GroupHead group={g} />
+                        </th>
+                      </tr>
+                    ))}
+                    <tr
+                      ref={(el) => {
+                        rowRefs.current[i] = el;
+                      }}
+                      tabIndex={i === focus ? 0 : -1}
+                      aria-selected={!!selection[r.id]}
+                      className="cursor-pointer border-t border-line hover:bg-surface-2 focus:bg-accent-soft focus:outline-none"
+                      onFocus={() => setFocus(i)}
+                      onKeyDown={(e) => onRowKey(e, i, r)}
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('button, a, [role="checkbox"]'))
+                          return;
+                        void navigate(r.href);
+                      }}
+                    >
+                      <td className={cn('px-pad', pad)} onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          aria-label={t('list.selectRow', lang, { name: r.cells[0]?.text ?? '' })}
+                          checked={!!selection[r.id]}
+                          onCheckedChange={(v) => select(r.id, v)}
+                        />
+                      </td>
+                      {vm.columns.map((c, k) => {
+                        const width = widthOf(c.field);
+                        return (
+                          <td
+                            key={c.field}
+                            style={width ? { maxWidth: width } : undefined}
+                            className={cn(
+                              'px-pad whitespace-nowrap',
+                              pad,
+                              !!width && 'overflow-hidden text-ellipsis',
+                              c.align === 'right' && 'text-right tabular-nums',
+                              c.type === 'money' && 'font-medium',
+                              k > 0 && /^date/.test(c.type) && 'text-muted',
+                            )}
+                          >
+                            <CellView
+                              column={c}
+                              cell={r.cells[k]!}
+                              first={k === 0}
+                              href={r.href}
+                              object={vm.object}
+                              id={r.id}
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
