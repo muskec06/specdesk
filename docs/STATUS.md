@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-room-at-the-start
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02a-filters-of-a-page
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-26-faz-29-faz-sonu.md](reports/2026-12-26-faz-29-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
 
@@ -48,7 +48,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-room-at-the-start](steps/faz-30/01-room-at-the-start.md) | pending | |
+| [01-room-at-the-start](steps/faz-30/01-room-at-the-start.md) | done | 3dff6c8 |
 | [02a-filters-of-a-page](steps/faz-30/02a-filters-of-a-page.md) | pending | |
 | [02b-page-filters-in-the-studio](steps/faz-30/02b-page-filters-in-the-studio.md) | pending | |
 | [03-a-click-narrows](steps/faz-30/03-a-click-narrows.md) | pending | |
@@ -58,6 +58,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-30/01 — done (3dff6c8)
+
+- There: the start is 227.6 KB (was 259), budget 232. Parts of their own: `login`, `form`, `dashboard` (with its model), `bulk-bar`, `component-block`, and `components/select.tsx` (Radix' list, only for app components).
+- For the next step: `lazyPage(load, wait)` with `.ahead()`; `aheadOf(path)` and `dailyParts()` in screens.tsx; `LoadingRows` is the outline of a waiting screen. What a page's filters need belongs into the `dashboard` part (5.5 KB of 20), not into model/views.ts, which the start loads.
+- Run: `pnpm -s --filter @specdesk/ui build:app && node scripts/bundle-size.mjs`
+- Decision: D-291
+- Found: the studio's preview took a screen for drawn while its part was still held back by React (up to 300 ms); it now asks `partsComing()`.
 
 ### faz-29/05 — done (e51a411)
 
@@ -75,14 +83,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-288. The plan of phase 30, "Living dashboards", stands in step 05.
 - The keyboard walk: the phone field failed twice before 154f053 (faz-28/05) and in no nightly since; three runs here passed.
 - Open: titles written in the spec or a hook have one language in emails and in the bell.
-
-### faz-29/03c — done (c35b06a)
-
-- What is there: list views take `group_by: status | session.course.name | -starts_at:month` (`listGroup` in spec views.ts, `parseGroupBy` in far.ts); headings with counts in table, phone cards and text form, `(continued)` over pages. A form's layout names fields over links: read-only (`farOfForm`, `loadFormFar`), new when another record is picked. The studio offers both.
-- For the next step: `ListQuery.group {field, by?, desc?}`, API `_group=[-]field[:unit]`, page `groups: [{key, count, at, rows}]` (`groupedList` in core records.ts); `groupText`, `periodLabel` (now in ui model/format.ts); `ListDraft.flat` for lists without their groups.
-- Run: `npx vitest run packages/ui/src/node/list-groups.test.ts`
-- Decision: D-287. Ideas from PHPMaker stand in step 05 as candidates for the next phase.
-- Open: a group reads and sorts all records under the filters (100 000: 0.25–0.4 s, plain list 0.02 s); a linked record the reader may not open heads its group with a short id; the start bundle is at 264.5 of 265 KB.
 
 ## Tried and dropped
 - (none)

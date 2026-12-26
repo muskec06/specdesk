@@ -55,3 +55,11 @@
 | [03c-lists-in-groups](../steps/faz-29/03c-lists-in-groups.md) | done | c35b06a |
 | [04-loose-ends](../steps/faz-29/04-loose-ends.md) | done | df4a971 |
 | [05-phase-29-close](../steps/faz-29/05-phase-29-close.md) | done | e51a411 |
+
+### faz-29/03c — done (c35b06a)
+
+- What is there: list views take `group_by: status | session.course.name | -starts_at:month` (`listGroup` in spec views.ts, `parseGroupBy` in far.ts); headings with counts in table, phone cards and text form, `(continued)` over pages. A form's layout names fields over links: read-only (`farOfForm`, `loadFormFar`), new when another record is picked. The studio offers both.
+- For the next step: `ListQuery.group {field, by?, desc?}`, API `_group=[-]field[:unit]`, page `groups: [{key, count, at, rows}]` (`groupedList` in core records.ts); `groupText`, `periodLabel` (now in ui model/format.ts); `ListDraft.flat` for lists without their groups.
+- Run: `npx vitest run packages/ui/src/node/list-groups.test.ts`
+- Decision: D-287. Ideas from PHPMaker stand in step 05 as candidates for the next phase.
+- Open: a group reads and sorts all records under the filters (100 000: 0.25–0.4 s, plain list 0.02 s); a linked record the reader may not open heads its group with a short id; the start bundle is at 264.5 of 265 KB.
