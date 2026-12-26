@@ -44,6 +44,21 @@ describe('field permissions (SD048)', () => {
     ]);
   });
 
+  it('reports a value behind a link that a role may not read (faz-29/05)', () => {
+    expect(
+      problems(`  part: { type: link, to: doc, read: [agent] }
+  text: text
+  one: { type: text, fetch: part.text }
+  own: { type: text, fetch: part.text, read: [agent] }
+  up: { type: link, to: doc }
+  two: { type: text, fetch: up.part.text, live: true }
+`),
+    ).toEqual([
+      '5 SD048 shows what is behind part to guest, who cannot read that link',
+      '8 SD048 shows what is behind doc.part to guest, who cannot read that link',
+    ]);
+  });
+
   it('reports values that reach a role another way', () => {
     expect(
       problems(

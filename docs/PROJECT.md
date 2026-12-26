@@ -81,7 +81,7 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
 - **Faz 8 — Rapor ve çevresi:** rapor oluşturucu, baskı/PDF, dosya ekleri, i18n, içe/dışa aktarım.
 - **Faz 9 — Ürünleşme:** Docker, belgeler sitesi, canlı demo, eklenti paketleme.
 
-### Roadmap after 0.1.0 (faz-9/09; Phases 10–28 done, Phase 29 in docs/steps/faz-29)
+### Roadmap after 0.1.0 (faz-9/09; Phases 10–29 done, Phase 30 in docs/steps/faz-30)
 - **Phase 10 — Spec language v2:** the gaps the second reference app and the eval rerun
   found: reports over child-table rows with conditional (signed) measures, links by title or
   unique key in data tools and imports, transitions without a version, report views in the
@@ -147,6 +147,8 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   Result: all of it built. The same two models needed 4 hook functions instead of 7, and 1 instead of 5.
 - **Phase 29 — Values that stay right (D-282):** what is left to write around: rules between fields, copies
   that follow their source, names over links in lists, reports, prints and public choices.
+- **Phase 30 — Living dashboards (D-290):** a page answers questions: filters for all its blocks, a click that
+  narrows the others, cross tables, running totals and the year before, colours by rule.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

@@ -3,6 +3,7 @@ import {
   isFileRef,
   modelFor,
   nearOrFar,
+  tooFar,
   wallClock,
   zonedIso,
   type Field,
@@ -65,7 +66,11 @@ function chosen(
   const fields = columns
     ? columns.map((c) => {
         // What a list shows over links (`session.course.name`) goes out with it.
-        const f = c.includes('.') ? nearOrFar(objects, def, c) : all.find((x) => x.name === c);
+        const f = tooFar(c)
+          ? undefined
+          : c.includes('.')
+            ? nearOrFar(objects, def, c)
+            : all.find((x) => x.name === c);
         if (!f || f.hidden || (c.includes('.') && ['table', 'attachment'].includes(f.type)))
           throw new DataError(`${object}.${c}`, 'DA002', `'${c}' cannot be exported`, {
             hint: `fields: ${all.map((x) => x.name).join(', ')}`,

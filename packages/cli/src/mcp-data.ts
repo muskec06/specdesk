@@ -348,14 +348,16 @@ async function dataCall(
     try {
       // A record name (SM-2026-0001) stands for the id (faz-10/03).
       if (a.id && !isUuid(a.id)) {
-        const hit = await svc.list(ctx, o.name, {
-          filter: { record_name: a.id },
-          limit: 2,
-        });
+        const by = (field: string) =>
+          svc.list(ctx, o.name, { filter: { [field]: a.id! }, limit: 2 });
+        const title = o.title_field;
+        let hit = await by('record_name');
+        // ... and so does the title, as in the links of `insert`.
+        if (!hit.rows.length && title) hit = await by(title);
         if (hit.rows.length !== 1)
           return fail(
             `${hit.rows.length ? 'several' : 'no'} ${o.name} '${a.id}'`,
-            'give the id or the record name from list',
+            'give the id, the record name or the whole title from list',
           );
         a = { ...a, id: hit.rows[0]!.id };
       }

@@ -13,6 +13,7 @@ import {
   isLocked,
   liveCopies,
   rollupsOver,
+  type Field,
   type LiveCopy,
   type ObjectDef,
   type SpecModel,
@@ -22,7 +23,15 @@ import type { Db, Row } from '../db/types.js';
 import { publishMany } from '../live/live.js';
 import type { PhysicalSchema } from '../schema/physical.js';
 import type { Ctx } from './records.js';
-import { RECOUNT, brokenLimit, recount, refuseLimit, same, withRows } from './rollups.js';
+import {
+  RECOUNT,
+  brokenLimit,
+  recount,
+  refuseLimit,
+  refuseRules,
+  same,
+  withRows,
+} from './rollups.js';
 
 const BATCH = 1000;
 
@@ -45,10 +54,14 @@ export async function fillCopies(
   const after = { ...before, ...values };
   const was = before !== undefined && isLocked(def, before);
   if (was && isLocked(def, after)) return;
-  const due = copies.filter((c) => {
+  const due: LiveCopy[] = [];
+  for (const c of copies) {
     const link = c.links[0]!.name;
-    return !before || was || !same(before[link], after[link]);
-  });
+    if (!before || !same(before[link], after[link])) due.push(c);
+    // Open again: all but what was erased while it was closed.
+    else if (was && !(c.field.personal && (await gone(tx, model, tenantId, def, before, c))))
+      due.push(c);
+  }
   if (!due.length) return;
   const read = await sources(tx, model, physical, tenantId, def, due, after);
   for (const c of due) {
@@ -56,6 +69,51 @@ export async function fillCopies(
     if (!before || !same(before[c.field.name], value)) values[c.field.name] = value;
   }
 }
+
+/**
+ * As SQL: a personal copy was erased here while the source keeps it (a time of keeping, D-269).
+ * It does not come back; a person linked since then, here or on the way, is somebody else.
+ */
+function erasedHere(
+  app: string,
+  def: ObjectDef,
+  c: LiveCopy,
+  at: { tenant: Sql; id: Sql; link: Sql },
+): Sql {
+  const [first, second] = c.links as [LiveCopy['links'][0], LiveCopy['links'][0]?];
+  const moved = [
+    sql`(b.object = ${def.name} AND b.record_id = a.record_id AND jsonb_exists(b.changes, ${first.name}))`,
+    ...(second
+      ? [
+          sql`(b.object = ${first.to} AND b.record_id = ${at.link} AND jsonb_exists(b.changes, ${second.name}))`,
+        ]
+      : []),
+  ];
+  return sql`EXISTS (SELECT 1 FROM sd_core.audit a
+    WHERE a.tenant_id = ${at.tenant} AND a.app = ${app} AND a.object = ${def.name}
+      AND a.record_id = ${at.id} AND a.action = 'erase' AND jsonb_exists(a.changes, ${c.field.name})
+      AND NOT EXISTS (SELECT 1 FROM sd_core.audit b
+        WHERE b.tenant_id = a.tenant_id AND b.app = a.app AND b.at > a.at
+          AND b.action <> 'erase' AND (${join(moved, ' OR ')})))`;
+}
+
+const gone = async (
+  tx: Db,
+  model: SpecModel,
+  tenantId: string,
+  def: ObjectDef,
+  row: Row,
+  c: LiveCopy,
+): Promise<boolean> => {
+  const [r] = await tx.query(
+    sql`SELECT ${erasedHere(model.app.name, def, c, {
+      tenant: sql`${tenantId}::uuid`,
+      id: sql`${row['id'] as string}::uuid`,
+      link: sql`${(row[c.links[0]!.name] as string | null) ?? null}::uuid`,
+    })} AS gone`,
+  );
+  return r!['gone'] === true;
+};
 
 /** Reads the records `copies` lead to, and holds them until the transaction ends. */
 async function sources(
@@ -124,10 +182,11 @@ function valueOf(physical: PhysicalSchema, def: ObjectDef, app: string, c: LiveC
     : sql`(SELECT s.${ident(c.from)} FROM ${ident(S, first.to)} s
         WHERE s.id = d.${ident(first.name)})::${type}`;
   if (!c.field.personal) return value;
-  // Erased here while the source keeps it (a time of keeping, D-269): it does not come back.
-  return sql`CASE WHEN EXISTS (SELECT 1 FROM sd_core.audit a
-      WHERE a.tenant_id = d.tenant_id AND a.app = ${app} AND a.object = ${def.name}
-        AND a.record_id = d.id AND a.action = 'erase' AND jsonb_exists(a.changes, ${name}))
+  return sql`CASE WHEN ${erasedHere(app, def, c, {
+    tenant: sql`d.tenant_id`,
+    id: sql`d.id`,
+    link: sql`d.${ident(first.name)}`,
+  })}
     THEN d.${ident(name)} ELSE ${value} END`;
 }
 
@@ -186,7 +245,8 @@ export async function writeCopies(
 
 /**
  * After a save of records of `object`: the copies that read what changed. `who` is told the
- * record that stands in the way only when they may read it. `erased`: locked records follow too.
+ * record that stands in the way only when they may read it. `erased`: locked records follow too,
+ * and it is told which fields of which records lost a value.
  */
 export async function follow(
   tx: Db,
@@ -196,7 +256,7 @@ export async function follow(
   object: string,
   changes: { before: Row | undefined; after: Row | undefined }[],
   who?: Ctx,
-  erased = false,
+  erased?: (def: ObjectDef, fields: Field[], ids: string[]) => Promise<void>,
 ): Promise<void> {
   for (const { def, items } of copiesOver(model, object)) {
     const copies = new Set<LiveCopy>();
@@ -216,6 +276,18 @@ export async function follow(
           : sql`${link} IN (SELECT id FROM ${ident(physical.schema, first!.to)}
               WHERE tenant_id = ${tenantId} AND ${ident(second!.name)} ${at})`,
       );
+      // The new end of a way over two links is held, or a save of it now would miss these records
+      // and this one would miss what that save writes.
+      if (hop === 1 && second) {
+        const ends = changes.flatMap(({ after }) =>
+          typeof after?.[reads] === 'string' ? [after[reads]] : [],
+        );
+        const counts = rollupsOver(model, def.name).some((g) => g.parent.name === second.to);
+        if (ends.length)
+          await tx.query(sql`SELECT id FROM ${ident(physical.schema, second.to)}
+            WHERE tenant_id = ${tenantId} AND id = ANY(${ends}::uuid[]) ORDER BY id
+            ${unsafeRaw(counts ? 'FOR NO KEY UPDATE' : 'FOR SHARE')}`);
+      }
       copies.add(copy);
       target ||= `${object}.${reads}`;
     }
@@ -230,6 +302,29 @@ export async function follow(
       sql`d.tenant_id = ${tenantId} AND (${join(reached, ' OR ')})`,
       async (batch) => {
         await formulas(tx, physical, def, batch, target, who);
+        await erased?.(
+          def,
+          [...copies].map((c) => c.field),
+          batch.map((c) => c.after['id'] as string),
+        );
+        if (def.checks && who) {
+          const docs = await withRows(
+            tx,
+            physical,
+            def,
+            batch.map((c) => c.after),
+          );
+          for (const [i, { before, after }] of batch.entries())
+            await refuseRules(
+              tx,
+              model,
+              def,
+              { ...docs[i], ...before },
+              { ...docs[i], ...after },
+              target,
+              who,
+            );
+        }
         await recount(tx, model, physical, tenantId, def.name, shown(def, batch), who);
         await announce(batch.filter((c) => c.after['deleted_at'] === null));
       },

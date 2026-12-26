@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { FilterContext, ObjectDef } from '@specdesk/spec';
-import { didYouMean, farField } from '@specdesk/spec';
+import { FAR_LINKS, didYouMean, farField, tooFar } from '@specdesk/spec';
 import {
   parseQuery,
   queryableFields,
@@ -88,8 +88,9 @@ export function parseAggregate(
       continue;
     }
     if (k === 'group') {
-      const t = typeOf(v);
-      if (!t) bad('group', `unknown field '${v}'`, didYouMean(v, [...fields.keys()]));
+      const t = tooFar(v) ? undefined : typeOf(v);
+      if (tooFar(v)) bad('group', `'${v.slice(0, 60)}' goes over more than ${FAR_LINKS} links`);
+      else if (!t) bad('group', `unknown field '${v}'`, didYouMean(v, [...fields.keys()]));
       else if (!GROUPABLE.has(t)) bad('group', `cannot group by a ${t} field`);
       else q.group = { ...q.group, field: v };
     } else if (k === 'by') {
@@ -105,7 +106,11 @@ export function parseAggregate(
     }
   }
   if (q.group?.by && !q.group.field) bad('by', 'by needs group=<date field>');
-  else if (q.group?.by && !['date', 'datetime'].includes(typeOf(q.group.field) ?? ''))
+  else if (
+    q.group?.by &&
+    !tooFar(q.group.field) &&
+    !['date', 'datetime'].includes(typeOf(q.group.field) ?? '')
+  )
     bad('by', `'${q.group.field}' is not a date field`);
   if (!q.measures.length) q.measures.push({ fn: 'count' });
   const list = parseQuery(object, rest, ctx);

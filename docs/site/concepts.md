@@ -85,6 +85,8 @@ The form says it while somebody types; the API, imports, transitions, hooks and 
 - A rule is asked for a new record and when a value it reads changes. An old record that breaks it, or one whose
   day is over (`starts_on >= today()`), can still be worked with. `specdesk db plan` tells how many records break
   a rule and names one (not for rules with `today()` or `now()`); nothing stops and nothing is changed.
+- A rule over a count or a copy that follows is asked when that changes as well: `taken <= seats` refuses the booking
+  that is one too many (DV028). A record that broke it before stands in nobody's way.
 - A day and a time compare by the day in the app's time zone.
 - A rule may read a field that not everybody may read. The server asks it for everybody, so the refusal tells
   them something about that value; its message is then not put at the hidden field.

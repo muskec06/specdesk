@@ -133,6 +133,21 @@ export function checkFieldRules(
               `shows ${hops.at(-1)?.to}.${from?.name} to ${who.join(', ')}, who cannot read it`,
               `give '${f.name}' the same read roles`,
             );
+          // Nor what stands behind a link they may not read.
+          else
+            for (const [i, hop] of hops.entries()) {
+              const own = hops[i - 1]?.to;
+              const link = at(siblings(x))(own).find((y) => y.name === hop.name);
+              const blind = leaks(f, link);
+              if (!blind.length) continue;
+              bad(
+                x,
+                ['fetch'],
+                `shows what is behind ${own ? `${own}.` : ''}${hop.name} to ${blind.join(', ')}, who cannot read that link`,
+                `give '${f.name}' the same read roles`,
+              );
+              break;
+            }
         }
         // The picker lists the target by the filter, as the user.
         if (xd.type === 'link' && xd.filter !== undefined) {

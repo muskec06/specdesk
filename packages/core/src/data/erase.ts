@@ -201,7 +201,24 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
       );
     };
 
-    const gone: { object: string; before: Doc; after: Doc }[] = [];
+    /** Emails and notices about some records that name the person; one that waits is not sent. */
+    const messages = async (of: Sql, patterns: string[]) => {
+      const sent = await tx.query<{ outbox_id: string | null }>(sql`
+        UPDATE sd_core.sendings SET recipients = ARRAY[${GONE}], subject = ${GONE}, body = ${GONE},
+          status = CASE status WHEN 'queued' THEN 'failed' ELSE status END
+        WHERE ${of} AND (${holds(sql`array_to_string(recipients, ' ')`, patterns)}
+          OR ${holds(sql`subject`, patterns)} OR ${holds(sql`body`, patterns)})
+        RETURNING outbox_id`);
+      out.messages += sent.length;
+      out.notices += await count(
+        tx,
+        sql`DELETE FROM sd_core.notifications
+          WHERE ${of} AND ${holds(sql`title`, patterns)} RETURNING id`,
+      );
+      return sent;
+    };
+
+    const gone: { object: string; before: Doc; after: Doc; patterns: string[] }[] = [];
     for (const { object, id, proposal } of picked) {
       const def = model.objects.find((o) => o.name === object);
       if (!def || !isUuid(id)) continue;
@@ -312,18 +329,7 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
           WHERE ${of} AND ${holds(sql`body`, patterns)} RETURNING id`,
       );
       out.comments += comments;
-      const sent = await tx.query<{ outbox_id: string | null }>(sql`
-        UPDATE sd_core.sendings SET recipients = ARRAY[${GONE}], subject = ${GONE}, body = ${GONE},
-          status = CASE status WHEN 'queued' THEN 'failed' ELSE status END
-        WHERE ${of} AND (${holds(sql`array_to_string(recipients, ' ')`, patterns)}
-          OR ${holds(sql`subject`, patterns)} OR ${holds(sql`body`, patterns)})
-        RETURNING outbox_id`);
-      out.messages += sent.length;
-      out.notices += await count(
-        tx,
-        sql`DELETE FROM sd_core.notifications
-          WHERE ${of} AND ${holds(sql`title`, patterns)} RETURNING id`,
-      );
+      const sent = await messages(of, patterns);
       // Emails and webhook calls about the record. One that waits is not sent any more.
       const boxes = sent.flatMap((s) => (s.outbox_id ? [s.outbox_id] : []));
       // The PDF of an email that waits, or did not go, shows the record as it was.
@@ -357,7 +363,7 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
         // An open form must not write the name back; approvals given so far still count.
         const [after] = await tx.query<Doc>(sql`UPDATE ${table} SET version = version + 1,
           updated_at = now(), updated_by = ${userId} WHERE id = ${id} RETURNING *`);
-        gone.push({ object, before, after: after! });
+        gone.push({ object, before, after: after!, patterns });
         if (after!['deleted_at'] === null)
           await recount(tx, model, physicalOf(model), tenantId, object, [{ before, after }]);
         await tx.query(sql`UPDATE sd_core.approvals SET version = ${after!.version}
@@ -398,8 +404,33 @@ export function createEraser(db: Db, model: SpecModel, files?: FileStore) {
         });
     }
     // Copies that follow lose the values too, once every picked record has lost its history.
-    for (const { object, ...change } of gone)
-      await follow(tx, model, physicalOf(model), tenantId, object, [change], undefined, true);
+    // Their own history and emails said them as well (faz-29/05).
+    for (const { object, patterns, ...change } of gone)
+      await follow(
+        tx,
+        model,
+        physicalOf(model),
+        tenantId,
+        object,
+        [change],
+        undefined,
+        async (def, fields, ids) => {
+          const names = fields.flatMap((f) => [
+            f.name,
+            ...(f.renamed_from ? [f.renamed_from] : []),
+          ]);
+          const of = sql`tenant_id = ${tenantId} AND app = ${app} AND object = ${def.name}
+            AND record_id = ANY(${ids}::uuid[])`;
+          out.history += await count(
+            tx,
+            sql`UPDATE sd_core.audit SET changes = changes - ${names}::text[]
+              WHERE ${of} AND action <> 'erase' AND jsonb_exists_any(changes, ${names}::text[])
+              RETURNING id`,
+          );
+          const boxes = (await messages(of, patterns)).flatMap((s) => s.outbox_id ?? []);
+          await tx.query(sql`DELETE FROM sd_core.outbox WHERE id = ANY(${boxes}::uuid[])`);
+        },
+      );
     out.files = new Set(keys).size;
     // Nor may somebody fetch them in a file that was made before (faz-26/05b).
     if (out.records) {

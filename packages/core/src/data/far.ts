@@ -4,6 +4,7 @@
  * the caller may not read of them is as empty as a link that is not set, so the rows still count.
  */
 import {
+  FAR_LINKS,
   farField,
   fillFar,
   modelFor,
@@ -13,6 +14,7 @@ import {
 } from '@specdesk/spec';
 import { ident, join, sql, type Identifier, type Sql } from '../db/sql.js';
 import type { Table } from '../schema/physical.js';
+import { DataError } from './errors.js';
 import { access, withinLimits } from './permissions.js';
 import type { Ctx, RecordService } from './records.js';
 
@@ -61,6 +63,9 @@ export function joinFar(
   for (const path of paths) {
     const f = farField(o.objects, def, path);
     if (!f) continue;
+    // One more than a view may name: the title of a link at its end.
+    if (f.links.length > FAR_LINKS + 1)
+      throw new DataError(def.name, 'DA005', `a path goes over more than ${FAR_LINKS} links`);
     let from = 'sd_p';
     let way = '';
     for (const l of f.links) {

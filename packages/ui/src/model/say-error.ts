@@ -277,6 +277,18 @@ const RULES: Record<string, Rule[]> = {
         });
       },
     ],
+    [
+      /^([^]+?) does not allow it: ([^]+)$/,
+      ([name = '', message = ''], at) =>
+        t('say.ruleThere', at.lang, {
+          name,
+          rule: ruleText(
+            at.objects.flatMap((o) => o.checks ?? []).map((c) => c.message),
+            message,
+            at.lang,
+          ),
+        }),
+    ],
     [/^/, say('say.limitSome')],
   ],
   DA001: words.again,

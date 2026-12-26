@@ -117,10 +117,10 @@ import type { CliResult } from './index.js';
 export const RENDER_USAGE =
   'usage: specdesk render --text <dir> <route> [--pglite <path> --user <email> [--tenant <id>]] [--as <role>] [--lang en|tr]';
 
-const usage = (message: string): CliResult => ({
+const usage = (message: string, hint = RENDER_USAGE.replace('usage: ', '')): CliResult => ({
   code: 2,
   stdout: '',
-  stderr: `cli ${message}\n  hint: ${RENDER_USAGE.replace('usage: ', '')}`,
+  stderr: `cli ${message}\n  hint: ${hint}`,
 });
 
 const ROUTES =
@@ -361,7 +361,12 @@ export async function renderCommand(
       if (ID_RE.test(ref)) return ref;
       const named = `limit=1&record_name=${encodeURIComponent(decodeURIComponent(ref))}`;
       const id = (await source.list(object!, named)).rows[0]?.id;
-      return id ?? usage(`'${ref}' is not an id, a record number, @n or new`);
+      if (id) return id;
+      const view = model.views?.some((x) => x.object === object && x.name === ref);
+      return usage(
+        `'${ref}' is not an id, a record number, @n or new`,
+        view ? `for the view: /${object!}/views/${ref}` : undefined,
+      );
     };
     if (object === undefined) {
       const theme = model.app.theme ? themeSummary(model.app.theme) : undefined;

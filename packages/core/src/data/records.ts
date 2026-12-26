@@ -1333,7 +1333,10 @@ export function createRecordService(
     object: string,
     before: Row | undefined,
     after: Row | undefined,
-  ): Promise<void> => recount(tx, model, physical, ctx.tenantId, object, [{ before, after }], ctx);
+  ): Promise<void> =>
+    guard(info(object).table, object, () =>
+      recount(tx, model, physical, ctx.tenantId, object, [{ before, after }], ctx),
+    );
 
   /**
    * Points a record at the corrected one that takes its place (`to` null: it is gone again). What

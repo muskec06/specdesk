@@ -7,6 +7,8 @@
  * record, and an open form of it can still be saved.
  */
 import {
+  brokenChecks,
+  checkText,
   computePlan,
   computeTop,
   rollupsOf,
@@ -105,7 +107,7 @@ export async function withRows(
   rows: Row[],
 ): Promise<Row[]> {
   const docs = rows.map((r) => ({ ...r }));
-  if (!computePlan(def).top.length) return docs;
+  if (!computePlan(def).top.length && !def.checks) return docs;
   for (const t of physical.tables.filter((x) => x.object === def.name && x.parent)) {
     const kids = await tx.query(sql`SELECT * FROM ${ident(physical.schema, t.name)}
       WHERE parent_id = ANY(${rows.map((r) => r['id'] as string)}::uuid[]) ORDER BY parent_id, idx`);
@@ -123,6 +125,18 @@ export async function refuseLimit(
   target: string,
   who: Ctx | undefined,
 ): Promise<never> {
+  return refuse(tx, def, row, field, `'${field.name}' must be ${rule}`, target, who);
+}
+
+async function refuse(
+  tx: Db,
+  def: ObjectDef,
+  row: Row,
+  field: Field,
+  why: string,
+  target: string,
+  who: Ctx | undefined,
+): Promise<never> {
   const named =
     !who ||
     (mayReadField(field, who.roles) &&
@@ -135,10 +149,34 @@ export async function refuseLimit(
       target,
       code: 'DV028',
       message: named
-        ? `${nameOf(def, row)} does not allow it: '${field.name}' must be ${rule}`
+        ? `${nameOf(def, row)} does not allow it: ${why}`
         : 'a linked record does not allow it',
     },
   ]);
+}
+
+/**
+ * DV028: a count or a copy that changed breaks a rule of its record (`checks`, D-289). Only for a
+ * write of somebody (`who`): what the platform erases or removes for good is not held up.
+ */
+export async function refuseRules(
+  tx: Db,
+  model: SpecModel,
+  def: ObjectDef,
+  before: Row,
+  after: Row,
+  target: string,
+  who: Ctx | undefined,
+): Promise<void> {
+  if (!def.checks || !who || after['deleted_at'] !== null) return;
+  const now = new Date();
+  // One that was broken already is not made worse by saying no here: a place can still be freed.
+  const was = new Set(brokenChecks(def, before, undefined, now));
+  const rule = brokenChecks(def, after, before, now).find((c) => !was.has(c));
+  if (!rule) return;
+  const field = def.fields.find((f) => f.name === rule.field)!;
+  const says = checkText(rule, model.app.languages?.[0]);
+  await refuse(tx, def, before, field, says, target, who);
 }
 
 /**
@@ -180,6 +218,7 @@ export async function recountRecords(
       sql`UPDATE ${table} SET ${join(sets)} WHERE id = ${id} RETURNING *`,
     );
     if (Object.keys(values).every((k) => same(before[k], after![k]))) continue;
+    await refuseRules(tx, model, def, docs[i]!, { ...docs[i], ...after }, target, who);
     if (after!['deleted_at'] !== null) continue;
     await publishLive(tx, {
       tenant: tenantId,

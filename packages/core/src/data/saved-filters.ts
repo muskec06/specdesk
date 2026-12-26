@@ -5,6 +5,7 @@ import {
   hiddenFields,
   modelFor,
   nearOrFar,
+  tooFar,
   type ObjectDef,
   type SpecModel,
 } from '@specdesk/spec';
@@ -68,7 +69,7 @@ const WIDTH = { min: 40, max: 800 } as const;
 function isColumn(objects: readonly ObjectDef[], def: ObjectDef, name: string): boolean {
   if (SYSTEM_COLUMNS.has(name)) return true;
   // Also one over links (`session.course.name`, D-285), when they may read all of it.
-  const type = nearOrFar(objects, def, name)?.type;
+  const type = tooFar(name) ? undefined : nearOrFar(objects, def, name)?.type;
   return type !== undefined && type !== 'table' && (type !== 'attachment' || !name.includes('.'));
 }
 

@@ -4,6 +4,12 @@ import { walkPath } from './linked.js';
 import type { DateUnit, Field, ObjectDef } from './model.js';
 import { optionTones } from './tone.js';
 
+/** Links a view, report or query may go over (D-285). */
+export const FAR_LINKS = 2;
+
+/** Whether a path somebody asks for is longer than that: each link is one more join or read. */
+export const tooFar = (path: string): boolean => path.split('.').length > FAR_LINKS + 1;
+
 export interface FarField {
   /** The field as the view shows it: named by its path, with a label that says what it is. */
   field: Field;

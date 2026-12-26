@@ -2,6 +2,7 @@
 /** Copies with `live: true` say what their source says, whatever happens to it (D-284). */
 import { loadSpec } from '@specdesk/spec';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPgDb } from '../db/pg.js';
 import { testDb } from '../db/testing.js';
 import { sql } from '../db/sql.js';
 import type { Db } from '../db/types.js';
@@ -84,7 +85,9 @@ permissions: { office: all }
 workflow:
   field: state
   locked: [shut]
-  transitions: { shut: { from: open, to: shut, roles: [office] } }
+  transitions:
+    shut: { from: open, to: shut, roles: [office] }
+    open: { from: shut, to: open, roles: [office] }
 `,
     },
   ]);
@@ -92,13 +95,36 @@ workflow:
   return model!;
 };
 
+// The nightly runs this on PostgreSQL too, where saves really happen at the same moment.
+const PG_URL = process.env['SPECDESK_TEST_DATABASE_URL'];
+let dbs = 0;
+async function open(): Promise<[Db, () => Promise<void>]> {
+  if (!PG_URL) {
+    const own = await testDb();
+    return [own, () => own.close()];
+  }
+  const name = `specdesk_copies_${Date.now()}_${dbs++}`;
+  const root = createPgDb(PG_URL);
+  await root.exec(`CREATE DATABASE ${name}`);
+  const own = createPgDb(PG_URL.replace(/\/[^/]*$/, `/${name}`));
+  return [
+    own,
+    async () => {
+      await own.close();
+      await root.exec(`DROP DATABASE ${name}`);
+      await root.close();
+    },
+  ];
+}
+
 const model = spec();
 const physical = toPhysical(model);
 let db: Db;
+let close: () => Promise<void>;
 let svc: RecordService;
 let ctx: Ctx;
 beforeAll(async () => {
-  db = await testDb();
+  [db, close] = await open();
   await applyMigration(db, physical, { model });
   const pf = createPlatform(db);
   const tenantId = (await pf.createTenant('T')).id;
@@ -107,7 +133,7 @@ beforeAll(async () => {
   ctx = { tenantId, userId: user.id, roles: ['office'] };
   svc = createRecordService(db, model);
 });
-afterAll(() => db.close());
+afterAll(() => close());
 
 const add = (o: string, v: Record<string, unknown>) => svc.insert(ctx, o, v);
 const get = async (o: string, id: string) => (await svc.get(ctx, o, id))!;
@@ -241,6 +267,46 @@ describe('copies that follow', () => {
     expect(await get('session', session.id)).toMatchObject({ title: name, taken: list.total });
   });
 
+  // Needs two connections (the nightly run has them). Without a copy or count of its own the group
+  // does not hold the course it moves to.
+  it.skipIf(!PG_URL)(
+    'a group moved to a course while that gets its name: its pupils have the new one',
+    async () => {
+      const file = (name: string, fields: string) => ({
+        path: `objects/${name}.yaml`,
+        text: `object: ${name}\nfields:\n${fields}permissions: { office: all }\n`,
+      });
+      const far = loadSpec([
+        { path: 'app.yaml', text: 'app: cr\nroles: [office]\n' },
+        file('course', '  name: text\n'),
+        file('team', '  course: { type: link, to: course }\n'),
+        file(
+          'pupil',
+          '  team: { type: link, to: team }\n  learns: { type: text, fetch: team.course.name, live: true }\n',
+        ),
+      ]).model!;
+      await applyMigration(db, toPhysical(far), { model: far });
+      const all = createRecordService(db, far);
+      const [from, to] = [
+        await all.insert(ctx, 'course', { name: 'Old' }),
+        await all.insert(ctx, 'course', { name: 'Before' }),
+      ];
+      const team = await all.insert(ctx, 'team', { course: from.id });
+      const pupil = await all.insert(ctx, 'pupil', { team: team.id });
+      let moved: Promise<unknown> | undefined;
+      await db.transaction(async (tx) => {
+        await createRecordService(tx, far).update(ctx, 'course', to.id, {
+          name: 'After',
+          version: 1,
+        });
+        moved = all.update(ctx, 'team', team.id, { course: to.id, version: 1 });
+        await new Promise((r) => setTimeout(r, 300));
+      });
+      await moved;
+      expect((await all.get(ctx, 'pupil', pupil.id))!['learns']).toBe('After');
+    },
+  );
+
   it('ten thousand bookings have the new name within one save', async () => {
     const { course, session } = await setup('Big');
     await db.query(sql`INSERT INTO app_cp.booking (id, tenant_id, record_name, session, people, course_name, fee, total)
@@ -275,6 +341,24 @@ describe('erasing a person', () => {
     expect(after).toBe((await get('person', p.id))['name']);
     expect(after).not.toContain('Ada');
     expect((await get('visit', shut.id))['who']).toBe(after);
+    // Nor does the history of the visits, which the keeping job never looks at (faz-29/05).
+    const old = await db.query(sql`SELECT changes FROM sd_core.audit
+      WHERE object = 'visit' AND record_id = ANY(${[v.id, shut.id]}::uuid[])`);
+    expect(old.length).toBeGreaterThan(2);
+    expect(JSON.stringify(old)).not.toContain('Ada');
+  });
+
+  it('at a closed copy stays when it is opened again; another person follows', async () => {
+    const p = await add('person', { name: 'Mary Somerville' });
+    const v = await add('visit', { person: p.id });
+    await svc.transition(ctx, 'visit', v.id, 'shut', undefined);
+    await erased('visit', v.id);
+    await svc.transition(ctx, 'visit', v.id, 'open', undefined);
+    expect((await get('visit', v.id))['who']).toBeNull();
+    const other = await add('person', { name: 'Emmy' });
+    await set('visit', v.id, { person: other.id });
+    await set('person', other.id, { name: 'Emmy Noether' });
+    expect((await get('visit', v.id))['who']).toBe('Emmy Noether');
   });
 
   it('at the copy stays: the source does not bring the name back', async () => {

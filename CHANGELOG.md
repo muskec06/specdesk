@@ -48,6 +48,14 @@ Phase 29 (values that stay right):
   and new as soon as another session is picked.
 - Emails about assignments, mentions, reminders of work, repeats and proposals are in the language of the person, as the
   bell was already.
+- Rules between fields are asked when a count or a copy that follows changes, too (DV028).
+- Security review of these parts: a report grouped over a long chain of links could bring the database down (two links
+  are the limit now); erasing a person empties the copies in the history and emails of other records as well, and an
+  erased copy does not come back when its record is opened again; two saves at one moment could leave an old name in a
+  copy over two links; two saves that wait for each other are told to try again instead of an error of the server.
+- `check` refuses a `fetch` over a link that some readers of the copy may not read (SD048).
+- `data` over MCP takes the title of a record for its id; `render` names the address of a view that is asked for as a
+  record.
 - `check` warns (SD058) when two records can get the same name: a `naming` without a counter or a unique field.
 - A write over MCP names the errors of other files in one line, apart from those of the file written.
 - The app opens with 5 KB less: what the components of an app may import is loaded only where an app has some.

@@ -686,3 +686,25 @@ from now on; these rounds are of the wording before. None had calls left to try 
 The training app that Sonnet built in phase 28 had three hooks to keep copies of the course fresh. In a copy of it all
 three went for `live: true` (and one rule in `checks`); the migration filled the records, and a renamed course had its
 new name on its sessions and bookings.
+
+## 2026-12-26 — the training build a third time (faz-29/05)
+
+The brief of faz-28/05, unchanged: 22 checks, limit 120 calls, tokens of the whole conversation. New in the platform:
+rules between fields, copies that follow, names over links, lists in groups. File: `2026-12-26-training-build-phase29.jsonl`.
+
+| Model | checks | calls / tool errors | tokens | hooks (functions) | copies made only to be shown |
+| --- | --- | --- | --- | --- | --- |
+| Sonnet subagent, faz-28/05 | 22/22 | 112 / 28 | 103.8k | 4 | yes |
+| Sonnet subagent, now | 22/22 | 97 / 19 | 95.6k | 0 | none |
+| Haiku subagent, faz-28/05 | 22/22 | 55 / 15 | 112.0k | 1 | yes |
+| Haiku subagent, now | 22/22 | 84 / 16 | 109.5k | 0 | none |
+
+The first two builds without a line of code. Both wrote "ends after it starts" as a rule, named the course over links in
+reports, prints and on the public form, and grouped the sessions by course. This time the apps were opened in a browser:
+home page, grouped list, calendar and report or list of each look right. Emails, reminders and keeping times were not run.
+
+- Mended after it: `data` takes a title for the id (Sonnet tried a course by its name four times), `render /booking/board`
+  names the right address of the view (Haiku tried it twice), errors of other files take one line since 29/04.
+- Left: a field in braces in the title of a print is printed as it stands; "'left' must be at least 0" is no sentence for an
+  office; `data` cannot delete, so rows made to try a rule stay.
+- One run per model is few, and both names of new parts are in the guide they read.

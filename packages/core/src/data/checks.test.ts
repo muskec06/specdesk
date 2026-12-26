@@ -102,6 +102,54 @@ describe('rules between fields', () => {
     ]);
   });
 
+  it('are asked when a count or a copy that follows changes (faz-29/05)', async () => {
+    const { model: m, diagnostics } = loadSpec([
+      { path: 'app.yaml', text: 'app: cr\nroles: [office, desk]\n' },
+      {
+        path: 'objects/hall.yaml',
+        text: `object: hall
+naming: H-{#}
+fields:
+  size: int
+  taken: { type: int, count: seat, read: [office] }
+checks: { fits: { must: taken <= size, message: The hall is full } }
+permissions: { office: all, desk: [read] }
+`,
+      },
+      {
+        path: 'objects/seat.yaml',
+        text: `object: seat
+naming: S-{#}
+fields:
+  hall: { type: link, to: hall }
+  row: int
+  size: { type: int, fetch: hall.size, live: true }
+checks: { inside: { must: row <= size, message: No such row } }
+permissions: { office: all, desk: [create] }
+`,
+      },
+    ]);
+    expect(diagnostics).toEqual([]);
+    await applyMigration(db, toPhysical(m!), { model: m! });
+    const s = createRecordService(db, m!);
+    const hall = await s.insert(ctx, 'hall', { size: 2 });
+    const seat = await s.insert(ctx, 'seat', { hall: hall.id, row: 2 });
+    expect(await issues(s.update(ctx, 'hall', hall.id, { size: 1, version: 1 }))).toEqual([
+      'hall.size DV028 S-1 does not allow it: No such row',
+    ]);
+    await s.insert(ctx, 'seat', { hall: hall.id });
+    expect(await issues(s.insert(ctx, 'seat', { hall: hall.id }))).toEqual([
+      'seat.hall DV028 H-1 does not allow it: The hall is full',
+    ]);
+    expect(await issues(s.insert({ ...ctx, roles: ['desk'] }, 'seat', { hall: hall.id }))).toEqual([
+      'seat.hall DV028 a linked record does not allow it',
+    ]);
+    // A hall that is over already may get emptier, step by step.
+    await db.query(sql`UPDATE app_cr.hall SET size = 0`);
+    await s.remove(ctx, 'seat', seat.id, seat.version);
+    expect((await s.get(ctx, 'hall', hall.id))!['taken']).toBe(1);
+  });
+
   it('leave a record from before the rule alone until one of its values changes', async () => {
     const s = await svc.insert(ctx, 'session', { starts_at: at(8), ends_at: at(9) });
     await db.query(sql`UPDATE ${TABLE} SET ends_at = ${at(7)} WHERE id = ${s.id}`);

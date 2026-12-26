@@ -89,6 +89,13 @@ describe('aggregate', () => {
     expect(await agg(boss, 'group=region&count&day[lt]=2000-01-01')).toEqual([]);
   });
 
+  it('takes no group over more than two links (faz-29/05)', () => {
+    const long = `group=${'part_of.'.repeat(1000)}name`;
+    expect(parseAggregate(def, new URLSearchParams(long), {}, [def])).toMatchObject([
+      { target: 'group', code: 'QL006', message: expect.stringMatching(/more than 2 links$/) },
+    ]);
+  });
+
   it('reports bad parameters', () => {
     const issues = parseAggregate(
       def,
