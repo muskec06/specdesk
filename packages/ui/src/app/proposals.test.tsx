@@ -133,7 +133,7 @@ describe('agent proposals in the UI (faz-15/05b)', () => {
     const panel = await screen.findByRole('region', { name: 'Activity' });
     expect(await within(panel).findByText('Tax ID: TX-9')).toBeTruthy();
     expect(within(panel).getAllByText('Reason: Seen on invoices')).toHaveLength(2);
-    const approve = within(panel).getAllByRole('button', { name: 'Approve' });
+    const approve = await within(panel).findAllByRole('button', { name: 'Approve' });
     expect(approve).toHaveLength(2);
     await userEvent.click(approve[1]!);
     await waitFor(() => expect(src.writes).toContain('approve p1'));

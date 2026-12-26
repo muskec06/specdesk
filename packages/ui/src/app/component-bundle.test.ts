@@ -15,13 +15,22 @@ describe('component bundle loader (faz-12/04c)', () => {
     expect(document.querySelector('link[href$="components.css"]')).toBeNull();
   });
 
+  it('fetches the late modules before the bundle, and only for an app with views', async () => {
+    const seen: string[] = [];
+    const late = { ui: () => (seen.push('ui'), Promise.resolve({ x: 1 })) };
+    shareModules({}, late);
+    await loadComponentBundle(model(false));
+    expect(seen).toEqual([]);
+  });
+
   it('adds the stylesheet and reports a bundle that does not load', async () => {
-    shareModules({});
+    shareModules({}, { ui: () => Promise.resolve({ x: 1 }) });
     const warn = console.warn;
     const seen: string[] = [];
     console.warn = (m: string) => void seen.push(m);
     try {
       await loadComponentBundle(model(true), 'data:text/javascript,throw new Error("boom");//');
+      expect(globalThis).toHaveProperty('__specdesk.modules.ui', { x: 1 });
     } finally {
       console.warn = warn;
       delete (globalThis as { __specdesk?: unknown }).__specdesk;

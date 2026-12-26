@@ -67,6 +67,7 @@ import { CronError, parseCron } from './cron.js';
 import { didYouMean, humanize, isName, isPlainObject } from './util.js';
 import { checkFieldRules } from './field-rules.js';
 import { checkTranslations } from './i18n.js';
+import { namesClash, namingTokens } from './form-fields.js';
 import { checkPersonalCopies } from './personal.js';
 import { COMPONENT_FILE, readComponents, type ComponentInfo } from './components.js';
 import { parseSize, validAccept } from './files.js';
@@ -281,7 +282,27 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       view: c.view,
     }));
   const languages = model.app.languages;
+  const clashing = objects.flatMap((o): Diagnostic[] => {
+    const naming = o.def.naming;
+    const tokens = namingTokens(naming);
+    if (!namesClash(naming)) return [];
+    if (
+      model.objects.some(
+        (m) => m.name === o.def.object && m.fields.some((f) => f.unique && tokens.includes(f.name)),
+      )
+    )
+      return [];
+    return [
+      {
+        file: o.src.path,
+        ...o.src.at(['naming']),
+        code: 'SD058',
+        message: `two records can get the same name from '${naming}'; the second one is refused`,
+      },
+    ];
+  });
   const warnings = sortDiagnostics([
+    ...clashing,
     ...views.unseen,
     ...(languages ? checkTranslations(files, languages) : []),
     ...checkPersonalCopies(

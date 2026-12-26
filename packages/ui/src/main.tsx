@@ -10,7 +10,6 @@ import './styles/tokens.css';
 import { App } from './app/app.js';
 import { shareModules } from './app/component-bundle.js';
 import { startWorker } from './app/updates.js';
-import * as ui from './index.js';
 import { PREVIEW_PATH } from './model/preview.js';
 import { indexedDbKeepStore } from './model/keep-store.js';
 import { createDrafts, indexedDbDraftStore } from './model/drafts.js';
@@ -19,12 +18,10 @@ import { forgetRecords } from './model/recent.js';
 import { createHttpSource } from './model/source.js';
 
 // App component views (components/<name>.tsx) run on this React (D-153).
-shareModules({
-  react: React,
-  'react/jsx-runtime': jsxRuntime,
-  'react-dom': ReactDOM,
-  '@specdesk/ui': ui,
-});
+shareModules(
+  { react: React, 'react/jsx-runtime': jsxRuntime, 'react-dom': ReactDOM },
+  { '@specdesk/ui': () => import('./index.js') },
+);
 
 const root = document.getElementById('root')!;
 /** The studio's picture of an unsaved screen, in a frame (faz-22/03b): not the app itself. */

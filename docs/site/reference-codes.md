@@ -45,6 +45,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD055 | count or sum cannot work | count: \<object\> on an int, sum: \<object\>.\<field\>; where: \<filter\>; via: \<its link here\> |
 | SD056 | rule cannot work | checks: {\<name\>: {must: ends_at \>= starts_at, message: {en: .., tr: ..}, field: \<where it stands\>}} |
 | SD057 | copy cannot follow | \<field\>: { type: text, fetch: \<link\>.\<field\>, live: true }, without required, default or limits |
+| SD058 | names can clash | add a counter to naming ({####}), or unique: true to a field in it |
 
 ## EX — Expressions
 

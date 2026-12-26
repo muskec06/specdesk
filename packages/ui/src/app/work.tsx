@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../components/button.js';
 import { Badge, ErrorState, Spinner } from '../components/feedback.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import { loadWork, type WorkItem } from '../model/work.js';
 import { Away } from './away.js';
 import { useApp } from './context.js';

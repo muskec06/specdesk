@@ -637,9 +637,28 @@ describe('workflow', () => {
       expect(codes(`{after: closed, for: ${bad}, then: delete}`)).toHaveLength(1);
   });
 
+  it('SD058 warns about names two records can get', () => {
+    const say = (naming: string, more = '') =>
+      (
+        loadSpec([
+          { path: 'app.yaml', text: 'app: x\n' },
+          {
+            path: 'objects/a.yaml',
+            text: `object: a\nnaming: '${naming}'\nfields: { city: { type: text${more} } }\n`,
+          },
+        ]).warnings ?? []
+      ).map((w) => `${w.line} ${w.code} ${w.message}`);
+    expect(say('X-{city}')).toEqual([
+      "2 SD058 two records can get the same name from 'X-{city}'; the second one is refused",
+    ]);
+    expect(say('{YYYY}')).toHaveLength(1);
+    expect(say('X-{city}-{##}')).toEqual([]);
+    expect(say('X-{city}', ', unique: true')).toEqual([]);
+  });
+
   it('SD052 warns about copies of personal data that are not marked', () => {
     const doc = (more: string) => `object: doc
-naming: 'D-{email}'
+naming: 'D-{email}-{#}'
 fields:
   person: {type: link, to: person}
   email: {type: text, required: true, personal: true}

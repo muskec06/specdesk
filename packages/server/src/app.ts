@@ -40,7 +40,8 @@ import {
   createPeople,
   createRepeats,
   createReportMails,
-  emailOutboxChannel,
+  emailChannel,
+  type NoticeWords,
   inAppChannel,
   parseAggregate,
   runReport,
@@ -126,6 +127,8 @@ export interface ServerOptions {
   model: SpecModel;
   /** Also queue notifications as emails in sd_core.outbox (no sender is wired; D-076). */
   emailOutbox?: boolean;
+  /** Puts the platform's own notices in the words of who gets the email (faz-29/04). */
+  noticeWords?: NoticeWords;
   /** Password links go out by email: a sender and a public address are set (faz-20/02a). */
   emailLinks?: boolean;
   /** JSON request logs at this level (D-119): method, path, status, time; no bodies, queries or headers. Off when unset. */
@@ -374,7 +377,7 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
     return payload;
   });
   const notifier = createNotifier(
-    opts.emailOutbox ? [inAppChannel, emailOutboxChannel] : [inAppChannel],
+    opts.emailOutbox ? [inAppChannel, emailChannel(opts.noticeWords)] : [inAppChannel],
   );
   const records = createRecordService(db, model, {
     notifier,

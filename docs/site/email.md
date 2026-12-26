@@ -20,7 +20,9 @@ server offers it. Without `SMTP_URL` no email is queued and only in-app notifica
 
 - **Subject:** the notification title, e.g. `PO-2026-00001 (12.00) needs approval`.
 - **Body:** the title and a link to the record (`Open: https://erp.example.com/purchase_order/…`),
-  in the recipient's language (`Aç:` in Turkish). Plain text.
+  in the recipient's language (`Aç:` in Turkish). Plain text. The platform's own notices (an assignment,
+  a mention, a proposal) are in that language too, titles written in the spec or a hook as they are there. Who
+  chose no language gets the first of the app's `languages`.
 - **Foot:** name and contact of [your organisation](people.md#your-organisation), once filled in.
 
 - **Password links:** with `PUBLIC_URL` also set, invitations and new-password links ([People](people.md)).

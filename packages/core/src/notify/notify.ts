@@ -38,21 +38,32 @@ export const inAppChannel: Channel = {
   },
 };
 
+/** How an email says a title of the platform; in the app the screen itself puts it in words. */
+export interface NoticeWords {
+  /** Language of somebody who chose none. */
+  lang: string | undefined;
+  say(title: string, lang: string): string;
+}
+
 /** Email: one sd_core.outbox row per recipient, sent later by drainOutbox (faz-11/01). */
-export const emailOutboxChannel: Channel = {
+export const emailChannel = (words?: NoticeWords): Channel => ({
   name: 'email',
   async deliver(tx, n) {
     if (!n.userIds.length) return;
     const users = await tx.query<{ email: string; lang: string | null }>(
       sql`SELECT email, lang FROM sd_core.users WHERE id = ANY(${n.userIds}::uuid[]) AND active ORDER BY email`,
     );
-    for (const u of users)
+    for (const u of users) {
+      const lang = u.lang ?? words?.lang ?? null;
+      const title = words?.say(n.title, lang ?? 'en') ?? n.title;
       await tx.query(sql`INSERT INTO sd_core.outbox
         (id, tenant_id, channel, recipient, subject, body, link, lang)
-        VALUES (${uuidv7()}, ${n.tenantId}, 'email', ${u.email}, ${n.title}, ${n.title},
-          ${n.link ?? null}, ${u.lang})`);
+        VALUES (${uuidv7()}, ${n.tenantId}, 'email', ${u.email}, ${title}, ${title},
+          ${n.link ?? null}, ${lang})`);
+    }
   },
-};
+});
+export const emailOutboxChannel = emailChannel();
 
 export interface Notifier {
   /** Delivers to the tenant members among `userIds`, except `actor`. */

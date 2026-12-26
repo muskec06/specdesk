@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** What waits for the signed-in user (faz-17/03): shared by `/_work` and `render --text /_work`. */
 import type { Field, SpecModel } from '@specdesk/spec/browser';
-import { label, t } from '../i18n.js';
+import { label } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import { proposalModels, type ProposalModel } from './proposals.js';
 import type { DataSource, StandInItem, WorkItems } from './source.js';
 import { formatValue } from './format.js';

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Component views run on this module (main.tsx), so every value here is loaded at the start: the
-// models of screens that load later give only their types (D-247).
+// Component views run on this module: an app that has some loads all of it with them (main.tsx),
+// so the models of screens that load later give only their types (D-247).
 export { cn } from './cn.js';
 export { LANGS, LOCALES, MESSAGES, label, t, type Lang, type MessageKey } from './i18n.js';
 export {

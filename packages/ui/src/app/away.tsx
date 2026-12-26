@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '../components/button.js';
 import { ErrorState } from '../components/feedback.js';
 import { Input, NativeSelect } from '../components/fields.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n-more.js';
 import { useApp } from './context.js';
 import { sayProblems } from '../model/say-error.js';
 

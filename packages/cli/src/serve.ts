@@ -34,7 +34,7 @@ import {
   alignReportMails,
   reportMailsJob,
   createNotifier,
-  emailOutboxChannel,
+  emailChannel,
   inAppChannel,
   toPhysical,
   type Db,
@@ -43,6 +43,7 @@ import { Tracer, createAppHost, createServer } from '@specdesk/server';
 import { appFiles, formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { cliVersion } from './version.js';
 import { createPdfRenderer } from '@specdesk/ui/node';
+import { noticeWords } from './notice-words.js';
 import type { CliResult } from './index.js';
 import { configText, redactUrl, serveConfig } from './config.js';
 import { smtpSender, startLoop, startMailer } from './mail.js';
@@ -234,6 +235,7 @@ export async function serveCommand(
       logLevel: config.logLevel,
       trustProxy: config.trustProxy,
       emailOutbox: config.mail !== undefined,
+      noticeWords: noticeWords(served),
       emailLinks: config.mail !== undefined && config.publicUrl !== undefined,
       secureCookies: config.publicUrl?.startsWith('https://') ?? false,
       ...(config.oidc ? { oidc: { ...config.oidc, publicUrl: config.publicUrl! } } : {}),
@@ -272,6 +274,10 @@ export async function serveCommand(
     files,
     onDone: (n) => console.log(`purge: ${n} deleted record(s) removed for good`),
   });
+  const notifier = () =>
+    createNotifier(
+      config.mail ? [inAppChannel, emailChannel(noticeWords(served))] : [inAppChannel],
+    );
   const runner = createJobRunner({
     db: workDb,
     ...trace,
@@ -281,7 +287,7 @@ export async function serveCommand(
     system: [
       // Overdue assignment reminders (faz-15/02a), by email too when mail is set up.
       assignmentReminders(workDb, model, {
-        notifier: createNotifier(config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel]),
+        notifier: notifier(),
       }),
       ...(purge ? [purge] : []),
       // Files with everything of an organisation, after their two days (faz-26/05b).
@@ -298,17 +304,11 @@ export async function serveCommand(
         () => served,
         () => ({
           hooks,
-          notifier: createNotifier(
-            config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel],
-          ),
+          notifier: notifier(),
         }),
       ),
       // Notices before and after the dates of records (faz-24/02).
-      remindersJob(
-        workDb,
-        () => served,
-        createNotifier(config.mail ? [inAppChannel, emailOutboxChannel] : [inAppChannel]),
-      ),
+      remindersJob(workDb, () => served, notifier()),
       // Reports people asked for by email (faz-21/03).
       ...(config.mail
         ? [

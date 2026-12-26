@@ -144,6 +144,12 @@ export const CODES = {
     explain:
       "Money fields store amounts only; the app has a main currency, set in app.yaml. Records may have their own (object key currency); sums then convert with the app's rates, without a hook.\nExample: 'currency: TRY'",
   },
+  SD058: {
+    title: 'names can clash',
+    hint: 'add a counter to naming ({####}), or unique: true to a field in it',
+    explain:
+      'The name of a record is unique. A naming without a counter and without a unique field gives two records the same name sooner or later, and the second one is refused. With `unique: true` on the field people read at that field what is taken.\nExample: \'naming: "{city}"\' -> \'naming: "{city}-{###}"\'',
+  },
   SD057: {
     title: 'copy cannot follow',
     hint: '<field>: { type: text, fetch: <link>.<field>, live: true }, without required, default or limits',

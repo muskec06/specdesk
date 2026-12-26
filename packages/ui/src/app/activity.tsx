@@ -2,7 +2,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ProposalActions } from './proposals.js';
+import { lazyPage } from './lazy-page.js';
 import { Button } from '../components/button.js';
 import { ErrorState, Spinner } from '../components/feedback.js';
 import { t } from '../i18n.js';
@@ -10,6 +10,8 @@ import { activityModels, type ActivityModel } from '../model/activity.js';
 import { ACTIVITY_PAGE } from '../model/views.js';
 import { useApp } from './context.js';
 import { sayProblems } from '../model/say-error.js';
+
+const ProposalActions = lazyPage(() => import('./proposals.js').then((m) => m.ProposalActions));
 
 /** One event: who did what when, then field changes or the comment. */
 export function ActivityItem({

@@ -46,6 +46,11 @@ Phase 29 (values that stay right):
 - Lists in groups: `group_by: session.course` or `-order_date:month` puts headings with the number of records into a
   list, also on a phone and over pages; in the API `_group=…`. A form's layout may name `session.course.name`: shown,
   and new as soon as another session is picked.
+- Emails about assignments, mentions, reminders of work, repeats and proposals are in the language of the person, as the
+  bell was already.
+- `check` warns (SD058) when two records can get the same name: a `naming` without a counter or a unique field.
+- A write over MCP names the errors of other files in one line, apart from those of the file written.
+- The app opens with 5 KB less: what the components of an app may import is loaded only where an app has some.
 - Fixed: a list, report or print with a link to an object that the reader's role may not read did not open. It opens
   now, without the name.
 - The studio makes and changes rules, with the number of records that break a rule before it is saved.

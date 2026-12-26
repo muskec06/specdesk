@@ -4,6 +4,7 @@
  * through the record service with the app's hooks, as a real user, so permissions apply.
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { noticeWords } from './notice-words.js';
 import { basename } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
@@ -14,7 +15,7 @@ import {
   createComments,
   createProposals,
   createNotifier,
-  emailOutboxChannel,
+  emailChannel,
   inAppChannel,
   DataError,
   PlatformError,
@@ -364,7 +365,9 @@ async function dataCall(
           comments: (tx) => createComments(tx, model),
           // By email too when this process has the mail settings of `serve`.
           notifier: createNotifier(
-            process.env['SMTP_URL'] ? [inAppChannel, emailOutboxChannel] : [inAppChannel],
+            process.env['SMTP_URL']
+              ? [inAppChannel, emailChannel(noticeWords(model))]
+              : [inAppChannel],
           ),
         }).propose(ctx, {
           object: o.name,

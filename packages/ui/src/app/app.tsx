@@ -34,10 +34,10 @@ import { Home, ObjectPage, Page } from './screens.js';
 import { Shell } from './shell.js';
 import { lazyPage } from './lazy-page.js';
 import { UndoProvider } from './undo.js';
-import { WorkPage } from './work.js';
 import { sayProblem } from '../model/say-error.js';
 
 const StudioPage = lazyPage(() => import('./studio.js').then((m) => m.StudioPage));
+const WorkPage = lazyPage(() => import('./work.js').then((m) => m.WorkPage));
 const DraftsPage = lazyPage(() => import('./drafts.js').then((m) => m.DraftsPage));
 const ProposalsPage = lazyPage(() => import('./proposals.js').then((m) => m.ProposalsPage));
 const IntegrationsPage = lazyPage(() =>

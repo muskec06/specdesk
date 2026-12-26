@@ -68,6 +68,24 @@ describe('specdesk mcp (write tools)', () => {
     expect(read('objects/tag.yaml')).toContain('type: txt');
   });
 
+  it('names errors of other files in one line, apart from its own (faz-29/04)', async () => {
+    // The object of the last test is still broken.
+    const r = await call('spec_write', {
+      path: 'objects/box.yaml',
+      yaml: TAG.replaceAll('tag', 'box'),
+    });
+    expect(r.text).toMatch(
+      /^wrote objects\/box\.yaml\nin other files: objects\/tag\.yaml:4 SD\d{3} [^\n]+\n1 error in 1 file$/,
+    );
+    const own = await call('spec_write', {
+      path: 'objects/box.yaml',
+      yaml: TAG.replaceAll('tag', 'box').replace('type: text', 'type: txt'),
+    });
+    expect(own.text).toMatch(/objects\/box\.yaml:4 SD\d{3} [^\n]+\n {2}hint: /);
+    expect(own.text.split('\n').at(-2)).toMatch(/^in other files: objects\/tag\.yaml:4 /);
+    rmSync(join(dir, 'objects/box.yaml'));
+  });
+
   it('spec_patch sets and removes keys, keeping comments', async () => {
     await call('spec_write', { path: 'objects/tag.yaml', yaml: `# tags for items\n${TAG}` });
     const r = await call('spec_patch', {
@@ -262,6 +280,8 @@ it('gives the untouched sample note the new roles of app.yaml (faz-18/02a)', asy
   expect(readFileSync(note, 'utf8')).toContain('  clerk: all\n  boss: all');
   // A note somebody changed is theirs.
   writeFileSync(note, `${readFileSync(note, 'utf8')}# ours\n`);
-  expect(await write('chief')).toMatch(/^wrote app\.yaml[^\n]*\nobjects\/note\.yaml:\d+ /);
+  expect(await write('chief')).toMatch(
+    /^wrote app\.yaml[^\n]*\nin other files: objects\/note\.yaml:\d+ /,
+  );
   await c.close();
 });

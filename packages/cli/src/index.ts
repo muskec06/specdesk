@@ -219,10 +219,19 @@ async function check(args: readonly string[]): Promise<CliResult> {
   return checkDir(dirs[0]!, { json: flags.has('--json'), all: flags.has('--all') });
 }
 
+/** How many errors of other files a write names. */
+const OTHERS = 3;
+
 /** `check` output for an app dir; `overrides` checks proposed file texts (see loadSpecDir). */
 export async function checkDir(
   dir: string,
-  opts: { json?: boolean; all?: boolean; overrides?: Record<string, string> } = {},
+  opts: {
+    json?: boolean;
+    all?: boolean;
+    overrides?: Record<string, string>;
+    /** The file just written: errors in the others take one line. */
+    file?: string;
+  } = {},
 ): Promise<CliResult> {
   const { model, diagnostics, warnings = [] } = await loadSpecDir(dir, opts.overrides);
   const files = new Set(diagnostics.map((d) => d.file)).size;
@@ -244,10 +253,16 @@ export async function checkDir(
     return { code, stdout: JSON.stringify(out), stderr: '' };
   }
   const limit = opts.all ? Infinity : DEFAULT_LIMIT;
-  const all = [...diagnostics, ...warnings];
+  const others = opts.file === undefined ? [] : diagnostics.filter((d) => d.file !== opts.file);
+  const all = [...diagnostics.filter((d) => !others.includes(d)), ...warnings];
   const lines = all.slice(0, limit).map(formatDiagnostic);
   if (all.length > limit) {
     lines.push(`... ${all.length - limit} more (use --all)`);
+  }
+  if (others.length) {
+    const named = others.slice(0, OTHERS).map((d) => `${d.file}:${d.line} ${d.code} ${d.message}`);
+    const more = others.length - named.length;
+    lines.push(`in other files: ${named.join('; ')}${more ? `; ${more} more (check)` : ''}`);
   }
   lines.push(warned);
   return { code, stdout: lines.join('\n'), stderr: '' };
