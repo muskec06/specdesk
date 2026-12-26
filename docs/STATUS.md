@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-loose-ends
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-phase-29-close
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-29-ara.md](reports/2026-12-25-faz-29-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28
 
@@ -53,10 +53,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03a-values-over-links](steps/faz-29/03a-values-over-links.md) | done | b5d483b |
 | [03b-names-in-lists](steps/faz-29/03b-names-in-lists.md) | done | f893501 |
 | [03c-lists-in-groups](steps/faz-29/03c-lists-in-groups.md) | done | c35b06a |
-| [04-loose-ends](steps/faz-29/04-loose-ends.md) | pending | |
+| [04-loose-ends](steps/faz-29/04-loose-ends.md) | done | df4a971 |
 | [05-phase-29-close](steps/faz-29/05-phase-29-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-29/04 — done (df4a971)
+
+- What is there: `emailChannel(words)` (core notify.ts) with `noticeWords(model)` (cli) from `sayNotice`; SD058 warns about a `naming` two records can share; `checkDir(dir, { file })` puts errors of other files in one line; `shareModules(modules, late)` loads `@specdesk/ui` only with component views; "My work", proposals and their texts load when opened.
+- For the next step: the start is at 259.3 of 265 KB; big parts still in it are `form.tsx` with comments, assignments and the table editor. A value only component views need goes into index.ts without weight for others.
+- Run: `npx vitest run packages/cli/src/notice-words.test.ts packages/cli/src/mcp-write.test.ts`
+- Decision: D-288. The plan of phase 30, "Living dashboards", stands in step 05.
+- The keyboard walk: the phone field failed twice before 154f053 (faz-28/05) and in no nightly since; three runs here passed.
+- Open: titles written in the spec or a hook have one language in emails and in the bell.
 
 ### faz-29/03c — done (c35b06a)
 
@@ -73,15 +82,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/far.test.ts packages/spec/src/far.test.ts`
 - Decision: D-286. Split: lists in groups and values over links on forms are 03c. Both acceptance apps pass `check` without the copies; the one booking form only lost two fields until 03c.
 - Open: `FormEditor` is lazy now (studio 96.1 of 100 KB). An open list does not refresh when a record behind a link changes, as with link titles before. `docs/DECISIONS.md` is long past its 60 lines.
-
-### faz-29/03a — done (d3b5668)
-
-- What: fields over links by path in report `group_by`, prints and `offer.show`: spec/far.ts (`farField`, `nearOrFar`, `fillFar`), `farRef` in views.ts, core/data/far.ts (`joinFar`), ui `withFar` (views.ts), studio `farRows` (object-editor.ts).
-- Next uses: `withFar(source, model, def, docs, paths)` for list, board and calendar; `joinFar` is in `aggregate` already, only `parseAggregate` refuses a path; `farRef(s)` for the checks.
-- Run: `npx vitest run packages/spec/src/far.test.ts packages/ui/src/node/far.test.ts`
-- Decision: D-285. The step was split; lists, calendars, charts, emails and the two acceptance apps are 03b.
-- Fixed on the way: a screen with a link to an object the reader's role may not read did not open.
-- Open: studio bundle 99.8 of 100 KB: make room first in 03b. A report row grouped over a link leads to no list. Do not run scripts/progress.py beside the tests: it starts them all.
 
 ## Tried and dropped
 - (none)

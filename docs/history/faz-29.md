@@ -25,3 +25,12 @@
 - Run: `npx vitest run packages/core/src/data/copies.test.ts`
 - Decision: D-284. 10,001 bookings follow in 1.4 s. Haiku: 2 of 3 passed, all three told name and price apart; Sonnet's training app runs without its three copy hooks.
 - Open: a locked record keeps an old name in its copy (wanted); none in table rows; start bundle 262.9 of 265, studio 99.4 of 100 KB.
+
+### faz-29/03a — done (d3b5668)
+
+- What: fields over links by path in report `group_by`, prints and `offer.show`: spec/far.ts (`farField`, `nearOrFar`, `fillFar`), `farRef` in views.ts, core/data/far.ts (`joinFar`), ui `withFar` (views.ts), studio `farRows` (object-editor.ts).
+- Next uses: `withFar(source, model, def, docs, paths)` for list, board and calendar; `joinFar` is in `aggregate` already, only `parseAggregate` refuses a path; `farRef(s)` for the checks.
+- Run: `npx vitest run packages/spec/src/far.test.ts packages/ui/src/node/far.test.ts`
+- Decision: D-285. The step was split; lists, calendars, charts, emails and the two acceptance apps are 03b.
+- Fixed on the way: a screen with a link to an object the reader's role may not read did not open.
+- Open: studio bundle 99.8 of 100 KB: make room first in 03b. A report row grouped over a link leads to no list. Do not run scripts/progress.py beside the tests: it starts them all.
