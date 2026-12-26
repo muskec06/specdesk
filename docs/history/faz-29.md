@@ -34,3 +34,24 @@
 - Decision: D-285. The step was split; lists, calendars, charts, emails and the two acceptance apps are 03b.
 - Fixed on the way: a screen with a link to an object the reader's role may not read did not open.
 - Open: studio bundle 99.8 of 100 KB: make room first in 03b. A report row grouped over a link leads to no list. Do not run scripts/progress.py beside the tests: it starts them all.
+
+### faz-29/03b — done (f893501)
+
+- What: `farRefs` for list, tree and related columns, cards and calendar `show`; `fieldAt`, `loadShown` (ui model/views.ts); `readFar` (core data/far.ts), `rowTexts` (export.ts, for the calendar address); `parseAggregate(…, objects)` for charts; emails over two links.
+- For the next step: `loadShown(source, model, def, docs, names) → {rows, titles}`; `joinFar` groups in the database; report group checks in spec views.ts.
+- Run: `npx vitest run packages/ui/src/node/far.test.ts packages/spec/src/far.test.ts`
+- Decision: D-286. Split: lists in groups and values over links on forms are 03c. Both acceptance apps pass `check` without the copies; the one booking form only lost two fields until 03c.
+- Open: `FormEditor` is lazy now (studio 96.1 of 100 KB). An open list does not refresh when a record behind a link changes, as with link titles before. `docs/DECISIONS.md` is long past its 60 lines.
+
+## Phase 29 — Values that stay right
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01a-rules-between-fields](../steps/faz-29/01a-rules-between-fields.md) | done | 6e787f1 |
+| [01b-rules-in-the-studio](../steps/faz-29/01b-rules-in-the-studio.md) | done | bcb5b7e |
+| [02-copies-that-follow](../steps/faz-29/02-copies-that-follow.md) | done | 1150e45 |
+| [03a-values-over-links](../steps/faz-29/03a-values-over-links.md) | done | b5d483b |
+| [03b-names-in-lists](../steps/faz-29/03b-names-in-lists.md) | done | f893501 |
+| [03c-lists-in-groups](../steps/faz-29/03c-lists-in-groups.md) | done | c35b06a |
+| [04-loose-ends](../steps/faz-29/04-loose-ends.md) | done | df4a971 |
+| [05-phase-29-close](../steps/faz-29/05-phase-29-close.md) | done | e51a411 |

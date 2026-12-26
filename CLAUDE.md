@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 29 — Doğru kalan değerler (alanlar arası kurallar, kaynağını izleyen kopyalar, bağ üzerinden adlar).
+Faz 30 — Yaşayan panolar (sayfa filtreleri, tıklayınca süzme, çapraz tablo, geçen yılla karşılaştırma, kurala göre renk).
