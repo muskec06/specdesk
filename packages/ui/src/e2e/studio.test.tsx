@@ -175,6 +175,13 @@ describe('studio flow over HTTP', () => {
       await userEvent.click(box);
     await userEvent.click(create());
     expect((await within(form).findByRole('status')).textContent).toMatch(/^Done/);
+    // The screens are read again before the form is free; leaving earlier outlives the test.
+    await waitFor(
+      () => expect(within(form).getByLabelText(/^From a sheet/)).toHaveProperty('disabled', false),
+      {
+        timeout: 20_000,
+      },
+    );
     await userEvent.click(within(form).getByRole('link', { name: 'Visits' }));
     expect(await screen.findByRole('link', { name: 'Oslo' })).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: /Memo/ })).toBeNull();
