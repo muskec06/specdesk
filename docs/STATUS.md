@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03c-lists-in-groups
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-loose-ends
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-25-faz-29-ara.md](reports/2026-12-25-faz-29-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28
 
@@ -52,11 +52,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02-copies-that-follow](steps/faz-29/02-copies-that-follow.md) | done | 1150e45 |
 | [03a-values-over-links](steps/faz-29/03a-values-over-links.md) | done | b5d483b |
 | [03b-names-in-lists](steps/faz-29/03b-names-in-lists.md) | done | f893501 |
-| [03c-lists-in-groups](steps/faz-29/03c-lists-in-groups.md) | pending | |
+| [03c-lists-in-groups](steps/faz-29/03c-lists-in-groups.md) | done | c35b06a |
 | [04-loose-ends](steps/faz-29/04-loose-ends.md) | pending | |
 | [05-phase-29-close](steps/faz-29/05-phase-29-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-29/03c — done (c35b06a)
+
+- What is there: list views take `group_by: status | session.course.name | -starts_at:month` (`listGroup` in spec views.ts, `parseGroupBy` in far.ts); headings with counts in table, phone cards and text form, `(continued)` over pages. A form's layout names fields over links: read-only (`farOfForm`, `loadFormFar`), new when another record is picked. The studio offers both.
+- For the next step: `ListQuery.group {field, by?, desc?}`, API `_group=[-]field[:unit]`, page `groups: [{key, count, at, rows}]` (`groupedList` in core records.ts); `groupText`, `periodLabel` (now in ui model/format.ts); `ListDraft.flat` for lists without their groups.
+- Run: `npx vitest run packages/ui/src/node/list-groups.test.ts`
+- Decision: D-287. Ideas from PHPMaker stand in step 05 as candidates for the next phase.
+- Open: a group reads and sorts all records under the filters (100 000: 0.25–0.4 s, plain list 0.02 s); a linked record the reader may not open heads its group with a short id; the start bundle is at 264.5 of 265 KB.
 
 ### faz-29/03b — done (f893501)
 
@@ -74,14 +82,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-285. The step was split; lists, calendars, charts, emails and the two acceptance apps are 03b.
 - Fixed on the way: a screen with a link to an object the reader's role may not read did not open.
 - Open: studio bundle 99.8 of 100 KB: make room first in 03b. A report row grouped over a link leads to no list. Do not run scripts/progress.py beside the tests: it starts them all.
-
-### faz-29/02 — done (1150e45)
-
-- What: `live: true` beside `fetch` (spec/copies.ts `liveCopies`, `copiesOver`, SD057); core/data/copies.ts: `fillCopies` on a save, `follow` after one, `writeCopies` in batches of 1000; the migration fills them (`recomputeOrder`: a changed formula also reaches copies and sums over it).
-- Next uses: `publishMany` (live.ts) for many records changed at once; `refuseLimit` (rollups.ts).
-- Run: `npx vitest run packages/core/src/data/copies.test.ts`
-- Decision: D-284. 10,001 bookings follow in 1.4 s. Haiku: 2 of 3 passed, all three told name and price apart; Sonnet's training app runs without its three copy hooks.
-- Open: a locked record keeps an old name in its copy (wanted); none in table rows; start bundle 262.9 of 265, studio 99.4 of 100 KB.
 
 ## Tried and dropped
 - (none)

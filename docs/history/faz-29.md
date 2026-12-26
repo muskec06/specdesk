@@ -17,3 +17,11 @@
 - Fixed on the way: every text box of the studio showed its old value after an edit (`version` of studio-draft.tsx changed before the text did). A check box turns when the edit is checked, not at the click, as before.
 - Decision: "from sheets" is a part of its own (lazy), for the studio budget: 99.4 of 100 KB.
 - Open: formulas of computed fields do not follow a renamed field yet; the check says where.
+
+### faz-29/02 — done (1150e45)
+
+- What: `live: true` beside `fetch` (spec/copies.ts `liveCopies`, `copiesOver`, SD057); core/data/copies.ts: `fillCopies` on a save, `follow` after one, `writeCopies` in batches of 1000; the migration fills them (`recomputeOrder`: a changed formula also reaches copies and sums over it).
+- Next uses: `publishMany` (live.ts) for many records changed at once; `refuseLimit` (rollups.ts).
+- Run: `npx vitest run packages/core/src/data/copies.test.ts`
+- Decision: D-284. 10,001 bookings follow in 1.4 s. Haiku: 2 of 3 passed, all three told name and price apart; Sonnet's training app runs without its three copy hooks.
+- Open: a locked record keeps an old name in its copy (wanted); none in table rows; start bundle 262.9 of 265, studio 99.4 of 100 KB.
