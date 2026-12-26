@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ComponentType } from 'react';
-import { t } from '../i18n.js';
 import {
   contextOf,
   type ComponentContext,
@@ -9,7 +8,6 @@ import {
 } from '../model/components.js';
 import type { DocLike } from '../model/source.js';
 import { fmtOf } from '../model/views.js';
-import { componentContext, type ComponentBlockModel } from '../model/dashboard.js';
 import { useApp } from './context.js';
 
 /** Props of an app component's view: components/<name>.tsx default-exports one (faz-12/04a). */
@@ -29,27 +27,11 @@ export function registerComponentView<P>(
   views.set(name, view as unknown as ComponentType<ComponentViewProps>);
 }
 
+export const componentView = (name: string): ComponentType<ComponentViewProps> | undefined =>
+  views.get(name);
+
 export function clearComponentViews(): void {
   views.clear();
-}
-
-/** A component block: the app's view, or its text form while no view is loaded. */
-export function ComponentBlock({ b, card }: { b: ComponentBlockModel; card: string }) {
-  const { model, lang, me } = useApp();
-  const View = views.get(b.name);
-  const ctx = componentContext(model, b.object, { lang, roles: me.roles, userId: me.user.id });
-  return (
-    <section className={card} aria-label={b.label ?? b.name} data-component={b.name}>
-      {b.label ? <h2 className="mb-2 text-sm font-semibold">{b.label}</h2> : null}
-      {View ? (
-        <View props={b.props} data={b.data} ctx={ctx} />
-      ) : b.missing ? (
-        <p className="text-sm text-muted">{t('dash.noComponent', lang, { name: b.name })}</p>
-      ) : (
-        <pre className="text-xs whitespace-pre-wrap">{b.text}</pre>
-      )}
-    </section>
-  );
 }
 
 const NO_DATA: ComponentData = { rows: [], total: 0 };

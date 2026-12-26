@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../cn.js';
-import { ErrorState, Spinner } from '../components/feedback.js';
+import { ErrorState, LoadingRows } from '../components/feedback.js';
 import { t } from '../i18n.js';
 import { parseMarkdown } from '../model/markdown.js';
 import {
@@ -22,7 +22,7 @@ import { CellText } from './cell-text.js';
 import { useApp } from './context.js';
 import { usePhone } from './phone.js';
 import { RecordCards } from './record-cards.js';
-import { ComponentBlock } from './component-view.js';
+import { ComponentBlock } from './component-block.js';
 import { Markdown } from './markdown.js';
 import { RecordBlock } from './record-block.js';
 import { sayErrorLine, sayProblems } from '../model/say-error.js';
@@ -589,7 +589,7 @@ export function DashboardPage({ page }: { page: PageDef }) {
         onRetry={() => void q.refetch()}
       />
     );
-  if (!q.data) return <Spinner label={t('state.loading', lang)} />;
+  if (!q.data) return <LoadingRows label={t('state.loading', lang)} />;
   return (
     <section className="flex flex-col gap-4">
       <PageHeader vm={q.data} />

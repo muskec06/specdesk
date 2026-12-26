@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Button, IconButton } from './button.js';
 import { Badge, EmptyState, ErrorState, Spinner } from './feedback.js';
-import { Checkbox, Input, Select, Textarea } from './fields.js';
+import { Checkbox, Input, Textarea } from './fields.js';
+import { Select } from './select.js';
 import { Dialog, DropdownMenu } from './overlays.js';
 
 describe('Button', () => {

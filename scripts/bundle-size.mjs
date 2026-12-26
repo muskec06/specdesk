@@ -10,7 +10,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const BUDGET_KB = { start: 265, screen: 20, studio: 100 };
+const BUDGET_KB = { start: 232, screen: 20, studio: 100 };
 const dir = 'packages/ui/dist-app';
 const html = readFileSync(join(dir, 'index.html'), 'utf8');
 const initial = new Set([...html.matchAll(/(?:src|href)="\/(assets\/[^"]+)"/g)].map((m) => m[1]));

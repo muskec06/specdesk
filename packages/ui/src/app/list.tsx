@@ -66,9 +66,10 @@ import { CellText } from './cell-text.js';
 import { RecordCards } from './record-cards.js';
 import { ColumnChooser, ResizeHandle } from './columns.js';
 import { typing } from './keys.js';
-import { BulkBar, SavedFilters } from './list-tools.js';
+import { SavedFilters } from './list-tools.js';
 import { sayProblems } from '../model/say-error.js';
 
+export const BulkBar = lazyPage(() => import('./bulk-bar.js').then((m) => m.BulkBar), 'nothing');
 const ImportDialog = lazyPage(() => import('./import-dialog.js').then((m) => m.ImportDialog));
 
 type Row = ListViewModel['rows'][number];
@@ -553,6 +554,9 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
     vm?.density === 'compact' ? 'py-0.5' : vm?.density === 'comfortable' ? 'py-2.5' : 'py-1.5';
 
   const [selection, setSelection] = useState<Record<string, true>>({});
+  // There from the first tick on: it also tells afterwards what became of the records.
+  const [bulk, setBulk] = useState(false);
+  if (!bulk && Object.keys(selection).length) setBulk(true);
   const [focus, setFocus] = useState(0);
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
   useEffect(() => {
@@ -1018,7 +1022,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           ) : null}
         </div>
       </div>
-      {vm ? (
+      {vm && bulk ? (
         <BulkBar def={def} vm={vm} ids={Object.keys(selection)} onDone={() => setSelection({})} />
       ) : null}
       {body}

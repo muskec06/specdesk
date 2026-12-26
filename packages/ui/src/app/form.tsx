@@ -14,7 +14,7 @@ import {
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
-import { Avatar, Badge, ErrorState } from '../components/feedback.js';
+import { Avatar, Badge, ErrorState, LoadingRows } from '../components/feedback.js';
 import { Icon } from '../components/icon.js';
 import { Dialog, DropdownMenu } from '../components/overlays.js';
 import { label, t } from '../i18n.js';
@@ -635,14 +635,7 @@ export function FormPage({
   };
 
   if (data.isPending) {
-    return (
-      <div role="status" aria-busy="true" className="flex flex-col gap-3">
-        <span className="sr-only">{t('state.loading', lang)}</span>
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-row animate-pulse rounded-sd-sm bg-surface-2" />
-        ))}
-      </div>
-    );
+    return <LoadingRows label={t('state.loading', lang)} />;
   }
   if (data.isError) {
     const e = data.error;

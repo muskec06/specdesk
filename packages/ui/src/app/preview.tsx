@@ -15,6 +15,7 @@ import { heard, type PreviewAsk, type PreviewSays } from '../model/preview.js';
 import { createHttpSource, type AppSource, type Me } from '../model/source.js';
 import { loadComponentBundle } from './component-bundle.js';
 import { AppContext, type AppState } from './context.js';
+import { partsComing } from './lazy-page.js';
 import { PrintPage } from './print.js';
 import { PublicFormPage } from './public-form.js';
 import { Home, ObjectPage, Page } from './screens.js';
@@ -133,7 +134,7 @@ function Picture({ ask, onDrawn, onRefused, onGone }: PictureProps) {
     const start = Date.now();
     let quiet = 0;
     const timer = setInterval(() => {
-      quiet = client.isFetching() ? 0 : quiet + 1;
+      quiet = client.isFetching() || partsComing() ? 0 : quiet + 1;
       if (quiet < 2 && Date.now() - start < LONGEST) return;
       clearInterval(timer);
       on.current.onDrawn(typeof app === 'string' ? undefined : app.model.app.theme);

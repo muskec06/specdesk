@@ -15,14 +15,12 @@ export {
   Checkbox,
   Input,
   NativeSelect,
-  Select,
   Textarea,
   type CheckboxProps,
   type InputProps,
-  type SelectOption,
-  type SelectProps,
   type TextareaProps,
 } from './components/fields.js';
+export { Select, type SelectOption, type SelectProps } from './components/select.js';
 export {
   Badge,
   EmptyState,

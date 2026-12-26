@@ -28,14 +28,14 @@ import { readOnlyModel } from '../model/keeping.js';
 import { LIVE_GAP, batcher, createLiveBus, liveKeys } from '../model/live.js';
 import { useAppTheme } from './theme.js';
 import { AppContext, loadPrefs, savePrefs, type AppState, type Theme, useApp } from './context.js';
-import { LoginPage } from './login.js';
 import { OfflinePage, useOffline } from './offline.js';
-import { Home, ObjectPage, Page } from './screens.js';
+import { Home, ObjectPage, Page, aheadOf, dailyParts } from './screens.js';
 import { Shell } from './shell.js';
 import { lazyPage } from './lazy-page.js';
 import { UndoProvider } from './undo.js';
 import { sayProblem } from '../model/say-error.js';
 
+const LoginPage = lazyPage(() => import('./login.js').then((m) => m.LoginPage), 'window');
 const StudioPage = lazyPage(() => import('./studio.js').then((m) => m.StudioPage));
 const WorkPage = lazyPage(() => import('./work.js').then((m) => m.WorkPage));
 const DraftsPage = lazyPage(() => import('./drafts.js').then((m) => m.DraftsPage));
@@ -107,7 +107,9 @@ function Root({ source }: { source: AppSource }) {
     }
   }, [source]);
 
+  const first = useRef(useLocation().pathname);
   useEffect(() => {
+    aheadOf(first.current);
     void load();
   }, [load]);
   const retry = useCallback(() => void load(), [load]);
@@ -166,6 +168,13 @@ function Root({ source }: { source: AppSource }) {
       globalThis.removeEventListener('online', look);
     };
   }, [off, source, load]);
+  // What is opened next comes while nobody waits for it.
+  const isIn = status.kind === 'in';
+  useEffect(() => {
+    if (!isIn) return;
+    const id = setTimeout(() => void dailyParts(), 300);
+    return () => clearTimeout(id);
+  }, [isIn]);
   const served = status.kind === 'in' ? status.model : undefined;
   const model = useMemo(() => (served && off ? readOnlyModel(served) : served), [served, off]);
 

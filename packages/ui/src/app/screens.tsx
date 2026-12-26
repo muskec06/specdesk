@@ -3,12 +3,13 @@ import { Navigate, useParams } from 'react-router';
 import { t } from '../i18n.js';
 import { findView } from '../model/views.js';
 import { useApp } from './context.js';
-import { DashboardPage } from './dashboard.js';
-import { FormPage } from './form.js';
 import { lazyPage } from './lazy-page.js';
-import { ListPage } from './list.js';
+import { BulkBar, ListPage } from './list.js';
 
-// Loaded when first opened (D-247); the start, a list, a form and a page of blocks are not.
+// Loaded when first opened (D-247), but for a list. A form and a page of blocks are what people open
+// next or start with: `aheadOf` fetches them early.
+const DashboardPage = lazyPage(() => import('./dashboard.js').then((m) => m.DashboardPage), 'rows');
+const FormPage = lazyPage(() => import('./form.js').then((m) => m.FormPage), 'rows');
 const BoardPage = lazyPage(() => import('./board.js').then((m) => m.BoardPage));
 const CalendarPage = lazyPage(() => import('./calendar.js').then((m) => m.CalendarPage));
 const MasterDetailPage = lazyPage(() =>
@@ -17,6 +18,16 @@ const MasterDetailPage = lazyPage(() =>
 const ReportPage = lazyPage(() => import('./report.js').then((m) => m.ReportPage));
 const TreePage = lazyPage(() => import('./tree.js').then((m) => m.TreePage));
 const GanttPage = lazyPage(() => import('./gantt.js').then((m) => m.GanttPage));
+
+/** Fetches the part a path needs while the app still asks who is there. */
+export function aheadOf(path: string): void {
+  if (path === '/' || path.startsWith('/p/')) void DashboardPage.ahead();
+  else if (/^\/[a-z][a-z0-9_]*\/[^/]+$/.test(path)) void FormPage.ahead();
+}
+
+/** The parts of the daily work, fetched when the first screen is there. */
+export const dailyParts = (): Promise<unknown> =>
+  Promise.all([DashboardPage.ahead(), FormPage.ahead(), BulkBar.ahead()]);
 
 /** Start screen: the app's `home` page when views/_app.yaml has one (D-061), else a greeting. */
 export function Home() {

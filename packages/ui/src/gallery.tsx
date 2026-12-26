@@ -5,7 +5,8 @@ import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
 import { Button } from './components/button.js';
 import { Badge, EmptyState, ErrorState, Spinner } from './components/feedback.js';
-import { Checkbox, Input, Select, Textarea } from './components/fields.js';
+import { Checkbox, Input, Textarea } from './components/fields.js';
+import { Select } from './components/select.js';
 import { Dialog } from './components/overlays.js';
 
 function Gallery() {

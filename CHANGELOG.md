@@ -31,6 +31,12 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 30 (living dashboards):
+
+- The app starts with 228 KB instead of 259. Sign-in, forms and pages of blocks are parts of their own: the one an
+  address needs comes together with the session, the others as soon as the first screen is there. App components get
+  `Select` from `@specdesk/ui` as before.
+
 Phase 29 (values that stay right):
 
 - Rules between fields: `checks: { end_after_start: { must: ends_at >= starts_at, message: … } }` in an object file. The

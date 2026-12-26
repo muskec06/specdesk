@@ -49,6 +49,18 @@ export function Avatar({ name, className }: { name: string; className?: string }
 }
 
 /** A spinner with an accessible label (empty label = decorative). */
+/** The outline of a screen that is on its way. */
+export function LoadingRows({ label }: { label: string }) {
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-3">
+      <span className="sr-only">{label}</span>
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="h-row animate-pulse rounded-sd-sm bg-surface-2" />
+      ))}
+    </div>
+  );
+}
+
 export function Spinner({ size = 'md', label }: { size?: 'sm' | 'md'; label?: string }) {
   const box = size === 'sm' ? 'h-3.5 w-3.5' : 'h-5 w-5';
   const decorative = label === '';
