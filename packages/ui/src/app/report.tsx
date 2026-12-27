@@ -118,7 +118,10 @@ function CrossTable({ vm, cross }: { vm: ReportViewModel; cross: ReportCrossMode
   const { lang } = useApp();
   const per = cross.measures.length;
   const many = per > 1;
-  const CELL = 'px-3 py-1.5 whitespace-nowrap touch:py-3';
+  const PAD = 'px-3 py-1.5 touch:py-3';
+  const CELL = `${PAD} whitespace-nowrap`;
+  // Small print: more room, so that a head is as high as a thumb.
+  const HEAD = 'px-3 py-1.5 whitespace-nowrap font-medium touch:py-4';
   const NUM = cn(CELL, 'text-right tabular-nums');
   // Long names give way on a phone, so that a month fits beside them.
   const FIRST =
@@ -151,7 +154,7 @@ function CrossTable({ vm, cross }: { vm: ReportViewModel; cross: ReportCrossMode
                 key={c.field}
                 scope="col"
                 rowSpan={many ? 2 : 1}
-                className={cn(CELL, 'text-left font-medium', i === 0 && cn(FIRST, 'bg-surface-2'))}
+                className={cn('text-left font-medium', i ? CELL : cn(PAD, FIRST, 'bg-surface-2'))}
               >
                 {c.label}
               </th>
@@ -161,12 +164,7 @@ function CrossTable({ vm, cross }: { vm: ReportViewModel; cross: ReportCrossMode
                 key={i}
                 scope={many ? 'colgroup' : 'col'}
                 colSpan={per}
-                className={cn(
-                  CELL,
-                  'font-medium',
-                  many ? 'text-left' : 'text-right',
-                  edge(i * per),
-                )}
+                className={cn(HEAD, many ? 'text-left' : 'text-right', edge(i * per))}
               >
                 {h.href ? link(h.href, `${cross.label}: ${h.label}`, h.label) : h.label}
               </th>
@@ -191,11 +189,7 @@ function CrossTable({ vm, cross }: { vm: ReportViewModel; cross: ReportCrossMode
                   <th
                     key={j}
                     scope="row"
-                    className={cn(
-                      CELL,
-                      'text-left font-normal',
-                      j === 0 && cn(FIRST, 'bg-surface'),
-                    )}
+                    className={cn('text-left font-normal', j ? CELL : cn(PAD, FIRST, 'bg-surface'))}
                   >
                     {j === vm.groups - 1 && r.href ? link(r.href, name, c) : c}
                   </th>
@@ -216,7 +210,7 @@ function CrossTable({ vm, cross }: { vm: ReportViewModel; cross: ReportCrossMode
         {vm.totals ? (
           <tfoot>
             <tr className="border-t-2 border-border font-semibold">
-              <th scope="row" className={cn(CELL, 'text-left', FIRST, 'bg-surface')}>
+              <th scope="row" className={cn(PAD, 'text-left', FIRST, 'bg-surface')}>
                 {vm.totalLabel}
               </th>
               {vm.groups > 1 ? <td colSpan={vm.groups - 1} /> : null}

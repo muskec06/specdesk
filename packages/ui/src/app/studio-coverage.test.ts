@@ -164,7 +164,7 @@ const EDITED = new Set([
   ...under('view.print', ['title', 'header', 'sections', 'tables', 'totals', 'footer', 'send']),
   ...under('view.print.send', ['to', 'subject', 'text']),
   ...under('view.print.sections', ['label', 'fields']),
-  ...under('view.report', ['filter', 'group_by', 'measures', 'sort', 'totals', 'chart']),
+  ...under('view.report', ['filter', 'group_by', 'columns', 'measures', 'sort', 'totals', 'chart']),
   ...under('view.report.measures', ['measure', 'label']),
 ]);
 

@@ -299,7 +299,7 @@ describe('view types on screen', () => {
     render(<App source={source} initialPath="/studio/view/purchase_order" />);
     await screen.findByRole('textbox', { name: 'New view name, optional' });
     await waitFor(() => expect(routes).toHaveLength(1));
-    for (const tab of [/^Calendar/, /^Spend/, /^Board/])
+    for (const tab of [/^Calendar/, /^Spend by supplier/, /^Board/])
       await userEvent.click(screen.getByRole('tab', { name: tab }));
     await waitFor(() =>
       expect(screen.getByLabelText('Preview').textContent).toMatch(/views\/board/),

@@ -297,7 +297,10 @@ describe('a cross table (faz-30/04)', () => {
       'Bolt Co|€200.00||€200.00',
       'Total|€350.50|€10.00|€360.50',
     ]);
-    expect(within(table).getByRole('rowheader', { name: /Acme/ }).className).toContain('sticky');
+    const first = within(table).getByRole('rowheader', { name: /Acme/ }).className;
+    expect(first).toContain('sticky');
+    // A long name goes on in the next line; else it would run over the amounts.
+    expect(first).not.toContain('whitespace-nowrap');
     expect(screen.getByText('In the cells: Spend')).toBeTruthy();
     await userEvent.click(
       within(table).getByRole('link', { name: 'Records of Acme · Feb 2027: €10.00' }),
