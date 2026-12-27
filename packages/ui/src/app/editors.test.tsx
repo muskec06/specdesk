@@ -146,7 +146,7 @@ describe('child table editor', () => {
     const item2 = screen.getByRole('combobox', { name: 'Item 2' });
     await userEvent.click(item2);
     await userEvent.type(item2, 'nut');
-    await waitFor(() => expect(options()).toEqual(['Nut M8i2']));
+    await waitFor(() => expect(options()).toEqual(['Nut M8']));
     await userEvent.keyboard('{Enter}');
     await userEvent.type(screen.getByRole('textbox', { name: 'Quantity 2' }), '4');
     await userEvent.type(screen.getByRole('textbox', { name: 'Unit price 2' }), '0.10');
@@ -177,7 +177,7 @@ describe('child table editor', () => {
     const item2 = screen.getByRole('combobox', { name: 'Item 2' });
     await userEvent.click(item2);
     await userEvent.type(item2, 'nut');
-    await waitFor(() => expect(options()).toEqual(['Nut M8i2']));
+    await waitFor(() => expect(options()).toEqual(['Nut M8']));
     await userEvent.keyboard('{Enter}');
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'Unit price 2' })).toHaveProperty('value', '0.40'),
