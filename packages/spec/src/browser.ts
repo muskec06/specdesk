@@ -53,7 +53,10 @@ export {
   allBlocks,
   filteredObject,
   parsePagePeriod,
+  PAGE_FILTER_KINDS,
+  unlikeFilter,
   type ChosenPeriod,
+  type ChoiceField,
   type PagePeriod,
 } from './page-filter.js';
 export { copiesOver, liveCopies, type CopyGroup, type LiveCopy } from './copies.js';

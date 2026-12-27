@@ -9,7 +9,7 @@ import {
   type SpecModel,
   parseMeasure,
 } from '@specdesk/spec/browser';
-import { isSeq, parseDocument, type Scalar, type YAMLMap, type YAMLSeq } from 'yaml';
+import { isScalar, isSeq, parseDocument, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
 import type {
   StudioCheck,
@@ -1625,7 +1625,8 @@ function studioFake(
             ? typeof key === 'number' && key < parent.items.length
               ? key
               : -1
-            : (parent?.items.findIndex((p) => (p.key as Scalar).value === key) ?? -1);
+            : (parent?.items.findIndex((p) => (isScalar(p.key) ? p.key.value : p.key) === key) ??
+              -1);
           if (!parent || i < 0)
             return Promise.reject(
               new SourceError(400, [{ target: op.at, code: 'ST001', message: 'nothing there' }]),

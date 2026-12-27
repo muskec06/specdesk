@@ -37,6 +37,9 @@ Phase 30 (living dashboards):
   period, an option or a record at the top, and all blocks below follow, with the lists they open. The choice stands in
   the address, so a page can be sent with it. A block that cannot follow says so; `check` finds a filter nothing follows
   (VW018). `render --text` takes the choice in the route.
+- The studio makes the filters of a page: it offers those the blocks make possible, with the right field for each object.
+- Fixed: text typed in a box of the studio was lost when the file was read again before the box was left. The box now
+  stays as it is until then. A key made and moved in the same unsaved draft no longer fails the check.
 - A list names the record it is filtered by ("Supplier is Acme") instead of showing its id, and more than two filters get a
   row of their own.
 - The app starts with 228 KB instead of 259. Sign-in, forms and pages of blocks are parts of their own: the one an

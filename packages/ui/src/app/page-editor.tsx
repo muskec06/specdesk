@@ -46,6 +46,7 @@ import { useApp } from './context.js';
 import { ItemButtons } from './item-buttons.js';
 import { AddLink, LinkRows, TargetSelect } from './link-rows.js';
 import { IconSelect } from './icon-select.js';
+import { FiltersEditor } from './page-filter-editor.js';
 import { MenuButton } from './menu-editor.js';
 import { SortEditor } from './sort-editor.js';
 import { RolePicks } from './role-picks.js';
@@ -130,6 +131,7 @@ export function PageEditor({
       ) : (
         <fieldset disabled={d.pendingCheck} className="contents" key={d.version}>
           <PageSettings info={info} ed={ed} />
+          <FiltersEditor info={info} add={d.add} />
           <BlockList rows={info.blocks} ed={ed} container={`pages.${page}.blocks`} />
         </fieldset>
       )}

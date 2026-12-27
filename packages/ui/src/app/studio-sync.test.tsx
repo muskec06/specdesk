@@ -84,6 +84,31 @@ describe('studio file watch', () => {
   });
 });
 
+describe('text typed in a box of the studio (faz-30/02b)', () => {
+  it('stays when the file is read again before the box is left', async () => {
+    const files = { 'objects/item.yaml': itemYaml };
+    const source = setup(files);
+    const fields = await screen.findByRole('region', { name: 'Fields' });
+    const box = () => within(fields).getByRole('textbox', { name: 'item_name Label' });
+    await userEvent.clear(box());
+    await userEvent.type(box(), 'Item no');
+    source.studioExternalWrite!(
+      'objects/item.yaml',
+      itemYaml.replace('  active:', '  weight: { type: decimal }\n  active:'),
+    );
+    expect(await within(fields).findByText('weight', { selector: 'td' })).toBeTruthy();
+    expect(box()).toHaveProperty('value', 'Item no');
+    await userEvent.tab();
+    const save = within(fields).getByRole('button', { name: 'Save' });
+    expect(await within(fields).findByText('1 unsaved change')).toBeTruthy();
+    await waitFor(() => expect(save).toHaveProperty('disabled', false));
+    await userEvent.click(save);
+    expect(await within(fields).findByText('Saved.')).toBeTruthy();
+    expect(files['objects/item.yaml']).toContain('Item no');
+    expect(files['objects/item.yaml']).toContain('weight');
+  });
+});
+
 describe('studio source tab', () => {
   it('checks and saves the YAML text, with located messages', async () => {
     const files = { 'objects/item.yaml': itemYaml };

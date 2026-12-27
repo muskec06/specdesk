@@ -3,7 +3,7 @@
  * Filters of a page (faz-30/02a): one choice at the top that holds for the blocks below. Shared by
  * `specdesk check` and the screens. Browser-safe.
  */
-import type { Block, DateUnit } from './model.js';
+import type { Block, DateUnit, PageFilter } from './model.js';
 
 /** Periods a page filter offers, in this order; besides them any `<day>..<day>`. */
 export const PAGE_PERIODS = [
@@ -40,6 +40,33 @@ export function parsePagePeriod(text: string): ChosenPeriod | undefined {
   return m && isDay(m[1]!) && isDay(m[2]!) && m[1]! <= m[2]!
     ? { from: m[1]!, to: m[2]! }
     : undefined;
+}
+
+/** What a filter over a field of this type is; other types make none. */
+export const PAGE_FILTER_KINDS: Readonly<Record<string, PageFilter['kind']>> = {
+  date: 'period',
+  datetime: 'period',
+  select: 'choice',
+  bool: 'choice',
+  link: 'link',
+};
+
+/** What says that a choice means the same in two fields. */
+export interface ChoiceField {
+  type: string;
+  options?: string[];
+  to?: string;
+}
+
+/** Why one choice cannot mean both fields; undefined when it can. */
+export function unlikeFilter(a: ChoiceField, b: ChoiceField): string | undefined {
+  const kind = PAGE_FILTER_KINDS[a.type];
+  if (kind !== PAGE_FILTER_KINDS[b.type]) return `is ${b.type}, not ${a.type} like`;
+  if (kind === 'choice') {
+    const values = (x: ChoiceField) => [...(x.options ?? [x.type])].sort().join();
+    if (values(a) !== values(b)) return 'has other options than';
+  }
+  return a.to === b.to ? undefined : `links to ${b.to}, not ${a.to} like`;
 }
 
 /** The object whose records a filter of the page narrows in this block; none: it does not follow. */

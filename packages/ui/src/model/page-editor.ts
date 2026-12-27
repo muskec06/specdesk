@@ -6,6 +6,7 @@
 import { LineCounter, isMap, isScalar, isSeq, parseDocument, type Node } from 'yaml';
 import type { SpecModel } from '@specdesk/spec/browser';
 import { label as i18nLabel, type Lang } from '../i18n.js';
+import { filterRows, type FilterRow } from './page-filter-editor.js';
 import { menuOf } from './menu-editor.js';
 import {
   labelOps,
@@ -203,6 +204,8 @@ export interface PageInfo {
   maps: string[];
   /** Links in the page's header. */
   actions: LinkRow[];
+  /** One choice for the blocks below (faz-30/02b). */
+  filters: FilterRow[];
   blocks: BlockRow[];
 }
 
@@ -276,6 +279,7 @@ export function pageOf(
     settings,
     maps,
     actions,
+    filters: filterRows(page, lang, diagnostics, lc),
     blocks: rows,
   };
 }
@@ -750,6 +754,11 @@ export function renderPage(info: PageInfo): string {
   const lines = [
     `page ${info.name}: ${info.type} "${info.label}"${set.length ? ` ${set.join(' ')}` : ''}`,
   ];
+  for (const f of info.filters) {
+    const on = f.on.map((x) => x.join('.')).join(' ');
+    lines.push(`  filter ${f.name} ${on}${f.default ? ` default=${f.default}` : ''}`);
+    for (const p of f.problems) lines.push(`    ! ${p.line} ${p.code} ${p.message}`);
+  }
   const row = (b: BlockRow, pad: string) => {
     const s = b.settings;
     let what: string;

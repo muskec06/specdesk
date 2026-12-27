@@ -141,6 +141,8 @@ const EDITED = new Set([
     ['icon', 'columns', 'roles'].includes(k) ? `page.${k}` : `page.header.${k}`,
   ),
   ...under('page.header.actions', ['label', 'to']),
+  ...under('page', ['filters']),
+  ...under('page.filters', ['label', 'on', 'default']),
   ...(Object.keys(BLOCK_SETTINGS) as BlockKind[]).flatMap((k) =>
     under(`block.${k}`, BLOCK_SETTINGS[k]),
   ),
@@ -184,7 +186,7 @@ const YAML_ONLY: Record<string, string> = {
 };
 
 /** Gets an editor in the step named here. */
-const PLANNED: Record<string, string> = { 'page.filters': 'faz-30/02b' };
+const PLANNED: Record<string, string> = {};
 
 const covers = (list: Record<string, string>, key: string) =>
   Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));
@@ -248,6 +250,7 @@ const PLAIN_INPUTS: Record<string, number> = {
   'new-fields.tsx': 1,
   'object-editor.tsx': 6,
   'page-editor.tsx': 5,
+  'page-filter-editor.tsx': 1,
   'keep-editor.tsx': 1,
   'reminders-editor.tsx': 1,
   // The name of a rule and its message.

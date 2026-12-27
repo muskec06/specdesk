@@ -89,8 +89,10 @@ function useHeldEdits(give: (ops: PatchOp[]) => void) {
   const waiting = useRef<PatchOp[]>([]);
   // Something is typed that is not an edit yet: Save must already take the click.
   const [typed, setTyped] = useState(false);
+  const typedIn = useRef<EventTarget | null>(null);
   const giveNow = useEffectEvent(() => {
-    setTyped(false);
+    // The next box may have its first letters already.
+    if (typedIn.current !== document.activeElement) setTyped(false);
     const more = waiting.current;
     waiting.current = [];
     if (more.length) give(more);
@@ -111,8 +113,10 @@ function useHeldEdits(give: (ops: PatchOp[]) => void) {
       if (
         box instanceof HTMLTextAreaElement ||
         (box instanceof HTMLInputElement && box.type !== 'checkbox' && box.type !== 'radio')
-      )
+      ) {
+        typedIn.current = box;
         setTyped(true);
+      }
     };
     const left = () => {
       if (!down.current) setTyped(false);
@@ -133,7 +137,11 @@ function useHeldEdits(give: (ops: PatchOp[]) => void) {
       window.removeEventListener('focusout', left, true);
     };
   }, []);
-  return { down, waiting, typed };
+  /** What was typed is an edit now, or was refused. */
+  const given = () => {
+    if (!down.current) setTyped(false);
+  };
+  return { down, waiting, typed, given };
 }
 
 const nameOf = (e: Element): string =>
@@ -189,7 +197,13 @@ function useKeptFocus(version: string, busy: boolean) {
 export function useStudioDraft(path: string, checked: StudioDiagnostic[]): StudioDraft {
   const { source, lang, reloadModel } = useApp();
   const client = useQueryClient();
-  const [ops, setOps] = useState<PatchOp[]>([]);
+  const [ops, showOps] = useState<PatchOp[]>([]);
+  // Save takes its click before the last edit is drawn, and must not miss it.
+  const latest = useRef(ops);
+  const setOps = (all: PatchOp[]) => {
+    latest.current = all;
+    showOps(all);
+  };
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -219,10 +233,11 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
 
   const give = (more: PatchOp[]) => {
     setNotice(null);
-    setOps((o) => [...o, ...more]);
+    setOps([...latest.current, ...more]);
   };
   const held = useHeldEdits(give);
   const add = (more: PatchOp[] | string) => {
+    held.given();
     if (typeof more === 'string') return setNotice({ tone: 'error', text: more });
     if (!more.length) return;
     held.waiting.current.push(...more);
@@ -232,7 +247,7 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
     give(all);
   };
   const save = async () => {
-    const all = [...ops, ...held.waiting.current];
+    const all = [...latest.current, ...held.waiting.current];
     held.waiting.current = [];
     if (!all.length) return;
     setOps(all);
@@ -268,14 +283,17 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
   const text = dryRun?.text ?? file.data?.text;
   // Boxes drawn before the new text is here would show the old one, and keep it (faz-29/01b).
   const [drawn, setDrawn] = useState({ text, n: 0 });
-  if (drawn.text !== text) setDrawn({ text, n: drawn.n + 1 });
+  // Text typed in a box is in no edit yet: until the box is left it is neither drawn anew nor closed,
+  // which would lose it (faz-30/02b).
+  if (drawn.text !== text && !held.typed) setDrawn({ text, n: drawn.n + 1 });
   const version = `${path}/${drawn.n}`;
   /** Also what is typed in a box and not in the text, such as an edit the server refused. */
   const discard = () => {
     setOps([]);
     setDrawn((x) => ({ ...x, n: x.n + 1 }));
   };
-  useKeptFocus(version, preview.isFetching);
+  const pendingCheck = preview.isFetching && !held.typed;
+  useKeptFocus(version, pendingCheck);
 
   const bar = (
     <div className="sticky top-2 z-10 flex flex-col gap-2 sd-card px-4 py-2">
@@ -335,7 +353,7 @@ export function useStudioDraft(path: string, checked: StudioDiagnostic[]): Studi
     diagnostics: dryRun ? dryRun.diagnostics.filter((d) => d.file === path) : checked,
     version,
     dryRun,
-    pendingCheck: preview.isFetching,
+    pendingCheck,
     save,
     bar,
   };

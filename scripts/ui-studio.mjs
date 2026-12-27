@@ -230,6 +230,7 @@ try {
   await choose('Block 2 (Figure) Filter 1 Value', 'lent');
   await choose('Block kind', 'list');
   await choose('Add block for…', 'loan');
+  await choose('Add filter …', 'status');
   await save();
   await shot('4-home');
 

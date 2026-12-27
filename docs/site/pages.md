@@ -199,6 +199,9 @@ The studio page editor (**Pages → <page>**) edits the layout too:
   views of the app and a new record of each object; **Another address…** takes a filtered list
   like `/order?status=open`.
 - Each kpi, chart and list card has `span`, `span_md` and `card`.
+- **Filters of the page** offers the filters the blocks make possible: a period over their dates, a record
+  several of them point to, an option. Each has a title, a value to start with, and for every
+  object the field it is narrowed by, or **does not follow**.
 - Fields, views and measures are picked from what the block's object has; a goal is a number or
   a measure.
 - A section card shows its settings and the blocks inside it, with its own **Add block**.

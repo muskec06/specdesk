@@ -18,7 +18,14 @@ import { z } from 'zod';
 import { checkProps, type ComponentInfo } from './components.js';
 import { ICON_NAMES } from './icons.js';
 import type { Diagnostic } from './diagnostics.js';
-import { PAGE_PERIODS, allBlocks, filteredObject, parsePagePeriod } from './page-filter.js';
+import {
+  PAGE_FILTER_KINDS,
+  unlikeFilter,
+  PAGE_PERIODS,
+  allBlocks,
+  filteredObject,
+  parsePagePeriod,
+} from './page-filter.js';
 import { parseWith } from './issues.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
@@ -1314,14 +1321,6 @@ function checkLinks(
   }));
 }
 
-const FILTER_KINDS: Record<string, PageFilter['kind']> = {
-  date: 'period',
-  datetime: 'period',
-  select: 'choice',
-  bool: 'choice',
-  link: 'link',
-};
-
 /** A filter of a page (faz-30/02a): its fields mean one thing, and some block follows it. */
 function pageFilter(
   ctx: BlockCtx,
@@ -1357,7 +1356,7 @@ function pageFilter(
       fieldName === 'id'
         ? { type: 'link', to: object }
         : fieldRef(src, p, fieldName, fields, {
-            types: Object.keys(FILTER_KINDS),
+            types: Object.keys(PAGE_FILTER_KINDS),
             what: 'a page filter reads a date, select, bool or link field, or id',
           });
     if (!info) {
@@ -1368,13 +1367,13 @@ function pageFilter(
       first = { name: `${object}.${fieldName}`, info };
       out = {
         name: fname,
-        kind: FILTER_KINDS[info.type]!,
+        kind: PAGE_FILTER_KINDS[info.type]!,
         ...(f.label !== undefined ? { label: i18n(f.label, fname) } : {}),
         on: {},
         ...(info.to ? { to: info.to } : {}),
       };
     } else {
-      const differs = unlike(first.info, info);
+      const differs = unlikeFilter(first.info, info);
       if (differs) {
         src.diag('VW018', p, `'${object}.${fieldName}' ${differs} '${first.name}'`, {
           hint: 'one choice must mean the same in every object; make two filters',
@@ -1420,16 +1419,6 @@ function pageFilter(
       key: true,
     });
   return out;
-}
-
-/** Why one choice cannot mean both fields. */
-function unlike(a: FieldInfo, b: FieldInfo): string | undefined {
-  if (FILTER_KINDS[a.type] !== FILTER_KINDS[b.type]) return `is ${b.type}, not ${a.type} like`;
-  if (FILTER_KINDS[a.type] === 'choice') {
-    const values = (x: FieldInfo) => [...(x.options ?? [x.type])].sort().join();
-    if (values(a) !== values(b)) return 'has other options than';
-  }
-  return a.to === b.to ? undefined : `links to ${b.to}, not ${a.to} like`;
 }
 
 /** A link target: /<object>[/new|?query] or /p/<page> (VW006). */

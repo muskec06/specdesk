@@ -226,6 +226,15 @@ describe('specdesk mcp (write tools)', () => {
     expect(hookSyntax('h.ts', 'export const a = 1;')).toEqual([]);
   });
 
+  it('moves and renames a key that the same patch made (faz-30/02b)', () => {
+    const made = patchYaml('a:\n  x: 1\n', [
+      { at: 'a.y', set: { z: 2 } },
+      { at: 'a.y', move: -1 },
+      { at: 'a.y.z', rename: 'w' },
+    ]);
+    expect(made).toBe('a:\n  y:\n    w: 2\n  x: 1\n');
+  });
+
   it('suggests the full path and names keys a whole-file write drops (faz-9/08a)', () => {
     const view = 'object: item\nviews:\n  list: { columns: [a, b] }\n';
     const r = patchYaml(view, [{ at: 'list.columns.-', set: 'c' }]);

@@ -257,7 +257,8 @@ export function patchYaml(
       const key = path.at(-1);
       const items = isMap(parent) || isSeq(parent) ? parent.items : undefined;
       const i = isMap(parent)
-        ? parent.items.findIndex((p) => isPair(p) && isScalar(p.key) && p.key.value === key)
+        ? // A key an earlier op of this patch made is a plain string.
+          parent.items.findIndex((p) => (isScalar(p.key) ? p.key.value : p.key) === key)
         : typeof key === 'number'
           ? key
           : -1;
