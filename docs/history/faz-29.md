@@ -72,3 +72,11 @@
 - Decision: D-288. The plan of phase 30, "Living dashboards", stands in step 05.
 - The keyboard walk: the phone field failed twice before 154f053 (faz-28/05) and in no nightly since; three runs here passed.
 - Open: titles written in the spec or a hook have one language in emails and in the bell.
+
+### faz-29/05 — done (e51a411)
+
+- What is there: `tooFar`/`FAR_LINKS` (spec far.ts) for every path a request names; `refuseRules` (core rollups.ts) asks `checks` after a recount or a follow; `erasedHere` and the lock on the far end (copies.ts); `follow(…, erased)` hands its records to erase.ts for history and emails; `data` takes titles for ids.
+- For the next step: the start is at 259.3 of 265 KB; packages by size: `node scripts/bundle-size.mjs`. `src/data/copies.test.ts` runs on PostgreSQL in the nightly.
+- Run: `npx vitest run packages/core/src/data/{checks,copies,rollups}.test.ts`
+- Decision: D-289, D-290 (phase 30, steps in docs/steps/faz-30).
+- Open: a follow over far more than 10,000 copies is not measured; a print title does not fill `{field}`; `data` cannot delete.

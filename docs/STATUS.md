@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02b-page-filters-in-the-studio
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-a-click-narrows
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-26-faz-29-faz-sonu.md](reports/2026-12-26-faz-29-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
 
@@ -50,7 +50,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-room-at-the-start](steps/faz-30/01-room-at-the-start.md) | done | 3dff6c8 |
 | [02a-filters-of-a-page](steps/faz-30/02a-filters-of-a-page.md) | done | f94b44e |
-| [02b-page-filters-in-the-studio](steps/faz-30/02b-page-filters-in-the-studio.md) | pending | |
+| [02b-page-filters-in-the-studio](steps/faz-30/02b-page-filters-in-the-studio.md) | done | b3ce2be |
 | [03-a-click-narrows](steps/faz-30/03-a-click-narrows.md) | pending | |
 | [04-cross-table](steps/faz-30/04-cross-table.md) | pending | |
 | [05-over-time](steps/faz-30/05-over-time.md) | pending | |
@@ -58,6 +58,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-30/02b — done (6400029)
+
+- There: ui `model/page-filter-editor.ts` (`filterRows`, `newFilters`, `followFields`, `followOps`), `app/page-filter-editor.tsx` (`FiltersEditor`); spec `PAGE_FILTER_KINDS`, `unlikeFilter`; `PageInfo.filters`.
+- Fixed: text typed in a studio box was lost when the file was read again before the box was left (the likely cause of the failure in 02a; proven by a test in studio-sync.test.tsx). `patchYaml` moves and renames a key made in the same patch.
+- For the next step: `followFilters` and `followedBlock` in `model/page-filters.ts` add a choice to a block; `groupFilter` in `model/report.ts` writes one group of a chart as a filter.
+- Run: `node scripts/ui-studio.mjs`
+- Decision: D-293.
+- Open: the start value of a record filter is written in the file only; the studio bundle is at 98.6 of 100 KB.
 
 ### faz-30/02a — done (f94b44e)
 
@@ -74,14 +83,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm -s --filter @specdesk/ui build:app && node scripts/bundle-size.mjs`
 - Decision: D-291
 - Found: the studio's preview took a screen for drawn while its part was still held back by React (up to 300 ms); it now asks `partsComing()`.
-
-### faz-29/05 — done (e51a411)
-
-- What is there: `tooFar`/`FAR_LINKS` (spec far.ts) for every path a request names; `refuseRules` (core rollups.ts) asks `checks` after a recount or a follow; `erasedHere` and the lock on the far end (copies.ts); `follow(…, erased)` hands its records to erase.ts for history and emails; `data` takes titles for ids.
-- For the next step: the start is at 259.3 of 265 KB; packages by size: `node scripts/bundle-size.mjs`. `src/data/copies.test.ts` runs on PostgreSQL in the nightly.
-- Run: `npx vitest run packages/core/src/data/{checks,copies,rollups}.test.ts`
-- Decision: D-289, D-290 (phase 30, steps in docs/steps/faz-30).
-- Open: a follow over far more than 10,000 copies is not measured; a print title does not fill `{field}`; `data` cannot delete.
 
 ## Tried and dropped
 - (none)
