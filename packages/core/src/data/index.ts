@@ -170,6 +170,14 @@ export {
   type Repeats,
 } from './repeats.js';
 export { readCatalogue, type SourceTable } from './catalogue.js';
+export {
+  formatMove,
+  moveRows,
+  movedId,
+  type MoveOptions,
+  type MoveResult,
+  type MovedObject,
+} from './move.js';
 export { objectsOf, type SourceField, type SourceObject } from './from-tables.js';
 export {
   proposeObjects,

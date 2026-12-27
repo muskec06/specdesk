@@ -142,6 +142,11 @@ export interface WriteOptions {
   unlock?: boolean;
   /** Insert by a public form: links picked from its `offer`, with the condition of each ('' = all). */
   offers?: Readonly<Record<string, string>>;
+  /**
+   * Insert of a row from an old database (faz-31/02): the id computed for it, which the caller
+   * knows to be free, and the state it was in, which no transition can give it.
+   */
+  moved?: { id: string; state?: string };
   /** Set by the file service: the only writer of attachment fields besides `system` (D-103). */
   files?: boolean;
 }

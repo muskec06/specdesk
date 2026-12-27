@@ -23,3 +23,35 @@ schema than `public`, `--tables orders,order_items` only some tables.
 `specdesk scaffold object <dir> --from-db OLD_DB --dry-run` shows what it would add to an app you have.
 Every role gets every right at first: narrow `permissions` before others use the app.
 
+## Their rows
+
+Once `db apply` has made the new tables, one command moves the rows. Try it without writing first:
+
+```bash
+specdesk db apply shop --pglite .data/shop
+specdesk admin init shop --email you@example.com --pglite .data/shop
+specdesk data import shop --from-db OLD_DB --user you@example.com --pglite .data/shop --dry-run
+specdesk data import shop --from-db OLD_DB --user you@example.com --pglite .data/shop
+```
+
+```text
+customers: 400 row(s); 400 inserted (1.1 s)
+orders: 2000 row(s), 4000 items; 2000 inserted (6.4 s)
+not taken: customers.prefs: jsonb has no match
+```
+
+- Every row goes through the same rules and hooks as a record made by hand. An object goes in whole or not at
+  all; what links to one with problems waits. A problem names table, key and column:
+  `customers:17 email DV007 'email' is not a valid email`.
+- Running it again brings only rows that are new in the old database. Rows moved before are not changed, and
+  what was deleted here does not come back. The old database is told by its name and schema: do not rename it
+  between two runs.
+- Give the same `--schema` and `--tables` as for `scaffold`. When you gave an object or a field another name, say
+  so: `--map customers=client,customers.kind=type`; `--map customers.fax=` leaves a column out.
+- A field with a workflow keeps the state its row had. A time without a zone is read on the app's clock.
+- Emails to customers are not sent for moved rows; webhooks are, so switch them on afterwards.
+- Each object is one entry under "Imports" and can be taken back there; its records are then in the trash, and
+  another run leaves them there.
+- When a row was made (`created_at`) becomes a field of its own (`order_created_at`): the record here is as old
+  as the move.
+- About 100,000 rows took 90 seconds with both databases on one server; the old database can go on working meanwhile.

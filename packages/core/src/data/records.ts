@@ -1603,6 +1603,17 @@ export function createRecordService(
       if (o.def.workflow) {
         const { field, initial } = o.def.workflow;
         checked.values[field] = initial;
+        const state = opts.moved?.state;
+        if (state !== undefined) {
+          const states = o.def.fields.find((f) => f.name === field)?.options ?? [];
+          if (states.some((x) => x.value === state)) checked.values[field] = state;
+          else
+            checked.issues.push({
+              target: `${object}.${field}`,
+              code: 'DV006',
+              message: `'${state}' is not an option of '${field}'`,
+            });
+        }
         // Required, and nobody but the platform can give it.
         if (input[field] === undefined)
           checked.issues = checked.issues.filter(
@@ -1613,7 +1624,8 @@ export function createRecordService(
         for (const l of checked.links) if (l.target === `${object}.${field}`) l.offered = where;
       return db.transaction(async (tx) => {
         const made = key === undefined ? undefined : await madeBefore(tx, ctx, o, key);
-        const doc = made ?? (await create(tx, ctx, o, key ?? uuidv7(), checked, opts.now));
+        const doc =
+          made ?? (await create(tx, ctx, o, key ?? opts.moved?.id ?? uuidv7(), checked, opts.now));
         return shownTo(ctx, o.def)(doc);
       });
     },

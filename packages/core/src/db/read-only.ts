@@ -43,6 +43,13 @@ export async function readSource<T>(url: string, fn: (db: Db) => Promise<T>): Pr
       'only PostgreSQL databases can be read',
       'write postgresql://user:password@host:5432/database',
     );
+  const told = (e: unknown) => {
+    const { message, code } = e as Error & { code?: string };
+    // Several addresses of one host fail as one error without words of its own.
+    const text = message || code || 'no answer';
+    return new SourceDbError(`cannot read the database: ${without(text, url)}`);
+  };
+  let elsewhere = false;
   let pool: pg.Pool | undefined;
   try {
     pool = new pg.Pool({
@@ -57,16 +64,22 @@ export async function readSource<T>(url: string, fn: (db: Db) => Promise<T>): Pr
       await tx.exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
       await tx.exec(`SET LOCAL statement_timeout = ${STATEMENT_MS}`);
       await tx.exec("SET LOCAL lock_timeout = '5s'");
+      // Between two batches the rows are written elsewhere: the server waits for that.
+      await tx.exec('SET LOCAL idle_in_transaction_session_timeout = 0');
       await tx.exec("SET LOCAL TimeZone = 'UTC'");
-      return fn(tx);
+      // What goes wrong elsewhere, as in the database written to, stays what it is.
+      const read: Db = {
+        ...tx,
+        query: (q) => tx.query<never>(q).catch((e: unknown) => Promise.reject(told(e))),
+      };
+      return fn(read).catch((e: unknown) => {
+        elsewhere = !(e instanceof SourceDbError);
+        throw e;
+      });
     });
   } catch (e) {
-    if (e instanceof SourceDbError) throw e;
-    const { message, code } = e as Error & { code?: string };
-    // Several addresses of one host fail as one error without words of its own.
-    throw new SourceDbError(
-      `cannot read the database: ${without(message || code || 'no answer', url)}`,
-    );
+    if (elsewhere || e instanceof SourceDbError) throw e;
+    throw told(e);
   } finally {
     await pool?.end();
   }

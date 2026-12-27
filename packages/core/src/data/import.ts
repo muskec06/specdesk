@@ -451,7 +451,7 @@ export async function importFile(
 }
 
 /** Problems of one row's write, at field names. */
-function rowIssues(
+export function rowIssues(
   e: unknown,
   object: string,
 ): { target: string; code: string; message: string }[] {

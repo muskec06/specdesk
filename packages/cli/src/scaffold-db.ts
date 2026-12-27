@@ -32,10 +32,14 @@ const fail = (message: string, hint?: string): CliResult => ({
 });
 
 /** The tables asked for, or what keeps them from being read. */
-export async function sourceTables(
+export const sourceTables = (o: FromDb): Promise<SourceTable[] | CliResult> =>
+  withSource(o, (_, tables) => Promise.resolve(tables));
+
+/** Runs `fn` with the tables asked for, while the old database is open for reading. */
+export async function withSource<T>(
   o: FromDb,
-  read: typeof readSource = readSource,
-): Promise<SourceTable[] | CliResult> {
+  fn: (db: Db, tables: SourceTable[]) => Promise<T>,
+): Promise<T | CliResult> {
   let url = o.source;
   if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(url)) {
     const value = process.env[url];
@@ -44,17 +48,23 @@ export async function sourceTables(
   }
   const schema = o.schema ?? 'public';
   try {
-    const all = await read(url, (db: Db) => readCatalogue(db, schema));
-    if (!all.length) return fail(`schema '${schema}' has no tables`, 'name another with --schema');
-    if (!o.tables) return all;
-    const names = all.map((t) => t.name);
-    const wrong = o.tables.find((t) => !names.includes(t));
-    if (wrong !== undefined)
-      return fail(
-        `schema '${schema}' has no table '${wrong}'`,
-        didYouMean(wrong, names) ?? `tables: ${names.slice(0, 20).join(', ')}`,
+    return await readSource(url, async (db): Promise<T | CliResult> => {
+      const all = await readCatalogue(db, schema);
+      if (!all.length)
+        return fail(`schema '${schema}' has no tables`, 'name another with --schema');
+      if (!o.tables) return fn(db, all);
+      const names = all.map((t) => t.name);
+      const wrong = o.tables.find((t) => !names.includes(t));
+      if (wrong !== undefined)
+        return fail(
+          `schema '${schema}' has no table '${wrong}'`,
+          didYouMean(wrong, names) ?? `tables: ${names.slice(0, 20).join(', ')}`,
+        );
+      return fn(
+        db,
+        all.filter((t) => o.tables!.includes(t.name)),
       );
-    return all.filter((t) => o.tables!.includes(t.name));
+    });
   } catch (e) {
     if (e instanceof SourceDbError) return fail(e.message, e.hint);
     throw e;

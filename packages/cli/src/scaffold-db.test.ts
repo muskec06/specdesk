@@ -61,6 +61,9 @@ permissions:
     expect(products).toContain('  unit_price: { type: money, gt: 0, required: true }');
     expect(products).toContain('  stars: { type: int, min: 1, max: 5 }');
     expect(products).toContain('  product_version: { type: int }');
+    expect(read('objects/users.yaml')).toContain(
+      '  user_created_at: { type: datetime, default: now',
+    );
     expect(read('objects/categories.yaml')).toContain('  parent: { type: link, to: categories }');
     expect(read('objects/profile_data.yaml')).toContain('to: customers, required: true, unique');
     // A table between two others links to both.
@@ -68,6 +71,24 @@ permissions:
 
     const applied = await run(['db', 'apply', app, '--pglite', join(box, 'db')]);
     expect([applied.code, applied.code ? applied.stdout + applied.stderr : '']).toEqual([0, '']);
+
+    // Its rows go in with one command; the address stays unsaid here too (faz-31/02).
+    const to = ['--pglite', join(box, 'db')];
+    process.env['SPECDESK_PASSWORD'] = 'long-password-1';
+    const init = await run(['admin', 'init', app, '--email', 'a@example.com', ...to]);
+    delete process.env['SPECDESK_PASSWORD'];
+    expect(init.code).toBe(0);
+    const move = async (...more: string[]) => {
+      const x = await run(['data', 'import', app, ...more, '--user', 'a@example.com', ...to]);
+      expect(x.code).not.toBe(0);
+      return x.stdout + x.stderr;
+    };
+    const said = await move('--from-db', 'postgresql://me:s3cret@127.0.0.1:1/x');
+    expect(said).toContain('cannot read the database');
+    expect(said).not.toContain('s3cret');
+    expect(await move('orders', 'x.csv', '--from-db', 'OLD')).toContain('moves all tables');
+    expect(await move('orders', 'x.csv', '--map', 'a=b')).toContain('go with data import');
+    expect(await move('--from-db', 'OLD', '--map', 'a')).toContain("--map: 'a'");
   }, 60_000);
 
   it('says what it left out and why', async () => {
@@ -81,7 +102,6 @@ permissions:
       '  left out: photo: bytea has no match',
       '  left out: items.line_total: the database computes it; write it as computed',
       '  left out: unique (year, no): a key of several columns',
-      '  left out: created_at: the platform keeps it for every record',
       'left out: keys_only: no column with a match',
       'nothing written',
     ])
@@ -144,6 +164,20 @@ permissions:
         const r = await run(['scaffold', 'app', at, ...more, '--tables', 'orders,order_items']);
         expect([r.code, r.code ? r.stdout + r.stderr : '']).toEqual([0, '']);
         expect(r.stdout).toContain("link of customer_id: 'customers' is not taken over");
+        const to = ['--pglite', join(box, 'real-db')];
+        expect((await run(['db', 'apply', at, ...to])).code).toBe(0);
+        process.env['SPECDESK_PASSWORD'] = 'long-password-1';
+        const init = await run(['admin', 'init', at, '--email', 'a@example.com', ...to]);
+        delete process.env['SPECDESK_PASSWORD'];
+        expect(init.code).toBe(0);
+        await real.exec(`INSERT INTO old_shop.countries VALUES ('TR', 'T');
+        INSERT INTO old_shop.customers (name, country_code) VALUES ('C', 'TR');
+        INSERT INTO old_shop.orders (order_no, customer_id, state) VALUES ('O-1', 1, 'shipped')`);
+        const go = ['data', 'import', at, ...more, '--tables', 'orders,order_items', ...to];
+        for (const says of ['1 inserted', '0 inserted, 1 there already'])
+          expect((await run([...go, '--user', 'a@example.com'])).stdout).toContain(
+            `orders: 1 row(s); ${says}`,
+          );
         await expect(
           readSource(url!, (tx) => tx.query(sql`DELETE FROM old_shop.payments`)),
         ).rejects.toThrow('read-only transaction');

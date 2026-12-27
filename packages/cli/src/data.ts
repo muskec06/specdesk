@@ -15,9 +15,11 @@ import {
   exportRows,
   exportXlsx,
   formatImport,
+  formatMove,
   formatQueryIssue,
   importFile,
   loadHooks,
+  moveRows,
   parseQuery,
   seedBulk,
   type Ctx,
@@ -25,6 +27,7 @@ import {
 } from '@specdesk/core';
 import { formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import type { CliResult } from './index.js';
+import { withSource } from './scaffold-db.js';
 
 export const DATA_USAGE = [
   'usage: specdesk data export <dir> <object> --user <email> [--filter <query>] [--format csv|json|xlsx]',
@@ -33,6 +36,10 @@ export const DATA_USAGE = [
   '  CSV headers are field labels (--names: field names); without --out the rows go to stdout',
   '       specdesk data import <dir> <object> <file.csv|.xlsx> --user <email> [--upsert <field>] [--sheet <name>] [--dry-run]',
   '  import: columns by field name or label; all rows or none (problems as file:line field CODE)',
+  '       specdesk data import <dir> --from-db <postgresql://...|VARIABLE> --user <email>',
+  '         [--schema public] [--tables a,b] [--map <table>[.<column>]=<object|field>,...] [--dry-run]',
+  '  --from-db: the rows of a PostgreSQL database whose tables the app was made from (scaffold --from-db);',
+  '  each object whole or not at all; a row that was moved before is not moved again',
   '       specdesk data seed <dir> <object> --count <n> --user <email> [--pool <n>] [--pglite <path>]',
   '  seed: n generated records written in bulk (performance checks; no hooks, audit or naming)',
 ].join('\n');
@@ -65,6 +72,10 @@ export async function dataCommand(
         out: { type: 'string' },
         upsert: { type: 'string' },
         sheet: { type: 'string' },
+        'from-db': { type: 'string' },
+        schema: { type: 'string' },
+        tables: { type: 'string' },
+        map: { type: 'string' },
         'dry-run': { type: 'boolean' },
         count: { type: 'string' },
         pool: { type: 'string' },
@@ -76,8 +87,21 @@ export async function dataCommand(
   const [sub, dir, object, ...extra] = parsed.positionals;
   if (sub !== 'export' && sub !== 'import' && sub !== 'seed')
     return usage(`unknown data command '${sub ?? ''}'`);
-  const csvFile = sub === 'import' ? extra.shift() : undefined;
-  if (dir === undefined || object === undefined || extra.length || (sub === 'import' && !csvFile))
+  const source = parsed.values['from-db'];
+  const moves = sub === 'import' && source !== undefined;
+  if (
+    !moves &&
+    (source ?? parsed.values.schema ?? parsed.values.tables ?? parsed.values.map) !== undefined
+  )
+    return usage('--schema, --tables and --map go with data import --from-db');
+  if (moves && (object !== undefined || parsed.values.upsert || parsed.values.sheet))
+    return usage('--from-db moves all tables: no object, file, --upsert or --sheet');
+  const csvFile = sub === 'import' && !moves ? extra.shift() : undefined;
+  if (
+    dir === undefined ||
+    (!moves && (object === undefined || (sub === 'import' && !csvFile))) ||
+    extra.length
+  )
     return usage(
       sub === 'import'
         ? 'data import needs an app directory, an object and a CSV or Excel file'
@@ -103,11 +127,17 @@ export async function dataCommand(
     return { code: 1, stdout: lines.join('\n'), stderr: '' };
   }
   const def = model.objects.find((o) => o.name === object);
-  if (!def)
+  if (!def && !moves)
     return fail(
       `${object} DA001 object '${object}' is not in the spec\n  hint: objects: ${model.objects.map((o) => o.name).join(', ')}`,
     );
-  const q = parseQuery(def, new URLSearchParams(v.filter ?? ''));
+  const names = new Map<string, string>();
+  for (const pair of v.map?.split(',') ?? []) {
+    const m = /^([^=]+)=(\w*)$/.exec(pair.trim());
+    if (!m) return usage(`--map: '${pair.trim()}' is not table=object or table.column=field`);
+    names.set(m[1]!.trim(), m[2]!);
+  }
+  const q = def ? parseQuery(def, new URLSearchParams(v.filter ?? '')) : {};
   if (Array.isArray(q)) return fail(q.map(formatQueryIssue).join('\n'));
 
   const db: Db = v.pglite !== undefined ? await createPgliteDb(v.pglite) : createPgDb(url!);
@@ -121,6 +151,34 @@ export async function dataCommand(
         `user PL004 no user '${v.user}' with a tenant\n  hint: create it with specdesk admin`,
       );
     const ctx: Ctx = { tenantId: tenant.id, userId: user.id, roles: tenant.roles };
+    if (moves) {
+      const hooks = await loadHooks(dir, model);
+      const list = v.tables?.split(',').map((t) => t.trim());
+      const r = await withSource(
+        {
+          source,
+          ...(v.schema === undefined ? {} : { schema: v.schema }),
+          ...(list ? { tables: list.filter(Boolean) } : {}),
+        },
+        (from, tables) =>
+          moveRows(
+            from,
+            tables,
+            db,
+            model,
+            (tx) => createRecordService(tx, model, { hooks }),
+            ctx,
+            {
+              dryRun: v['dry-run'] ?? false,
+              names: Object.fromEntries(names),
+              ...(v.schema === undefined ? {} : { schema: v.schema }),
+            },
+          ),
+      );
+      if ('code' in r) return r;
+      return { code: r.ok ? 0 : 1, stdout: formatMove(r), stderr: '' };
+    }
+    if (!def) return usage('name an object');
     if (sub === 'seed') {
       const r = await seedBulk(db, createRecordService(db, model), model, ctx, def.name, {
         count,

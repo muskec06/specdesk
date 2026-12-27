@@ -36,10 +36,10 @@ export interface SourceObject {
   parent?: string;
 }
 
-/** Columns the platform fills by itself on every record. */
+/** Columns the platform fills by itself on every record; when it was made stays worth knowing. */
 const OWN = new Set([
-  ...['created_at', 'updated_at', 'created_by', 'updated_by', 'deleted_at'],
-  ...['createdat', 'updatedat', 'createdby', 'updatedby', 'deletedat'],
+  ...['updated_at', 'created_by', 'updated_by', 'deleted_at'],
+  ...['updatedat', 'createdby', 'updatedby', 'deletedat'],
 ]);
 const LONG = /(^|_)(notes?|description|comments?|remarks?|body|content|message|aciklama|notlar?)$/;
 /** Tables whose rows are part of something: order_items, invoice_lines. */
