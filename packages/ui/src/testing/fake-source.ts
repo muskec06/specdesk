@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** An in-memory AppSource for UI tests: canned records, simple eq filters, sort and paging. */
+import { periodStart, type DateUnit } from '@specdesk/spec';
 import {
   acceptsFile,
   can,
@@ -238,16 +239,10 @@ function filtered(rows: DocLike[], p: URLSearchParams, search: string[] = []): D
 }
 
 /** Date group key of the fake aggregate: first day of the unit (week = as given). */
-function dateKey(v: string, by: string): string {
-  const d = v.slice(0, 10);
-  if (by === 'month') return `${d.slice(0, 7)}-01`;
-  if (by === 'year') return `${d.slice(0, 4)}-01-01`;
-  if (by === 'quarter') {
-    const m = Math.floor((Number(d.slice(5, 7)) - 1) / 3) * 3 + 1;
-    return `${d.slice(0, 4)}-${String(m).padStart(2, '0')}-01`;
-  }
-  return d;
-}
+const dateKey = (iso: string, by: string): string =>
+  periodStart(new Date(`${iso.slice(0, 10)}T00:00:00Z`), by as DateUnit)
+    .toISOString()
+    .slice(0, 10);
 
 const blank = (v: unknown) => v === undefined || v === null;
 function compare(a: unknown, b: unknown): number {

@@ -134,4 +134,31 @@ describe('a part of a chart (faz-30/03)', () => {
     await user.click(screen.getByRole('button', { name: 'Show all' }));
     await screen.findByText(/Choose a part of a chart/);
   });
+
+  it('opens a month to its weeks and comes back, by keys', async () => {
+    const user = userEvent.setup();
+    render(<App source={source()} initialPath="/p/overview" />);
+    const chart = await screen.findByRole('region', { name: 'Orders per month' });
+    const may = await within(chart).findByRole('button', { name: /^May 2026: 2/ });
+    may.focus();
+    await user.keyboard('{Enter}');
+    const down = await within(chart).findByRole('button', { name: 'Weeks of May 2026' });
+    down.focus();
+    await user.keyboard('{Enter}');
+    await within(chart).findByRole('button', { name: /^Week of May 4, 2026: 2/ });
+    expect(chart.textContent).toContain('Orders per month · May 2026');
+    expect(screen.getByRole('status').textContent).toBe('Narrowed to Order date: May 2026');
+    // The keys are where the way back is.
+    const back = within(chart).getByRole('button', { name: /Back to the months/ });
+    await waitFor(() => expect(document.activeElement).toBe(back));
+    await user.keyboard('{Enter}');
+    const again = await within(chart).findByRole('button', { name: /^May 2026: 2/ });
+    expect(again.getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(document.activeElement!.textContent).toBe('Weeks of May 2026'));
+    await user.keyboard('{Enter}');
+    await within(chart).findByRole('button', { name: /^Week of May 4, 2026: 2/ });
+    await user.click(screen.getByRole('button', { name: 'Show all' }));
+    await within(chart).findByRole('button', { name: /^Apr 2026: 1/ });
+    await screen.findByText(/Choose a part of a chart/);
+  });
 });

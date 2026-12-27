@@ -9,3 +9,4 @@ row: [4] Moves per month
 | Dec 2026 |     1 |
 | Jan 2027 |     4 |
 narrows the page: ?_pick=stock_move.date@month:2026-12-01|2027-01-01
+opens by week: ?_in= with one of the same

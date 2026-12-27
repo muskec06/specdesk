@@ -447,6 +447,12 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
         const some = keys.length > 8 ? [...keys.slice(0, 8), '…'] : keys;
         lines.push(`narrows the page: ?_pick=${b.picks}:${ids ? '<id>' : some.join('|')}`);
       }
+      if (b.inside && b.points.length)
+        lines.push(`opens by ${b.inside}: ?_in= with one of the same`);
+      if (b.opened)
+        lines.push(
+          `inside ${b.opened.text}; around it: ${b.opened.back ? `?_in=${b.opened.back}` : 'without _in'}`,
+        );
       break;
     case 'list':
       lines.push(`## ${b.label}`, renderList(b.list));

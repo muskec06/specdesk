@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { PageDef } from '@specdesk/spec/browser';
 import { useQuery } from '@tanstack/react-query';
-import { createContext, useContext, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { ErrorState, LoadingRows } from '../components/feedback.js';
-import { t } from '../i18n.js';
+import { Button } from '../components/button.js';
+import { t, type MessageKey } from '../i18n.js';
 import { parseMarkdown } from '../model/markdown.js';
 import {
   loadDashboard,
@@ -16,7 +25,7 @@ import {
   type SectionModel,
   type TabsModel,
 } from '../model/dashboard.js';
-import { choosePick, PICK, pickValue } from '../model/picks.js';
+import { chooseOpen, choosePick, OPEN, PICK, pickValue } from '../model/picks.js';
 import { Chart, Trend } from './charts.js';
 import { ActivityItem } from './activity.js';
 import { CellText } from './cell-text.js';
@@ -38,7 +47,7 @@ const SPAN_LG = ['', 'lg:col-span-1', 'lg:col-span-2', 'lg:col-span-3', 'lg:col-
 const CARD = 'sd-card p-4';
 
 /** Chooses a part of a chart for the page (faz-30/03); none where blocks stand without a page. */
-const PickContext = createContext<((value: string) => void) | undefined>(undefined);
+const PickContext = createContext<((pick: string, open?: string) => void) | undefined>(undefined);
 
 /** A grid of `columns` on wide screens; each cell takes its span. */
 export function Grid({ columns, blocks }: { columns: number; blocks: BlockModel[] }) {
@@ -280,6 +289,50 @@ function Note({ text }: { text: string | undefined }) {
   return text ? <span className="mt-1 block text-xs text-muted">{text}</span> : null;
 }
 
+/** Into the chosen year, quarter or month, and out again (faz-31/06b): below the chart, which stays. */
+function Depth({
+  b,
+  go,
+}: {
+  b: Extract<BlockModel, { kind: 'chart' }>;
+  go: (pick: string, open: string) => void;
+}) {
+  const { lang } = useApp();
+  const box = useRef<HTMLDivElement>(null);
+  // The button that was pressed goes with what it did: its opposite takes the keys.
+  const pressed = useRef(false);
+  useLayoutEffect(() => {
+    if (!pressed.current || box.current?.contains(document.activeElement)) return;
+    const next = box.current?.querySelector('button');
+    if (next) {
+      pressed.current = false;
+      next.focus();
+    }
+  });
+  const { opened, inside } = b;
+  const down = inside && b.picked ? pickValue(b.picks!, b.picked) : undefined;
+  const press = (pick: string, open: string) => {
+    pressed.current = true;
+    go(pick, open);
+  };
+  return (
+    <div ref={box} className="flex flex-wrap gap-2 [&:has(button)]:mt-2">
+      {opened ? (
+        <Button key="out" size="sm" onClick={() => press(opened.part, opened.back)}>
+          {`← ${t(`open.out.${opened.unit}` as MessageKey, lang)}`}
+        </Button>
+      ) : null}
+      {down ? (
+        <Button key="in" size="sm" onClick={() => press('', down)}>
+          {t(`open.in.${inside!}` as MessageKey, lang, {
+            part: b.points.find((p) => p.key === b.picked)?.label ?? '',
+          })}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 function BlockView({ b }: { b: BlockModel }) {
   const { model, lang } = useApp();
   const phone = usePhone();
@@ -319,7 +372,10 @@ function BlockView({ b }: { b: BlockModel }) {
       return (
         <section className={card} aria-label={b.label}>
           <header className="mb-2 flex items-center touch:min-h-11">
-            <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
+            <h2 className="flex-1 text-sm font-semibold">
+              {b.label}
+              {b.opened ? <span className="font-normal"> · {b.opened.text}</span> : null}
+            </h2>
             {b.href ? (
               <Link
                 to={b.href}
@@ -338,6 +394,7 @@ function BlockView({ b }: { b: BlockModel }) {
                 : undefined
             }
           />
+          {pick ? <Depth b={b} go={pick} /> : null}
           <Note text={b.note} />
         </section>
       );
@@ -628,8 +685,12 @@ export function DashboardPage({ page }: { page: PageDef }) {
   // The choices of the page's filters: a sent or saved address has them (faz-30/02a).
   const query = useLocation().search;
   const o = { lang, roles: me.roles, userId: me.user.id };
-  const asked = page.filters || new URLSearchParams(query).has(PICK) ? query : '';
-  const pick = (value: string) => void navigate({ search: choosePick(query, value) });
+  const params = new URLSearchParams(query);
+  const asked = page.filters || params.has(PICK) || params.has(OPEN) ? query : '';
+  const pick = (value: string, open?: string) =>
+    void navigate({
+      search: open === undefined ? choosePick(query, value) : chooseOpen(query, open, value),
+    });
   const q = useQuery({
     queryKey: ['page', page.name, lang, me.roles.join(','), asked],
     queryFn: () => loadDashboard(source, model, page, o, query),
@@ -656,7 +717,7 @@ export function DashboardPage({ page }: { page: PageDef }) {
           onChange={(search) => void navigate({ search })}
         />
       ) : null}
-      {q.data.picks ? <PickLine pick={q.data.pick} onClear={() => pick('')} /> : null}
+      {q.data.picks ? <PickLine pick={q.data.pick} onClear={() => pick('', '')} /> : null}
       <div
         aria-busy={q.isPlaceholderData || undefined}
         className={cn('transition-opacity', q.isPlaceholderData && 'opacity-60')}

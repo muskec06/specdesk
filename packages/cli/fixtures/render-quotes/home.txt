@@ -19,6 +19,7 @@ narrows the page: ?_pick=quote.currency:EUR|USD|GBP
 | Dec 2026   |    €1,701.08 |         — | €1,701.08 |         — |
 | Jan 2027   |    €6,522.50 | €2,480.00 | €2,203.67 | €1,838.83 |
 narrows the page: ?_pick=quote.quote_date@month:2026-12-01|2027-01-01
+opens by week: ?_in= with one of the same
 (Amounts in EUR, at the rate of the day of each record)
 row: [3] Latest quotes
 ## Latest quotes

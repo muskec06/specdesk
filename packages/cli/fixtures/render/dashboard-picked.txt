@@ -20,6 +20,7 @@ row: [2] Orders per month · [1] Orders by status
 | Dec 2026   |     1 |     1 |
 | Jan 2027   |     4 |     4 |
 narrows the page: ?_pick=purchase_order.order_date@month:2026-12-01|2027-01-01
+opens by week: ?_in= with one of the same
 ## Orders by status (donut, Count)
 | Status  | Count |
 | * Draft |     5 |

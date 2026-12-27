@@ -235,7 +235,13 @@ parts and marks the chosen one. A line above the blocks says what is chosen, ope
 With the keyboard, Tab goes to the chart, the arrows from part to part, and Enter chooses. The rows under **Show data**
 choose too, where a bar is thinner than a thumb.
 
-There is nothing to write for this. It works for a chart whose group another block can follow:
+A chosen year, quarter or month can be opened: the button below the chart, **Weeks of May 2027**, shows the months of a
+year or quarter and the weeks of a month in the same chart, and **Back to the months** goes out again. The other blocks
+show that period meanwhile, and a week chosen in it narrows them further. A week at the edge of the month has only its days
+in that month. A chart with `running` or `before` keeps its months, and a week opens no further.
+
+There is nothing to write for this. A chart by year, quarter or month can always be chosen from; another one when its
+group is something another block can follow:
 
 - blocks over the same object follow by the same field;
 - blocks over another object follow where a [filter of the page](#filters) ties the two fields, as `period` above does
@@ -244,7 +250,8 @@ There is nothing to write for this. It works for a chart whose group another blo
 
 The choice stands in the address, after `_pick`: `/p/overview?_pick=order.status:open`, a month as
 `?_pick=order.order_date@month:2026-05-01`, records without a value as `?_pick=order.status`. `render --text` takes the
-same and prints under each chart what it takes.
+same and prints under each chart what it takes. The opened period stands beside it, after `_in`:
+`?_in=order.order_date@month:2026-05-01`.
 
 ## Studio
 

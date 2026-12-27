@@ -35,7 +35,7 @@ import {
 } from './components.js';
 import { activityModels, type ActivityModel } from './activity.js';
 import { tonesOf, type StateTone } from './workflow.js';
-import { formatValue, measured, recordTitle } from './format.js';
+import { formatValue, measured, periodLabel, recordTitle } from './format.js';
 import {
   followFilters,
   followedBlock,
@@ -45,7 +45,12 @@ import {
 } from './page-filters.js';
 import {
   pickBase,
-  pickHref,
+  insideOf,
+  openOf,
+  openedPage,
+  around,
+  pickValue,
+  type ChartBlock,
   pickOf,
   pickText,
   pickable,
@@ -171,6 +176,10 @@ export interface ChartModel {
   picks?: string;
   /** The key of the chosen part; undefined when none is. */
   picked?: string | null;
+  /** What a chosen part shows when it is opened. */
+  inside?: DateUnit;
+  /** It shows what is in this period; `back`: how the address calls the one around it, or ''. */
+  opened?: { text: string; unit: DateUnit; back: string; part: string };
 }
 
 export interface ListBlockModel {
@@ -542,11 +551,12 @@ async function kpi(
 async function chart(
   source: DataSource,
   model: SpecModel,
-  b: Extract<Block, { kind: 'chart' }>,
+  b: ChartBlock,
   o: ViewOptions,
   page: PageDef,
   pick: ChartPart | undefined,
   chosen?: Period,
+  open?: ReturnType<typeof openOf>,
 ): Promise<ChartModel> {
   if (b.running || b.before) return yearChart(source, model, b, o, page, pick, chosen);
   const def = objectDef(model, b.object);
@@ -606,6 +616,17 @@ async function chart(
     href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
     ...(pickable(page, b) ? { picks: pickBase(b) } : {}),
     ...(pick && showsPick(b, pick) ? { picked: pick.key } : {}),
+    ...(insideOf(b) ? { inside: insideOf(b)! } : {}),
+    ...(open && b.opened
+      ? {
+          opened: {
+            text: periodLabel(open.key, open.by, o.lang),
+            unit: open.by,
+            back: around(b, open),
+            part: pickValue(pickBase({ ...b, by: open.by }), open.key),
+          },
+        }
+      : {}),
     points: rows.map((r) => {
       const v = r.values[0] ?? null;
       return {
@@ -1182,11 +1203,18 @@ export async function loadDashboard(
   query = '',
 ): Promise<DashboardModel> {
   const filters = pageFilters(model, page, query, o);
+  const open = openOf(model, page, query, o);
+  page = openedPage(page, open);
   const pick = pickOf(model, page, query, o);
-  const picked = pick && { pick, text: await pickText(source, model, pick, o) };
+  const parts = await Promise.all(
+    [open, pick].flatMap((x) =>
+      x ? [pickText(source, model, x, o).then((text) => ({ pick: x, text }))] : [],
+    ),
+  );
+  const last = parts.at(-1);
   const readable = (object: string) => can(objectDef(model, object), o.roles, 'read');
   const one = async (block: Block): Promise<BlockModel | undefined> => {
-    const { b, period, unfollowed } = followedBlock(model, page, filters, block, o, picked);
+    const { b, period, unfollowed } = followedBlock(model, page, filters, block, o, parts);
     const m = await draw(b, period);
     return m && unfollowed.length ? { ...m, unfollowed } : m;
   };
@@ -1228,7 +1256,7 @@ export async function loadDashboard(
     if (b.kind === 'component') {
       try {
         return await componentBlock(source, model, b, o, readable, (object) =>
-          followFilters(model, page, filters, object, o, undefined, picked),
+          followFilters(model, page, filters, object, o, undefined, parts),
         );
       } catch (e) {
         const title = b.label ? label(b.label, o.lang) : b.name;
@@ -1255,7 +1283,11 @@ export async function loadDashboard(
       : label(objectDef(model, b.object).label, o.lang);
     try {
       if (b.kind === 'kpi') return await kpi(source, model, b, o, period);
-      if (b.kind === 'chart') return await chart(source, model, b, o, page, pick, period);
+      if (b.kind === 'chart') {
+        // A chart by the opened period's own unit keeps all of them and marks it.
+        const mark = open && !(pick && showsPick(b, pick)) && showsPick(b, open) ? open : pick;
+        return await chart(source, model, b, o, page, mark, period, open);
+      }
       if (b.kind === 'timeline') return await timeline(source, model, b, o, title);
       if (b.kind === 'activity') return await activity(source, model, b, o, title);
       if (b.kind === 'progress') return await progress(source, model, b, o, title);
@@ -1305,19 +1337,21 @@ export async function loadDashboard(
       .filter((l) => linkAllowed(model, l.to, o.roles))
       .map((l) => ({ label: label(l.label, o.lang), href: l.to })),
     ...(shownFilters.length ? { filters: shownFilters } : {}),
-    ...(allBlocks(page.blocks).some((b) => b.kind === 'chart' && pickable(page, b))
+    ...(open || allBlocks(page.blocks).some((b) => b.kind === 'chart' && pickable(page, b))
       ? { picks: true as const }
       : {}),
-    ...(picked
+    ...(last
       ? {
           pick: {
-            text: picked.text,
-            href: pickHref(
-              model,
-              picked.pick,
-              followFilters(model, page, filters, picked.pick.object, o).filter,
-              o,
-            ),
+            // A part of the opened period names it better; one of another field stands beside it.
+            text: parts
+              .filter((x) => x === last || x.pick.field.name !== last.pick.field.name)
+              .map((x) => x.text)
+              .join(' · '),
+            href: `/${last.pick.object}?${currentOnly(
+              objectDef(model, last.pick.object),
+              followFilters(model, page, filters, last.pick.object, o, undefined, parts).filter,
+            )}`,
           },
         }
       : {}),

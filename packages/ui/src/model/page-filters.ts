@@ -23,9 +23,18 @@ import {
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
 import { dynamicText } from './filters.js';
 import { formatValue } from './format.js';
-import { tieOf, PICK, pickFilter, showsPick, tiedField, type ChartPart } from './picks.js';
+import {
+  OPEN,
+  PICK,
+  daysOf,
+  pickFilter,
+  showsPick,
+  tieOf,
+  tiedField,
+  type ChartPart,
+} from './picks.js';
 import { addPeriods, periodStart } from '@specdesk/spec/browser';
-import { periodRange } from './periods.js';
+import { dayRange, periodRange } from './periods.js';
 import { fieldOf, inZone, objectDef, type ViewOptions } from './views.js';
 
 export interface PageFilterModel {
@@ -171,7 +180,10 @@ export function chooseFilter(page: PageDef, query: string, name: string, value: 
   if (value === (filter?.default ?? '')) q.delete(name);
   else q.set(name, value);
   // A month picked in a chart is of the period before.
-  if (filter?.kind === 'period' && q.get(PICK)?.includes('@')) q.delete(PICK);
+  if (filter?.kind === 'period') {
+    q.delete(OPEN);
+    if (q.get(PICK)?.includes('@')) q.delete(PICK);
+  }
   return q.toString();
 }
 
@@ -195,18 +207,43 @@ export function followFilters(
   object: string | undefined,
   o: ViewOptions,
   own?: string,
-  /** The chosen part of a chart, and what it is called. */
-  picked?: Picked,
+  /** The opened period and the chosen part of a chart, and what they are called. */
+  parts: readonly Picked[] = [],
 ): Following {
   const out: Following = { filter: '', unfollowed: [] };
-  if (picked) {
-    const { pick, text } = picked;
+  /** Days by the field they narrow: a week at the edge of an opened month has only its days in it. */
+  const days = new Map<string, { from: Date; to: Date; text: string; unit?: DateUnit }>();
+  parts.forEach(({ pick, text }, i) => {
     const field = tiedField(page, { object: pick.object, field: pick.field.name }, object);
-    if (!field) out.unfollowed.push(text);
-    else if (field === own && pick.by && pick.key)
-      out.period = { unit: pick.by, n: 1, start: new Date(`${pick.key}T00:00:00Z`), label: text };
-    else out.filter = pickFilter(model, pick, object!, field, o);
-  }
+    // A part inside the opened period says it all.
+    const covered = parts
+      .slice(i + 1)
+      .some((x) => x.pick.object === pick.object && x.pick.field.name === pick.field.name);
+    if (!field) {
+      if (!covered) out.unfollowed.push(text);
+      return;
+    }
+    const own = daysOf(pick);
+    if (!own) {
+      out.filter = both(out.filter, pickFilter(model, pick, object!, field, o));
+      return;
+    }
+    const known = days.get(field);
+    const from = known && known.from > own.from ? known.from : own.from;
+    const to = known && known.to < own.to ? known.to : own.to;
+    const whole = from === own.from && to === own.to;
+    days.set(field, { from, to, text, ...(whole ? { unit: pick.by! } : {}) });
+  });
+  for (const [field, { from, to, text, unit }] of days)
+    if (field === own)
+      out.period = unit
+        ? { unit, n: 1, start: from, label: text }
+        : { unit: 'day', n: Math.max(0, (+to - +from) / DAY), start: from, label: text };
+    else
+      out.filter = both(
+        out.filter,
+        dayRange(objectDef(model, object!), field, from, to, inZone(model, o).timeZone),
+      );
   for (const c of chosen) {
     if (!c.value) continue;
     const field = tieOf(page.filters?.find((f) => f.name === c.name)?.on, object);
@@ -235,7 +272,7 @@ export function followedBlock<B extends Block>(
   chosen: readonly PageFilterModel[],
   b: B,
   o: ViewOptions,
-  picked?: Picked,
+  parts: readonly Picked[] = [],
 ): { b: B; period?: Period; unfollowed: string[] } {
   // Texts and links show no records, a form asks for a new one: nothing to narrow, nothing to say.
   if (!('object' in b) || b.object === undefined || (b.kind === 'record' && b.form))
@@ -253,7 +290,7 @@ export function followedBlock<B extends Block>(
     filteredObject(b),
     o,
     own,
-    picked && !showsPick(b, picked.pick) ? picked : undefined,
+    parts.filter((x) => !showsPick(b, x.pick)),
   );
   const next: Record<string, unknown> = { ...b };
   if (filter) {

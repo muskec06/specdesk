@@ -45,7 +45,10 @@ import {
   loadTree,
   loadPrintView,
   loadDashboard,
+  OPEN,
   PICK,
+  openOf,
+  openedPage,
   pickOf,
   pageFilters,
   loadInbox,
@@ -456,10 +459,19 @@ export async function renderCommand(
       const known = pageFilters(model, page, asked.toString(), o);
       for (const [name, value] of asked) {
         if (name === PICK) {
-          if (!pickOf(model, page, asked.toString(), o))
+          const shown = openedPage(page, openOf(model, page, asked.toString(), o));
+          if (!pickOf(model, shown, asked.toString(), o))
             return usage(
               `'${value}' is no part of a chart of /p/${page.name}`,
               'the text of the page says under each chart what ?_pick= takes',
+            );
+          continue;
+        }
+        if (name === OPEN) {
+          if (!openOf(model, page, asked.toString(), o))
+            return usage(
+              `'${value}' opens no chart of /p/${page.name}`,
+              'a year, quarter or month of a chart that says "opens by", e.g. ?_in=order.order_date@month:2027-05-01',
             );
           continue;
         }

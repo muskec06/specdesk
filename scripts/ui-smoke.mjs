@@ -224,6 +224,19 @@ try {
   await part.click();
   await page.getByText('Choose a part of a chart').waitFor();
   step('a click in a chart');
+  // Into the month and out again by keyboard alone.
+  const perMonth = page.getByRole('region', { name: 'Orders per month' });
+  await perMonth.getByRole('button').first().press('Enter');
+  await perMonth.getByRole('button', { name: /^Weeks of/ }).press('Enter');
+  await perMonth
+    .getByRole('button', { name: /^Week of/ })
+    .first()
+    .waitFor();
+  assert.match(page.url(), /_in=purchase_order\.order_date/);
+  await page.keyboard.press('Enter');
+  await perMonth.getByRole('button', { name: /^Weeks of/ }).waitFor();
+  assert.doesNotMatch(page.url(), /_in=/, 'the keys were not at the way back');
+  step('a month opened to its weeks');
   await page.goto(`${base}/`);
   await page.getByRole('heading', { name: 'Purchasing' }).waitFor();
   await page.screenshot({ path: `${out}/6-home-page.png`, fullPage: true });

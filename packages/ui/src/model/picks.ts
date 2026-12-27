@@ -3,13 +3,18 @@
  * One part of a chart chosen by a click (faz-30/03): it narrows the other blocks of the page like a
  * filter does, and stands in the address: `?_pick=order.status:open`, by month
  * `?_pick=order.order_date@month:2026-05-01`, records without a value `?_pick=order.status`.
+ *
+ * A chosen year, quarter or month can be opened (faz-31/06b, D-308): the charts over that date show
+ * the next smaller unit in it, everything else follows it like a filter:
+ * `?_in=order.order_date@month:2026-05-01`.
  */
 import {
+  addPeriods,
   allBlocks,
   can,
-  currentOnly,
   filterProblem,
   filteredObject,
+  periodStart,
   type Block,
   type DateUnit,
   type Field,
@@ -29,10 +34,22 @@ import {
 import { groupFilter } from './periods.js';
 import type { DataSource } from './source.js';
 
+/** The opened period in the address; no filter of a page can be called so either. */
+export const OPEN = '_in';
+/** What is shown in an opened period. A week would lie in two months, so it opens no further. */
+const INSIDE: Partial<Record<DateUnit, DateUnit>> = {
+  year: 'month',
+  quarter: 'month',
+  month: 'week',
+};
+
 /** The name in the address; no filter of a page can be called so. */
 export const PICK = '_pick';
 
-type ChartBlock = Extract<Block, { kind: 'chart' }>;
+export type ChartBlock = Extract<Block, { kind: 'chart' }> & {
+  /** Shows what is in the opened period; `by` of the spec. */
+  opened?: DateUnit;
+};
 
 export interface ChartPart {
   object: string;
@@ -96,6 +113,81 @@ export function pickOf(
   return bad ? undefined : { object: b.object, field, ...(b.by ? { by: b.by } : {}), key };
 }
 
+/** What a chart shows in a part that is opened; none: its parts stay closed. */
+export const insideOf = (b: ChartBlock): DateUnit | undefined =>
+  b.by && !b.group.includes('.') && !b.running && !b.before ? INSIDE[b.by] : undefined;
+
+/** Units of a chart from its own down, as far as they open. */
+const unitsOf = (by: DateUnit | undefined): DateUnit[] =>
+  by && INSIDE[by] ? [by, ...unitsOf(INSIDE[by])] : [];
+
+const opens = (b: Block, p: { object: string; field: { name: string }; by?: DateUnit }) =>
+  isChart(b) &&
+  insideOf(b) !== undefined &&
+  b.object === p.object &&
+  b.group === p.field.name &&
+  unitsOf(b.by).includes(p.by!);
+
+/** The period the address opens, when a chart of the page can show what is in it. */
+export function openOf(
+  model: SpecModel,
+  page: PageDef,
+  query: string,
+  o: ViewOptions,
+): (ChartPart & { by: DateUnit; key: string }) | undefined {
+  const m = /^([^.]+)\.([^.@]+)@([a-z]+):(.+)$/.exec(new URLSearchParams(query).get(OPEN) ?? '');
+  if (!m) return undefined;
+  const [, object, name, unit, key] = m as unknown as [string, string, string, DateUnit, string];
+  const part = { object, field: { name }, by: unit };
+  if (
+    !isDay(key) ||
+    !allBlocks(page.blocks).some((b) => opens(b, part)) ||
+    !can(objectDef(model, object), o.roles, 'read') ||
+    dayOf(periodStart(new Date(`${key}T00:00:00Z`), unit)) !== key
+  )
+    return undefined;
+  return { ...part, field: fieldOf(objectDef(model, object), name, o.lang), key };
+}
+const dayOf = (d: Date) => d.toISOString().slice(0, 10);
+
+/** The page while a period is open: the charts that can show what is in it do so. */
+export function openedPage(page: PageDef, open: ReturnType<typeof openOf>): PageDef {
+  if (!open) return page;
+  const one = (b: Block): Block => {
+    if (b.kind === 'section') return { ...b, blocks: b.blocks.map(one) };
+    if (b.kind === 'tabs')
+      return { ...b, tabs: b.tabs.map((t) => ({ ...t, blocks: t.blocks.map(one) })) };
+    if (!isChart(b) || !opens(b, open)) return b;
+    const shown: ChartBlock = { ...b, by: INSIDE[open.by]!, opened: b.by! };
+    return shown;
+  };
+  return { ...page, blocks: page.blocks.map(one) };
+}
+
+/** The address value of the period around an opened one; '' when the chart shows it whole then. */
+export function around(b: ChartBlock, open: { by: DateUnit; key: string }): string {
+  const units = unitsOf(b.opened);
+  const up = units[units.indexOf(open.by) - 1];
+  if (!up) return '';
+  const start = periodStart(new Date(`${open.key}T00:00:00Z`), up);
+  return pickValue(pickBase({ ...b, by: up }), dayOf(start));
+}
+
+/** The days of a part of dates. */
+export const daysOf = (p: ChartPart): { from: Date; to: Date } | undefined => {
+  if (!p.by || p.key === null) return undefined;
+  const from = new Date(`${p.key}T00:00:00Z`);
+  return { from, to: addPeriods(from, p.by, 1) };
+};
+
+/** The address with another period opened and another part chosen; '' for none. */
+export function chooseOpen(query: string, open: string, pick: string): string {
+  const q = new URLSearchParams(choosePick(query, pick));
+  if (open) q.set(OPEN, open);
+  else q.delete(OPEN);
+  return q.toString();
+}
+
 /** The address with another part chosen; '' for none. */
 export function choosePick(query: string, value: string): string {
   const q = new URLSearchParams(query);
@@ -134,9 +226,13 @@ export function tiedField(
   return undefined;
 }
 
-/** Whether a click on a part of the chart changes another block. Lists filter no field over links. */
+/**
+ * Whether a click on a part of the chart does something: it changes another block, or the part can
+ * be opened. Lists filter no field over links.
+ */
 export function pickable(page: PageDef, b: ChartBlock): boolean {
   if (b.group.includes('.')) return false;
+  if (insideOf(b)) return true;
   const same = { object: b.object, field: { name: b.group }, ...(b.by ? { by: b.by } : {}) };
   return allBlocks(page.blocks).some(
     (x) =>
@@ -172,11 +268,4 @@ export async function pickText(
   );
   const text = groupText(p.field, p.key, p.by, fmtOf(model, o, titles), o.lang);
   return `${label(p.field.label, o.lang)}: ${text}`;
-}
-
-/** The records behind the part, with what the page's filters say (`filter`). */
-export function pickHref(model: SpecModel, p: ChartPart, filter: string, o: ViewOptions): string {
-  const own = pickFilter(model, p, p.object, p.field.name, o);
-  const all = [filter, own].filter(Boolean).join('&');
-  return `/${p.object}?${currentOnly(objectDef(model, p.object), all)}`;
 }
