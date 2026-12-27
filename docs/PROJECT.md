@@ -156,6 +156,8 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   - records as cards: status badge, one main number, a bar for how full it is, two or three values;
   - "whoever prepared it may not approve it" as one setting of a transition;
   - a heat map over two groups, and "lower than its peers" as a mark;
+  - a funnel over the steps of a workflow, and a scatter chart of two numbers;
+  - an app component that also edits a field, not only shows it;
   - DRAFT across the print of a record that is not approved yet;
   - a "needs attention" block: which record, what is wrong, in one line;
   - a bar of how many records are in each status, on pages and above lists;

@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06b-from-a-year-to-its-months
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06c-bars-lying-and-side-by-side
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-31-ara.md](reports/2026-12-27-faz-31-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
 
@@ -55,12 +55,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04-totals-under-a-list](steps/faz-31/04-totals-under-a-list.md) | done | 64687f4 |
 | [05-stricter-fields](steps/faz-31/05-stricter-fields.md) | done | 8e2547a |
 | [06a-stacked-charts](steps/faz-31/06a-stacked-charts.md) | done | 737ec58 |
-| [06b-from-a-year-to-its-months](steps/faz-31/06b-from-a-year-to-its-months.md) | pending | |
+| [06b-from-a-year-to-its-months](steps/faz-31/06b-from-a-year-to-its-months.md) | done | 54f349a |
+| [06c-bars-lying-and-side-by-side](steps/faz-31/06c-bars-lying-and-side-by-side.md) | pending | |
 | [07-notice-at-a-limit](steps/faz-31/07-notice-at-a-limit.md) | pending | |
 | [08-codes-on-records](steps/faz-31/08-codes-on-records.md) | pending | |
 | [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-31/06b — done (54f349a)
+
+- What: `ui/src/model/picks.ts` (`openOf`, `openedPage`, `insideOf`, `around`, `chooseOpen`), `page-filters.ts` (`followFilters` takes the opened period and the chosen part and intersects their days), `Depth` in `ui/src/app/dashboard.tsx`; `ChartModel.inside`/`opened`.
+- For the next step: a new chart form gets click, keys and opening from `useParts` and `ChartModel`; draw it in a file of its own like `stack-chart.tsx`.
+- Run: `npx vitest run packages/ui/src/node/open-period.test.ts packages/ui/src/app/picks.test.tsx`
+- Decision: D-308; step 06c (lying bars, bars side by side) is new, asked for by the user; funnel, scatter chart and components that edit are Phase 32 candidates
+- Open: the start bundle has 0.2 KB left: `yearChart` in `dashboard.ts` can go into a part of its own.
 
 ### faz-31/06a — done (a5b8974)
 
@@ -77,15 +86,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/spec/src/pattern.test.ts packages/core/src/data/stricter.test.ts` (with `SPECDESK_TEST_DATABASE_URL` for real writers at once)
 - Decision: D-306. Candidates for Phase 32 stand in docs/PROJECT.md; 31/07 has a time, a margin and silence for its notices.
 - Open: the fields table of the studio is wider than its card below 1280 px (from before); erased texts do not fit a pattern, on purpose.
-
-### faz-31/04 — done (64687f4)
-
-- What there is: `totals: [field]` on a list view; `_totals=a,b` in the API (`ListQuery.totals`, `ListResult.totals` / `totals_problem`, `ListGroup.totals`; `addTotals` in core records.ts asks `aggregate`, which now knows `assignedToMe` and `only`); `ui/src/app/sums.tsx` (`ListFoot`, `CardFoot`, `SumCells`), `ListViewModel.totals`, boxes in the studio (`ListTotals`), last row of the Excel file.
-- For the next step: nothing of it is needed; check codes used here are VW002, VW004 and VW005.
-- Run: `npx vitest run packages/ui/src/node/list-totals.test.ts packages/ui/src/app/list-totals.test.tsx`.
-- Decision: D-305 (counted by the code of the reports; no rate: rows without totals; values in Excel, none in CSV).
-- Also: an import leaves out a last row that says Total and holds only numbers.
-- Open: each list with totals asks one more query (two with groups), not measured on very large tables; start bundle 231.3 of 232 KB, so the next screen code needs a chunk of its own.
 
 ## Tried and dropped
 - (none)

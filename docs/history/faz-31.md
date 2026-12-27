@@ -25,3 +25,12 @@
 - Decision: D-304 (a clash only when the same field changed; rows stand still while somebody is in the cells).
 - Also: a picker no longer shows the bare id of records without a number.
 - Open: long texts and several choices keep the form; choices of a link in a list scrolled sideways open inside its frame; a window made as narrow as a phone closes an open cell unsaved; start bundle 230.7 of 232 KB.
+
+### faz-31/04 — done (64687f4)
+
+- What there is: `totals: [field]` on a list view; `_totals=a,b` in the API (`ListQuery.totals`, `ListResult.totals` / `totals_problem`, `ListGroup.totals`; `addTotals` in core records.ts asks `aggregate`, which now knows `assignedToMe` and `only`); `ui/src/app/sums.tsx` (`ListFoot`, `CardFoot`, `SumCells`), `ListViewModel.totals`, boxes in the studio (`ListTotals`), last row of the Excel file.
+- For the next step: nothing of it is needed; check codes used here are VW002, VW004 and VW005.
+- Run: `npx vitest run packages/ui/src/node/list-totals.test.ts packages/ui/src/app/list-totals.test.tsx`.
+- Decision: D-305 (counted by the code of the reports; no rate: rows without totals; values in Excel, none in CSV).
+- Also: an import leaves out a last row that says Total and holds only numbers.
+- Open: each list with totals asks one more query (two with groups), not measured on very large tables; start bundle 231.3 of 232 KB, so the next screen code needs a chunk of its own.
