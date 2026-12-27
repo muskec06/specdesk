@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-a-click-narrows
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-26-faz-29-faz-sonu.md](reports/2026-12-26-faz-29-faz-sonu.md)
+**Next step:** 04-cross-table
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-27-faz-30-ara.md](reports/2026-12-27-faz-30-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
 
 ## Phases
@@ -51,13 +51,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [01-room-at-the-start](steps/faz-30/01-room-at-the-start.md) | done | 3dff6c8 |
 | [02a-filters-of-a-page](steps/faz-30/02a-filters-of-a-page.md) | done | f94b44e |
 | [02b-page-filters-in-the-studio](steps/faz-30/02b-page-filters-in-the-studio.md) | done | b3ce2be |
-| [03-a-click-narrows](steps/faz-30/03-a-click-narrows.md) | pending | |
+| [03-a-click-narrows](steps/faz-30/03-a-click-narrows.md) | done | f6c7a04 |
 | [04-cross-table](steps/faz-30/04-cross-table.md) | pending | |
 | [05-over-time](steps/faz-30/05-over-time.md) | pending | |
 | [06-colours-by-rule](steps/faz-30/06-colours-by-rule.md) | pending | |
 | [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-30/03 — done (f6c7a04)
+
+- What: `packages/ui/src/model/picks.ts` (`pickOf`, `pickValue`, `choosePick`, `pickFilter`, `ChartPart`), followed by `page-filters.ts` (`followFilters`, `followedBlock` with `picked`); `Chart` takes `onPick`; `PickLine` in `app/page-filters.tsx`.
+- For the next step: `groupFilter(field, unit, key, zone)` is in `model/periods.ts` now (records of one group key; a cell of a cross table needs two of them).
+- Run: `pnpm specdesk render --text examples/purchasing "/p/overview?_pick=purchase_order.status:draft"`
+- Decision: D-294. The rows under "Show data" choose too, since weekly bars on a phone are 39 px wide; the phone check knows this.
+- Open: a chart grouped over a link chooses nothing; one part at a time.
 
 ### faz-30/02b — done (6400029)
 
@@ -75,14 +83,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm specdesk render --text examples/purchasing '/p/overview?period=last_month&supplier=@2'`
 - Decision: D-292; options of a choice must be the same in every object of `on`.
 - Problem: `ui-studio.mjs` failed once in the full gate (then passed 5 of 5): a name typed in the public form editor was not saved. Cause not found, see 02b. Open: one option at a time; a list of a page is asked again for every choice, nothing is kept ahead; between two days a tile has no trend.
-
-### faz-30/01 — done (3dff6c8)
-
-- There: the start is 227.6 KB (was 259), budget 232. Parts of their own: `login`, `form`, `dashboard` (with its model), `bulk-bar`, `component-block`, and `components/select.tsx` (Radix' list, only for app components).
-- For the next step: `lazyPage(load, wait)` with `.ahead()`; `aheadOf(path)` and `dailyParts()` in screens.tsx; `LoadingRows` is the outline of a waiting screen. What a page's filters need belongs into the `dashboard` part (5.5 KB of 20), not into model/views.ts, which the start loads.
-- Run: `pnpm -s --filter @specdesk/ui build:app && node scripts/bundle-size.mjs`
-- Decision: D-291
-- Found: the studio's preview took a screen for drawn while its part was still held back by React (up to 300 ms); it now asks `partsComing()`.
 
 ## Tried and dropped
 - (none)
