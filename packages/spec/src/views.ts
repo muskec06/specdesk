@@ -134,6 +134,7 @@ export const VIEW_SCHEMAS = {
     page_size: z.number().int().min(1).max(500).optional(),
     group_by: z.string().optional(),
     marks: z.record(z.string(), marks).optional(),
+    edit: z.boolean().optional(),
   }),
   form: z.strictObject({
     ...common,
@@ -805,7 +806,7 @@ function checkView(
       return {
         ...base,
         type: v['type'],
-        ...copy(['columns', 'sort', 'filter', 'page_size', 'group_by']),
+        ...copy(['columns', 'sort', 'filter', 'page_size', 'group_by', 'edit']),
         ...listMarks(src, at, v, fields, objects),
       } as ViewDef;
     case 'tree': {

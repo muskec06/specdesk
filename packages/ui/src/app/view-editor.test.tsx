@@ -64,6 +64,7 @@ describe('view editor model', () => {
       pageSize: '',
       groupBy: '',
       marks: {},
+      edit: false,
     });
     expect(objectViews('views: [', 'en').error).toBeTruthy();
     expect(viewRoute('item', 'list')).toBe('/item');
@@ -91,6 +92,10 @@ describe('view editor model', () => {
       { at: 'views.list.sort', set: '-last_price,item_code' },
       { at: 'views.list.filter', set: 'active=true' },
       { at: 'views.list.page_size', set: 50 },
+    ]);
+    expect(listOps('list', cur, { edit: true })).toEqual([{ at: 'views.list.edit', set: true }]);
+    expect(listOps('list', { ...cur, edit: true }, { edit: false })).toEqual([
+      { at: 'views.list.edit', remove: true },
     ]);
     expect(listOps('list', cur, { sort: [] })).toEqual([{ at: 'views.list.sort', remove: true }]);
     const { views } = objectViews(viewsYaml);

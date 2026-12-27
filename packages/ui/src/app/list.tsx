@@ -71,6 +71,10 @@ import { SavedFilters } from './list-tools.js';
 import { sayProblems } from '../model/say-error.js';
 
 export const BulkBar = lazyPage(() => import('./bulk-bar.js').then((m) => m.BulkBar), 'nothing');
+const ListEditing = lazyPage(
+  () => import('./list-editing.js').then((m) => m.ListEditing),
+  'nothing',
+);
 const ImportDialog = lazyPage(() => import('./import-dialog.js').then((m) => m.ImportDialog));
 
 type Row = ListViewModel['rows'][number];
@@ -538,9 +542,18 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   const [draft, setDraft] = useState<ListDraft>({});
   useEffect(() => setDraft({}), [object, query]);
   const shape = draft.columns?.map((c) => c.field).join(',') ?? '';
+  // Widths are left out: resizing a column does not reload the rows.
+  const queryKey = [
+    ...['list', object, view, query, lang],
+    ...[me.roles.join(','), shape, draft.density ?? ''],
+  ];
+  const here = queryKey.join('\n');
+  /** The list somebody types in: its rows neither move nor go meanwhile. */
+  const [held, setHeld] = useState('');
+  const table = useRef<HTMLTableElement>(null);
   const q = useQuery({
-    // Widths are left out: resizing a column does not reload the rows.
-    queryKey: ['list', object, view, query, lang, me.roles.join(','), shape, draft.density ?? ''],
+    queryKey,
+    enabled: held !== here,
     queryFn: () =>
       loadListView(
         source,
@@ -694,6 +707,8 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
   } else if (vm) {
     const from = vm.rows.length ? vm.offset + 1 : 0;
     const to = vm.offset + vm.rows.length;
+    /** Not from a copy without a network. */
+    const edits = drafting ? undefined : vm.edit;
     const cards = (
       <>
         {selected ? (
@@ -749,6 +764,8 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
             )}
           >
             <table
+              ref={table}
+              role={edits ? 'grid' : undefined}
               className={cn(
                 'w-full border-collapse',
                 vm.density === 'compact' ? 'text-xs' : 'text-sm',
@@ -846,9 +863,21 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                       </td>
                       {vm.columns.map((c, k) => {
                         const width = widthOf(c.field);
+                        const view = (
+                          <CellView
+                            column={c}
+                            cell={r.cells[k]!}
+                            first={k === 0}
+                            href={r.href}
+                            object={vm.object}
+                            id={r.id}
+                          />
+                        );
+                        const edit = edits?.includes(c.field) && !r.fixed;
                         return (
                           <td
                             key={c.field}
+                            {...(edit ? { 'data-cell': `${r.id}/${c.field}`, tabIndex: -1 } : {})}
                             style={width ? { maxWidth: width } : undefined}
                             className={cn(
                               'px-pad whitespace-nowrap',
@@ -857,16 +886,11 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                               c.align === 'right' && 'text-right tabular-nums',
                               c.type === 'money' && 'font-medium',
                               k > 0 && /^date/.test(c.type) && 'text-muted',
+                              edit &&
+                                'cursor-text focus:outline-2 focus:-outline-offset-2! focus:outline-accent data-taken:overflow-visible data-taken:[&>:first-child]:hidden',
                             )}
                           >
-                            <CellView
-                              column={c}
-                              cell={r.cells[k]!}
-                              first={k === 0}
-                              href={r.href}
-                              object={vm.object}
-                              id={r.id}
-                            />
+                            {edit ? <div>{view}</div> : view}
                           </td>
                         );
                       })}
@@ -875,12 +899,23 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                 ))}
               </tbody>
             </table>
+            {edits ? (
+              <ListEditing
+                key={here}
+                def={def}
+                vm={vm}
+                table={table}
+                queryKey={queryKey}
+                onHold={(hold) => setHeld(hold ? here : '')}
+              />
+            ) : null}
           </div>
         )}
         <div className="flex items-center gap-2 text-sm text-muted">
           {selected ? null : (
             <span className="hidden sm:inline">
               {t(canCreate ? 'list.keys' : 'list.keysRead', lang)}
+              {edits ? `. ${t('list.keysCells', lang)}` : ''}
             </span>
           )}
           <nav

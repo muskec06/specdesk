@@ -149,7 +149,10 @@ export interface ListViewModel {
   object: string;
   title: string;
   columns: Column[];
-  rows: { id: string; version: number; href: string; cells: Cell[] }[];
+  /** `fixed`: this record cannot be changed by the person, or no longer (only with `edit`). */
+  rows: { id: string; version: number; href: string; cells: Cell[]; fixed?: true }[];
+  /** Columns whose cells can be written into (`edit: true`, D-304). */
+  edit?: string[];
   total: number;
   limit: number;
   offset: number;
@@ -190,6 +193,18 @@ export interface ListGroupModel {
   from: number;
 }
 
+/** What fits into a cell to type in; long texts, files, tables and several picks have the form. */
+const CELL_TYPES = new Set<Field['type']>([
+  'text',
+  'int',
+  'decimal',
+  'money',
+  'bool',
+  'date',
+  'datetime',
+  'select',
+  'link',
+]);
 const BULK_TYPES = new Set<Field['type']>(['select', 'bool', 'link', 'date']);
 
 /**
@@ -930,7 +945,31 @@ export function listView(
   for (const [k, v] of params)
     if (!['sort', 'limit', 'offset', 'q'].includes(k)) filters.push(`${k}=${v}`);
   const search = params.get('q')?.trim();
+  const writes = findView(model, object, view);
+  const edit =
+    writes?.type === 'list' && writes.edit && can(def, o.roles, 'update')
+      ? fields
+          .filter(
+            (f) =>
+              CELL_TYPES.has(f.type) &&
+              def.fields.some((x) => x.name === f.name) &&
+              !f.readonly &&
+              f.computed === undefined &&
+              f.name !== def.workflow?.field,
+          )
+          .map((f) => f.name)
+      : [];
+  const fixed = (d: DocLike): boolean =>
+    isReplaced(d) ||
+    isLocked(def, d) ||
+    !!def.workflow?.final.includes(String(d[def.workflow.field])) ||
+    !allows(def, access(def, o.roles, 'update'), d, {
+      userId: o.userId,
+      now: o.now,
+      assumeLinked: true,
+    });
   const rows = page.rows.map((d) => ({
+    ...(edit.length && fixed(d) ? { fixed: true as const } : {}),
     id: d.id,
     version: d.version,
     href: `/${object}/${d.id}`,
@@ -995,6 +1034,7 @@ export function listView(
           },
         }
       : {}),
+    ...(edit.length ? { edit } : {}),
     ...(density ? { density } : {}),
     ...(draft.columns || draft.density ? { draft: true } : {}),
     ...(view === 'list' ? {} : { view }),

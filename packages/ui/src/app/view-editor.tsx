@@ -458,6 +458,15 @@ function ListForm({
         ) : null}
       </div>
       {paged ? (
+        <label className="flex items-center gap-2 py-1">
+          <Checkbox
+            checked={settings.edit}
+            onCheckedChange={(v) => onOps(listOps(view, settings, { edit: v === true }))}
+          />
+          {t('studio.editCells', lang)}
+        </label>
+      ) : null}
+      {paged ? (
         <ListMarks
           columns={settings.columns.filter((c) => numbers.includes(c))}
           marks={settings.marks}

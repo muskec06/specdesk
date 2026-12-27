@@ -18,11 +18,14 @@ interface Undo {
   deleted(object: string, items: Named[], path?: string): void;
   /** Brings records back and says how it went. */
   restore(object: string, items: Named[]): Promise<void>;
+  /** Says what went wrong with something the person has already left behind. */
+  problem(object: string, text: string, problems: string[]): void;
 }
 
 const UndoContext = createContext<Undo>({
   deleted: () => undefined,
   restore: () => Promise.resolve(),
+  problem: () => undefined,
 });
 export const useUndo = (): Undo => useContext(UndoContext);
 
@@ -58,6 +61,9 @@ export function UndoProvider({ children }: { children: ReactNode }) {
           ? t('undo.deleted', lang, { name: items[0]!.name })
           : t('undo.deletedMany', lang, { n: items.length });
       setNotice({ path, object, text, undo: items });
+    },
+    problem(object, text, problems) {
+      setNotice({ path: here.current, object, text, problems });
     },
     async restore(object, items) {
       setBusy(true);

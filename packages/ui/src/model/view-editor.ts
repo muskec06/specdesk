@@ -55,6 +55,8 @@ export interface ListSettings {
   groupBy: string;
   /** What the numbers of a column mean (D-299). */
   marks: Record<string, Marks>;
+  /** Its cells can be written into (D-304). */
+  edit: boolean;
 }
 
 const NAME_RE = /^[a-z][a-z0-9_]*$/;
@@ -105,7 +107,8 @@ export function objectViews(
 export function listSettings(source: string, name: string): ListSettings {
   const doc = parseDocument(source);
   const v = doc.getIn(['views', name], true);
-  if (!isMap(v)) return { columns: [], sort: [], filter: '', pageSize: '', groupBy: '', marks: {} };
+  if (!isMap(v))
+    return { columns: [], sort: [], filter: '', pageSize: '', groupBy: '', marks: {}, edit: false };
   const marks = v.get('marks', true);
   const cols = v.get('columns', true);
   const sort = text(v.get('sort', true));
@@ -116,6 +119,7 @@ export function listSettings(source: string, name: string): ListSettings {
     pageSize: text(v.get('page_size', true)),
     groupBy: text(v.get('group_by', true)),
     marks: isMap(marks) ? (marks.toJSON() as Record<string, Marks>) : {},
+    edit: text(v.get('edit', true)) === 'true',
   };
 }
 
@@ -153,6 +157,10 @@ export function listOps(view: string, cur: ListSettings, next: Partial<ListSetti
       Object.keys(marks).length
         ? { at: at(view, 'marks'), set: marks }
         : { at: at(view, 'marks'), remove: true },
+    );
+  if (next.edit !== undefined && next.edit !== cur.edit)
+    ops.push(
+      next.edit ? { at: at(view, 'edit'), set: true } : { at: at(view, 'edit'), remove: true },
     );
   if (next.sort) {
     const s = sortText(next.sort);
@@ -1048,6 +1056,7 @@ export function renderViews(
         );
       if (l.filter) lines.push(`    filter: ${l.filter}`);
       if (l.pageSize) lines.push(`    page size: ${l.pageSize}`);
+      if (l.edit) lines.push('    cells to edit');
     }
     if (open?.form) {
       if (!open.form.length) lines.push('    layout: default (all fields)');

@@ -37,6 +37,8 @@ Phase 31 (from what is there):
   rows of records from the tables of a PostgreSQL database, and says what it left out. It only reads.
 - `specdesk data import <dir> --from-db <address or variable>` moves the rows of these tables, with their links,
   each object whole or not at all; `--dry-run` counts first, and a second run brings only what is new.
+- `edit: true` on a list lets people type in its cells, by keyboard alone if they like. Each cell is saved for itself,
+  and what somebody else typed meanwhile is not written over. The studio has a box for it.
 
 Phase 30 (living dashboards):
 

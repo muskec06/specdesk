@@ -292,6 +292,8 @@ export interface ListViewDef extends ViewBase {
   page_size?: number;
   /** The list stands in groups: `status`, `course.kind`, `-starts_at:month` (faz-29/03c). */
   group_by?: string;
+  /** Its cells can be written into, where the person may (D-304). */
+  edit?: boolean;
   /** What the numbers of a column mean, by its field (D-299). */
   marks?: Record<string, Marks>;
 }

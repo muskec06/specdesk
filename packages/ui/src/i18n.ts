@@ -182,6 +182,11 @@ const en = {
   'list.selected': '{n} selected',
   'list.keys': 'Arrows move, Enter opens, N creates, C copies',
   'list.keysRead': 'Arrows move, Enter opens',
+  'list.keysCells': 'Right goes into the cells, Enter changes one, Tab goes on, Esc takes back',
+  'cell.saved': '{name}: {field} saved',
+  'cell.lost': '{name}: {field} was not saved.',
+  'cell.changed':
+    'Somebody changed this meanwhile. Esc shows their value, Enter saves yours over it.',
   'saved.pick': 'Saved filters',
   'saved.save': 'Save filter',
   'saved.name': 'Filter name',
@@ -741,6 +746,11 @@ const tr: Record<MessageKey, string> = {
   'list.selected': '{n} seçili',
   'list.keys': 'Oklar gezer, Enter açar, N yeni kayıt, C kopyalar',
   'list.keysRead': 'Oklar gezer, Enter açar',
+  'list.keysCells': 'Sağ ok hücrelere girer, Enter değiştirir, Tab ilerler, Esc geri alır',
+  'cell.saved': '{name}: {field} kaydedildi',
+  'cell.lost': '{name}: {field} kaydedilmedi.',
+  'cell.changed':
+    'Bunu bu arada başkası değiştirdi. Esc onun değerini gösterir, Enter sizinkini kaydeder.',
   'saved.pick': 'Kayıtlı filtreler',
   'saved.save': 'Filtreyi kaydet',
   'saved.name': 'Filtre adı',

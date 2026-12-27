@@ -89,6 +89,7 @@ export function renderList(vm: ListViewModel): string {
         ),
       ),
     );
+  if (vm.edit) lines.push(`cells to edit: ${vm.edit.join(', ')}`);
   const actions = vm.canCreate ? ['new'] : [];
   if (vm.offset + vm.rows.length < vm.total) actions.push('next page');
   if (vm.offset > 0) actions.push('previous page');

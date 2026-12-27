@@ -206,7 +206,7 @@ name adds a tab at `/<object>/views/<name>`:
 
 | Type | Shows |
 | --- | --- |
-| `list` | columns, sort, filter, page size; `group_by` puts it in groups |
+| `list` | columns, sort, filter, page size; `group_by` puts it in groups; `edit: true` lets people type in its cells |
 | `form` | sections and tabs, show/require rules, related lists (records that link here, or with `match` those that share a link) |
 | `kanban` | cards grouped by a select field; `color_by` marks them by another one |
 | `calendar` | records on their dates; `show` lists what an entry says in place of its title |
@@ -277,6 +277,24 @@ views:
 - The number counts all records of the group under the filters in use and the rights of the reader, also those on other
   pages. A group that began on the page before says so.
 - The API has the same: `GET /api/v1/booking?_group=session.course` answers with `groups` beside the rows.
+
+With `edit: true` people type in the cells of a list, without opening each record:
+
+```yaml
+views:
+  prices: { type: list, columns: [name, supplier, price, active], sort: name, edit: true }
+```
+
+- The right arrow goes from a row into its cells. Enter, F2 or a double click opens one; Enter saves and goes to the
+  row below, Tab saves and opens the next cell, Esc takes back. A click on a cell stays in the list; the name of the
+  record or Enter on the row opens its form.
+- Each cell is saved for itself. What the server refuses stays in its cell with the reason, and the others go on.
+- When somebody else changed the same value meanwhile, nothing is written over: the cell says so, Esc shows their
+  value, and Enter saves the typed one. A change of theirs to another field stays as it is.
+- Texts, numbers, amounts, dates, choices, yes or no and links can be typed in, where the person may write them.
+  Computed and read-only fields, states of a workflow, long texts, files, tables, several choices and closed records
+  keep their form. A phone always has the form.
+- The rows stay in their places until the person leaves the cells; then the list is sorted and filtered anew.
 
 A time line shows work with a start and an end:
 

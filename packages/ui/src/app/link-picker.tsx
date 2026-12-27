@@ -92,7 +92,11 @@ export function LinkPicker({
       const page = await source.list(target, pickQuery(def, query, filter));
       return page.rows.map((d) => {
         const title = recordTitle(def, d);
-        return { id: d.id, title, sub: title === d.record_name ? undefined : d.record_name };
+        return {
+          id: d.id,
+          title,
+          sub: [title, d.id].includes(d.record_name) ? undefined : d.record_name,
+        };
       });
     },
   });
