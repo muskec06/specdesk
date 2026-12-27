@@ -169,6 +169,8 @@ export {
   type RepeatOptions,
   type Repeats,
 } from './repeats.js';
+export { readCatalogue, type SourceTable } from './catalogue.js';
+export { objectsOf, type SourceField, type SourceObject } from './from-tables.js';
 export {
   proposeObjects,
   type KnownObject,

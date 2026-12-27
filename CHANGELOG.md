@@ -31,6 +31,11 @@
 5. Afterwards an admin decides under **People** who needs a second step and under **Personal data** which
    keeping times start. Neither is on by itself.
 
+Phase 31 (from what is there):
+
+- `specdesk scaffold app|object --from-db <address or variable>` makes objects, links, options, limits and
+  rows of records from the tables of a PostgreSQL database, and says what it left out. It only reads.
+
 Phase 30 (living dashboards):
 
 - Filters of a page: `filters: { period: { on: { order: order_date, invoice: issued_on }, default: this_quarter } }` puts a

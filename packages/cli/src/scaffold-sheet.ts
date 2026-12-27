@@ -25,7 +25,7 @@ interface Source {
   sheet?: string;
 }
 
-const flow = (v: unknown): string =>
+export const flow = (v: unknown): string =>
   stringify(v, { collectionStyle: 'flow', lineWidth: 0, flowCollectionPadding: true }).trim();
 
 /** The label a name has without one: `vergi_no` → `Vergi No`. */

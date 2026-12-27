@@ -12,6 +12,7 @@ import { FIELD_TYPES, HOOK_EVENTS, RESERVED_FIELD_NAMES } from '@specdesk/spec';
 import { isMap, isScalar, isSeq, parseDocument, YAMLSeq } from 'yaml';
 import { checkDir, type CliResult } from './index.js';
 import { readSheets, scaffoldSheets } from './scaffold-sheet.js';
+import { scaffoldTables, sourceTables, type FromDb } from './scaffold-db.js';
 
 export const SCAFFOLD_USAGE = [
   'usage: specdesk scaffold app <dir> [--roles a,b] [--from <sheet.xlsx|.csv> ...]',
@@ -20,6 +21,9 @@ export const SCAFFOLD_USAGE = [
   '  e.g. "code:text!,qty:decimal,supplier:link>supplier!,status:select=draft|done"',
   '       specdesk scaffold object <dir> [<name>] --from <sheet.xlsx|.csv> ... [--dry-run]',
   '  --from: fields, options and links are proposed from the columns, one object per sheet',
+  '       specdesk scaffold app|object <dir> --from-db <postgresql://...|VARIABLE>',
+  '                [--schema public] [--tables a,b] [--dry-run]',
+  '  --from-db: one object per table of a PostgreSQL database, which is only read',
   '       specdesk scaffold hook <dir> <object> <event> <name>',
   '       specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]',
   '       specdesk scaffold component <dir> <name> [--widget]',
@@ -213,6 +217,7 @@ async function scaffoldApp(
   dir: string,
   roles: string[],
   from: readonly string[] = [],
+  fromDb?: FromDb,
 ): Promise<CliResult> {
   if (existsSync(dir) && readdirSync(dir).length) return usage(`'${dir}' is not empty`);
   if (from.length) {
@@ -220,6 +225,8 @@ async function scaffoldApp(
     const read = readSheets(from);
     if (typeof read === 'string') return { code: 1, stdout: '', stderr: read };
   }
+  const tables = fromDb && (await sourceTables(fromDb));
+  if (tables && 'code' in tables) return tables;
   const name =
     basename(resolve(dir))
       .toLowerCase()
@@ -239,6 +246,11 @@ async function scaffoldApp(
   if (from.length) {
     await writeFile(join(dir, 'views', '_app.yaml'), 'menu:\n  - items: []\n');
     const r = await scaffoldSheets(dir, from, {});
+    return { ...r, stdout: `created ${dir}\n${r.stdout}` };
+  }
+  if (tables) {
+    await writeFile(join(dir, 'views', '_app.yaml'), 'menu:\n  - items: []\n');
+    const r = await scaffoldTables(dir, tables, { fresh: true });
     return { ...r, stdout: `created ${dir}\n${r.stdout}` };
   }
   await writeFile(join(dir, 'views', '_app.yaml'), 'menu:\n  - items: [note]\n');
@@ -477,6 +489,9 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
         field: { type: 'string' },
         widget: { type: 'boolean' },
         from: { type: 'string', multiple: true },
+        'from-db': { type: 'string' },
+        schema: { type: 'string' },
+        tables: { type: 'string' },
         'dry-run': { type: 'boolean' },
       },
     });
@@ -484,10 +499,37 @@ export async function scaffoldCommand(args: readonly string[]): Promise<CliResul
     return usage((e as Error).message.split('\n')[0]!);
   }
   const { positionals: p, values: v } = parsed;
+  const source = v['from-db'];
+  if (source === undefined && (v.schema ?? v.tables) !== undefined)
+    return usage('--schema and --tables go with --from-db');
+  if (source !== undefined && v.from) return usage('--from or --from-db, not both');
+  const fromDb: FromDb | undefined =
+    source === undefined
+      ? undefined
+      : {
+          source,
+          ...(v.schema === undefined ? {} : { schema: v.schema }),
+          ...(v.tables === undefined
+            ? {}
+            : {
+                tables: v.tables
+                  .split(',')
+                  .map((t) => t.trim())
+                  .filter(Boolean),
+              }),
+        };
   if (p[0] === 'app' && p.length === 2) {
     const roles = (v.roles ?? 'admin,user').split(',').map((r) => r.trim());
     if (!roles.every((r) => NAME.test(r))) return usage('roles are lower_snake_case names');
-    return scaffoldApp(p[1]!, roles, v.from);
+    if (fromDb && v['dry-run'])
+      return usage('--dry-run goes with scaffold object; an app is written to a new folder');
+    return scaffoldApp(p[1]!, roles, v.from, fromDb);
+  }
+  if (p[0] === 'object' && fromDb && p.length === 2) {
+    if (!(await appRoles(p[1]!))) return usage(`no app.yaml with roles in '${p[1]!}'`);
+    const tables = await sourceTables(fromDb);
+    if ('code' in tables) return tables;
+    return scaffoldTables(p[1]!, tables, { dryRun: v['dry-run'] ?? false });
   }
   if (p[0] === 'object' && v.from && (p.length === 2 || p.length === 3)) {
     if (!(await appRoles(p[1]!))) return usage(`no app.yaml with roles in '${p[1]!}'`);

@@ -47,6 +47,9 @@ usage: specdesk scaffold app <dir> [--roles a,b] [--from <sheet.xlsx|.csv> ...]
   e.g. "code:text!,qty:decimal,supplier:link>supplier!,status:select=draft|done"
        specdesk scaffold object <dir> [<name>] --from <sheet.xlsx|.csv> ... [--dry-run]
   --from: fields, options and links are proposed from the columns, one object per sheet
+       specdesk scaffold app|object <dir> --from-db <postgresql://...|VARIABLE>
+                [--schema public] [--tables a,b] [--dry-run]
+  --from-db: one object per table of a PostgreSQL database, which is only read
        specdesk scaffold hook <dir> <object> <event> <name>
        specdesk scaffold workflow <dir> <object> --states a,b,c [--field status]
        specdesk scaffold component <dir> <name> [--widget]

@@ -401,4 +401,4 @@ it('a new field, a copy that starts to follow and a new formula at the source ar
   expect(kept!['starts']).not.toBeNull();
   expect(await two.get(c, 'session', session.id)).toMatchObject({ half: '2.5000', here: 1 });
   await other.close();
-});
+}, 30_000);

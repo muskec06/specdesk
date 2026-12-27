@@ -55,12 +55,14 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const URL_TEXT = /^https?:\/\/\S+$/i;
 const NUMBER = /^-?\d+(\.\d+)?$/;
 /** Words of a header, without accents, that say what its column is. */
-const CODE = new Set(
+export const CODE = new Set(
   'id no nr code kod kodu sku number numara numarasi sicil vkn tckn barcode barkod iban plaka serial'.split(
     ' ',
   ),
 );
-const TITLE = new Set('name title ad adi isim ismi unvan unvani baslik konu subject'.split(' '));
+export const TITLE = new Set(
+  'name title ad adi isim ismi unvan unvani baslik konu subject'.split(' '),
+);
 /** Few of them so far, but more to come: a list of their own rather than options. */
 const WHO = new Set(
   'customer client supplier vendor person employee company contact musteri tedarikci personel calisan firma sirket cari kisi'.split(
@@ -73,7 +75,7 @@ const CHOICE = new Set(
     ' ',
   ),
 );
-const MONEY = new Set(
+export const MONEY = new Set(
   'price amount total cost fee salary fiyat fiyati tutar tutari ucret ucreti toplam maliyet bedel maas'.split(
     ' ',
   ),
@@ -85,7 +87,7 @@ const words = (s: string): string[] =>
     .split(/[^\p{L}\p{N}]+/u)
     .map(plain)
     .filter(Boolean);
-const says = (header: string, set: Set<string>) => words(header).some((w) => set.has(w));
+export const says = (header: string, set: Set<string>) => words(header).some((w) => set.has(w));
 
 /** `Müşteri No.` → `musteri_no`; undefined when nothing is left. */
 export function fieldName(
