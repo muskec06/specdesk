@@ -42,3 +42,11 @@
 - Run: `npx vitest run packages/spec/src/pattern.test.ts packages/core/src/data/stricter.test.ts` (with `SPECDESK_TEST_DATABASE_URL` for real writers at once)
 - Decision: D-306. Candidates for Phase 32 stand in docs/PROJECT.md; 31/07 has a time, a margin and silence for its notices.
 - Open: the fields table of the studio is wider than its card below 1280 px (from before); erased texts do not fit a pattern, on purpose.
+
+### faz-31/06a — done (a5b8974)
+
+- What: `stack` on bar and line charts of pages: `core/src/data/aggregate.ts` (`stack`, `STACK_PARTS`), the ranking in `records.ts` (`aggregate`), `ui/src/model/stacks.ts` (`folded`, `withParts`), `ui/src/app/stack-chart.tsx`; both load with a page that has such a chart.
+- For the next step: `ChartModel.stack`/`points[].parts`; `useParts` in `charts.tsx` is the click and the keys of every chart; `picks.ts` holds the address (`_pick=order.order_date@month:2027-05-01`, `showsPick`). Plan for 06b: the opened period in an address key of its own, beside `_pick`; a week at the edge of a month counts only its days in that month.
+- Run: `npx vitest run packages/ui/src/node/stacks.test.ts packages/core/src/data/aggregate.test.ts`
+- Decision: D-307; step 06 is split into 06a and 06b
+- Open: the start bundle has 0.3 KB left, so 06b goes into a part of its own; charts of reports have no stack.

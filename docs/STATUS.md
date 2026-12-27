@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 07a-notice-at-a-limit
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 07b-open-notices
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-31-ara-2.md](reports/2026-12-27-faz-31-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
 
@@ -57,12 +57,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [06a-stacked-charts](steps/faz-31/06a-stacked-charts.md) | done | 737ec58 |
 | [06b-from-a-year-to-its-months](steps/faz-31/06b-from-a-year-to-its-months.md) | done | 54f349a |
 | [06c-bars-lying-and-side-by-side](steps/faz-31/06c-bars-lying-and-side-by-side.md) | done | 8329d87 |
-| [07a-notice-at-a-limit](steps/faz-31/07a-notice-at-a-limit.md) | pending | |
+| [07a-notice-at-a-limit](steps/faz-31/07a-notice-at-a-limit.md) | done | 2b3b20a |
 | [07b-open-notices](steps/faz-31/07b-open-notices.md) | pending | |
 | [08-codes-on-records](steps/faz-31/08-codes-on-records.md) | pending | |
 | [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-31/07a — done (2b3b20a)
+
+- What: `spec/src/watch.ts` (`watchStep`), `checkWatches` in `load.ts` (VW020), `core/src/data/watches.ts` (`lookAtWatches`, job `sd:watches` every ten minutes, table `sd_core.watches`, schema 32), words in `ui/src/model/watch-notice.ts`.
+- For the next step: open rows are `closed_at IS NULL AND tone IS NOT NULL`, with `opened_at`, `value` and `key` (JSON of the group keys); a row without a tone only waits for `for`. Silence needs columns of its own and a second notice when it ends.
+- Run: `npx vitest run packages/cli/src/watches.test.ts packages/spec/src/watch.test.ts`
+- Decision: D-310; every notice goes by email too when mail is set up, as all others do, so there is no setting for it
+- Open: tiles have no marks and no `watch`; an item without any movement has no row and tells nobody; the studio keeps `watch` but has no field for it (07b).
 
 ### faz-31/06c — done (8329d87)
 
@@ -79,14 +87,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/open-period.test.ts packages/ui/src/app/picks.test.tsx`
 - Decision: D-308; step 06c (lying bars, bars side by side) is new, asked for by the user; funnel, scatter chart and components that edit are Phase 32 candidates
 - Open: the start bundle has 0.2 KB left: `yearChart` in `dashboard.ts` can go into a part of its own.
-
-### faz-31/06a — done (a5b8974)
-
-- What: `stack` on bar and line charts of pages: `core/src/data/aggregate.ts` (`stack`, `STACK_PARTS`), the ranking in `records.ts` (`aggregate`), `ui/src/model/stacks.ts` (`folded`, `withParts`), `ui/src/app/stack-chart.tsx`; both load with a page that has such a chart.
-- For the next step: `ChartModel.stack`/`points[].parts`; `useParts` in `charts.tsx` is the click and the keys of every chart; `picks.ts` holds the address (`_pick=order.order_date@month:2027-05-01`, `showsPick`). Plan for 06b: the opened period in an address key of its own, beside `_pick`; a week at the edge of a month counts only its days in that month.
-- Run: `npx vitest run packages/ui/src/node/stacks.test.ts packages/core/src/data/aggregate.test.ts`
-- Decision: D-307; step 06 is split into 06a and 06b
-- Open: the start bundle has 0.3 KB left, so 06b goes into a part of its own; charts of reports have no stack.
 
 ## Tried and dropped
 - (none)
