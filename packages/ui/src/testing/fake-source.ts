@@ -166,6 +166,7 @@ const SKIP = new Set([
   'limit',
   'offset',
   'group',
+  'stack',
   'by',
   'count',
   'sum',
@@ -936,6 +937,22 @@ export function fakeSource(o: FakeOptions): FakeSource {
       if (!measures.length) measures.push(['count', '']);
       const group = p.get('group');
       const by = p.get('by');
+      const stack = p.get('stack');
+      if (stack) {
+        // One part at a time; no more than eight in the tests that use it.
+        const plain = new URLSearchParams(p);
+        plain.delete('stack');
+        const values = [...new Set(rows.map((r) => (r[stack] as string | null) ?? null))];
+        const keep = records[object]!;
+        const parts = values.map((v) => {
+          records[object] = keep.filter((r) => (r[stack] ?? null) === v);
+          const got = src.aggregate(object, plain.toString());
+          src.calls.pop();
+          return got.then((all) => all.map((x) => ({ ...x, stack: v })));
+        });
+        records[object] = keep;
+        return Promise.all(parts).then((x) => x.flat());
+      }
       const groups = new Map<string | null, DocLike[]>();
       for (const r of rows) {
         const raw = group ? r[group] : null;

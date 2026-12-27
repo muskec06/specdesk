@@ -391,7 +391,9 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       break;
     }
     case 'chart':
-      lines.push(`## ${b.label} (${b.chart}, ${b.measureLabel})`);
+      lines.push(
+        `## ${b.label} (${b.chart}, ${b.measureLabel}${b.stack ? `, by ${b.stack.label}` : ''})`,
+      );
       if (!b.points.length) lines.push('(no data)');
       else
         lines.push(
@@ -404,6 +406,12 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
                 type: 'decimal',
                 align: 'right',
               },
+              ...(b.stack?.parts.map((p) => ({
+                field: p.id,
+                label: p.label,
+                type: 'decimal' as const,
+                align: 'right' as const,
+              })) ?? []),
               ...(b.lines
                 ? [
                     {
@@ -419,6 +427,7 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
             b.points.map((p) => [
               b.picked === p.key ? `* ${p.label}` : p.label,
               p.text,
+              ...(b.stack?.parts.map((_, k) => p.parts?.[k]?.text ?? '—') ?? []),
               ...(b.lines
                 ? [
                     p.before?.text ?? '',

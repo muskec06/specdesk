@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ChartModel } from '../model/dashboard.js';
 import { Chart, partColors, seriesColor } from './charts.js';
+import { stackColors } from './stack-chart.js';
 import { tidyNumber } from './widgets.js';
 
 const model = (chart: ChartModel['chart']): ChartModel => ({
@@ -126,5 +127,60 @@ describe('a year on a line (D-296)', () => {
     ]);
     fireEvent.pointerEnter(container.querySelectorAll('svg rect')[1]!);
     expect(screen.getByText('Feb 2028: 6 · 2027: 5 · +20%')).toBeTruthy();
+  });
+
+  it('shows what a bar or an area is made of', async () => {
+    const parts = [
+      { id: '=it', label: 'IT', color: 0 },
+      { id: 'none', label: 'None', plain: 'none' as const },
+      { id: 'rest', label: 'Others', plain: 'rest' as const },
+    ];
+    const value = (n: number) => ({ value: n, text: String(n) });
+    const c = (chart: 'bar' | 'line'): ChartModel => ({
+      ...model(chart),
+      stack: { label: 'Department', parts },
+      points: [
+        {
+          key: 'a',
+          label: 'May',
+          value: 6,
+          text: '6',
+          detail: 'IT 4, Others 2',
+          parts: [value(4), undefined, value(2)],
+        },
+        {
+          key: 'b',
+          label: 'June',
+          value: 1,
+          text: '1',
+          detail: 'None 1',
+          parts: [undefined, value(1), undefined],
+        },
+      ],
+    });
+    for (const kind of ['bar', 'line'] as const) {
+      const onPick = vi.fn();
+      const { container, unmount } = render(<Chart c={c(kind)} lang="en" onPick={onPick} />);
+      const legend = await screen.findByRole('list', { name: 'Department' });
+      expect(legend.textContent).toBe('ITNoneOthers');
+      expect(container.querySelectorAll(kind === 'bar' ? 'path' : 'polygon')).toHaveLength(3);
+      const may = screen.getByRole('button', { name: 'May: 6 · IT 4, Others 2' });
+      fireEvent.pointerEnter(may);
+      expect(container.querySelector('.shadow-lg')!.textContent).toBe('May6Others2IT4');
+      fireEvent.keyDown(may, { key: 'ArrowRight' });
+      expect(document.activeElement!.getAttribute('aria-label')).toBe('June: 1 · None 1');
+      fireEvent.keyDown(document.activeElement!, { key: 'Enter' });
+      expect(onPick).toHaveBeenLastCalledWith('b');
+      const row = screen.getAllByRole('row').at(-1)!;
+      expect([...row.children].map((x) => x.textContent)).toEqual(['June', '1', '—', '1', '—']);
+      unmount();
+    }
+    // A meaning is kept, and gray stays for what has no name.
+    const colors = stackColors([
+      { id: '=a', label: 'A', tone: 'danger', color: 3 },
+      { id: 'rest', label: 'Others', plain: 'rest' },
+    ]);
+    expect(colors[0]).toBe('var(--sd-danger)');
+    expect(colors[1]).toContain('--sd-muted');
   });
 });

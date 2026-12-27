@@ -128,6 +128,21 @@ export interface ChartPoint {
   later?: true;
   /** Meaning of a select value (D-203): a donut colors its parts by it. */
   tone?: StateTone;
+  /** With `stack` (D-307): what it is made of, in the order of `ChartModel.stack.parts`. */
+  parts?: ({ value: number; text: string } | undefined)[];
+  /** The same in words. */
+  detail?: string;
+}
+
+/** One part of a stack, the same in every bar. */
+export interface StackPart {
+  id: string;
+  label: string;
+  /** Place of its color. */
+  color?: number;
+  tone?: StateTone;
+  /** Records without a value, or all small parts together: gray. */
+  plain?: 'none' | 'rest';
 }
 
 export interface ChartModel {
@@ -142,6 +157,8 @@ export interface ChartModel {
   groupLabel: string;
   measureLabel: string;
   points: ChartPoint[];
+  /** With `stack`: the field and its parts, the lowest first. */
+  stack?: { label: string; parts: StackPart[] };
   /** With `before: year`: what its line and the one of the year before are called. */
   lines?: [string, string];
   /** Up to which day it counts, when the last period is not over. */
@@ -539,10 +556,18 @@ async function chart(
     fmtOf(model, o, new Map()),
   );
   const group = fieldAt(model, def, b.group, o.lang);
-  const q = [b.filter, `group=${b.group}`, b.by ? `by=${b.by}` : '', m.param]
+  const q = [
+    b.filter,
+    `group=${b.group}`,
+    b.by ? `by=${b.by}` : '',
+    b.stack ? `stack=${b.stack}` : '',
+    m.param,
+  ]
     .filter(Boolean)
     .join('&');
-  const rows: AggregateRow[] = await source.aggregate(b.object, q);
+  const counted: AggregateRow[] = await source.aggregate(b.object, q);
+  const stacks = b.stack ? await import('./stacks.js') : undefined;
+  const rows = stacks ? stacks.folded(counted) : counted;
   // Select groups follow the option order of the spec; others come in key order.
   const order = group.options?.map((x) => x.value);
   if (order)
@@ -557,7 +582,7 @@ async function chart(
   const fmt = fmtOf(model, o, titles);
   const tones = tonesOf(def, group);
   const keyLabel = (key: string | null) => groupText(group, key, b.by, fmt, o.lang);
-  return {
+  const out: ChartModel = {
     kind: 'chart',
     ...cell(b),
     ...note,
@@ -593,6 +618,9 @@ async function chart(
       };
     }),
   };
+  return stacks
+    ? stacks.withParts(source, model, b, o, out, counted, (v) => formatValue(field, v, fmt) || '0')
+    : out;
 }
 
 /** A year on a line (D-296): what each month adds up to, and the year before it. */

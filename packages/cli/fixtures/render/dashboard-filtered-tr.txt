@@ -13,9 +13,9 @@ row: [3] section Eğilimler
 == Eğilimler (3 columns) ==
 Duruma ve aya göre satınalma siparişleri
 row: [2] Aylık siparişler · [1] Duruma göre siparişler
-## Aylık siparişler (line, Adet)
-| Sipariş tarihi | Adet |
-| Oca 2027       |    4 |
+## Aylık siparişler (line, Adet, by Durum)
+| Sipariş tarihi | Adet | Taslak |
+| Oca 2027       |    4 |      4 |
 narrows the page: ?_pick=purchase_order.order_date@month:2027-01-01
 ## Duruma göre siparişler (donut, Adet)
 | Durum  | Adet |

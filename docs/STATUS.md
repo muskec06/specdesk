@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06-charts-in-depth
+**Next step:** 06a-stacked-charts
 **Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-31-ara.md](reports/2026-12-27-faz-31-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
@@ -54,7 +54,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-editing-in-the-list](steps/faz-31/03-editing-in-the-list.md) | done | 87f365b |
 | [04-totals-under-a-list](steps/faz-31/04-totals-under-a-list.md) | done | 64687f4 |
 | [05-stricter-fields](steps/faz-31/05-stricter-fields.md) | done | 8e2547a |
-| [06-charts-in-depth](steps/faz-31/06-charts-in-depth.md) | pending | |
+| [06a-stacked-charts](steps/faz-31/06a-stacked-charts.md) | pending | |
+| [06b-from-a-year-to-its-months](steps/faz-31/06b-from-a-year-to-its-months.md) | pending | |
 | [07-notice-at-a-limit](steps/faz-31/07-notice-at-a-limit.md) | pending | |
 | [08-codes-on-records](steps/faz-31/08-codes-on-records.md) | pending | |
 | [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |

@@ -13,9 +13,9 @@ row: [2] Tickets by priority · [2] Tickets created per week
 | High     |     1 |
 | Urgent   |     1 |
 narrows the page: ?_pick=ticket.priority:low|normal|high|urgent
-## Tickets created per week (bar, Count)
-| Created              | Count |
-| Week of Jan 11, 2027 |     5 |
+## Tickets created per week (bar, Count, by Priority)
+| Created              | Count | Low | Normal | High | Urgent |
+| Week of Jan 11, 2027 |     5 |   2 |      1 |    1 |      1 |
 narrows the page: ?_pick=ticket.created_at@week:2027-01-11
 row: [4] Most urgent open tickets
 ## Most urgent open tickets

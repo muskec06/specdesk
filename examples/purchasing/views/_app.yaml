@@ -208,6 +208,7 @@ pages:
                 chart: line
                 group: order_date
                 by: month
+                stack: status
                 span: 2
                 label: { en: Orders per month, tr: Aylık siparişler }
             - chart:

@@ -210,6 +210,24 @@ month or quarter take them, each alone or both together:
 - `running` needs `count` or `sum:<field>`. A tile without it takes `period` too: `period: month, before: year` is this
   month beside the same days of that month a year before.
 
+## What a bar is made of
+
+`stack` names a second field: each bar, or the area under a line, shows its parts.
+
+```yaml
+- chart: { object: order, chart: bar, group: order_date, by: month, stack: category, measure: 'sum:total' }
+```
+
+- The field is a text, a select, a yes/no or a link, also one over links (`supplier.country`). The parts of a select
+  stand in the order of its options and have their tones; others stand with the largest first, at the bottom.
+- There are at most eight parts. With more, the seven largest of the whole chart have a name and **Others** is the rest.
+- `measure` is `count` or `sum:<field>`: only these have parts that add up. A donut, `running` and `before` take none.
+- What is below zero is not drawn; the total and the table under **Show data** have it.
+- Who may not see the field gets the chart without its parts.
+
+The API answers the same with `_aggregate?group=order_date&by=month&stack=category&sum=total`: a row for each part, the
+others together with `rest: true`.
+
 ## A click in a chart
 
 A click on a bar, a point or a part of a ring narrows the page to it; a second click takes it back. The chart keeps all its

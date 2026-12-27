@@ -56,6 +56,7 @@ import { StudioPreview, useSpecModel, useSpecRoles, useStudioDraft } from './stu
 const FIELD_KEYS: Record<string, readonly string[]> = {
   date: ['date', 'datetime'],
   group: GROUP_TYPES,
+  stack: ['text', 'select', 'bool', 'link'],
 };
 const UNITS = ['', 'day', 'week', 'month', 'quarter', 'year'];
 const FLAG = ['', 'true', 'false'];
@@ -451,7 +452,7 @@ function BlockSetting({
   const about = blockObject(block.settings, model.objects);
   const filterFields = about ? condFields(modelRows(about, lang), lang) : [];
   const far =
-    key === 'group' && block.kind === 'chart' && about
+    (key === 'group' || key === 'stack') && block.kind === 'chart' && about
       ? farRows(
           about.fields.flatMap((f) =>
             f.type === 'link' && f.to

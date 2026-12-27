@@ -27,6 +27,7 @@ const NAMES = {
     chart: ['Chart', 'Grafik'],
     group: ['One for each', 'Gruplama'],
     by: ['Dates by', 'Tarih adımı'],
+    stack: ['Each made of', 'Her birinin parçaları'],
     goal: ['Goal', 'Hedef'],
     goal_filter: ['Filter of the goal', 'Hedefin filtresi'],
     links: ['Links', 'Bağlantılar'],

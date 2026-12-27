@@ -512,6 +512,8 @@ export type Block =
       group: string;
       /** Groups a date field by this unit. */
       by?: DateUnit;
+      /** What each bar, or the area under the line, is made of (D-307). */
+      stack?: string;
       measure: Measure;
       filter?: string;
       /** A line by month or quarter (D-296): each adds to the ones before in its year. */

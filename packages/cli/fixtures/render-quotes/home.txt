@@ -14,10 +14,10 @@ row: [1] Value by currency · [2] Value by month
 | GBP      |    €1,838.83 |
 narrows the page: ?_pick=quote.currency:EUR|USD|GBP
 (Amounts in EUR, at the rate of the day of each record)
-## Value by month (bar, Sum of Total)
-| Quote date | Sum of Total |
-| Dec 2026   |    €1,701.08 |
-| Jan 2027   |    €6,522.50 |
+## Value by month (bar, Sum of Total, by Currency)
+| Quote date | Sum of Total |       EUR |       USD |       GBP |
+| Dec 2026   |    €1,701.08 |         — | €1,701.08 |         — |
+| Jan 2027   |    €6,522.50 | €2,480.00 | €2,203.67 | €1,838.83 |
 narrows the page: ?_pick=quote.quote_date@month:2026-12-01|2027-01-01
 (Amounts in EUR, at the rate of the day of each record)
 row: [3] Latest quotes

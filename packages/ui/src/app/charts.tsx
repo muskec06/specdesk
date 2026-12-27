@@ -8,9 +8,12 @@ import {
   type RefObject,
 } from 'react';
 import { cn } from '../cn.js';
+import { lazyPage } from './lazy-page.js';
 import { t, type Lang } from '../i18n.js';
 import type { ChartModel, ChartPoint } from '../model/dashboard.js';
 import type { StateTone } from '../model/workflow.js';
+
+const StackChart = lazyPage(() => import('./stack-chart.js').then((m) => m.StackChart));
 
 /** Categorical series colors in fixed order (tokens.css `--sd-chart-N`); never cycled. */
 export const SERIES = 8;
@@ -31,8 +34,8 @@ const YEAR_BEFORE = 'var(--sd-muted)';
 
 /** Default width before the box is measured (and in jsdom); charts draw at real pixels. */
 const W = 320;
-const H = 180;
-const PAD = { top: 18, right: 8, bottom: 28, left: 8 };
+export const H = 180;
+export const PAD = { top: 18, right: 8, bottom: 28, left: 8 };
 
 /** A hovered mark: where the tooltip points and what it says. */
 export interface Tip {
@@ -51,9 +54,9 @@ interface Parts {
   /** Another part is chosen. */
   pale: (p: ChartPoint) => boolean;
 }
-const PALE = 0.3;
+export const PALE = 0.3;
 
-function useParts(c: ChartModel, onPick: ((key: string | null) => void) | undefined): Parts {
+export function useParts(c: ChartModel, onPick: ((key: string | null) => void) | undefined): Parts {
   const chosen = c.picked === undefined ? -1 : c.points.findIndex((p) => p.key === c.picked);
   // One stop for the Tab key; arrows go from part to part.
   const [at, setAt] = useState<number>();
@@ -96,10 +99,10 @@ function useParts(c: ChartModel, onPick: ((key: string | null) => void) | undefi
   return { button, pointer, pale };
 }
 /** Where the keys are, on a part drawn in SVG. */
-const FOCUS = 'outline-none focus-visible:stroke-accent focus-visible:stroke-2';
+export const FOCUS = 'outline-none focus-visible:stroke-accent focus-visible:stroke-2';
 
 /** Width of the chart's box in CSS pixels, so 10px text stays 10px at every size (faz-12/05c). */
-function useWidth(): [RefObject<HTMLDivElement | null>, number] {
+export function useWidth(): [RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(W);
   useLayoutEffect(() => {
@@ -116,7 +119,7 @@ function useWidth(): [RefObject<HTMLDivElement | null>, number] {
 }
 
 /** At most `chars` characters, with an ellipsis. */
-const fit = (s: string, chars: number) =>
+export const fit = (s: string, chars: number) =>
   s.length > chars ? `${s.slice(0, Math.max(1, chars - 1))}…` : s;
 
 /** The chart's numbers as a table: always available, so nothing depends on color or hover. */
@@ -152,6 +155,7 @@ const says = (p: ChartPoint, lines?: [string, string]) =>
     `${p.label}${p.later ? '' : `: ${p.text}`}`,
     p.before && lines ? `${lines[1]}: ${p.before.text}` : '',
     signed(p.before?.change),
+    p.detail,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -288,7 +292,7 @@ function Bars({ c, w, onTip, parts }: { c: ChartModel; w: number; onTip: OnTip; 
 }
 
 /** A bar with 4px rounded data end, square at the baseline. */
-function roundTop(x: number, y: number, w: number, h: number): string {
+export function roundTop(x: number, y: number, w: number, h: number): string {
   if (h <= 0) return '';
   const r = Math.min(4, w / 2, h);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
@@ -597,6 +601,7 @@ export function Chart({
   const parts = useParts(c, onPick);
   if (!c.points.length)
     return <p className="py-6 text-center text-sm text-muted">{t('dash.empty', lang)}</p>;
+  if (c.stack) return <StackChart c={c} id={id} lang={lang} onPick={onPick} />;
   const summary = (
     c.lines ? c.points.map((p) => says(p, c.lines)) : c.points.map((p) => `${p.label} ${p.text}`)
   ).join(', ');

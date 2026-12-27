@@ -92,6 +92,9 @@ export const BLOCK_KINDS = [
 export const IMAGE_FITS = ['cover', 'contain'] as const;
 export const IMAGE_HEIGHTS = ['small', 'medium', 'large'] as const;
 export const CHARTS = ['bar', 'line', 'donut'] as const;
+/** What a chart can stack by: values that name a part. */
+const STACKABLE = ['text', 'select', 'bool', 'link'];
+
 /** Date grouping of charts and KPI periods. */
 export const DATE_UNITS = ['day', 'week', 'month', 'quarter', 'year'] as const;
 
@@ -266,6 +269,7 @@ export const BLOCK_SCHEMAS = {
     chart: z.enum(CHARTS),
     group: z.string(),
     by: z.enum(DATE_UNITS).optional(),
+    stack: z.string().optional(),
     measure: z.string().optional(),
     filter: query.optional(),
     ...overTime,
@@ -1879,6 +1883,7 @@ function checkBlock(
     'chart',
     'group',
     'by',
+    'stack',
     'view',
     'limit',
     'date',
@@ -1931,6 +1936,20 @@ function checkBlock(
         ? undefined
         : { types: ['date', 'datetime'], what: `'by' needs a date field` },
     );
+  if (kind === 'chart' && typeof o['stack'] === 'string') {
+    const bad = (what: string, hint: string) => src.diag('VW004', [...p, 'stack'], what, { hint });
+    if (o['chart'] === 'donut') bad('a donut has no stack', 'use chart: bar, or line for areas');
+    else if (timed) bad(`stack does not go with ${timed}`, 'one of the two; make a second chart');
+    else if (o['stack'] === o['group'])
+      bad('stack is the group itself', 'name another field, e.g. a select or a link');
+    else if (!/^(count$|sum:)/.test(out['measure'] as string))
+      bad(`parts of '${String(out['measure'])}' do not add up`, 'use count or sum:<field>');
+    else
+      farRef(src, [...p, 'stack'], o['stack'], fields, objects, {
+        types: STACKABLE,
+        what: `stack goes by ${STACKABLE.join('/')} fields`,
+      });
+  }
   if (
     kind === 'list' &&
     o['view'] !== undefined &&

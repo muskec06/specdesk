@@ -35,6 +35,8 @@ export interface AggregateGroup {
 export interface AggregateQuery {
   where?: Condition[];
   group?: { field: string; by?: DateUnit };
+  /** What each group is made of (D-307): the largest parts, the others together. */
+  stack?: { field: string };
   /** Several groups (reports, D-108); takes the place of `group`. */
   groups?: AggregateGroup[];
   /** Sides without grouping by them (the total row of an a|-b report). */
@@ -53,6 +55,9 @@ export interface AggregateRow {
   key: string | null;
   /** With `groups`: one key per group. */
   keys?: (string | null)[];
+  /** With `stack`: the part; null = no value, or the others together (`rest`). */
+  stack?: string | null;
+  rest?: true;
   /** One value per measure: count as a number, the others as decimal text (null when empty). */
   values: (number | string | null)[];
 }
@@ -60,9 +65,12 @@ export interface AggregateRow {
 /** At most this many groups come back (largest keys dropped). */
 export const AGGREGATE_GROUPS = 200;
 
+/** At most this many parts of a stack; beyond it the last one is all others together. */
+export const STACK_PARTS = 8;
+
 const NUMERIC = new Set(['int', 'decimal', 'money']);
 const GROUPABLE = new Set(['text', 'select', 'bool', 'uuid', 'int', 'date', 'datetime']);
-const KEYS = new Set(['group', 'by', ...AGGREGATE_FNS]);
+const KEYS = new Set(['group', 'by', 'stack', ...AGGREGATE_FNS]);
 
 /**
  * Aggregate query from URL parameters: `group`, `by`, `count`, `sum=f` (repeatable, in
@@ -91,11 +99,12 @@ export function parseAggregate(
       else rest.append(k, v);
       continue;
     }
-    if (k === 'group') {
+    if (k === 'group' || k === 'stack') {
       const t = tooFar(v) ? undefined : typeOf(v);
-      if (tooFar(v)) bad('group', `'${v.slice(0, 60)}' goes over more than ${FAR_LINKS} links`);
-      else if (!t) bad('group', `unknown field '${v}'`, didYouMean(v, [...fields.keys()]));
-      else if (!GROUPABLE.has(t)) bad('group', `cannot group by a ${t} field`);
+      if (tooFar(v)) bad(k, `'${v.slice(0, 60)}' goes over more than ${FAR_LINKS} links`);
+      else if (!t) bad(k, `unknown field '${v}'`, didYouMean(v, [...fields.keys()]));
+      else if (!GROUPABLE.has(t)) bad(k, `cannot group by a ${t} field`);
+      else if (k === 'stack') q.stack = { field: v };
       else q.group = { ...q.group, field: v };
     } else if (k === 'by') {
       if (!(DATE_UNITS as readonly string[]).includes(v))
@@ -117,6 +126,9 @@ export function parseAggregate(
   )
     bad('by', `'${q.group.field}' is not a date field`);
   if (!q.measures.length) q.measures.push({ fn: 'count' });
+  if (q.stack && !q.group?.field) bad('stack', 'stack needs group=<field>');
+  else if (q.stack && q.measures.some((m) => m.fn !== 'count' && m.fn !== 'sum'))
+    bad('stack', 'only count and sum have parts that add up');
   const list = parseQuery(object, rest, ctx);
   if (Array.isArray(list)) issues.push(...list);
   else if (list.assignedToMe) q.assignedToMe = true;

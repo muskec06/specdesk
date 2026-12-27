@@ -129,7 +129,7 @@ describe('a part of a chart (faz-30/03)', () => {
     await screen.findByText(/Choose a part of a chart/);
     // A month in the other chart, taken back from the line above.
     const line = screen.getByRole('region', { name: 'Orders per month' });
-    await user.click(within(line).getByRole('button', { name: 'Apr 2026: 1' }));
+    await user.click(await within(line).findByRole('button', { name: /^Apr 2026: 1 · \S/ }));
     await waitFor(() => expect(said.textContent).toBe('Narrowed to Order date: Apr 2026'));
     await user.click(screen.getByRole('button', { name: 'Show all' }));
     await screen.findByText(/Choose a part of a chart/);

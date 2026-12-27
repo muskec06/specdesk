@@ -111,4 +111,44 @@ describe('aggregate', () => {
       "regoin QL001 unknown field 'regoin'",
     ]);
   });
+
+  it('says what each group is made of (faz-31/06a)', async () => {
+    expect(await agg(boss, 'group=day&by=month&stack=region&sum=amount&count')).toEqual([
+      { key: '2027-01-01', stack: 'north', values: ['14.75', 2] },
+      { key: '2027-02-01', stack: 'south', values: ['107.00', 2] },
+      { key: '2027-03-01', stack: null, values: ['1.00', 1] },
+    ]);
+    // The rights are those of every list.
+    expect(await agg(clerk, 'group=day&by=year&stack=region&count')).toEqual([
+      { key: '2027-01-01', stack: 'south', values: [1] },
+      { key: '2027-01-01', stack: null, values: [1] },
+    ]);
+    const no = async (q: string) => (async () => agg(boss, q))().catch((e: Error) => e.message);
+    expect(await no('stack=region&count')).toBe('stack QL006 stack needs group=<field>');
+    expect(await no('group=day&stack=nope')).toContain("stack QL006 unknown field 'nope'");
+    expect(await no('group=day&stack=region&avg=amount')).toBe(
+      'stack QL006 only count and sum have parts that add up',
+    );
+  });
+
+  it('puts the small parts of a stack together, the same in every group', async () => {
+    const own: Ctx = { ...boss, tenantId: uuidv7() };
+    // Region c1 has 1, c9 has 9; in north and south alike.
+    const parts = Array.from({ length: 9 }, (_, i) => i + 1);
+    for (const region of ['north', 'south'])
+      for (const n of parts)
+        await rs.insert(own, 'sale', { region, day: `2027-05-0${n}`, amount: String(n) });
+    const nine = await agg(own, 'group=region&stack=day&sum=amount');
+    expect(
+      nine.filter((r) => r.key === 'south').map((r) => [r.stack, r.rest, r.values[0]]),
+    ).toEqual([
+      ...[9, 8, 7, 6, 5, 4, 3].map((n) => [`2027-05-0${n}`, undefined, `${n}.00`]),
+      [null, true, '3.00'],
+    ]);
+    expect(nine).toHaveLength(16);
+    // Eight have a place of their own each.
+    const eight = await agg(own, 'group=region&stack=day&sum=amount&day[ne]=2027-05-01');
+    expect(eight.some((r) => r.rest)).toBe(false);
+    expect(eight).toHaveLength(16);
+  });
 });

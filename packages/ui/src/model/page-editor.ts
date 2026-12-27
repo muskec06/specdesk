@@ -62,6 +62,7 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'chart',
     'group',
     'by',
+    'stack',
     'measure',
     'filter',
     'running',

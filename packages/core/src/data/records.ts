@@ -58,6 +58,7 @@ import type { FileStore } from '../files/store.js';
 import { toPhysical, type PhysicalSchema, type Table } from '../schema/physical.js';
 import {
   AGGREGATE_GROUPS,
+  STACK_PARTS,
   type AggregateGroup,
   type AggregateQuery,
   type AggregateRow,
@@ -2185,7 +2186,8 @@ export function createRecordService(
       const readable = may(ctx, o.def, 'read');
       const def = seenBy(ctx, o.def);
       const queryable = queryableFields(def);
-      const groups: AggregateGroup[] = query.groups ?? (query.group ? [query.group] : []);
+      const groups: AggregateGroup[] =
+        query.groups ?? [query.group, query.group && query.stack].flatMap((g) => g ?? []);
       // `lines.item` / `sum:lines.quantity`: the rows of that child table, joined to their
       // parent, which keeps the tenant, delete and own-record rules (faz-10/01).
       const sided =
@@ -2391,6 +2393,31 @@ export function createRecordService(
               hint: `add a ${model.app.rates} record: ${none.currency}, dated ${none.day} or earlier`,
             },
           );
+      }
+      if (query.stack) {
+        const vs = query.measures.map((_, i) => ident(`v${i}`));
+        // Every part ranked by all it holds; the small ones become one. Largest keys drop out, as below.
+        const rows = await guard(o.table, object, () =>
+          db.query(sql`WITH g AS (SELECT ${keyCols}, ${join(values)} FROM ${from}
+              WHERE ${join(where, ' AND ')} GROUP BY ${positions}),
+            t AS (SELECT *, coalesce(sum(${vs[0]!}::numeric) OVER (PARTITION BY sd_k1), 0) AS sd_t FROM g),
+            n AS (SELECT *, dense_rank() OVER (ORDER BY sd_t DESC, sd_k1 NULLS LAST) AS sd_n,
+              dense_rank() OVER (ORDER BY sd_k0 NULLS LAST) AS sd_d FROM t),
+            p AS (SELECT *, sd_n >= ${STACK_PARTS} AND max(sd_n) OVER () > ${STACK_PARTS} AS sd_rest FROM n)
+          SELECT sd_k0, CASE WHEN sd_rest THEN NULL ELSE sd_k1 END AS sd_k1, sd_rest,
+            ${join(vs.map((v) => sql`sum(${v}::numeric)::text AS ${v}`))}
+          FROM p WHERE sd_d <= ${query.limit ?? AGGREGATE_GROUPS}
+          GROUP BY 1, 2, 3 ORDER BY 1 NULLS LAST, min(sd_n)`),
+        );
+        return rows.map((r) => ({
+          key: r['sd_k0'] as string | null,
+          stack: r['sd_k1'] as string | null,
+          ...(r['sd_rest'] ? { rest: true as const } : {}),
+          values: query.measures.map((m, i) => {
+            const v = r[`v${i}`] as string | null;
+            return m.fn === 'count' ? Number(v) : v;
+          }),
+        }));
       }
       const rows = await guard(o.table, object, () =>
         db.query(sql`SELECT ${keyCols}, ${join(values)} FROM ${from}
