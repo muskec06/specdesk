@@ -13,7 +13,12 @@ import { DropdownMenu } from '../components/overlays.js';
 import { EmptyState, ErrorState, Spinner } from '../components/feedback.js';
 import { label } from '../i18n.js';
 import { t } from '../i18n-more.js';
-import { loadReportView, reportCsv, type ReportViewModel } from '../model/report.js';
+import {
+  loadReportView,
+  reportCsv,
+  type ReportCrossModel,
+  type ReportViewModel,
+} from '../model/report.js';
 import { listViews } from '../model/views.js';
 import { Chart } from './charts.js';
 import { useApp } from './context.js';
@@ -56,7 +61,7 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
             <Chart c={vm.chartModel} lang={lang} />
           </div>
         ) : null}
-        <ReportTable vm={vm} />
+        {vm.cross ? <CrossTable vm={vm} cross={vm.cross} /> : <ReportTable vm={vm} />}
         {vm.note ? <p className="text-sm text-muted">{vm.note}</p> : null}
         {vm.truncated ? (
           <p role="status" className="text-sm text-warning">
@@ -105,6 +110,126 @@ export function ReportPage({ def, view }: { def: ObjectDef; view: string }) {
       <FilterBar def={def} query={query} onChange={(next) => void navigate({ search: next })} />
       {body}
     </section>
+  );
+}
+
+/** One group across (D-295): the first column stays in view, a cell leads to its records. */
+function CrossTable({ vm, cross }: { vm: ReportViewModel; cross: ReportCrossModel }) {
+  const { lang } = useApp();
+  const per = cross.measures.length;
+  const many = per > 1;
+  const CELL = 'px-3 py-1.5 whitespace-nowrap touch:py-3';
+  const NUM = cn(CELL, 'text-right tabular-nums');
+  // Long names give way on a phone, so that a month fits beside them.
+  const FIRST =
+    'sticky left-0 z-10 max-w-32 min-w-28 whitespace-normal break-words border-r border-border sm:max-w-72';
+  const lead = vm.columns.slice(0, vm.groups);
+  /** The start of a head's columns, and the total, stand apart. */
+  const edge = (j: number) => {
+    const h = cross.heads[Math.floor(j / per)]!;
+    return cn(
+      (many || h.total) && j % per === 0 && 'border-l border-border',
+      h.total && 'font-semibold',
+    );
+  };
+  const link = (to: string, name: string, text: string) => (
+    <Link
+      to={to}
+      aria-label={t('report.records', lang, { group: name })}
+      className="sd-tap hover:text-accent hover:underline"
+    >
+      {text}
+    </Link>
+  );
+  return (
+    <div className="relative overflow-x-auto sd-card">
+      <table className="w-full text-sm" aria-label={vm.title}>
+        <thead className="text-xs text-muted">
+          <tr className="bg-surface-2">
+            {lead.map((c, i) => (
+              <th
+                key={c.field}
+                scope="col"
+                rowSpan={many ? 2 : 1}
+                className={cn(CELL, 'text-left font-medium', i === 0 && cn(FIRST, 'bg-surface-2'))}
+              >
+                {c.label}
+              </th>
+            ))}
+            {cross.heads.map((h, i) => (
+              <th
+                key={i}
+                scope={many ? 'colgroup' : 'col'}
+                colSpan={per}
+                className={cn(
+                  CELL,
+                  'font-medium',
+                  many ? 'text-left' : 'text-right',
+                  edge(i * per),
+                )}
+              >
+                {h.href ? link(h.href, `${cross.label}: ${h.label}`, h.label) : h.label}
+              </th>
+            ))}
+          </tr>
+          {many ? (
+            <tr className="bg-surface-2">
+              {vm.columns.slice(vm.groups).map((c, j) => (
+                <th key={c.field} scope="col" className={cn(NUM, 'font-medium', edge(j))}>
+                  {cross.measures[j % per]}
+                </th>
+              ))}
+            </tr>
+          ) : null}
+        </thead>
+        <tbody>
+          {vm.rows.map((r, i) => {
+            const name = r.cells.slice(0, vm.groups).join(' · ');
+            return (
+              <tr key={i} className="border-t border-border">
+                {r.cells.slice(0, vm.groups).map((c, j) => (
+                  <th
+                    key={j}
+                    scope="row"
+                    className={cn(
+                      CELL,
+                      'text-left font-normal',
+                      j === 0 && cn(FIRST, 'bg-surface'),
+                    )}
+                  >
+                    {j === vm.groups - 1 && r.href ? link(r.href, name, c) : c}
+                  </th>
+                ))}
+                {r.cells.slice(vm.groups).map((c, j) => {
+                  const at = Math.floor(j / per);
+                  const to = j % per === 0 ? r.hrefs?.[at] : undefined;
+                  return (
+                    <td key={j} className={cn(NUM, edge(j))}>
+                      {to ? link(to, `${name} · ${cross.heads[at]!.label}: ${c}`, c) : c}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+        {vm.totals ? (
+          <tfoot>
+            <tr className="border-t-2 border-border font-semibold">
+              <th scope="row" className={cn(CELL, 'text-left', FIRST, 'bg-surface')}>
+                {vm.totalLabel}
+              </th>
+              {vm.groups > 1 ? <td colSpan={vm.groups - 1} /> : null}
+              {vm.totals.map((c, j) => (
+                <td key={j} className={cn(NUM, edge(j))}>
+                  {c}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        ) : null}
+      </table>
+    </div>
   );
 }
 

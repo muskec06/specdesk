@@ -244,6 +244,17 @@ try {
     throw new Error(`drill down lost the group filter: ${page.url()}`);
   step('report and drill down');
 
+  await page.goto(`${base}/purchase_order/views/spend_by_month`);
+  const months = page.getByRole('table', { name: 'Spend by month' });
+  await months.getByRole('columnheader', { name: 'Total' }).waitFor();
+  const cell = months.locator('tbody td a').first();
+  const amount = (await cell.innerText()).trim();
+  await cell.click();
+  // The records behind a cell add up to it.
+  await page.waitForURL(/order_date\[gte\]=.*supplier=|supplier=.*order_date\[gte\]=/);
+  await page.getByText(amount).first().waitFor();
+  step('cross table and its cells');
+
   await page.goto(`${base}/purchase_order/${orders[3].id}`);
   await page.getByRole('heading', { name: orders[3].record_name }).waitFor();
   await page.getByRole('button', { name: 'Copy', exact: true }).click();

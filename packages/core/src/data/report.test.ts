@@ -6,7 +6,7 @@ import type { Db } from '../db/types.js';
 import { applyMigration } from '../migrate/store.js';
 import { toPhysical } from '../schema/physical.js';
 import { createRecordService, type Ctx, type RecordService } from './records.js';
-import { reportFilter, runReport, type ReportResult } from './report.js';
+import { CROSS_CELLS, reportFilter, runReport, type ReportResult } from './report.js';
 import { uuidv7 } from './uuid.js';
 
 const loaded = loadSpec([
@@ -233,5 +233,69 @@ describe('reports', () => {
     expect(r).toMatchObject([{ target: 'group', code: 'QL006' }]);
     const bad = await runReport(rs, boss, def, view('overall'), new URLSearchParams('nope=1'));
     expect(Array.isArray(bad) && bad[0]?.code).toBeTruthy();
+  });
+});
+
+describe('one group across (faz-30/04)', () => {
+  const v: ReportViewDef = {
+    ...view('overall'),
+    group_by: [{ field: 'day', by: 'month' }, { field: 'region' }],
+    measures: [{ measure: 'avg:amount' }],
+    columns: 'day',
+    totals: true,
+  };
+  const sale = model.objects.find((x) => x.name === 'sale')!;
+
+  it('answers with cells, rows, columns and the total, sorted by the row', async () => {
+    const r = (await runReport(rs, boss, sale, {
+      ...v,
+      filter: 'open=true',
+      sort: '-avg:amount',
+    })) as ReportResult;
+    expect(r.cross).toEqual({
+      column: 0,
+      rows: [
+        { keys: ['south'], values: ['53.50'] },
+        { keys: ['north'], values: ['7.38'] },
+        { keys: [null], values: ['1.00'] },
+      ],
+      columns: [
+        { keys: ['2027-01-01'], values: ['7.38'] },
+        { keys: ['2027-02-01'], values: ['53.50'] },
+        { keys: ['2027-03-01'], values: ['1.00'] },
+      ],
+    });
+    // The keys of a cell stand in the order of the groups.
+    expect(r.rows).toContainEqual({ keys: ['2027-02-01', 'south'], values: ['53.50'] });
+    expect(r.truncated).toBe(false);
+    const empty = (await runReport(rs, other, sale, {
+      ...v,
+      filter: 'open=false',
+    })) as ReportResult;
+    expect(empty.cross).toEqual({ column: 0, rows: [], columns: [] });
+  });
+
+  it('shows whole rows only when there are too many cells', async () => {
+    const asked: string[] = [];
+    const many = {
+      aggregate: (_: Ctx, __: string, q: { groups?: { field: string }[]; limit?: number }) => {
+        const g = (q.groups ?? []).map((x) => x.field).join();
+        asked.push(g);
+        const rows = Array.from({ length: 3 }, (_, i) => `r${i}`);
+        const days = Array.from({ length: CROSS_CELLS / 2 - 10 }, (_, i) => `d${i}`);
+        const keys =
+          g === 'region,day'
+            ? rows.flatMap((r) => days.map((d) => [r, d]))
+            : (g === 'region' ? rows : g === 'day' ? days : ['']).map((k) => [k]);
+        return Promise.resolve(
+          keys.slice(0, q.limit).map((k) => ({ key: k[0]!, keys: k, values: ['1'] })),
+        );
+      },
+    } as unknown as RecordService;
+    const r = (await runReport(many, boss, sale, v)) as ReportResult;
+    expect(asked).toContain('region,day');
+    expect(r.truncated).toBe(true);
+    expect(r.cross!.rows.map((x) => x.keys[0])).toEqual(['r0', 'r1']);
+    expect(r.rows).toHaveLength(CROSS_CELLS - 20);
   });
 });

@@ -13,6 +13,7 @@ import {
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue, measured, percentText } from './format.js';
+import { crossColumns } from './cross.js';
 import { groupFilter } from './periods.js';
 import { COUNT_FIELD, type ChartModel } from './dashboard.js';
 import { periodLabel } from './format.js';
@@ -27,6 +28,16 @@ import {
   type ViewOptions,
 } from './views.js';
 
+/** The columns of a cross table (D-295); `columns` and `rows` hold it as one wide table. */
+export interface ReportCrossModel {
+  /** The group that goes across. */
+  label: string;
+  /** Each stands over one column per measure; the last one is the total, if there is one. */
+  heads: { label: string; href?: string; total?: true }[];
+  /** Labels of the measures. */
+  measures: string[];
+}
+
 export interface ReportViewModel {
   kind: 'report';
   object: string;
@@ -38,6 +49,7 @@ export interface ReportViewModel {
   columns: Column[];
   groups: number;
   rows: ReportRowModel[];
+  cross?: ReportCrossModel;
   /** With two or more groups: rows under each first-level group, with its subtotal. */
   sections?: ReportSection[];
   totals?: string[];
@@ -59,6 +71,8 @@ export interface ReportRowModel {
   values: (number | null)[];
   /** The list of the records behind the row; none for a group over links, which no list filters. */
   href?: string;
+  /** Of a cross table: the records behind each head of its columns. */
+  hrefs?: (string | undefined)[];
 }
 
 export interface ReportSection {
@@ -199,14 +213,17 @@ export async function loadReportView(
   const fns = v.measures.map((m) => parseMeasure(m.measure)?.fn ?? 'count');
   const base = currentOnly(def, data.filter);
   const far = v.group_by.map((g) => !!farField(model.objects, def, g.field));
-  const hrefOf = (keys: (string | null)[]): { href?: string } => {
-    if (keys.some((_, i) => far[i])) return {};
+  /** One key per group; undefined: any. */
+  const hrefOf = (keys: (string | null | undefined)[]): { href?: string } => {
+    if (keys.some((k, i) => k !== undefined && far[i])) return {};
     return {
       href: `/${object}?${parentOnly(
         [
           base,
           ...keys.map((k, i) =>
-            groupFilter(groups[i]!.field, groups[i]!.by, k, model.app.timezone),
+            k === undefined
+              ? ''
+              : groupFilter(groups[i]!.field, groups[i]!.by, k, model.app.timezone),
           ),
         ]
           .filter(Boolean)
@@ -214,6 +231,7 @@ export async function loadReportView(
       )}`,
     };
   };
+  const num = (x: number | string | null) => (x === null ? null : Number(x));
   const vm: ReportViewModel = {
     kind: 'report',
     object,
@@ -257,7 +275,7 @@ export async function loadReportView(
     vm.totals = data.totals.map((x, i) => valueText(i, x));
     vm.totalValues = data.totals.map((x) => (x === null ? null : Number(x)));
   }
-  if (groups.length > 1) {
+  if (groups.length > 1 && !data.cross) {
     const by = new Map<string | null, number[]>();
     vm.rows.forEach((r, i) => by.set(r.keys[0]!, [...(by.get(r.keys[0]!) ?? []), i]));
     vm.sections = [...by].map(([key, idx]) => ({
@@ -276,6 +294,109 @@ export async function loadReportView(
       rows: idx,
     }));
   }
+  /** Puts one group across: the columns, rows and totals of `vm` become those of a wide table. */
+  const crossTable = (cross: NonNullable<typeof data.cross>): void => {
+    const g = groups[cross.column]!;
+    const c = cross.column;
+    const date = g.field.type === 'date' || g.field.type === 'datetime';
+    const lead = Math.max(fns.findIndex(adds), 0);
+    const options =
+      v.group_by[c]!.options ?? g.field.options?.map((x) => (typeof x === 'string' ? x : x.value));
+    const { keys, rest } = crossColumns(
+      cross.columns.map((x) => ({ key: x.keys[0]!, size: Math.abs(Number(x.values[lead] ?? 0)) })),
+      {
+        by: g.by,
+        date,
+        desc: !!v.sort?.split(',').includes(`-${g.field.name}`),
+        options: g.field.type === 'select' ? options : undefined,
+        text: (k) => keyText(c, k),
+        lang: o.lang,
+      },
+    );
+    type Cells = (number | string | null)[] | undefined;
+    const id = (row: (string | null)[], key: string | null) => JSON.stringify([...row, key]);
+    const cells = new Map(
+      data.rows.map((r) => [id(r.keys.toSpliced(c, 1), r.keys[c]!), r.values] as const),
+    );
+    const ofColumn = new Map<string | null, Cells>(
+      cross.columns.map((x) => [x.keys[0]!, x.values] as const),
+    );
+    /** Values and texts of one row: its columns, the others together, its total. */
+    const wide = (at: (key: string | null) => Cells, total: Cells) => {
+      const parts = keys.map((k) => {
+        const x = at(k);
+        return measures.map((_, m) => ({
+          value: x ? num(x[m]!) : null,
+          text: x ? valueText(m, x[m]!) : '',
+        }));
+      });
+      if (rest.length)
+        parts.push(
+          measures.map((_, m) => {
+            const value = combine(
+              fns[m]!,
+              rest.map((k) => num(at(k)?.[m] ?? null)),
+            );
+            return { value, text: numberText(m, value) };
+          }),
+        );
+      if (total) parts.push(total.map((x, m) => ({ value: num(x), text: valueText(m, x) })));
+      const flat = parts.flat();
+      return { values: flat.map((x) => x.value), texts: flat.map((x) => x.text) };
+    };
+    /** One key per group from those of a row and one of a column. */
+    const place = (row: (string | null | undefined)[], key: string | null | undefined) =>
+      row.toSpliced(c, 0, key);
+    const heads: ReportCrossModel['heads'] = keys.map((k) => ({
+      label: keyText(c, k),
+      ...hrefOf(place(cross.rows[0]?.keys.map(() => undefined) ?? [], k)),
+    }));
+    if (rest.length)
+      heads.push({
+        label: t(date ? 'report.earlier' : 'report.others', o.lang, {
+          n: rest.length,
+        }),
+      });
+    if (v.totals) heads.push({ label: vm.totalLabel, total: true });
+    const across = vm.columns[c]!.label;
+    const many = measures.length > 1;
+    const ofMeasure = vm.columns.slice(groups.length);
+    vm.cross = { label: across, heads, measures: measures.map((m) => m.label) };
+    vm.groups = groups.length - 1;
+    vm.columns = [
+      ...vm.columns.slice(0, groups.length).toSpliced(c, 1),
+      ...heads.flatMap((h, i) =>
+        ofMeasure.map((m) => ({
+          ...m,
+          field: `${m.field}@${i}`,
+          label: many ? `${h.label} · ${m.label}` : h.label,
+        })),
+      ),
+    ];
+    vm.rows = cross.rows.map((r) => {
+      const w = wide((k) => cells.get(id(r.keys, k)), v.totals ? r.values : undefined);
+      return {
+        keys: r.keys,
+        cells: [...r.keys.map((k, i) => keyText(i < c ? i : i + 1, k)), ...w.texts],
+        values: w.values,
+        ...hrefOf(place(r.keys, undefined)),
+        hrefs: keys.map((k) =>
+          cells.has(id(r.keys, k)) ? hrefOf(place(r.keys, k)).href : undefined,
+        ),
+      };
+    });
+    if (data.totals) {
+      const w = wide((k) => ofColumn.get(k), data.totals);
+      vm.totals = w.texts;
+      vm.totalValues = w.values;
+    }
+    // One measure has no place in the head of the table.
+    if (!many)
+      vm.note = [t('report.cells', o.lang, { what: measures[0]!.label }), vm.note]
+        .filter(Boolean)
+        .join(' · ');
+  };
+  if (data.cross) crossTable(data.cross);
   if (v.chart) {
     vm.chart = v.chart;
     // The chart shows the measure the report is sorted by, else the first one. Averages do not
@@ -306,11 +427,13 @@ export async function loadReportView(
             sec.rows.map((i) => vm.rows[i]!.values[mi]!),
           ),
         }))
-      : vm.rows.map((r) => ({
-          key: r.keys[0] ?? null,
-          label: r.cells.slice(0, groups.length).join(' · '),
-          value: r.values[mi]!,
-        }));
+      : (data.cross?.rows.map((r) => ({ ...r, values: r.values.map(num) })) ?? vm.rows).map(
+          (r, i) => ({
+            key: r.keys[0] ?? null,
+            label: vm.rows[i]!.cells.slice(0, vm.groups).join(' · '),
+            value: r.values[mi]!,
+          }),
+        );
     vm.chartModel = {
       kind: 'chart',
       span: 4,

@@ -891,6 +891,8 @@ export interface ReportData {
   filter: string;
   rows: { keys: (string | null)[]; values: (number | string | null)[] }[];
   totals?: (number | string | null)[];
+  /** With `columns` (D-295): the measures per row (keys without the column's) and per column. */
+  cross?: { column: number; rows: ReportData['rows']; columns: ReportData['rows'] };
   truncated: boolean;
 }
 

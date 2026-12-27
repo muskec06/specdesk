@@ -213,7 +213,7 @@ name adds a tab at `/<object>/views/<name>`:
 | `gantt` | records from a start to an end on one time line, in groups |
 | `tree` | records under each other, by a link of the object to itself |
 | `master_detail` | a list with the selected record beside it |
-| `report` | groups, measures (counts, sums, averages, shares), totals and a chart |
+| `report` | groups, measures (counts, sums, averages, shares), totals and a chart; `columns` puts [one group across](#a-group-across) |
 | `print` | a print format, also as PDF |
 
 Views name fields of linked records by their path, over one or two links, without a copy on the record. That goes for
@@ -237,6 +237,30 @@ views:
   record keeps when it is closed, use `fetch`.
 - On a form they stand among the other fields, nobody types them, and they change as soon as another record is picked.
 - Measures and filters read the record's own fields only, so such a group leads to no list of its records.
+
+### A group across
+
+`columns` names the one of a report's groups that goes across, so that categories go down and months across:
+
+```yaml
+sales:
+  type: report
+  group_by: [session.course.category, 'session.starts_at:month']
+  columns: session.starts_at
+  measures: [count, 'sum:total']
+  totals: true
+```
+
+- With `totals: true` the last column and the last row are the totals, read from the records: an average there is the
+  average of all of them, not of the cells. With several measures each month has one column per measure.
+- An empty cell means no records. Months without any stand in their place between the first and the last one.
+- There are at most 31 columns. Of dates the newest stay and the older ones share "Earlier"; of other groups the
+  largest stay and the rest share "Others". Averages and shares are empty there, since they do not add up. A stretch
+  of more than 31 months, days or years shows only those with records.
+- Dates go from old to new; `sort: -<the date>` turns them round. Options go in their order, names by the alphabet.
+  `sort` by a measure puts the rows in the order of their totals.
+- A cell, a row and a month lead to their records. The Excel file, the CSV file and the email have the same table, and
+  on a phone the first column stays in view.
 
 A list with `group_by` stands in groups, each under a heading with its number of records:
 

@@ -1,0 +1,6 @@
+[report purchase_order.spend_by_month] Spend by month · 2 row(s) · filter status[ne]=cancelled · across Order date
+| Supplier          |  Dec 2026 |  Jan 2027 |     Total |
+| Rijnmond Metals   |           | €1,223.10 | €1,223.10 |
+| Safeline Workwear | €1,843.20 |   €888.00 | €2,731.20 |
+| Total             | €1,843.20 | €2,111.10 | €3,954.30 |
+(In the cells: Spend)

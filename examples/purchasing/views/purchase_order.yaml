@@ -49,6 +49,14 @@ views:
     sort: "-sum:grand_total"
     totals: true
     chart: bar
+  spend_by_month:
+    type: report
+    label: { en: Spend by month, tr: Aylara göre harcama }
+    filter: "status[ne]=cancelled"
+    group_by: [supplier, order_date:month]
+    columns: order_date
+    measures: [{ measure: "sum:grand_total", label: { en: Spend, tr: Harcama } }]
+    totals: true
   items_bought:
     type: report
     label: { en: Quantity by item, tr: Malzemeye göre miktar }

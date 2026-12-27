@@ -17,6 +17,7 @@ import {
   AGGREGATE_GROUPS,
   parseAggregate,
   type AggregateQuery,
+  type AggregateRow,
   type Measure,
 } from './aggregate.js';
 import type { Condition, QueryIssue } from './query.js';
@@ -29,6 +30,18 @@ export interface ReportRow {
   values: (number | string | null)[];
 }
 
+export interface ReportCross {
+  /** Index of the group that goes across. */
+  column: number;
+  /** One per row of the table; its keys leave out the column's. */
+  rows: ReportRow[];
+  /** One per column, in the order of its keys. */
+  columns: ReportRow[];
+}
+
+/** Cells of a cross table at most: its rows are cut where a row would not be whole. */
+export const CROSS_CELLS = 5000;
+
 export interface ReportResult {
   object: string;
   view: string;
@@ -39,6 +52,8 @@ export interface ReportResult {
   rows: ReportRow[];
   /** The measures over every row of the report (`totals: true`). */
   totals?: (number | string | null)[];
+  /** With `columns`: the measures per row and per column, over all their records (D-295). */
+  cross?: ReportCross;
   /** More groups exist than AGGREGATE_GROUPS; the first ones are shown. */
   truncated: boolean;
 }
@@ -153,6 +168,19 @@ export async function runReport(
   const q = reportQuery(def, view, runtime, { userId: ctx.userId, now });
   if (Array.isArray(q)) return q;
   const sides = q.groups?.find((g) => g.sides)?.sides;
+  const column = view.columns ? view.group_by.findIndex((g) => g.field === view.columns) : -1;
+  const cross = column >= 0;
+  /** The report by some of its groups only: averages and shares do not add up from the cells. */
+  const by = (keep: (i: number) => boolean, limit: number) => {
+    const groups = q.groups!.filter((_, i) => keep(i));
+    return records.aggregate(ctx, def.name, {
+      ...(q.where ? { where: q.where } : {}),
+      ...(sides && !groups.some((g) => g.sides) ? { sides } : {}),
+      groups,
+      measures: q.measures,
+      limit,
+    });
+  };
   // The totals query runs beside the grouped one (faz-9/07).
   const totals = view.totals
     ? records.aggregate(ctx, def.name, {
@@ -161,11 +189,49 @@ export async function runReport(
         measures: q.measures,
       })
     : undefined;
-  const [raw, totalRows] = await Promise.all([records.aggregate(ctx, def.name, q), totals]);
-  const truncated = raw.length > AGGREGATE_GROUPS;
-  const rows: ReportRow[] = raw
-    .slice(0, AGGREGATE_GROUPS)
-    .map((r) => ({ keys: q.groups!.length ? r.keys! : [], values: r.values }));
+  const most = cross ? CROSS_CELLS : AGGREGATE_GROUPS;
+  const [raw, totalRows, rowTotals, columnTotals] = await Promise.all([
+    records.aggregate(
+      ctx,
+      def.name,
+      cross
+        ? {
+            ...q,
+            groups: [...q.groups!.filter((_, i) => i !== column), q.groups![column]!],
+            limit: most + 1,
+          }
+        : q,
+    ),
+    totals,
+    cross ? by((i) => i !== column, AGGREGATE_GROUPS + 1) : [],
+    cross ? by((i) => i === column, CROSS_CELLS) : [],
+  ]);
+  const plain = (r: AggregateRow): ReportRow => ({ keys: r.keys!, values: r.values });
+  /** Cells are read with the column's group last; here its key goes back to its place. */
+  const cell = (r: AggregateRow): ReportRow => ({
+    keys: r.keys!.toSpliced(column, 0, r.keys!.at(-1)!).slice(0, -1),
+    values: r.values,
+  });
+  let truncated = raw.length > most;
+  let rows: ReportRow[] = raw
+    .slice(0, most)
+    .map((r) => (cross ? cell(r) : { keys: q.groups!.length ? r.keys! : [], values: r.values }));
+  let lines: ReportRow[] = [];
+  if (cross) {
+    const id = (keys: (string | null)[]) => JSON.stringify(keys);
+    const own = (r: ReportRow) => id(r.keys.filter((_, i) => i !== column));
+    lines = rowTotals.slice(0, AGGREGATE_GROUPS).map(plain);
+    if (truncated) {
+      // The cells come row by row, so the row of the first one left out is not whole; without
+      // all its cells it would look as if there was nothing there.
+      const seen = new Set(rows.map(own));
+      seen.delete(own(cell(raw[most]!)));
+      lines = lines.filter((r) => seen.has(id(r.keys)));
+    }
+    truncated ||= rowTotals.length > AGGREGATE_GROUPS;
+    const kept = new Set(lines.map((r) => id(r.keys)));
+    rows = rows.filter((r) => kept.has(own(r)));
+  }
   if (view.sort) {
     const keys = view.sort.split(',').map((k) => {
       const name = k.replace(/^-/, '');
@@ -187,13 +253,22 @@ export async function runReport(
         },
       };
     });
-    rows.sort((a, b) => {
+    const order = (a: ReportRow, b: ReportRow) => {
       for (const k of keys) {
         const c = compare(k.get(a), k.get(b));
         if (c) return k.desc && k.get(a) !== null && k.get(b) !== null ? -c : c;
       }
       return 0;
-    });
+    };
+    rows.sort(order);
+    // A row stands where its total puts it; its place does not hang on the column's key.
+    if (cross) {
+      const wide = (r: ReportRow) => ({ ...r, keys: r.keys.toSpliced(column, 0, null) });
+      lines = lines
+        .map(wide)
+        .sort(order)
+        .map((r) => ({ ...r, keys: r.keys.toSpliced(column, 1) }));
+    }
   }
   const result: ReportResult = {
     object: def.name,
@@ -204,6 +279,7 @@ export async function runReport(
     rows,
     truncated,
   };
+  if (cross) result.cross = { column, rows: lines, columns: columnTotals.map(plain) };
   if (totalRows) result.totals = totalRows[0]?.values ?? [];
   return result;
 }

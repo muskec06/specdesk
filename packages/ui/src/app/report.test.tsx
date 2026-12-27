@@ -282,3 +282,27 @@ describe('report screen', () => {
     expect(bodyRows(table).at(-1)).toBe('Toplam|4|€360,50');
   });
 });
+
+describe('a cross table (faz-30/04)', () => {
+  it('shows months across, its first column in view, and leads from a cell to its records', async () => {
+    setup('/purchase_order/views/spend_by_month');
+    const table = await screen.findByRole('table', { name: 'Spend by month' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((x) => x.textContent),
+    ).toEqual(['Supplier', 'Jan 2027', 'Feb 2027', 'Total']);
+    expect(bodyRows(table)).toEqual([
+      'Acme|€150.50|€10.00|€160.50',
+      'Bolt Co|€200.00||€200.00',
+      'Total|€350.50|€10.00|€360.50',
+    ]);
+    expect(within(table).getByRole('rowheader', { name: /Acme/ }).className).toContain('sticky');
+    expect(screen.getByText('In the cells: Spend')).toBeTruthy();
+    await userEvent.click(
+      within(table).getByRole('link', { name: 'Records of Acme · Feb 2027: €10.00' }),
+    );
+    expect(await screen.findByText('PO-3')).toBeTruthy();
+    expect(screen.queryByText('PO-1')).toBeNull();
+  });
+});

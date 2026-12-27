@@ -393,6 +393,8 @@ export interface ReportViewDef extends ViewBase {
   filter?: string;
   group_by: ReportGroup[];
   measures: ReportMeasure[];
+  /** The group (its `field`) that goes across, one column per value (D-295). */
+  columns?: string;
   /** A group field or a measure (`sum:grand_total`), `-` for descending; default: groups. */
   sort?: string;
   /** Adds a total row (the measures over every row of the report). */

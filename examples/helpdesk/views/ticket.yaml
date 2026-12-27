@@ -55,6 +55,7 @@ views:
     type: report
     label: Tickets per category and month
     group_by: [category, 'created_at:month']
+    columns: created_at
     measures:
       - {measure: count, label: Tickets}
       - {measure: 'share where in_time=true of resolved_at[null]=false', label: Resolved in time}

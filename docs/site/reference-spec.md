@@ -65,7 +65,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   master_detail: label, columns, sort, filter
   tree: label, parent*, columns, sort, filter
   gantt: label, start*, end*, group_by, color_by, filter
-  report: label, filter, group_by, measures, sort, totals, chart
+  report: label, filter, group_by, columns, measures, sort, totals, chart
   print: label, title, header, sections, tables, totals, footer, send
   columns, card, show (what a calendar entry says), print fields, form layout fields (shown only), groups of reports and charts, {..} in emails: a field, or one over links without a copy: session.course.name (max 2 links; not in filter or sort)
   list group_by: a field, also over links, dates with a unit, - for last first: status | -starts_at:month; headings with counts; sort goes inside
@@ -73,7 +73,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]
   kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object
   print sections: [{label, fields: [..]}]; tables: {<table field>: [columns]}; at /<object>/<id>/print/<view>; footer: text with {company.name} {company.tax_no} (address, phone, email, website); send: {to: supplier.email, subject, text: "Dear {supplier.name}"}: a person emails its PDF
-  report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label}]; table.field: child rows; sort: group|measure
+  report group_by: [<field> | <date>:<unit> | a|-b] (max 3; a|-b: per side); columns: <one group: across>; measures: [<measure>[ where|minus <filter>] | share where <filter>[ of <filter>] (%) | {measure, label}]; table.field: child rows; sort: group|measure
 views/_app.yaml: menu: [{group?: label, roles?, items: [<object> | <object>/<view> | page:<name>]}]; hidden: [<object>] leaves objects out; pages: {<name>: {type: dashboard|page, label, icon, roles, columns: 1..4 (4), header: {subtitle, cover|band, actions: [{label, to}]}, filters, blocks: [..]}} at /p/<name>; page home is the start screen
   filters: {<name>: {on: {<object>: <field>}, label, default}}: one choice for all blocks, by field: date = period (default this_quarter), select|bool = option, link (id = the object itself) = record
   blocks: one kind key each, every setting inside it: - kpi: {object, measure, label, span, span_md (of 2), card: false}. Kinds: text: label | kpi: {object, measure, filter, date+period, better: up|down} | chart: {object, chart: bar|line|donut, group: field, by: unit if group is a date, measure} | list: {object, view, filter, sort, limit} | links: [{label, to}]

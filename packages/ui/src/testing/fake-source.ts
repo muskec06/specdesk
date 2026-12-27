@@ -1044,30 +1044,42 @@ export function fakeSource(o: FakeOptions): FakeSource {
                 : Math.max(...n);
           return x.toFixed(2);
         });
-      const groups = new Map<string, { keys: (string | null)[]; rows: DocLike[] }>();
-      for (const r of rows) {
-        const keys = v.group_by.map((g) => {
-          const raw = r[g.field];
-          if (raw === null || raw === undefined || raw === '') return null;
-          return g.by ? dateKey(String(raw), g.by) : String(raw);
-        });
-        const id = JSON.stringify(keys);
-        groups.set(id, { keys, rows: [...(groups.get(id)?.rows ?? []), r] });
-      }
-      const out = [...groups.values()]
-        .sort((a, b) => {
-          for (let i = 0; i < a.keys.length; i++) {
-            const c = compare(a.keys[i], b.keys[i]);
-            if (c) return c;
-          }
-          return 0;
-        })
-        .map((g) => ({ keys: g.keys, values: measure(g.rows) }));
+      const by = (group_by: typeof v.group_by) => {
+        const groups = new Map<string, { keys: (string | null)[]; rows: DocLike[] }>();
+        for (const r of rows) {
+          const keys = group_by.map((g) => {
+            const raw = r[g.field];
+            if (raw === null || raw === undefined || raw === '') return null;
+            return g.by ? dateKey(String(raw), g.by) : String(raw);
+          });
+          const id = JSON.stringify(keys);
+          groups.set(id, { keys, rows: [...(groups.get(id)?.rows ?? []), r] });
+        }
+        return [...groups.values()]
+          .sort((a, b) => {
+            for (let i = 0; i < a.keys.length; i++) {
+              const c = compare(a.keys[i], b.keys[i]);
+              if (c) return c;
+            }
+            return 0;
+          })
+          .map((g) => ({ keys: g.keys, values: measure(g.rows) }));
+      };
+      const column = v.group_by.findIndex((g) => g.field === v.columns);
       return Promise.resolve({
         object,
         view,
         filter: decodeURIComponent(p.toString()),
-        rows: out,
+        rows: by(v.group_by),
+        ...(column >= 0
+          ? {
+              cross: {
+                column,
+                rows: by(v.group_by.toSpliced(column, 1)),
+                columns: by([v.group_by[column]!]),
+              },
+            }
+          : {}),
         ...(v.totals ? { totals: measure(rows) } : {}),
         truncated: false,
       });

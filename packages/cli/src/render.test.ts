@@ -38,6 +38,7 @@ const CASES: [string, string[]][] = [
     ['/purchase_order/views/schedule?_mode=week&_at=2027-01-14', '--lang', 'tr'],
   ],
   ['po-report', ['/purchase_order/views/spend']],
+  ['po-report-months', ['/purchase_order/views/spend_by_month']],
   [
     'po-report-tr-filtered',
     ['/purchase_order/views/spend?order_date[gte]=2027-01-10', '--lang', 'tr'],

@@ -169,6 +169,8 @@ export const VIEW_SCHEMAS = {
     ...common,
     filter: query.optional(),
     group_by: z.union([z.string(), fieldList]).optional(),
+    /** One of the groups goes across (a cross table, D-295). */
+    columns: z.string().optional(),
     measures: z
       .array(
         z.union([z.string(), z.strictObject({ measure: z.string(), label: label.optional() })]),
@@ -1230,6 +1232,19 @@ function checkReport(
         hint: `sort by ${[...groups.map((g) => g.field), ...measures.map((m) => m.measure)].join(', ')}`,
       });
   }
+  // `order_date` or, as the group is written, `order_date:month`.
+  const across = v['columns'] as string | undefined;
+  const column = groups.find((g) => across === g.field || across === `${g.field}:${g.by}`)?.field;
+  if (across !== undefined && column === undefined)
+    src.diag('VW004', [...at, 'columns'], `'${across}' is not a group of the report`, {
+      hint: groups.length
+        ? `use one of ${groups.map((g) => g.field).join(', ')}`
+        : 'add group_by: [<field for rows>, <field for columns>]',
+    });
+  else if (across !== undefined && groups.length < 2)
+    src.diag('VW004', [...at, 'columns'], 'columns need a second group for the rows', {
+      hint: `add a field to group_by beside '${across}'`,
+    });
   if (v['chart'] !== undefined && !groups.length)
     src.diag('VW004', [...at, 'chart'], 'a chart needs group_by', {
       hint: 'add group_by: [<field>] or drop chart',
@@ -1243,6 +1258,7 @@ function checkReport(
   };
   if (v['filter'] !== undefined) out.filter = v['filter'] as string;
   if (sort !== undefined) out.sort = sort;
+  if (column !== undefined) out.columns = column;
   if (v['chart'] !== undefined) out.chart = v['chart'] as 'bar';
   return out;
 }

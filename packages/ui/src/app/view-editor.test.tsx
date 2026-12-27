@@ -248,11 +248,23 @@ describe('report editor model', () => {
         { measure: 'count', label: { en: 'Orders', tr: 'Sipariş' } },
         { measure: 'sum:grand_total', label: { en: 'Spend', tr: 'Harcama' } },
       ],
+      columns: '',
       sort: '-sum:grand_total',
       filter: 'status[ne]=cancelled',
       totals: true,
       chart: 'bar',
     });
+    // A group goes across; without it, or alone, it does not (faz-30/04).
+    expect(reportOps('spend', cur, { columns: 'order_date' })).toEqual([
+      { at: 'views.spend.columns', set: 'order_date' },
+    ]);
+    const wide = reportSettings(poViews, 'spend_by_month');
+    expect(wide.columns).toBe('order_date');
+    expect(reportOps('m', wide, { groupBy: [wide.groupBy[1]!] })).toContainEqual({
+      at: 'views.m.columns',
+      remove: true,
+    });
+    expect(reportOps('m', wide, { groupBy: [...wide.groupBy].reverse() })).toHaveLength(1);
     expect(reportOps('spend', cur, { ...cur })).toEqual([]);
     expect(
       reportOps('spend', cur, {
@@ -501,6 +513,30 @@ describe('view editor screen', () => {
     });
   });
 
+  it('puts a group of a report across (faz-30/04)', async () => {
+    const files = {
+      'views/item.yaml': `${viewsYaml.trimEnd()}\n  live:\n    type: report\n    group_by: [unit]\n`,
+      'objects/item.yaml': itemYaml,
+    };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.click(await within(views).findByRole('tab', { name: /^Live/ }));
+    await ready(views, 'Chart');
+    expect(within(views).queryByLabelText('Across, as columns')).toBeNull();
+    await userEvent.click(within(views).getByRole('button', { name: 'Add group' }));
+    await userEvent.selectOptions(
+      await within(views).findByLabelText('Across, as columns'),
+      'unit',
+    );
+    await ready(views, 'Chart');
+    await waitFor(() =>
+      expect(within(views).getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false),
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    expect(reportSettings(files['views/item.yaml'], 'live').columns).toBe('unit');
+  });
+
   it('groups a report and fills a print by what stands behind a link (faz-29/03a)', async () => {
     const more =
       '  live:\n    type: report\n    group_by: [unit]\n    measures: [count]\n  paper:\n    type: print\n    header: [item_name]\n';
@@ -632,6 +668,7 @@ describe('view editor screen', () => {
     expect(reportSettings(files['views/item.yaml'], 'prices')).toEqual({
       groupBy: [{ field: 'unit', by: '' }],
       measures: [{ measure: 'count' }, { measure: 'avg:last_price', label: 'Price' }],
+      columns: '',
       sort: '',
       filter: '',
       totals: true,

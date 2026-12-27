@@ -37,6 +37,7 @@ export function reportMail(
   const cut = vm.rows.length > MAIL_ROWS ? w.rest(MAIL_ROWS, vm.rows.length) : '';
   const text = [
     ...(empty ? [w.empty] : table(vm.columns, total ? [...rows, total] : rows)),
+    ...(vm.note && !empty ? [vm.note] : []),
     ...(cut ? [cut] : []),
     '',
     w.why,
@@ -59,6 +60,7 @@ export function reportMail(
           'th',
           strong,
         )}</thead><tbody>${rows.map((r) => line(r, 'td')).join('')}${total ? line(total, 'td', strong) : ''}</tbody></table>`,
+    vm.note && !empty ? `<p>${esc(vm.note)}</p>` : '',
     cut ? `<p>${esc(cut)}</p>` : '',
     `<p style="color:#5b6675;font-size:12px">${esc(w.why)}</p></div>`,
   ].join('');

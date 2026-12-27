@@ -755,9 +755,12 @@ export function renderIntegrations(vm: IntegrationsViewModel): string {
 
 /** Text form of a report view (D-108): the grouped table, then the total row. */
 export function renderReport(vm: ReportViewModel): string {
-  const head = [`[report ${vm.object}.${vm.view}] ${vm.title} · ${vm.rows.length} group(s)`];
+  const head = [
+    `[report ${vm.object}.${vm.view}] ${vm.title} · ${vm.rows.length} ${vm.cross ? 'row' : 'group'}(s)`,
+  ];
   if (vm.filter) head.push(`filter ${vm.filter}`);
   if (vm.chart) head.push(`chart ${vm.chart}`);
+  if (vm.cross) head.push(`across ${vm.cross.label}`);
   const lines = [head.join(' · ')];
   const rows = vm.rows.map((r) => r.cells);
   if (vm.totals) {

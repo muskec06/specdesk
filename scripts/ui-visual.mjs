@@ -33,6 +33,7 @@ const SCREENS = [
   ['board', '/purchase_order/views/board'],
   ['calendar', '/purchase_order/views/schedule'],
   ['report', '/purchase_order/views/spend'],
+  ['cross-table', '/purchase_order/views/spend_by_month'],
   ['dashboard', '/p/overview'],
   ['page', '/p/activity'],
   ['catalog', '/p/catalog'],

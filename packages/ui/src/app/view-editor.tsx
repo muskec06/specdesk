@@ -816,6 +816,23 @@ function ReportForm({
           </Button>
         </div>
       </fieldset>
+      {g.length > 1 ? (
+        <label className={STACK}>
+          {t('studio.across', lang)}
+          <NativeSelect
+            value={settings.columns}
+            onChange={(e) => onOps(reportOps(view, settings, { columns: e.target.value }))}
+            className="w-auto min-w-40 self-start"
+          >
+            <option value="">{t('studio.acrossNone', lang)}</option>
+            {g.map((x) => (
+              <option key={x.field} value={x.field}>
+                {text(x.field)}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      ) : null}
       <fieldset className="flex flex-col gap-1">
         <legend className={HEAD}>{t('studio.measures', lang)}</legend>
         {m.map((x, i) => {

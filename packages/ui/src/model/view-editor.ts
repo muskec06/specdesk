@@ -849,6 +849,8 @@ export function measureText(m: Measure): string {
 export interface ReportSettings {
   groupBy: ReportGroupSetting[];
   measures: ReportMeasureSetting[];
+  /** The group field that goes across; '' for none. */
+  columns: string;
   sort: string;
   filter: string;
   totals: boolean;
@@ -868,6 +870,7 @@ export function reportSettings(source: string, view: string): ReportSettings {
   const out: ReportSettings = {
     groupBy: [],
     measures: [],
+    columns: '',
     sort: '',
     filter: '',
     totals: false,
@@ -891,6 +894,7 @@ export function reportSettings(source: string, view: string): ReportSettings {
       })
     : [];
   if (!out.measures.length) out.measures = [{ measure: 'count' }];
+  out.columns = text(v.get('columns', true)).split(':')[0]!;
   out.sort = text(v.get('sort', true));
   out.filter = text(v.get('filter', true));
   out.totals = text(v.get('totals', true)) === 'true';
@@ -925,13 +929,20 @@ export function reportOps(
   if (next.groupBy) {
     const g = next.groupBy.filter((x) => x.field).map(groupText);
     if (g.join(',') !== cur.groupBy.map(groupText).join(',')) set('group_by', g, !g.length);
+    // The group across is gone, or alone.
+    if (
+      cur.columns &&
+      next.columns === undefined &&
+      (g.length < 2 || !next.groupBy.some((x) => x.field === cur.columns))
+    )
+      set('columns', '', true);
   }
   if (next.measures) {
     const m = next.measures.filter((x) => x.measure).map(measureValue);
     if (JSON.stringify(m) !== JSON.stringify(cur.measures.map(measureValue)))
       set('measures', m, !m.length);
   }
-  for (const key of ['sort', 'filter', 'chart'] as const) {
+  for (const key of ['columns', 'sort', 'filter', 'chart'] as const) {
     const n = next[key]?.trim();
     if (n !== undefined && n !== cur[key]) set(key, n, !n);
   }
@@ -1064,6 +1075,7 @@ export function renderViews(
           })
           .join(', ')}`,
       );
+      if (r.columns) lines.push(`    columns: ${r.columns}`);
       if (r.sort) lines.push(`    sort: ${r.sort}`);
       if (r.filter) lines.push(`    filter: ${r.filter}`);
       if (r.totals) lines.push('    totals: yes');
