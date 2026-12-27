@@ -1,5 +1,22 @@
 # faz-30: handoff notes
 
+## Steps
+
+| Step | Status | Commit |
+| --- | --- | --- |
+| [01-room-at-the-start](../steps/faz-30/01-room-at-the-start.md) | done | 3dff6c8 |
+| [02a-filters-of-a-page](../steps/faz-30/02a-filters-of-a-page.md) | done | f94b44e |
+| [02b-page-filters-in-the-studio](../steps/faz-30/02b-page-filters-in-the-studio.md) | done | b3ce2be |
+| [03-a-click-narrows](../steps/faz-30/03-a-click-narrows.md) | done | f6c7a04 |
+| [04-cross-table](../steps/faz-30/04-cross-table.md) | done | 30d340b |
+| [05a-over-time-on-pages](../steps/faz-30/05a-over-time-on-pages.md) | done | bb28035 |
+| [05b-over-time-in-reports](../steps/faz-30/05b-over-time-in-reports.md) | done | c6a568d |
+| [06a-marks-in-reports](../steps/faz-30/06a-marks-in-reports.md) | done | aded376 |
+| [06b-marks-in-lists](../steps/faz-30/06b-marks-in-lists.md) | done | a774d3e |
+| [07-phase-30-close](../steps/faz-30/07-phase-30-close.md) | done | c6bf779 |
+
+## Notes
+
 ### faz-30/01 — done (3dff6c8)
 
 - There: the start is 227.6 KB (was 259), budget 232. Parts of their own: `login`, `form`, `dashboard` (with its model), `bulk-bar`, `component-block`, and `components/select.tsx` (Radix' list, only for app components).
@@ -48,3 +65,11 @@
 - Run: `npx vitest run packages/ui/src/node/over-time.test.ts` (counts by hand over a leap year, clock of Istanbul)
 - Decision: D-296; the step was split, reports are 05b.
 - Open: `specdesk schema views` is 4,024 characters (budget 4,030); studio bundle 98.9 of 100 KB.
+
+### faz-30/05b — done (c6a568d)
+
+- What: `{measure, label, running, before}` in reports; core `data/report-year.ts` (`reportSpan`, `yearReader`, `YEAR_ROWS`), `span` in the result; `reportColumns` and `yearGroup` in spec `over-time.ts` (moved there from ui, with `addPeriods` and `periodStart`); ui `model/report.ts` (`together`, two lines in the chart); two check boxes per measure in the studio; example `purchase_order.spend_this_year`.
+- For the next step: a report column has `share` and `scale`; values as numbers are in `rows[].values`, in the order of `reportColumns`.
+- Run: `npx vitest run packages/ui/src/node/report-year.test.ts`
+- Decision: D-297 (three columns for `before`; the report covers this year up to today or the stretch in its filter).
+- Open: on a phone the three columns scroll sideways; studio bundle 99.1 of 100 KB, so 06 has to save some or split it.

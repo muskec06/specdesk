@@ -3,10 +3,10 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 07-phase-30-close
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-27-faz-30-ara-2.md](reports/2026-12-27-faz-30-ara-2.md)
-**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
+**Next step:** 01-spec-from-a-database
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-27-faz-30-faz-sonu.md](reports/2026-12-27-faz-30-faz-sonu.md)
+**Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
 
 ## Phases
 
@@ -42,24 +42,32 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | 27 | Ready for 0.3 | done |
 | 28 | Fewer hooks | done |
 | 29 | Values that stay right | done |
-| 30 | Living dashboards | active |
+| 30 | Living dashboards | done |
+| 31 | From what is there | active |
 
-## Phase 30 — Living dashboards
+## Phase 31 — From what is there
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-room-at-the-start](steps/faz-30/01-room-at-the-start.md) | done | 3dff6c8 |
-| [02a-filters-of-a-page](steps/faz-30/02a-filters-of-a-page.md) | done | f94b44e |
-| [02b-page-filters-in-the-studio](steps/faz-30/02b-page-filters-in-the-studio.md) | done | b3ce2be |
-| [03-a-click-narrows](steps/faz-30/03-a-click-narrows.md) | done | f6c7a04 |
-| [04-cross-table](steps/faz-30/04-cross-table.md) | done | 30d340b |
-| [05a-over-time-on-pages](steps/faz-30/05a-over-time-on-pages.md) | done | bb28035 |
-| [05b-over-time-in-reports](steps/faz-30/05b-over-time-in-reports.md) | done | c6a568d |
-| [06a-marks-in-reports](steps/faz-30/06a-marks-in-reports.md) | done | aded376 |
-| [06b-marks-in-lists](steps/faz-30/06b-marks-in-lists.md) | done | a774d3e |
-| [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
+| [01-spec-from-a-database](steps/faz-31/01-spec-from-a-database.md) | pending | |
+| [02-its-rows](steps/faz-31/02-its-rows.md) | pending | |
+| [03-editing-in-the-list](steps/faz-31/03-editing-in-the-list.md) | pending | |
+| [04-totals-under-a-list](steps/faz-31/04-totals-under-a-list.md) | pending | |
+| [05-stricter-fields](steps/faz-31/05-stricter-fields.md) | pending | |
+| [06-charts-in-depth](steps/faz-31/06-charts-in-depth.md) | pending | |
+| [07-notice-at-a-limit](steps/faz-31/07-notice-at-a-limit.md) | pending | |
+| [08-codes-on-records](steps/faz-31/08-codes-on-records.md) | pending | |
+| [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-30/07 — done (c6bf779)
+
+- What: eval task `living-dashboard` with a replay (6 subagent runs in evals/results); errors for `pivot`, `thresholds`, `rules`, `compare` (`synonym` in spec issues.ts), `spec_patch` `menu.-` begins a list; security: `reportSpan` refuses far years (QL004), `PERIOD_YEARS` in page-filter.ts, year queries one after the other, `reads` in field-access.ts takes marks from roles without the object, `tieOf` and `own` for names like `constructor`.
+- For the next step: 31/01 reads a database with node-postgres (`pg`, already there); types and naming rules are in `packages/spec/src/schema.ts`, the way from sheets to a spec is behind the studio's "from sheets"; local PostgreSQL 16 is in the container.
+- Run: `npx vitest run packages/evals -t living`
+- Decision: D-300 (bounds), D-301 (phase 31, steps in docs/steps/faz-31).
+- Open: `__proto__` as a name in a map of the spec is dropped without a word; the review did not check reports over child tables or currencies together with `columns`, nor real PostgreSQL; `render` shows an empty page once a database without rows is attached.
 
 ### faz-30/06b — done (a774d3e)
 
@@ -76,14 +84,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/marks.test.ts packages/spec/src/marks.test.ts`
 - Decision: D-298; the step was split, lists are 06b.
 - Open: marks of a measure with `before` look at the value, not at the change.
-
-### faz-30/05b — done (c6a568d)
-
-- What: `{measure, label, running, before}` in reports; core `data/report-year.ts` (`reportSpan`, `yearReader`, `YEAR_ROWS`), `span` in the result; `reportColumns` and `yearGroup` in spec `over-time.ts` (moved there from ui, with `addPeriods` and `periodStart`); ui `model/report.ts` (`together`, two lines in the chart); two check boxes per measure in the studio; example `purchase_order.spend_this_year`.
-- For the next step: a report column has `share` and `scale`; values as numbers are in `rows[].values`, in the order of `reportColumns`.
-- Run: `npx vitest run packages/ui/src/node/report-year.test.ts`
-- Decision: D-297 (three columns for `before`; the report covers this year up to today or the stretch in its filter).
-- Open: on a phone the three columns scroll sideways; studio bundle 99.1 of 100 KB, so 06 has to save some or split it.
 
 ## Tried and dropped
 - (none)
