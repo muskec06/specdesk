@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06a-marks-in-reports
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-27-faz-30-ara.md](reports/2026-12-27-faz-30-ara.md)
+**Next step:** 06b-marks-in-lists
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-27-faz-30-ara-2.md](reports/2026-12-27-faz-30-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
 
 ## Phases
@@ -55,11 +55,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [04-cross-table](steps/faz-30/04-cross-table.md) | done | 30d340b |
 | [05a-over-time-on-pages](steps/faz-30/05a-over-time-on-pages.md) | done | bb28035 |
 | [05b-over-time-in-reports](steps/faz-30/05b-over-time-in-reports.md) | done | c6a568d |
-| [06a-marks-in-reports](steps/faz-30/06a-marks-in-reports.md) | pending | |
+| [06a-marks-in-reports](steps/faz-30/06a-marks-in-reports.md) | done | aded376 |
 | [06b-marks-in-lists](steps/faz-30/06b-marks-in-lists.md) | pending | |
 | [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-30/06a — done (aded376)
+
+- What: `marks: {danger, warning, success, bar}` on a measure; spec `marks.ts` (`parseLimit`, `markOf`, `limitClash`, `MARK_SIGNS`), VW019; ui `rows[].marks` and `columns[].bar` in `model/report.ts`, `Marked` in `app/report.tsx`, `signedCells` for text and email; Excel writer `MarkedValue`, `SheetColumn.marks|bar`; `app/report-editor.tsx` loads apart, with `MarksEditor`.
+- For the next step: lists need `marks` on the view, `Cell.mark`, the `Marked` component and `MarksEditor` moved to files of their own, and `exportXlsx` in core `export.ts` to pass `MarkedValue`.
+- Run: `npx vitest run packages/ui/src/node/marks.test.ts packages/spec/src/marks.test.ts`
+- Decision: D-298; the step was split, lists are 06b.
+- Open: marks of a measure with `before` look at the value, not at the change.
 
 ### faz-30/05b — done (c6a568d)
 
@@ -76,14 +84,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/over-time.test.ts` (counts by hand over a leap year, clock of Istanbul)
 - Decision: D-296; the step was split, reports are 05b.
 - Open: `specdesk schema views` is 4,024 characters (budget 4,030); studio bundle 98.9 of 100 KB.
-
-### faz-30/04 — done (30d340b)
-
-- What: `columns` of a report (spec `views.ts` checkReport); core `report.ts` (`cross: {column, rows, columns}`, `CROSS_CELLS`); ui `model/cross.ts` (`crossColumns`, 31 columns), `crossTable` in `model/report.ts`, `CrossTable` in `app/report.tsx`; studio "Across, as columns".
-- For the next step: a cross table is one wide `ReportViewModel` (`columns`, `rows`, `totals`), so text, CSV, Excel and email follow; `cross.heads` and `rows[].hrefs` are for the screen only.
-- Run: `pnpm specdesk render --text examples/purchasing /purchase_order/views/spend_by_month`
-- Decision: D-295. Example views: purchasing `spend_by_month`, helpdesk `monthly`; the training shape is in `node/cross.test.ts` (its Excel file adds up).
-- Open: averages and shares are empty under "Others"/"Earlier"; with several measures a month head scrolls away on a phone; `cn` does not merge classes, so two of one kind clash.
 
 ## Tried and dropped
 - (none)
