@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 04-cross-table
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05-over-time
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-30-ara.md](reports/2026-12-27-faz-30-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
 
@@ -52,12 +52,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02a-filters-of-a-page](steps/faz-30/02a-filters-of-a-page.md) | done | f94b44e |
 | [02b-page-filters-in-the-studio](steps/faz-30/02b-page-filters-in-the-studio.md) | done | b3ce2be |
 | [03-a-click-narrows](steps/faz-30/03-a-click-narrows.md) | done | f6c7a04 |
-| [04-cross-table](steps/faz-30/04-cross-table.md) | pending | |
+| [04-cross-table](steps/faz-30/04-cross-table.md) | done | 30d340b |
 | [05-over-time](steps/faz-30/05-over-time.md) | pending | |
 | [06-colours-by-rule](steps/faz-30/06-colours-by-rule.md) | pending | |
 | [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-30/04 — done (30d340b)
+
+- What: `columns` of a report (spec `views.ts` checkReport); core `report.ts` (`cross: {column, rows, columns}`, `CROSS_CELLS`); ui `model/cross.ts` (`crossColumns`, 31 columns), `crossTable` in `model/report.ts`, `CrossTable` in `app/report.tsx`; studio "Across, as columns".
+- For the next step: a cross table is one wide `ReportViewModel` (`columns`, `rows`, `totals`), so text, CSV, Excel and email follow; `cross.heads` and `rows[].hrefs` are for the screen only.
+- Run: `pnpm specdesk render --text examples/purchasing /purchase_order/views/spend_by_month`
+- Decision: D-295. Example views: purchasing `spend_by_month`, helpdesk `monthly`; the training shape is in `node/cross.test.ts` (its Excel file adds up).
+- Open: averages and shares are empty under "Others"/"Earlier"; with several measures a month head scrolls away on a phone; `cn` does not merge classes, so two of one kind clash.
 
 ### faz-30/03 — done (f6c7a04)
 
@@ -75,14 +83,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `node scripts/ui-studio.mjs`
 - Decision: D-293.
 - Open: the start value of a record filter is written in the file only; the studio bundle is at 98.6 of 100 KB.
-
-### faz-30/02a — done (f94b44e)
-
-- There: spec `page-filter.ts` (`PAGE_PERIODS`, `parsePagePeriod`, `filteredObject`), `pageFilter` in views.ts (VW018); ui `model/page-filters.ts` (`pageFilters`, `chooseFilter`, `followedBlock`), `model/periods.ts`, `app/page-filters.tsx`; `loadDashboard(…, query)`.
-- For the next step: `PageDef.filters` is a list of `{name, kind, label?, on, default?, to?}`; the YAML is a map by name. 02b removes `'page.filters'` from `PLANNED` in studio-coverage.test.ts and shows the preview with the filters (its frame reads the route's query already).
-- Run: `pnpm specdesk render --text examples/purchasing '/p/overview?period=last_month&supplier=@2'`
-- Decision: D-292; options of a choice must be the same in every object of `on`.
-- Problem: `ui-studio.mjs` failed once in the full gate (then passed 5 of 5): a name typed in the public form editor was not saved. Cause not found, see 02b. Open: one option at a time; a list of a page is asked again for every choice, nothing is kept ahead; between two days a tile has no trend.
 
 ## Tried and dropped
 - (none)
