@@ -55,6 +55,7 @@ export const ORGANISATION_TABLES = [
   'imports',
   'reminders',
   'sendings',
+  'watches',
 ] as const;
 export const ORGANISATION_LEFT_OUT = [
   'calendar_feeds',

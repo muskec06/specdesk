@@ -194,6 +194,14 @@ export {
   type SheetCell,
   type SheetValue,
 } from '../xlsx/write.js';
+export {
+  WATCHES_JOB,
+  lookAtWatches,
+  watchesJob,
+  type SayWatch,
+  type WatchHit,
+  type WatchNews,
+} from './watches.js';
 export { REMINDERS_JOB, reminderDays, remindersJob, sendReminders } from './reminders.js';
 export {
   PERSONAL_AUDIT,

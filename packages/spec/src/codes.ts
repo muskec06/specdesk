@@ -552,6 +552,12 @@ export const CODES = {
     explain:
       "`marks` give a number a meaning: danger, warning or success, each with one limit. The worst one that holds wins, so a warning inside a danger is never shown, and a number cannot be good and bad at once.\nExample: marks: { danger: '>100', warning: '>200' } -> marks: { danger: '>200', warning: '>100', success: '<=100' }",
   },
+  VW020: {
+    title: 'watch that cannot work',
+    hint: "marks: { danger: '<10' }, watch: { to: <a role that reads the whole report> }",
+    explain:
+      "`watch` on a measure of a report tells the roles in `to` when a row passes its warning or danger limit. The number is counted once for everybody, so these roles have to read every record of the report, the records its groups link to and all its fields. `for` (30m, 2h, 3d) waits until it has lasted that long, `back` says how far on the good side it has to be before it is over.\nExample: {measure: 'sum:qty', marks: {danger: '<10'}, watch: {to: buyer, for: 2h, back: 5}}",
+  },
   CM001: {
     title: 'unknown component',
     hint: 'add components/<name>.ts and components/<name>.tsx, or fix the name',

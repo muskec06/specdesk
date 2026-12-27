@@ -83,6 +83,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | VW017 | page nobody finds | add page:\<name\> to a menu group its roles see, or link to it |
 | VW018 | page filter that cannot work | give it fields of one kind, and a block over one of its objects |
 | VW019 | limits that contradict each other | let the limits leave each other room |
+| VW020 | watch that cannot work | marks: { danger: '\<10' }, watch: { to: \<a role that reads the whole report\> } |
 
 ## WF — Workflows
 

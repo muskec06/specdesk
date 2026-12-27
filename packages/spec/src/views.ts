@@ -29,6 +29,7 @@ import {
 } from './page-filter.js';
 import { parseWith } from './issues.js';
 import { LIMIT, limitClash, type Marks } from './marks.js';
+import { WATCH_FOR, watchMinutes, type Watch } from './watch.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
   Block,
@@ -123,6 +124,12 @@ const marks = z.strictObject({
   success: limit.optional(),
   bar: z.boolean().optional(),
 });
+/** Who is told when a number passes its limit (D-310). */
+const watch = z.strictObject({
+  to: z.union([z.string(), z.array(z.string()).min(1)]),
+  for: z.string().regex(WATCH_FOR).optional(),
+  back: z.number().positive().optional(),
+});
 /** For a tile, a line by month or quarter and a measure of a report (D-296). */
 const overTime = {
   /** Adds up from the start of the year. */
@@ -205,6 +212,7 @@ export const VIEW_SCHEMAS = {
             label: label.optional(),
             ...overTime,
             marks: marks.optional(),
+            watch: watch.optional(),
           }),
         ]),
       )
@@ -1236,7 +1244,10 @@ function checkReport(
     });
   });
   const measures = (
-    (v['measures'] as (string | (Omit<ReportMeasure, 'label'> & { label?: string }))[]) ?? ['count']
+    (v['measures'] as (
+      | string
+      | (Omit<ReportMeasure, 'label' | 'watch'> & { label?: string; watch?: z.infer<typeof watch> })
+    )[]) ?? ['count']
   ).map((m, i): ReportMeasure => {
     const one = typeof m === 'string' ? { measure: m, label: undefined } : m;
     const mp: PathSeg[] =
@@ -1286,6 +1297,7 @@ function checkReport(
       ...(running ? { running } : {}),
       ...(before ? { before } : {}),
       ...marksOf(src, [...at, 'measures', i, 'marks'], typeof m === 'string' ? undefined : m.marks),
+      ...(typeof m === 'string' ? {} : watchOf(src, [...at, 'measures', i], m)),
     };
   });
   const filter = v['filter'] as string | undefined;
@@ -1405,6 +1417,29 @@ function marksOf(src: SourceFile, at: PathSeg[], raw: Marks | undefined): { mark
     );
   }
   return { marks: { ...limits, ...(bar ? { bar } : {}) } };
+}
+
+/** The watch of a measure; who may be told is checked with the whole model (`checkWatches`). */
+function watchOf(
+  src: SourceFile,
+  at: PathSeg[],
+  m: { marks?: Marks | undefined; watch?: z.infer<typeof watch> | undefined },
+): { watch?: Watch } {
+  if (!m.watch) return {};
+  if (!m.marks?.danger && !m.marks?.warning)
+    src.diag('VW020', [...at, 'watch'], 'watch needs a limit that means warning or danger', {
+      key: true,
+      hint: "add marks: { danger: '<10' } to the measure",
+    });
+  const { to, back } = m.watch;
+  const minutes = m.watch.for === undefined ? undefined : watchMinutes(m.watch.for);
+  return {
+    watch: {
+      to: typeof to === 'string' ? [to] : [...to],
+      ...(minutes ? { for: minutes } : {}),
+      ...(back ? { back } : {}),
+    },
+  };
 }
 
 function checkMeasure(

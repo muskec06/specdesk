@@ -78,6 +78,7 @@ export { fits, parsePattern, patternSample, PatternError, PATTERN_TEXT_MAX } fro
 export * from './zone.js';
 export * from './over-time.js';
 export * from './marks.js';
+export * from './watch.js';
 export * from './expr.js';
 export * from './compute.js';
 export { brokenChecks, checkText, readsOf, timed, type CheckRule } from './checks.js';

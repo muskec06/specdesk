@@ -878,6 +878,8 @@ export interface ReportMeasureSetting {
   running?: true;
   before?: 'year';
   marks?: Marks;
+  /** As it is in the file; edited there. */
+  watch?: object;
 }
 
 /** A measure in its parts, `fn` '' for none. */
@@ -954,6 +956,9 @@ export function reportSettings(source: string, view: string): ReportSettings {
             ...(isMap(x.get('marks', true))
               ? { marks: (x.get('marks', true) as Node).toJSON() as Marks }
               : {}),
+            ...(isMap(x.get('watch', true))
+              ? { watch: (x.get('watch', true) as Node).toJSON() as object }
+              : {}),
           },
         ];
       })
@@ -982,7 +987,7 @@ export function measureLabel(
 
 const groupText = (g: ReportGroupSetting) => (g.by ? `${g.field}:${g.by}` : g.field);
 const measureValue = (m: ReportMeasureSetting) =>
-  m.label === undefined && !m.running && !m.before && !m.marks ? m.measure : { ...m };
+  m.label === undefined && !m.running && !m.before && !m.marks && !m.watch ? m.measure : { ...m };
 
 /** Ops that make the report view's settings `next` (only what changed). */
 export function reportOps(

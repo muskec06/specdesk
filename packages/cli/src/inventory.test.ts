@@ -6,11 +6,21 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createPgliteDb, createRecordService, loadHooks, runReport, uuidv7 } from '@specdesk/core';
+import {
+  createPgliteDb,
+  createPlatform,
+  createRecordService,
+  loadHooks,
+  lookAtWatches,
+  runReport,
+  sql,
+  uuidv7,
+} from '@specdesk/core';
 import type { ReportViewDef } from '@specdesk/spec';
 import { loadSpecDir } from '@specdesk/spec';
 import { describe, expect, it } from 'vitest';
 import { run } from './index.js';
+import { watchWords } from './watch-words.js';
 
 const APP = resolve(import.meta.dirname, '../../../examples/inventory');
 const FIXTURES = resolve(import.meta.dirname, '../fixtures/render-inventory');
@@ -72,6 +82,17 @@ describe('examples/inventory', () => {
       const sent = await svc.transition(ctx, 'stock_move', move.id, 'submit', move.version);
       const done = await svc.transition(ctx, 'stock_move', move.id, 'approve', sent.version);
       expect(done['status']).toBe('done');
+
+      // 7.5 is less than ten: the managers are told, by warehouse and item (faz-31/07a).
+      const platform = createPlatform(pg);
+      const boss = await platform.createUser({ email: 'boss@depot.test' });
+      await platform.addMember(tenant, boss.id, ['manager']);
+      expect(await lookAtWatches(pg, model, new Date(), { say: watchWords(() => model) })).toBe(1);
+      const [notice] = await pg.query<{ title: string }>(
+        sql`SELECT title FROM sd_core.notifications WHERE user_id = ${boss.id} AND object = 'stock_move'
+          ORDER BY created_at DESC LIMIT 1`,
+      );
+      expect(notice!.title).toBe('Warning: Stock balance · Main, Bolt: 7.5 (limit <10)');
 
       // Child-row report (faz-10/01): the lines of done moves, per warehouse and item.
       const def = model.objects.find((o) => o.name === 'stock_move')!;

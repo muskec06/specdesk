@@ -289,6 +289,22 @@ describe('report editor model', () => {
         },
       ),
     ).toEqual([{ at: 'views.y.measures', set: [{ measure: 'count', running: true }] }]);
+    // What the studio has no field for yet stays when something else changes (faz-31/07a).
+    const watched = reportSettings(
+      `object: x
+views:
+  y:
+    type: report
+    measures: [{ measure: count, marks: { danger: '>9' }, watch: { to: boss, for: 2h } }]
+`,
+      'y',
+    )!;
+    expect(
+      reportOps('y', watched, {
+        ...watched,
+        measures: [...watched.measures, { measure: 'sum:a' }],
+      }),
+    ).toMatchObject([{ set: [{ watch: { to: 'boss', for: '2h' } }, 'sum:a'] }]);
     expect(
       reportOps('spend', cur, {
         groupBy: [{ field: 'order_date', by: 'quarter' }],

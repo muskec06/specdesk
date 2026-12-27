@@ -68,6 +68,7 @@ export { defaultValue } from './defaults.js';
 export * from './zone.js';
 export * from './over-time.js';
 export * from './marks.js';
+export * from './watch.js';
 export { RATE_FIELDS, currencyOf, inAppCurrency } from './currency.js';
 export {
   checkExpr,

@@ -422,6 +422,31 @@ They stand on the list, on cards on a phone, in list blocks of pages and in the 
 fixed number: to compare with another field, mark a computed one (`spare: on_hand - reorder_level`). A bar compares the
 rows of one page; in Excel all rows.
 
+### Told at a limit
+
+`watch` beside the marks of a report's measure tells people when a row passes its `warning` or `danger` limit:
+
+```yaml
+stock:
+  type: report
+  group_by: [item]
+  measures:
+    - measure: 'sum:qty'
+      marks: { danger: '<10' }
+      watch: { to: buyer, for: 2h, back: 5 }
+```
+
+- The platform looks every ten minutes. Everybody with a role in `to` gets one notice, by email too when mail is set up,
+  in their language: “Critical: Stock · Bolt: 7.5 (limit <10)”. Rows that pass at the same time share one notice.
+- It is told once. Again only when it gets worse, from a warning to a danger, or when it had been well in between.
+- `for` (`30m`, `2h`, `3d`) waits until the number has been past its limit that long, so a short peak tells nobody.
+- `back` says how far on the good side it has to be before it is over: with 5, a stock at 11 is still low, at 15 not. It
+  keeps a number that moves around its limit from telling every time.
+- The number is counted once for all, so `check` takes only roles that read every record of the report and all its fields
+  (VW020).
+- A row that is not there has no number: an item without any movement is not low. With more than 1000 rows only those that
+  are shown are watched.
+
 ### This year and the last in a report
 
 A measure takes `running: true` and `before: year` when a group is a date of the object by month or quarter, with the

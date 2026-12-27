@@ -8,6 +8,7 @@ import type { FieldType, HookEvent, Operation } from './schema.js';
 import type { IconName } from './icons.js';
 import type { ThemeDef } from './theme.js';
 import type { Marks } from './marks.js';
+import type { Watch } from './watch.js';
 import type { OptionTone } from './tone.js';
 
 /** Canonical (normalized) spec model: what the rest of the platform consumes. */
@@ -403,6 +404,8 @@ export interface ReportMeasure {
   before?: 'year';
   /** Limits that say what its value means in a row, and a bar (D-298). */
   marks?: Marks;
+  /** Who is told when a row passes its warning or danger limit (D-310). */
+  watch?: Watch;
 }
 
 /** Grouped counts and sums computed in the database (D-108). */

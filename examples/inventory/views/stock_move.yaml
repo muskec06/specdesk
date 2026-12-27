@@ -30,5 +30,8 @@ views:
       - { measure: "sum:lines.quantity where kind=receipt", label: Received }
       - { measure: "sum:lines.quantity where kind=issue", label: Issued }
       - { measure: "sum:lines.quantity where kind=transfer", label: Transferred }
-      - { measure: "sum:lines.quantity", label: Balance }
+      - measure: "sum:lines.quantity"
+        label: Balance
+        marks: { danger: "<0", warning: "<10" }
+        watch: { to: manager, back: 5 }
     totals: true

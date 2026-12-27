@@ -4,6 +4,7 @@ export { createRecordSource } from './record-source.js';
 export { loadRepeats } from '../model/repeats.js';
 export { sayNotice } from '../model/say-error.js';
 export { periodLabel } from '../model/format.js';
+export { watchNotice } from '../model/watch-notice.js';
 export { loadDeleted } from '../model/trash.js';
 export { loadWork, type WorkViewModel } from '../model/work.js';
 export { loadProposals, type ProposalsViewModel } from '../model/proposals.js';

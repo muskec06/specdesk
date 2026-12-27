@@ -13,6 +13,7 @@ import {
   type DateUnit,
   type Field,
   type ObjectDef,
+  type ReportMeasure,
   type ReportViewDef,
   type SpecModel,
   farField,
@@ -134,7 +135,7 @@ function combine(fn: string, xs: (number | null)[]): number | null {
 }
 
 /** A report field: the parent's, or `<table>.<field>` of a child table (faz-10/01). */
-function reportField(model: SpecModel, def: ObjectDef, name: string, lang: Lang): Field {
+export function reportField(model: SpecModel, def: ObjectDef, name: string, lang: Lang): Field {
   const sides = parseSides(name);
   if (sides) {
     // `to_warehouse|-from_warehouse` (faz-10/02): named after the linked object, or the sides.
@@ -157,12 +158,43 @@ function reportField(model: SpecModel, def: ObjectDef, name: string, lang: Lang)
   return f ? { ...f, name } : fieldOf(def, name, lang);
 }
 
+/** What a measure is called, and the field its values are written as. */
+export function measureName(
+  model: SpecModel,
+  def: ObjectDef,
+  m: ReportMeasure,
+  lang: Lang,
+): { field: Field; name: string } {
+  const x = parseMeasure(m.measure) ?? { fn: 'count' };
+  const share = x.fn === 'share';
+  const field = x.field
+    ? reportField(model, def, x.field, lang)
+    : share
+      ? SHARE_FIELD
+      : COUNT_FIELD;
+  const cond = [x.where, x.of && `of ${x.of}`, x.minus && `minus ${x.minus}`]
+    .filter(Boolean)
+    .join(' ');
+  const base = x.field
+    ? measureText(x.fn, label(field.label, lang), lang)
+    : t(share ? 'report.share' : 'dash.count', lang);
+  const plain = cond ? `${base} (${cond})` : base;
+  const name = m.label
+    ? label(m.label, lang)
+    : m.running
+      ? t('dash.runningOf', lang, { what: plain })
+      : plain;
+  return { field, name };
+}
+
 /** Drops child-row filters (`lines.item=…`): a list filters its own fields only. */
 const parentOnly = (q: string) =>
   q
     .split('&')
     .filter((p) => p && !/^[a-z0-9_]+\./.test(p) && !/^-?[a-z0-9_]+\|/.test(p))
     .join('&');
+
+export { SHARE_FIELD };
 
 export async function loadReportView(
   source: DataSource,
@@ -185,25 +217,7 @@ export async function loadReportView(
   const shown = reportColumns(v.measures);
   const along = yearGroup(v.group_by);
   const measures = shown.map((m) => {
-    const x = parseMeasure(m.measure) ?? { fn: 'count' };
-    const share = x.fn === 'share';
-    const field = x.field
-      ? reportField(model, def, x.field, o.lang)
-      : share
-        ? SHARE_FIELD
-        : COUNT_FIELD;
-    const cond = [x.where, x.of && `of ${x.of}`, x.minus && `minus ${x.minus}`]
-      .filter(Boolean)
-      .join(' ');
-    const base = x.field
-      ? measureText(x.fn, label(field.label, o.lang), o.lang)
-      : t(share ? 'report.share' : 'dash.count', o.lang);
-    const plain = cond ? `${base} (${cond})` : base;
-    const name = m.label
-      ? label(m.label, o.lang)
-      : m.running
-        ? t('dash.runningOf', o.lang, { what: plain })
-        : plain;
+    const { field, name } = measureName(model, def, m, o.lang);
     if (m.part === 'change')
       return { field: CHANGE_FIELD, label: t('report.changeOf', o.lang, { what: name }) };
     return {

@@ -25,6 +25,7 @@ import {
   queuedEmails,
   drainWebhooks,
   remindersJob,
+  watchesJob,
   writeDueEmails,
   repeatsJob,
   assignmentReminders,
@@ -44,6 +45,7 @@ import { appFiles, formatDiagnostic, loadSpecDir } from '@specdesk/spec';
 import { cliVersion } from './version.js';
 import { createPdfRenderer } from '@specdesk/ui/node';
 import { noticeWords } from './notice-words.js';
+import { watchWords } from './watch-words.js';
 import type { CliResult } from './index.js';
 import { configText, redactUrl, serveConfig } from './config.js';
 import { smtpSender, startLoop, startMailer } from './mail.js';
@@ -309,6 +311,11 @@ export async function serveCommand(
       ),
       // Notices before and after the dates of records (faz-24/02).
       remindersJob(workDb, () => served, notifier()),
+      // Numbers of reports that pass their limit (faz-31/07a).
+      watchesJob(workDb, () => served, {
+        notifier: notifier(),
+        say: watchWords(() => served),
+      }),
       // Reports people asked for by email (faz-21/03).
       ...(config.mail
         ? [

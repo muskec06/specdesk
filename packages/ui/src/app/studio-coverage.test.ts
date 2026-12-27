@@ -198,7 +198,9 @@ const YAML_ONLY: Record<string, string> = {
 };
 
 /** Gets an editor in the step named here. */
-const PLANNED: Record<string, string> = {};
+const PLANNED: Record<string, string> = {
+  'view.report.measures.watch': 'faz-31/07b',
+};
 
 const covers = (list: Record<string, string>, key: string) =>
   Object.keys(list).some((k) => key === k || key.startsWith(`${k}.`));

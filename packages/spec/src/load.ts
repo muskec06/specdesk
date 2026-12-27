@@ -62,6 +62,8 @@ import {
 import { linkedFields, walkFields, walkPath } from './linked.js';
 import { checkLiveCopies } from './copies.js';
 import { countBehind, isRollup, rollupInput, rollupParts, type Rollup } from './rollup.js';
+import { access } from './permissions.js';
+import { modelFor } from './field-access.js';
 import { objectFields, parseViews } from './views.js';
 import { canonicalWorkflow, checkNotify, checkWorkflow } from './workflow.js';
 import { CronError, parseCron } from './cron.js';
@@ -282,6 +284,9 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
       data: c.data,
       view: c.view,
     }));
+  checkWatches(model, viewFiles);
+  const wrong = sortDiagnostics([...viewFiles.flatMap((v) => v.src.diagnostics)]);
+  if (wrong.length) return { diagnostics: wrong };
   const languages = model.app.languages;
   const clashing = objects.flatMap((o): Diagnostic[] => {
     const naming = o.def.naming;
@@ -314,6 +319,64 @@ export function loadSpec(sources: readonly SpecSource[], opts: { root?: string }
     ),
   ]);
   return warnings.length ? { diagnostics, model, warnings } : { diagnostics, model };
+}
+
+/**
+ * Who is told of a number has to be able to read all it is made of (VW020): the job counts once
+ * for everybody (D-310).
+ */
+function checkWatches(
+  model: SpecModel,
+  files: readonly { src: SourceFile; data: Record<string, unknown> }[],
+): void {
+  for (const v of model.views ?? []) {
+    if (v.type !== 'report') continue;
+    const def = model.objects.find((o) => o.name === v.object)!;
+    const src = files.find(
+      (f) =>
+        f.data['object'] === v.object &&
+        Object.hasOwn((f.data['views'] as object | undefined) ?? {}, v.name),
+    )?.src;
+    for (const [i, m] of v.measures.entries())
+      for (const role of m.watch?.to ?? []) {
+        const bad = (what: string, hint: string) =>
+          src?.diag('VW020', ['views', v.name, 'measures', i, 'watch', 'to'], what, { hint });
+        if (!model.app.roles.includes(role)) {
+          bad(
+            `role '${role}' is not declared in app.yaml`,
+            didYouMean(role, model.app.roles) ?? `roles: ${model.app.roles.join(', ')}`,
+          );
+          continue;
+        }
+        // The report itself and the records its groups go over.
+        const objects = [def];
+        for (const g of v.group_by)
+          for (const side of g.field.split('|')) {
+            let at: ObjectDef | undefined = def;
+            for (const step of side.replace(/^-/, '').split('.')) {
+              const f: Field | undefined = at?.fields.find((x) => x.name === step);
+              const table: Field | undefined = f?.type === 'table' ? f : undefined;
+              const child: Field | undefined = table?.fields?.find(
+                (x) => x.name === side.split('.')[1],
+              );
+              const to: string | undefined = (child ?? f)?.to;
+              at = model.objects.find((o) => o.name === to);
+              if (at) objects.push(at);
+              if (table) break;
+            }
+          }
+        const part = objects.find((o) => access(o, [role], 'read') !== 'all');
+        if (part)
+          bad(
+            `'${role}' does not read every ${part.name}, and would be told of others' records`,
+            `name a role that reads all of ${part.name}`,
+          );
+        else if (
+          !modelFor(model, [role]).views?.some((x) => x.object === v.object && x.name === v.name)
+        )
+          bad(`'${role}' may not read a field of this report`, 'name a role that may');
+      }
+  }
 }
 
 /**

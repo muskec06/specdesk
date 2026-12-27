@@ -27,14 +27,15 @@ export function parseLimit(text: string): Limit | undefined {
   return m ? { above: m[1] === '>', equal: m[2] === '=', n: Number(m[3]) } : undefined;
 }
 
-const holds = (l: Limit, x: number) => (l.equal && x === l.n) || (l.above ? x > l.n : x < l.n);
+export const withinLimit = (l: Limit, x: number) =>
+  (l.equal && x === l.n) || (l.above ? x > l.n : x < l.n);
 
 /** What a number means by its limits; undefined: nothing. */
 export function markOf(marks: Marks | undefined, value: number | null): MarkTone | undefined {
   if (!marks || value === null) return undefined;
   return MARK_TONES.find((tone) => {
     const l = marks[tone] === undefined ? undefined : parseLimit(marks[tone]);
-    return l && holds(l, value);
+    return l && withinLimit(l, value);
   });
 }
 

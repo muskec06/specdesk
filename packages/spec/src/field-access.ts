@@ -165,6 +165,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
                 measures: v.measures.map((m) => {
                   const bare = { ...m };
                   delete bare.marks;
+                  delete bare.watch;
                   return bare;
                 }),
               };
