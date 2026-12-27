@@ -29,6 +29,9 @@ const isDay = (s: string) => {
 };
 
 /** Reads `this_quarter` or `2026-01-01..2026-03-31`; undefined when it is neither. */
+/** A chosen period is at most this long. */
+const PERIOD_YEARS = 50;
+
 export function parsePagePeriod(text: string): ChosenPeriod | undefined {
   if (text === 'today' || text === 'yesterday')
     return { unit: 'day', back: text === 'today' ? 0 : 1 };
@@ -37,7 +40,10 @@ export function parsePagePeriod(text: string): ChosenPeriod | undefined {
     return { unit, back: which === 'this' ? 0 : 1 };
   }
   const m = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(text);
-  return m && isDay(m[1]!) && isDay(m[2]!) && m[1]! <= m[2]!
+  if (!m || !isDay(m[1]!) || !isDay(m[2]!) || m[1]! < '1000') return undefined;
+  const years = Number(m[2]!.slice(0, 4)) - Number(m[1]!.slice(0, 4));
+  // A line has a point for each month: an address must not ask for a hundred thousand.
+  return m[1]! <= m[2]! && years <= PERIOD_YEARS && m[2]! < '9998'
     ? { from: m[1]!, to: m[2]! }
     : undefined;
 }

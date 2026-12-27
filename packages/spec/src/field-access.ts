@@ -3,6 +3,7 @@
 import { readsOf } from './checks.js';
 import { parseGroupBy } from './far.js';
 import { filterTerms } from './filter.js';
+import { can } from './permissions.js';
 import { parseMeasure, parseSides } from './measure.js';
 import type { Block, Field, MenuGroup, ObjectDef, SpecModel, ViewDef } from './model.js';
 
@@ -41,7 +42,10 @@ export function modelFor(model: SpecModel, roles: Roles): SpecModel {
   const limited =
     model.objects.some((o) => o.fields.some((f) => f.read || f.write)) ||
     model.pages?.some((p) => p.roles) ||
-    model.menu?.some((g) => g.roles);
+    model.menu?.some((g) => g.roles) ||
+    model.views?.some((v) =>
+      v.type === 'list' ? v.marks : v.type === 'report' && v.measures.some((m) => m.marks),
+    );
   if (!roles || !limited) return model;
   const known = model.app.roles.filter((r) => roles.includes(r));
   const key = known.join();
@@ -95,6 +99,15 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
     return Object.fromEntries(kept) as T;
   };
 
+  /** Whether every object on the way to a field is one the roles may read. */
+  const reads = (object: string, path = ''): boolean => {
+    const def = model.objects.find((o) => o.name === object);
+    if (!def || !can(def, roles, 'read')) return false;
+    const [first, ...rest] = path.split('.');
+    const to = rest.length ? def.fields.find((f) => f.name === first)?.to : undefined;
+    return to === undefined || reads(to, rest.join('.'));
+  };
+
   const view = (v: ViewDef): ViewDef | undefined => {
     const n = names(v.object);
     switch (v.type) {
@@ -106,7 +119,7 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
           delete out.group_by;
         // A limit would tell something of the number behind it (D-299).
         if (out.type === 'list' && out.marks) {
-          const seen = Object.entries(out.marks).filter(([f]) => !n.no(f));
+          const seen = Object.entries(out.marks).filter(([f]) => !n.no(f) && reads(v.object, f));
           if (seen.length) out.marks = Object.fromEntries(seen);
           else delete out.marks;
         }
@@ -141,7 +154,16 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
           v.group_by.some((g) => n.noGroup(g.field)) ||
           v.measures.some((m) => n.noMeasure(m.measure))
           ? undefined
-          : v;
+          : reads(v.object)
+            ? v
+            : {
+                ...v,
+                measures: v.measures.map((m) => {
+                  const bare = { ...m };
+                  delete bare.marks;
+                  return bare;
+                }),
+              };
       case 'print':
         return {
           ...v,

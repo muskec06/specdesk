@@ -111,4 +111,4 @@ Bağlam dolmak üzereyse veya çözülemeyen bir sorun varsa durmadan önce:
   (telif: Mustafa Keceli; bkz. NOTICE.md). Lisansı uyumsuz bağımlılık ekleme (D-007).
 
 ## Mevcut faz
-Faz 30 — Yaşayan panolar (sayfa filtreleri, tıklayınca süzme, çapraz tablo, geçen yılla karşılaştırma, kurala göre renk).
+Faz 31 — Var olandan başlamak (eski veritabanından spec ve veri, listede düzenleme ve toplam, desen ve birlikte benzersiz alanlar, yığılmış grafik, sınırda bildirim, barkod/QR).

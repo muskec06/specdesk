@@ -1608,7 +1608,9 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
     const linked = linkedFields(def, objs, app.app);
     if (linked) def.linked = linked;
   }
-  const roles = app.roles ?? [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();
+  const roles = app.roles
+    ? [...new Set(app.roles)]
+    : [...new Set(objs.flatMap((o) => Object.keys(o.permissions)))].sort();
   const appDef: AppDef = { name: app.app, label: i18n(app.label, app.app), roles };
   if (app.description !== undefined) appDef.description = app.description;
   if (app.use !== undefined) appDef.use = [...app.use];

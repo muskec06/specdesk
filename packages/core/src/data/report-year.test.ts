@@ -49,6 +49,16 @@ describe('the days of a report', () => {
       { code: 'QL003' },
     ]);
   });
+
+  it('refuse a day that has no year before or after (faz-30/07)', () => {
+    for (const [op, value] of [
+      ['gte', '9999-12-31'],
+      ['eq', '9999-12-31'],
+      ['lte', '9999-12-31'],
+      ['lt', '0001-01-01'],
+    ] as const)
+      expect(span({ field: 'on', op, value }), `${op} ${value}`).toMatchObject([{ code: 'QL004' }]);
+  });
 });
 
 it('leaves out a group whose rows were not all read', async () => {

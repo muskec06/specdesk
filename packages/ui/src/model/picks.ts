@@ -110,6 +110,12 @@ export const showsPick = (
   p: { object: string; field: { name: string }; by?: DateUnit },
 ) => isChart(b) && b.object === p.object && b.group === p.field.name && b.by === p.by;
 
+/** The field an object is asked by; not what every JavaScript object has (`constructor`). */
+export const tieOf = (
+  on: Record<string, string> | undefined,
+  object: string | undefined,
+): string | undefined => (on && object && Object.hasOwn(on, object) ? on[object] : undefined);
+
 /**
  * The field of `object` that a part narrows: the same one in the same object, elsewhere the one a
  * filter of the page ties to it.
@@ -121,7 +127,11 @@ export function tiedField(
 ): string | undefined {
   if (object === undefined) return undefined;
   if (object === from.object) return from.field;
-  return page.filters?.find((f) => f.on[from.object] === from.field && f.on[object])?.on[object];
+  for (const { on } of page.filters ?? []) {
+    const to = tieOf(on, object);
+    if (to && tieOf(on, from.object) === from.field) return to;
+  }
+  return undefined;
 }
 
 /** Whether a click on a part of the chart changes another block. Lists filter no field over links. */

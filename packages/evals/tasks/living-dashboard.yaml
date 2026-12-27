@@ -1,0 +1,58 @@
+task: living-dashboard
+brief: |
+  We sell in three shops. Add two objects for the role sales, which does everything with them; amounts are in EUR.
+  `sale`: `sold_on` (date), `shop` (north, south, harbour), `category` (food, drinks, gifts), `amount` (money).
+  `visit`: `visited_on` (date), `shop` (the same three), `people` (whole number).
+  Then a page `trade`: how much was sold, how many people came, and a chart of the sales by category. Whoever
+  opens it chooses a shop and a stretch of time once, and everything on the page follows (in the address: `?shop=` and `?period=`). Also a tile with what was
+  sold this year so far, beside the same days of last year.
+  And a report `by_month` of the sales: categories down, months across, the amount in the cells, with totals. A month
+  of a category below 100 is critical, below 200 a warning; that has to be seen at once.
+  Bring the database up to date.
+start: packages/evals/apps/crm-start
+limits: { calls: 14 }
+accept:
+  - check: ok
+  - db_apply: ok
+  - data:
+      {
+        op: insert,
+        object: sale,
+        values: { sold_on: '2019-01-10', shop: north, category: food, amount: '310.25' },
+      }
+    as: sales
+  - data:
+      {
+        op: insert,
+        object: sale,
+        values: { sold_on: '2019-02-10', shop: south, category: food, amount: '151.70' },
+      }
+    as: sales
+  - data:
+      {
+        op: insert,
+        object: sale,
+        values: { sold_on: '2019-01-20', shop: south, category: drinks, amount: '51.30' },
+      }
+    as: sales
+  - data:
+      { op: insert, object: visit, values: { visited_on: '2019-01-10', shop: north, people: 73 } }
+    as: sales
+  - data:
+      { op: insert, object: visit, values: { visited_on: '2019-02-10', shop: south, people: 38 } }
+    as: sales
+  - render: /p/trade?shop=&period=2019-01-01..2019-02-28
+    as: sales
+    contains: ['513.25', '111', '461.95', '51.30', 'a year before']
+  - render: /p/trade?shop=north&period=2019-01-01..2019-02-28
+    as: sales
+    contains: ['310.25', '73']
+    absent: ['461.95', '51.30', '111', 'Not filtered']
+  - render: /p/trade?shop=&period=2019-02-01..2019-02-28
+    as: sales
+    contains: ['151.70', '38']
+    absent: ['310.25', '51.30']
+  - render: /sale/views/by_month?sold_on[lte]=2019-12-31
+    as: sales
+    contains: ['Jan 2019', 'Feb 2019', '!! €51.30', '! €151.70', '€461.95', '€513.25']
+    absent: ['! €310.25', '! €513.25']

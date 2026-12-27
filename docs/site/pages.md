@@ -92,7 +92,7 @@ overview:
   select or yes/no field an **option**, a link a **record**. All fields of one filter must be alike: the same options,
   links to the same object.
 - Periods: `today`, `yesterday`, `this_week`, `last_week`, and the same with `month`, `quarter` and `year`; or two days,
-  both included: `2026-01-01..2026-03-31`.
+  both included: `2026-01-01..2026-03-31`, at most 50 years.
 - The choice is added to a block's own `filter`, in sections and tabs too. The lists that blocks open have it as well.
 - A kpi or compare that counts by the date of the filter shows the chosen period instead of its own and compares it with
   the one before; between two days, with as many days before them. Name such a tile without its period: "Orders", not

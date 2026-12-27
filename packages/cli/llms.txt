@@ -28,7 +28,7 @@ the database, REST API and UI: never hand-write tables, routes or screens.
   search: list with query q=words (object *: all; user: emails for links)
 Without --user, db_apply on PGlite creates agent@example.com with every role.
 
-## CLI (same functions)
+## CLI
 specdesk check <dir> | schema [<topic>] | explain [code]
 specdesk scaffold app <dir> | object <dir> <name> --fields "..." | hook <dir> <object> <event> <name>
 specdesk scaffold workflow <dir> <object> --states a,b,c | component <dir> <name> [--widget]
@@ -50,8 +50,8 @@ Types: text longtext int decimal money bool date datetime select link attachment
 
 ## Files, reports, print, import
 - attachment: `{type: attachment, accept: [image/png], max_size: 2MB, multiple: true}`
-- report view: group_by [supplier, order_date:month], measures [count, "sum:grand_total"], totals, chart
-- print view: keys in schema views; app.yaml company {name, address, logo}; PDF: specdesk print, /pdf
+- report view: group_by [supplier, order_date:month], columns: order_date (across), measures [count, "sum:total"], marks, totals
+- print view: keys in schema views; app.yaml company {name, address, logo}; PDF: specdesk print
 - data import: CSV with field names as header; dry_run first; upsert=<unique field> updates
 - packages: add_package contacts writes app.yaml use;
   objects/contact.yaml `extend: contact` (no `object`) grants permissions, adds fields

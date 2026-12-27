@@ -5,12 +5,17 @@ import type { PathSeg, SourceFile } from './source.js';
 import { UNION_HINTS } from './schema.js';
 import { describeValue, didYouMean, isPlainObject } from './util.js';
 
+/** A key of the spec may be called `constructor`. */
+const own = (hints: Record<string, string>, key: string): string | undefined =>
+  Object.hasOwn(hints, key) ? hints[key] : undefined;
+
 const LIMIT_HINT = "a limit is >, >=, < or <= and a number: '>1000'";
 /** Shapes agents get wrong the first time (faz-17/05). */
 const SHAPE_HINTS: Record<string, string> = {
   transitions: '<name>: { from: <state>, to: <state>, roles: [..] }',
   layout: '[{ section: <label>, fields: [..] }]',
   notify: '[{ to: <role>, title: "text {field}" }]',
+  on: '{ <object>: <its field>, <other object>: <its field> }',
   filter: 'write it as text: status=open&customer={customer}',
 };
 
@@ -91,11 +96,27 @@ const SYNONYMS: Record<string, string> = {
   formula: 'computed',
 };
 
+const MARKS_FORM =
+  "measures: [{ measure: 'sum:amount', marks: { danger: '<100', warning: '<200' } }]";
+
 function synonym(key: string, allowed: readonly string[]): string | undefined {
   // Agents list the fields of a form as they list columns (faz-19/05).
   if (key === 'fields' && allowed.includes('layout'))
     return `use layout: ${SHAPE_HINTS['layout']}, or leave it out: the form shows every field`;
-  const s = SYNONYMS[key];
+  // How agents asked for the reports and tiles of phase 30 (faz-30/07).
+  if (allowed.includes('measures') && allowed.includes('group_by')) {
+    if (['pivot', 'across', 'cross'].includes(key))
+      return 'columns: <one of the group_by>, e.g. group_by: [category, sold_on:month], columns: sold_on';
+    if (
+      /^(rules|thresholds?|limits?|marks|colou?rs?|conditional_format(ting)?|highlight)$/.test(key)
+    )
+      return `on the measure: ${MARKS_FORM}`;
+  }
+  if (allowed.includes('marks') && /^(rules|thresholds?|limits?|colou?rs?|highlight)$/.test(key))
+    return `use ${allowed.includes('measure') ? "marks: { danger: '<100', warning: '<200' }" : "marks: { <column>: { danger: '<100' } }"}`;
+  if (allowed.includes('running') && /^(compare|previous|against|versus|ytd)/.test(key))
+    return 'the year so far beside the last: date: <field>, running: true, before: year';
+  const s = own(SYNONYMS, key);
   return s && allowed.includes(s) ? `did you mean '${s}'?` : undefined;
 }
 
@@ -147,7 +168,12 @@ function report(
             'SD012',
             path,
             `'${key}' must be ${issue.expected}, got ${describeValue(input)}`,
-            { hint: SHAPE_HINTS[key] },
+            {
+              hint:
+                key === 'columns' && issue.expected === 'string'
+                  ? 'one group goes across: group_by: [category, sold_on:month], columns: sold_on'
+                  : own(SHAPE_HINTS, key),
+            },
           );
         }
         break;
@@ -172,7 +198,9 @@ function report(
         } else {
           src.diag('SD012', path, `'${key}' has invalid format '${String(input)}'`, {
             hint:
-              key === 'fetch' ? fetchHint(String(input)) : (FORMAT_HINTS[key] ?? UNION_HINTS[key]),
+              key === 'fetch'
+                ? fetchHint(String(input))
+                : (own(FORMAT_HINTS, key) ?? own(UNION_HINTS, key)),
           });
         }
         break;
@@ -200,12 +228,12 @@ function report(
           report(src, inside[0]!, path, (r) => keysAt([...rel, ...r]));
           break;
         }
-        src.diag('SD012', path, `invalid value for '${key}'`, { hint: UNION_HINTS[key] });
+        src.diag('SD012', path, `invalid value for '${key}'`, { hint: own(UNION_HINTS, key) });
         break;
       }
       default:
         src.diag('SD012', path, `invalid value for '${key}'`, {
-          hint: UNION_HINTS[key] ?? issue.message,
+          hint: own(UNION_HINTS, key) ?? issue.message,
         });
     }
   }

@@ -235,6 +235,14 @@ describe('specdesk mcp (write tools)', () => {
     expect(made).toBe('a:\n  y:\n    w: 2\n  x: 1\n');
   });
 
+  it('begins a list that is not there yet', () => {
+    expect(patchYaml('pages: {}\n', [{ at: 'menu.-', set: { items: ['page:trade'] } }])).toContain(
+      'menu:',
+    );
+    // Not one that is meant further down.
+    expect(patchYaml('a: { b: [1] }\n', [{ at: 'b.-', set: 2 }])).toMatchObject({ code: 1 });
+  });
+
   it('suggests the full path and names keys a whole-file write drops (faz-9/08a)', () => {
     const view = 'object: item\nviews:\n  list: { columns: [a, b] }\n';
     const r = patchYaml(view, [{ at: 'list.columns.-', set: 'c' }]);

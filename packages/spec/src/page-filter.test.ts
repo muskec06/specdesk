@@ -122,6 +122,14 @@ describe('filters of a page (faz-30/02a)', () => {
 
   it('reads periods', () => {
     expect(parsePagePeriod('yesterday')).toEqual({ unit: 'day', back: 1 });
+    // An address asks for no hundred thousand months.
+    expect(parsePagePeriod('1980-01-01..2030-12-31')).toBeDefined();
+    for (const far of [
+      '0101-01-01..2026-12-31',
+      '1970-01-01..2030-12-31',
+      '9999-12-31..9999-12-31',
+    ])
+      expect(parsePagePeriod(far), far).toBeUndefined();
     expect(parsePagePeriod('last_quarter')).toEqual({ unit: 'quarter', back: 1 });
     expect(parsePagePeriod('2026-02-28..2026-03-01')).toEqual({
       from: '2026-02-28',

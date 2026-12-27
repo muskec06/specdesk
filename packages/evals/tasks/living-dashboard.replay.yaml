@@ -1,0 +1,60 @@
+- tool: spec_patch
+  args:
+    path: app.yaml
+    ops:
+      - { at: currency, set: EUR }
+- tool: spec_write
+  args:
+    path: objects/sale.yaml
+    yaml: |
+      object: sale
+      naming: S-{####}
+      fields:
+        sold_on: { type: date, required: true }
+        shop: { type: select, options: [north, south, harbour] }
+        category: { type: select, options: [food, drinks, gifts] }
+        amount: money
+      permissions:
+        sales: all
+- tool: spec_write
+  args:
+    path: objects/visit.yaml
+    yaml: |
+      object: visit
+      naming: V-{####}
+      fields:
+        visited_on: { type: date, required: true }
+        shop: { type: select, options: [north, south, harbour] }
+        people: int
+      permissions:
+        sales: all
+- tool: spec_write
+  args:
+    path: views/sale.yaml
+    yaml: |
+      object: sale
+      views:
+        by_month:
+          type: report
+          group_by: [category, 'sold_on:month']
+          columns: sold_on
+          measures: [{ measure: 'sum:amount', marks: { danger: '<100', warning: '<200' } }]
+          totals: true
+- tool: spec_write
+  args:
+    path: views/_app.yaml
+    yaml: |
+      pages:
+        trade:
+          type: dashboard
+          filters:
+            shop: { on: { sale: shop, visit: shop } }
+            period: { on: { sale: sold_on, visit: visited_on } }
+          blocks:
+            - kpi: { object: sale, measure: 'sum:amount', label: Sold }
+            - kpi: { object: visit, measure: 'sum:people', label: People }
+            - kpi: { object: sale, measure: 'sum:amount', label: Sold this year, date: sold_on, running: true, before: year }
+            - chart: { object: sale, chart: bar, group: category, measure: 'sum:amount' }
+      menu:
+        - items: [page:trade, sale, visit]
+- tool: db_apply

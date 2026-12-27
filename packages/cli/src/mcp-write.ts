@@ -240,8 +240,15 @@ export function patchYaml(
     const parent = path.length > 1 ? doc.getIn(field, true) : doc.contents;
     // `list.-` appends to a list (JSON Pointer style), since agents reach for it first.
     if (path.at(-1) === '-') {
+      const near = parent === undefined ? pathsEndingWith(doc, path.slice(0, -1)) : [];
+      // The first of a list that is not there yet: `menu.-` in a file without a menu.
+      if (parent === undefined && !near.length && path.length === 2 && path[0] !== 'views')
+        if (op.set !== undefined && !op.remove) {
+          doc.setIn(field, doc.createNode([op.set]));
+          log.push(`added ${field.join('.')}`);
+          continue;
+        }
       if (!isSeq(parent) || op.remove) {
-        const near = parent === undefined ? pathsEndingWith(doc, path.slice(0, -1)) : [];
         return fail(
           `'${op.at}' appends only to a list`,
           near.length

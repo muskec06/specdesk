@@ -708,3 +708,27 @@ home page, grouped list, calendar and report or list of each look right. Emails,
 - Left: a field in braces in the title of a print is printed as it stands; "'left' must be at least 0" is no sentence for an
   office; `data` cannot delete, so rows made to try a rule stay.
 - One run per model is few, and both names of new parts are in the guide they read.
+
+## 2026-12-27 — a living dashboard (faz-30/07)
+
+New since the last run: page filters, cross tables, the year so far beside the last, marks. New task: `living-dashboard`
+(two objects, a page with a shop and a period for all its blocks, a report with months across and limits). Limit 14
+calls, 11 checks. File: `2026-12-27-subagent-living-dashboard.jsonl`; tokens are not in it, a run took 73k to 81k with
+the subagent's own instructions.
+
+| Model | wording | checks | calls / errors | what was missing |
+| --- | --- | --- | --- | --- |
+| Sonnet, round 1, pass | before | 11/11 | 14 / 1 | – |
+| Haiku, round 1, FAIL | before | 9/11 | 14 / 7 | marks, the year before |
+| Haiku, round 2, FAIL | before | 9/11 | 14 / 7 | the migration, the year before |
+| Haiku, round 3, pass | after | 11/11 | 14 / 4 | – |
+| Haiku, round 4, pass | after | 11/11 | 13 / 2 | – |
+| Haiku, round 5, pass | after | 11/11 | 11 / 3 | – |
+
+The first two asked for what they needed by names of their own: `pivot`, `thresholds`, `rules`, `compare:
+previous_year`, `columns: [sold_on:month]`, and `menu.-` in a file without a menu. The errors did not lead on. Now they
+say the right form for each, `menu.-` begins the menu, and the guide names `columns` and `marks`. After that all three
+passed; the filters of the page were right at the first or second try in every run but one. Three runs are few.
+
+- Left: four of the six runs wrote `columns: sold_on:month` without the group first; the error costs one call.
+- The last three looked at an empty report and page: `render` shows no sample rows once the database is there.

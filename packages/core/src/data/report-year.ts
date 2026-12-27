@@ -89,6 +89,17 @@ export function reportSpan(
         },
       ];
   }
+  // The year before and the year after have to be days as well.
+  const far = [...froms, ...tos].find((d) => !/^[1-9]\d{3}-/.test(d) || d >= '9998');
+  if (far !== undefined)
+    return [
+      {
+        target: field,
+        code: 'QL004',
+        message: `'${field}' is too far from today for a report that compares years`,
+        hint: 'use years from 1000 to 9997',
+      },
+    ];
   const low = froms.sort().at(-1);
   const high = tos.sort()[0];
   const from = low ?? iso(yearStart(high ? addPeriods(utc(high), 'day', -1) : utc(today)));

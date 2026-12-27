@@ -54,6 +54,10 @@ Phase 30 (living dashboards):
 - The app starts with 228 KB instead of 259. Sign-in, forms and pages of blocks are parts of their own: the one an
   address needs comes together with the session, the others as soon as the first screen is there. App components get
   `Select` from `@specdesk/ui` as before.
+- Errors about reports and pages lead to the right form when `pivot`, `thresholds`, `rules` or `compare` is written;
+  `spec_patch` with `menu.-` begins a menu that is not there yet.
+- Security: a period chosen on a page is at most 50 years; reports that compare years refuse days before 1000 and after
+  9997 instead of failing; limits of `marks` are not sent to roles that may not read the object.
 
 Phase 29 (values that stay right):
 

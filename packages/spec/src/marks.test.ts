@@ -100,4 +100,56 @@ views:
     expect(marks('office')).toEqual({ left: { danger: '<5' } });
     expect(marks('guest')).toBeUndefined();
   });
+
+  it('are not told of an object a role may not read (faz-30/07)', () => {
+    const { model } = loadSpec([
+      { path: 'app.yaml', text: 'app: shop\nroles: [office, guest]\n' },
+      {
+        path: 'objects/bill.yaml',
+        text: 'object: bill\nfields: { due: date, payer: { type: link, to: payer }, paid: int }\npermissions: { office: all, guest: [read] }\n',
+      },
+      {
+        path: 'objects/payer.yaml',
+        text: 'object: payer\nfields: { credit: int }\npermissions: { office: all }\n',
+      },
+      {
+        path: 'views/bill.yaml',
+        text: "object: bill\nviews:\n  list:\n    type: list\n    columns: [due, paid, payer.credit]\n    marks: { payer.credit: { danger: '>8765' }, paid: { danger: '<1' } }\n",
+      },
+      {
+        path: 'views/payer.yaml',
+        text: "object: payer\nviews:\n  r:\n    type: report\n    group_by: [credit]\n    measures: [{ measure: count, marks: { danger: '>4321' } }]\n",
+      },
+    ]);
+    const views = (role: string) => JSON.stringify(modelFor(model!, [role]).views);
+    expect(views('office')).toMatch(/8765.*4321/);
+    expect(views('guest')).toContain('"paid":{"danger":"<1"}');
+    expect(views('guest')).not.toMatch(/8765|4321/);
+  });
+
+  it('may be called like something every object has', () => {
+    const hint = list('item, left', 'constructor: 5')
+      .diagnostics.map((d) => d.hint ?? '')
+      .join();
+    expect(hint).not.toContain('native code');
+  });
+
+  it('are found by the names people try first (faz-30/07)', () => {
+    const hints = (line: string) =>
+      loadSpec([
+        { path: 'app.yaml', text: 'app: tr\nroles: [office, office]\n' },
+        {
+          path: 'objects/bill.yaml',
+          text: 'object: bill\nfields:\n  due: date\n  kind: text\n  paid: int\npermissions: { office: all }\n',
+        },
+        {
+          path: 'views/bill.yaml',
+          text: `object: bill\nviews:\n  r:\n    type: report\n    group_by: [kind]\n    measures: ['sum:paid']\n    ${line}\n`,
+        },
+      ]).diagnostics.map((d) => d.hint);
+    expect(hints('pivot: due')).toEqual([expect.stringContaining('columns: sold_on')]);
+    expect(hints('thresholds: []')).toEqual([expect.stringContaining("danger: '<100'")]);
+    expect(hints('columns: [due]')).toEqual([expect.stringContaining('columns: sold_on')]);
+    expect(hints('columns: due:month')).toEqual(['add it: group_by: [kind, due:month]']);
+  });
 });

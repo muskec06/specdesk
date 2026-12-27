@@ -23,7 +23,7 @@ import {
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
 import { dynamicText } from './filters.js';
 import { formatValue } from './format.js';
-import { PICK, pickFilter, showsPick, tiedField, type ChartPart } from './picks.js';
+import { tieOf, PICK, pickFilter, showsPick, tiedField, type ChartPart } from './picks.js';
 import { addPeriods, periodStart } from '@specdesk/spec/browser';
 import { periodRange } from './periods.js';
 import { fieldOf, inZone, objectDef, type ViewOptions } from './views.js';
@@ -209,7 +209,7 @@ export function followFilters(
   }
   for (const c of chosen) {
     if (!c.value) continue;
-    const field = object && page.filters?.find((f) => f.name === c.name)?.on[object];
+    const field = tieOf(page.filters?.find((f) => f.name === c.name)?.on, object);
     if (!field) {
       out.unfollowed.push(c.label);
       continue;
@@ -221,7 +221,7 @@ export function followFilters(
     else {
       const zone = inZone(model, o).timeZone;
       const { unit, start, n } = period;
-      const range = periodRange(objectDef(model, object), field, unit, start, zone, n);
+      const range = periodRange(objectDef(model, object!), field, unit, start, zone, n);
       out.filter = both(out.filter, range);
     }
   }

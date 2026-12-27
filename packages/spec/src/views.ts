@@ -1296,7 +1296,11 @@ function checkReport(
   if (across !== undefined && column === undefined)
     src.diag('VW004', [...at, 'columns'], `'${across}' is not a group of the report`, {
       hint: groups.length
-        ? `use one of ${groups.map((g) => g.field).join(', ')}`
+        ? groups.length < REPORT_MAX_GROUPS &&
+          fields.has(across.split(':')[0]!) &&
+          !groups.some((g) => g.field === across.split(':')[0])
+          ? `add it: group_by: [${[...((v['group_by'] as string[] | undefined) ?? []), across].join(', ')}]`
+          : `use one of ${groups.map((g) => g.field).join(', ')}`
         : 'add group_by: [<field for rows>, <field for columns>]',
     });
   else if (across !== undefined && groups.length < 2)
@@ -1875,7 +1879,10 @@ function checkBlock(
       [...p, o['date'] === undefined ? 'period' : 'date'],
       'date and period go together',
       {
-        hint: 'e.g. date: order_date, period: month',
+        hint:
+          o['before'] !== undefined && o['date'] !== undefined
+            ? 'add running: true for the year so far, or period: month'
+            : 'e.g. date: order_date, period: month',
       },
     );
   else if (kind === 'kpi' && o['date'] !== undefined) dateRef('date');

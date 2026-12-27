@@ -223,12 +223,18 @@ export async function runReport(
   const others = all.filter((i) => i !== column);
   const most = cross ? CROSS_CELLS : AGGREGATE_GROUPS;
   // The totals query runs beside the grouped one (faz-9/07).
-  const [raw, totalRows, rowTotals, columnTotals] = await Promise.all([
-    by(cross ? [...others, column] : all, most + 1),
-    view.totals ? by([], 1) : undefined,
-    cross ? by(others, AGGREGATE_GROUPS + 1) : [],
-    cross ? by([column], CROSS_CELLS) : [],
-  ]);
+  const reads = [
+    () => by(cross ? [...others, column] : all, most + 1),
+    () => (view.totals ? by([], 1) : undefined),
+    () => (cross ? by(others, AGGREGATE_GROUPS + 1) : []),
+    () => (cross ? by([column], CROSS_CELLS) : []),
+  ];
+  const got: (AggregateRow[] | undefined)[] = [];
+  // Years beside each other take up to four queries for each of them: one after the other, so
+  // that one request does not take the connections of everybody.
+  if (year) for (const read of reads) got.push(await read());
+  else got.push(...(await Promise.all(reads.map((read) => read()))));
+  const [raw = [], totalRows, rowTotals = [], columnTotals = []] = got;
   const plain = (r: AggregateRow): ReportRow => ({ keys: r.keys!, values: r.values });
   /** Cells are read with the column's group last; here its key goes back to its place. */
   const cell = (r: AggregateRow): ReportRow => ({
