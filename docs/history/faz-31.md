@@ -34,3 +34,11 @@
 - Decision: D-305 (counted by the code of the reports; no rate: rows without totals; values in Excel, none in CSV).
 - Also: an import leaves out a last row that says Total and holds only numbers.
 - Open: each list with totals asks one more query (two with groups), not measured on very large tables; start bundle 231.3 of 232 KB, so the next screen code needs a chunk of its own.
+
+### faz-31/05 — done (f01d872)
+
+- What: `packages/spec/src/pattern.ts` (`parsePattern`, `fits`, `patternSample`; own matcher, reads a text once), `pattern-check.ts` (SD059, SD060); DV030 in `core/src/data/validate.ts`, DA014 at a group, `core/src/migrate/taken.ts` (`countTaken`, MG013); studio `unique-editor.tsx`; the matcher comes to the browser with a form that has a pattern (`ui/src/model/patterns.ts`).
+- For the next step: nothing new to know; the spec summary has a limit of 5760 characters, the start bundle 0.3 KB and the studio 0.7 KB left.
+- Run: `npx vitest run packages/spec/src/pattern.test.ts packages/core/src/data/stricter.test.ts` (with `SPECDESK_TEST_DATABASE_URL` for real writers at once)
+- Decision: D-306. Candidates for Phase 32 stand in docs/PROJECT.md; 31/07 has a time, a margin and silence for its notices.
+- Open: the fields table of the studio is wider than its card below 1280 px (from before); erased texts do not fit a pattern, on purpose.

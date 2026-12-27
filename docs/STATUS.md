@@ -3,9 +3,9 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06c-bars-lying-and-side-by-side
-**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
-**Last report:** [reports/2026-12-27-faz-31-ara.md](reports/2026-12-27-faz-31-ara.md)
+**Next step:** 07a-notice-at-a-limit
+**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Last report:** [reports/2026-12-27-faz-31-ara-2.md](reports/2026-12-27-faz-31-ara-2.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
 
 ## Phases
@@ -56,12 +56,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [05-stricter-fields](steps/faz-31/05-stricter-fields.md) | done | 8e2547a |
 | [06a-stacked-charts](steps/faz-31/06a-stacked-charts.md) | done | 737ec58 |
 | [06b-from-a-year-to-its-months](steps/faz-31/06b-from-a-year-to-its-months.md) | done | 54f349a |
-| [06c-bars-lying-and-side-by-side](steps/faz-31/06c-bars-lying-and-side-by-side.md) | pending | |
-| [07-notice-at-a-limit](steps/faz-31/07-notice-at-a-limit.md) | pending | |
+| [06c-bars-lying-and-side-by-side](steps/faz-31/06c-bars-lying-and-side-by-side.md) | done | 8329d87 |
+| [07a-notice-at-a-limit](steps/faz-31/07a-notice-at-a-limit.md) | pending | |
+| [07b-open-notices](steps/faz-31/07b-open-notices.md) | pending | |
 | [08-codes-on-records](steps/faz-31/08-codes-on-records.md) | pending | |
 | [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-31/06c — done (8329d87)
+
+- What: `ui/src/app/lying-bars.tsx`, bars side by side in `stack-chart.tsx`, `ui/src/model/year-chart.ts` (taken out of `dashboard.ts`); `_aggregate` has `_top`, and `stack` became `_stack`.
+- For the next step: nothing of it is needed; 07 is split into 07a (job and notices) and 07b (list, silence, studio).
+- Run: `npx vitest run packages/ui/src/node/stacks.test.ts packages/ui/src/app/charts.test.tsx`
+- Decision: D-309; the line limit of `render --text` in `render.test.ts` went from 70 to 85, as the activity page of the example has two more blocks
+- Open: the start bundle has 0.1 KB left: the next code for all screens has to take something out first.
 
 ### faz-31/06b — done (54f349a)
 
@@ -78,14 +87,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/stacks.test.ts packages/core/src/data/aggregate.test.ts`
 - Decision: D-307; step 06 is split into 06a and 06b
 - Open: the start bundle has 0.3 KB left, so 06b goes into a part of its own; charts of reports have no stack.
-
-### faz-31/05 — done (f01d872)
-
-- What: `packages/spec/src/pattern.ts` (`parsePattern`, `fits`, `patternSample`; own matcher, reads a text once), `pattern-check.ts` (SD059, SD060); DV030 in `core/src/data/validate.ts`, DA014 at a group, `core/src/migrate/taken.ts` (`countTaken`, MG013); studio `unique-editor.tsx`; the matcher comes to the browser with a form that has a pattern (`ui/src/model/patterns.ts`).
-- For the next step: nothing new to know; the spec summary has a limit of 5760 characters, the start bundle 0.3 KB and the studio 0.7 KB left.
-- Run: `npx vitest run packages/spec/src/pattern.test.ts packages/core/src/data/stricter.test.ts` (with `SPECDESK_TEST_DATABASE_URL` for real writers at once)
-- Decision: D-306. Candidates for Phase 32 stand in docs/PROJECT.md; 31/07 has a time, a margin and silence for its notices.
-- Open: the fields table of the studio is wider than its card below 1280 px (from before); erased texts do not fit a pattern, on purpose.
 
 ## Tried and dropped
 - (none)
