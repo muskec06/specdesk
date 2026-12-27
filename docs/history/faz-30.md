@@ -89,3 +89,11 @@
 - Run: `npx vitest run packages/ui/src/node/list-marks.test.ts packages/core/src/data/export-marks.test.ts`
 - Decision: D-299.
 - Open: a limit is a fixed number, to compare two fields mark a computed one; a bar compares the rows of one page; `specdesk data export` has no option for the view.
+
+### faz-30/07 — done (c6bf779)
+
+- What: eval task `living-dashboard` with a replay (6 subagent runs in evals/results); errors for `pivot`, `thresholds`, `rules`, `compare` (`synonym` in spec issues.ts), `spec_patch` `menu.-` begins a list; security: `reportSpan` refuses far years (QL004), `PERIOD_YEARS` in page-filter.ts, year queries one after the other, `reads` in field-access.ts takes marks from roles without the object, `tieOf` and `own` for names like `constructor`.
+- For the next step: 31/01 reads a database with node-postgres (`pg`, already there); types and naming rules are in `packages/spec/src/schema.ts`, the way from sheets to a spec is behind the studio's "from sheets"; local PostgreSQL 16 is in the container.
+- Run: `npx vitest run packages/evals -t living`
+- Decision: D-300 (bounds), D-301 (phase 31, steps in docs/steps/faz-31).
+- Open: `__proto__` as a name in a map of the spec is dropped without a word; the review did not check reports over child tables or currencies together with `columns`, nor real PostgreSQL; `render` shows an empty page once a database without rows is attached.

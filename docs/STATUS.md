@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 03-editing-in-the-list
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 04-totals-under-a-list
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-30-faz-sonu.md](reports/2026-12-27-faz-30-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
 
@@ -51,7 +51,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | --- | --- | --- |
 | [01-spec-from-a-database](steps/faz-31/01-spec-from-a-database.md) | done | 981a3d7 |
 | [02-its-rows](steps/faz-31/02-its-rows.md) | done | e09f726 |
-| [03-editing-in-the-list](steps/faz-31/03-editing-in-the-list.md) | pending | |
+| [03-editing-in-the-list](steps/faz-31/03-editing-in-the-list.md) | done | 87f365b |
 | [04-totals-under-a-list](steps/faz-31/04-totals-under-a-list.md) | pending | |
 | [05-stricter-fields](steps/faz-31/05-stricter-fields.md) | pending | |
 | [06-charts-in-depth](steps/faz-31/06-charts-in-depth.md) | pending | |
@@ -60,6 +60,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-31/03 — done (87f365b)
+
+- What there is: `edit: true` on a list view; `ui/src/app/list-editing.tsx` (`ListEditing`, its own chunk: draws inputs into the `data-cell` cells of `list.tsx`), `ui/src/model/cells.ts` (`rowOf`, `putRow`, `sameValue`, `OwnVersions`), `ListViewModel.edit` and `rows[].fixed`, a box in the studio, `cells to edit:` in the text form.
+- For the next step: the foot of the list for totals goes into the same table; `putRow` changes one row without asking the server, so totals must be asked anew when the person leaves the cells (`onHold(false)` invalidates `['list', object]`).
+- Run: `node scripts/ui-cells.mjs` (also nightly), `npx vitest run packages/ui/src/app/list-editing.test.tsx`.
+- Decision: D-304 (a clash only when the same field changed; rows stand still while somebody is in the cells).
+- Also: a picker no longer shows the bare id of records without a number.
+- Open: long texts and several choices keep the form; choices of a link in a list scrolled sideways open inside its frame; a window made as narrow as a phone closes an open cell unsaved; start bundle 230.7 of 232 KB.
 
 ### faz-31/02 — done (e09f726)
 
@@ -77,14 +86,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/cli/src/scaffold-db.test.ts packages/core/src/data/from-tables.test.ts`
 - Decision: D-302.
 - Open: `created_at` of old rows is not taken over; views are not read; agents have no tool for it. `copies.test.ts` was not in the nightly on PostgreSQL as 29/05 said; it is now.
-
-### faz-30/07 — done (c6bf779)
-
-- What: eval task `living-dashboard` with a replay (6 subagent runs in evals/results); errors for `pivot`, `thresholds`, `rules`, `compare` (`synonym` in spec issues.ts), `spec_patch` `menu.-` begins a list; security: `reportSpan` refuses far years (QL004), `PERIOD_YEARS` in page-filter.ts, year queries one after the other, `reads` in field-access.ts takes marks from roles without the object, `tieOf` and `own` for names like `constructor`.
-- For the next step: 31/01 reads a database with node-postgres (`pg`, already there); types and naming rules are in `packages/spec/src/schema.ts`, the way from sheets to a spec is behind the studio's "from sheets"; local PostgreSQL 16 is in the container.
-- Run: `npx vitest run packages/evals -t living`
-- Decision: D-300 (bounds), D-301 (phase 31, steps in docs/steps/faz-31).
-- Open: `__proto__` as a name in a map of the spec is dropped without a word; the review did not check reports over child tables or currencies together with `columns`, nor real PostgreSQL; `render` shows an empty page once a database without rows is attached.
 
 ## Tried and dropped
 - (none)
