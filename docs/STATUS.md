@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 06a-stacked-charts
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06b-from-a-year-to-its-months
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-31-ara.md](reports/2026-12-27-faz-31-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
 
@@ -54,13 +54,21 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-editing-in-the-list](steps/faz-31/03-editing-in-the-list.md) | done | 87f365b |
 | [04-totals-under-a-list](steps/faz-31/04-totals-under-a-list.md) | done | 64687f4 |
 | [05-stricter-fields](steps/faz-31/05-stricter-fields.md) | done | 8e2547a |
-| [06a-stacked-charts](steps/faz-31/06a-stacked-charts.md) | pending | |
+| [06a-stacked-charts](steps/faz-31/06a-stacked-charts.md) | done | 737ec58 |
 | [06b-from-a-year-to-its-months](steps/faz-31/06b-from-a-year-to-its-months.md) | pending | |
 | [07-notice-at-a-limit](steps/faz-31/07-notice-at-a-limit.md) | pending | |
 | [08-codes-on-records](steps/faz-31/08-codes-on-records.md) | pending | |
 | [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-31/06a — done (a5b8974)
+
+- What: `stack` on bar and line charts of pages: `core/src/data/aggregate.ts` (`stack`, `STACK_PARTS`), the ranking in `records.ts` (`aggregate`), `ui/src/model/stacks.ts` (`folded`, `withParts`), `ui/src/app/stack-chart.tsx`; both load with a page that has such a chart.
+- For the next step: `ChartModel.stack`/`points[].parts`; `useParts` in `charts.tsx` is the click and the keys of every chart; `picks.ts` holds the address (`_pick=order.order_date@month:2027-05-01`, `showsPick`). Plan for 06b: the opened period in an address key of its own, beside `_pick`; a week at the edge of a month counts only its days in that month.
+- Run: `npx vitest run packages/ui/src/node/stacks.test.ts packages/core/src/data/aggregate.test.ts`
+- Decision: D-307; step 06 is split into 06a and 06b
+- Open: the start bundle has 0.3 KB left, so 06b goes into a part of its own; charts of reports have no stack.
 
 ### faz-31/05 — done (f01d872)
 
@@ -78,15 +86,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Decision: D-305 (counted by the code of the reports; no rate: rows without totals; values in Excel, none in CSV).
 - Also: an import leaves out a last row that says Total and holds only numbers.
 - Open: each list with totals asks one more query (two with groups), not measured on very large tables; start bundle 231.3 of 232 KB, so the next screen code needs a chunk of its own.
-
-### faz-31/03 — done (87f365b)
-
-- What there is: `edit: true` on a list view; `ui/src/app/list-editing.tsx` (`ListEditing`, its own chunk: draws inputs into the `data-cell` cells of `list.tsx`), `ui/src/model/cells.ts` (`rowOf`, `putRow`, `sameValue`, `OwnVersions`), `ListViewModel.edit` and `rows[].fixed`, a box in the studio, `cells to edit:` in the text form.
-- For the next step: the foot of the list for totals goes into the same table; `putRow` changes one row without asking the server, so totals must be asked anew when the person leaves the cells (`onHold(false)` invalidates `['list', object]`).
-- Run: `node scripts/ui-cells.mjs` (also nightly), `npx vitest run packages/ui/src/app/list-editing.test.tsx`.
-- Decision: D-304 (a clash only when the same field changed; rows stand still while somebody is in the cells).
-- Also: a picker no longer shows the bare id of records without a number.
-- Open: long texts and several choices keep the form; choices of a link in a list scrolled sideways open inside its frame; a window made as narrow as a phone closes an open cell unsaved; start bundle 230.7 of 232 KB.
 
 ## Tried and dropped
 - (none)
