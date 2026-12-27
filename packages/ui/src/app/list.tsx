@@ -65,6 +65,7 @@ import { Picks } from '../components/picks.js';
 import { usePhone } from './phone.js';
 import { CellText } from './cell-text.js';
 import { RecordCards } from './record-cards.js';
+import { CardFoot, ListFoot, SumCells } from './sums.js';
 import { ColumnChooser, ResizeHandle } from './columns.js';
 import { typing } from './keys.js';
 import { SavedFilters } from './list-tools.js';
@@ -383,7 +384,7 @@ export function FilterBar({
 }
 
 /** What a group of rows has in common, and how many there are on all pages. */
-function GroupHead({ group }: { group: ListGroupModel }) {
+function GroupHead({ group, sums }: { group: ListGroupModel; sums?: boolean }) {
   const { lang } = useApp();
   return (
     <>
@@ -391,6 +392,11 @@ function GroupHead({ group }: { group: ListGroupModel }) {
       <span className="font-normal text-muted">
         {group.goesOn ? `${t('list.goesOn', lang)} ` : ''}
         {group.count}
+        {sums
+          ? Object.values(group.totals ?? {})
+              .map((x) => ` · ${x}`)
+              .join('')
+          : ''}
       </span>
     </>
   );
@@ -726,7 +732,7 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
           columns={vm.columns}
           rows={vm.rows}
           {...(vm.groups
-            ? { heading: (i: number) => heading(i, (g) => <GroupHead group={g} />) }
+            ? { heading: (i: number) => heading(i, (g) => <GroupHead group={g} sums />) }
             : {})}
           className={cn('sd-card px-3', q.isPlaceholderData && 'opacity-60')}
           lead={(r) => (
@@ -749,6 +755,11 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
             ) : undefined
           }
         />
+        {vm.totals ? (
+          <div className="sd-card px-3">
+            <CardFoot columns={vm.columns} totals={vm.totals} />
+          </div>
+        ) : null}
       </>
     );
     body = (
@@ -830,13 +841,15 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                   <Fragment key={r.id}>
                     {heading(i, (g) => (
                       <tr className="border-t border-line bg-surface-2">
-                        <th
-                          colSpan={vm.columns.length + 1}
+                        <SumCells
+                          columns={vm.columns}
+                          cells={g.totals ?? {}}
+                          lead={1}
                           scope="rowgroup"
-                          className="px-pad py-1.5 text-left font-semibold"
+                          pad="px-pad py-1.5"
                         >
                           <GroupHead group={g} />
-                        </th>
+                        </SumCells>
                       </tr>
                     ))}
                     <tr
@@ -898,6 +911,14 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                   </Fragment>
                 ))}
               </tbody>
+              {vm.totals ? (
+                <ListFoot
+                  columns={vm.columns}
+                  totals={vm.totals}
+                  lead={1}
+                  pad={cn('px-pad', pad)}
+                />
+              ) : null}
             </table>
             {edits ? (
               <ListEditing
@@ -1057,8 +1078,9 @@ export function ListPage({ def, view = 'list' }: { def: ObjectDef; view?: string
                         def.fields.some((f) => f.name === n && f.type !== 'table'),
                     ),
                   lang,
-                  // An Excel file shows the marks of the list.
-                  ...(format === 'xlsx' && vm.rows.some((r) => r.cells.some((c) => c.mark))
+                  // An Excel file shows the marks and totals of the list.
+                  ...(format === 'xlsx' &&
+                  (vm.totals || vm.rows.some((r) => r.cells.some((c) => c.mark)))
                     ? { view }
                     : {}),
                 }),

@@ -14,6 +14,7 @@ import { readXlsx } from '../xlsx/read.js';
 import { SHEET_TEXT_MAX } from '../xlsx/write.js';
 import { FALSE, TRUE, commaNumbers, plain, readDay, slashOrder, type SlashOrder } from './cells.js';
 import { DATA_CODES, DataError } from './errors.js';
+import { TOTAL_LABELS } from './export.js';
 import { finishImport, startImport } from './imports.js';
 import { LIST_LIMIT } from './query.js';
 import type { Ctx, Doc, RecordService } from './records.js';
@@ -317,6 +318,24 @@ export async function importRows(
       new Map(Object.entries(m).map(([from, to]) => [norm(from), to])),
     ]),
   );
+  // The sums under a list of our own export are no record: a label and numbers, nothing else.
+  const heads = head.cells.map(fieldOf);
+  const nameAt = heads.indexOf('record_name');
+  const foot = data.at(-1)?.cells;
+  const isLabel = (c: string) =>
+    Object.values(TOTAL_LABELS).some((l) => c === l || c.startsWith(`${l}: `));
+  if (
+    foot &&
+    nameAt >= 0 &&
+    foot.every((c, i) => {
+      const f = heads[i];
+      if (i === nameAt) return isLabel(c);
+      return !c.trim() || (typeof f === 'object' && /^(int|decimal|money)$/.test(f.type));
+    })
+  ) {
+    data.pop();
+    result.rows = data.length;
+  }
   const missing = new Set<string>();
   const unmatched = (field: string, value: string) => {
     const k = JSON.stringify([field, norm(value)]);

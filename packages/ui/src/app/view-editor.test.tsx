@@ -65,6 +65,7 @@ describe('view editor model', () => {
       groupBy: '',
       marks: {},
       edit: false,
+      totals: [],
     });
     expect(objectViews('views: [', 'en').error).toBeTruthy();
     expect(viewRoute('item', 'list')).toBe('/item');

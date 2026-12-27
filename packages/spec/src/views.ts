@@ -135,6 +135,7 @@ export const VIEW_SCHEMAS = {
     group_by: z.string().optional(),
     marks: z.record(z.string(), marks).optional(),
     edit: z.boolean().optional(),
+    totals: fieldList.optional(),
   }),
   form: z.strictObject({
     ...common,
@@ -808,6 +809,7 @@ function checkView(
         type: v['type'],
         ...copy(['columns', 'sort', 'filter', 'page_size', 'group_by', 'edit']),
         ...listMarks(src, at, v, fields, objects),
+        ...listTotals(src, at, v, fields),
       } as ViewDef;
     case 'tree': {
       const parent = fieldRef(src, [...at, 'parent'], v['parent'], fields, {
@@ -1351,6 +1353,31 @@ function listMarks(
     if (marks) out[field] = marks;
   }
   return raw.length ? { marks: out } : {};
+}
+
+/** `totals` of a list: number fields of the object itself that stand in its columns. */
+function listTotals(
+  src: SourceFile,
+  at: PathSeg[],
+  v: Record<string, unknown>,
+  fields: Map<string, FieldInfo>,
+): { totals?: string[] } {
+  const totals = v['totals'] as string[] | undefined;
+  if (!totals) return {};
+  const columns = v['columns'] as string[] | undefined;
+  totals.forEach((name, i) => {
+    const p = [...at, 'totals', i];
+    if (totals.indexOf(name) < i) src.diag('VW005', p, `'${name}' is listed twice`);
+    const info = fieldRef(src, p, name, fields, {
+      types: [...NUMERIC],
+      what: 'a total needs a number field of the object',
+    });
+    if (info && columns && !columns.includes(name))
+      src.diag('VW004', p, `'${name}' is not a column of the list`, {
+        hint: `add ${name} to columns`,
+      });
+  });
+  return { totals };
 }
 
 /** The marks as given; VW019 where two limits contradict each other. */

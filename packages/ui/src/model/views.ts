@@ -40,6 +40,7 @@ import { stateBadge, tonesOf, type StateBadge, type StateTone } from './workflow
 import {
   alignOf,
   formatValue,
+  measured,
   optionLabels,
   periodLabel,
   recordTitle,
@@ -180,6 +181,8 @@ export interface ListViewModel {
   view?: string;
   /** Headings over the rows (faz-29/03c). */
   groups?: ListGroupModel[];
+  /** Sums over all records, by column, or why there are none (D-305). */
+  totals?: { cells: Record<string, string>; label: string; note?: string; problem?: string };
 }
 
 export interface ListGroupModel {
@@ -191,6 +194,8 @@ export interface ListGroupModel {
   goesOn?: true;
   /** Index of its first row here. */
   from: number;
+  /** Sums over all records of the group, by column. */
+  totals?: Record<string, string>;
 }
 
 /** What fits into a cell to type in; long texts, files, tables and several picks have the form. */
@@ -644,7 +649,12 @@ function listDef(
   object: string,
   name: string,
 ):
-  | Partial<Pick<ListViewDef, 'columns' | 'sort' | 'filter' | 'page_size' | 'group_by' | 'marks'>>
+  | Partial<
+      Pick<
+        ListViewDef,
+        'columns' | 'sort' | 'filter' | 'page_size' | 'group_by' | 'marks' | 'totals'
+      >
+    >
   | undefined {
   const v = findView(model, object, name);
   return v?.type === 'list' || v?.type === 'master_detail' || v?.type === 'tree' ? v : undefined;
@@ -889,6 +899,7 @@ const listGroups = (
   groups: NonNullable<ListPage['groups']>,
   fmt: FormatOptions,
   lang: Lang,
+  sums: (t: ListPage['totals']) => Record<string, string> | undefined,
 ): ListGroupModel[] => {
   const g = parseGroupBy(by);
   const f = fieldAt(model, def, g.field, lang);
@@ -896,11 +907,13 @@ const listGroups = (
   return groups.map((x) => {
     const at = from;
     from += x.rows;
+    const totals = sums(x.totals);
     return {
       label: `${label(f.label, lang)}: ${groupText(f, x.key, g.by, fmt, lang)}`,
       count: x.count,
       from: at,
       ...(x.at > 1 ? { goesOn: true as const } : {}),
+      ...(totals ? { totals } : {}),
     };
   });
 };
@@ -980,6 +993,15 @@ export function listView(
         : objectCell(def, f, d[f.name], fmt, d),
     ),
   }));
+  const added = fields.filter((f) => v?.totals?.includes(f.name));
+  const sums = (t: ListPage['totals']): Record<string, string> | undefined =>
+    t && added.length
+      ? Object.fromEntries(
+          added.map((f) => [f.name, formatValue(measured(f, fmt).field, t[f.name] ?? null, fmt)]),
+        )
+      : undefined;
+  const all = sums(page.totals);
+  const note = added.map((f) => measured(f, fmt).note).find(Boolean);
   const marks = v?.marks;
   fields.forEach((f, i) => {
     const m = marks?.[f.name];
@@ -1039,7 +1061,22 @@ export function listView(
     ...(draft.columns || draft.density ? { draft: true } : {}),
     ...(view === 'list' ? {} : { view }),
     ...(page.groups && v?.group_by
-      ? { groups: listGroups(model, def, v.group_by, page.groups, fmt, o.lang) }
+      ? { groups: listGroups(model, def, v.group_by, page.groups, fmt, o.lang, sums) }
+      : {}),
+    ...(added.length && (all || page.totals_problem)
+      ? {
+          totals: {
+            cells: all ?? {},
+            label:
+              page.total > page.rows.length
+                ? t('list.totalAll', o.lang, { n: page.total })
+                : t('report.total', o.lang),
+            ...(note && all ? { note } : {}),
+            ...(page.totals_problem
+              ? { problem: sayIssue(page.totals_problem, o.lang, model.objects) }
+              : {}),
+          },
+        }
       : {}),
   };
 }
@@ -1426,11 +1463,15 @@ export async function loadListView(
   // Saved filters are an extra: a list still shows when they cannot be read. With no
   // query a default view may set it, so they come first then (faz-16/03a).
   const filters = source.filters(object).catch((): SavedFilter[] => []);
-  const by = draft.flat ? undefined : listDef(model, object, view)?.group_by;
+  const shape = listDef(model, object, view);
+  const by = draft.flat ? undefined : shape?.group_by;
+  const totals = shape?.totals?.join(',');
   const ask = (q: string) =>
     source.list(
       object,
-      [listQuery(model, object, q, view), by && `_group=${by}`].filter(Boolean).join('&'),
+      [listQuery(model, object, q, view), by && `_group=${by}`, totals && `_totals=${totals}`]
+        .filter(Boolean)
+        .join('&'),
     );
   const [page, saved] = savedKey(query)
     ? await Promise.all([ask(query), filters])

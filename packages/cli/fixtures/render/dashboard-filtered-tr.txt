@@ -39,6 +39,7 @@ row: [3] Son siparişler
 | PO-2027-00003 | Safeline Workwear | 15 Oca 2027    | 23 Oca 2027   | 1/5 Taslak |      €684,00 |
 | PO-2027-00002 | Rijnmond Metals   | 3 Oca 2027     | 16 Oca 2027   | 1/5 Taslak |      €769,50 |
 | PO-2027-00005 | Safeline Workwear | 2 Oca 2027     | 9 Şub 2027    | 1/5 Taslak |      €204,00 |
+| Toplam        |                   |                |               |            |    €2.111,10 |
 actions: new
 selection: delete, set supplier|request|order_date|delivery_date
 === tab: Tedarikçiler ===

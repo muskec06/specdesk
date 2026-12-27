@@ -29,11 +29,14 @@ export interface ExportOptions {
   headers?: 'labels' | 'names';
   /** Label language (falls back to English). */
   lang?: string;
-  /** List view whose marks an Excel file shows (D-299). */
+  /** List view whose marks and totals an Excel file shows (D-299, D-305). */
   view?: string;
   /** Rows per database read (default and max: the list limit). */
   batch?: number;
 }
+
+/** What stands before the sums under an exported list; an import leaves that row out. */
+export const TOTAL_LABELS: Record<string, string> = { en: 'Total', tr: 'Toplam' };
 
 /** Fields that can be exported: not child tables, not hidden. */
 export function exportFields(def: ObjectDef): Field[] {
@@ -278,8 +281,19 @@ export async function exportXlsx(
 ): Promise<AsyncGenerator<Buffer>> {
   const { def, fields, far } = chosen(model, ctx, object, opts.columns);
   const batch = Math.min(Math.max(1, opts.batch ?? LIST_LIMIT.max), LIST_LIMIT.max);
+  const view = modelFor(model, ctx.roles).views?.find(
+    (v) => v.type === 'list' && v.object === object && v.name === opts.view,
+  );
+  const totals = (view?.type === 'list' ? (view.totals ?? []) : []).filter((n) =>
+    fields.some((f) => f.name === n),
+  );
   // Read before the file begins, so that a refusal is an answer and not half a file.
-  const first = await records.list(ctx, object, { ...query, limit: batch, offset: 0 });
+  const first = await records.list(ctx, object, {
+    ...query,
+    ...(totals.length ? { totals } : {}),
+    limit: batch,
+    offset: 0,
+  });
   if (first.total >= SHEET_ROWS_MAX)
     throw new DataError(object, 'DA022', `${first.total} rows are more than Excel can hold`);
   const lang = opts.lang ?? 'en';
@@ -292,9 +306,6 @@ export async function exportXlsx(
   // An import reads the labels back, unless they hold the comma that parts them.
   const byLabel = (f: Field) => ![...options.get(f.name)!.values()].some((l) => l.includes(','));
 
-  const view = modelFor(model, ctx.roles).views?.find(
-    (v) => v.type === 'list' && v.object === object && v.name === opts.view,
-  );
   const marks = fields.map((f) => (view?.type === 'list' ? view.marks?.[f.name] : undefined));
   const rows = async function* (): AsyncGenerator<SheetCell[]> {
     let page = first.rows;
@@ -335,5 +346,15 @@ export async function exportXlsx(
       })),
     ],
     rows: rows(),
+    ...(totals.length && first.total
+      ? {
+          total: [
+            [TOTAL_LABELS[lang] ?? TOTAL_LABELS['en']!, first.totals_problem?.message]
+              .filter(Boolean)
+              .join(': '),
+            ...fields.map((f) => first.totals?.[f.name] ?? null),
+          ],
+        }
+      : {}),
   });
 }

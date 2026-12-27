@@ -304,6 +304,13 @@ function listParams(o: ObjectDef): Json[] {
         'In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]',
       schema: { type: 'string' },
     },
+    {
+      name: '_totals',
+      in: 'query',
+      description:
+        'Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem',
+      schema: { type: 'string' },
+    },
   ];
   for (const [name, kind] of fields) {
     const ops = FILTER_OPS.filter((x) => x !== 'eq' && x !== 'has').join(', ');
@@ -353,7 +360,7 @@ function objectPaths(o: ObjectDef, prints: string[]): [string, Json][] {
           'group=<field>[&by=day|week|month|quarter|year]&count&sum|avg|min|max=<number field> plus list filters; rows the caller may read only. Count is a number, other values decimal text.',
         parameters: listParams(o).filter(
           (p) =>
-            !['sort', 'limit', 'offset', '_assigned', '_group'].includes(
+            !['sort', 'limit', 'offset', '_assigned', '_group', '_totals'].includes(
               String((p as { name?: string }).name),
             ),
         ),

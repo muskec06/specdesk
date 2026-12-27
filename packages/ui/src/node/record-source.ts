@@ -78,6 +78,8 @@ export function createRecordSource(db: Db, model: SpecModel, ctx: Ctx, now?: Dat
         ...(r.children ? { children: r.children } : {}),
         ...(r.loops?.length ? { loops: r.loops } : {}),
         ...(r.groups ? { groups: r.groups } : {}),
+        ...(r.totals ? { totals: r.totals } : {}),
+        ...(r.totals_problem ? { totals_problem: r.totals_problem } : {}),
       };
     });
   return {

@@ -58,7 +58,7 @@ reserved field names: id, tenant_id, created_at, updated_at, created_by, updated
 
 ```text
 views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names list/form replace the defaults; others at /<object>/views/<name>
-  list: label, columns, sort, filter, page_size, group_by, marks, edit
+  list: label, columns, sort, filter, page_size, group_by, marks, edit, totals
   form: label, layout, rules, related
   kanban: label, group_by*, color_by, card, filter, limits
   calendar: label, date_field*, end_field, color_by, show, filter
@@ -69,7 +69,7 @@ views/<object>.yaml: object, views: {<name>: {type: <type>, label?, ...}}; names
   print: label, title, header, sections, tables, totals, footer, send
   columns, card, show (what a calendar entry says), print fields, form layout fields (shown only), groups of reports and charts, {..} in emails: a field, or one over links without a copy: session.course.name (max 2 links; not in filter or sort)
   list group_by: a field, also over links, dates by unit, - for last first: -starts_at:month; counted headings; sort goes inside
-  list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells
+  list marks: {<number column>: {danger|warning|success: '>1000', bar: true}}; edit: true: type in cells; totals: [<number column>]
   form layout: [{section|tab: label, columns: 1|2|3, fields: [..]}]; rules: {<field>: {show_if|require_if: <filter>}}
   form related: [{object, link_field (to this object), match: <link field here: same target instead>, columns, sort}]
   kanban group_by, color_by: select field; date_field/end_field, gantt start/end: date|datetime; gantt group_by: select|link; tree parent: link to its own object

@@ -206,7 +206,7 @@ name adds a tab at `/<object>/views/<name>`:
 
 | Type | Shows |
 | --- | --- |
-| `list` | columns, sort, filter, page size; `group_by` puts it in groups; `edit: true` lets people type in its cells |
+| `list` | columns, sort, filter, page size; `group_by` puts it in groups; `totals` adds up its numbers; `edit: true` lets people type in its cells |
 | `form` | sections and tabs, show/require rules, related lists (records that link here, or with `match` those that share a link) |
 | `kanban` | cards grouped by a select field; `color_by` marks them by another one |
 | `calendar` | records on their dates; `show` lists what an entry says in place of its title |
@@ -277,6 +277,23 @@ views:
 - The number counts all records of the group under the filters in use and the rights of the reader, also those on other
   pages. A group that began on the page before says so.
 - The API has the same: `GET /api/v1/booking?_group=session.course` answers with `groups` beside the rows.
+
+With `totals` a list says what its numbers add up to:
+
+```yaml
+views:
+  list: { type: list, columns: [record_name, supplier, grand_total], group_by: supplier, totals: [grand_total] }
+```
+
+- The sum is over all records of the filter and search, not only over the page, and stands under each group too.
+- It is the sum a report over the same records shows, for every role: records a person may not see are not in it, and a
+  field they may not read has none. Records that a corrected copy replaced stay in the list but not in the sum.
+- Amounts in several currencies are added up in the currency of the app. Without a rate the list says which one is
+  missing and shows its rows all the same.
+- A total needs a number field of the object that is a column of the list (VW004). A person who hides the column has
+  no total either.
+- Lists on pages, on a phone, in the text form and as an Excel file have it too. An import leaves the row with the totals out. CSV has none.
+- The API has the same: `GET /api/v1/purchase_order?_totals=grand_total` answers with `totals` beside the rows.
 
 With `edit: true` people type in the cells of a list, without opening each record:
 

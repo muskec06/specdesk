@@ -5750,6 +5750,14 @@
             }
           },
           {
+            "name": "_totals",
+            "in": "query",
+            "description": "Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -6265,6 +6273,14 @@
             "name": "_group",
             "in": "query",
             "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "_totals",
+            "in": "query",
+            "description": "Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem",
             "schema": {
               "type": "string"
             }
@@ -7725,6 +7741,14 @@
             }
           },
           {
+            "name": "_totals",
+            "in": "query",
+            "description": "Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -8521,6 +8545,14 @@
             "name": "_group",
             "in": "query",
             "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "_totals",
+            "in": "query",
+            "description": "Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem",
             "schema": {
               "type": "string"
             }
@@ -10037,6 +10069,14 @@
             }
           },
           {
+            "name": "_totals",
+            "in": "query",
+            "description": "Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -10608,6 +10648,14 @@
             "name": "_group",
             "in": "query",
             "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "_totals",
+            "in": "query",
+            "description": "Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem",
             "schema": {
               "type": "string"
             }
@@ -12483,6 +12531,14 @@
             }
           },
           {
+            "name": "_totals",
+            "in": "query",
+            "description": "Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -13734,6 +13790,14 @@
             "name": "_group",
             "in": "query",
             "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "_totals",
+            "in": "query",
+            "description": "Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem",
             "schema": {
               "type": "string"
             }
@@ -15381,6 +15445,14 @@
             }
           },
           {
+            "name": "_totals",
+            "in": "query",
+            "description": "Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "id",
             "description": "Equals; also id[op]=value with op in ne, gt, gte, lt, lte, in, like, null",
@@ -15912,6 +15984,14 @@
             "name": "_group",
             "in": "query",
             "description": "In groups by a field, also over links, last first with -: status, course.kind, -due:month (dates need day, week, month, quarter or year); the answer has groups: [{key, count, at, rows}]",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "_totals",
+            "in": "query",
+            "description": "Number fields to add up over all matching records, not only the page: total,tax; the answer has totals: {total, tax} as decimal text, in the currency of the app, also in each of its groups; without a rate it has totals_problem",
             "schema": {
               "type": "string"
             }

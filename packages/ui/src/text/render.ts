@@ -83,11 +83,13 @@ export function renderList(vm: ListViewModel): string {
     lines.push(
       ...withHeadings(
         vm.groups,
-        table(
-          vm.columns,
-          vm.rows.map((r) => r.cells.map((c) => signed(c.text, c.mark))),
-        ),
+        table(vm.columns, [
+          ...vm.rows.map((r) => r.cells.map((c) => signed(c.text, c.mark))),
+          ...(vm.totals && !vm.totals.problem ? [footOf(vm.columns, vm.totals)] : []),
+        ]),
       ),
+      ...(vm.totals?.problem ? [`! ${vm.totals.label}: ${vm.totals.problem}`] : []),
+      ...(vm.totals?.note ? [`(${vm.totals.note})`] : []),
     );
   if (vm.edit) lines.push(`cells to edit: ${vm.edit.join(', ')}`);
   const actions = vm.canCreate ? ['new'] : [];
@@ -100,12 +102,18 @@ export function renderList(vm: ListViewModel): string {
   return lines.join('\n');
 }
 
+/** The sums under their columns; what they are of stands in the first one. */
+const footOf = (columns: Column[], t: NonNullable<ListViewModel['totals']>): string[] =>
+  columns.map((c, i) => [i ? '' : t.label, t.cells[c.field]].filter(Boolean).join(' '));
+
 /** Headings of the groups between the rows of a table, which has one line above them. */
 const withHeadings = (groups: ListViewModel['groups'], [head, ...rows]: string[]): string[] => [
   head!,
   ...rows.flatMap((r, i) => {
     const g = groups?.find((x) => x.from === i);
-    return g ? [`-- ${g.label}${g.goesOn ? ' (continued)' : ''} (${g.count}) --`, r] : [r];
+    if (!g) return [r];
+    const sums = Object.entries(g.totals ?? {}).map(([f, v]) => ` · ${f} ${v || '-'}`);
+    return [`-- ${g.label}${g.goesOn ? ' (continued)' : ''} (${g.count})${sums.join('')} --`, r];
   }),
 ];
 

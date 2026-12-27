@@ -23,6 +23,7 @@ import { CellText } from './cell-text.js';
 import { useApp } from './context.js';
 import { usePhone } from './phone.js';
 import { RecordCards } from './record-cards.js';
+import { CardFoot, ListFoot } from './sums.js';
 import { ComponentBlock } from './component-block.js';
 import { Markdown } from './markdown.js';
 import { PageFilters, PickLine } from './page-filters.js';
@@ -350,7 +351,14 @@ function BlockView({ b }: { b: BlockModel }) {
             </Link>
           </header>
           {b.list.rows.length && phone ? (
-            <RecordCards label={b.label} columns={b.list.columns} rows={b.list.rows} />
+            <>
+              <RecordCards label={b.label} columns={b.list.columns} rows={b.list.rows} />
+              {b.list.totals ? (
+                <div className="border-t-2 border-border">
+                  <CardFoot columns={b.list.columns} totals={b.list.totals} />
+                </div>
+              ) : null}
+            </>
           ) : b.list.rows.length ? (
             // A narrow window scrolls the table sideways instead of breaking values (faz-12/05b).
             <div className="relative overflow-x-auto">
@@ -393,6 +401,9 @@ function BlockView({ b }: { b: BlockModel }) {
                     </tr>
                   ))}
                 </tbody>
+                {b.list.totals ? (
+                  <ListFoot columns={b.list.columns} totals={b.list.totals} pad="py-1 pr-3" />
+                ) : null}
               </table>
             </div>
           ) : (

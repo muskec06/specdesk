@@ -1034,6 +1034,8 @@ export async function createServer(opts: ServerOptions): Promise<FastifyInstance
           ...(r.children ? { children: r.children } : {}),
           ...(r.loops?.length ? { loops: r.loops } : {}),
           ...(r.groups ? { groups: r.groups } : {}),
+          ...(r.totals ? { totals: r.totals } : {}),
+          ...(r.totals_problem ? { totals_problem: r.totals_problem } : {}),
         };
       };
       api.get<{ Params: { object: string } }>('/:object', async (req, reply) => {

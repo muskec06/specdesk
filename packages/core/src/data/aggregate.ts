@@ -40,6 +40,10 @@ export interface AggregateQuery {
   /** Sides without grouping by them (the total row of an a|-b report). */
   sides?: AggregateGroup['sides'];
   measures: Measure[];
+  /** Only records with an open assignment of the caller, like in a list. */
+  assignedToMe?: boolean;
+  /** Only these values of the first group. */
+  only?: (string | null)[];
   /** Most groups returned (default AGGREGATE_GROUPS). */
   limit?: number;
 }
@@ -115,7 +119,8 @@ export function parseAggregate(
   if (!q.measures.length) q.measures.push({ fn: 'count' });
   const list = parseQuery(object, rest, ctx);
   if (Array.isArray(list)) issues.push(...list);
-  else if (list.where?.length || list.filter) {
+  else if (list.assignedToMe) q.assignedToMe = true;
+  if (!Array.isArray(list) && (list.where?.length || list.filter)) {
     q.where = [
       ...Object.entries(list.filter ?? {}).map(([field, value]): Condition =>
         value === null ? { field, op: 'null', value: true } : { field, op: 'eq', value },

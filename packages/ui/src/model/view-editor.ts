@@ -57,6 +57,8 @@ export interface ListSettings {
   marks: Record<string, Marks>;
   /** Its cells can be written into (D-304). */
   edit: boolean;
+  /** Number columns with their sum below (D-305). */
+  totals: string[];
 }
 
 const NAME_RE = /^[a-z][a-z0-9_]*$/;
@@ -108,9 +110,19 @@ export function listSettings(source: string, name: string): ListSettings {
   const doc = parseDocument(source);
   const v = doc.getIn(['views', name], true);
   if (!isMap(v))
-    return { columns: [], sort: [], filter: '', pageSize: '', groupBy: '', marks: {}, edit: false };
+    return {
+      columns: [],
+      sort: [],
+      filter: '',
+      pageSize: '',
+      groupBy: '',
+      marks: {},
+      edit: false,
+      totals: [],
+    };
   const marks = v.get('marks', true);
   const cols = v.get('columns', true);
+  const totals = v.get('totals', true);
   const sort = text(v.get('sort', true));
   return {
     columns: isSeq(cols) ? cols.items.map((c) => text(c)).filter(Boolean) : [],
@@ -120,6 +132,7 @@ export function listSettings(source: string, name: string): ListSettings {
     groupBy: text(v.get('group_by', true)),
     marks: isMap(marks) ? (marks.toJSON() as Record<string, Marks>) : {},
     edit: text(v.get('edit', true)) === 'true',
+    totals: isSeq(totals) ? totals.items.map((c) => text(c)).filter(Boolean) : [],
   };
 }
 
@@ -157,6 +170,15 @@ export function listOps(view: string, cur: ListSettings, next: Partial<ListSetti
       Object.keys(marks).length
         ? { at: at(view, 'marks'), set: marks }
         : { at: at(view, 'marks'), remove: true },
+    );
+  // So does its sum.
+  const totals =
+    next.totals ?? (columns?.length ? cur.totals.filter((f) => columns.includes(f)) : cur.totals);
+  if (totals.join() !== cur.totals.join())
+    ops.push(
+      totals.length
+        ? { at: at(view, 'totals'), set: totals }
+        : { at: at(view, 'totals'), remove: true },
     );
   if (next.edit !== undefined && next.edit !== cur.edit)
     ops.push(
@@ -1056,6 +1078,7 @@ export function renderViews(
         );
       if (l.filter) lines.push(`    filter: ${l.filter}`);
       if (l.pageSize) lines.push(`    page size: ${l.pageSize}`);
+      if (l.totals.length) lines.push(`    totals: ${l.totals.join(', ')}`);
       if (l.edit) lines.push('    cells to edit');
     }
     if (open?.form) {

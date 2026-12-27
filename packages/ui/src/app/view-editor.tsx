@@ -59,6 +59,7 @@ import { SortEditor } from './sort-editor.js';
 import { StudioPreview, useSpecModel, useStudioDraft } from './studio-draft.js';
 
 const ListMarks = lazyPage(() => import('./marks-editor.js').then((m) => m.ListMarks));
+const ListTotals = lazyPage(() => import('./marks-editor.js').then((m) => m.ListTotals));
 /** Only for who opens a report. */
 const ReportEditor = lazyPage(() => import('./report-editor.js').then((m) => m.ReportEditor));
 
@@ -465,6 +466,13 @@ function ListForm({
           />
           {t('studio.editCells', lang)}
         </label>
+      ) : null}
+      {paged ? (
+        <ListTotals
+          columns={settings.columns.filter((c) => numbers.includes(c) && !c.includes('.'))}
+          totals={settings.totals}
+          onChange={(totals) => onOps(listOps(view, settings, { totals }))}
+        />
       ) : null}
       {paged ? (
         <ListMarks

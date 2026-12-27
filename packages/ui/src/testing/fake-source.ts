@@ -173,6 +173,7 @@ const SKIP = new Set([
   'min',
   'max',
   '_assigned',
+  '_totals',
   'q',
 ]);
 
@@ -889,6 +890,16 @@ export function fakeSource(o: FakeOptions): FakeSource {
         total: rows.length,
         limit,
         offset,
+        ...(p.get('_totals')
+          ? {
+              totals: Object.fromEntries(
+                p
+                  .get('_totals')!
+                  .split(',')
+                  .map((f) => [f, rows.reduce((n, r) => n + Number(r[f] ?? 0), 0).toFixed(2)]),
+              ),
+            }
+          : {}),
       });
     },
     async tree(object, field, query, under) {

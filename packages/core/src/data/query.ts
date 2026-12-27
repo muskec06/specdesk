@@ -66,6 +66,8 @@ export interface ListQuery {
   tree?: { field: string; under?: string };
   /** In groups, each with its number of records (`_group=-starts_at:month`, faz-29/03c). */
   group?: { field: string; by?: DateUnit; desc?: true };
+  /** Number fields to add up over all records of the query, and in each group (`_totals=a,b`). */
+  totals?: string[];
 }
 
 export const LIST_LIMIT = { default: 50, max: 500 } as const;
@@ -116,7 +118,8 @@ export function queryableFields(object: ObjectDef): Map<string, ValueKind> {
 
 /**
  * Parses query string parameters (D-031): `field=v`, `field[op]=v`, `sort=-a,b`,
- * `limit`, `offset`, `_assigned=me`, `_group=status`. `ctx` gives `$user` and `$now` their values (D-194).
+ * `limit`, `offset`, `_assigned=me`, `_group=status`,
+ * `_totals=amount`. `ctx` gives `$user` and `$now` their values (D-194).
  * Returns the query, or every issue found.
  */
 export function parseQuery(
@@ -179,6 +182,17 @@ export function parseQuery(
           `'${raw}' is not valid for _group`,
           'use a field, or a date as due:month',
         );
+      continue;
+    }
+    if (key === '_totals') {
+      const names = [...new Set(raw.split(',').filter(Boolean))];
+      for (const name of names) {
+        const type = fields.get(name);
+        if (!type) unknownField(key, name);
+        else if (type !== 'int' && type !== 'decimal' && type !== 'money')
+          issue(key, 'QL003', `'${name}' is not a number field`, 'totals add up number fields');
+      }
+      if (names.length) query.totals = names;
       continue;
     }
     if (RESERVED_PARAMS.has(key)) {

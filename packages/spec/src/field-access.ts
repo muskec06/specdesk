@@ -114,7 +114,11 @@ function strip(model: SpecModel, roles: readonly string[]): SpecModel {
       case 'list':
       case 'master_detail': {
         if (n.noFilter(v.filter)) return undefined;
-        const out = reduce(v.object, v, ['columns']);
+        const out: typeof v = reduce<typeof v>(
+          v.object,
+          v,
+          (v.type === 'list' ? ['columns', 'totals'] : ['columns']) as (keyof typeof v)[],
+        );
         if (out.type === 'list' && out.group_by && n.no(parseGroupBy(out.group_by).field))
           delete out.group_by;
         // A limit would tell something of the number behind it (D-299).

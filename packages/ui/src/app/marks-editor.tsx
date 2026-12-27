@@ -118,3 +118,36 @@ export function ListMarks({
     </div>
   );
 }
+
+/** Which number columns of a list have their sum below (D-305). */
+export function ListTotals({
+  columns,
+  totals,
+  onChange,
+}: {
+  columns: string[];
+  totals: string[];
+  onChange: (totals: string[]) => void;
+}) {
+  const { lang } = useApp();
+  const text = useFieldName();
+  if (!columns.length) return null;
+  return (
+    <div role="group" aria-label={t('studio.listTotals', lang)} className="flex flex-col gap-1">
+      <span className={HEAD}>{t('studio.listTotals', lang)}</span>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {columns.map((f) => (
+          <label key={f} className="flex items-center gap-2 py-1 text-sm">
+            <Checkbox
+              checked={totals.includes(f)}
+              onCheckedChange={(v) =>
+                onChange(columns.filter((c) => (c === f ? v === true : totals.includes(c))))
+              }
+            />
+            {text(f)}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}

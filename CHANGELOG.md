@@ -39,6 +39,8 @@ Phase 31 (from what is there):
   each object whole or not at all; `--dry-run` counts first, and a second run brings only what is new.
 - `edit: true` on a list lets people type in its cells, by keyboard alone if they like. Each cell is saved for itself,
   and what somebody else typed meanwhile is not written over. The studio has a box for it.
+- `totals: [grand_total]` on a list adds up its numbers over all records of the filter, and under each group: on the
+  screen, on pages, in the text form and in Excel files. The API has `_totals=grand_total`.
 
 Phase 30 (living dashboards):
 

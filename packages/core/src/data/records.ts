@@ -135,7 +135,14 @@ export interface ListResult {
   loops?: string[];
   /** The groups the rows stand in, in order (`_group`). */
   groups?: ListGroup[];
+  /** What the fields of `totals` add up to over all records, amounts in the app's currency. */
+  totals?: Totals;
+  /** Why there are none, e.g. a missing rate; the rows are there all the same. */
+  totals_problem?: { target: string; code: string; message: string; hint: string };
 }
+
+/** Sums as decimal text by field; null: no record has a value. */
+export type Totals = Record<string, string | null>;
 
 export interface ListGroup {
   /** Its value: an id for a link, the first day of a period; null: without one. */
@@ -146,6 +153,8 @@ export interface ListGroup {
   at: number;
   /** How many stand here. */
   rows: number;
+  /** Over all its records, also those on other pages. */
+  totals?: Totals;
 }
 
 export interface RecordService {
@@ -1584,7 +1593,13 @@ export function createRecordService(
       ORDER BY sd_rank ${dir} NULLS LAST, sd_key NULLS LAST, sd_n`;
   }
 
-  return {
+  /** Records the caller has an open assignment on. */
+  const assignedTo = (ctx: Ctx, object: string, id: Sql): Sql =>
+    sql`${id} IN (SELECT record_id FROM sd_core.assignments
+      WHERE tenant_id = ${ctx.tenantId} AND app = ${app} AND object = ${object}
+        AND user_id = ${ctx.userId ?? null} AND done_at IS NULL AND removed_at IS NULL)`;
+
+  const service: RecordService = {
     async insert(ctx, object, input, opts = {}) {
       const o = info(object);
       may(ctx, o.def, 'create');
@@ -2019,10 +2034,7 @@ export function createRecordService(
         });
         if (mine) where.push(mine);
       }
-      if (query.assignedToMe)
-        where.push(sql`id IN (SELECT record_id FROM sd_core.assignments
-          WHERE tenant_id = ${ctx.tenantId} AND app = ${app} AND object = ${object}
-            AND user_id = ${ctx.userId ?? null} AND done_at IS NULL AND removed_at IS NULL)`);
+      if (query.assignedToMe) where.push(assignedTo(ctx, object, sql`id`));
       const conds: Condition[] = [
         ...Object.entries(query.filter ?? {}).map(([field, v]): Condition =>
           v === null ? { field, op: 'null', value: true } : { field, op: 'eq', value: v },
@@ -2124,6 +2136,15 @@ export function createRecordService(
         total,
         ...(query.group ? { groups } : {}),
       };
+      if (query.totals?.length && !query.deleted && !query.tree)
+        try {
+          await addTotals(service, ctx, object, query, out);
+        } catch (e) {
+          if (!(e instanceof DataError) || e.code !== 'DA016') throw e;
+          const { target, code, detail: message, hint } = e;
+          delete out.totals;
+          out.totals_problem = { target, code, message, hint };
+        }
       if (!query.tree) return out;
       const up = ident(query.tree.field);
       const below = await db.query<{ id: string; n: number }>(
@@ -2223,6 +2244,7 @@ export function createRecordService(
       // Only the record that counts, unless the question is about the others (D-250).
       if (amends(o) && !named.includes('replaced_by'))
         where.push(sql`${col('replaced_by')} IS NULL`);
+      if (query.assignedToMe) where.push(assignedTo(ctx, object, col('id')));
       for (const c of query.where ?? []) {
         if (c.op === 'search') {
           const own = searchable(def, c);
@@ -2302,6 +2324,10 @@ export function createRecordService(
           o.def.timezone,
         );
       });
+      if (query.only && keys[0]) {
+        const some = sql`${keys[0]} = ANY(${query.only.filter((k) => k !== null)}::text[])`;
+        where.push(query.only.includes(null) ? sql`(${some} OR ${keys[0]} IS NULL)` : some);
+      }
       const near = childTable
         ? sql`${ref(childTable)} sd_c JOIN ${ref(o.table)} sd_p ON sd_c.parent_id = sd_p.id`
         : P
@@ -2373,6 +2399,43 @@ export function createRecordService(
       }));
     },
   };
+  return service;
+}
+
+/** Adds the sums of a list to its page: the same sums as those of a report over these records. */
+async function addTotals(
+  service: Pick<RecordService, 'aggregate'>,
+  ctx: Ctx,
+  object: string,
+  query: ListQuery,
+  out: ListResult,
+): Promise<void> {
+  const fields = query.totals!;
+  const ask = {
+    where: [
+      ...Object.entries(query.filter ?? {}).map(([field, v]): Condition =>
+        v === null ? { field, op: 'null', value: true } : { field, op: 'eq', value: v },
+      ),
+      ...(query.where ?? []),
+    ],
+    ...(query.assignedToMe ? { assignedToMe: true } : {}),
+    measures: fields.map((field) => ({ fn: 'sum' as const, field })),
+  };
+  const named = (values: readonly (string | number | null)[] = []): Totals =>
+    Object.fromEntries(fields.map((f, i) => [f, (values[i] as string | null | undefined) ?? null]));
+  // One after the other: a list shall not take more connections because it has a foot.
+  const [all] = await service.aggregate(ctx, object, ask);
+  out.totals = named(all?.values);
+  if (!query.group || !out.groups?.length) return;
+  const { field, by } = query.group;
+  const sums = await service.aggregate(ctx, object, {
+    ...ask,
+    group: by ? { field, by } : { field },
+    only: out.groups.map((g) => g.key),
+    limit: out.groups.length,
+  });
+  const of = new Map(sums.map((r) => [r.key, r.values]));
+  for (const g of out.groups) g.totals = named(of.get(g.key));
 }
 
 /** What a list in groups adds to its rows. */

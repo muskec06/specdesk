@@ -37,7 +37,16 @@ export interface ListPage {
   /** Rows of a tree that stand under themselves. */
   loops?: string[];
   /** The groups the rows stand in (`_group`): all records of each, and where this page begins. */
-  groups?: { key: string | null; count: number; at: number; rows: number }[];
+  groups?: {
+    key: string | null;
+    count: number;
+    at: number;
+    rows: number;
+    totals?: Record<string, string | null>;
+  }[];
+  /** What `_totals` adds up to over all matching records, or why it does not. */
+  totals?: Record<string, string | null>;
+  totals_problem?: ApiIssue;
 }
 
 /** One error of the API error body (D-032). */

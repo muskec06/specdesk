@@ -44,6 +44,7 @@ row: [3] Latest orders
 | PO-2027-00002 | Rijnmond Metals   | Jan 3, 2027  | Jan 16, 2027  | 1/5 Draft |   €769.50 |
 | PO-2027-00005 | Safeline Workwear | Jan 2, 2027  | Feb 9, 2027   | 1/5 Draft |   €204.00 |
 | PO-2027-00004 | Safeline Workwear | Dec 16, 2026 | Jan 17, 2027  | 1/5 Draft | €1,843.20 |
+| Total         |                   |              |               |           | €3,954.30 |
 actions: new
 selection: delete, set supplier|request|order_date|delivery_date
 === tab: Suppliers ===
