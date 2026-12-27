@@ -73,3 +73,11 @@
 - Run: `npx vitest run packages/ui/src/node/report-year.test.ts`
 - Decision: D-297 (three columns for `before`; the report covers this year up to today or the stretch in its filter).
 - Open: on a phone the three columns scroll sideways; studio bundle 99.1 of 100 KB, so 06 has to save some or split it.
+
+### faz-30/06a — done (aded376)
+
+- What: `marks: {danger, warning, success, bar}` on a measure; spec `marks.ts` (`parseLimit`, `markOf`, `limitClash`, `MARK_SIGNS`), VW019; ui `rows[].marks` and `columns[].bar` in `model/report.ts`, `Marked` in `app/report.tsx`, `signedCells` for text and email; Excel writer `MarkedValue`, `SheetColumn.marks|bar`; `app/report-editor.tsx` loads apart, with `MarksEditor`.
+- For the next step: lists need `marks` on the view, `Cell.mark`, the `Marked` component and `MarksEditor` moved to files of their own, and `exportXlsx` in core `export.ts` to pass `MarkedValue`.
+- Run: `npx vitest run packages/ui/src/node/marks.test.ts packages/spec/src/marks.test.ts`
+- Decision: D-298; the step was split, lists are 06b.
+- Open: marks of a measure with `before` look at the value, not at the change.

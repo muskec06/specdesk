@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 01-spec-from-a-database
-**Report counter:** 0 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02-its-rows
+**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-30-faz-sonu.md](reports/2026-12-27-faz-30-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
 
@@ -49,7 +49,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 
 | Step | Status | Commit |
 | --- | --- | --- |
-| [01-spec-from-a-database](steps/faz-31/01-spec-from-a-database.md) | pending | |
+| [01-spec-from-a-database](steps/faz-31/01-spec-from-a-database.md) | done | 981a3d7 |
 | [02-its-rows](steps/faz-31/02-its-rows.md) | pending | |
 | [03-editing-in-the-list](steps/faz-31/03-editing-in-the-list.md) | pending | |
 | [04-totals-under-a-list](steps/faz-31/04-totals-under-a-list.md) | pending | |
@@ -60,6 +60,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-31/01 — done (981a3d7)
+
+- What: `specdesk scaffold app|object --from-db <address|VARIABLE> [--schema] [--tables] [--dry-run]`; `readCatalogue` (core data/catalogue.ts), `objectsOf` (data/from-tables.ts: names, types, options, limits, rows of a record), `readSource` (db/read-only.ts: one read-only transaction, never tells the address), cli scaffold-db.ts.
+- For the next step: `SourceField.column` and `SourceObject.table` say where a field comes from; sample database in packages/cli/fixtures/old-shop.sql (12 tables).
+- Run: `npx vitest run packages/cli/src/scaffold-db.test.ts packages/core/src/data/from-tables.test.ts`
+- Decision: D-302.
+- Open: `created_at` of old rows is not taken over; views are not read; agents have no tool for it. `copies.test.ts` was not in the nightly on PostgreSQL as 29/05 said; it is now.
 
 ### faz-30/07 — done (c6bf779)
 
@@ -76,14 +84,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/ui/src/node/list-marks.test.ts packages/core/src/data/export-marks.test.ts`
 - Decision: D-299.
 - Open: a limit is a fixed number, to compare two fields mark a computed one; a bar compares the rows of one page; `specdesk data export` has no option for the view.
-
-### faz-30/06a — done (aded376)
-
-- What: `marks: {danger, warning, success, bar}` on a measure; spec `marks.ts` (`parseLimit`, `markOf`, `limitClash`, `MARK_SIGNS`), VW019; ui `rows[].marks` and `columns[].bar` in `model/report.ts`, `Marked` in `app/report.tsx`, `signedCells` for text and email; Excel writer `MarkedValue`, `SheetColumn.marks|bar`; `app/report-editor.tsx` loads apart, with `MarksEditor`.
-- For the next step: lists need `marks` on the view, `Cell.mark`, the `Marked` component and `MarksEditor` moved to files of their own, and `exportXlsx` in core `export.ts` to pass `MarkedValue`.
-- Run: `npx vitest run packages/ui/src/node/marks.test.ts packages/spec/src/marks.test.ts`
-- Decision: D-298; the step was split, lists are 06b.
-- Open: marks of a measure with `before` look at the value, not at the change.
 
 ## Tried and dropped
 - (none)
