@@ -644,7 +644,7 @@ Stored in `sd_core.meta` (`platform_schema`); a newer specdesk upgrades older da
 | 29 | 0.3.0 (Phase 26) | files with everything of an organisation |
 | 30 | 0.3.0 (Phase 27) | index for the newest activity of an object |
 | 31 | 0.3.0 (Phase 28) | emails that go by themselves |
-| 32 | numbers past their limit (faz-31/07a) |
+| 32 | 0.3.0 (Phase 31) | numbers past their limit |
 
 ## 0.1.0 — 2026-12-15
 
