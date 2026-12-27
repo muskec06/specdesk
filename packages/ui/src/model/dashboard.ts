@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { measureText } from './measure-label.js';
 import {
+  allBlocks,
   can,
   type ObjectDef,
   type Block,
@@ -34,6 +35,16 @@ import {
   type PageFilterModel,
   type Period,
 } from './page-filters.js';
+import {
+  pickBase,
+  pickHref,
+  pickOf,
+  pickText,
+  pickable,
+  showsPick,
+  type ChartPart,
+  type PickModel,
+} from './picks.js';
 import { addPeriods, periodRange, periodStart } from './periods.js';
 import {
   SourceError,
@@ -119,6 +130,12 @@ export interface ChartModel {
   points: ChartPoint[];
   /** Donut of a count or a sum: all parts together. */
   total?: string;
+  /** The records of all parts. */
+  href?: string;
+  /** A click on a part narrows the page: how the address calls these parts (`pickValue`). */
+  picks?: string;
+  /** The key of the chosen part; undefined when none is. */
+  picked?: string | null;
 }
 
 export interface ListBlockModel {
@@ -304,6 +321,10 @@ export interface DashboardModel {
   actions: { label: string; href: string }[];
   /** The choices at the top, as they stand now. */
   filters?: PageFilterModel[];
+  /** Some chart's parts can be chosen. */
+  picks?: true;
+  /** The part of a chart the page is narrowed to. */
+  pick?: PickModel;
   blocks: BlockModel[];
 }
 
@@ -446,6 +467,8 @@ async function chart(
   model: SpecModel,
   b: Extract<Block, { kind: 'chart' }>,
   o: ViewOptions,
+  page: PageDef,
+  pick: ChartPart | undefined,
 ): Promise<ChartModel> {
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);
@@ -493,6 +516,9 @@ async function chart(
           ),
         }
       : {}),
+    href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
+    ...(pickable(page, b) ? { picks: pickBase(b) } : {}),
+    ...(pick && showsPick(b, pick) ? { picked: pick.key } : {}),
     points: rows.map((r) => {
       const v = r.values[0] ?? null;
       return {
@@ -936,9 +962,11 @@ export async function loadDashboard(
   query = '',
 ): Promise<DashboardModel> {
   const filters = pageFilters(model, page, query, o);
+  const pick = pickOf(model, page, query, o);
+  const picked = pick && { pick, text: await pickText(source, model, pick, o) };
   const readable = (object: string) => can(objectDef(model, object), o.roles, 'read');
   const one = async (block: Block): Promise<BlockModel | undefined> => {
-    const { b, period, unfollowed } = followedBlock(model, page, filters, block, o);
+    const { b, period, unfollowed } = followedBlock(model, page, filters, block, o, picked);
     const m = await draw(b, period);
     return m && unfollowed.length ? { ...m, unfollowed } : m;
   };
@@ -980,7 +1008,7 @@ export async function loadDashboard(
     if (b.kind === 'component') {
       try {
         return await componentBlock(source, model, b, o, readable, (object) =>
-          followFilters(model, page, filters, object, o),
+          followFilters(model, page, filters, object, o, undefined, picked),
         );
       } catch (e) {
         const title = b.label ? label(b.label, o.lang) : b.name;
@@ -1007,7 +1035,7 @@ export async function loadDashboard(
       : label(objectDef(model, b.object).label, o.lang);
     try {
       if (b.kind === 'kpi') return await kpi(source, model, b, o, period);
-      if (b.kind === 'chart') return await chart(source, model, b, o);
+      if (b.kind === 'chart') return await chart(source, model, b, o, page, pick);
       if (b.kind === 'timeline') return await timeline(source, model, b, o, title);
       if (b.kind === 'activity') return await activity(source, model, b, o, title);
       if (b.kind === 'progress') return await progress(source, model, b, o, title);
@@ -1057,6 +1085,22 @@ export async function loadDashboard(
       .filter((l) => linkAllowed(model, l.to, o.roles))
       .map((l) => ({ label: label(l.label, o.lang), href: l.to })),
     ...(shownFilters.length ? { filters: shownFilters } : {}),
+    ...(allBlocks(page.blocks).some((b) => b.kind === 'chart' && pickable(page, b))
+      ? { picks: true as const }
+      : {}),
+    ...(picked
+      ? {
+          pick: {
+            text: picked.text,
+            href: pickHref(
+              model,
+              picked.pick,
+              followFilters(model, page, filters, picked.pick.object, o).filter,
+              o,
+            ),
+          },
+        }
+      : {}),
     blocks,
   };
 }

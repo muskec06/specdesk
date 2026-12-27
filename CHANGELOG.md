@@ -37,6 +37,8 @@ Phase 30 (living dashboards):
   period, an option or a record at the top, and all blocks below follow, with the lists they open. The choice stands in
   the address, so a page can be sent with it. A block that cannot follow says so; `check` finds a filter nothing follows
   (VW018). `render --text` takes the choice in the route.
+- A click on a bar, a point or a part of a ring narrows the other blocks of the page, a second click takes it back; by
+  keyboard and on a phone too. The choice stands in the address. Every chart now has a link to its records.
 - The studio makes the filters of a page: it offers those the blocks make possible, with the right field for each object.
 - Fixed: text typed in a box of the studio was lost when the file was read again before the box was left. The box now
   stays as it is until then. A key made and moved in the same unsaved draft no longer fails the check.

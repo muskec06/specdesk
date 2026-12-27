@@ -45,6 +45,8 @@ import {
   loadTree,
   loadPrintView,
   loadDashboard,
+  PICK,
+  pickOf,
   pageFilters,
   loadInbox,
   integrationsView,
@@ -451,6 +453,14 @@ export async function renderCommand(
       }
       const known = pageFilters(model, page, asked.toString(), o);
       for (const [name, value] of asked) {
+        if (name === PICK) {
+          if (!pickOf(model, page, asked.toString(), o))
+            return usage(
+              `'${value}' is no part of a chart of /p/${page.name}`,
+              'the text of the page says under each chart what ?_pick= takes',
+            );
+          continue;
+        }
         const f = known.find((x) => x.name === name);
         const on = `/p/${page.name}`;
         if (!f)

@@ -6,6 +6,7 @@
  * Screenshots go to smoke-out/. Needs `pnpm -s build` and the UI build (build:app) first.
  * Usage: node scripts/ui-smoke.mjs [port]
  */
+import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { URL } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
@@ -211,6 +212,18 @@ try {
   await page.getByRole('link', { name: /^Order value/ }).click();
   await page.getByText(`Supplier is ${chosen}`).waitFor();
   step('one choice for a whole page');
+  await page.goto(`${base}/p/overview`);
+  const part = page.getByRole('region', { name: 'Orders per month' }).getByRole('button').first();
+  await part.waitFor();
+  const before = (await part.boundingBox()).y;
+  await part.click();
+  await page.getByRole('status').filter({ hasText: 'Order date:' }).waitFor();
+  await page.locator('[data-part][aria-pressed="true"]').waitFor();
+  // Else the second click would hit something else.
+  assert.equal((await part.boundingBox()).y, before, 'the chart moved under the pointer');
+  await part.click();
+  await page.getByText('Choose a part of a chart').waitFor();
+  step('a click in a chart');
   await page.goto(`${base}/`);
   await page.getByRole('heading', { name: 'Purchasing' }).waitFor();
   await page.screenshot({ path: `${out}/6-home-page.png`, fullPage: true });

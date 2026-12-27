@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { PageDef } from '@specdesk/spec/browser';
 import { useQuery } from '@tanstack/react-query';
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useContext, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { cn } from '../cn.js';
 import { ErrorState, LoadingRows } from '../components/feedback.js';
@@ -16,6 +16,7 @@ import {
   type SectionModel,
   type TabsModel,
 } from '../model/dashboard.js';
+import { choosePick, PICK, pickValue } from '../model/picks.js';
 import { Chart, Trend } from './charts.js';
 import { ActivityItem } from './activity.js';
 import { CellText } from './cell-text.js';
@@ -24,7 +25,7 @@ import { usePhone } from './phone.js';
 import { RecordCards } from './record-cards.js';
 import { ComponentBlock } from './component-block.js';
 import { Markdown } from './markdown.js';
-import { PageFilters } from './page-filters.js';
+import { PageFilters, PickLine } from './page-filters.js';
 import { RecordBlock } from './record-block.js';
 import { sayErrorLine, sayProblems } from '../model/say-error.js';
 
@@ -34,6 +35,9 @@ const GRID_LG = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3', 'lg:g
 const SPAN_MD = ['', 'md:col-span-1', 'md:col-span-2'];
 const SPAN_LG = ['', 'lg:col-span-1', 'lg:col-span-2', 'lg:col-span-3', 'lg:col-span-4'];
 const CARD = 'sd-card p-4';
+
+/** Chooses a part of a chart for the page (faz-30/03); none where blocks stand without a page. */
+const PickContext = createContext<((value: string) => void) | undefined>(undefined);
 
 /** A grid of `columns` on wide screens; each cell takes its span. */
 export function Grid({ columns, blocks }: { columns: number; blocks: BlockModel[] }) {
@@ -278,6 +282,7 @@ function Note({ text }: { text: string | undefined }) {
 function BlockView({ b }: { b: BlockModel }) {
   const { model, lang } = useApp();
   const phone = usePhone();
+  const pick = useContext(PickContext);
   const card = 'card' in b && b.card === false ? '' : CARD;
   switch (b.kind) {
     case 'text':
@@ -312,8 +317,26 @@ function BlockView({ b }: { b: BlockModel }) {
     case 'chart':
       return (
         <section className={card} aria-label={b.label}>
-          <h2 className="mb-2 text-sm font-semibold">{b.label}</h2>
-          <Chart c={b} lang={lang} />
+          <header className="mb-2 flex items-center touch:min-h-11">
+            <h2 className="flex-1 text-sm font-semibold">{b.label}</h2>
+            {b.href ? (
+              <Link
+                to={b.href}
+                className="sd-tap text-xs text-muted hover:text-text hover:underline"
+              >
+                {t('dash.open', lang)}
+              </Link>
+            ) : null}
+          </header>
+          <Chart
+            c={b}
+            lang={lang}
+            onPick={
+              pick && b.picks !== undefined
+                ? (key) => pick(b.picked === key ? '' : pickValue(b.picks!, key))
+                : undefined
+            }
+          />
           <Note text={b.note} />
         </section>
       );
@@ -594,8 +617,10 @@ export function DashboardPage({ page }: { page: PageDef }) {
   // The choices of the page's filters: a sent or saved address has them (faz-30/02a).
   const query = useLocation().search;
   const o = { lang, roles: me.roles, userId: me.user.id };
+  const asked = page.filters || new URLSearchParams(query).has(PICK) ? query : '';
+  const pick = (value: string) => void navigate({ search: choosePick(query, value) });
   const q = useQuery({
-    queryKey: ['page', page.name, lang, me.roles.join(','), page.filters ? query : ''],
+    queryKey: ['page', page.name, lang, me.roles.join(','), asked],
     queryFn: () => loadDashboard(source, model, page, o, query),
     // Another choice changes the numbers in place, without an empty page in between.
     placeholderData: (before) => before,
@@ -620,11 +645,14 @@ export function DashboardPage({ page }: { page: PageDef }) {
           onChange={(search) => void navigate({ search })}
         />
       ) : null}
+      {q.data.picks ? <PickLine pick={q.data.pick} onClear={() => pick('')} /> : null}
       <div
         aria-busy={q.isPlaceholderData || undefined}
         className={cn('transition-opacity', q.isPlaceholderData && 'opacity-60')}
       >
-        <Grid columns={q.data.columns} blocks={q.data.blocks} />
+        <PickContext value={pick}>
+          <Grid columns={q.data.columns} blocks={q.data.blocks} />
+        </PickContext>
       </div>
     </section>
   );

@@ -1,0 +1,64 @@
+[page overview] Overview
+Orders, requests and suppliers at a glance
+band
+actions: New request /purchase_request/new · New order /purchase_order/new · Order schedule /purchase_order/views/schedule · Activity /p/activity · Catalog /p/catalog
+filters: Period: All (?period=) · Supplier: All (?supplier=)
+narrowed to Status: Draft (/purchase_order?status=draft&replaced_by[null]=true)
+grid: 3 columns
+row: [1] Orders in the period · [1] Order value · [1] Requests to approve
+# Orders in the period: 4 (this month; previous 1, +300%)
+trend: 0 0 0 0 0 0 1 4
+# Order value: €3,954.30
+# Requests to approve: 0
+(not filtered by Status: Draft)
+row: [3] section Trends
+== Trends (3 columns) ==
+Purchase orders by status and by month
+row: [2] Orders per month · [1] Orders by status
+## Orders per month (line, Count)
+| Order date | Count |
+| Dec 2026   |     1 |
+| Jan 2027   |     4 |
+narrows the page: ?_pick=purchase_order.order_date@month:2026-12-01|2027-01-01
+## Orders by status (donut, Count)
+| Status  | Count |
+| * Draft |     5 |
+narrows the page: ?_pick=purchase_order.status:draft
+== end ==
+row: [3] tabs
+tabs: Waiting for approval | Open orders | Suppliers
+=== tab: Waiting for approval ===
+row: [3] Requests to approve
+## Requests to approve
+[list purchase_request] 0 of 0 · filter status=submitted
+(no rows)
+actions: new
+(not filtered by Status: Draft)
+=== tab: Open orders ===
+row: [3] Latest orders
+## Latest orders
+[list purchase_order] 5 of 5 · sort -order_date,record_name · filter status[ne]=cancelled&status=draft&replaced_by[null]=true
+| Number        | Supplier          | Order date   | Delivery date | Status    |     Total |
+| PO-2027-00001 | Rijnmond Metals   | Jan 15, 2027 |               | 1/5 Draft |   €453.60 |
+| PO-2027-00003 | Safeline Workwear | Jan 15, 2027 | Jan 23, 2027  | 1/5 Draft |   €684.00 |
+| PO-2027-00002 | Rijnmond Metals   | Jan 3, 2027  | Jan 16, 2027  | 1/5 Draft |   €769.50 |
+| PO-2027-00005 | Safeline Workwear | Jan 2, 2027  | Feb 9, 2027   | 1/5 Draft |   €204.00 |
+| PO-2027-00004 | Safeline Workwear | Dec 16, 2026 | Jan 17, 2027  | 1/5 Draft | €1,843.20 |
+actions: new
+selection: delete, set supplier|request|order_date|delivery_date
+=== tab: Suppliers ===
+row: [1] Active suppliers · [2] Active suppliers
+# Active suppliers: 5
+(not filtered by Status: Draft)
+## Active suppliers
+[list supplier] 5 of 5 · filter active=true
+| Number    | Name                    | Tax ID         | Email               | Phone            | Website                        | Payment terms (days) |
+| SUP-00005 | Voltara Electrics       | NL8012345601 2 | fjord5@example.com  | +90 555 000 1004 |                                |                   30 |
+| SUP-00004 | Safeline Workwear       |                |                     | +90 555 000 1003 | https://example.com/supplier/4 |                   14 |
+| SUP-00003 | Baltic Paper Co.        | DE129273398    | alpha3@example.com  |                  | https://example.com/supplier/3 |                   60 |
+| SUP-00002 | Rijnmond Metals         | PL5261040828   | harbor2@example.com |                  |                                |                   45 |
+| SUP-00001 | Northwind Office Supply | NL8012345601   | bravo1@example.com  | +90 555 000 1000 | https://example.com/supplier/1 |                   30 |
+actions: new
+selection: set active
+(not filtered by Status: Draft)
+=== end tabs ===

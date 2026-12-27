@@ -48,3 +48,21 @@ export function periodRange(
   };
   return `${date}[gte]=${iso(from)}&${date}[lt]=${iso(addPeriods(from, unit, n))}`;
 }
+
+/** List query of one group key: equality, a date range, or "no value". */
+export function groupFilter(
+  field: { name: string; type: string },
+  by: DateUnit | undefined,
+  key: string | null,
+  zone?: string,
+): string {
+  if (key === null) return `${field.name}[null]=true`;
+  if (!by) return `${field.name}=${encodeURIComponent(key)}`;
+  const start = new Date(`${key}T00:00:00Z`);
+  const end = addPeriods(start, by, 1);
+  const iso = (d: Date) => {
+    const day = d.toISOString().slice(0, 10);
+    return field.type === 'datetime' ? dayStart(day, zone).toISOString() : day;
+  };
+  return `${field.name}[gte]=${iso(start)}&${field.name}[lt]=${iso(end)}`;
+}

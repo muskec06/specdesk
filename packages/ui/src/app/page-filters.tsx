@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { PageDef } from '@specdesk/spec/browser';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { cn } from '../cn.js';
 import { Button } from '../components/button.js';
 import { Input, NativeSelect } from '../components/fields.js';
 import { t } from '../i18n.js';
@@ -11,6 +13,7 @@ import {
   resetFilters,
   type PageFilterModel,
 } from '../model/page-filters.js';
+import type { PickModel } from '../model/picks.js';
 import { useApp } from './context.js';
 import { LinkPicker, type Picked } from './link-picker.js';
 
@@ -154,5 +157,43 @@ function Days({
         onChange={(e) => setDays([from, e.target.value])}
       />
     </>
+  );
+}
+
+/**
+ * What part of a chart the page is narrowed to (faz-30/03). It is there before anything is chosen,
+ * so that a choice does not move the chart from under the pointer, and stays in sight below.
+ */
+export function PickLine({ pick, onClear }: { pick: PickModel | undefined; onClear: () => void }) {
+  const { lang } = useApp();
+  return (
+    <div
+      className={cn(
+        '-my-2 flex min-h-9 items-center gap-x-3 text-sm touch:min-h-11',
+        pick && 'sticky top-2 z-10 rounded-sd bg-accent-soft px-3',
+      )}
+    >
+      <span role="status" className={pick ? 'truncate font-medium' : 'text-xs text-muted'}>
+        {pick ? (
+          <>
+            {/* A phone has room for the part alone. */}
+            <span className="max-sm:sr-only">{t('pick.chosen', lang)} </span>
+            {pick.text}
+          </>
+        ) : (
+          t('pick.hint', lang)
+        )}
+      </span>
+      {pick ? (
+        <>
+          <Link to={pick.href} className="sd-tap shrink-0 text-xs text-accent hover:underline">
+            {t('dash.open', lang)}
+          </Link>
+          <Button size="sm" variant="ghost" className="ml-auto shrink-0" onClick={onClear}>
+            {t('pick.clear', lang)}
+          </Button>
+        </>
+      ) : null}
+    </div>
   );
 }

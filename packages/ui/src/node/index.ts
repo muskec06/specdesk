@@ -19,6 +19,7 @@ export {
   type KpiModel,
 } from '../model/dashboard.js';
 export { pageFilters } from '../model/page-filters.js';
+export { PICK, pickOf } from '../model/picks.js';
 export { MAIL_ROWS, reportMail } from '../text/report-mail.js';
 export { reportSheet } from '../text/report-sheet.js';
 export { loadGanttView, type GanttViewModel } from '../model/gantt.js';

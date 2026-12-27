@@ -23,6 +23,7 @@ import {
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
 import { dynamicText } from './filters.js';
 import { formatValue } from './format.js';
+import { PICK, pickFilter, showsPick, tiedField, type ChartPart } from './picks.js';
 import { addPeriods, periodRange, periodStart } from './periods.js';
 import { fieldOf, inZone, objectDef, type ViewOptions } from './views.js';
 
@@ -165,8 +166,11 @@ export function pageFilters(
 export function chooseFilter(page: PageDef, query: string, name: string, value: string): string {
   const q = new URLSearchParams(query);
   // What the default says anyway stays out of the address.
-  if (value === (page.filters?.find((f) => f.name === name)?.default ?? '')) q.delete(name);
+  const filter = page.filters?.find((f) => f.name === name);
+  if (value === (filter?.default ?? '')) q.delete(name);
   else q.set(name, value);
+  // A month picked in a chart is of the period before.
+  if (filter?.kind === 'period' && q.get(PICK)?.includes('@')) q.delete(PICK);
   return q.toString();
 }
 
@@ -177,6 +181,11 @@ export function resetFilters(page: PageDef, query: string): string {
   return q.toString();
 }
 
+export interface Picked {
+  pick: ChartPart;
+  text: string;
+}
+
 /** What the chosen filters add to a block over `object` (`own`: the date it counts by). */
 export function followFilters(
   model: SpecModel,
@@ -185,8 +194,18 @@ export function followFilters(
   object: string | undefined,
   o: ViewOptions,
   own?: string,
+  /** The chosen part of a chart, and what it is called. */
+  picked?: Picked,
 ): Following {
   const out: Following = { filter: '', unfollowed: [] };
+  if (picked) {
+    const { pick, text } = picked;
+    const field = tiedField(page, { object: pick.object, field: pick.field.name }, object);
+    if (!field) out.unfollowed.push(text);
+    else if (field === own && pick.by && pick.key)
+      out.period = { unit: pick.by, n: 1, start: new Date(`${pick.key}T00:00:00Z`), label: text };
+    else out.filter = pickFilter(model, pick, object!, field, o);
+  }
   for (const c of chosen) {
     if (!c.value) continue;
     const field = object && page.filters?.find((f) => f.name === c.name)?.on[object];
@@ -196,7 +215,8 @@ export function followFilters(
     }
     const period = c.kind === 'period' ? periodOf(c.value, model, o) : undefined;
     if (!period) out.filter = both(out.filter, `${field}=${encodeURIComponent(c.value)}`);
-    else if (field === own && !out.period) out.period = period;
+    // A part of a chart is inside the period of the page.
+    else if (field === own) out.period ??= period;
     else {
       const zone = inZone(model, o).timeZone;
       const { unit, start, n } = period;
@@ -214,6 +234,7 @@ export function followedBlock<B extends Block>(
   chosen: readonly PageFilterModel[],
   b: B,
   o: ViewOptions,
+  picked?: Picked,
 ): { b: B; period?: Period; unfollowed: string[] } {
   // Texts and links show no records, a form asks for a new one: nothing to narrow, nothing to say.
   if (!('object' in b) || b.object === undefined || (b.kind === 'record' && b.form))
@@ -229,6 +250,7 @@ export function followedBlock<B extends Block>(
     filteredObject(b),
     o,
     own,
+    picked && !showsPick(b, picked.pick) ? picked : undefined,
   );
   const next: Record<string, unknown> = { ...b };
   if (filter) {

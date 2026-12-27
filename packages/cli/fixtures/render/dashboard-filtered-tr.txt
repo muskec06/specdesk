@@ -16,9 +16,11 @@ row: [2] Aylık siparişler · [1] Duruma göre siparişler
 ## Aylık siparişler (line, Adet)
 | Sipariş tarihi | Adet |
 | Oca 2027       |    4 |
+narrows the page: ?_pick=purchase_order.order_date@month:2027-01-01
 ## Duruma göre siparişler (donut, Adet)
 | Durum  | Adet |
 | Taslak |    4 |
+narrows the page: ?_pick=purchase_order.status:draft
 == end ==
 row: [3] tabs
 tabs: Onay bekleyenler | Açık siparişler | Tedarikçiler

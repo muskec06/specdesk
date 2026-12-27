@@ -17,9 +17,11 @@ row: [2] Orders per month · [1] Orders by status
 | Order date | Count |
 | Dec 2026   |     1 |
 | Jan 2027   |     4 |
+narrows the page: ?_pick=purchase_order.order_date@month:2026-12-01|2027-01-01
 ## Orders by status (donut, Count)
 | Status | Count |
 | Draft  |     5 |
+narrows the page: ?_pick=purchase_order.status:draft
 == end ==
 row: [3] tabs
 tabs: Waiting for approval | Open orders | Suppliers

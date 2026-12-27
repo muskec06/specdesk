@@ -346,6 +346,7 @@ export function renderDashboard(vm: DashboardModel): string {
     lines.push(
       `filters: ${vm.filters.map((f) => `${f.label}: ${f.text} (?${f.name}=${f.value})`).join(' · ')}`,
     );
+  if (vm.pick) lines.push(`narrowed to ${vm.pick.text} (${vm.pick.href})`);
   lines.push(`grid: ${vm.columns} columns`);
   dashboardGrid(lines, vm.blocks, vm.columns);
   return lines.join('\n');
@@ -386,9 +387,16 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
               { field: 'key', label: b.groupLabel, type: 'text', align: 'left' },
               { field: 'value', label: b.measureLabel, type: 'decimal', align: 'right' },
             ],
-            b.points.map((p) => [p.label, p.text]),
+            b.points.map((p) => [b.picked === p.key ? `* ${p.label}` : p.label, p.text]),
           ),
         );
+      if (b.picks && b.points.length) {
+        // Ids say nothing to a reader; other values are what the route takes.
+        const keys = b.points.flatMap((p) => (p.key === null ? [] : [p.key]));
+        const ids = keys.some((k) => /^[0-9a-f]{8}-/.test(k));
+        const some = keys.length > 8 ? [...keys.slice(0, 8), '…'] : keys;
+        lines.push(`narrows the page: ?_pick=${b.picks}:${ids ? '<id>' : some.join('|')}`);
+      }
       break;
     case 'list':
       lines.push(`## ${b.label}`, renderList(b.list));

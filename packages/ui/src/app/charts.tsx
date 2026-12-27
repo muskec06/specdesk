@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
 import { cn } from '../cn.js';
 import { t, type Lang } from '../i18n.js';
-import type { ChartModel } from '../model/dashboard.js';
+import type { ChartModel, ChartPoint } from '../model/dashboard.js';
 import type { StateTone } from '../model/workflow.js';
 
 /** Categorical series colors in fixed order (tokens.css `--sd-chart-N`); never cycled. */
@@ -32,6 +39,62 @@ export interface Tip {
   text: string;
 }
 type OnTip = (tip: Tip | null) => void;
+
+/** How the parts of a chart are chosen (faz-30/03): by pointer, or with arrows and Enter. */
+interface Parts {
+  /** Props of a part that takes the pointer and the keys; none where nothing can be chosen. */
+  button: (i: number) => object;
+  /** Props of a part for the pointer only. */
+  pointer: (i: number) => object;
+  /** Another part is chosen. */
+  pale: (p: ChartPoint) => boolean;
+}
+const PALE = 0.3;
+
+function useParts(c: ChartModel, onPick: ((key: string | null) => void) | undefined): Parts {
+  const chosen = c.picked === undefined ? -1 : c.points.findIndex((p) => p.key === c.picked);
+  // One stop for the Tab key; arrows go from part to part.
+  const [at, setAt] = useState<number>();
+  const stop = Math.min(at ?? Math.max(chosen, 0), c.points.length - 1);
+  const pale = (p: ChartPoint) => c.picked !== undefined && p.key !== c.picked;
+  if (!onPick) return { button: () => ({}), pointer: () => ({}), pale };
+  const pick = (i: number) => {
+    setAt(i);
+    onPick(c.points[i]!.key);
+  };
+  const pointer = (i: number) => ({
+    onClick: () => pick(i),
+    style: { cursor: 'pointer' },
+  });
+  const button = (i: number) => {
+    const p = c.points[i]!;
+    return {
+      ...pointer(i),
+      'data-part': i,
+      role: 'button',
+      tabIndex: i === stop ? 0 : -1,
+      'aria-pressed': i === chosen,
+      'aria-label': `${p.label}: ${p.text}`,
+      onKeyDown: (e: KeyboardEvent<Element>) => {
+        const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (e.key === 'Enter' || e.key === ' ') pick(i);
+        else if (by) {
+          const all = [
+            ...(e.currentTarget.closest('figure')?.querySelectorAll<HTMLElement>('[data-part]') ??
+              []),
+          ];
+          const next = all[(i + by + all.length) % all.length];
+          setAt(Number(next?.dataset['part'] ?? i));
+          next?.focus();
+        } else return;
+        e.preventDefault();
+      },
+    };
+  };
+  return { button, pointer, pale };
+}
+/** Where the keys are, on a part drawn in SVG. */
+const FOCUS = 'outline-none focus-visible:stroke-accent focus-visible:stroke-2';
 
 /** Width of the chart's box in CSS pixels, so 10px text stays 10px at every size (faz-12/05c). */
 function useWidth(): [RefObject<HTMLDivElement | null>, number] {
@@ -80,7 +143,7 @@ function DataTable({ c, lang }: { c: ChartModel; lang: Lang }) {
 }
 
 /** Bars from a shared baseline, one hue (one series); values above when they fit. */
-function Bars({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
+function Bars({ c, w, onTip, parts }: { c: ChartModel; w: number; onTip: OnTip; parts: Parts }) {
   const max = Math.max(...c.points.map((p) => p.value), 0) || 1;
   const n = c.points.length;
   const slot = (w - PAD.left - PAD.right) / n;
@@ -107,11 +170,18 @@ function Bars({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
               width={slot}
               height={base - PAD.top}
               fill="transparent"
+              className={FOCUS}
+              {...parts.button(i)}
               onPointerEnter={() =>
                 onTip({ x: x + bw / 2, y: base - h, text: `${p.label}: ${p.text}` })
               }
             />
-            <path d={roundTop(x, base - h, bw, h)} fill={ONE_SERIES} pointerEvents="none" />
+            <path
+              d={roundTop(x, base - h, bw, h)}
+              fill={ONE_SERIES}
+              opacity={parts.pale(p) ? PALE : 1}
+              pointerEvents="none"
+            />
             {slot >= 28 && h > 0 && (roomy || i === top) ? (
               <text
                 x={x + bw / 2}
@@ -149,7 +219,7 @@ function roundTop(x: number, y: number, w: number, h: number): string {
 }
 
 /** One 2px line with markers; first and last points labelled (D-059); a crosshair on hover. */
-function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
+function Line({ c, w, onTip, parts }: { c: ChartModel; w: number; onTip: OnTip; parts: Parts }) {
   const [at, setAt] = useState<number>();
   const max = Math.max(...c.points.map((p) => p.value), 0) || 1;
   const n = c.points.length;
@@ -191,6 +261,7 @@ function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
         fill="none"
         stroke={ONE_SERIES}
         strokeWidth={2}
+        opacity={c.picked === undefined ? 1 : PALE}
         strokeLinejoin="round"
         pointerEvents="none"
       />
@@ -203,6 +274,8 @@ function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
             width={n === 1 ? w : step}
             height={base - PAD.top}
             fill="transparent"
+            className={FOCUS}
+            {...parts.button(i)}
             onPointerEnter={() => {
               setAt(i);
               onTip({ x: x(i), y: y(p.value), text: `${p.label}: ${p.text}` });
@@ -211,8 +284,9 @@ function Line({ c, w, onTip }: { c: ChartModel; w: number; onTip: OnTip }) {
           <circle
             cx={x(i)}
             cy={y(p.value)}
-            r={at === i ? 5 : 4}
+            r={at === i || c.picked === p.key ? 5 : 4}
             fill={ONE_SERIES}
+            opacity={parts.pale(p) ? PALE : 1}
             className="stroke-surface"
             strokeWidth={2}
             pointerEvents="none"
@@ -261,7 +335,17 @@ const RING = 152;
 const RING_SMALL = 112;
 
 /** Donut of up to 8 groups; what they add up to stands in the middle. */
-function Donut({ c, size, onTip }: { c: ChartModel; size: number; onTip: OnTip }) {
+function Donut({
+  c,
+  size,
+  onTip,
+  parts,
+}: {
+  c: ChartModel;
+  size: number;
+  onTip: OnTip;
+  parts: Parts;
+}) {
   const total = c.points.reduce((a, p) => a + p.value, 0) || 1;
   const thick = size / 8;
   const r = size / 2 - thick;
@@ -286,6 +370,8 @@ function Donut({ c, size, onTip }: { c: ChartModel; size: number; onTip: OnTip }
               strokeWidth={thick}
               strokeDasharray={`${Math.max(0, part - gap)} ${len}`}
               strokeDashoffset={-at}
+              opacity={parts.pale(p) ? PALE : 1}
+              {...parts.pointer(i)}
               onPointerEnter={() =>
                 onTip({
                   x: mid + r * Math.sin(angle),
@@ -317,18 +403,47 @@ function Donut({ c, size, onTip }: { c: ChartModel; size: number; onTip: OnTip }
 }
 
 /** The donut's groups by name: beside it, or below it in a narrow card; names are never cut. */
-function Legend({ c }: { c: ChartModel }) {
+function Legend({ c, parts }: { c: ChartModel; parts?: Parts | undefined }) {
   const shown = c.points.slice(0, SERIES);
   const colors = partColors(shown);
   return (
-    <ul aria-hidden="true" className="flex max-w-72 min-w-32 flex-1 flex-col gap-1.5 text-xs">
-      {shown.map((p, i) => (
-        <li key={p.key ?? ''} className="flex items-baseline gap-1.5">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ background: colors[i] }} />
-          <span className="min-w-0 flex-1 break-words">{p.label}</span>
-          <span className="font-medium tabular-nums">{p.text}</span>
-        </li>
-      ))}
+    <ul
+      aria-hidden={parts ? undefined : true}
+      className={cn(
+        'flex max-w-72 min-w-32 flex-1 flex-col text-xs',
+        parts ? 'gap-0.5' : 'gap-1.5',
+      )}
+    >
+      {shown.map((p, i) => {
+        const row = (
+          <>
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+              style={{ background: colors[i], opacity: parts?.pale(p) ? PALE : 1 }}
+            />
+            <span className="min-w-0 flex-1 break-words">{p.label}</span>
+            <span className="font-medium tabular-nums">{p.text}</span>
+          </>
+        );
+        return (
+          <li key={p.key ?? ''} className={parts ? undefined : 'flex items-baseline gap-1.5'}>
+            {parts ? (
+              <button
+                type="button"
+                {...parts.button(i)}
+                className={cn(
+                  '-mx-1.5 flex w-[calc(100%+0.75rem)] items-baseline gap-1.5 rounded-sd-sm px-1.5 py-0.5 text-left hover:bg-surface-2 touch:py-2.5',
+                  c.picked === p.key && 'bg-accent-soft font-semibold',
+                )}
+              >
+                {row}
+              </button>
+            ) : (
+              row
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -350,10 +465,20 @@ export function Trend({ values }: { values: (number | null)[] }) {
 }
 
 /** A small SVG chart of one series (D-059); no chart library. */
-export function Chart({ c, lang }: { c: ChartModel; lang: Lang }) {
+export function Chart({
+  c,
+  lang,
+  onPick,
+}: {
+  c: ChartModel;
+  lang: Lang;
+  /** Makes the parts buttons that choose a group; the chosen one stays marked (`c.picked`). */
+  onPick?: ((key: string | null) => void) | undefined;
+}) {
   const id = useId();
   const [ref, w] = useWidth();
   const [tip, setTip] = useState<Tip | null>(null);
+  const parts = useParts(c, onPick);
   if (!c.points.length)
     return <p className="py-6 text-center text-sm text-muted">{t('dash.empty', lang)}</p>;
   const summary = c.points.map((p) => `${p.label} ${p.text}`).join(', ');
@@ -373,16 +498,17 @@ export function Chart({ c, lang }: { c: ChartModel; lang: Lang }) {
           width={box.w}
           height={box.h}
           className={cn('block shrink-0', !donut && 'w-full')}
-          role="img"
-          aria-label={`${c.label}: ${summary}`}
+          // The parts of a donut are chosen in its legend: the ring stays one picture.
+          role={onPick && !donut ? 'group' : 'img'}
+          aria-label={onPick && !donut ? c.label : `${c.label}: ${summary}`}
         >
           {donut ? (
-            <Donut c={c} size={ring} onTip={setTip} />
+            <Donut c={c} size={ring} onTip={setTip} parts={parts} />
           ) : (
-            <Marks c={c} w={w} onTip={setTip} />
+            <Marks c={c} w={w} onTip={setTip} parts={parts} />
           )}
         </svg>
-        {donut ? <Legend c={c} /> : null}
+        {donut ? <Legend c={c} parts={onPick && parts} /> : null}
         {tip ? (
           // Pointer users get the value at once; keyboard and screen readers have the table.
           <div

@@ -5,17 +5,16 @@ import {
   currentOnly,
   parseMeasure,
   parseSides,
-  type DateUnit,
   type Field,
   type ObjectDef,
   type ReportViewDef,
   type SpecModel,
-  dayStart,
   farField,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue, measured, percentText } from './format.js';
-import { addPeriods, COUNT_FIELD, type ChartModel } from './dashboard.js';
+import { groupFilter } from './periods.js';
+import { COUNT_FIELD, type ChartModel } from './dashboard.js';
 import { periodLabel } from './format.js';
 import type { DataSource } from './source.js';
 import {
@@ -70,24 +69,6 @@ export interface ReportSection {
   href?: string;
   /** Indexes into `rows`. */
   rows: number[];
-}
-
-/** List query of one group key: equality, a date range, or "no value". */
-export function groupFilter(
-  field: { name: string; type: string },
-  by: DateUnit | undefined,
-  key: string | null,
-  zone?: string,
-): string {
-  if (key === null) return `${field.name}[null]=true`;
-  if (!by) return `${field.name}=${encodeURIComponent(key)}`;
-  const start = new Date(`${key}T00:00:00Z`);
-  const end = addPeriods(start, by, 1);
-  const iso = (d: Date) => {
-    const day = d.toISOString().slice(0, 10);
-    return field.type === 'datetime' ? dayStart(day, zone).toISOString() : day;
-  };
-  return `${field.name}[gte]=${iso(start)}&${field.name}[lt]=${iso(end)}`;
 }
 
 /** The shown report as CSV for people: labels, formatted cells, the total row (UTF-8 BOM). */

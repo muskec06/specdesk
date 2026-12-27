@@ -190,6 +190,23 @@ component as a `widget`). See [App components](components.md).
 | VW016 | a record block has no way to pick the record, or two          |
 | SD010 | an unknown key, e.g. `grid:` instead of `columns:`            |
 
+## A click in a chart
+
+A click on a bar, a point or a part of a ring narrows the page to it; a second click takes it back. The chart keeps all its
+parts and marks the chosen one. A line above the blocks says what is chosen, opens its records and shows everything again.
+With the keyboard, Tab goes to the chart, the arrows from part to part, and Enter chooses.
+
+There is nothing to write for this. It works for a chart whose group another block can follow:
+
+- blocks over the same object follow by the same field;
+- blocks over another object follow where a [filter of the page](#filters) ties the two fields, as `period` above does
+  with `order_date` and `request_date`;
+- others say "Not filtered by …", and a chart grouped over a link (`supplier.country`) chooses nothing.
+
+The choice stands in the address, after `_pick`: `/p/overview?_pick=order.status:open`, a month as
+`?_pick=order.order_date@month:2026-05-01`, records without a value as `?_pick=order.status`. `render --text` takes the
+same and prints under each chart what it takes.
+
 ## Studio
 
 The studio page editor (**Pages → <page>**) edits the layout too:
