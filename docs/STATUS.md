@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02-its-rows
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 03-editing-in-the-list
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-30-faz-sonu.md](reports/2026-12-27-faz-30-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30
 
@@ -50,7 +50,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-spec-from-a-database](steps/faz-31/01-spec-from-a-database.md) | done | 981a3d7 |
-| [02-its-rows](steps/faz-31/02-its-rows.md) | pending | |
+| [02-its-rows](steps/faz-31/02-its-rows.md) | done | e09f726 |
 | [03-editing-in-the-list](steps/faz-31/03-editing-in-the-list.md) | pending | |
 | [04-totals-under-a-list](steps/faz-31/04-totals-under-a-list.md) | pending | |
 | [05-stricter-fields](steps/faz-31/05-stricter-fields.md) | pending | |
@@ -60,6 +60,15 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [09-phase-31-close](steps/faz-31/09-phase-31-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-31/02 — done (e09f726)
+
+- What there is: `data import <app> --from-db <url|VARIABLE> --user <email> [--schema] [--tables] [--map a=b,t.c=f] [--dry-run]` moves the rows of an old PostgreSQL database with their links; `core/src/data/move.ts` (`moveRows`, `movedId`, `formatMove`), `WriteOptions.moved` keeps the id and the workflow state.
+- For the next step: nothing of it is needed in the UI; an import entry per object stands in the list of imports.
+- Run: `npx vitest run packages/core/src/data/move.test.ts packages/cli/src/scaffold-db.test.ts` (the whole of it with SPECDESK_TEST_DATABASE_URL).
+- Measured: 101,677 rows on PostgreSQL 16 in 90 s with the same counts and sums, a second run 2 s and nothing written.
+- Decision: D-303 (ids computed from the old keys, nothing changed or brought back by a second run).
+- Open: rows that changed in the old database after the move are not updated; people of the old database are not matched to users; webhooks are queued for moved rows; records of an undone import stay in the trash, so they do not move again.
 
 ### faz-31/01 — done (981a3d7)
 
@@ -76,14 +85,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/evals -t living`
 - Decision: D-300 (bounds), D-301 (phase 31, steps in docs/steps/faz-31).
 - Open: `__proto__` as a name in a map of the spec is dropped without a word; the review did not check reports over child tables or currencies together with `columns`, nor real PostgreSQL; `render` shows an empty page once a database without rows is attached.
-
-### faz-30/06b — done (a774d3e)
-
-- What: `marks: {<number column>: {...}}` on a list view (`listMarks` in spec `views.ts`, taken out per role in `field-access.ts`); ui `model/marks.ts` (`marksFor`, `signed`), `Cell.mark`, `app/marked.tsx`, `app/marks-editor.tsx` (`MarksEditor`, `ListMarks`); Excel export with `?_view=<list view>`.
-- For the next step: the evals can use `purchase_order.list`, `spend_by_month` and `spend_this_year` as examples; security review: `_view` of an export, marks per role, page filters, cross tables.
-- Run: `npx vitest run packages/ui/src/node/list-marks.test.ts packages/core/src/data/export-marks.test.ts`
-- Decision: D-299.
-- Open: a limit is a fixed number, to compare two fields mark a computed one; a bar compares the rows of one page; `specdesk data export` has no option for the view.
 
 ## Tried and dropped
 - (none)

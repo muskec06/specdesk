@@ -81,3 +81,11 @@
 - Run: `npx vitest run packages/ui/src/node/marks.test.ts packages/spec/src/marks.test.ts`
 - Decision: D-298; the step was split, lists are 06b.
 - Open: marks of a measure with `before` look at the value, not at the change.
+
+### faz-30/06b — done (a774d3e)
+
+- What: `marks: {<number column>: {...}}` on a list view (`listMarks` in spec `views.ts`, taken out per role in `field-access.ts`); ui `model/marks.ts` (`marksFor`, `signed`), `Cell.mark`, `app/marked.tsx`, `app/marks-editor.tsx` (`MarksEditor`, `ListMarks`); Excel export with `?_view=<list view>`.
+- For the next step: the evals can use `purchase_order.list`, `spend_by_month` and `spend_this_year` as examples; security review: `_view` of an export, marks per role, page filters, cross tables.
+- Run: `npx vitest run packages/ui/src/node/list-marks.test.ts packages/core/src/data/export-marks.test.ts`
+- Decision: D-299.
+- Open: a limit is a fixed number, to compare two fields mark a computed one; a bar compares the rows of one page; `specdesk data export` has no option for the view.
