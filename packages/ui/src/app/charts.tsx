@@ -26,6 +26,8 @@ export const markColor = (m: { tone?: StateTone; color?: number }): string | und
       : seriesColor(m.color);
 /** One series says nothing by its color: it wears the app's accent. */
 const ONE_SERIES = 'var(--sd-accent)';
+/** The year before stands back; its dashes say so without color. */
+const YEAR_BEFORE = 'var(--sd-muted)';
 
 /** Default width before the box is measured (and in jsdom); charts draw at real pixels. */
 const W = 320;
@@ -74,7 +76,7 @@ function useParts(c: ChartModel, onPick: ((key: string | null) => void) | undefi
       role: 'button',
       tabIndex: i === stop ? 0 : -1,
       'aria-pressed': i === chosen,
-      'aria-label': `${p.label}: ${p.text}`,
+      'aria-label': says(p, c.lines),
       onKeyDown: (e: KeyboardEvent<Element>) => {
         const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
         if (e.key === 'Enter' || e.key === ' ') pick(i);
@@ -118,6 +120,42 @@ const fit = (s: string, chars: number) =>
   s.length > chars ? `${s.slice(0, Math.max(1, chars - 1))}…` : s;
 
 /** The chart's numbers as a table: always available, so nothing depends on color or hover. */
+/** Which line is which. */
+function Lines({ names }: { names: [string, string] }) {
+  return (
+    <p className="mt-1 flex flex-wrap gap-x-4 text-xs">
+      {names.map((name, i) => (
+        <span key={name} className="flex items-center gap-1.5">
+          <svg width="18" height="4" aria-hidden="true">
+            <line
+              x1="0"
+              x2="18"
+              y1="2"
+              y2="2"
+              strokeWidth="2"
+              stroke={i ? YEAR_BEFORE : ONE_SERIES}
+              strokeDasharray={i ? '5 4' : undefined}
+            />
+          </svg>
+          {name}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+const signed = (n: number | undefined) => (n === undefined ? '' : `${n > 0 ? '+' : ''}${n}%`);
+
+/** What a point says: its value, and with a year before that one and the change. */
+const says = (p: ChartPoint, lines?: [string, string]) =>
+  [
+    `${p.label}${p.later ? '' : `: ${p.text}`}`,
+    p.before && lines ? `${lines[1]}: ${p.before.text}` : '',
+    signed(p.before?.change),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 function DataTable({
   c,
   lang,
@@ -135,7 +173,13 @@ function DataTable({
         <thead>
           <tr className="text-left text-muted">
             <th className="font-medium">{c.groupLabel}</th>
-            <th className="text-right font-medium">{c.measureLabel}</th>
+            <th className="text-right font-medium">{c.lines?.[0] ?? c.measureLabel}</th>
+            {c.lines ? (
+              <>
+                <th className="text-right font-medium">{c.lines[1]}</th>
+                <th className="text-right font-medium">{t('dash.change', lang)}</th>
+              </>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -160,6 +204,12 @@ function DataTable({
                 )}
               </td>
               <td className="text-right tabular-nums">{p.text}</td>
+              {c.lines ? (
+                <>
+                  <td className="text-right text-muted tabular-nums">{p.before?.text}</td>
+                  <td className="text-right tabular-nums">{signed(p.before?.change)}</td>
+                </>
+              ) : null}
             </tr>
           ))}
         </tbody>
@@ -247,25 +297,34 @@ function roundTop(x: number, y: number, w: number, h: number): string {
 /** One 2px line with markers; first and last points labelled (D-059); a crosshair on hover. */
 function Line({ c, w, onTip, parts }: { c: ChartModel; w: number; onTip: OnTip; parts: Parts }) {
   const [at, setAt] = useState<number>();
-  const max = Math.max(...c.points.map((p) => p.value), 0) || 1;
+  const max = Math.max(...c.points.flatMap((p) => [p.value, p.before?.value ?? 0]), 0) || 1;
   const n = c.points.length;
+  /** Points that have begun; the line ends there, the one of the year before goes on. */
+  const met = c.points.filter((p) => !p.later).length;
   const base = H - PAD.bottom;
   const step = n === 1 ? w : (w - PAD.left - PAD.right - 24) / (n - 1);
   const x = (i: number) => (n === 1 ? w / 2 : PAD.left + 12 + i * step);
   const y = (v: number) => base - ((base - PAD.top - 12) * v) / max;
-  const pts = c.points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ');
+  const pts = c.points
+    .slice(0, met)
+    .map((p, i) => `${x(i)},${y(p.value)}`)
+    .join(' ');
+  const name = (p: ChartPoint) => (c.lines ? p.axis : undefined) ?? p.label;
   // The two ends always have their text, the points between them when all fit side by side.
-  const wide = Math.max(...c.points.map((p) => Math.max(p.label.length, p.text.length))) * 6 + 8;
-  const all = n > 2 && step >= wide;
+  const wide = Math.max(...c.points.map((p) => Math.max(name(p).length, p.text.length))) * 6 + 8;
+  // Beside a second line only the last value has room of its own.
+  const all = n > 2 && step >= wide && !c.lines;
+  const names =
+    all || (!!c.lines && step >= Math.max(...c.points.map((p) => name(p).length)) * 6 + 8);
   const chars = Math.floor(Math.min(w / 2, 120) / 6);
   const anchor = (i: number) =>
     n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle';
   return (
     <g onPointerLeave={() => setAt(undefined)}>
       <line x1={PAD.left} x2={w - PAD.right} y1={base} y2={base} className="stroke-border" />
-      {n > 1 ? (
+      {met > 1 ? (
         <polygon
-          points={`${x(0)},${base} ${pts} ${x(n - 1)},${base}`}
+          points={`${x(0)},${base} ${pts} ${x(met - 1)},${base}`}
           fill={ONE_SERIES}
           opacity={0.1}
           pointerEvents="none"
@@ -279,6 +338,17 @@ function Line({ c, w, onTip, parts }: { c: ChartModel; w: number; onTip: OnTip; 
           y2={base}
           className="stroke-muted"
           strokeDasharray="3 3"
+          pointerEvents="none"
+        />
+      ) : null}
+      {c.lines ? (
+        <polyline
+          points={c.points.map((p, i) => `${x(i)},${y(p.before?.value ?? 0)}`).join(' ')}
+          fill="none"
+          stroke={YEAR_BEFORE}
+          strokeWidth={2}
+          strokeDasharray="5 4"
+          strokeLinejoin="round"
           pointerEvents="none"
         />
       ) : null}
@@ -304,23 +374,40 @@ function Line({ c, w, onTip, parts }: { c: ChartModel; w: number; onTip: OnTip; 
             {...parts.button(i)}
             onPointerEnter={() => {
               setAt(i);
-              onTip({ x: x(i), y: y(p.value), text: `${p.label}: ${p.text}` });
+              onTip({
+                x: x(i),
+                y: y(p.later ? (p.before?.value ?? 0) : p.value),
+                text: says(p, c.lines),
+              });
             }}
           />
-          <circle
-            cx={x(i)}
-            cy={y(p.value)}
-            r={at === i || c.picked === p.key ? 5 : 4}
-            fill={ONE_SERIES}
-            opacity={parts.pale(p) ? PALE : 1}
-            className="stroke-surface"
-            strokeWidth={2}
-            pointerEvents="none"
-          />
-          {all || i === 0 || i === n - 1 ? (
+          {c.lines && (n === 1 || at === i) ? (
+            <circle
+              cx={x(i)}
+              cy={y(p.before?.value ?? 0)}
+              r={4}
+              fill={YEAR_BEFORE}
+              className="stroke-surface"
+              strokeWidth={2}
+              pointerEvents="none"
+            />
+          ) : null}
+          {p.later ? null : (
+            <circle
+              cx={x(i)}
+              cy={y(p.value)}
+              r={at === i || c.picked === p.key ? 5 : 4}
+              fill={ONE_SERIES}
+              opacity={parts.pale(p) ? PALE : 1}
+              className="stroke-surface"
+              strokeWidth={2}
+              pointerEvents="none"
+            />
+          )}
+          {names || i === 0 || i === n - 1 || i === met - 1 ? (
             <g pointerEvents="none">
               <text x={x(i)} y={H - 10} textAnchor={anchor(i)} className="fill-muted text-[10px]">
-                {fit(p.label, chars)}
+                {names || i === 0 || i === n - 1 ? fit(name(p), chars) : null}
               </text>
               <text
                 x={x(i)}
@@ -328,7 +415,7 @@ function Line({ c, w, onTip, parts }: { c: ChartModel; w: number; onTip: OnTip; 
                 textAnchor={anchor(i)}
                 className="fill-text text-[10px] tabular-nums"
               >
-                {p.text}
+                {all || i === met - 1 || (!c.lines && (i === 0 || i === n - 1)) ? p.text : null}
               </text>
             </g>
           ) : null}
@@ -510,7 +597,9 @@ export function Chart({
   const parts = useParts(c, onPick);
   if (!c.points.length)
     return <p className="py-6 text-center text-sm text-muted">{t('dash.empty', lang)}</p>;
-  const summary = c.points.map((p) => `${p.label} ${p.text}`).join(', ');
+  const summary = (
+    c.lines ? c.points.map((p) => says(p, c.lines)) : c.points.map((p) => `${p.label} ${p.text}`)
+  ).join(', ');
   const donut = c.chart === 'donut';
   const Marks = c.chart === 'bar' ? Bars : Line;
   const ring = w < 340 ? RING_SMALL : RING;
@@ -556,6 +645,8 @@ export function Chart({
       <figcaption id={id} className="sr-only">
         {c.label}
       </figcaption>
+      {c.lines ? <Lines names={c.lines} /> : null}
+      {c.soFar ? <p className="mt-1 text-xs text-muted">{c.soFar}</p> : null}
       <DataTable c={c} lang={lang} onPick={onPick} />
     </figure>
   );

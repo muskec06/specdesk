@@ -240,9 +240,11 @@ export function followedBlock<B extends Block>(
   if (!('object' in b) || b.object === undefined || (b.kind === 'record' && b.form))
     return { b, unfollowed: [] };
   const own =
-    (b.kind === 'kpi' && b.period) || b.kind === 'compare'
+    (b.kind === 'kpi' && (b.period || b.running)) || b.kind === 'compare'
       ? (b as { date?: string }).date
-      : undefined;
+      : b.kind === 'chart' && (b.running || b.before)
+        ? b.group
+        : undefined;
   const { filter, period, unfollowed } = followFilters(
     model,
     page,

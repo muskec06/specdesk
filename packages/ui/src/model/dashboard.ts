@@ -45,7 +45,8 @@ import {
   type ChartPart,
   type PickModel,
 } from './picks.js';
-import { addPeriods, periodRange, periodStart } from './periods.js';
+import { changeOf, periodsOf, runUp, stretchOf, yearBefore, yearStart } from './over-time.js';
+import { addPeriods, dayRange, periodRange, periodStart } from './periods.js';
 import {
   SourceError,
   type AggregateRow,
@@ -94,6 +95,8 @@ export interface KpiModel {
   /** With a period: the previous period's value and the change in percent. */
   previous?: string;
   change?: number;
+  /** With `running` or `before`: what is counted and compared, in words. */
+  about?: string;
   /** Whether the change is good news, when the app says which way is (D-226). */
   news?: News;
   period?: string;
@@ -112,6 +115,10 @@ export interface ChartPoint {
   text: string;
   /** Short label for the axis, when it differs. */
   axis?: string;
+  /** The same period a year before (`before: year`). */
+  before?: { value: number; text: string; change?: number };
+  /** It has not begun yet: no value, but its place on the line. */
+  later?: true;
   /** Meaning of a select value (D-203): a donut colors its parts by it. */
   tone?: StateTone;
 }
@@ -128,6 +135,10 @@ export interface ChartModel {
   groupLabel: string;
   measureLabel: string;
   points: ChartPoint[];
+  /** With `before: year`: what its line and the one of the year before are called. */
+  lines?: [string, string];
+  /** Up to which day it counts, when the last period is not over. */
+  soFar?: string;
   /** Donut of a count or a sum: all parts together. */
   total?: string;
   /** The records of all parts. */
@@ -419,7 +430,49 @@ async function kpi(
     value: '',
     href: `/${b.object}${b.filter ? `?${b.filter}` : ''}`,
   };
-  if (b.date && b.period) {
+  if (b.date && (b.running || b.before)) {
+    const date = b.date;
+    const zone = inZone(model, o).timeZone;
+    const s = stretchOf(
+      wallClock(o.now ?? new Date(), zone),
+      chosen,
+      b.running ? 'year' : b.period,
+    );
+    // The year of the last day that counts.
+    const from = b.running ? yearStart(addPeriods(s.until, 'day', -1)) : s.from;
+    const range = dayRange(def, date, from, s.until, zone);
+    const one = async (r: string) =>
+      (await source.aggregate(b.object, `${base}&${r}`))[0]?.values[0] ??
+      (m.fn === 'count' || m.fn === 'sum' ? 0 : null);
+    const [c, p] = await Promise.all([
+      one(range),
+      b.before ? one(dayRange(def, date, yearBefore(from), yearBefore(s.until), zone)) : undefined,
+    ]);
+    const num = (x: number | string | null) => (x === null ? null : Number(x));
+    out.value = text(c);
+    const day = formatValue({ ...COUNT_FIELD, type: 'date' }, from.toISOString().slice(0, 10), fmt);
+    const about = b.running
+      ? [t('dash.since', o.lang, { day })]
+      : [
+          chosen?.label ??
+            t(
+              (b.period === 'day' ? 'period.today' : `period.this_${b.period!}`) as MessageKey,
+              o.lang,
+            ),
+        ];
+    if (p !== undefined) {
+      out.previous = text(p);
+      about.push(
+        t(s.until < s.to ? 'dash.beforeSameDays' : 'dash.before', o.lang, { value: out.previous }),
+      );
+      const change = changeOf(num(c), num(p));
+      if (change !== undefined) out.change = change;
+      Object.assign(out, newsOf(b.better, Number(c ?? 0) - Number(p ?? 0)));
+    }
+    out.about = about.join(' · ');
+    if (chosen) out.chosen = chosen.label;
+    out.href = `/${b.object}?${[b.filter, range].filter(Boolean).join('&')}`;
+  } else if (b.date && b.period) {
     const zone = inZone(model, o).timeZone;
     // A period chosen for the page stands in for the tile's own.
     const unit = chosen?.unit ?? b.period;
@@ -469,7 +522,9 @@ async function chart(
   o: ViewOptions,
   page: PageDef,
   pick: ChartPart | undefined,
+  chosen?: Period,
 ): Promise<ChartModel> {
+  if (b.running || b.before) return yearChart(source, model, b, o, page, pick, chosen);
   const def = objectDef(model, b.object);
   const m = measureOf(b.measure);
   const { field, ...note } = measured(
@@ -530,6 +585,136 @@ async function chart(
         ...(r.key && tones?.[r.key] ? { tone: tones[r.key]! } : {}),
       };
     }),
+  };
+}
+
+/** A year on a line (D-296): what each month adds up to, and the year before it. */
+async function yearChart(
+  source: DataSource,
+  model: SpecModel,
+  b: Extract<Block, { kind: 'chart' }>,
+  o: ViewOptions,
+  page: PageDef,
+  pick: ChartPart | undefined,
+  chosen: Period | undefined,
+): Promise<ChartModel> {
+  const def = objectDef(model, b.object);
+  const m = measureOf(b.measure);
+  const fmt = fmtOf(model, o, new Map());
+  const { field, ...note } = measured(m.field ? fieldOf(def, m.field, o.lang) : COUNT_FIELD, fmt);
+  const group = fieldOf(def, b.group, o.lang);
+  const unit = b.by!;
+  const zone = inZone(model, o).timeZone;
+  const s = stretchOf(wallClock(o.now ?? new Date(), zone), chosen);
+  // What runs up begins with the year, whatever part of it is shown.
+  const from = b.running ? yearStart(s.from) : s.from;
+  const all = periodsOf(from, s.to, unit);
+  const adds = m.fn === 'count' || m.fn === 'sum';
+  const read = async (a: Date, z: Date, grouped = true): Promise<AggregateRow[]> =>
+    a < z
+      ? source.aggregate(
+          b.object,
+          [
+            b.filter,
+            dayRange(def, b.group, a, z, zone),
+            grouped ? `group=${b.group}&by=${unit}` : '',
+            m.param,
+          ]
+            .filter(Boolean)
+            .join('&'),
+        )
+      : [];
+  /** The period that is going on: a year before it counts whole on the line, and up to the same day for the change. */
+  const open = all.findIndex((d) => d < s.until && addPeriods(d, unit, 1) > s.until);
+  const openFrom = open < 0 || !b.before || s.until === s.to ? undefined : all[open]!;
+  const [now, past, part] = await Promise.all([
+    read(from, s.until),
+    b.before ? read(yearBefore(from), yearBefore(s.to)) : [],
+    openFrom ? read(yearBefore(openFrom < from ? from : openFrom), yearBefore(s.until), false) : [],
+  ]);
+  const num = (x: number | string | null | undefined) =>
+    x === null || x === undefined ? (adds ? 0 : null) : Number(x);
+  const at = (rows: AggregateRow[], d: Date) =>
+    num(rows.find((r) => r.key === d.toISOString().slice(0, 10))?.values[0]);
+  const line = (rows: AggregateRow[], shift: (d: Date) => Date) => {
+    const values = all.map((d) => at(rows, shift(d)));
+    return b.running ? runUp(all, values) : values;
+  };
+  const values = line(now, (d) => d);
+  const before = line(past, yearBefore);
+  const text = (v: number | null) =>
+    v === null
+      ? '—'
+      : formatValue(field, field.type === 'int' ? v : v.toFixed(field.scale ?? 2), fmt) || '0';
+  const first = s.from.getUTCFullYear();
+  const oneYear = first === addPeriods(s.to, 'day', -1).getUTCFullYear();
+  const points = all.flatMap((d, i): ChartPoint[] => {
+    if (addPeriods(d, unit, 1) <= s.from) return [];
+    const key = d.toISOString().slice(0, 10);
+    const later = d >= s.until;
+    const v = later ? null : values[i]!;
+    const old = before[i]!;
+    // What there was a year before by the same day.
+    const same =
+      i !== open || !openFrom
+        ? old
+        : b.running
+          ? (d.getUTCMonth() ? (before[i - 1] ?? 0) : 0) + num(part[0]?.values[0])!
+          : num(part[0]?.values[0]);
+    const change = later ? undefined : changeOf(v, same);
+    const name = groupText(group, key, unit, fmt, o.lang);
+    return [
+      {
+        key,
+        label: name,
+        value: v ?? 0,
+        text: later ? '' : text(v),
+        ...(oneYear ? { axis: name.replace(String(first), '').trim() } : {}),
+        ...(later ? { later: true as const } : {}),
+        ...(b.before
+          ? {
+              before: {
+                value: old ?? 0,
+                text: text(old),
+                ...(change === undefined ? {} : { change }),
+              },
+            }
+          : {}),
+      },
+    ];
+  });
+  const last = addPeriods(s.until, 'day', -1).toISOString().slice(0, 10);
+  const measureLabel = m.field
+    ? measureText(m.fn, label(field.label, o.lang), o.lang)
+    : t('dash.count', o.lang);
+  return {
+    kind: 'chart',
+    ...cell(b),
+    ...note,
+    label: b.label
+      ? label(b.label, o.lang)
+      : `${label(def.label, o.lang)} · ${label(group.label, o.lang)}`,
+    chart: b.chart,
+    groupLabel: label(group.label, o.lang),
+    measureLabel: b.running ? t('dash.runningOf', o.lang, { what: measureLabel }) : measureLabel,
+    ...(b.before
+      ? {
+          lines: oneYear
+            ? [String(first), String(first - 1)]
+            : [t('dash.shown', o.lang), t('dash.yearBefore', o.lang)],
+        }
+      : {}),
+    ...(s.until < s.to
+      ? {
+          soFar: t(b.before ? 'dash.soFarBefore' : 'dash.soFar', o.lang, {
+            day: formatValue({ ...COUNT_FIELD, type: 'date' }, last, fmt),
+          }),
+        }
+      : {}),
+    href: `/${b.object}?${[b.filter, dayRange(def, b.group, s.from, s.until, zone)].filter(Boolean).join('&')}`,
+    ...(pickable(page, b) ? { picks: pickBase(b) } : {}),
+    ...(pick && showsPick(b, pick) ? { picked: pick.key } : {}),
+    points,
   };
 }
 
@@ -1035,7 +1220,7 @@ export async function loadDashboard(
       : label(objectDef(model, b.object).label, o.lang);
     try {
       if (b.kind === 'kpi') return await kpi(source, model, b, o, period);
-      if (b.kind === 'chart') return await chart(source, model, b, o, page, pick);
+      if (b.kind === 'chart') return await chart(source, model, b, o, page, pick, period);
       if (b.kind === 'timeline') return await timeline(source, model, b, o, title);
       if (b.kind === 'activity') return await activity(source, model, b, o, title);
       if (b.kind === 'progress') return await progress(source, model, b, o, title);

@@ -480,6 +480,10 @@ export type Block =
       /** With `period`: the value of the current period, compared to the previous one. */
       date?: string;
       period?: DateUnit;
+      /** From the start of the year (D-296); then without `period` too. */
+      running?: true;
+      /** Compared to the same days a year before, not to the period before. */
+      before?: 'year';
       /** The good direction of the change; without it the change has no color. */
       better?: 'up' | 'down';
     })
@@ -492,6 +496,10 @@ export type Block =
       by?: DateUnit;
       measure: Measure;
       filter?: string;
+      /** A line by month or quarter (D-296): each adds to the ones before in its year. */
+      running?: true;
+      /** A second line: the same months a year before. */
+      before?: 'year';
     })
   | (BlockBase & {
       kind: 'list';

@@ -62,6 +62,8 @@ const FLAG = ['', 'true', 'false'];
 const CHOICES: Record<string, readonly string[]> = {
   chart: ['bar', 'line', 'donut'],
   period: UNITS,
+  running: FLAG,
+  before: ['', 'year'],
   better: ['', 'up', 'down'],
   by: UNITS,
   span: ['', '1', '2', '3', '4'],
@@ -160,7 +162,8 @@ const LOOK = new Set([
 ]);
 /** What few blocks need, folded under "More". */
 const MORE: Partial<Record<BlockKind, readonly string[]>> = {
-  kpi: ['date', 'period', 'better'],
+  kpi: ['date', 'period', 'running', 'before', 'better'],
+  chart: ['running', 'before'],
   compare: ['better'],
   progress: ['goal_filter'],
   record: ['mine', 'form', 'history'],

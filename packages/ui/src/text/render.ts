@@ -370,9 +370,11 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
       break;
     case 'kpi': {
       const prev =
-        b.previous === undefined
-          ? ''
-          : ` (${b.chosen ?? `this ${b.period}`}; previous ${b.previous}${b.change === undefined ? '' : `, ${b.change > 0 ? '+' : ''}${b.change}%`}${b.news ? `, ${b.news}` : ''})`;
+        b.about !== undefined
+          ? ` (${b.about}${b.change === undefined ? '' : `, ${b.change > 0 ? '+' : ''}${b.change}%`}${b.news ? `, ${b.news}` : ''})`
+          : b.previous === undefined
+            ? ''
+            : ` (${b.chosen ?? `this ${b.period}`}; previous ${b.previous}${b.change === undefined ? '' : `, ${b.change > 0 ? '+' : ''}${b.change}%`}${b.news ? `, ${b.news}` : ''})`;
       lines.push(`# ${b.label}: ${b.value}${prev}`);
       if (b.trend?.some((v) => v)) lines.push(`trend: ${b.trend.map((v) => v ?? '—').join(' ')}`);
       break;
@@ -385,14 +387,42 @@ function dashboardBlock(lines: string[], b: BlockModel): void {
           ...table(
             [
               { field: 'key', label: b.groupLabel, type: 'text', align: 'left' },
-              { field: 'value', label: b.measureLabel, type: 'decimal', align: 'right' },
+              {
+                field: 'value',
+                label: b.lines?.[0] ?? b.measureLabel,
+                type: 'decimal',
+                align: 'right',
+              },
+              ...(b.lines
+                ? [
+                    {
+                      field: 'before',
+                      label: b.lines[1],
+                      type: 'decimal',
+                      align: 'right',
+                    } as const,
+                    { field: 'change', label: 'Change', type: 'text', align: 'right' } as const,
+                  ]
+                : []),
             ],
-            b.points.map((p) => [b.picked === p.key ? `* ${p.label}` : p.label, p.text]),
+            b.points.map((p) => [
+              b.picked === p.key ? `* ${p.label}` : p.label,
+              p.text,
+              ...(b.lines
+                ? [
+                    p.before?.text ?? '',
+                    p.before?.change === undefined
+                      ? ''
+                      : `${p.before.change > 0 ? '+' : ''}${p.before.change}%`,
+                  ]
+                : []),
+            ]),
           ),
         );
+      if (b.soFar) lines.push(`(${b.soFar})`);
       if (b.picks && b.points.length) {
         // Ids say nothing to a reader; other values are what the route takes.
-        const keys = b.points.flatMap((p) => (p.key === null ? [] : [p.key]));
+        const keys = b.points.flatMap((p) => (p.key === null || p.later ? [] : [p.key]));
         const ids = keys.some((k) => /^[0-9a-f]{8}-/.test(k));
         const some = keys.length > 8 ? [...keys.slice(0, 8), '…'] : keys;
         lines.push(`narrows the page: ?_pick=${b.picks}:${ids ? '<id>' : some.join('|')}`);

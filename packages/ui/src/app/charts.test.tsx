@@ -84,3 +84,47 @@ describe('charts (faz-12/05c)', () => {
     for (const l of labels) expect(l.length).toBeLessThanOrEqual(10);
   });
 });
+
+describe('a year on a line (D-296)', () => {
+  it('draws two lines, ends this year today and says both in words', () => {
+    const c: ChartModel = {
+      ...model('line'),
+      measureLabel: 'Count, adding up',
+      lines: ['2028', '2027'],
+      soFar: 'Up to Feb 10, 2028.',
+      points: [
+        ...[4, 6].map((v, i) => ({
+          key: `2028-0${i + 1}-01`,
+          label: `${['Jan', 'Feb'][i]} 2028`,
+          axis: ['Jan', 'Feb'][i]!,
+          value: v,
+          text: String(v),
+          before: { value: 5, text: '5', change: v === 4 ? -20 : 20 },
+        })),
+        {
+          key: '2028-03-01',
+          label: 'Mar 2028',
+          axis: 'Mar',
+          value: 0,
+          text: '',
+          later: true,
+          before: { value: 9, text: '9' },
+        },
+      ],
+    };
+    const { container } = render(<Chart c={c} lang="en" />);
+    const [old, now] = [...container.querySelectorAll('polyline')];
+    expect(old!.getAttribute('stroke-dasharray')).toBeTruthy();
+    expect(old!.getAttribute('points')!.split(' ')).toHaveLength(3);
+    expect(now!.getAttribute('points')!.split(' ')).toHaveLength(2);
+    expect(screen.getByText('Up to Feb 10, 2028.')).toBeTruthy();
+    expect(screen.getAllByRole('row').map((r) => r.textContent)).toEqual([
+      'Supplier20282027Change',
+      'Jan 202845-20%',
+      'Feb 202865+20%',
+      'Mar 20289',
+    ]);
+    fireEvent.pointerEnter(container.querySelectorAll('svg rect')[1]!);
+    expect(screen.getByText('Feb 2028: 6 · 2027: 5 · +20%')).toBeTruthy();
+  });
+});

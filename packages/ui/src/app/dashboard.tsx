@@ -295,7 +295,7 @@ function BlockView({ b }: { b: BlockModel }) {
             <span className="text-2xl font-semibold tabular-nums">{b.value}</span>
             {b.trend?.some((v) => v) ? <Trend values={b.trend} /> : null}
           </span>
-          {b.previous !== undefined ? (
+          {b.previous !== undefined || b.about ? (
             <span className="text-xs text-muted">
               {b.change !== undefined ? (
                 <span
@@ -308,7 +308,7 @@ function BlockView({ b }: { b: BlockModel }) {
                 </span>
               ) : null}
               {b.change !== undefined ? ' ' : null}
-              {t('dash.previous', lang, { period: b.period ?? '', value: b.previous })}
+              {b.about ?? t('dash.previous', lang, { period: b.period ?? '', value: b.previous! })}
             </span>
           ) : null}
           <Note text={b.note} />

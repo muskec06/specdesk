@@ -49,6 +49,8 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'filter',
     'date',
     'period',
+    'running',
+    'before',
     'better',
     'span',
     'span_md',
@@ -62,6 +64,8 @@ export const BLOCK_SETTINGS: Record<BlockKind, readonly string[]> = {
     'by',
     'measure',
     'filter',
+    'running',
+    'before',
     'span',
     'span_md',
     'card',
@@ -147,7 +151,7 @@ export const BLOCK_TEXT_FORMS: Record<string, string> = {
   id: 'record',
 };
 const NUMBERS = new Set(['span', 'span_md', 'limit', 'columns', 'history']);
-const BOOLEANS = new Set(['card', 'collapsible', 'collapsed', 'band', 'mine', 'form']);
+const BOOLEANS = new Set(['card', 'collapsible', 'collapsed', 'band', 'mine', 'form', 'running']);
 /** Comma lists in the editor, YAML lists in the file. */
 const LISTS = new Set(['fields', 'roles']);
 

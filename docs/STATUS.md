@@ -3,7 +3,7 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05-over-time
+**Next step:** 05a-over-time-on-pages
 **Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-30-ara.md](reports/2026-12-27-faz-30-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
@@ -53,7 +53,8 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-page-filters-in-the-studio](steps/faz-30/02b-page-filters-in-the-studio.md) | done | b3ce2be |
 | [03-a-click-narrows](steps/faz-30/03-a-click-narrows.md) | done | f6c7a04 |
 | [04-cross-table](steps/faz-30/04-cross-table.md) | done | 30d340b |
-| [05-over-time](steps/faz-30/05-over-time.md) | pending | |
+| [05a-over-time-on-pages](steps/faz-30/05a-over-time-on-pages.md) | pending | |
+| [05b-over-time-in-reports](steps/faz-30/05b-over-time-in-reports.md) | pending | |
 | [06-colours-by-rule](steps/faz-30/06-colours-by-rule.md) | pending | |
 | [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
 

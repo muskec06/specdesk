@@ -190,6 +190,26 @@ component as a `widget`). See [App components](components.md).
 | VW016 | a record block has no way to pick the record, or two          |
 | SD010 | an unknown key, e.g. `grid:` instead of `columns:`            |
 
+## This year and the last
+
+`running: true` adds up from 1 January, `before: year` puts the same days a year before beside it. A tile and a line by
+month or quarter take them, each alone or both together:
+
+```yaml
+- chart:
+    { object: order, chart: line, group: order_date, by: month, measure: 'sum:total', running: true, before: year }
+- kpi: { object: order, measure: 'sum:total', date: order_date, running: true, before: year, better: up }
+```
+
+- They show this year, or the period chosen for the page, so the `filter` does not name the date. What runs up begins
+  on 1 January also when only a quarter is shown.
+- Records dated later than today are not counted while the period is going on. The line ends at today; that of the year
+  before goes on to December.
+- The change in percent compares the same days: on 15 August it takes last year up to 15 August, in the clock of the
+  app. 29 February counts with the 28th, so 28 February stands beside both days of a leap year.
+- `running` needs `count` or `sum:<field>`. A tile without it takes `period` too: `period: month, before: year` is this
+  month beside the same days of that month a year before.
+
 ## A click in a chart
 
 A click on a bar, a point or a part of a ring narrows the page to it; a second click takes it back. The chart keeps all its

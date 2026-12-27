@@ -47,3 +47,21 @@ row: [3] Latest request activity
   Jan 15, 2027, 9:00 AM · Sample User created the record · Copy paper for the third quarter
   Jan 15, 2027, 9:00 AM · Sample User created the record · Monitors for the design team
   Jan 15, 2027, 9:00 AM · Sample User created the record · New chairs for the meeting room
+row: [2] Spend this year · [1] Spend so far
+## Spend this year (line, Sum of Total, adding up)
+| Order date |      2027 |      2026 | Change |
+| Jan 2027   | €2,111.10 |     €0.00 |        |
+| Feb 2027   |           |     €0.00 |        |
+| Mar 2027   |           |     €0.00 |        |
+| Apr 2027   |           |     €0.00 |        |
+| May 2027   |           |     €0.00 |        |
+| Jun 2027   |           |     €0.00 |        |
+| Jul 2027   |           |     €0.00 |        |
+| Aug 2027   |           |     €0.00 |        |
+| Sep 2027   |           |     €0.00 |        |
+| Oct 2027   |           |     €0.00 |        |
+| Nov 2027   |           |     €0.00 |        |
+| Dec 2027   |           | €1,843.20 |        |
+(Up to Jan 15, 2027; the change compares with the same days a year before.)
+narrows the page: ?_pick=purchase_order.order_date@month:2027-01-01
+# Spend so far: €2,111.10 (since Jan 1, 2027 · same days a year before: €0.00)

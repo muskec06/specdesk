@@ -106,6 +106,25 @@ pages:
           limit: 5
           span: 3
           label: { en: Latest request activity, tr: Son talep hareketleri }
+      - chart:
+          object: purchase_order
+          chart: line
+          group: order_date
+          by: month
+          measure: "sum:grand_total"
+          filter: "status[ne]=cancelled"
+          running: true
+          before: year
+          span: 2
+          label: { en: Spend this year, tr: Bu yılki harcama }
+      - kpi:
+          object: purchase_order
+          measure: "sum:grand_total"
+          filter: "status[ne]=cancelled"
+          date: order_date
+          running: true
+          before: year
+          label: { en: Spend so far, tr: Bugüne kadarki harcama }
   home:
     type: page
     label: { en: Home, tr: Ana sayfa }

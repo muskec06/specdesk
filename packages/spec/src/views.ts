@@ -220,6 +220,13 @@ const picture = {
 const linkList = z.array(z.strictObject({ label, to: z.string().min(1) })).min(1);
 /** Whether more or less of a number is good news: colors its change (D-226). */
 export const BETTER = ['up', 'down'] as const;
+/** For a tile and a line by month or quarter (D-296). */
+const overTime = {
+  /** Adds up from the start of the year. */
+  running: z.boolean().optional(),
+  /** Beside it the same days a year before. */
+  before: z.enum(['year']).optional(),
+};
 export const BLOCK_SCHEMAS = {
   text: label,
   kpi: z.strictObject({
@@ -229,6 +236,7 @@ export const BLOCK_SCHEMAS = {
     filter: query.optional(),
     date: name.optional(),
     period: z.enum(DATE_UNITS).optional(),
+    ...overTime,
     better: z.enum(BETTER).optional(),
   }),
   chart: z.strictObject({
@@ -239,6 +247,7 @@ export const BLOCK_SCHEMAS = {
     by: z.enum(DATE_UNITS).optional(),
     measure: z.string().optional(),
     filter: query.optional(),
+    ...overTime,
   }),
   list: z.strictObject({
     ...blockCommon,
@@ -1748,8 +1757,10 @@ function checkBlock(
     'date',
     'period',
     'better',
+    'before',
   ])
     if (o[k] !== undefined) out[k] = o[k];
+  if (o['running']) out['running'] = true;
   if (kind === 'timeline' || kind === 'progress' || kind === 'compare')
     return dataBlock(src, p, kind, o, fields, out);
   if (kind === 'record') return recordBlock(src, p, o, fields, out);
@@ -1758,7 +1769,12 @@ function checkBlock(
       types: ['date', 'datetime'],
       what: 'periods need a date field',
     });
-  if (kind === 'kpi' && (o['date'] !== undefined) !== (o['period'] !== undefined))
+  const timed = o['running'] ? 'running' : o['before'] !== undefined ? 'before' : undefined;
+  if (
+    kind === 'kpi' &&
+    (o['date'] !== undefined) !== (o['period'] !== undefined) &&
+    !(o['running'] && o['date'] !== undefined)
+  )
     src.diag(
       'VW004',
       [...p, o['date'] === undefined ? 'period' : 'date'],
@@ -1772,6 +1788,7 @@ function checkBlock(
     const measure = (o['measure'] as string | undefined) ?? 'count';
     checkMeasure(src, [...p, 'measure'], measure, fields);
     out['measure'] = measure;
+    if (timed) checkOverTime(src, p, kind, timed, o, measure);
   }
   if (kind === 'chart' && typeof o['group'] === 'string')
     farRef(
@@ -1793,6 +1810,41 @@ function checkBlock(
       hint: `views: ${[...(viewNames.get(o.object) ?? [])].join(', ') || 'none (defaults only)'}`,
     });
   return out as unknown as Block;
+}
+
+/** `running` and `before` (D-296): a year on a line, or a tile that counts by a date. */
+function checkOverTime(
+  src: SourceFile,
+  p: PathSeg[],
+  kind: 'kpi' | 'chart',
+  key: 'running' | 'before',
+  o: Record<string, unknown>,
+  measure: string,
+): void {
+  const bad = (what: string, hint: string, at = key as string) =>
+    src.diag('VW004', [...p, at], what, { hint });
+  const date = o[kind === 'kpi' ? 'date' : 'group'];
+  if (kind === 'kpi') {
+    if (date === undefined && o['period'] === undefined)
+      bad(`${key} needs a date`, 'e.g. date: order_date, period: month');
+  } else if (o['chart'] !== 'line')
+    bad(`${key} needs chart: line`, 'draw it as a line, or drop it');
+  else if (o['by'] !== 'month' && o['by'] !== 'quarter')
+    bad(`${key} needs by: month or quarter`, 'weeks do not begin with the year');
+  else if (String(date).includes('.'))
+    bad(`${key} goes by a date of the object itself`, `not '${String(date)}'; copy it with fetch`);
+  if (o['running'] && !/^(count$|sum:)/.test(measure))
+    bad(`running adds up: '${measure}' does not`, 'use count or sum:<field>', 'running');
+  const same =
+    date !== undefined &&
+    ((o['filter'] as string | undefined) ?? '')
+      .split('&')
+      .some((x) => /^[a-z0-9_]+/.exec(x)?.[0] === date);
+  if (same)
+    bad(
+      `the filter names '${String(date)}', which ${key} chooses itself`,
+      'drop it from the filter; it shows this year, or the period chosen for the page',
+    );
 }
 
 /** timeline, progress and compare (faz-12/03a): field refs, measures and the goal. */

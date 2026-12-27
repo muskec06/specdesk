@@ -230,6 +230,17 @@ describe('data block settings (faz-12/03a)', () => {
     expect(blockOps('activity', progress!, 'goal', '12.5')).toEqual([
       { at: 'pages.activity.blocks.1.progress.goal', set: 12.5 },
     ]);
+    // The year so far, beside the one before (faz-30/05a).
+    const year = activity.blocks.find((b) => b.kind === 'chart')!;
+    expect(year.settings).toMatchObject({ running: 'true', before: 'year' });
+    expect(blockOps('activity', year, 'before', '')).toEqual([
+      { at: `${year.path}.chart.before`, remove: true },
+    ]);
+    expect(blockOps('activity', year, 'running', '')).toHaveLength(1);
+    const tile = { ...activity.blocks.at(-1)!, settings: {} };
+    expect(blockOps('activity', tile, 'running', 'true')).toEqual([
+      { at: `${tile.path}.kpi.running`, set: true },
+    ]);
     expect(addBlockOps('activity', 'compare', 'item')).toEqual([
       {
         at: 'pages.activity.blocks.-',
@@ -284,7 +295,7 @@ describe('picture block settings (faz-12/03b)', () => {
 describe('record block settings (faz-12/03c)', () => {
   it('reads and writes record settings', () => {
     const activity = pageOf(appYaml, 'activity')!;
-    const [largest, quick] = activity.blocks.slice(-3, -1);
+    const [largest, quick] = activity.blocks.slice(-5, -3);
     expect(largest!.settings).toMatchObject({
       sort: '-grand_total',
       fields: 'supplier, status, order_date, grand_total',

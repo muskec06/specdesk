@@ -349,6 +349,8 @@ describe('text forms in the studio (faz-21/05)', () => {
       'filter',
       'date',
       'period',
+      'running',
+      'before',
       'better',
       'span',
       'span_md',

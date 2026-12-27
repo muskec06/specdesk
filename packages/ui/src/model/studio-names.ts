@@ -21,6 +21,8 @@ const NAMES = {
     fields: ['Fields', 'Alanlar'],
     date: ['By date', 'Tarih alanı'],
     period: ['Period', 'Dönem'],
+    running: ['Adding up from 1 January', '1 Ocak’tan birikimli'],
+    before: ['Beside it the same days before', 'Yanında önceki aynı günler'],
     better: ['Better when', 'İyi olan yön'],
     chart: ['Chart', 'Grafik'],
     group: ['One for each', 'Gruplama'],

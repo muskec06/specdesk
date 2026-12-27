@@ -41,12 +41,23 @@ export function periodRange(
   zone: string | undefined,
   n = 1,
 ): string {
+  return dayRange(def, date, from, addPeriods(from, unit, n), zone);
+}
+
+/** Query params of the days from `from` up to, not with, `to` (UTC parts), of the zone's calendar. */
+export function dayRange(
+  def: ObjectDef,
+  date: string,
+  from: Date,
+  to: Date,
+  zone: string | undefined,
+): string {
   const f = def.fields.find((x) => x.name === date);
   const iso = (d: Date) => {
     const day = d.toISOString().slice(0, 10);
     return f?.type === 'datetime' ? dayStart(day, zone).toISOString() : day;
   };
-  return `${date}[gte]=${iso(from)}&${date}[lt]=${iso(addPeriods(from, unit, n))}`;
+  return `${date}[gte]=${iso(from)}&${date}[lt]=${iso(to)}`;
 }
 
 /** List query of one group key: equality, a date range, or "no value". */
