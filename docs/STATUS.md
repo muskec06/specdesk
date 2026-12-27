@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05b-over-time-in-reports
-**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 06-colours-by-rule
+**Report counter:** 3 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-30-ara.md](reports/2026-12-27-faz-30-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
 
@@ -54,11 +54,19 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [03-a-click-narrows](steps/faz-30/03-a-click-narrows.md) | done | f6c7a04 |
 | [04-cross-table](steps/faz-30/04-cross-table.md) | done | 30d340b |
 | [05a-over-time-on-pages](steps/faz-30/05a-over-time-on-pages.md) | done | bb28035 |
-| [05b-over-time-in-reports](steps/faz-30/05b-over-time-in-reports.md) | pending | |
+| [05b-over-time-in-reports](steps/faz-30/05b-over-time-in-reports.md) | done | c6a568d |
 | [06-colours-by-rule](steps/faz-30/06-colours-by-rule.md) | pending | |
 | [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-30/05b — done (c6a568d)
+
+- What: `{measure, label, running, before}` in reports; core `data/report-year.ts` (`reportSpan`, `yearReader`, `YEAR_ROWS`), `span` in the result; `reportColumns` and `yearGroup` in spec `over-time.ts` (moved there from ui, with `addPeriods` and `periodStart`); ui `model/report.ts` (`together`, two lines in the chart); two check boxes per measure in the studio; example `purchase_order.spend_this_year`.
+- For the next step: a report column has `share` and `scale`; values as numbers are in `rows[].values`, in the order of `reportColumns`.
+- Run: `npx vitest run packages/ui/src/node/report-year.test.ts`
+- Decision: D-297 (three columns for `before`; the report covers this year up to today or the stretch in its filter).
+- Open: on a phone the three columns scroll sideways; studio bundle 99.1 of 100 KB, so 06 has to save some or split it.
 
 ### faz-30/05a — done (bb28035)
 
@@ -75,14 +83,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm specdesk render --text examples/purchasing /purchase_order/views/spend_by_month`
 - Decision: D-295. Example views: purchasing `spend_by_month`, helpdesk `monthly`; the training shape is in `node/cross.test.ts` (its Excel file adds up).
 - Open: averages and shares are empty under "Others"/"Earlier"; with several measures a month head scrolls away on a phone; `cn` does not merge classes, so two of one kind clash.
-
-### faz-30/03 — done (f6c7a04)
-
-- What: `packages/ui/src/model/picks.ts` (`pickOf`, `pickValue`, `choosePick`, `pickFilter`, `ChartPart`), followed by `page-filters.ts` (`followFilters`, `followedBlock` with `picked`); `Chart` takes `onPick`; `PickLine` in `app/page-filters.tsx`.
-- For the next step: `groupFilter(field, unit, key, zone)` is in `model/periods.ts` now (records of one group key; a cell of a cross table needs two of them).
-- Run: `pnpm specdesk render --text examples/purchasing "/p/overview?_pick=purchase_order.status:draft"`
-- Decision: D-294. The rows under "Show data" choose too, since weekly bars on a phone are 39 px wide; the phone check knows this.
-- Open: a chart grouped over a link chooses nothing; one part at a time.
 
 ## Tried and dropped
 - (none)

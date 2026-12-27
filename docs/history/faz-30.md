@@ -24,3 +24,11 @@
 - Run: `node scripts/ui-studio.mjs`
 - Decision: D-293.
 - Open: the start value of a record filter is written in the file only; the studio bundle is at 98.6 of 100 KB.
+
+### faz-30/03 — done (f6c7a04)
+
+- What: `packages/ui/src/model/picks.ts` (`pickOf`, `pickValue`, `choosePick`, `pickFilter`, `ChartPart`), followed by `page-filters.ts` (`followFilters`, `followedBlock` with `picked`); `Chart` takes `onPick`; `PickLine` in `app/page-filters.tsx`.
+- For the next step: `groupFilter(field, unit, key, zone)` is in `model/periods.ts` now (records of one group key; a cell of a cross table needs two of them).
+- Run: `pnpm specdesk render --text examples/purchasing "/p/overview?_pick=purchase_order.status:draft"`
+- Decision: D-294. The rows under "Show data" choose too, since weekly bars on a phone are 39 px wide; the phone check knows this.
+- Open: a chart grouped over a link chooses nothing; one part at a time.
