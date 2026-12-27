@@ -15,3 +15,12 @@
 - Run: `pnpm specdesk render --text examples/purchasing '/p/overview?period=last_month&supplier=@2'`
 - Decision: D-292; options of a choice must be the same in every object of `on`.
 - Problem: `ui-studio.mjs` failed once in the full gate (then passed 5 of 5): a name typed in the public form editor was not saved. Cause not found, see 02b. Open: one option at a time; a list of a page is asked again for every choice, nothing is kept ahead; between two days a tile has no trend.
+
+### faz-30/02b — done (6400029)
+
+- There: ui `model/page-filter-editor.ts` (`filterRows`, `newFilters`, `followFields`, `followOps`), `app/page-filter-editor.tsx` (`FiltersEditor`); spec `PAGE_FILTER_KINDS`, `unlikeFilter`; `PageInfo.filters`.
+- Fixed: text typed in a studio box was lost when the file was read again before the box was left (the likely cause of the failure in 02a; proven by a test in studio-sync.test.tsx). `patchYaml` moves and renames a key made in the same patch.
+- For the next step: `followFilters` and `followedBlock` in `model/page-filters.ts` add a choice to a block; `groupFilter` in `model/report.ts` writes one group of a chart as a filter.
+- Run: `node scripts/ui-studio.mjs`
+- Decision: D-293.
+- Open: the start value of a record filter is written in the file only; the studio bundle is at 98.6 of 100 KB.

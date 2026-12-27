@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 05a-over-time-on-pages
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 05b-over-time-in-reports
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-27-faz-30-ara.md](reports/2026-12-27-faz-30-ara.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
 
@@ -53,12 +53,20 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [02b-page-filters-in-the-studio](steps/faz-30/02b-page-filters-in-the-studio.md) | done | b3ce2be |
 | [03-a-click-narrows](steps/faz-30/03-a-click-narrows.md) | done | f6c7a04 |
 | [04-cross-table](steps/faz-30/04-cross-table.md) | done | 30d340b |
-| [05a-over-time-on-pages](steps/faz-30/05a-over-time-on-pages.md) | pending | |
+| [05a-over-time-on-pages](steps/faz-30/05a-over-time-on-pages.md) | done | bb28035 |
 | [05b-over-time-in-reports](steps/faz-30/05b-over-time-in-reports.md) | pending | |
 | [06-colours-by-rule](steps/faz-30/06-colours-by-rule.md) | pending | |
 | [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-30/05a — done (bb28035)
+
+- What: `running: true` and `before: year` on `chart: line` (by month or quarter) and `kpi`; spec `checkOverTime`; ui `model/over-time.ts` (`stretchOf`, `yearBefore`, `periodsOf`, `runUp`, `changeOf`), `yearChart` in `model/dashboard.ts`, second line and columns in `app/charts.tsx`; two studio settings under "More".
+- For the next step: reports use the helpers of `over-time.ts` and `dayRange` (`model/periods.ts`); the change of an unfinished period needs one more query, up to the same day a year before.
+- Run: `npx vitest run packages/ui/src/node/over-time.test.ts` (counts by hand over a leap year, clock of Istanbul)
+- Decision: D-296; the step was split, reports are 05b.
+- Open: `specdesk schema views` is 4,024 characters (budget 4,030); studio bundle 98.9 of 100 KB.
 
 ### faz-30/04 — done (30d340b)
 
@@ -75,15 +83,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `pnpm specdesk render --text examples/purchasing "/p/overview?_pick=purchase_order.status:draft"`
 - Decision: D-294. The rows under "Show data" choose too, since weekly bars on a phone are 39 px wide; the phone check knows this.
 - Open: a chart grouped over a link chooses nothing; one part at a time.
-
-### faz-30/02b — done (6400029)
-
-- There: ui `model/page-filter-editor.ts` (`filterRows`, `newFilters`, `followFields`, `followOps`), `app/page-filter-editor.tsx` (`FiltersEditor`); spec `PAGE_FILTER_KINDS`, `unlikeFilter`; `PageInfo.filters`.
-- Fixed: text typed in a studio box was lost when the file was read again before the box was left (the likely cause of the failure in 02a; proven by a test in studio-sync.test.tsx). `patchYaml` moves and renames a key made in the same patch.
-- For the next step: `followFilters` and `followedBlock` in `model/page-filters.ts` add a choice to a block; `groupFilter` in `model/report.ts` writes one group of a chart as a filter.
-- Run: `node scripts/ui-studio.mjs`
-- Decision: D-293.
-- Open: the start value of a record filter is written in the file only; the studio bundle is at 98.6 of 100 KB.
 
 ## Tried and dropped
 - (none)
