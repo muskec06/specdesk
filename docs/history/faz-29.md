@@ -63,3 +63,12 @@
 - Run: `npx vitest run packages/ui/src/node/list-groups.test.ts`
 - Decision: D-287. Ideas from PHPMaker stand in step 05 as candidates for the next phase.
 - Open: a group reads and sorts all records under the filters (100 000: 0.25–0.4 s, plain list 0.02 s); a linked record the reader may not open heads its group with a short id; the start bundle is at 264.5 of 265 KB.
+
+### faz-29/04 — done (df4a971)
+
+- What is there: `emailChannel(words)` (core notify.ts) with `noticeWords(model)` (cli) from `sayNotice`; SD058 warns about a `naming` two records can share; `checkDir(dir, { file })` puts errors of other files in one line; `shareModules(modules, late)` loads `@specdesk/ui` only with component views; "My work", proposals and their texts load when opened.
+- For the next step: the start is at 259.3 of 265 KB; big parts still in it are `form.tsx` with comments, assignments and the table editor. A value only component views need goes into index.ts without weight for others.
+- Run: `npx vitest run packages/cli/src/notice-words.test.ts packages/cli/src/mcp-write.test.ts`
+- Decision: D-288. The plan of phase 30, "Living dashboards", stands in step 05.
+- The keyboard walk: the phone field failed twice before 154f053 (faz-28/05) and in no nightly since; three runs here passed.
+- Open: titles written in the spec or a hook have one language in emails and in the bell.

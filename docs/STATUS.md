@@ -3,8 +3,8 @@
 Each session runs the first "pending" or "partial" step in the table below.
 Rules: CLAUDE.md → "Oturum düzeni".
 
-**Next step:** 02a-filters-of-a-page
-**Report counter:** 1 completed steps (interim report at 4; phase report at phase end)
+**Next step:** 02b-page-filters-in-the-studio
+**Report counter:** 2 completed steps (interim report at 4; phase report at phase end)
 **Last report:** [reports/2026-12-26-faz-29-faz-sonu.md](reports/2026-12-26-faz-29-faz-sonu.md)
 **Completed phases:** 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29
 
@@ -49,7 +49,7 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | Step | Status | Commit |
 | --- | --- | --- |
 | [01-room-at-the-start](steps/faz-30/01-room-at-the-start.md) | done | 3dff6c8 |
-| [02a-filters-of-a-page](steps/faz-30/02a-filters-of-a-page.md) | pending | |
+| [02a-filters-of-a-page](steps/faz-30/02a-filters-of-a-page.md) | done | f94b44e |
 | [02b-page-filters-in-the-studio](steps/faz-30/02b-page-filters-in-the-studio.md) | pending | |
 | [03-a-click-narrows](steps/faz-30/03-a-click-narrows.md) | pending | |
 | [04-cross-table](steps/faz-30/04-cross-table.md) | pending | |
@@ -58,6 +58,14 @@ Rules: CLAUDE.md → "Oturum düzeni".
 | [07-phase-30-close](steps/faz-30/07-phase-30-close.md) | pending | |
 
 ## Latest handoff notes
+
+### faz-30/02a — done (f94b44e)
+
+- There: spec `page-filter.ts` (`PAGE_PERIODS`, `parsePagePeriod`, `filteredObject`), `pageFilter` in views.ts (VW018); ui `model/page-filters.ts` (`pageFilters`, `chooseFilter`, `followedBlock`), `model/periods.ts`, `app/page-filters.tsx`; `loadDashboard(…, query)`.
+- For the next step: `PageDef.filters` is a list of `{name, kind, label?, on, default?, to?}`; the YAML is a map by name. 02b removes `'page.filters'` from `PLANNED` in studio-coverage.test.ts and shows the preview with the filters (its frame reads the route's query already).
+- Run: `pnpm specdesk render --text examples/purchasing '/p/overview?period=last_month&supplier=@2'`
+- Decision: D-292; options of a choice must be the same in every object of `on`.
+- Problem: `ui-studio.mjs` failed once in the full gate (then passed 5 of 5): a name typed in the public form editor was not saved. Cause not found, see 02b. Open: one option at a time; a list of a page is asked again for every choice, nothing is kept ahead; between two days a tile has no trend.
 
 ### faz-30/01 — done (3dff6c8)
 
@@ -74,15 +82,6 @@ Rules: CLAUDE.md → "Oturum düzeni".
 - Run: `npx vitest run packages/core/src/data/{checks,copies,rollups}.test.ts`
 - Decision: D-289, D-290 (phase 30, steps in docs/steps/faz-30).
 - Open: a follow over far more than 10,000 copies is not measured; a print title does not fill `{field}`; `data` cannot delete.
-
-### faz-29/04 — done (df4a971)
-
-- What is there: `emailChannel(words)` (core notify.ts) with `noticeWords(model)` (cli) from `sayNotice`; SD058 warns about a `naming` two records can share; `checkDir(dir, { file })` puts errors of other files in one line; `shareModules(modules, late)` loads `@specdesk/ui` only with component views; "My work", proposals and their texts load when opened.
-- For the next step: the start is at 259.3 of 265 KB; big parts still in it are `form.tsx` with comments, assignments and the table editor. A value only component views need goes into index.ts without weight for others.
-- Run: `npx vitest run packages/cli/src/notice-words.test.ts packages/cli/src/mcp-write.test.ts`
-- Decision: D-288. The plan of phase 30, "Living dashboards", stands in step 05.
-- The keyboard walk: the phone field failed twice before 154f053 (faz-28/05) and in no nightly since; three runs here passed.
-- Open: titles written in the spec or a hook have one language in emails and in the bell.
 
 ## Tried and dropped
 - (none)
