@@ -7,3 +7,12 @@
 - Run: `npx vitest run packages/cli/src/scaffold-db.test.ts packages/core/src/data/from-tables.test.ts`
 - Decision: D-302.
 - Open: `created_at` of old rows is not taken over; views are not read; agents have no tool for it. `copies.test.ts` was not in the nightly on PostgreSQL as 29/05 said; it is now.
+
+### faz-31/02 — done (e09f726)
+
+- What there is: `data import <app> --from-db <url|VARIABLE> --user <email> [--schema] [--tables] [--map a=b,t.c=f] [--dry-run]` moves the rows of an old PostgreSQL database with their links; `core/src/data/move.ts` (`moveRows`, `movedId`, `formatMove`), `WriteOptions.moved` keeps the id and the workflow state.
+- For the next step: nothing of it is needed in the UI; an import entry per object stands in the list of imports.
+- Run: `npx vitest run packages/core/src/data/move.test.ts packages/cli/src/scaffold-db.test.ts` (the whole of it with SPECDESK_TEST_DATABASE_URL).
+- Measured: 101,677 rows on PostgreSQL 16 in 90 s with the same counts and sums, a second run 2 s and nothing written.
+- Decision: D-303 (ids computed from the old keys, nothing changed or brought back by a second run).
+- Open: rows that changed in the old database after the move are not updated; people of the old database are not matched to users; webhooks are queued for moved rows; records of an undone import stay in the trash, so they do not move again.
