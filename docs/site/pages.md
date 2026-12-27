@@ -194,7 +194,8 @@ component as a `widget`). See [App components](components.md).
 
 A click on a bar, a point or a part of a ring narrows the page to it; a second click takes it back. The chart keeps all its
 parts and marks the chosen one. A line above the blocks says what is chosen, opens its records and shows everything again.
-With the keyboard, Tab goes to the chart, the arrows from part to part, and Enter chooses.
+With the keyboard, Tab goes to the chart, the arrows from part to part, and Enter chooses. The rows under **Show data**
+choose too, where a bar is thinner than a thumb.
 
 There is nothing to write for this. It works for a chart whose group another block can follow:
 

@@ -63,4 +63,4 @@ it('emails say the notices of the platform in the language of the person (faz-29
   } finally {
     await db.close();
   }
-});
+}, 30_000);

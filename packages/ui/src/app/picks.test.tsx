@@ -103,20 +103,29 @@ describe('a part of a chart (faz-30/03)', () => {
     render(<App source={source()} initialPath="/p/overview" />);
     const chart = await screen.findByRole('region', { name: 'Orders by status' });
     expect(screen.getByText(/Choose a part of a chart/)).toBeTruthy();
-    const parts = within(chart).getAllByRole('button');
+    const all = () => within(chart).getAllByRole('button');
+    const buttons = () => all().filter((x) => x.dataset['part']);
+    const parts = buttons();
     expect(parts.map((p) => p.getAttribute('tabindex'))).toEqual(['0', '-1']);
     await user.click(parts[0]!);
     const said = screen.getByRole('status');
     await waitFor(() => expect(said.textContent).toBe('Narrowed to Status: Draft'));
     await screen.findByText('€20.00');
-    const now0 = within(chart).getAllByRole('button');
+    const now0 = buttons();
     expect(now0.map((p) => p.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
     // Arrows go to the next part, Enter chooses it, once more takes it back.
     now0[0]!.focus();
     await user.keyboard('{ArrowRight}{Enter}');
     await waitFor(() => expect(said.textContent).not.toMatch(/Draft/));
-    expect(document.activeElement).toBe(within(chart).getAllByRole('button')[1]);
+    expect(document.activeElement).toBe(buttons()[1]);
     await user.keyboard(' ');
+    await screen.findByText(/Choose a part of a chart/);
+    // The table under the chart offers the same, for a thumb.
+    const row = all().find((x) => x.textContent === 'Draft')!;
+    await user.click(row);
+    await waitFor(() => expect(said.textContent).toBe('Narrowed to Status: Draft'));
+    expect(row.getAttribute('aria-pressed')).toBe('true');
+    await user.click(row);
     await screen.findByText(/Choose a part of a chart/);
     // A month in the other chart, taken back from the line above.
     const line = screen.getByRole('region', { name: 'Orders per month' });

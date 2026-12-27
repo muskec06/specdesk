@@ -38,7 +38,8 @@ function audit(min) {
     if (el.getAttribute('type') === 'hidden' || el.getAttribute('type') === 'file') continue;
     const cs = globalThis.getComputedStyle(el);
     if (cs.pointerEvents === 'none' || cs.visibility === 'hidden') continue;
-    if (el.getClientRects().length === 0) continue;
+    // What a closed fold holds has a box but is not there to touch.
+    if (el.getClientRects().length === 0 || !el.checkVisibility()) continue;
     el.scrollIntoView({ block: 'center', inline: 'center' });
     const r = el.getBoundingClientRect();
     // Screen-reader-only controls (1 px) are not for a thumb.
@@ -73,6 +74,14 @@ function audit(min) {
     const w = Math.max(r.width, reach(-1, 0) + reach(1, 0) + 1);
     const h = Math.max(r.height, reach(0, -1) + reach(0, 1) + 1);
     if (w >= min && h >= min) continue;
+    // A year of weeks has thinner bars than a thumb: its table offers the same choices, one a row.
+    const rows = el.closest('figure')?.querySelectorAll('[data-row-part]').length ?? 0;
+    if (
+      el.closest('svg') &&
+      h >= min &&
+      rows >= el.closest('svg').querySelectorAll('[data-part]').length
+    )
+      continue;
     const key = `${el.tagName.toLowerCase()} "${name.slice(0, 30)}" ${Math.round(w)}x${Math.round(h)}`;
     small.set(key, (small.get(key) ?? 0) + 1);
   }

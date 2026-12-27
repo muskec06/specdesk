@@ -118,7 +118,16 @@ const fit = (s: string, chars: number) =>
   s.length > chars ? `${s.slice(0, Math.max(1, chars - 1))}…` : s;
 
 /** The chart's numbers as a table: always available, so nothing depends on color or hover. */
-function DataTable({ c, lang }: { c: ChartModel; lang: Lang }) {
+function DataTable({
+  c,
+  lang,
+  onPick,
+}: {
+  c: ChartModel;
+  lang: Lang;
+  /** Rows choose too: the bars of a small screen are thinner than a thumb. */
+  onPick?: ((key: string | null) => void) | undefined;
+}) {
   return (
     <details className="mt-1 text-xs">
       <summary className="cursor-pointer text-muted touch:py-3.5">{t('chart.table', lang)}</summary>
@@ -132,7 +141,24 @@ function DataTable({ c, lang }: { c: ChartModel; lang: Lang }) {
         <tbody>
           {c.points.map((p) => (
             <tr key={p.key ?? ''}>
-              <td>{p.label}</td>
+              <td>
+                {onPick ? (
+                  <button
+                    type="button"
+                    data-row-part=""
+                    aria-pressed={c.picked === p.key}
+                    onClick={() => onPick(p.key)}
+                    className={cn(
+                      'w-full text-left hover:underline touch:min-h-11',
+                      c.picked === p.key && 'font-semibold',
+                    )}
+                  >
+                    {p.label}
+                  </button>
+                ) : (
+                  p.label
+                )}
+              </td>
               <td className="text-right tabular-nums">{p.text}</td>
             </tr>
           ))}
@@ -422,6 +448,7 @@ function Legend({ c, parts }: { c: ChartModel; parts?: Parts | undefined }) {
               style={{ background: colors[i], opacity: parts?.pale(p) ? PALE : 1 }}
             />
             <span className="min-w-0 flex-1 break-words">{p.label}</span>
+            {parts ? ' ' : null}
             <span className="font-medium tabular-nums">{p.text}</span>
           </>
         );
@@ -431,8 +458,10 @@ function Legend({ c, parts }: { c: ChartModel; parts?: Parts | undefined }) {
               <button
                 type="button"
                 {...parts.button(i)}
+                // What is written on it is its name.
+                aria-label={undefined}
                 className={cn(
-                  '-mx-1.5 flex w-[calc(100%+0.75rem)] items-baseline gap-1.5 rounded-sd-sm px-1.5 py-0.5 text-left hover:bg-surface-2 touch:py-2.5',
+                  '-mx-1.5 flex w-[calc(100%+0.75rem)] items-baseline gap-1.5 rounded-sd-sm px-1.5 py-0.5 text-left hover:bg-surface-2 touch:min-h-11 touch:items-center',
                   c.picked === p.key && 'bg-accent-soft font-semibold',
                 )}
               >
@@ -527,7 +556,7 @@ export function Chart({
       <figcaption id={id} className="sr-only">
         {c.label}
       </figcaption>
-      <DataTable c={c} lang={lang} />
+      <DataTable c={c} lang={lang} onPick={onPick} />
     </figure>
   );
 }
