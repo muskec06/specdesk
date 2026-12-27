@@ -46,6 +46,8 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | SD056 | rule cannot work | checks: {\<name\>: {must: ends_at \>= starts_at, message: {en: .., tr: ..}, field: \<where it stands\>}} |
 | SD057 | copy cannot follow | \<field\>: { type: text, fetch: \<link\>.\<field\>, live: true }, without required, default or limits |
 | SD058 | names can clash | add a counter to naming ({####}), or unique: true to a field in it |
+| SD059 | fields cannot be unique together | unique: [[room, starts_at]] |
+| SD060 | pattern cannot work | pattern: '[A-Z]{2}-\d{4}', pattern_message: {en: .., tr: ..} |
 
 ## EX — Expressions
 
@@ -159,6 +161,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DV027 | waits for others | somebody else has to approve it, see _transitions |
 | DV028 | over a limit of a linked record | free a place there, raise its limit, or link to another record |
 | DV029 | a rule of the object is broken | change one of the values it compares, see checks in the object file |
+| DV030 | text does not fit the pattern | see pattern of the field in the object file |
 
 ## DA — Data
 
@@ -174,7 +177,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | DA011 | value required | give a value for the field |
 | DA012 | linked record not found | link to an existing record id of the target object |
 | DA013 | value breaks a rule | check length, range or allowed options in the spec |
-| DA014 | value not unique | another record already has this value |
+| DA014 | value not unique | another record already has this value, or these values together |
 | DA015 | invalid value | give a value of the field type |
 | DA016 | no exchange rate | add the rate of that currency for that day or an earlier one |
 | DA017 | cannot be corrected | the object's workflow.amend says from which states and by whom |
@@ -229,6 +232,7 @@ Every message is `file:line CODE message` and usually a one-line hint. `specdesk
 | MG010 | migration statement failed | fix the data or the spec, then plan again; nothing was changed |
 | MG011 | recompute needs the spec | apply with the spec model (specdesk db apply does); nothing was changed |
 | MG012 | a record breaks the new limit | correct that record, or change min, max, gt or lt; nothing was changed |
+| MG013 | records have the same values | correct or delete one of them, then apply again; nothing was changed |
 
 ## PL — Platform
 

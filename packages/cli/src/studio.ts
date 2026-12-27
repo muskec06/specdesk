@@ -11,6 +11,7 @@ import {
   MigrationError,
   applyMigration,
   countBrokenChecks,
+  countTaken,
   formatMigrationIssue,
   planMigration,
   planText,
@@ -120,7 +121,16 @@ export function createStudioBackend(
         // Asked again with every change of a rule.
         max: 20_000,
       });
-      return found.map(({ check, count, example, more }) => ({
+      const taken = await countTaken(db, toPhysical(model), { object, tenantId });
+      return [
+        ...found,
+        ...taken.map((t) => ({
+          check: `unique ${t.fields.join(', ')}`,
+          count: t.count,
+          example: t.example.join(', '),
+          more: false,
+        })),
+      ].map(({ check, count, example, more }) => ({
         check,
         count,
         example,

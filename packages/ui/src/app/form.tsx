@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { hasPattern, loadPatterns } from '../model/patterns.js';
 import { access, allows, currencyOf, type Field, type ObjectDef } from '@specdesk/spec/browser';
 import { clearedLinks } from '../model/filters.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -378,6 +379,16 @@ export function FormPage({
     queryFn: () => loadFormFar(source, model, object, links),
     enabled: names.length > 0 && data.data != null,
   }).data;
+  const [, setMatcher] = useState(false);
+  const shaped = hasPattern(model.objects.find((o) => o.name === object));
+  useEffect(() => {
+    // The form asks again once the matcher is there; without network the server says it.
+    if (shaped)
+      loadPatterns().then(
+        () => setMatcher(true),
+        () => {},
+      );
+  }, [shaped]);
   const vm = data.data
     ? formView(
         model,

@@ -5,6 +5,8 @@ import {
   PLATFORM_SCHEMA_VERSION,
   applyMigration,
   countBrokenChecks,
+  countTaken,
+  takenLine,
   createPgDb,
   createPgliteDb,
   formatMigrationIssue,
@@ -121,10 +123,16 @@ export async function dbCommand(
 
 /** Records from before a rule between fields; they stay, and are refused once a value changes. */
 async function brokenLines(db: Db, model: SpecModel, schema: PhysicalSchema): Promise<string[]> {
-  return (await countBrokenChecks(db, model, schema)).map(
-    (b) =>
-      `! ${b.object}: ${b.count} record${b.count === 1 ? ' breaks' : 's break'} the rule '${b.check}', e.g. ${b.example}; kept until one of its values changes`,
-  );
+  return [
+    // Unlike a rule, an index cannot be made around them.
+    ...(await countTaken(db, schema)).map(
+      (t) => `! ${t.object}: ${takenLine(t)}; correct them first, db apply refuses`,
+    ),
+    ...(await countBrokenChecks(db, model, schema)).map(
+      (b) =>
+        `! ${b.object}: ${b.count} record${b.count === 1 ? ' breaks' : 's break'} the rule '${b.check}', e.g. ${b.example}; kept until one of its values changes`,
+    ),
+  ];
 }
 
 export const UPGRADE_USAGE = [

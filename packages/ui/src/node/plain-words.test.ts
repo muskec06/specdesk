@@ -143,8 +143,8 @@ it('has words for every code of the platform', () => {
     // The studio's own: its readers build apps.
     .filter((c) => !c.startsWith('ST'));
   expect(all.filter((c) => !saidCodes().includes(c))).toEqual([]);
-  // DV029 brings the words of the app itself; the walk below has one.
-  const own = all.filter((c) => c !== 'DV029');
+  // These bring the words of the app itself; the walk below has them.
+  const own = all.filter((c) => c !== 'DV029' && c !== 'DV030');
   for (const lang of ['en', 'tr'] as const)
     for (const code of own) {
       const said = sayIssue({ target: 'x', code, message: 'zz raw message' }, lang);
@@ -391,7 +391,7 @@ it('no screen of people prints what the server said as it came', () => {
   const dir = resolve(import.meta.dirname, '../app');
   // Their readers build apps: codes and names are what they work with.
   const builders =
-    /^(studio|preview|check-list|component-bundle|updates|(checks|app|view|page|page-filter|form|object|menu|access|source)-editor)/;
+    /^(studio|preview|check-list|component-bundle|updates|(checks|unique|app|view|page|page-filter|form|object|menu|access|source)-editor)/;
   const found = readdirSync(dir)
     .filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.') && !builders.test(f))
     .flatMap((f) =>

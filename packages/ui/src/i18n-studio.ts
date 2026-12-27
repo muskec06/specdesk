@@ -353,6 +353,16 @@ const en = {
   'studio.tone.success': 'Good',
   'studio.tone.warning': 'Attention',
   'studio.tone.danger': 'Bad',
+  'studio.set.pattern': 'Pattern',
+  'studio.set.pattern_message': 'What people read when it does not fit',
+  'studio.unique2': 'Unique together',
+  'studio.unique2.none': 'Two records may have the same values.',
+  'studio.unique2.hint':
+    'No two records have the same values in all fields of a group. One with an empty value is not compared.',
+  'studio.unique2.add': 'Add group',
+  'studio.unique2.addField': 'add field',
+  'studio.unique2.taken':
+    '{n} records share these values, for example {example}. Correct them before you update the database.',
   'studio.set.max_length': 'Longest text',
   'studio.set.format': 'Format',
   'studio.set.sample': 'Sample values',
@@ -889,6 +899,16 @@ const tr: Record<StudioKey, string> = {
   'studio.tone.success': 'İyi',
   'studio.tone.warning': 'Dikkat',
   'studio.tone.danger': 'Kötü',
+  'studio.set.pattern': 'Kalıp',
+  'studio.set.pattern_message': 'Uymayınca okunacak açıklama',
+  'studio.unique2': 'Birlikte benzersiz',
+  'studio.unique2.none': 'İki kaydın değerleri aynı olabilir.',
+  'studio.unique2.hint':
+    'Bir gruptaki alanların tümünde aynı değerleri taşıyan iki kayıt olamaz. Boş değeri olan kayıt karşılaştırılmaz.',
+  'studio.unique2.add': 'Grup ekle',
+  'studio.unique2.addField': 'alan ekle',
+  'studio.unique2.taken':
+    '{n} kayıtta bu değerler aynı, örneğin {example}. Veritabanını güncellemeden önce düzeltin.',
   'studio.set.max_length': 'En uzun metin',
   'studio.set.format': 'Biçim',
   'studio.set.sample': 'Örnek değerler',

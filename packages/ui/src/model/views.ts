@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { fitsNow } from './patterns.js';
 import { marksFor, type Mark } from './marks.js';
 import { clockValue } from './clock.js';
 import {
@@ -1208,6 +1209,30 @@ export function formView(
       );
       if (touched && !issues.some((i) => i.target === target))
         issues.push({ target, code: 'DV029', message: said(c) });
+    }
+  }
+
+  // A text that can no longer fit its pattern, while it is typed; half of one is no mistake yet.
+  const fits = fitsNow();
+  if (editing && fits) {
+    const ask = (f: Field, value: unknown, target: string) => {
+      if (f.pattern === undefined || typeof value !== 'string' || value === '') return;
+      const state = fits(f.pattern, value);
+      if (state === 'yes') issues = issues.filter((i) => i.code !== 'DV030' || i.target !== target);
+      else if (state === 'no' && !issues.some((i) => i.target === target))
+        issues = [
+          ...issues,
+          { target, code: 'DV030', message: checkText({ message: f.pattern_message ?? {} }) },
+        ];
+    };
+    for (const f of def.fields) {
+      const typed = extra.values?.[f.name];
+      if (typed === undefined) continue;
+      ask(f, typed, `${object}.${f.name}`);
+      if (f.fields && Array.isArray(typed))
+        (typed as Record<string, unknown>[]).forEach((r, i) => {
+          for (const c of f.fields!) ask(c, r[c.name], `${object}.${f.name}[${i}].${c.name}`);
+        });
     }
   }
 

@@ -32,6 +32,10 @@ function text(f: Field): string {
   return f.label['en'] ?? Object.values(f.label)[0] ?? f.name;
 }
 
+/** Without the ^ and $ somebody wrote around it. */
+const bare = (p: string): string =>
+  p.replace(/^\^/, '').replace(/(?<=(?:^|[^\\])(?:\\\\)*)\$$/, '');
+
 /** JSON schema of one scalar field value; `input` = what a client may send. */
 function valueSchema(f: Field, input: boolean): Json {
   const s: Json = {};
@@ -40,6 +44,7 @@ function valueSchema(f: Field, input: boolean): Json {
     case 'longtext':
       s['type'] = 'string';
       if (f.max_length !== undefined) s['maxLength'] = f.max_length;
+      if (f.pattern !== undefined) s['pattern'] = `^(?:${bare(f.pattern)})$`;
       if (f.format === 'email') s['format'] = 'email';
       if (f.format === 'url') s['format'] = 'uri';
       break;

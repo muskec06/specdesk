@@ -265,6 +265,7 @@ export function renderPublicForm(form: PublicForm, lang: Lang): string {
         : (f.format ?? f.type),
       f.options?.map((o) => label(o.label, lang)).join(' | '),
       f.max_length === undefined ? '' : `max ${f.max_length}`,
+      f.pattern_message ? label(f.pattern_message, lang) : '',
       f.default === undefined ? '' : `default ${String(f.default)}`,
       f.accept?.join(', '),
       f.multiple ? 'several' : '',

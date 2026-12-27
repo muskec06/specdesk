@@ -47,7 +47,10 @@ export const DATA_CODES = {
     title: 'value breaks a rule',
     hint: 'check length, range or allowed options in the spec',
   },
-  DA014: { title: 'value not unique', hint: 'another record already has this value' },
+  DA014: {
+    title: 'value not unique',
+    hint: 'another record already has this value, or these values together',
+  },
   DA015: { title: 'invalid value', hint: 'give a value of the field type' },
   DA016: {
     title: 'no exchange rate',

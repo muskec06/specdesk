@@ -9,6 +9,9 @@ import type { FieldRow, PatchOp } from '../model/object-editor.js';
 import {
   firstSides,
   followRules,
+  followUnique,
+  renderUnique,
+  uniqueOf,
   refsOf,
   renderRules,
   rightsFor,
@@ -268,5 +271,83 @@ describe('rules between fields in the studio', () => {
     await userEvent.click(within(fields).getByRole('button', { name: 'Discard' }));
     await within(part).findByRole('group', { name: 'in_order' });
     expect(within(part).queryByText(/Goes with its field/)).toBeNull();
+  });
+
+  it('makes a group of fields unique together, and one goes with its field', async () => {
+    const files = { [PATH]: yaml };
+    const broken = vi.fn(() =>
+      Promise.resolve([{ check: 'unique supplier, order_date', count: 2, example: 'PO-1, PO-2' }]),
+    );
+    setup(files, broken as never);
+    const part = await screen.findByRole('region', { name: 'Unique together' });
+    const click = async (name: string) => {
+      const b = () => within(part).getByRole('button', { name });
+      await waitFor(() => expect(b().closest('fieldset')).toHaveProperty('disabled', false));
+      await userEvent.click(b());
+    };
+    await click('Add group');
+    expect(await within(part).findByText(/2 records share these values.*PO-1, PO-2/)).toBeTruthy();
+    await save();
+    expect(uniqueOf(files[PATH]!)).toEqual([{ fields: ['supplier', 'order_date'], problems: [] }]);
+    const fields = screen.getByRole('region', { name: 'Fields' });
+    await waitFor(() =>
+      expect(within(fields).getByRole('button', { name: 'supplier Remove' })).toBeTruthy(),
+    );
+    await userEvent.click(within(fields).getByRole('button', { name: 'supplier Remove' }));
+    expect(await screen.findByText(/Goes with its field: .*supplier \+ order_date/)).toBeTruthy();
+    expect(within(part).getByText('Two records may have the same values.')).toBeTruthy();
+  }, 30_000);
+
+  it('gives a text a pattern and the words for it', async () => {
+    const file = 'objects/supplier.yaml';
+    const files = { [file]: readFileSync(resolve(APP, file), 'utf8') };
+    const source = fakeSource({
+      model,
+      roles: ['buyer'],
+      signedIn: true,
+      studio: { ok: true, summary: 'ok purchasing', diagnostics: [] },
+      studioFiles: files,
+    });
+    render(<App source={source} initialPath="/studio/object/supplier" />);
+    await userEvent.click(await screen.findByRole('button', { name: /^tax_id settings$/i }));
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /^tax_id pattern$/i }),
+      '[[A-Z]+{Tab}',
+    );
+    const words = await screen.findByRole('textbox', {
+      name: 'tax_id What people read when it does not fit',
+    });
+    await waitFor(() => expect(words.closest('fieldset')?.disabled ?? false).toBe(false));
+    await userEvent.type(words, 'Capital letters{Tab}');
+    await save();
+    expect(files[file]).toContain('pattern: "[A-Z]+"');
+    expect(files[file]).toContain('pattern_message: Capital letters');
+  }, 30_000);
+});
+
+describe('fields unique together as rows', () => {
+  const text = 'object: x\nfields: { a: text, b: date, c: text }\nunique: [[a, b], [b, c]]\n';
+  it('follow a renamed field, and go with a deleted one', () => {
+    expect(followUnique(text, [{ at: 'fields.b', rename: 'day' }])).toEqual({
+      ops: [
+        {
+          at: 'unique',
+          set: [
+            ['a', 'day'],
+            ['day', 'c'],
+          ],
+        },
+      ],
+      lost: [],
+    });
+    expect(followUnique(text, [{ at: 'fields.a', remove: true }])).toEqual({
+      ops: [{ at: 'unique', set: [['b', 'c']] }],
+      lost: ['a + b'],
+    });
+    expect(followUnique(text, [{ at: 'fields.b', remove: true }]).ops).toEqual([
+      { at: 'unique', remove: true },
+    ]);
+    expect(followUnique('object: x\n', [{ at: 'fields.b', remove: true }]).ops).toEqual([]);
+    expect(renderUnique(uniqueOf(text))).toBe('unique together: a + b\nunique together: b + c');
   });
 });

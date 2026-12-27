@@ -91,6 +91,7 @@ const objectText = (o: SourceObject, roles: readonly string[]) =>
     ...(o.title_field ? [`title_field: ${o.title_field}`] : []),
     'fields:',
     ...fieldLines(o, '  '),
+    ...(o.unique ? ['unique:', ...o.unique.map((x) => `  - [${x.join(', ')}]`)] : []),
     'permissions:',
     ...permissionLines(roles),
   ].join('\n')}\n`;

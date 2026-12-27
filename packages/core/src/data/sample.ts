@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   brokenChecks,
+  patternSample,
   readsOf,
   fillFilter,
   filterRefs,
@@ -140,6 +141,18 @@ export function makeFiller(
   const rand = rng(opts.seed ?? 1);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
 
+  const used = new Map<Field, Set<string>>();
+  /** A text that fits the field's pattern; for a unique one another each time, if there is one. */
+  const shaped = (f: Field): string | undefined => {
+    const seen = used.get(f) ?? new Set<string>();
+    used.set(f, seen);
+    let text = patternSample(f.pattern!, rand);
+    for (let tries = 0; f.unique && text && seen.has(text) && tries < 200; tries++)
+      text = patternSample(f.pattern!, rand);
+    if (text) seen.add(text);
+    return text;
+  };
+
   /** The field's own `sample:` values in turn, kept inside its limits; unique ones numbered. */
   const sampled = (f: Field, i: number): unknown => {
     const list = f.sample!;
@@ -149,6 +162,7 @@ export function makeFiller(
       return f.type === 'int' ? x : String(x);
     }
     const round = Math.floor(i / list.length);
+    if (f.unique && round && f.pattern !== undefined) return shaped(f);
     return (f.unique && round ? `${v} ${round + 1}` : v).slice(0, f.max_length ?? undefined);
   };
 
@@ -161,6 +175,7 @@ export function makeFiller(
     if (f.sample?.length) return sampled(f, i);
     switch (f.type) {
       case 'text': {
+        if (f.pattern !== undefined) return shaped(f);
         if (f.format === 'email') return `${pick(WORDS).toLowerCase()}${i + 1}@example.com`;
         if (f.format === 'phone') return `+90 555 000 ${String(1000 + i)}`;
         if (f.format === 'url') return `https://example.com/${owner}/${i + 1}`;
@@ -370,6 +385,31 @@ export function filled(
   def: ObjectDef,
   make: () => Record<string, unknown>,
   now: Date,
+  /** Values of the records so far, for fields unique together; this one is added. */
+  taken = new Set<string>(),
+): Record<string, unknown> {
+  let doc = meeting(def, make, now);
+  if (!def.unique) return doc;
+  const keys = (d: Record<string, unknown>) =>
+    def.unique!.flatMap((names, i) =>
+      names.every((n) => d[n] !== undefined && d[n] !== null)
+        ? [JSON.stringify([i, ...names.map((n) => d[n])])]
+        : [],
+    );
+  const free = (d: Record<string, unknown>) => !keys(d).some((k) => taken.has(k));
+  for (let tries = 0; tries < 50 && !free(doc); tries++) doc = meeting(def, make, now);
+  if (!free(doc))
+    for (const n of def.unique.flat())
+      if (!free(doc) && !def.fields.find((f) => f.name === n)?.required)
+        doc = { ...doc, [n]: null };
+  for (const k of keys(doc)) taken.add(k);
+  return doc;
+}
+
+function meeting(
+  def: ObjectDef,
+  make: () => Record<string, unknown>,
+  now: Date,
 ): Record<string, unknown> {
   let doc = make();
   if (!def.checks) return doc;
@@ -432,6 +472,7 @@ export async function sampleData(
       continue;
     }
     const docs: Doc[] = [];
+    const taken = new Set<string>();
     if (o.name === model.app.rates) {
       for (const [i, rate] of sampleRates(model, now).entries())
         docs.push(
@@ -448,16 +489,21 @@ export async function sampleData(
     for (let i = 0; i < n; i++) {
       const at = opts.history ? madeAt(now, i, n) : now;
       if (opts.history) clock = at;
-      const input = filled(o, () => fill(o.fields, i, o.name), at);
+      const input = filled(o, () => fill(o.fields, i, o.name), at, taken);
       // Its first state is the platform's to give.
       if (o.workflow) Reflect.deleteProperty(input, o.workflow.field);
       // Two at the top of a tree, then two under each.
       for (const f of o.fields)
         if (f.tree && !f.filter && i > 1) input[f.name] = docs[Math.floor(i / 2) - 1]!.id;
-      const doc = await svc.insert(as(may(o, 'create')), o.name, input, {
-        now: at,
-        system: true,
-      });
+      const doc = await svc
+        .insert(as(may(o, 'create')), o.name, input, { now: at, system: true })
+        .catch((e: unknown) => {
+          // Fewer records when there are no more values to be unique together.
+          if (o.unique && docs.length && e instanceof DataError && e.code === 'DA014')
+            return undefined;
+          throw e;
+        });
+      if (!doc) break;
       if (opts.history) await opts.history(o.name, doc.id, at);
       docs.push(opts.history ? await advance(svc, as, o, doc, i, at, now, value) : doc);
     }

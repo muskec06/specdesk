@@ -45,6 +45,9 @@ export interface Field {
   /** Previous name; makes a migration rename instead of drop + add. */
   renamed_from?: string;
   max_length?: number;
+  /** What the whole text looks like (D-306), with the words that refuse another. */
+  pattern?: string;
+  pattern_message?: I18nText;
   format?: 'email' | 'phone' | 'url';
   min?: number;
   max?: number;
@@ -102,6 +105,8 @@ export interface ObjectDef {
   repeat?: true;
   /** Rules between its fields (D-283). */
   checks?: CheckRule[];
+  /** Fields no two records have the same values in, together (D-306). */
+  unique?: string[][];
   /** Notices from its dates (D-252). */
   reminders?: Reminder[];
   /** Emails to people outside, sent by themselves (D-277). */

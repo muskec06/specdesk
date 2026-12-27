@@ -101,11 +101,11 @@ permissions:
       '  left out: prefs: jsonb has no match',
       '  left out: photo: bytea has no match',
       '  left out: items.line_total: the database computes it; write it as computed',
-      '  left out: unique (year, no): a key of several columns',
       'left out: keys_only: no column with a match',
       'nothing written',
     ])
       expect(stdout.split('\n')).toContain(line);
+    expect(stdout).not.toContain('unique (year, no)');
     expect(stdout).toMatch(/ship_by.*: write it as a rule under checks/);
   });
 

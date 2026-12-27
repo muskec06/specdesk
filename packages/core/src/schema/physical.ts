@@ -244,6 +244,13 @@ function objectTables(o: ObjectDef): Table[] {
       },
     ],
   };
+  for (const names of o.unique ?? [])
+    parent.indexes.push({
+      name: pgName(name, ...names, 'uq'),
+      columns: ['tenant_id', ...names],
+      unique: true,
+      where: current,
+    });
   const children: Table[] = [];
   for (const f of o.fields) {
     if (f.type !== 'table') {

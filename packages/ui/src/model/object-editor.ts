@@ -23,7 +23,7 @@ export interface PatchOp {
 const ROLLUP = ['sum', 'via', 'where'] as const;
 /** Type settings the editor shows, by field type; `computed` and `fetch` apply to all but table. */
 export const TYPE_SETTINGS: Record<string, readonly string[]> = {
-  text: ['max_length', 'format', 'sample'],
+  text: ['max_length', 'format', 'pattern', 'pattern_message', 'sample'],
   longtext: ['sample'],
   int: ['count', ...ROLLUP, 'min', 'max', 'gt', 'lt', 'sample'],
   decimal: [...ROLLUP, 'min', 'max', 'gt', 'lt', 'precision', 'scale', 'sample'],
@@ -45,6 +45,7 @@ const NUMBER_SETTINGS = new Set(['max_length', 'min', 'max', 'gt', 'lt', 'precis
 export const FIELD_TEXT_FORMS: Record<string, string> = {
   computed: 'formula',
   max_size: 'size',
+  pattern: 'pattern',
   naming: 'naming',
   // Only where the linked object is not known (faz-21/05).
   filter: 'condition',
@@ -164,6 +165,8 @@ export interface FieldRow extends LabelText {
   default: string;
   /** Type settings as text (options as `a|b|c`), by key; '' when unset. */
   settings: Record<string, string>;
+  /** What a text that does not fit the pattern is told, in the language of the studio. */
+  patternWords: LabelText;
   /** Options as written (string or `{value, label}`), so edits keep their labels. */
   optionItems: unknown[];
   renamedFrom: string;
@@ -261,9 +264,12 @@ function fieldRows(
           : LIST_SETTINGS.has(k)
             ? listText(get(k))
             : scalarText(get(k));
+    const patternWords = labelText(get('pattern_message'), lang);
+    if ('pattern_message' in settings) settings['pattern_message'] = patternWords.labelFallback;
     rows.push({
       name,
       path,
+      patternWords,
       ref,
       children:
         type === 'table' && !table
@@ -308,6 +314,7 @@ export function modelRows(def: ObjectDef, lang: Lang = 'en'): FieldRow[] {
         ...(x.options ? { options: x.options.map((o) => o.value).join('|') } : {}),
         ...(x.to ? { to: x.to } : {}),
       },
+      patternWords: labelText(undefined, lang),
       optionItems: x.options ?? [],
       renamedFrom: '',
       line: 0,
@@ -509,6 +516,10 @@ export function settingOps(row: FieldRow, key: string, text: string): PatchOp[] 
   if (!v)
     return [
       { at, remove: true },
+      // Words for a pattern that is gone.
+      ...(key === 'pattern' && row.settings['pattern_message']
+        ? [{ at: `${row.path}.pattern_message`, remove: true as const }]
+        : []),
       // Without a source there is nothing to follow.
       ...(key === 'fetch' && row.settings['live']
         ? [{ at: `${row.path}.live`, remove: true as const }]

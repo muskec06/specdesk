@@ -60,6 +60,7 @@ const MESSAGES: Record<string, 'required' | 'format' | 'range'> = {
 /** A problem in the visitor's words; what a hook says is passed on as it is. */
 function message(i: ApiIssue, f: Field, lang: Lang, rules: PublicForm['rules'] = []): string {
   if (i.code === 'DV029') return ruleText(rules, i.message, lang);
+  if (i.code === 'DV030') return ruleText([f.pattern_message ?? {}], i.message, lang);
   if (i.code === 'DV013') return t('public.gone', lang);
   if (i.code === 'DV003') return t('public.long', lang, { n: f.max_length ?? '' });
   const known = MESSAGES[i.code];

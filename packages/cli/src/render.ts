@@ -92,6 +92,8 @@ import {
   objectFields,
   renderObjectFields,
   renderRules,
+  renderUnique,
+  uniqueOf,
   renderStudio,
   rulesOf,
   studioModel,
@@ -245,7 +247,7 @@ export async function renderCommand(
       out.push(error ?? renderObjectFields(rows));
       if (!error)
         out.push(
-          ...[renderRules(rulesOf(src), lang)].filter(Boolean),
+          ...[renderRules(rulesOf(src), lang), renderUnique(uniqueOf(src))].filter(Boolean),
           renderAccess(permissionRows(src, model.app.roles, own), workflowOf(src, lang, own)),
         );
     }

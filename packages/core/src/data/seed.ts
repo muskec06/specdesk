@@ -81,6 +81,8 @@ export async function seedBulk(
   const lead = def.naming?.split('{')[0]?.replace(/[^A-Za-z0-9]+$/, '');
   const prefix = lead || object.toUpperCase().slice(0, 12);
 
+  const taken = new Set<string>();
+  for (const d of made.get(object) ?? []) filled(def, () => d, now, taken);
   let done = 0;
   while (done < opts.count) {
     const n = Math.min(chunk, opts.count - done);
@@ -96,7 +98,7 @@ export async function seedBulk(
         shiftDates(def, doc, at, now);
         return doc;
       };
-      const doc = filled(def, make, at);
+      const doc = filled(def, make, at, taken);
       for (const t of tables) computeRows(def, t, (doc[t] as Record<string, unknown>[]) ?? [], at);
       Object.assign(doc, computeTop(def, doc, at));
       const id = uuidv7(at.getTime() + (i % 1000));

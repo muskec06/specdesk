@@ -150,6 +150,18 @@ export const CODES = {
     explain:
       'The name of a record is unique. A naming without a counter and without a unique field gives two records the same name sooner or later, and the second one is refused. With `unique: true` on the field people read at that field what is taken.\nExample: \'naming: "{city}"\' -> \'naming: "{city}-{###}"\'',
   },
+  SD060: {
+    title: 'pattern cannot work',
+    hint: "pattern: '[A-Z]{2}-\\d{4}', pattern_message: {en: .., tr: ..}",
+    explain:
+      'A pattern says what the whole text looks like, with the usual signs of a regular expression: [A-Z], \\d, \\w, \\p{L}, ., |, ( ), ?, *, + and {2,4}. No ^ and $ are needed. It cannot look around ((?=..), \\b) or repeat what a group found (\\1): so no pattern can take long. pattern_message is what the person reads. An empty value is not asked; use required.\nExample: "plate: { type: text, pattern: \'\\d{2} [A-Z]{1,3} \\d{2,4}\', pattern_message: { en: Like 34 ABC 123, tr: 34 ABC 123 gibi } }"',
+  },
+  SD059: {
+    title: 'fields cannot be unique together',
+    hint: 'unique: [[room, starts_at]]',
+    explain:
+      'unique on an object lists groups of its fields; no two records have the same values in all fields of a group. The message stands at the first one. A record with an empty value in the group is not compared, and a deleted one does not count. One field alone gets `unique: true` itself.\nExample: unique: [[room, starts_at], [employee, year]]',
+  },
   SD057: {
     title: 'copy cannot follow',
     hint: '<field>: { type: text, fetch: <link>.<field>, live: true }, without required, default or limits',

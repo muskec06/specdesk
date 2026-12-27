@@ -2,6 +2,7 @@
 /** Rules between fields while somebody types (faz-29/01). */
 import { loadSpec } from '@specdesk/spec';
 import { expect, it } from 'vitest';
+import { loadPatterns } from './patterns.js';
 import { sayError } from './say-error.js';
 import type { ApiIssue } from './source.js';
 import { formView } from './views.js';
@@ -64,4 +65,49 @@ it('takes back what the server said once the rule holds', () => {
   const from_day = '2027-01-05';
   expect(errors({ from_day, to_day: '2027-01-04' }, undefined, said)).toHaveProperty('to_day');
   expect(errors({ from_day, to_day: '2027-01-06' }, undefined, said)).toEqual({});
+});
+
+const shaped = loadSpec([
+  { path: 'app.yaml', text: 'app: x\nroles: [r]\nlanguages: [en, tr]\n' },
+  {
+    path: 'objects/car.yaml',
+    text: `object: car
+fields:
+  plate: { type: text, pattern: '\\d{2} [A-Z]{1,3} \\d{2,4}', pattern_message: { en: Like 34 ABC 123, tr: 34 ABC 123 gibi } }
+  day: { type: date, label: { en: Day, tr: Gün } }
+  parts: { type: table, fields: { no: { type: text, pattern: 'P\\d', pattern_message: Like P1 } } }
+permissions: { r: all }
+unique: [[plate, day]]
+`,
+  },
+]).model!;
+
+it('says a text cannot fit its pattern any more, not that it is half typed', async () => {
+  await loadPatterns();
+  const said = (values: Record<string, unknown>, issues: ApiIssue[] = []) => {
+    const vm = formView(shaped, 'car', undefined, { lang: 'en', roles: ['r'] }, { values, issues });
+    return [vm.fields[0]!.error, ...(vm.fields[2]!.table?.rows ?? []).map((r) => r.issues['no'])];
+  };
+  const no = 'DV030 Like 34 ABC 123';
+  expect(['', '3', '34 AB', '34 AB 1', '34 AB 12'].map((plate) => said({ plate })[0])).toEqual(
+    Array(5).fill(undefined),
+  );
+  expect(said({ plate: '34 ab' })).toEqual([no]);
+  expect(said({ parts: [{ no: 'P' }, { no: 'x' }] })).toEqual([
+    undefined,
+    undefined,
+    'DV030 Like P1',
+  ]);
+  // The server's word about half a text stays until it fits.
+  const issues = [{ target: 'car.plate', code: 'DV030', message: 'Like 34 ABC 123' }];
+  expect(said({ plate: '34 AB 1' }, issues)[0]).toBe(no);
+  expect(said({ plate: '34 AB 12' }, issues)[0]).toBeUndefined();
+  expect(sayError(no, 'tr', shaped.objects, 'car.plate')).toBe('34 ABC 123 gibi');
+  const taken = "DA014 values of 'plate, day' are already used together";
+  expect(sayError(taken, 'tr', shaped.objects, 'car.plate')).toBe(
+    'Başka bir kayıtta bu değerler birlikte var: Plate, Gün.',
+  );
+  expect(sayError(taken, 'en', shaped.objects, 'car.plate')).toBe(
+    'Another record already has the same Plate, Day.',
+  );
 });

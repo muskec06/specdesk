@@ -38,6 +38,7 @@ import {
   removeFieldOps,
   renameOps,
   settingOps,
+  labelOps,
   optionListOps,
   optionValue,
   renameOptionOps,
@@ -54,7 +55,7 @@ import {
   remindersOf,
 } from '../model/object-editor.js';
 import { emailsOf, followEmails } from '../model/email-editor.js';
-import { followRules, rulesOf } from '../model/check-editor.js';
+import { followRules, followUnique, rulesOf } from '../model/check-editor.js';
 import type { StudioDiagnostic } from '../model/studio.js';
 import { condFields, refFields } from '../model/conditions.js';
 import { Choice } from './choice.js';
@@ -67,6 +68,7 @@ import { PermissionsEditor, WorkflowEditor } from './access-editor.js';
 import { KeepEditor } from './keep-editor.js';
 import { EmailsEditor } from './emails-editor.js';
 import { ChecksEditor } from './checks-editor.js';
+import { UniqueEditor } from './unique-editor.js';
 import { RemindersEditor } from './reminders-editor.js';
 import { IconSelect } from './icon-select.js';
 import { MenuButton } from './menu-editor.js';
@@ -77,9 +79,9 @@ import { useSpecModel, useSpecRoles, useStudioDraft } from './studio-draft.js';
  * Field table of one object file (Phase 7/03a). Edits collect as patch ops; every change runs a
  * dry run on the server, whose new text and check messages the table shows until Save.
  */
-const PLACEHOLDERS: Record<string, string> = { max_size: '5MB' };
+const PLACEHOLDERS: Record<string, string> = { max_size: '5MB', pattern: '[A-Z]{2}-\\d{4}' };
 /** Settings that need a wide input. */
-const WIDE = new Set(['computed', 'filter', 'description']);
+const WIDE = new Set(['computed', 'filter', 'description', 'pattern']);
 
 /** A new select, link or table is not complete without its setting: show where it goes. */
 const needsSetting = (r: FieldRow) =>
@@ -302,13 +304,15 @@ export function ObjectEditor({
               const all = withTitle(head, ops, remindersOf(text), keepOf(text));
               if (typeof all === 'string') return add(all);
               const rules = followRules(rulesOf(text), all);
+              const together = followUnique(text, all);
+              const gone = [...rules.lost, ...together.lost];
               const tag = d.file.data?.tag ?? '';
-              if (rules.lost.length)
+              if (gone.length)
                 setLost((x) => ({
                   tag,
-                  names: [...(x.tag === tag ? x.names : []), ...rules.lost],
+                  names: [...(x.tag === tag ? x.names : []), ...gone],
                 }));
-              add([...all, ...followEmails(emailsOf(text), all), ...rules.ops]);
+              add([...all, ...followEmails(emailsOf(text), all), ...rules.ops, ...together.ops]);
             }}
           />
         </div>
@@ -322,6 +326,7 @@ export function ObjectEditor({
           lost={d.file.data.tag === lost.tag ? lost.names : []}
         />
       )}
+      {extend ? null : <UniqueEditor d={d} path={path} fields={rows} />}
       <PermissionsEditor d={d} fields={every} />
       {extend ? null : <WorkflowEditor d={d} object={objectName} fields={rows} />}
       {extend ? null : <RemindersEditor d={d} fields={rows} />}
@@ -780,7 +785,7 @@ function FieldLine({
   // The link filter has its own editor where the linked object is known; users take none.
   const shownSettings = settingsOf(row.type, row.ref !== row.name).filter(
     (k) =>
-      !['options', 'read', 'write', 'accept', 'sample'].includes(k) &&
+      !['options', 'read', 'write', 'accept', 'sample', 'pattern_message'].includes(k) &&
       (!(k === 'count' || k === 'sum') || over[k].length || row.settings[k]) &&
       (k !== 'via' || over.via.length > 1 || row.settings[k]) &&
       (k !== 'live' || row.settings['fetch'] || row.settings[k]) &&
@@ -969,6 +974,28 @@ function FieldLine({
                       />
                     )}
                   </label>
+                  {k === 'pattern' && row.settings[k] ? (
+                    <label className={STACK}>
+                      {t('studio.set.pattern_message', lang)}
+                      <Input
+                        aria-label={setting('pattern_message')}
+                        defaultValue={row.patternWords.label}
+                        placeholder={row.patternWords.labelFallback}
+                        maxLength={200}
+                        onBlur={(e) =>
+                          onOps(
+                            labelOps(
+                              `${row.path}.pattern_message`,
+                              row.patternWords,
+                              e.target.value,
+                              lang,
+                            ),
+                          )
+                        }
+                        className="w-64"
+                      />
+                    </label>
+                  ) : null}
                   {k === lastOver && counted.length ? (
                     <ConditionEditor
                       label={t('studio.set.where', lang)}

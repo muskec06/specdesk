@@ -250,6 +250,17 @@ const RULES: Record<string, Rule[]> = {
     ],
     [/^/, say('say.waits')],
   ],
+  DV030: [
+    [
+      /^([^]*)$/,
+      ([message = ''], at) =>
+        ruleText(
+          placeOf(at).fields.map((f) => f.pattern_message ?? {}),
+          message,
+          at.lang,
+        ),
+    ],
+  ],
   DV029: [
     [
       /^([^]*)$/,
@@ -306,7 +317,19 @@ const RULES: Record<string, Rule[]> = {
     [/^takes one file/, say('say.oneFile')],
     [/^/, say('say.notAllowed')],
   ],
-  DA014: always('say.unique'),
+  DA014: [
+    [
+      /^values of '(.+)' are already used together$/,
+      ([names = ''], at) =>
+        t('say.uniqueTogether', at.lang, {
+          fields: names
+            .split(', ')
+            .map((n) => fieldName(n, objectOf(at), at))
+            .join(', '),
+        }),
+    ],
+    ...always('say.unique'),
+  ],
   DA015: words.format,
   DA016: [
     [

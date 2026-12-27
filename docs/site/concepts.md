@@ -93,7 +93,38 @@ The form says it while somebody types; the API, imports, transitions, hooks and 
 - The studio has them under "Rules between fields" of an object: two fields and a comparison to pick, or a formula.
   It tells how many records of your organisation break a rule before you save it (it looks at the newest 20,000).
   A rule follows a renamed field and goes with a deleted one.
-- For limits over other records use a count with `min`, for a value on its own `min`, `max` or `required`.
+- For limits over other records use a count with `min`, for a value on its own `min`, `max`, `required` or a `pattern`.
+
+A text can have to look a certain way, and fields can be unique together:
+
+```yaml
+object: booking
+fields:
+  code:
+    type: text
+    pattern: '[A-Z]{2}-\d{4}'
+    pattern_message: { en: Two letters and four digits like AB-1234, tr: AB-1234 gibi iki harf ve dört rakam }
+  room: { type: link, to: room }
+  starts_at: datetime
+unique: [[room, starts_at]]
+```
+
+`pattern` describes the whole text with the usual signs of a regular expression (`[A-Z]`, `\d`, `\p{L}`, `|`, `( )`,
+`?`, `*`, `+`, `{2,4}`). A text that does not fit is refused (DV030) with the `pattern_message`, in forms, the API,
+imports, hooks and public forms. The form says it as soon as the text can no longer fit, not while it is half typed.
+
+- Looking around (`(?=..)`, `\b`) and repeating what a group found (`\1`) are not there (SD060). In return no pattern
+  can take long, however it is written. A text with a pattern has at most 2,000 characters.
+- An empty value is not asked; use `required`. An old record with another text stays until that text changes;
+  `specdesk db plan` counts them.
+
+`unique` on the object lists groups of fields. No two records have the same values in all fields of a group, also when
+two people save at the same moment (DA014, at the first field of the group). For one field write `unique: true` there.
+
+- A record with an empty value in the group is not compared, and a deleted one does not count.
+- An index cannot be made around records that are already the same: `specdesk db plan` counts them and names two, and
+  `db apply` changes nothing until they are corrected (MG013).
+- `scaffold --from-db` takes over unique keys of several columns.
 
 A `multiselect` holds several of its `options` (`tags: { type: multiselect, options: [login, email] }`),
 shown as badges and picked with checkboxes. It is a list in the API (`["login"]`) and `login, email` in

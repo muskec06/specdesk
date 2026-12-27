@@ -90,6 +90,7 @@ const NOT_WITH_LIVE = [
   'required',
   'default',
   'unique',
+  'pattern',
   'write',
   'filter',
   'min',

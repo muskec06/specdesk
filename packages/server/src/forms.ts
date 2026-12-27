@@ -80,6 +80,8 @@ const SHOWN = [
   'default',
   'max_length',
   'format',
+  'pattern',
+  'pattern_message',
   'min',
   'max',
   'gt',

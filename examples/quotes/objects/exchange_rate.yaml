@@ -5,6 +5,8 @@ fields:
   currency: { type: select, label: { en: Currency, tr: Para birimi }, required: true, options: [USD, GBP], index: true }
   date: { type: date, label: { en: From, tr: Geçerlilik }, required: true, default: today }
   rate: { type: decimal, label: { en: Euros for one, tr: Bir biriminin euro karşılığı }, required: true, gt: 0, precision: 12, scale: 6 }
+# One rate for a currency and a day.
+unique: [[currency, date]]
 permissions:
   manager: all
   sales: [read]

@@ -129,6 +129,9 @@ export const FIELD_SCHEMAS = {
     ...base,
     default: z.string().optional(),
     max_length: z.number().int().min(1).optional(),
+    /** What the whole text looks like (D-306), and the words that say so. */
+    pattern: z.string().min(1).max(500).optional(),
+    pattern_message: label.optional(),
     format: z.enum(TEXT_FORMATS).optional(),
     sample: sampleText,
   }),
@@ -379,6 +382,8 @@ export const objectSchema = z.strictObject({
   repeat: z.boolean().optional(),
   /** Rules between its fields (D-283), each with the words that refuse a record. */
   checks: z.record(name, checkSchema).optional(),
+  /** Fields no two records have the same values in, all together (D-306). */
+  unique: z.array(z.array(name).min(1).max(8)).min(1).max(20).optional(),
   /** Notices from its dates (D-252), sent once a day. */
   reminders: z.record(name, reminderSchema).optional(),
   /** Emails to people outside, sent by themselves (D-277); an admin turns each on. */

@@ -6,6 +6,7 @@ import type { PhysicalSchema } from '../schema/physical.js';
 import type { SpecModel } from '@specdesk/spec';
 import { LimitError, recomputeObject, recomputeOrder } from './recompute.js';
 import { createSearchIndexes, dropSearchIndexes, type SearchIndexChange } from './search-index.js';
+import { countTaken, takenLine } from './taken.js';
 import {
   diffSchemas,
   formatMigrationIssue,
@@ -74,10 +75,35 @@ export async function planMigration(
 export async function applyMigration(
   db: Db,
   next: PhysicalSchema,
-  opts: DiffOptions & {
-    /** Needed to recompute stored computed values (D-069) and for the search indexes (D-202). */
-    model?: SpecModel;
-  } = {},
+  opts: ApplyOptions = {},
+): Promise<MigrationPlan & { search?: SearchIndexChange }> {
+  try {
+    return await apply(db, next, opts);
+  } catch (e) {
+    // The records in the way, by name; asked outside of what was rolled back.
+    if (!(e instanceof MigrationError) || e.issues[0]?.code !== 'MG013') throw e;
+    const found = await countTaken(db, next);
+    throw found.length
+      ? new MigrationError(
+          found.map((t) => ({
+            target: t.object,
+            code: 'MG013' as const,
+            message: takenLine(t),
+          })),
+        )
+      : e;
+  }
+}
+
+type ApplyOptions = DiffOptions & {
+  /** Needed to recompute stored computed values (D-069) and for the search indexes (D-202). */
+  model?: SpecModel;
+};
+
+async function apply(
+  db: Db,
+  next: PhysicalSchema,
+  opts: ApplyOptions,
 ): Promise<MigrationPlan & { search?: SearchIndexChange }> {
   return db.transaction(async (tx) => {
     // One migrator at a time (faz-13/04a): a second `serve --migrate` waits, then finds
@@ -97,7 +123,10 @@ export async function applyMigration(
           throw new MigrationError([
             {
               target: op.summary ?? stmt.slice(0, 60),
-              code: 'MG010',
+              code:
+                (e as { code?: string }).code === '23505' && /^CREATE UNIQUE/.test(stmt)
+                  ? 'MG013'
+                  : 'MG010',
               message: message.split('\n')[0]!,
             },
           ]);

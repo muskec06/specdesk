@@ -93,6 +93,8 @@ import { representedBy, withStandIns, type Named, type Represented } from './sta
 import { isUuid, uuidv7 } from './uuid.js';
 import { computeRows, computeTop, hasComputed } from './compute.js';
 import {
+  fitsPattern,
+  patternText,
   ValidationError,
   validateRecord,
   type FieldIssue,
@@ -504,20 +506,25 @@ export function createRecordService(
         : object;
     const readable = (t: ObjectInfo) =>
       rowCondition(t.def, t.table, readOf(ctx, t.def), { userId: ctx.userId }) ?? sql`true`;
-    for (const name of [
-      'record_name',
-      ...o.def.fields.filter((f) => f.unique).map((f) => f.name),
+    for (const names of [
+      ['record_name'],
+      ...o.def.fields.filter((f) => f.unique).map((f) => [f.name]),
+      ...(o.def.unique ?? []),
     ]) {
-      const col = ident(name);
+      const name = names[0]!;
       const others = amends(o) && name !== 'record_name' ? sql` AND replaced_by IS NULL` : sql``;
+      const same = names.map((n) => {
+        const col = ident(n);
+        return sql` AND ${col} = (SELECT x.${col} FROM ${ref(o.table)} x WHERE x.id = ${id})`;
+      });
       const [r] = await tx.query<{ value: unknown; name: string; seen: boolean }>(
-        sql`SELECT ${col} AS value, record_name AS name, (${readable(o)}) AS seen FROM ${ref(o.table)}
-          WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${others}
-            AND ${col} = (SELECT x.${col} FROM ${ref(o.table)} x WHERE x.id = ${id})`,
+        sql`SELECT ${ident(name)} AS value, record_name AS name, (${readable(o)}) AS seen FROM ${ref(o.table)}
+          WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${others}${join(same, '')}`,
       );
       if (!r) continue;
       const f = o.def.fields.find((x) => x.name === name);
-      const hidden = f && !mayReadField(f, ctx.roles);
+      // Several values are not written out: a link would show its id.
+      const hidden = names.length > 1 || (f && !mayReadField(f, ctx.roles));
       issues.push({
         target: f ? at(f) : `${object}.record_name`,
         code: 'DV023',
@@ -934,6 +941,10 @@ export function createRecordService(
         code: 'DV001',
         message: `'${w.field.name}' is required (nothing to fetch from ${w.field.fetch})`,
       }));
+    // The source has no pattern of its own, or another one.
+    for (const w of wants)
+      if (!fitsPattern(w.field, w.row[w.field.name]))
+        issues.push({ target: w.target, code: 'DV030', message: patternText(w.field) });
     if (issues.length) throw new ValidationError(issues);
   }
 
@@ -2529,6 +2540,14 @@ async function guard<T>(t: Table, target: string, fn: () => Promise<T>): Promise
       }
       case '23505': {
         const f = byConstraint('uq');
+        const group = f?.split(',') ?? [];
+        // It stands at the first field; the words name them all.
+        if (group.length > 1)
+          throw new DataError(
+            at(group[0]),
+            'DA014',
+            `values of '${group.join(', ')}' are already used together`,
+          );
         throw new DataError(at(f), 'DA014', `value of '${f ?? '?'}' is already used`);
       }
       case '22P02':

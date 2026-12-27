@@ -2,9 +2,10 @@
 /**
  * How many stored records break a rule between fields (faz-29/01, D-283). They stay as they are:
  * a rule is asked when a value it reads changes. One with today() or now() is not counted, as
- * its records get old by themselves.
+ * its records get old by themselves. A text that does not fit its pattern (D-306) is one as well,
+ * under the name `pattern of <field>`: a checks name has no spaces.
  */
-import { brokenChecks, timed, type SpecModel } from '@specdesk/spec';
+import { brokenChecks, fits, timed, type SpecModel } from '@specdesk/spec';
 import { ident, sql } from '../db/sql.js';
 import type { Db, Row } from '../db/types.js';
 import type { PhysicalSchema } from '../schema/physical.js';
@@ -36,7 +37,10 @@ export async function countBrokenChecks(
     if (only.object && object.name !== only.object) continue;
     const checks = (object.checks ?? []).filter((c) => !timed(c.must));
     const main = schema.tables.find((t) => t.object === object.name && !t.parent);
-    if (!checks.length || !main) continue;
+    const shaped = object.fields.flatMap((f) =>
+      (f.fields ?? [f]).filter((c) => c.pattern).map((c) => ({ at: f.fields && f.name, f: c })),
+    );
+    if ((!checks.length && !shaped.length) || !main) continue;
     const there = async (table: string) => {
       const [r] = await db.query<{ yes: boolean }>(
         sql`SELECT to_regclass(${`"${schema.schema}"."${table}"`}) IS NOT NULL AS yes`,
@@ -82,13 +86,23 @@ export async function countBrokenChecks(
             for (const x of at ? (r[at] as Row[]) : [r]) x[c.name] ??= x[c.renamedFrom];
         }
       for (const r of byId.values())
-        for (const c of brokenChecks(def, r, undefined, new Date())) {
-          const one = found.get(c.name);
+        for (const name of [
+          ...brokenChecks(def, r, undefined, new Date()).map((c) => c.name),
+          ...shaped
+            .filter(({ at, f }) =>
+              (at ? ((r[at] ?? []) as Row[]) : [r]).some((x) => {
+                const v = x[f.name];
+                return typeof v === 'string' && v !== '' && fits(f.pattern!, v) !== 'yes';
+              }),
+            )
+            .map(({ at, f }) => `pattern of ${at ? `${at}.` : ''}${f.name}`),
+        ]) {
+          const one = found.get(name);
           if (one) one.count++;
           else
-            found.set(c.name, {
+            found.set(name, {
               object: object.name,
-              check: c.name,
+              check: name,
               count: 1,
               example: String(r['record_name']),
             });

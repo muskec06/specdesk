@@ -5,7 +5,7 @@
 **Tasks**
 
 - An acceptance run: an agent moves the sample database in and builds its views; evals of the new parts, security review, docs and changelog, phase-end report.
-- Plan of phase 32.
+- Plan of phase 32; the candidates stand in docs/PROJECT.md after Phase 31.
 
 **Done when:** the report is pushed and the next plan is in docs/steps.
 

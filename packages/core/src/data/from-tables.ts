@@ -29,6 +29,8 @@ export interface SourceObject {
   table: string;
   description?: string;
   title_field?: string;
+  /** Fields unique together (D-306). */
+  unique?: string[][];
   fields: SourceField[];
   /** What was not taken over: a column or a rule, and why. */
   left: { what: string; why: string }[];
@@ -388,8 +390,17 @@ function objectOf(
     o.fields.push({ name: field, column: c.name, def });
   }
   for (const k of [t.primary, ...t.uniques])
-    if (k && k.columns.length > 1 && !k.columns.some((c) => c === parent))
+    if (k && k.columns.length > 1 && !k.columns.some((c) => c === parent)) {
+      const names = k.columns.map((c) => o.fields.find((f) => f.column === c));
+      const fit = (f: SourceField | undefined) =>
+        f && !['longtext', 'multiselect', 'attachment', 'table'].includes(f.def.type);
+      if (parent === undefined && names.every(fit)) {
+        // One of them alone says more already.
+        if (!names.some((f) => f!.def['unique'])) (o.unique ??= []).push(names.map((f) => f!.name));
+        continue;
+      }
       o.left.push({ what: `unique (${k.columns.join(', ')})`, why: 'a key of several columns' });
+    }
   for (const f of t.foreign)
     if (f.columns.length > 1)
       o.left.push({

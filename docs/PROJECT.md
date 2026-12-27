@@ -152,6 +152,15 @@ Tanımlanmamış görünüm için makul varsayılan üretilir.
   the studio, in Excel and in emails too; the small model builds such a page after its error texts were mended.
 - **Phase 31 — From what is there (D-301):** a first app and its rows from an existing PostgreSQL database; editing and
   totals in the list, patterns and fields unique together, stacked charts down to months, a notice at a limit, codes.
+- **Candidates for Phase 32** (chosen or left when Phase 31 closes):
+  - records as cards: status badge, one main number, a bar for how full it is, two or three values;
+  - "whoever prepared it may not approve it" as one setting of a transition;
+  - a heat map over two groups, and "lower than its peers" as a mark;
+  - DRAFT across the print of a record that is not approved yet;
+  - a "needs attention" block: which record, what is wrong, in one line;
+  - a bar of how many records are in each status, on pages and above lists;
+  - a history that shows when somebody changed it in the database (each entry carries a hash of the one before);
+  - tests with a full disk and a lost connection or power in the middle of a save.
 
 ## 6. Kabul ölçütleri (ürün düzeyi)
 - Bir ajan, examples/purchasing benzeri 5 nesneli bir uygulamayı tek oturumda,

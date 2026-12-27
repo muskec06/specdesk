@@ -44,6 +44,10 @@ export const MIGRATION_CODES = {
     title: 'a record breaks the new limit',
     hint: 'correct that record, or change min, max, gt or lt; nothing was changed',
   },
+  MG013: {
+    title: 'records have the same values',
+    hint: 'correct or delete one of them, then apply again; nothing was changed',
+  },
   MG011: {
     title: 'recompute needs the spec',
     hint: 'apply with the spec model (specdesk db apply does); nothing was changed',

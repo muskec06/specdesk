@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { defaultValue, didYouMean, isFileRef, type Field, type ObjectDef } from '@specdesk/spec';
+import {
+  checkText,
+  defaultValue,
+  didYouMean,
+  fits,
+  isFileRef,
+  type Field,
+  type ObjectDef,
+} from '@specdesk/spec';
 import { DataError } from './errors.js';
 import { isUuid, uuidv7 } from './uuid.js';
 
@@ -82,6 +90,10 @@ export const VALIDATION_CODES = {
   DV029: {
     title: 'a rule of the object is broken',
     hint: 'change one of the values it compares, see checks in the object file',
+  },
+  DV030: {
+    title: 'text does not fit the pattern',
+    hint: 'see pattern of the field in the object file',
   },
   DV027: { title: 'waits for others', hint: 'somebody else has to approve it, see _transitions' },
 } as const;
@@ -181,6 +193,13 @@ function validDate(s: string): boolean {
   );
 }
 
+/** A text without a pattern fits, and so does an empty one. */
+export const fitsPattern = (f: Field, v: unknown): boolean =>
+  f.pattern === undefined || typeof v !== 'string' || v === '' || fits(f.pattern, v) === 'yes';
+/** What the app says about a text that does not fit. */
+export const patternText = (f: Field): string =>
+  f.pattern_message ? checkText({ message: f.pattern_message }) : `'${f.name}' does not fit`;
+
 /**
  * Checks and normalizes one value. Returns [value, issue?]; numbers stay exact
  * (decimal/money as strings), datetimes become ISO UTC strings.
@@ -213,6 +232,7 @@ function checkValue(f: Field, v: unknown, target: string): [unknown, FieldIssue?
       if (f.format && v !== '' && (tooLong || !FORMATS[f.format].test(v))) {
         return bad('DV007', `'${f.name}' is not a valid ${f.format}`);
       }
+      if (!fitsPattern(f, v)) return bad('DV030', patternText(f));
       return [v];
     }
     case 'multiselect': {

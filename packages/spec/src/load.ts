@@ -16,6 +16,7 @@ import { sortDiagnostics, type Diagnostic } from './diagnostics.js';
 import { checkEmails } from './email-check.js';
 import { canonicalChecks } from './checks.js';
 import { canonicalEmails } from './emails.js';
+import { checkPattern, checkUnique } from './pattern-check.js';
 import { checkChecks } from './rule-check.js';
 import { parseWith } from './issues.js';
 import type {
@@ -558,6 +559,7 @@ function parseFields(
 }
 
 function checkFieldValues(src: SourceFile, path: PathSeg[], def: FieldInput): void {
+  checkPattern(src, path, def);
   if (def.type === 'attachment') {
     (def.accept ?? []).forEach((a, i) => {
       if (!validAccept(a))
@@ -658,6 +660,7 @@ function checkObjects(objects: ParsedObject[], app: AppInput | undefined): void 
     const scope = checkComputed(o);
     checkWorkflow(o, scope);
     checkChecks(o, scope);
+    checkUnique(o);
     checkReminders(o, fieldMap.get(o.def.object)!);
     checkKeep(o, fieldMap.get(o.def.object)!);
     checkFetch(o, byName);
@@ -1464,6 +1467,7 @@ const FIELD_KEYS = [
   'computed',
   'fetch',
   'max_length',
+  'pattern',
   'format',
   'min',
   'max',
@@ -1513,6 +1517,8 @@ function canonicalField(f: ParsedField, currency?: string, rollup?: Rollup): Fie
   if (rollup) Object.assign(out, { readonly: true, rollup });
   if (d.live === true && d.fetch !== undefined) Object.assign(out, { readonly: true, live: true });
   if (d.personal === true) out.personal = true;
+  if (d.type === 'text' && d.pattern_message !== undefined)
+    out.pattern_message = i18n(d.pattern_message, f.name);
   if (d.type === 'money' && currency !== undefined && d.currency !== 'app')
     out.currency_field = currency;
   if (d.type === 'select' || d.type === 'multiselect') {
@@ -1586,6 +1592,7 @@ function canonical(app: AppInput, objects: ParsedObject[]): SpecModel {
           o.def.checks!,
           def.fields.map((f) => f.name),
         );
+      if (o.def.unique) def.unique = o.def.unique.map((x) => [...x]);
       const reminders = Object.entries(o.def.reminders ?? {});
       if (reminders.length)
         def.reminders = reminders.map(([name, r]) => ({

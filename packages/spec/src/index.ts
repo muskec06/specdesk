@@ -74,6 +74,7 @@ export { rollupsOf, rollupsOver, rollupText, type Rollup } from './rollup.js';
 export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-access.js';
 export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
 export { defaultValue } from './defaults.js';
+export { fits, parsePattern, patternSample, PatternError, PATTERN_TEXT_MAX } from './pattern.js';
 export * from './zone.js';
 export * from './over-time.js';
 export * from './marks.js';
