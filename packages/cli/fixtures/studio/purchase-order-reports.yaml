@@ -58,6 +58,15 @@ views:
     columns: order_date
     measures: [{ measure: "sum:grand_total", label: { en: Spend, tr: Harcama } }]
     totals: true
+  spend_this_year:
+    type: report
+    label: { en: Spend this year, tr: Bu yılki harcama }
+    filter: "status[ne]=cancelled"
+    group_by: [order_date:month]
+    measures:
+      - { measure: "sum:grand_total", label: { en: Spend so far, tr: Bugüne kadar }, running: true, before: year }
+      - { measure: "sum:grand_total", label: { en: In the month, tr: Ay içinde } }
+    chart: line
   items_bought:
     type: report
     label: { en: Quantity by item, tr: Malzemeye göre miktar }

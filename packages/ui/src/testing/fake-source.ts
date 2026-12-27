@@ -8,6 +8,7 @@ import {
   searchFields,
   type SpecModel,
   parseMeasure,
+  reportColumns,
 } from '@specdesk/spec/browser';
 import { isScalar, isSeq, parseDocument, type YAMLMap, type YAMLSeq } from 'yaml';
 import type { PatchOp } from '../model/object-editor.js';
@@ -1021,7 +1022,9 @@ export function fakeSource(o: FakeOptions): FakeSource {
       for (const [k, x] of runtime) p.append(k, x);
       const rows = filtered(records[object] ?? [], resolved(object, p));
       const measure = (group: DocLike[]) =>
-        v.measures.map(({ measure: m }) => {
+        reportColumns(v.measures).map(({ measure: m, part }) => {
+          // The years are the server's work; here only the columns stand.
+          if (part) return null;
           const { fn, field: f = '', where, of } = parseMeasure(m)!;
           const only = (list: DocLike[], q: string | undefined) =>
             q ? filtered(list, resolved(object, new URLSearchParams(q))) : list;

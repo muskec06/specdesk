@@ -75,6 +75,7 @@ export { hiddenFields, mayReadField, mayWriteField, modelFor } from './field-acc
 export { access, allows, can, readRuleFields, type Access, type RowRule } from './permissions.js';
 export { defaultValue } from './defaults.js';
 export * from './zone.js';
+export * from './over-time.js';
 export * from './expr.js';
 export * from './compute.js';
 export { brokenChecks, checkText, readsOf, timed, type CheckRule } from './checks.js';

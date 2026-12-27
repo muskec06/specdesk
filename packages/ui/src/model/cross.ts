@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Which columns a cross table has (D-295): in order, gaps of a calendar filled, not too many. */
-import type { DateUnit } from '@specdesk/spec/browser';
-import { addPeriods } from './periods.js';
+import { addPeriods, type DateUnit } from '@specdesk/spec/browser';
 
 /** Columns of a cross table at most, a month of days; the rest is one more column. */
 export const CROSS_COLUMNS = 31;

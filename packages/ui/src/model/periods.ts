@@ -1,36 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Periods of the calendar as days and as query text. */
-import { dayStart, type DateUnit, type ObjectDef } from '@specdesk/spec/browser';
-
-/** First day of the period that holds `d`, both by their UTC parts; weeks start on Monday. */
-export function periodStart(d: Date, unit: DateUnit): Date {
-  const y = d.getUTCFullYear();
-  const m = d.getUTCMonth();
-  switch (unit) {
-    case 'year':
-      return new Date(Date.UTC(y, 0, 1));
-    case 'quarter':
-      return new Date(Date.UTC(y, m - (m % 3), 1));
-    case 'month':
-      return new Date(Date.UTC(y, m, 1));
-    case 'week': {
-      const day = (d.getUTCDay() + 6) % 7;
-      return new Date(Date.UTC(y, m, d.getUTCDate() - day));
-    }
-    default:
-      return new Date(Date.UTC(y, m, d.getUTCDate()));
-  }
-}
-
-/** `d` moved by `n` periods. */
-export function addPeriods(d: Date, unit: DateUnit, n: number): Date {
-  const r = new Date(d);
-  if (unit === 'year') r.setUTCFullYear(r.getUTCFullYear() + n);
-  else if (unit === 'quarter') r.setUTCMonth(r.getUTCMonth() + 3 * n);
-  else if (unit === 'month') r.setUTCMonth(r.getUTCMonth() + n);
-  else r.setUTCDate(r.getUTCDate() + (unit === 'week' ? 7 : 1) * n);
-  return r;
-}
+import { addPeriods, dayStart, type DateUnit, type ObjectDef } from '@specdesk/spec/browser';
 
 /** Query params of `n` periods from the day `from` (UTC parts) on, of the zone's calendar. */
 export function periodRange(

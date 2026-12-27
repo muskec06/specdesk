@@ -4,6 +4,7 @@
  * (`menu:`, `pages:`). Parsed with positions, checked against the objects, made canonical.
  */
 import { parseGroupBy } from './far.js';
+import { yearGroup } from './over-time.js';
 import { COMPANY_KEYS, COMPANY_TEXT, SEND_REF, SEND_TO_MAX } from './company-text.js';
 import {
   FILTER_OPS,
@@ -108,6 +109,13 @@ const related = z.strictObject({
 });
 const common = { type: z.enum(VIEW_TYPES), label: label.optional() };
 
+/** For a tile, a line by month or quarter and a measure of a report (D-296). */
+const overTime = {
+  /** Adds up from the start of the year. */
+  running: z.boolean().optional(),
+  /** Beside it the same days a year before. */
+  before: z.enum(['year']).optional(),
+};
 export const VIEW_SCHEMAS = {
   list: z.strictObject({
     ...common,
@@ -173,7 +181,10 @@ export const VIEW_SCHEMAS = {
     columns: z.string().optional(),
     measures: z
       .array(
-        z.union([z.string(), z.strictObject({ measure: z.string(), label: label.optional() })]),
+        z.union([
+          z.string(),
+          z.strictObject({ measure: z.string(), label: label.optional(), ...overTime }),
+        ]),
       )
       .min(1)
       .optional(),
@@ -220,13 +231,6 @@ const picture = {
 const linkList = z.array(z.strictObject({ label, to: z.string().min(1) })).min(1);
 /** Whether more or less of a number is good news: colors its change (D-226). */
 export const BETTER = ['up', 'down'] as const;
-/** For a tile and a line by month or quarter (D-296). */
-const overTime = {
-  /** Adds up from the start of the year. */
-  running: z.boolean().optional(),
-  /** Beside it the same days a year before. */
-  before: z.enum(['year']).optional(),
-};
 export const BLOCK_SCHEMAS = {
   text: label,
   kpi: z.strictObject({
@@ -1205,9 +1209,9 @@ function checkReport(
     });
   });
   const measures = (
-    (v['measures'] as (string | { measure: string; label?: string })[]) ?? ['count']
+    (v['measures'] as (string | (Omit<ReportMeasure, 'label'> & { label?: string }))[]) ?? ['count']
   ).map((m, i): ReportMeasure => {
-    const one = typeof m === 'string' ? { measure: m } : m;
+    const one = typeof m === 'string' ? { measure: m, label: undefined } : m;
     const mp: PathSeg[] =
       typeof m === 'string' ? [...at, 'measures', i] : [...at, 'measures', i, 'measure'];
     const parts = parseMeasure(one.measure);
@@ -1223,9 +1227,37 @@ function checkReport(
       src.diag('VW010', mp, `'${ok.fn}' does not add up over the sides of a group`, {
         hint: 'use sum or count with an a|-b group',
       });
+    const { running, before }: Pick<ReportMeasure, 'running' | 'before'> =
+      typeof m === 'string' ? {} : m;
+    if (running || before) {
+      const key = running ? 'running' : 'before';
+      const bad = (k: string, what: string, hint: string) =>
+        src.diag('VW004', [...at, 'measures', i, k], what, { hint });
+      const date = groups[yearGroup(groups)]?.field;
+      if (!date)
+        bad(
+          key,
+          `${key} needs a group by month or quarter`,
+          'group_by: <a date of the object itself>:month',
+        );
+      else if (
+        [ok?.where, ok?.of, ok?.minus].some((q) =>
+          q?.split('&').some((x) => /^[a-z0-9_]+/.exec(x)?.[0] === date),
+        )
+      )
+        bad(
+          'measure',
+          `a condition of the measure names '${date}', which ${key} chooses itself`,
+          'put it in the filter of the report',
+        );
+      if (running && ok && ok.fn !== 'count' && ok.fn !== 'sum')
+        bad('running', `running adds up: '${one.measure}' does not`, 'use count or sum:<field>');
+    }
     return {
       measure: one.measure,
       ...(one.label !== undefined ? { label: i18n(one.label, one.measure) } : {}),
+      ...(running ? { running } : {}),
+      ...(before ? { before } : {}),
     };
   });
   const filter = v['filter'] as string | undefined;

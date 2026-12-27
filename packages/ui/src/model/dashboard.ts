@@ -17,6 +17,14 @@ import {
   type SpecModel,
   localDate,
   wallClock,
+  addPeriods,
+  changeOf,
+  periodsOf,
+  periodStart,
+  runUp,
+  stretchOf,
+  yearBefore,
+  yearStart,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang, type MessageKey } from '../i18n.js';
 import {
@@ -45,8 +53,7 @@ import {
   type ChartPart,
   type PickModel,
 } from './picks.js';
-import { changeOf, periodsOf, runUp, stretchOf, yearBefore, yearStart } from './over-time.js';
-import { addPeriods, dayRange, periodRange, periodStart } from './periods.js';
+import { dayRange, periodRange } from './periods.js';
 import {
   SourceError,
   type AggregateRow,

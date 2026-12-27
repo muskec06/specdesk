@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { humanize, parseGroupBy, parseMeasure } from '@specdesk/spec/browser';
+import { yearGroup, humanize, parseGroupBy, parseMeasure } from '@specdesk/spec/browser';
 import { cn } from '../cn.js';
 import { studioName } from '../model/studio-names.js';
 import { CARD, FieldNames, HEAD, RowButton, STACK, useFieldName } from './studio-parts.js';
@@ -859,6 +859,27 @@ function ReportForm({
                   measures(m.map((y, j) => (j === i ? measureLabel(y, e.target.value, lang) : y)))
                 }
               />
+              {/* Both go along months or quarters. */}
+              {(['running', 'before'] as const).map((key) =>
+                x[key] || yearGroup(g) >= 0 ? (
+                  <label key={key} className="flex items-center gap-2 touch:min-h-11">
+                    <Checkbox
+                      checked={!!x[key]}
+                      aria-label={`${t('studio.measureFn', lang, { n })}: ${t(`studio.${key}`, lang)}`}
+                      onCheckedChange={(v) => {
+                        const next = { ...x };
+                        if (key === 'running') {
+                          if (v === true) next.running = true;
+                          else delete next.running;
+                        } else if (v === true) next.before = 'year';
+                        else delete next.before;
+                        measures(m.map((y, j) => (j === i ? next : y)));
+                      }}
+                    />
+                    {t(`studio.${key}`, lang)}
+                  </label>
+                ) : null,
+              )}
               <RowButton
                 does="remove"
                 label={t('studio.removeMeasure', lang, { n })}

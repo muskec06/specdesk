@@ -826,6 +826,9 @@ export interface ReportMeasureSetting {
   measure: string;
   /** Plain text label or one per language; undefined: the default label. */
   label?: string | Record<string, string>;
+  /** Adds up from 1 January; beside it the same days a year before (D-297). */
+  running?: true;
+  before?: 'year';
 }
 
 /** A measure in its parts, `fn` '' for none. */
@@ -890,7 +893,14 @@ export function reportSettings(source: string, view: string): ReportSettings {
         if (!isMap(x)) return [];
         const lbl = x.get('label', true);
         const label = isMap(lbl) ? (lbl.toJSON() as Record<string, string>) : text(lbl);
-        return [{ measure: text(x.get('measure', true)), ...(label ? { label } : {}) }];
+        return [
+          {
+            measure: text(x.get('measure', true)),
+            ...(label ? { label } : {}),
+            ...(text(x.get('running', true)) === 'true' ? { running: true as const } : {}),
+            ...(x.get('before') ? { before: 'year' as const } : {}),
+          },
+        ];
       })
     : [];
   if (!out.measures.length) out.measures = [{ measure: 'count' }];
@@ -910,12 +920,14 @@ export function measureLabel(
 ): ReportMeasureSetting {
   const v = value.trim();
   const label = plainText({ ...textMap(m.label), [lang]: v });
-  return { measure: m.measure, ...(label ? { label } : {}) };
+  const next = { ...m };
+  delete next.label;
+  return { ...next, ...(label ? { label } : {}) };
 }
 
 const groupText = (g: ReportGroupSetting) => (g.by ? `${g.field}:${g.by}` : g.field);
 const measureValue = (m: ReportMeasureSetting) =>
-  m.label === undefined ? m.measure : { measure: m.measure, label: m.label };
+  m.label === undefined && !m.running && !m.before ? m.measure : { ...m };
 
 /** Ops that make the report view's settings `next` (only what changed). */
 export function reportOps(
@@ -1071,7 +1083,7 @@ export function renderViews(
           .map((m) => {
             const l =
               typeof m.label === 'object' ? (m.label['en'] ?? Object.values(m.label)[0]) : m.label;
-            return `${m.measure}${l ? ` "${l}"` : ''}`;
+            return `${m.measure}${m.running ? ' running' : ''}${m.before ? ' before year' : ''}${l ? ` "${l}"` : ''}`;
           })
           .join(', ')}`,
       );

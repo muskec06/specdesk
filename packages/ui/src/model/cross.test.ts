@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { CROSS_COLUMNS, crossColumns } from './cross.js';
-import { addPeriods } from './periods.js';
+import { addPeriods } from '@specdesk/spec/browser';
 
 const o = { date: false, desc: false, text: (k: string) => k, lang: 'en' };
 const of = (...keys: (string | null)[]) => keys.map((key, i) => ({ key, size: i }));

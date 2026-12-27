@@ -37,8 +37,8 @@ Phase 30 (living dashboards):
   period, an option or a record at the top, and all blocks below follow, with the lists they open. The choice stands in
   the address, so a page can be sent with it. A block that cannot follow says so; `check` finds a filter nothing follows
   (VW018). `render --text` takes the choice in the route.
-- `running: true` and `before: year` on line charts and tiles of pages: the year so far, and the same days a year before
-  with the change in percent.
+- `running: true` and `before: year` on line charts and tiles of pages and on measures of reports: the year so far, and
+  the same days a year before with the change in percent.
 - `columns` of a report puts one of its groups across: categories down, months across, with totals on both sides that are
   right for averages too, on the screen, in Excel, CSV and emails. Report emails say now what their amounts are in.
 - A click on a bar, a point or a part of a ring narrows the other blocks of the page, a second click takes it back; by

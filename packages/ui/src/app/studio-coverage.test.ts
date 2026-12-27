@@ -165,7 +165,7 @@ const EDITED = new Set([
   ...under('view.print.send', ['to', 'subject', 'text']),
   ...under('view.print.sections', ['label', 'fields']),
   ...under('view.report', ['filter', 'group_by', 'columns', 'measures', 'sort', 'totals', 'chart']),
-  ...under('view.report.measures', ['measure', 'label']),
+  ...under('view.report.measures', ['measure', 'label', 'running', 'before']),
 ]);
 
 /** Decided to stay in YAML. A key covers the keys below it. */

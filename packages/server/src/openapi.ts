@@ -2481,13 +2481,25 @@ const REPORT_PATHS: Json = {
                             },
                             values: {
                               type: 'array',
-                              description: 'one per measure; decimals as text',
+                              description:
+                                'one per measure; decimals as text. A measure with `before` has three: its own, the same days a year before, the change in percent',
                               items: { type: ['number', 'string', 'null'] },
                             },
                           },
                         },
                       },
                       totals: { type: 'array', items: { type: ['number', 'string', 'null'] } },
+                      span: {
+                        type: 'object',
+                        description:
+                          'with `running` or `before`: the days counted, from `from` up to, not with, `until`',
+                        properties: {
+                          field: { type: 'string' },
+                          from: { type: 'string', format: 'date' },
+                          until: { type: 'string', format: 'date' },
+                          to: { type: 'string', format: 'date' },
+                        },
+                      },
                       truncated: { type: 'boolean', description: 'more groups exist than shown' },
                     },
                   },

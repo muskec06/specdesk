@@ -321,6 +321,29 @@ named `home` is the start screen. An object the menu does not name is still list
 it out, add `hidden: [<object>]` beside `menu:`. Its screens stay reachable: `hidden` is not a
 permission.
 
+### This year and the last in a report
+
+A measure takes `running: true` and `before: year` when a group is a date of the object by month or quarter, with the
+meaning they have [on pages](pages.md#this-year-and-the-last):
+
+```yaml
+spend_this_year:
+  type: report
+  group_by: [order_date:month]
+  measures:
+    - { measure: 'sum:total', label: Spend so far, running: true, before: year }
+    - { measure: 'sum:total', label: In the month }
+  chart: line
+```
+
+- `running` counts from 1 January up to the month of the row. `before` makes three columns of one: the value, the same
+  days a year before and the change in percent.
+- Such a report covers this year up to today, all its measures alike, or the days its filter names: one stretch, as
+  `order_date[gte]=…&order_date[lt]=…`. The days stand under the table.
+- For the month that is not over, a year before means the same days too; the dashed line on a page shows the whole month.
+- A sum of the year so far does not add up over months, so subtotals leave it blank. The total is the year up to the
+  last day, and has none when the report covers more than one year.
+
 ## Workflows
 
 A workflow moves a record between the states of a select field through named

@@ -9,7 +9,8 @@ import {
   type FilterContext,
   type ObjectDef,
   type ReportGroup,
-  type ReportMeasure,
+  reportColumns,
+  type ReportColumn,
   type ReportViewDef,
 } from '@specdesk/spec';
 import {
@@ -20,6 +21,7 @@ import {
   type AggregateRow,
   type Measure,
 } from './aggregate.js';
+import { reportSpan, yearReader, type ReportSpan } from './report-year.js';
 import type { Condition, QueryIssue } from './query.js';
 import type { Ctx, RecordService } from './records.js';
 
@@ -46,7 +48,8 @@ export interface ReportResult {
   object: string;
   view: string;
   groups: ReportGroup[];
-  measures: ReportMeasure[];
+  /** One per value of a row: with `before: year` a measure has three (D-297). */
+  measures: ReportColumn[];
   /** The filter applied: the view's, with runtime filters replacing those on the same field. */
   filter: string;
   rows: ReportRow[];
@@ -54,6 +57,8 @@ export interface ReportResult {
   totals?: (number | string | null)[];
   /** With `columns`: the measures per row and per column, over all their records (D-295). */
   cross?: ReportCross;
+  /** With `running` or `before`: the days it covers. */
+  span?: ReportSpan;
   /** More groups exist than AGGREGATE_GROUPS; the first ones are shown. */
   truncated: boolean;
 }
@@ -170,9 +175,42 @@ export async function runReport(
   const sides = q.groups?.find((g) => g.sides)?.sides;
   const column = view.columns ? view.group_by.findIndex((g) => g.field === view.columns) : -1;
   const cross = column >= 0;
-  /** The report by some of its groups only: averages and shares do not add up from the cells. */
-  const by = (keep: (i: number) => boolean, limit: number) => {
-    const groups = q.groups!.filter((_, i) => keep(i));
+  /** The options of a group: like a list (D-214) it stands in their order. */
+  const options = view.group_by.map(
+    (g) => g.options ?? optionsOf(def, g.field)?.map((o) => o.value),
+  );
+  /** What a key of a group sorts by; a value that is none of the options comes last. */
+  const rank = (g: number, key: string | null) => {
+    if (!options[g] || key === null) return key;
+    const at = options[g].indexOf(key);
+    return at < 0 ? null : at;
+  };
+  const timed = view.measures.some((m) => m.running || m.before);
+  const at = timed ? reportSpan(def, view, q.where ?? [], now ?? new Date()) : undefined;
+  if (Array.isArray(at)) return at;
+  let truncated = false;
+  const year =
+    at &&
+    yearReader(
+      def,
+      view,
+      q,
+      at.span,
+      at.rest,
+      (x) => records.aggregate(ctx, def.name, x),
+      (g, a, b) => compare(rank(g, a), rank(g, b)) || compare(a, b),
+    );
+  /**
+   * The report by some of its groups (places in `group_by`): averages and shares do not add up
+   * from the cells.
+   */
+  const by = async (keep: number[], limit: number): Promise<AggregateRow[]> => {
+    if (year) {
+      const level = await year(keep);
+      truncated ||= level.cut;
+      return level.rows.slice(0, limit);
+    }
+    const groups = keep.map((i) => q.groups![i]!);
     return records.aggregate(ctx, def.name, {
       ...(q.where ? { where: q.where } : {}),
       ...(sides && !groups.some((g) => g.sides) ? { sides } : {}),
@@ -181,30 +219,15 @@ export async function runReport(
       limit,
     });
   };
-  // The totals query runs beside the grouped one (faz-9/07).
-  const totals = view.totals
-    ? records.aggregate(ctx, def.name, {
-        ...(q.where ? { where: q.where } : {}),
-        ...(sides ? { sides } : {}),
-        measures: q.measures,
-      })
-    : undefined;
+  const all = view.group_by.map((_, i) => i);
+  const others = all.filter((i) => i !== column);
   const most = cross ? CROSS_CELLS : AGGREGATE_GROUPS;
+  // The totals query runs beside the grouped one (faz-9/07).
   const [raw, totalRows, rowTotals, columnTotals] = await Promise.all([
-    records.aggregate(
-      ctx,
-      def.name,
-      cross
-        ? {
-            ...q,
-            groups: [...q.groups!.filter((_, i) => i !== column), q.groups![column]!],
-            limit: most + 1,
-          }
-        : q,
-    ),
-    totals,
-    cross ? by((i) => i !== column, AGGREGATE_GROUPS + 1) : [],
-    cross ? by((i) => i === column, CROSS_CELLS) : [],
+    by(cross ? [...others, column] : all, most + 1),
+    view.totals ? by([], 1) : undefined,
+    cross ? by(others, AGGREGATE_GROUPS + 1) : [],
+    cross ? by([column], CROSS_CELLS) : [],
   ]);
   const plain = (r: AggregateRow): ReportRow => ({ keys: r.keys!, values: r.values });
   /** Cells are read with the column's group last; here its key goes back to its place. */
@@ -212,7 +235,8 @@ export async function runReport(
     keys: r.keys!.toSpliced(column, 0, r.keys!.at(-1)!).slice(0, -1),
     values: r.values,
   });
-  let truncated = raw.length > most;
+  const over = raw.length > most;
+  truncated ||= over;
   let rows: ReportRow[] = raw
     .slice(0, most)
     .map((r) => (cross ? cell(r) : { keys: q.groups!.length ? r.keys! : [], values: r.values }));
@@ -221,7 +245,7 @@ export async function runReport(
     const id = (keys: (string | null)[]) => JSON.stringify(keys);
     const own = (r: ReportRow) => id(r.keys.filter((_, i) => i !== column));
     lines = rowTotals.slice(0, AGGREGATE_GROUPS).map(plain);
-    if (truncated) {
+    if (over) {
       // The cells come row by row, so the row of the first one left out is not whole; without
       // all its cells it would look as if there was nothing there.
       const seen = new Set(rows.map(own));
@@ -232,25 +256,16 @@ export async function runReport(
     const kept = new Set(lines.map((r) => id(r.keys)));
     rows = rows.filter((r) => kept.has(own(r)));
   }
+  const columns = reportColumns(view.measures);
   if (view.sort) {
     const keys = view.sort.split(',').map((k) => {
       const name = k.replace(/^-/, '');
       const g = view.group_by.findIndex((x) => x.field === name);
-      const m = view.measures.findIndex((x) => x.measure === name);
-      const options =
-        g < 0
-          ? undefined
-          : (view.group_by[g]!.options ?? optionsOf(def, name)?.map((o) => o.value));
+      // Of a measure with `before` its own value, the first of the three.
+      const m = columns.findIndex((x) => x.measure === name);
       return {
         desc: k.startsWith('-'),
-        get: (r: ReportRow) => {
-          if (g < 0) return r.values[m]!;
-          const key = r.keys[g]!;
-          if (!options || key === null) return key;
-          // Like a list (D-214): the order of the options, a value that is none of them last.
-          const at = options.indexOf(key);
-          return at < 0 ? null : at;
-        },
+        get: (r: ReportRow) => (g < 0 ? r.values[m]! : rank(g, r.keys[g]!)),
       };
     });
     const order = (a: ReportRow, b: ReportRow) => {
@@ -274,11 +289,12 @@ export async function runReport(
     object: def.name,
     view: view.name,
     groups: view.group_by,
-    measures: view.measures,
+    measures: columns,
     filter: reportFilter(view, runtime),
     rows,
     truncated,
   };
+  if (at) result.span = at.span;
   if (cross) result.cross = { column, rows: lines, columns: columnTotals.map(plain) };
   if (totalRows) result.totals = totalRows[0]?.values ?? [];
   return result;

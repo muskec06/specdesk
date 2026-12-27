@@ -2,9 +2,14 @@
 /** Report views (D-108): the server groups and sums; this turns keys and values into text. */
 import { measureText } from './measure-label.js';
 import {
+  addPeriods,
+  changeOf,
   currentOnly,
   parseMeasure,
   parseSides,
+  reportColumns,
+  yearGroup,
+  type DateUnit,
   type Field,
   type ObjectDef,
   type ReportViewDef,
@@ -14,7 +19,7 @@ import {
 import { label, t, type Lang } from '../i18n.js';
 import { formatValue, measured, percentText } from './format.js';
 import { crossColumns } from './cross.js';
-import { groupFilter } from './periods.js';
+import { dayRange, groupFilter } from './periods.js';
 import { COUNT_FIELD, type ChartModel } from './dashboard.js';
 import { periodLabel } from './format.js';
 import type { DataSource } from './source.js';
@@ -110,6 +115,9 @@ const adds = (fn: string) => fn !== 'avg' && fn !== 'share';
 /** Marks a `share` column: percent with one decimal (D-200). */
 const SHARE_FIELD: Field = { ...COUNT_FIELD, name: 'share', type: 'decimal', scale: 1 };
 
+/** Marks the change from a year before: whole percent (D-297). */
+const CHANGE_FIELD: Field = { ...COUNT_FIELD, name: 'change', type: 'int' };
+
 function combine(fn: string, xs: (number | null)[]): number | null {
   const n = xs.filter((x): x is number => x !== null);
   if (!adds(fn) || !n.length) return null;
@@ -166,7 +174,10 @@ export async function loadReportView(
     ...g,
     field: reportField(model, def, g.field, o.lang),
   }));
-  const measures = v.measures.map((m) => {
+  // One per value; `running` and `before` (D-297) make a measure more than what it counts.
+  const shown = reportColumns(v.measures);
+  const along = yearGroup(v.group_by);
+  const measures = shown.map((m) => {
     const x = parseMeasure(m.measure) ?? { fn: 'count' };
     const share = x.fn === 'share';
     const field = x.field
@@ -180,9 +191,17 @@ export async function loadReportView(
     const base = x.field
       ? measureText(x.fn, label(field.label, o.lang), o.lang)
       : t(share ? 'report.share' : 'dash.count', o.lang);
+    const plain = cond ? `${base} (${cond})` : base;
+    const name = m.label
+      ? label(m.label, o.lang)
+      : m.running
+        ? t('dash.runningOf', o.lang, { what: plain })
+        : plain;
+    if (m.part === 'change')
+      return { field: CHANGE_FIELD, label: t('report.changeOf', o.lang, { what: name }) };
     return {
       ...measured(field, fmtOf(model, o, new Map())),
-      label: m.label ? label(m.label, o.lang) : cond ? `${base} (${cond})` : base,
+      label: m.part ? t('report.beforeOf', o.lang, { what: name }) : name,
     };
   });
   const targets = new Map<string, Set<string>>();
@@ -204,14 +223,51 @@ export async function loadReportView(
       ? '—'
       : measures[i]!.field === SHARE_FIELD
         ? percentText(v, o.lang)
-        : formatValue(measures[i]!.field, v, fmt) || '0';
+        : measures[i]!.field === CHANGE_FIELD
+          ? `${Number(v) > 0 ? '+' : ''}${v}%`
+          : formatValue(measures[i]!.field, v, fmt) || '0';
   const numberText = (i: number, x: number | null): string => {
     if (x === null) return '';
     const f = measures[i]!.field;
-    return valueText(i, f === COUNT_FIELD ? x : x.toFixed(f.scale ?? 2));
+    return valueText(i, f === COUNT_FIELD || f === CHANGE_FIELD ? x : x.toFixed(f.scale ?? 2));
   };
-  const fns = v.measures.map((m) => parseMeasure(m.measure)?.fn ?? 'count');
-  const base = currentOnly(def, data.filter);
+  const fns = shown.map((m) => parseMeasure(m.measure)?.fn ?? 'count');
+  /** Measures as values together, over groups with the date among them or not. */
+  const together = (rows: (readonly (number | null)[] | undefined)[], overDate: boolean) => {
+    const xs = shown.map((m, i) =>
+      m.running && overDate
+        ? null
+        : combine(
+            fns[i]!,
+            rows.map((r) => r?.[i] ?? null),
+          ),
+    );
+    return xs.map((x, i) =>
+      shown[i]!.part === 'change' ? (changeOf(xs[i - 2]!, xs[i - 1]!) ?? null) : x,
+    );
+  };
+  /** Whether a measure adds up over the first-level groups. */
+  const sums = (i: number) => adds(fns[i]!) && !(shown[i]!.running && along > 0);
+  const span = data.span;
+  /** The days of the report; its date stands in no other part of a list's filter then. */
+  const days = (key: string | null | undefined, by: DateUnit | undefined) => {
+    if (!span) return '';
+    const start = new Date(`${key ?? span.from}T00:00:00Z`);
+    const from = new Date(`${span.from}T00:00:00Z`);
+    const until = new Date(`${span.until}T00:00:00Z`);
+    const end = key && by ? addPeriods(start, by, 1) : until;
+    return dayRange(
+      def,
+      span.field,
+      start < from ? from : start,
+      end > until ? until : end,
+      model.app.timezone,
+    );
+  };
+  const base = currentOnly(def, data.filter)
+    .split('&')
+    .filter((x) => !span || /^[a-z0-9_.]+/.exec(x)?.[0] !== span.field)
+    .join('&');
   const far = v.group_by.map((g) => !!farField(model.objects, def, g.field));
   /** One key per group; undefined: any. */
   const hrefOf = (keys: (string | null | undefined)[]): { href?: string } => {
@@ -220,8 +276,9 @@ export async function loadReportView(
       href: `/${object}?${parentOnly(
         [
           base,
+          ...(span ? [days(keys[along], groups[along]!.by)] : []),
           ...keys.map((k, i) =>
-            k === undefined
+            k === undefined || (span && i === along)
               ? ''
               : groupFilter(groups[i]!.field, groups[i]!.by, k, model.app.timezone),
           ),
@@ -247,16 +304,18 @@ export async function loadReportView(
         ...(g.by ? { period: true as const } : {}),
       })),
       ...measures.map((m, i): Column => ({
-        field: v.measures[i]!.measure,
+        field: `${shown[i]!.measure}${shown[i]!.running ? '@running' : ''}${shown[i]!.part ? `@${shown[i]!.part}` : ''}`,
         label: m.label,
         type: m.field.type,
         align: 'right',
         ...(m.field === COUNT_FIELD
           ? { scale: 0 }
-          : m.field.type === 'int'
-            ? {}
-            : { scale: m.field.scale ?? 2 }),
-        ...(m.field === SHARE_FIELD ? { share: true as const } : {}),
+          : m.field === CHANGE_FIELD
+            ? { scale: 0 }
+            : m.field.type === 'int'
+              ? {}
+              : { scale: m.field.scale ?? 2 }),
+        ...(m.field === SHARE_FIELD || m.field === CHANGE_FIELD ? { share: true as const } : {}),
       })),
     ],
     groups: groups.length,
@@ -269,7 +328,21 @@ export async function loadReportView(
     truncated: data.truncated,
     totalLabel: t('report.total', o.lang),
   };
-  const note = measures.find((m) => m.note)?.note;
+  const lastDay = (end: string) =>
+    addPeriods(new Date(`${end}T00:00:00Z`), 'day', -1)
+      .toISOString()
+      .slice(0, 10);
+  const dayText = (x: string) => formatValue({ ...COUNT_FIELD, type: 'date' }, x, fmt);
+  const note = [
+    span &&
+      t(shown.some((m) => m.part) ? 'report.spanBefore' : 'report.span', o.lang, {
+        from: dayText(span.from),
+        to: dayText(lastDay(span.until)),
+      }),
+    measures.find((m) => m.note)?.note,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   if (note) vm.note = note;
   if (data.totals) {
     vm.totals = data.totals.map((x, i) => valueText(i, x));
@@ -281,15 +354,10 @@ export async function loadReportView(
     vm.sections = [...by].map(([key, idx]) => ({
       key,
       label: keyText(0, key),
-      subtotal: fns.map((fn, m) =>
-        numberText(
-          m,
-          combine(
-            fn,
-            idx.map((i) => vm.rows[i]!.values[m]!),
-          ),
-        ),
-      ),
+      subtotal: together(
+        idx.map((i) => vm.rows[i]!.values),
+        along > 0,
+      ).map((x, m) => numberText(m, x)),
       ...hrefOf([key]),
       rows: idx,
     }));
@@ -332,13 +400,10 @@ export async function loadReportView(
       });
       if (rest.length)
         parts.push(
-          measures.map((_, m) => {
-            const value = combine(
-              fns[m]!,
-              rest.map((k) => num(at(k)?.[m] ?? null)),
-            );
-            return { value, text: numberText(m, value) };
-          }),
+          together(
+            rest.map((k) => at(k)?.map(num)),
+            c === along,
+          ).map((value, m) => ({ value, text: numberText(m, value) })),
         );
       if (total) parts.push(total.map((x, m) => ({ value: num(x), text: valueText(m, x) })));
       const flat = parts.flat();
@@ -401,11 +466,9 @@ export async function loadReportView(
     vm.chart = v.chart;
     // The chart shows the measure the report is sorted by, else the first one. Averages do not
     // add up: over first-level groups it takes the first measure that does.
-    const sorted = v.measures.findIndex(
-      (x) => x.measure === v.sort?.split(',')[0]!.replace(/^-/, ''),
-    );
+    const sorted = shown.findIndex((x) => x.measure === v.sort?.split(',')[0]!.replace(/^-/, ''));
     const lead = Math.max(sorted, 0);
-    if (sorted >= 0 && vm.sections && adds(fns[sorted]!)) {
+    if (sorted >= 0 && vm.sections && sums(sorted)) {
       // Groups follow the sort by their subtotal, as the bars do.
       const total = (rows: number[]) =>
         combine(
@@ -415,7 +478,7 @@ export async function loadReportView(
       const dir = v.sort!.startsWith('-') ? -1 : 1;
       vm.sections.sort((a, b) => dir * (total(a.rows) - total(b.rows)));
     }
-    const m = !vm.sections || adds(fns[lead]!) ? lead : fns.findIndex(adds);
+    const m = !vm.sections || sums(lead) ? lead : fns.findIndex((_, i) => sums(i));
     const secs = m >= 0 ? vm.sections : undefined;
     const mi = Math.max(m, 0);
     const points = secs
@@ -449,6 +512,26 @@ export async function loadReportView(
         text: p.value === null ? '—' : numberText(mi, p.value),
       })),
     };
+    // Months alone on a line stand beside those of the year before.
+    if (span && v.chart === 'line' && groups.length === 1 && shown[mi + 1]?.part === 'before') {
+      const y = Number(span.from.slice(0, 4));
+      const oneYear = lastDay(span.until).startsWith(String(y));
+      vm.chartModel.lines = oneYear
+        ? [String(y), String(y - 1)]
+        : [t('dash.shown', o.lang), t('dash.yearBefore', o.lang)];
+      vm.chartModel.points = vm.chartModel.points.map((p, i) => {
+        const [, old, change] = vm.rows[i]!.values.slice(mi, mi + 3);
+        return {
+          ...p,
+          ...(oneYear ? { axis: p.label.replace(String(y), '').trim() } : {}),
+          before: {
+            value: old ?? 0,
+            text: valueText(mi + 1, vm.rows[i]!.values[mi + 1]!),
+            ...(change === null || change === undefined ? {} : { change }),
+          },
+        };
+      });
+    }
   }
   return vm;
 }

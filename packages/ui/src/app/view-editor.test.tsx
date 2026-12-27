@@ -266,6 +266,22 @@ describe('report editor model', () => {
     });
     expect(reportOps('m', wide, { groupBy: [...wide.groupBy].reverse() })).toHaveLength(1);
     expect(reportOps('spend', cur, { ...cur })).toEqual([]);
+    // The year so far beside the one before (D-297) stays with a measure when its label changes.
+    const year = reportSettings(poViews, 'spend_this_year');
+    const [so, month] = year.measures;
+    expect(so).toMatchObject({ running: true, before: 'year' });
+    expect(
+      reportOps('y', year, { measures: [measureLabel(so!, 'Spend', 'en'), month!] })[0],
+    ).toMatchObject({ set: [{ running: true, before: 'year', label: { en: 'Spend' } }, {}] });
+    expect(
+      reportOps(
+        'y',
+        { ...year, measures: [{ measure: 'count' }] },
+        {
+          measures: [{ measure: 'count', running: true }],
+        },
+      ),
+    ).toEqual([{ at: 'views.y.measures', set: [{ measure: 'count', running: true }] }]);
     expect(
       reportOps('spend', cur, {
         groupBy: [{ field: 'order_date', by: 'quarter' }],
@@ -478,6 +494,35 @@ describe('view editor screen', () => {
     await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
     expect(await within(views).findByText('Saved.')).toBeTruthy();
     expect(kanbanSettings(files['views/item.yaml'], 'by_unit').card).toEqual(['item_code']);
+  });
+
+  it('sets a measure beside the year before, once months are a group (D-297)', async () => {
+    const report =
+      '  live:\n    type: report\n    group_by: [unit]\n    measures: [{ measure: count, label: Items }]\n';
+    const files = {
+      'views/item.yaml': `${viewsYaml.trimEnd()}\n${report}`,
+      'objects/item.yaml': itemYaml.replace(/^fields:\n/m, 'fields:\n  made_on: date\n'),
+    };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.click(await within(views).findByRole('tab', { name: /^Live/ }));
+    const name = 'Measure 1: Beside the year before';
+    await within(views).findByRole('combobox', { name: 'Measure 1' });
+    expect(within(views).queryByRole('checkbox', { name })).toBeNull();
+    await userEvent.selectOptions(
+      within(views).getByRole('combobox', { name: 'Group 1' }),
+      'made_on',
+    );
+    await userEvent.selectOptions(
+      within(views).getByRole('combobox', { name: 'Date unit of group 1' }),
+      'month',
+    );
+    await userEvent.click(await within(views).findByRole('checkbox', { name }));
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    expect(reportSettings(files['views/item.yaml'], 'live').measures).toEqual([
+      { measure: 'count', label: 'Items', before: 'year' },
+    ]);
   });
 
   it('builds a share and a sort from pickers (faz-20/05b)', async () => {

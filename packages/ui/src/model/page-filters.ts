@@ -24,7 +24,8 @@ import { label, t, type Lang, type MessageKey } from '../i18n.js';
 import { dynamicText } from './filters.js';
 import { formatValue } from './format.js';
 import { PICK, pickFilter, showsPick, tiedField, type ChartPart } from './picks.js';
-import { addPeriods, periodRange, periodStart } from './periods.js';
+import { addPeriods, periodStart } from '@specdesk/spec/browser';
+import { periodRange } from './periods.js';
 import { fieldOf, inZone, objectDef, type ViewOptions } from './views.js';
 
 export interface PageFilterModel {

@@ -385,6 +385,10 @@ export interface ReportGroup {
 export interface ReportMeasure {
   measure: Measure;
   label?: I18nText;
+  /** From 1 January up to the row's month or quarter (D-296). */
+  running?: true;
+  /** Beside it the same days a year before, and the change in percent. */
+  before?: 'year';
 }
 
 /** Grouped counts and sums computed in the database (D-108). */
