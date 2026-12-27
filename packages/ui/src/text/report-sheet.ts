@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** A report as an Excel file (faz-25/01b): numbers as numbers, the total in bold. Server side only. */
-import { xlsxBuffer, type SheetColumn, type SheetValue } from '@specdesk/core';
+import { xlsxBuffer, type SheetCell, type SheetColumn } from '@specdesk/core';
 import { t, type Lang } from '../i18n.js';
 import type { ReportViewModel } from '../model/report.js';
 
@@ -13,6 +13,8 @@ export function reportSheet(vm: ReportViewModel, lang: Lang): Promise<Buffer> {
       label: c.label,
       type: c.share ? 'percent' : 'number',
       ...(c.scale === undefined ? {} : { scale: c.scale }),
+      ...(vm.rows.some((r) => r.marks?.[i - vm.groups]?.tone) ? { marks: true as const } : {}),
+      ...(c.bar === undefined ? {} : { bar: c.bar }),
     };
   });
   return xlsxBuffer({
@@ -23,9 +25,12 @@ export function reportSheet(vm: ReportViewModel, lang: Lang): Promise<Buffer> {
       ...(vm.note ? [vm.note] : []),
       ...(vm.truncated ? [t('report.truncated', lang, { n: vm.rows.length })] : []),
     ],
-    rows: vm.rows.map((r): SheetValue[] => [
+    rows: vm.rows.map((r): SheetCell[] => [
       ...r.keys.map((k, i) => (day(i) && k !== null ? k : r.cells[i]!)),
-      ...r.values,
+      ...r.values.map((value, i): SheetCell => {
+        const tone = r.marks?.[i]?.tone;
+        return tone ? { value, tone } : value;
+      }),
     ]),
     ...(vm.totalValues
       ? {

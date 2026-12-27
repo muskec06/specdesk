@@ -177,7 +177,13 @@ export {
   type SheetTable,
 } from './propose.js';
 export { readXlsx, type SheetRow } from '../xlsx/read.js';
-export { xlsxBuffer, type Sheet, type SheetColumn, type SheetValue } from '../xlsx/write.js';
+export {
+  xlsxBuffer,
+  type Sheet,
+  type SheetColumn,
+  type SheetCell,
+  type SheetValue,
+} from '../xlsx/write.js';
 export { REMINDERS_JOB, reminderDays, remindersJob, sendReminders } from './reminders.js';
 export {
   PERSONAL_AUDIT,

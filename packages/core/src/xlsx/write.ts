@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Writes one sheet as an Excel file (D-261): typed cells, a title row, widths. No formulas. */
+import { MARK_SIGNS, MARK_TONES, type MarkTone } from '@specdesk/spec';
 import { zipFile } from './zip.js';
 
 /** What a column holds; numbers with a fixed count of decimals when `scale` is given. */
@@ -8,7 +9,20 @@ export interface SheetColumn {
   /** `percent`: 12.5 is shown as 12.5%. */
   type: 'text' | 'number' | 'date' | 'datetime' | 'bool' | 'percent';
   scale?: number;
+  /** Some values have a mark (D-298). */
+  marks?: true;
+  /** A bar in the cells; columns with the same number share its length. */
+  bar?: number;
 }
+
+/** A number that means something: its cell is colored, with a sign before the number. */
+export interface MarkedValue {
+  value: SheetValue;
+  tone: MarkTone;
+}
+export type SheetCell = SheetValue | MarkedValue;
+const marked = (v: SheetCell): v is MarkedValue => typeof v === 'object' && v !== null;
+const plain = (v: SheetCell): SheetValue => (marked(v) ? v.value : v);
 
 /**
  * A value of its column's type: a number or the text of one, a date as YYYY-MM-DD, a time as the
@@ -20,7 +34,7 @@ export type SheetValue = string | number | boolean | null;
 export interface Sheet {
   name: string;
   columns: SheetColumn[];
-  rows: Iterable<SheetValue[]> | AsyncIterable<SheetValue[]>;
+  rows: Iterable<SheetCell[]> | AsyncIterable<SheetCell[]>;
   /** A last row in bold, e.g. the totals of a report. */
   total?: SheetValue[];
   /** Lines of text above the title row (a report's name); an import expects none. */
@@ -104,30 +118,46 @@ const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships
 const PACKAGE = 'http://schemas.openxmlformats.org/package/2006';
 const OFFICE = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
 
-/** Styles: 0 plain, 1 bold, then two for each column: its format, and that in bold. */
+/** Colors of a marked cell, readable on white: text and ground. */
+const MARK_COLORS: Record<MarkTone, [string, string]> = {
+  danger: ['FF9F1D1D', 'FFFBE4E4'],
+  warning: ['FF7A4A00', 'FFFDF0D5'],
+  success: ['FF14603A', 'FFE0F4E8'],
+};
+
+/**
+ * Styles: 0 plain, 1 bold, then two for each column: its format, and that in bold; then one per
+ * tone for each column.
+ */
 function styles(columns: readonly SheetColumn[]): string {
   const formats: string[] = [];
-  const idOf = (c: SheetColumn): number => {
+  const idOf = (c: SheetColumn, sign = ''): number => {
     // The two dates Excel shows in the order of the reader's country.
     if (c.type === 'date') return 14;
     if (c.type === 'datetime') return 22;
     if (c.type !== 'number' && c.type !== 'percent') return 0;
-    if (c.type === 'number' && c.scale === undefined) return 0;
+    if (c.type === 'number' && c.scale === undefined && !sign) return 0;
     const zeros = c.scale ? `.${'0'.repeat(c.scale)}` : '';
-    const f = c.type === 'percent' ? `0${zeros}%` : `#,##0${zeros}`;
+    const f = `${sign && `"${sign} "`}${c.type === 'percent' ? `0${zeros}%` : c.scale === undefined ? 'General' : `#,##0${zeros}`}`;
     if (!formats.includes(f)) formats.push(f);
     return 164 + formats.indexOf(f);
   };
-  const xf = (format: number, font: number) =>
-    `<xf numFmtId="${format}" fontId="${font}" fillId="0" borderId="0" xfId="0"${format ? ' applyNumberFormat="1"' : ''}${font ? ' applyFont="1"' : ''}/>`;
-  const cells = [xf(0, 0), xf(0, 1), ...columns.flatMap((c) => [xf(idOf(c), 0), xf(idOf(c), 1)])];
-  const font = (b: string) =>
-    `<font>${b}<sz val="11"/><name val="Calibri"/><family val="2"/></font>`;
+  const xf = (format: number, font: number, fill = 0) =>
+    `<xf numFmtId="${format}" fontId="${font}" fillId="${fill}" borderId="0" xfId="0"${format ? ' applyNumberFormat="1"' : ''}${font ? ' applyFont="1"' : ''}${fill ? ' applyFill="1"' : ''}/>`;
+  const cells = [
+    ...[xf(0, 0), xf(0, 1)],
+    ...columns.flatMap((c) => [xf(idOf(c), 0), xf(idOf(c), 1)]),
+    ...(columns.some((c) => c.marks)
+      ? columns.flatMap((c) => MARK_TONES.map((x, i) => xf(idOf(c, MARK_SIGNS[x]), 2 + i, 2 + i)))
+      : []),
+  ];
+  const font = (b: string, color = '') =>
+    `<font>${b}<sz val="11"/>${color && `<color rgb="${color}"/>`}<name val="Calibri"/><family val="2"/></font>`;
   return `${HEAD}<styleSheet xmlns="${MAIN}">${
     formats.length
       ? `<numFmts count="${formats.length}">${formats.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${xml(f)}"/>`).join('')}</numFmts>`
       : ''
-  }<fonts count="2">${font('')}${font('<b/>')}</fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${cells.length}">${cells.join('')}</cellXfs></styleSheet>`;
+  }<fonts count="5">${font('')}${font('<b/>')}${MARK_TONES.map((x) => font('<b/>', MARK_COLORS[x][0])).join('')}</fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${MARK_TONES.map((x) => `<fill><patternFill patternType="solid"><fgColor rgb="${MARK_COLORS[x][1]}"/></patternFill></fill>`).join('')}</fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${cells.length}">${cells.join('')}</cellXfs></styleSheet>`;
 }
 
 /** Characters a value takes on screen, about. */
@@ -150,7 +180,7 @@ async function* sheetXml(s: Sheet): AsyncGenerator<string> {
   const rows = (async function* () {
     yield* s.rows;
   })();
-  const first: SheetValue[][] = [];
+  const first: SheetCell[][] = [];
   let ended = false;
   while (first.length < LOOK && !ended) {
     const r = await rows.next();
@@ -166,7 +196,9 @@ async function* sheetXml(s: Sheet): AsyncGenerator<string> {
       Math.max(
         8,
         c.label.length + 3,
-        ...[...first, ...(s.total ? [s.total] : [])].map((r) => width(c, r[i] ?? null) + 2),
+        ...[...first, ...(s.total ? [s.total] : [])].map(
+          (r) => width(c, plain(r[i] ?? null)) + (c.marks ? 5 : 2),
+        ),
       ),
     ),
   );
@@ -181,8 +213,16 @@ async function* sheetXml(s: Sheet): AsyncGenerator<string> {
   const line = (cells: string[]) => `<row r="${++n}">${cells.join('')}</row>`;
   yield line(s.columns.map((c, i) => textCell(`${columnName(i)}${n + 1}`, ' s="1"', c.label)));
   const names = s.columns.map((_, i) => columnName(i));
-  const data = (r: SheetValue[], bold: number) =>
-    line(s.columns.map((c, i) => cell(`${names[i]!}${n + 1}`, 2 + 2 * i + bold, c, r[i] ?? null)));
+  const data = (r: SheetCell[], bold: number) =>
+    line(
+      s.columns.map((c, i) => {
+        const v = r[i] ?? null;
+        const style = marked(v)
+          ? 2 + 2 * s.columns.length + 3 * i + MARK_TONES.indexOf(v.tone)
+          : 2 + 2 * i + bold;
+        return cell(`${names[i]!}${n + 1}`, style, c, plain(v));
+      }),
+    );
   let out = '';
   for (const r of first) out += data(r, 0);
   yield out;
@@ -197,7 +237,16 @@ async function* sheetXml(s: Sheet): AsyncGenerator<string> {
     }
   const end = n;
   if (s.total) out += data(s.total, 1);
-  yield `${out}</sheetData><autoFilter ref="A${top}:${last}${end}"/></worksheet>`;
+  const bars = new Map<number, string[]>();
+  s.columns.forEach((c, i) => {
+    if (c.bar !== undefined && end > top)
+      bars.set(c.bar, [...(bars.get(c.bar) ?? []), `${names[i]!}${top + 1}:${names[i]!}${end}`]);
+  });
+  const bar = [...bars.values()].map(
+    (at, i) =>
+      `<conditionalFormatting sqref="${at.join(' ')}"><cfRule type="dataBar" priority="${i + 1}"><dataBar><cfvo type="num" val="0"/><cfvo type="max"/><color rgb="FF9CC5D3"/></dataBar></cfRule></conditionalFormatting>`,
+  );
+  yield `${out}</sheetData><autoFilter ref="A${top}:${last}${end}"/>${bar.join('')}</worksheet>`;
 }
 
 /** Excel's rules for the name of a sheet. */

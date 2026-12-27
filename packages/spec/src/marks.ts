@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Marks on a number (D-298): limits that say what it means, and a small bar. The worst limit
+ * that holds wins. Pure, safe for the browser.
+ */
+export const MARK_TONES = ['danger', 'warning', 'success'] as const;
+export type MarkTone = (typeof MARK_TONES)[number];
+
+/** `danger: '>1000'`; `bar`: how much of the largest number in its column. */
+export type Marks = Partial<Record<MarkTone, string>> & { bar?: true };
+
+/** Before a marked number, so that color never says it alone. */
+export const MARK_SIGNS: Record<MarkTone, string> = { danger: '!!', warning: '!', success: '✓' };
+
+export interface Limit {
+  /** Values above it, else below it. */
+  above: boolean;
+  /** The number itself is in too. */
+  equal: boolean;
+  n: number;
+}
+
+export const LIMIT = /^([<>])(=?) ?(-?\d{1,15}(?:\.\d{1,6})?)$/;
+
+export function parseLimit(text: string): Limit | undefined {
+  const m = LIMIT.exec(text.trim());
+  return m ? { above: m[1] === '>', equal: m[2] === '=', n: Number(m[3]) } : undefined;
+}
+
+const holds = (l: Limit, x: number) => (l.equal && x === l.n) || (l.above ? x > l.n : x < l.n);
+
+/** What a number means by its limits; undefined: nothing. */
+export function markOf(marks: Marks | undefined, value: number | null): MarkTone | undefined {
+  if (!marks || value === null) return undefined;
+  return MARK_TONES.find((tone) => {
+    const l = marks[tone] === undefined ? undefined : parseLimit(marks[tone]);
+    return l && holds(l, value);
+  });
+}
+
+/** Two limits that contradict each other, worse one first, and why; undefined: none do. */
+export function limitClash(
+  marks: Marks,
+): { worse: MarkTone; other: MarkTone; why: 'never' | 'both' } | undefined {
+  for (const [i, worse] of MARK_TONES.entries())
+    for (const other of MARK_TONES.slice(i + 1)) {
+      const a = parseLimit(marks[worse] ?? '');
+      const b = parseLimit(marks[other] ?? '');
+      if (!a || !b) continue;
+      if (a.above === b.above) {
+        // `>50` beside a worse `>100` is a step before it; good news is no such step.
+        const inside = a.n === b.n ? a.equal || !b.equal : a.above ? b.n > a.n : b.n < a.n;
+        if (inside) return { worse, other, why: 'never' };
+        if (other === 'success') return { worse, other, why: 'both' };
+      } else {
+        const [low, high] = a.above ? [a, b] : [b, a];
+        if (low.n < high.n || (low.n === high.n && low.equal && high.equal))
+          return { worse, other, why: 'both' };
+      }
+    }
+  return undefined;
+}

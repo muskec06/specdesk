@@ -28,6 +28,7 @@ import {
   parsePagePeriod,
 } from './page-filter.js';
 import { parseWith } from './issues.js';
+import { LIMIT, limitClash, type Marks } from './marks.js';
 import { parseMeasure, parseSides, type MeasureParts } from './measure.js';
 import type {
   Block,
@@ -109,6 +110,14 @@ const related = z.strictObject({
 });
 const common = { type: z.enum(VIEW_TYPES), label: label.optional() };
 
+const limit = z.string().regex(LIMIT);
+/** What a number means by its limits, and a bar (D-298). */
+const marks = z.strictObject({
+  danger: limit.optional(),
+  warning: limit.optional(),
+  success: limit.optional(),
+  bar: z.boolean().optional(),
+});
 /** For a tile, a line by month or quarter and a measure of a report (D-296). */
 const overTime = {
   /** Adds up from the start of the year. */
@@ -183,7 +192,12 @@ export const VIEW_SCHEMAS = {
       .array(
         z.union([
           z.string(),
-          z.strictObject({ measure: z.string(), label: label.optional(), ...overTime }),
+          z.strictObject({
+            measure: z.string(),
+            label: label.optional(),
+            ...overTime,
+            marks: marks.optional(),
+          }),
         ]),
       )
       .min(1)
@@ -1258,6 +1272,7 @@ function checkReport(
       ...(one.label !== undefined ? { label: i18n(one.label, one.measure) } : {}),
       ...(running ? { running } : {}),
       ...(before ? { before } : {}),
+      ...marksOf(src, [...at, 'measures', i, 'marks'], typeof m === 'string' ? undefined : m.marks),
     };
   });
   const filter = v['filter'] as string | undefined;
@@ -1302,6 +1317,25 @@ function checkReport(
   if (column !== undefined) out.columns = column;
   if (v['chart'] !== undefined) out.chart = v['chart'] as 'bar';
   return out;
+}
+
+/** The marks as given; VW019 where two limits contradict each other. */
+function marksOf(src: SourceFile, at: PathSeg[], raw: Marks | undefined): { marks?: Marks } {
+  if (!raw) return {};
+  const { bar, ...limits } = raw;
+  const clash = limitClash(raw);
+  if (clash) {
+    const { worse, other, why } = clash;
+    src.diag(
+      'VW019',
+      [...at, other],
+      why === 'never'
+        ? `${other} '${raw[other]!}' is never shown: ${worse} '${raw[worse]!}' holds there too`
+        : `${worse} '${raw[worse]!}' and ${other} '${raw[other]!}' hold for the same numbers`,
+      { hint: 'let the limits leave each other room' },
+    );
+  }
+  return { marks: { ...limits, ...(bar ? { bar } : {}) } };
 }
 
 function checkMeasure(

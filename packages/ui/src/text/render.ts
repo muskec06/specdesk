@@ -28,7 +28,7 @@ import {
 } from '../model/dashboard.js';
 import type { PrintViewModel } from '../model/print.js';
 import type { TreeLevel, TreeNode } from '../model/tree.js';
-import type { ReportViewModel } from '../model/report.js';
+import { signedCells, type ReportViewModel } from '../model/report.js';
 import { markdownLines } from '../model/markdown.js';
 import type { Column, FormField, FormViewModel, ListViewModel, NavGroup } from '../model/views.js';
 
@@ -792,7 +792,7 @@ export function renderReport(vm: ReportViewModel): string {
   if (vm.chart) head.push(`chart ${vm.chart}`);
   if (vm.cross) head.push(`across ${vm.cross.label}`);
   const lines = [head.join(' · ')];
-  const rows = vm.rows.map((r) => r.cells);
+  const rows = vm.rows.map((r) => signedCells(vm, r));
   if (vm.totals) {
     const lead = Array.from({ length: vm.groups }, (_, i) => (i === 0 ? vm.totalLabel : ''));
     rows.push(vm.groups ? [...lead, ...vm.totals] : vm.totals);

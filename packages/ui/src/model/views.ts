@@ -123,6 +123,8 @@ export interface Column {
   scale?: number;
   share?: true;
   period?: true;
+  /** Its numbers have a bar (D-298); columns of the same one share its length. */
+  bar?: number;
 }
 
 export interface Cell {

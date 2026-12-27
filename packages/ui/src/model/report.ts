@@ -14,6 +14,9 @@ import {
   type ObjectDef,
   type ReportViewDef,
   type SpecModel,
+  type MarkTone,
+  markOf,
+  MARK_SIGNS,
   farField,
 } from '@specdesk/spec/browser';
 import { label, t, type Lang } from '../i18n.js';
@@ -38,7 +41,7 @@ export interface ReportCrossModel {
   /** The group that goes across. */
   label: string;
   /** Each stands over one column per measure; the last one is the total, if there is one. */
-  heads: { label: string; href?: string; total?: true }[];
+  heads: { label: string; href?: string; total?: true; rest?: true }[];
   /** Labels of the measures. */
   measures: string[];
 }
@@ -70,12 +73,20 @@ export interface ReportViewModel {
   chart?: ReportViewDef['chart'];
 }
 
+export interface ReportMark {
+  tone?: MarkTone;
+  /** Length of the bar, 0..1 of the largest number of its measure. */
+  bar?: number;
+}
+
 export interface ReportRowModel {
   keys: (string | null)[];
   cells: string[];
   values: (number | null)[];
   /** The list of the records behind the row; none for a group over links, which no list filters. */
   href?: string;
+  /** What its numbers mean (D-298), by their place in `values`. */
+  marks?: (ReportMark | undefined)[];
   /** Of a cross table: the records behind each head of its columns. */
   hrefs?: (string | undefined)[];
 }
@@ -89,6 +100,13 @@ export interface ReportSection {
   /** Indexes into `rows`. */
   rows: number[];
 }
+
+/** The cells of a row for a text: a sign before a number with a meaning. */
+export const signedCells = (vm: ReportViewModel, r: ReportRowModel): string[] =>
+  r.cells.map((c, i) => {
+    const tone = r.marks?.[i - vm.groups]?.tone;
+    return tone ? `${MARK_SIGNS[tone]} ${c}` : c;
+  });
 
 /** The shown report as CSV for people: labels, formatted cells, the total row (UTF-8 BOM). */
 export function reportCsv(vm: ReportViewModel): string {
@@ -421,6 +439,7 @@ export async function loadReportView(
         label: t(date ? 'report.earlier' : 'report.others', o.lang, {
           n: rest.length,
         }),
+        rest: true,
       });
     if (v.totals) heads.push({ label: vm.totalLabel, total: true });
     const across = vm.columns[c]!.label;
@@ -462,6 +481,29 @@ export async function loadReportView(
         .join(' · ');
   };
   if (data.cross) crossTable(data.cross);
+  // Limits are for one group: not for totals, nor for what is left over put together.
+  const kept = vm.cross ? vm.cross.heads.filter((h) => !h.total && !h.rest).length : 1;
+  const places = shown.flatMap((m, i) =>
+    m.marks && !m.part
+      ? [{ marks: m.marks, m: i, at: Array.from({ length: kept }, (_, h) => h * shown.length + i) }]
+      : [],
+  );
+  for (const p of places) {
+    const all = vm.rows.flatMap((r) => p.at.map((j) => Math.abs(r.values[j] ?? 0)));
+    const most = p.marks.bar ? all.reduce((a, b) => Math.max(a, b), 0) : 0;
+    for (const j of p.at) if (p.marks.bar) vm.columns[vm.groups + j]!.bar = p.m;
+    for (const r of vm.rows)
+      for (const j of p.at) {
+        const v = r.values[j] ?? null;
+        const tone = markOf(p.marks, v);
+        if (!tone && !(most && v)) continue;
+        r.marks ??= r.values.map(() => undefined);
+        r.marks[j] = {
+          ...(tone ? { tone } : {}),
+          ...(most && v ? { bar: Math.abs(v) / most } : {}),
+        };
+      }
+  }
   if (v.chart) {
     vm.chart = v.chart;
     // The chart shows the measure the report is sorted by, else the first one. Averages do not

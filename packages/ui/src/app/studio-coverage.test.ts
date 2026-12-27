@@ -165,7 +165,8 @@ const EDITED = new Set([
   ...under('view.print.send', ['to', 'subject', 'text']),
   ...under('view.print.sections', ['label', 'fields']),
   ...under('view.report', ['filter', 'group_by', 'columns', 'measures', 'sort', 'totals', 'chart']),
-  ...under('view.report.measures', ['measure', 'label', 'running', 'before']),
+  ...under('view.report.measures', ['measure', 'label', 'running', 'before', 'marks']),
+  ...under('view.report.measures.marks', ['danger', 'warning', 'success', 'bar']),
 ]);
 
 /** Decided to stay in YAML. A key covers the keys below it. */
@@ -256,7 +257,9 @@ const PLAIN_INPUTS: Record<string, number> = {
   // The name of a rule and its message.
   'checks-editor.tsx': 2,
   'studio.tsx': 2,
-  'view-editor.tsx': 7,
+  // The label of a measure and the number of a limit.
+  'report-editor.tsx': 2,
+  'view-editor.tsx': 6,
   'view-forms.tsx': 2,
 };
 

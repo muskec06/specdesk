@@ -5,12 +5,19 @@ import type { PathSeg, SourceFile } from './source.js';
 import { UNION_HINTS } from './schema.js';
 import { describeValue, didYouMean, isPlainObject } from './util.js';
 
+const LIMIT_HINT = "a limit is >, >=, < or <= and a number: '>1000'";
 /** Shapes agents get wrong the first time (faz-17/05). */
 const SHAPE_HINTS: Record<string, string> = {
   transitions: '<name>: { from: <state>, to: <state>, roles: [..] }',
   layout: '[{ section: <label>, fields: [..] }]',
   notify: '[{ to: <role>, title: "text {field}" }]',
   filter: 'write it as text: status=open&customer={customer}',
+};
+
+const FORMAT_HINTS: Record<string, string> = {
+  danger: LIMIT_HINT,
+  warning: LIMIT_HINT,
+  success: LIMIT_HINT,
 };
 
 /** Two links are the most (D-278). */
@@ -164,7 +171,8 @@ function report(
           src.diag('SD014', path, `invalid name '${String(input)}'`);
         } else {
           src.diag('SD012', path, `'${key}' has invalid format '${String(input)}'`, {
-            hint: key === 'fetch' ? fetchHint(String(input)) : UNION_HINTS[key],
+            hint:
+              key === 'fetch' ? fetchHint(String(input)) : (FORMAT_HINTS[key] ?? UNION_HINTS[key]),
           });
         }
         break;

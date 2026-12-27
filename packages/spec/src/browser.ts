@@ -67,6 +67,7 @@ export { COMPANY_TEXT, SEND_REF, SEND_TO_MAX } from './company-text.js';
 export { defaultValue } from './defaults.js';
 export * from './zone.js';
 export * from './over-time.js';
+export * from './marks.js';
 export { RATE_FIELDS, currencyOf, inAppCurrency } from './currency.js';
 export {
   checkExpr,

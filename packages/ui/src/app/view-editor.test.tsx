@@ -525,6 +525,34 @@ describe('view editor screen', () => {
     ]);
   });
 
+  it('sets limits and a bar on a measure (D-298)', async () => {
+    const report = '  live:\n    type: report\n    group_by: [unit]\n    measures: [count]\n';
+    const files = {
+      'views/item.yaml': `${viewsYaml.trimEnd()}\n${report}`,
+      'objects/item.yaml': itemYaml,
+    };
+    setup(files);
+    const views = await screen.findByRole('region', { name: 'Views' });
+    await userEvent.click(await within(views).findByRole('tab', { name: /^Live/ }));
+    await userEvent.click(await within(views).findByText('Marks: limits and bar'));
+    await userEvent.selectOptions(
+      within(views).getByRole('combobox', { name: 'Measure 1: Critical when' }),
+      '>=',
+    );
+    const box = await within(views).findByLabelText('Measure 1: Critical when, limit');
+    await userEvent.clear(box);
+    await userEvent.type(box, '12.5');
+    await userEvent.tab();
+    await userEvent.click(
+      within(views).getByRole('checkbox', { name: 'Measure 1: Bar under the number' }),
+    );
+    await userEvent.click(within(views).getByRole('button', { name: 'Save' }));
+    expect(await within(views).findByText('Saved.')).toBeTruthy();
+    expect(reportSettings(files['views/item.yaml'], 'live').measures).toEqual([
+      { measure: 'count', marks: { danger: '>=12.5', bar: true } },
+    ]);
+  });
+
   it('builds a share and a sort from pickers (faz-20/05b)', async () => {
     const report =
       '  live:\n    type: report\n    group_by: [unit]\n    measures: ["share where active=true"]\n';

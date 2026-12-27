@@ -534,6 +534,12 @@ export const CODES = {
     explain:
       "A page's `filters` hold for all its blocks: `on` names the field each object is asked by. The fields mean one thing: all dates, all links to the same object (or `id` of that object itself), or all selects with the same options. At least one block shows records of an object in `on`.\nExample: filters: { status: { on: { order: status, item: unit } } } -> filters: { status: { on: { order: status } }, unit: { on: { item: unit } } }",
   },
+  VW019: {
+    title: 'limits that contradict each other',
+    hint: 'let the limits leave each other room',
+    explain:
+      "`marks` give a number a meaning: danger, warning or success, each with one limit. The worst one that holds wins, so a warning inside a danger is never shown, and a number cannot be good and bad at once.\nExample: marks: { danger: '>100', warning: '>200' } -> marks: { danger: '>200', warning: '>100', success: '<=100' }",
+  },
   CM001: {
     title: 'unknown component',
     hint: 'add components/<name>.ts and components/<name>.tsx, or fix the name',

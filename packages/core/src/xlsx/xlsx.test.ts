@@ -54,6 +54,37 @@ describe('writing an Excel file (faz-25/01a)', () => {
     expect(s['B4']).toMatchObject({ t: 'n', v: 1234.5 });
   });
 
+  it('puts the sign of a mark in the format of its cell, and bars over columns (D-298)', async () => {
+    const file = await xlsxBuffer({
+      name: 'Marks',
+      columns: [
+        { label: 'Who', type: 'text' },
+        { label: 'Sum', type: 'number', scale: 2, marks: true, bar: 1 },
+        { label: 'Share', type: 'percent', scale: 1, marks: true },
+        { label: 'Next', type: 'number', scale: 2, bar: 1 },
+      ],
+      rows: [
+        ['Ada', { value: 2000, tone: 'danger' }, { value: 12.5, tone: 'success' }, 1],
+        ['Bo', 10, null, 2],
+      ],
+      total: [null, 2010, null, 3],
+    });
+    const s = read(file, { cellNF: true, cellStyles: true }).Sheets['Marks']!;
+    expect(s['B2']).toMatchObject({ t: 'n', v: 2000, z: '"!! "#,##0.00' });
+    expect(s['B2'].s.fgColor).toMatchObject({ rgb: 'FBE4E4' });
+    expect(s['C2']).toMatchObject({ t: 'n', v: 0.125, z: '"✓ "0.0%' });
+    expect(s['B3']).toMatchObject({ t: 'n', v: 10, z: '#,##0.00' });
+    const parts = read(file, { bookFiles: true }) as unknown as {
+      files: Record<string, { content: Buffer }>;
+    };
+    const xml = String(parts.files['xl/worksheets/sheet1.xml']!.content);
+    // The total is no part of the bars.
+    expect(xml).toMatch(
+      /<\/sheetData><autoFilter[^>]*\/><conditionalFormatting sqref="B2:B3 D2:D3">/,
+    );
+    expect(xml.match(/dataBar"/g)).toHaveLength(1);
+  });
+
   it('is read back by our reader', async () => {
     const { rows, problems } = readXlsx(await xlsxBuffer(sheet));
     expect(problems).toEqual([]);

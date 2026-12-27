@@ -3,6 +3,7 @@
  * Studio view editor (Phase 7/04a): the views of `views/<object>.yaml` read from the file text,
  * and the patch ops an edit of a list view becomes.
  */
+import type { Marks } from '@specdesk/spec/browser';
 import { LineCounter, isMap, isPair, isScalar, isSeq, parseDocument, type Node } from 'yaml';
 import { label as i18nLabel, type Lang } from '../i18n.js';
 import {
@@ -829,6 +830,7 @@ export interface ReportMeasureSetting {
   /** Adds up from 1 January; beside it the same days a year before (D-297). */
   running?: true;
   before?: 'year';
+  marks?: Marks;
 }
 
 /** A measure in its parts, `fn` '' for none. */
@@ -865,6 +867,9 @@ export interface ReportSettings {
 export const GROUP_TYPES = ['text', 'select', 'bool', 'link', 'int', 'date', 'datetime'];
 export const NUMBER_TYPES = ['int', 'decimal', 'money'];
 
+/** Units a date is grouped by. */
+export const GROUP_UNITS = ['day', 'week', 'month', 'quarter', 'year'];
+
 /** Group fields of a report at most (VW008). */
 export const REPORT_GROUPS_MAX = 3;
 
@@ -899,6 +904,9 @@ export function reportSettings(source: string, view: string): ReportSettings {
             ...(label ? { label } : {}),
             ...(text(x.get('running', true)) === 'true' ? { running: true as const } : {}),
             ...(x.get('before') ? { before: 'year' as const } : {}),
+            ...(isMap(x.get('marks', true))
+              ? { marks: (x.get('marks', true) as Node).toJSON() as Marks }
+              : {}),
           },
         ];
       })
@@ -927,7 +935,7 @@ export function measureLabel(
 
 const groupText = (g: ReportGroupSetting) => (g.by ? `${g.field}:${g.by}` : g.field);
 const measureValue = (m: ReportMeasureSetting) =>
-  m.label === undefined && !m.running && !m.before ? m.measure : { ...m };
+  m.label === undefined && !m.running && !m.before && !m.marks ? m.measure : { ...m };
 
 /** Ops that make the report view's settings `next` (only what changed). */
 export function reportOps(
@@ -1083,7 +1091,7 @@ export function renderViews(
           .map((m) => {
             const l =
               typeof m.label === 'object' ? (m.label['en'] ?? Object.values(m.label)[0]) : m.label;
-            return `${m.measure}${m.running ? ' running' : ''}${m.before ? ' before year' : ''}${l ? ` "${l}"` : ''}`;
+            return `${m.measure}${m.running ? ' running' : ''}${m.before ? ' before year' : ''}${m.marks ? ` marks ${JSON.stringify(m.marks)}` : ''}${l ? ` "${l}"` : ''}`;
           })
           .join(', ')}`,
       );

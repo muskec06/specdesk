@@ -321,6 +321,26 @@ named `home` is the start screen. An object the menu does not name is still list
 it out, add `hidden: [<object>]` beside `menu:`. Its screens stay reachable: `hidden` is not a
 permission.
 
+### Marks: what is out of line
+
+`marks` on a measure of a report say what its number means, with one limit for each tone, and draw a small bar:
+
+```yaml
+measures:
+  - measure: 'sum:amount where due[lt]=$today'
+    label: Overdue
+    marks: { danger: '>1000', warning: '>0', bar: true }
+```
+
+- The tones are `danger`, `warning` and `success`; a limit is `>`, `>=`, `<` or `<=` and a number (of a share: percent).
+  The worst one that holds wins.
+- A color never stands alone: `!!`, `!` or `✓` is before the number, and a screen reader says the word. The same signs
+  are in the text form, in emails and in the number format of Excel; the numbers stay numbers. CSV has none.
+- They look at each row, in a cross table at each cell. Totals, subtotals and what is put together under “Others” have
+  none. With `before` they look at the value, not at the change.
+- The bar shows how much of the largest number of its measure a cell is.
+- `check` refuses limits that contradict each other (VW019): a warning inside a danger, or a number good and bad at once.
+
 ### This year and the last in a report
 
 A measure takes `running: true` and `before: year` when a group is a date of the object by month or quarter, with the
